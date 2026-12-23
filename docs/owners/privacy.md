@@ -12,6 +12,10 @@ speakers on your home network; nothing about you or how you use them is collecte
   presets, settings.
 - **Keeps a few preferences on your phone**: the speaker it last used and the language. They
   stay on the phone and are removed with the app.
+- **Keeps what a home screen widget shows**, if you place one: the speaker you chose for it,
+  that speaker's presets and what it last played, with their pictures. The widget asks that
+  speaker again about every half hour, also while the app is closed. This too stays on the
+  phone and is removed with the app.
 - **Shows artwork** that the speaker or the music service names, loaded straight from that
   service (for example TuneIn's or Spotify's image servers).
 - **Installs SoundTap on a stock speaker**, when you choose to: it then reads the list of

@@ -49,6 +49,9 @@ const ro: Record<AppKey, string> = {
   notListed: 'Difuzorul dvs. nu apare în listă?',
   opensAtOnce:
     'Dacă aplicația găsește un difuzor cu SoundTap, îl deschide imediat. Difuzoarele cu software-ul Bose le puteți instala apoi din lista de difuzoare.',
+  widget: 'Widget',
+  widgetSpeaker: 'Pentru ce difuzor este acest widget?',
+  widgetNoSpeaker: 'Deschideți SoundTap pentru a vă găsi difuzoarele',
 };
 
 export default ro;

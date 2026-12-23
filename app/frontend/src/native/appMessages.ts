@@ -69,6 +69,9 @@ export const appEn = {
   notListed: 'Is your speaker not listed?',
   opensAtOnce:
     'If the app finds a speaker with SoundTap, it opens it at once. Speakers with Bose’s software you can then install from the speaker list.',
+  widget: 'Widget',
+  widgetSpeaker: 'Which speaker is this widget for?',
+  widgetNoSpeaker: 'Open SoundTap to find your speakers',
 };
 
 export type AppKey = keyof typeof appEn;
@@ -116,6 +119,9 @@ const nl: Record<AppKey, string> = {
   notListed: 'Staat je speaker er niet bij?',
   opensAtOnce:
     'Vindt de app een speaker met SoundTap, dan opent hij die meteen. Speakers met Bose-software kun je daarna vanuit de speakerlijst installeren.',
+  widget: 'Widget',
+  widgetSpeaker: 'Voor welke speaker is deze widget?',
+  widgetNoSpeaker: 'Open SoundTap om je speakers te vinden',
 };
 
 // The other languages, one file each in lang/, as the app's own (lib/i18n).

@@ -90,6 +90,7 @@ export default tseslint.config(
       '*.config.js',
       // CommonJS, so app.config.js can require it, with its types beside it.
       'tv-features.*',
+      'widget-config.*',
       'metro.config.js',
       'src/lib/api/schema.d.ts',
     ],

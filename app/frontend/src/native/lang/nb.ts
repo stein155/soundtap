@@ -49,6 +49,9 @@ const nb: Record<AppKey, string> = {
   notListed: 'Står ikke høyttaleren din på listen?',
   opensAtOnce:
     'Finner appen en høyttaler med SoundTap, åpner den høyttaleren med en gang. Høyttalere med Boses programvare kan du deretter installere fra høyttalerlisten.',
+  widget: 'Widget',
+  widgetSpeaker: 'Hvilken høyttaler er denne widgeten for?',
+  widgetNoSpeaker: 'Åpne SoundTap for å finne høyttalerne dine',
 };
 
 export default nb;

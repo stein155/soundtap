@@ -47,6 +47,9 @@ const pl: Record<AppKey, string> = {
   notListed: 'Nie widzisz swojego głośnika?',
   opensAtOnce:
     'Jeśli aplikacja znajdzie głośnik z SoundTap, od razu go otworzy. Głośniki z oprogramowaniem Bose możesz potem zainstalować z listy głośników.',
+  widget: 'Widżet',
+  widgetSpeaker: 'Do którego głośnika jest ten widżet?',
+  widgetNoSpeaker: 'Otwórz SoundTap, aby znaleźć swoje głośniki',
 };
 
 export default pl;

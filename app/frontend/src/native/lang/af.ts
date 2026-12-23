@@ -49,6 +49,9 @@ const af: Record<AppKey, string> = {
   notListed: 'Is jou luidspreker nie gelys nie?',
   opensAtOnce:
     'As die toep ’n luidspreker met SoundTap vind, maak dit dit dadelik oop. Luidsprekers met Bose-sagteware kan jy daarna van die luidsprekerlys af installeer.',
+  widget: 'Legstuk',
+  widgetSpeaker: 'Vir watter luidspreker is hierdie legstuk?',
+  widgetNoSpeaker: 'Maak SoundTap oop om jou luidsprekers te vind',
 };
 
 export default af;

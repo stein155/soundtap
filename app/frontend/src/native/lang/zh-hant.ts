@@ -42,6 +42,9 @@ const zhhant: Record<AppKey, string> = {
   notListed: '清單中沒有您的揚聲器？',
   opensAtOnce:
     '如果應用程式找到安裝了 SoundTap 的揚聲器，會立即開啟它。執行 Bose 軟體的揚聲器，您之後可以從揚聲器清單中安裝。',
+  widget: '小工具',
+  widgetSpeaker: '此小工具用於哪個揚聲器？',
+  widgetNoSpeaker: '開啟 SoundTap 以尋找您的揚聲器',
 };
 
 export default zhhant;

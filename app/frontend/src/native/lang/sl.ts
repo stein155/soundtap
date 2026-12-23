@@ -46,6 +46,9 @@ const sl: Record<AppKey, string> = {
   notListed: 'Vašega zvočnika ni na seznamu?',
   opensAtOnce:
     'Če aplikacija najde zvočnik s SoundTapom, ga takoj odpre. Zvočnike s programsko opremo Bose lahko nato namestite s seznama zvočnikov.',
+  widget: 'Pripomoček',
+  widgetSpeaker: 'Za kateri zvočnik je ta pripomoček?',
+  widgetNoSpeaker: 'Odprite SoundTap in poiščite svoje zvočnike',
 };
 
 export default sl;

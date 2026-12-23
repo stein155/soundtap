@@ -49,6 +49,9 @@ const ja: Record<AppKey, string> = {
   notListed: 'スピーカーが一覧にありませんか？',
   opensAtOnce:
     'SoundTapのスピーカーが見つかると、アプリはすぐにそれを開きます。Boseのソフトウェアのスピーカーには、その後スピーカー一覧からインストールできます。',
+  widget: 'ウィジェット',
+  widgetSpeaker: 'このウィジェットで操作するスピーカーは？',
+  widgetNoSpeaker: 'SoundTapを開いてスピーカーを探してください',
 };
 
 export default ja;

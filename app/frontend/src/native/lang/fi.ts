@@ -48,6 +48,9 @@ const fi: Record<AppKey, string> = {
   notListed: 'Eikö kaiutintasi ole listalla?',
   opensAtOnce:
     'Jos sovellus löytää kaiuttimen, jossa on SoundTap, se avaa sen heti. Kaiuttimiin, joissa on Bosen ohjelmisto, voit sen jälkeen asentaa SoundTapin kaiutinluettelosta.',
+  widget: 'Widget',
+  widgetSpeaker: 'Mille kaiuttimelle tämä widget on?',
+  widgetNoSpeaker: 'Avaa SoundTap ja etsi kaiuttimesi',
 };
 
 export default fi;

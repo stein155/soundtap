@@ -49,6 +49,9 @@ const hu: Record<AppKey, string> = {
   notListed: 'Nem látja a hangszóróját?',
   opensAtOnce:
     'Ha az alkalmazás SoundTap hangszórót talál, azonnal megnyitja. A Bose szoftverét futtató hangszórókra ezután a hangszórólistából telepítheti.',
+  widget: 'Widget',
+  widgetSpeaker: 'Melyik hangszóróhoz tartozik ez a widget?',
+  widgetNoSpeaker: 'Nyissa meg a SoundTapet a hangszórói kereséséhez',
 };
 
 export default hu;

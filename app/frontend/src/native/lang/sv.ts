@@ -48,6 +48,9 @@ const sv: Record<AppKey, string> = {
   notListed: 'Saknas din högtalare i listan?',
   opensAtOnce:
     'Hittar appen en högtalare med SoundTap öppnas den direkt. Högtalare med Boses programvara kan du sedan installera från högtalarlistan.',
+  widget: 'Widget',
+  widgetSpeaker: 'Vilken högtalare är den här widgeten för?',
+  widgetNoSpeaker: 'Öppna SoundTap för att hitta dina högtalare',
 };
 
 export default sv;

@@ -44,6 +44,9 @@ const tr: Record<AppKey, string> = {
   notListed: 'Hoparlörünüz listede yok mu?',
   opensAtOnce:
     'Uygulama SoundTap yüklü bir hoparlör bulursa onu hemen açar. Bose yazılımlı hoparlörlere daha sonra hoparlör listesinden kurulum yapabilirsiniz.',
+  widget: 'Widget',
+  widgetSpeaker: 'Bu widget hangi hoparlör için?',
+  widgetNoSpeaker: 'Hoparlörlerinizi bulmak için SoundTap’i açın',
 };
 
 export default tr;

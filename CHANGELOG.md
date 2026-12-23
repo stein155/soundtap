@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- The Android app has two widgets for the home screen. The large one shows your six presets and what plays; a tap on a preset plays it without opening the app. The small one shows only what plays. Both have one button to stop or pause, follow the phone's light or dark mode, and work for the speaker you choose when you place them. To change the speaker later, hold the widget and open its settings.
+
 ### Changed
 
 - Playing a station from TuneIn or a song from Spotify now leaves the page where it is, so you can try another one. Before, the app jumped back to the home screen. The bar at the bottom shows what starts, and a tap on it opens the player.

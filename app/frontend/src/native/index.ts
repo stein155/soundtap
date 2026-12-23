@@ -4,7 +4,9 @@
 import './intl';
 import { registerRootComponent } from 'expo';
 import { installEventSource } from './eventSource';
-import App from '../App';
+import { whenMeasured } from './whenMeasured';
+import { registerWidgets } from './widget';
 
 installEventSource();
-registerRootComponent(App);
+registerRootComponent(whenMeasured(async () => import('../App')));
+registerWidgets();

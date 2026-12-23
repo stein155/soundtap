@@ -49,6 +49,9 @@ const it: Record<AppKey, string> = {
   notListed: 'Il tuo diffusore non è nell’elenco?',
   opensAtOnce:
     'Se l’app trova un diffusore con SoundTap, lo apre subito. I diffusori con il software Bose potrai poi installarli dall’elenco dei diffusori.',
+  widget: 'Widget',
+  widgetSpeaker: 'Per quale diffusore è questo widget?',
+  widgetNoSpeaker: 'Apri SoundTap per trovare i tuoi diffusori',
 };
 
 export default it;

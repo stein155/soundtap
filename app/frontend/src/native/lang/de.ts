@@ -49,6 +49,9 @@ const de: Record<AppKey, string> = {
   notListed: 'Fehlt Ihr Lautsprecher?',
   opensAtOnce:
     'Findet die App einen Lautsprecher mit SoundTap, öffnet sie ihn sofort. Lautsprecher mit Bose-Software können Sie danach aus der Lautsprecherliste installieren.',
+  widget: 'Widget',
+  widgetSpeaker: 'Für welchen Lautsprecher ist dieses Widget?',
+  widgetNoSpeaker: 'Öffnen Sie SoundTap, um Ihre Lautsprecher zu finden',
 };
 
 export default de;

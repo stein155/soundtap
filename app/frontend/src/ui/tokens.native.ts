@@ -5,74 +5,11 @@
 // (tokens.ts), for the theme the phone is in when the app starts.
 import { Appearance, Platform } from 'react-native';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
+import { dark, light } from './palette';
+import { startInsets } from './startInsets';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- React Native's style types take a number where the web's take a CSS string
 export const css = (value: string): number => value as unknown as number;
-
-const light = {
-  bg: '#f9f9f9',
-  surface: '#ffffff',
-  surface2: '#f0f0f0',
-  ink: '#111111',
-  ink2: '#333333',
-  ink3: '#5e5e5e',
-  onInk: '#ffffff',
-  accent: '#111111',
-  onAccent: '#ffffff',
-  switchOn: '#111111',
-  surface3: '#e5e5e5',
-  logoPlate: '#f1efec',
-  blurPlate: '#8d8680',
-  accentFill: '#111111',
-  onAccentFill: '#ffffff',
-  borderStrong: 'rgba(22, 24, 27, 0.14)',
-  danger: '#b90000',
-  rail: '#f0f0f0',
-  thumb: '#ffffff',
-  border: 'rgba(22, 24, 27, 0.07)',
-  sectionBar: '#ebebeb',
-  grip: '#d5d5d5',
-  press: 'rgba(17, 17, 17, 0.07)',
-  // What a TV's remote has its focus on (ui/Tap.tsx).
-  tvLit: 'rgba(17, 17, 17, 0.14)',
-  tvLitRound: 'rgba(17, 17, 17, 0.2)',
-  warnBg: '#fff4e5',
-  warnLine: '#e8b56a',
-  warnInk: '#4a3208',
-  focus: '#111111',
-};
-
-const dark: typeof light = {
-  bg: '#121212',
-  surface: '#1c1c1e',
-  surface2: '#2a2a2c',
-  ink: '#ffffff',
-  ink2: '#e6e6e6',
-  ink3: '#a3a3a3',
-  onInk: '#141619',
-  accent: '#f2f2f2',
-  onAccent: '#111111',
-  switchOn: '#8e8e93',
-  surface3: '#333333',
-  logoPlate: '#cfcbc6',
-  blurPlate: '#3a3734',
-  accentFill: '#f2f2f2',
-  onAccentFill: '#111111',
-  borderStrong: 'rgba(238, 240, 243, 0.16)',
-  danger: '#ff6b60',
-  rail: '#6a6a6c',
-  thumb: '#eef0f3',
-  border: 'rgba(238, 240, 243, 0.08)',
-  sectionBar: '#2a2a2c',
-  grip: '#4a4a4c',
-  press: 'rgba(255, 255, 255, 0.07)',
-  tvLit: 'rgba(255, 255, 255, 0.16)',
-  tvLitRound: 'rgba(255, 255, 255, 0.24)',
-  warnBg: '#3a2c14',
-  warnLine: '#8a6a2e',
-  warnInk: '#f6dfb6',
-  focus: '#ffffff',
-};
 
 export const isDark = Appearance.getColorScheme() === 'dark';
 
@@ -135,7 +72,7 @@ export const mono = { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' 
 // The device's safe area, as the web's env(safe-area-inset-*): the app draws edge to edge,
 // under the status bar and the home indicator, and every screen and sheet keeps clear of
 // them by these, as on the web. Read once at start, as a phone held upright.
-const edge = initialWindowMetrics?.insets ?? { top: 0, bottom: 0 };
+const edge = startInsets() ?? initialWindowMetrics?.insets ?? { top: 0, bottom: 0 };
 export const insetTop = edge.top;
 export const insetBottom = edge.bottom;
 export const safeTop = (px: number): number => px + insetTop;

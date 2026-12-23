@@ -49,6 +49,9 @@ const es: Record<AppKey, string> = {
   notListed: '¿No aparece tu altavoz?',
   opensAtOnce:
     'Si la app encuentra un altavoz con SoundTap, lo abre enseguida. Los altavoces con el software de Bose puedes instalarlos después desde la lista de altavoces.',
+  widget: 'Widget',
+  widgetSpeaker: '¿Para qué altavoz es este widget?',
+  widgetNoSpeaker: 'Abre SoundTap para encontrar tus altavoces',
 };
 
 export default es;

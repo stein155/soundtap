@@ -49,6 +49,9 @@ const fr: Record<AppKey, string> = {
   notListed: 'Votre enceinte n’apparaît pas ?',
   opensAtOnce:
     'Si l’app trouve une enceinte avec SoundTap, elle l’ouvre aussitôt. Vous pourrez ensuite installer les enceintes avec le logiciel Bose depuis la liste des enceintes.',
+  widget: 'Widget',
+  widgetSpeaker: 'Pour quelle enceinte est ce widget ?',
+  widgetNoSpeaker: 'Ouvrez SoundTap pour trouver vos enceintes',
 };
 
 export default fr;

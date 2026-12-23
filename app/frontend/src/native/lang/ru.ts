@@ -47,6 +47,9 @@ const ru: Record<AppKey, string> = {
   notListed: 'Вашего динамика нет в списке?',
   opensAtOnce:
     'Если приложение найдет динамик с SoundTap, оно сразу его откроет. Динамики с прошивкой Bose можно затем установить из списка динамиков.',
+  widget: 'Виджет',
+  widgetSpeaker: 'Для какого динамика этот виджет?',
+  widgetNoSpeaker: 'Откройте SoundTap, чтобы найти динамики',
 };
 
 export default ru;

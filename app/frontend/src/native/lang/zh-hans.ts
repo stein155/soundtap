@@ -41,6 +41,9 @@ const zhhans: Record<AppKey, string> = {
   notListed: '列表中没有您的扬声器？',
   opensAtOnce:
     '如果应用找到安装了 SoundTap 的扬声器，会立即打开它。运行 Bose 软件的扬声器，您之后可以从扬声器列表中安装。',
+  widget: '小组件',
+  widgetSpeaker: '此小组件用于哪个扬声器？',
+  widgetNoSpeaker: '打开 SoundTap 以查找您的扬声器',
 };
 
 export default zhhans;

@@ -46,6 +46,9 @@ const cs: Record<AppKey, string> = {
   notListed: 'Váš reproduktor tu není?',
   opensAtOnce:
     'Pokud aplikace najde reproduktor se SoundTap, hned ho otevře. Reproduktory se softwarem Bose pak můžete nainstalovat ze seznamu reproduktorů.',
+  widget: 'Widget',
+  widgetSpeaker: 'Pro který reproduktor je tento widget?',
+  widgetNoSpeaker: 'Otevřete SoundTap a najděte své reproduktory',
 };
 
 export default cs;

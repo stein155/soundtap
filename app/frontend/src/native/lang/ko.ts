@@ -46,6 +46,9 @@ const ko: Record<AppKey, string> = {
   notListed: '스피커가 목록에 없습니까?',
   opensAtOnce:
     '앱이 SoundTap 스피커를 찾으면 바로 엽니다. Bose 소프트웨어가 있는 스피커는 그 다음 스피커 목록에서 설치할 수 있습니다.',
+  widget: '위젯',
+  widgetSpeaker: '이 위젯은 어떤 스피커용입니까?',
+  widgetNoSpeaker: 'SoundTap을 열어 스피커를 찾으십시오',
 };
 
 export default ko;

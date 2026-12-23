@@ -48,6 +48,9 @@ const da: Record<AppKey, string> = {
   notListed: 'Står din højttaler ikke på listen?',
   opensAtOnce:
     'Finder appen en højttaler med SoundTap, åbner den den med det samme. Højttalere med Bose-software kan du derefter installere fra højttalerlisten.',
+  widget: 'Widget',
+  widgetSpeaker: 'Hvilken højttaler er denne widget til?',
+  widgetNoSpeaker: 'Åbn SoundTap for at finde dine højttalere',
 };
 
 export default da;

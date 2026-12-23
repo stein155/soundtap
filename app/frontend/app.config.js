@@ -7,6 +7,7 @@ const { execFileSync } = require('node:child_process');
 const { copyFileSync, mkdirSync } = require('node:fs');
 const { join } = require('node:path');
 const { makeFeaturesOptional } = require('./tv-features');
+const { withWidgets } = require('./widget-config');
 const {
   AndroidConfig,
   withAndroidManifest,
@@ -193,11 +194,13 @@ import android.os.Bundle
 
 module.exports = ({ config }) => {
   const version = releaseVersion(config.version);
-  return withTelevision(
-    withUploadSigning({
-      ...config,
-      version,
-      android: { ...config.android, versionCode: versionCode(version) },
-    })
+  return withWidgets(
+    withTelevision(
+      withUploadSigning({
+        ...config,
+        version,
+        android: { ...config.android, versionCode: versionCode(version) },
+      })
+    )
   );
 };

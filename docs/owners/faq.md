@@ -279,6 +279,12 @@ computer and add it to the home screen. It installs like an app, has light and d
 needs no app store, no account and no updates of its own: every speaker serves the current
 version.
 
+The Android app adds two widgets for the home screen: a large one with your six presets and
+what plays, and a small one with only what plays. Hold an empty spot on the home screen, choose
+Widgets and then SoundTap, and pick the speaker it is for. A widget looks again about every half
+hour, after each tap on it and when you leave the app, so in between it can lag behind what
+someone else started; the button beside the speaker's name looks at once.
+
 ### Does Spotify work?
 
 Yes, as **Spotify Connect**: the speaker shows up in the Spotify app like any other Connect

@@ -13,19 +13,17 @@ import { browse, browseStock, scanNetwork, type Access } from '../native/discove
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
 import { SpeakerList, type Stock } from '../native/gatewayList';
+import { GATEWAY_PREF, pinned } from '../native/gatewayPref';
 import { AddressPage, answers, HomeSkeleton, stillThere } from './gatewayParts';
 
 // The app's way in. The web page is served by a speaker and reaches every other one through
 // it. Here the last gateway is just one candidate alongside the current network's speakers.
-// EXPO_PUBLIC_SOUNDTAP_GATEWAY pins development builds to the demo server.
-const GATEWAY_PREF = 'soundtap.gateway';
 const WELCOMED_PREF = 'soundtap.welcomed';
 // How long the search shows rows still being looked for.
 const PATIENCE_MS = 6000;
 const CHECK_MS = 15000;
 const SCAN_AFTER_MS = 1500;
 
-const pinned = process.env['EXPO_PUBLIC_SOUNDTAP_GATEWAY'];
 // A development build may skip the mDNS searches, so it never finds the owner's own
 // speakers; the scan of the phone's own /24 still runs (on an emulator, its virtual network,
 // where a fake Bose speaker answers).

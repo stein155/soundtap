@@ -40,6 +40,9 @@ const th: Record<AppKey, string> = {
   notListed: 'ไม่เห็นลำโพงของคุณในรายการใช่ไหม',
   opensAtOnce:
     'หากแอปพบลำโพงที่ใช้ SoundTap แอปจะเปิดลำโพงนั้นทันที ส่วนลำโพงที่ใช้ซอฟต์แวร์ของ Bose คุณติดตั้งได้ภายหลังจากรายการลำโพง',
+  widget: 'วิดเจ็ต',
+  widgetSpeaker: 'วิดเจ็ตนี้สำหรับลำโพงใด',
+  widgetNoSpeaker: 'เปิด SoundTap เพื่อค้นหาลำโพงของคุณ',
 };
 
 export default th;
