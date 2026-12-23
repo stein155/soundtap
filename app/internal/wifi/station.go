@@ -750,19 +750,21 @@ func (m *Manager) joined(ctx context.Context, sess *session, confPath string, co
 
 // appendBootTrace adds line to the boot trace on flash. Init trims the trace only at boot, and
 // a network that drops and comes back adds a line each time: over weeks of uptime that would
-// fill the flash the settings live on. Once the trace reaches bootTraceMax, a join's line is dropped until the next boot's trim.
+// fill the flash the settings live on. Once the trace reaches bootTraceMax, a join's line is
+// dropped until the next boot's trim.
 func appendBootTrace(path, line string) {
-	if fi, err := os.Stat(path); err == nil && fi.Size() >= bootTraceMax {
+	info, err := os.Stat(path)
+	if err == nil && info.Size() >= bootTraceMax {
 		return
 	}
 
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, privateFileMode)
+	trace, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, privateFileMode)
 	if err != nil {
 		return // no flash: the RAM log has the join
 	}
 
-	_, _ = f.WriteString(line)
-	_ = f.Close()
+	_, _ = trace.WriteString(line)
+	_ = trace.Close()
 }
 
 // powerSaveState is what `iw dev <sta> get power_save` says.
