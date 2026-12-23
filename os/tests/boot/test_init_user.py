@@ -58,7 +58,7 @@ class UserHelpers(unittest.TestCase):
         self.init.run(f'SOUNDTAPD_USER=soundtapd\nshared_file "{f}"')
         self.assertFalse(f.is_symlink())
         self.assertEqual((f.read_text(), target.read_text()), ("", "keep\n"))
-        self.assertEqual(self.init.calls(), [f"chgrp soundtapd {f}", f"chmod 0664 {f}"])
+        self.assertEqual(self.init.calls(), [f"chown root:soundtapd {f}", f"chmod 0664 {f}"])
 
     def test_shared_file_keeps_what_is_there(self) -> None:
         """A shared file that exists keeps its content."""

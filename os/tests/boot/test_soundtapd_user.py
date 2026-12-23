@@ -108,7 +108,7 @@ class GrantSoundtapd(unittest.TestCase):
         init.run('SOUNDTAPD_USER=soundtapd\nshared_file "$RUN_DIR/ntp-servers"')
         self.assertFalse((init.run_dir / "ntp-servers").is_symlink())
         self.assertEqual(target.read_text(), "root's\n")
-        self.assertNotIn(f"chgrp soundtapd {target}", owner_calls(init))
+        self.assertNotIn(f"chown root:soundtapd {target}", owner_calls(init))
 
 
 class MigrateNVOwner(unittest.TestCase):
@@ -148,10 +148,26 @@ class MigrateNVOwner(unittest.TestCase):
         """The boot trace stays root's, writable by group soundtapd, which notes a Wi-Fi join in it."""
         user = str(os.getuid())
         calls, log = self.migrate(user)
-        self.assertIn(f"chgrp {user} /mnt/nv/soundtap-boot.log", calls)
+        # chown, not chgrp: a trace soundtapd created after a factory reset is root's again,
+        # or protected_regular would refuse init's own lines.
+        self.assertIn(f"chown root:{user} /mnt/nv/soundtap-boot.log", calls)
         self.assertIn("chmod 0664 /mnt/nv/soundtap-boot.log", calls)
-        self.assertFalse(any(c.startswith("chown") and "soundtap-boot.log" in c for c in calls), calls)
         self.assertNotIn("soundtap-boot.log", log)
+
+    def test_a_trace_flash_cannot_take_does_not_stop_the_boot(self) -> None:
+        """With /mnt/nv full or read-only and no trace, the hand-over goes on past it."""
+        with tempfile.TemporaryDirectory() as d:
+            init = InitScript(d)
+            for cmd in ("chown", "chgrp", "chmod"):
+                init.stub(cmd)
+            (init.run_dir / "persistent-storage").touch()
+            (init.nv / "soundtap").mkdir()
+            init.nv.chmod(0o555)  # the stubbed chmod leaves it so: the trace cannot be made
+            try:
+                done = init.run("SOUNDTAPD_USER=soundtapd\nmigrate_nv_owner\necho went-on", check=False)
+            finally:
+                init.nv.chmod(0o755)
+            self.assertIn("went-on", done.stdout, done.stderr)
 
     def test_later_boots_write_nothing_in_its_home(self) -> None:
         """Later boots change no owner in soundtapd's home."""

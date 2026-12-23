@@ -561,11 +561,7 @@ func TestJoinLeavesAFullBootTraceAlone(t *testing.T) {
 	bench := newRig(t, "rhino")
 	full := strings.Repeat("x", bootTraceMax-1) + "\n"
 
-	err := os.MkdirAll(filepath.Dir(bench.p.BootLog), 0o755)
-	if err == nil {
-		err = os.WriteFile(bench.p.BootLog, []byte(full), 0o600)
-	}
-
+	err := os.WriteFile(bench.p.BootLog, []byte(full), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -577,7 +573,7 @@ func TestJoinLeavesAFullBootTraceAlone(t *testing.T) {
 	bench.eventually("the join's bookkeeping", func() bool { return bench.joinCount() == 1 })
 
 	if got := bench.read(bench.p.BootLog); got != full {
-		t.Errorf("a full boot trace grew to %d bytes: %q", len(got), got[len(full)-1:])
+		t.Errorf("a full boot trace is now %d bytes, want %d", len(got), len(full))
 	}
 }
 

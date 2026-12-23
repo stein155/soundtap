@@ -32,7 +32,7 @@ type session struct {
 // stopped answering cannot stretch a 90 s join tenfold.
 const askTimeout = 3 * time.Second
 
-// bootTraceMax is the boot trace's size past which a join adds no line: init trims a trace
+// bootTraceMax is the boot trace's size at which a join adds no line: init trims a trace
 // above it at boot (storage.sh rotate_boot_logs).
 const bootTraceMax = 64 << 10
 
@@ -750,7 +750,7 @@ func (m *Manager) joined(ctx context.Context, sess *session, confPath string, co
 
 // appendBootTrace adds line to the boot trace on flash. Init trims the trace only at boot, and
 // a network that drops and comes back adds a line each time: over weeks of uptime that would
-// fill the flash the settings live on. Past bootTraceMax a line waits for the next boot's trim.
+// fill the flash the settings live on. Once the trace reaches bootTraceMax, a join's line is dropped until the next boot's trim.
 func appendBootTrace(path, line string) {
 	if fi, err := os.Stat(path); err == nil && fi.Size() >= bootTraceMax {
 		return

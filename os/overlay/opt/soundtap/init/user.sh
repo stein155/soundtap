@@ -27,8 +27,10 @@ shared_dir() {
 # open it), writable by group soundtapd. For what root and soundtapd's DHCP both write.
 shared_file() {
 	[ ! -L "$1" ] || rm -f "$1"
-	[ -e "$1" ] || : >"$1"
-	{ chgrp "${SOUNDTAPD_USER}" "$1" && chmod 0664 "$1"; } || log "ERROR: $1 not writable for soundtapd"
+	# true, not ':': a failed redirection on a special builtin ends the whole init script.
+	[ -e "$1" ] || true >"$1" || :
+	# chown, not chgrp: one that soundtapd created is root's again.
+	{ chown "root:${SOUNDTAPD_USER}" "$1" && chmod 0664 "$1"; } || log "ERROR: $1 not writable for soundtapd"
 }
 # grant <mode> <node...>: device nodes that exist go to group soundtapd with mode.
 grant() {
