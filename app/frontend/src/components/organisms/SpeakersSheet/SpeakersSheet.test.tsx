@@ -49,7 +49,7 @@ describe('SpeakersSheet', () => {
   // can be picked, to control one of them meanwhile.
   it('shows the update on the speaker that runs it, and lets another be picked', () => {
     act(() => setRun('kitchen', { phase: 'busy', stage: 'download', progress: 42, text: '' }));
-    const { getByRole, selected } = sheet();
+    const { getByRole, selected, unmount } = sheet();
     const rows = getByRole('radiogroup');
     expect(within(rows).getByRole('radio', { name: /Kitchen/u })).toHaveTextContent(
       'Updating… 42% done'
@@ -57,6 +57,8 @@ describe('SpeakersSheet', () => {
     expect(within(rows).getByRole('radio', { name: /Office/u })).not.toHaveTextContent('Updating');
     fireEvent.click(within(rows).getByRole('radio', { name: /Office/u }));
     expect(selected.select).toHaveBeenCalledWith('office');
+    // Before the sheet's entrance starts, which on a busy machine came after the test.
+    unmount();
   });
 
   it('holds the power of a speaker while it updates', async () => {
