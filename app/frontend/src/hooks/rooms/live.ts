@@ -12,6 +12,20 @@ const DEVICES_MS = 10000;
 const STATE_MS = 4000;
 const GROUPS_MS = 8000;
 
+// A timer's read, one at a time: a tick while the last read is still out is skipped. A read
+// slower than its interval (a speaker that answers late) would otherwise be overtaken by the
+// next every time and its answer dropped as stale, so none would ever land.
+function oneAtATime(read: () => Promise<void>): () => void {
+  let out = false;
+  return () => {
+    if (out) return;
+    out = true;
+    void read().finally(() => {
+      out = false;
+    });
+  };
+}
+
 // Everything at once: the device list first, then what each room plays and the groups.
 export function useRefresh(
   householdRef: HouseholdRef,
@@ -34,14 +48,16 @@ export function usePolling(
   useEffect(() => {
     if (!visible) return undefined;
     void refresh();
+    const devices = oneAtATime(loadDevices);
     const a = setInterval(() => {
       const { live, devicesRev, devicesWant } = householdRef.current;
-      if (!live || devicesRev === undefined || devicesRev !== devicesWant) void loadDevices();
+      if (!live || devicesRev === undefined || devicesRev !== devicesWant) devices();
     }, DEVICES_MS);
-    const b = setInterval(loadState, STATE_MS);
-    const c = setInterval(() => {
-      void loadGroups();
-    }, GROUPS_MS);
+    const b = setInterval(oneAtATime(loadState), STATE_MS);
+    const c = setInterval(
+      oneAtATime(async () => loadGroups()),
+      GROUPS_MS
+    );
     const pending = householdRef.current.timers;
     return () => {
       clearInterval(a);

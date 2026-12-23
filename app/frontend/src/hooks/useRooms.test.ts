@@ -224,6 +224,35 @@ describe('useRooms state polls', () => {
     }
   });
 
+  // A speaker that answers slower than the poll comes round: each poll used to overtake the
+  // one before and drop its answer as stale, so no answer ever landed.
+  it('lands an answer slower than the poll', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(api.getDevices)
+        .mockReset()
+        .mockResolvedValue([
+          { id: 'a', name: 'A', ip: '', model: 'ST10', online: true, self: true },
+          { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+        ]);
+      vi.mocked(api.getVolume)
+        .mockReset()
+        .mockImplementation(
+          async () =>
+            new Promise((r) => {
+              setTimeout(() => r(30), 5000);
+            })
+        );
+      const { result } = renderHook(() => useRooms('a'));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30000);
+      });
+      expect(result.current.rooms.find((r) => r.id === 'b')?.volume).toBe(30);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('closes the household stream while the page is hidden and reopens it on return', async () => {
     const close = vi.fn();
     vi.mocked(events.subscribeHousehold).mockClear().mockReturnValue(close);

@@ -19,6 +19,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Recently played no longer says "0 seconds ago", "1 day ago" or "44 days ago". It now says "now", "yesterday", "last week" or "last month", and counts in weeks, months and years once a station is older than a week.
 - After a station that could not be played, the message "This couldn't be played" no longer stays up while the next station you choose starts. It now goes as soon as the next one starts or the first one plays after all.
 - When a speaker refuses to store the station that plays on a preset, the app now says the speaker refused it. Before, it said the speaker was not responding.
+- When the speakers could not report over their live connection and one of them answered slowly, the other speakers in the app stopped updating: what they played and their volume stayed as they were until that speaker sped up again. They now keep updating, as often as the slowest speaker answers.
 
 ## [v0.1.0-alpha.42] - 2026-12-22
 
