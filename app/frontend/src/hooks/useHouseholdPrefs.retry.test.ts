@@ -19,13 +19,13 @@ describe('useHouseholdPrefs', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(api.getSettings)
       .mockResolvedValueOnce(null)
-      .mockResolvedValue(settingsFixture({ multiroom: { keepGroups: false, syncVolume: true } }));
+      .mockResolvedValue(settingsFixture());
     const { result } = renderHook(() => useHouseholdPrefs([room]));
     await waitFor(() => expect(api.getSettings).toHaveBeenCalledTimes(1));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });
-    await waitFor(() => expect(result.current.multiroom).not.toBeNull());
+    await waitFor(() => expect(result.current.integrations).not.toBeNull());
     vi.useRealTimers();
   });
 

@@ -119,9 +119,6 @@ export type MqttConfig = Schemas['Settings']['mqtt'];
 // standby clock's zone, else in `timezone`: the zone of the browser that saved it.
 export type AlarmConfig = Schemas['Alarm'];
 
-// Household multiroom preferences. Stored on every speaker; the UI writes them to all.
-export type MultiroomPrefs = Schemas['Settings']['multiroom'];
-
 // The receivers other apps play through, switched for the whole household.
 export type IntegrationsPrefs = Schemas['Settings']['integrations'];
 

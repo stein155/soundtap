@@ -16,7 +16,7 @@ vi.mock('../lib/api', async () => ({
 
 const rooms: Room[] = [room({ id: 'a', self: true })];
 
-describe('useHouseholdPrefs saveMultiroom', () => {
+describe('useHouseholdPrefs saveIntegrations', () => {
   // An older save that fails late must not undo a newer one.
   it('lets only the newest save roll back', async () => {
     let failOld: (e: Error) => void = vi.fn();
@@ -29,28 +29,28 @@ describe('useHouseholdPrefs saveMultiroom', () => {
       )
       .mockResolvedValueOnce(undefined);
     const { result } = renderHook(() => useHouseholdPrefs(rooms));
-    await waitFor(() => expect(result.current.multiroom).not.toBeNull());
+    await waitFor(() => expect(result.current.integrations).not.toBeNull());
     let older: Promise<boolean> = Promise.resolve(true);
     let newer: Promise<boolean> = Promise.resolve(true);
     act(() => {
-      older = result.current.saveMultiroom({ keepGroups: true, syncVolume: false });
+      older = result.current.saveIntegrations({ spotify: false, airplay: true });
     });
     await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
     act(() => {
-      newer = result.current.saveMultiroom({ keepGroups: true, syncVolume: true });
+      newer = result.current.saveIntegrations({ spotify: false, airplay: false });
     });
     await act(async () => {
       failOld(new Error('offline'));
       await older;
       await newer;
     });
-    expect(result.current.multiroom).toEqual({ keepGroups: true, syncVolume: true });
+    expect(result.current.integrations).toEqual({ spotify: false, airplay: false });
   });
 
   // When every overlapping save fails, the confirmed value comes back, not the
   // first save's unsaved one.
   it('rolls back to the stored value when both overlapping saves fail', async () => {
-    const stored = { keepGroups: false, syncVolume: false };
+    const stored = { spotify: true, airplay: true };
     let rejectFirst: (e: Error) => void = vi.fn();
     let rejectSecond: (e: Error) => void = vi.fn();
     vi.mocked(api.saveSettings).mockReset();
@@ -68,15 +68,15 @@ describe('useHouseholdPrefs saveMultiroom', () => {
           })
       );
     const { result } = renderHook(() => useHouseholdPrefs(rooms));
-    await waitFor(() => expect(result.current.multiroom).toEqual(stored));
+    await waitFor(() => expect(result.current.integrations).toEqual(stored));
     let first: Promise<boolean> = Promise.resolve(true);
     let second: Promise<boolean> = Promise.resolve(true);
     act(() => {
-      first = result.current.saveMultiroom({ keepGroups: true, syncVolume: false });
+      first = result.current.saveIntegrations({ spotify: false, airplay: true });
     });
     await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
     act(() => {
-      second = result.current.saveMultiroom({ keepGroups: true, syncVolume: true });
+      second = result.current.saveIntegrations({ spotify: false, airplay: false });
     });
     await act(async () => {
       rejectFirst(new Error('offline'));
@@ -86,7 +86,7 @@ describe('useHouseholdPrefs saveMultiroom', () => {
       rejectSecond(new Error('offline'));
       await second;
     });
-    expect(result.current.multiroom).toEqual(stored);
+    expect(result.current.integrations).toEqual(stored);
   });
 
   // A quick A, B, A must end as A on every speaker: saves go out in order and a
@@ -96,19 +96,19 @@ describe('useHouseholdPrefs saveMultiroom', () => {
     const sent: boolean[] = [];
     vi.mocked(api.saveSettings).mockReset();
     vi.mocked(api.saveSettings).mockImplementation(async (body) => {
-      const { multiroom } = body;
-      if (typeof multiroom === 'object' && multiroom !== null && 'keepGroups' in multiroom)
-        sent.push(multiroom.keepGroups === true);
+      const { integrations } = body;
+      if (typeof integrations === 'object' && integrations !== null && 'spotify' in integrations)
+        sent.push(integrations.spotify === true);
       return Promise.resolve();
     });
     const { result } = renderHook(() => useHouseholdPrefs(two));
-    await waitFor(() => expect(result.current.multiroom).not.toBeNull());
-    const a = { keepGroups: false, syncVolume: false };
-    const b = { keepGroups: true, syncVolume: false };
+    await waitFor(() => expect(result.current.integrations).not.toBeNull());
+    const a = { spotify: false, airplay: true };
+    const b = { spotify: true, airplay: true };
     await act(async () => {
-      void result.current.saveMultiroom(b);
-      void result.current.saveMultiroom(a);
-      await result.current.saveMultiroom(b);
+      void result.current.saveIntegrations(b);
+      void result.current.saveIntegrations(a);
+      await result.current.saveIntegrations(b);
     });
     // Only the last B goes out, once to each speaker.
     expect(sent).toEqual([true, true]);
@@ -124,8 +124,8 @@ describe('useHouseholdPrefs saveMultiroom', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue(undefined);
     const { result } = renderHook(() => useHouseholdPrefs(two));
-    await waitFor(() => expect(result.current.multiroom).not.toBeNull());
-    await act(async () => result.current.saveMultiroom({ keepGroups: true, syncVolume: false }));
+    await waitFor(() => expect(result.current.integrations).not.toBeNull());
+    await act(async () => result.current.saveIntegrations({ spotify: false, airplay: true }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getSettings, saveSettings } from '../lib/api';
 import { speakerArg, type Room } from './useRooms';
 import { refreshHeld } from './speaker/store';
-import type { IntegrationsPrefs, MultiroomPrefs } from '../lib/types';
+import type { IntegrationsPrefs } from '../lib/types';
 
 const RETRY_MS = 5000;
 
@@ -26,13 +26,10 @@ const write = async (key: string, value: unknown, targets: Room[]) =>
 
 // The household preferences a save writes, by settings key.
 interface Prefs {
-  multiroom: MultiroomPrefs;
   integrations: IntegrationsPrefs;
 }
 
 export interface HouseholdPrefs {
-  multiroom: MultiroomPrefs | null;
-  saveMultiroom: (next: MultiroomPrefs) => Promise<boolean>;
   mqttHost: string;
   integrations: IntegrationsPrefs | null;
   saveIntegrations: (next: IntegrationsPrefs) => Promise<boolean>;
@@ -43,7 +40,6 @@ export interface HouseholdPrefs {
 // they have been read there is nothing to change: a toggle would otherwise write a
 // default over the other preference.
 export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
-  const [multiroom, setMultiroom] = useState<MultiroomPrefs | null>(null);
   const [mqttHost, setMqttHost] = useState('');
   const [integrations, setIntegrations] = useState<IntegrationsPrefs | null>(null);
   const roomsRef = useRef(rooms);
@@ -58,9 +54,9 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
   // Read once a speaker is online to read from; with no room known yet at mount, that
   // is when discovery first finds one.
   const anyOnline = rooms.some((r) => r.online);
-  const loaded = multiroom !== null;
+  const loaded = integrations !== null;
   // A read that failed (a timeout, a speaker rebooting) is tried again a little later,
-  // instead of leaving the multiroom controls hidden until the view is reopened.
+  // instead of leaving the household controls hidden until the view is reopened.
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (loaded) return undefined;
@@ -75,8 +71,7 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
         retry = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
         return;
       }
-      confirmed.current = { multiroom: settings.multiroom, integrations: settings.integrations };
-      setMultiroom(settings.multiroom);
+      confirmed.current = { integrations: settings.integrations };
       setMqttHost(settings.mqtt.enabled ? settings.mqtt.host : '');
       setIntegrations(settings.integrations);
     });
@@ -132,10 +127,8 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
     queue.current = turn;
     return turn;
   };
-  const saveMultiroom = async (next: MultiroomPrefs) =>
-    saveEverywhere('multiroom', next, setMultiroom);
   const saveIntegrations = async (next: IntegrationsPrefs) =>
     saveEverywhere('integrations', next, setIntegrations);
 
-  return { multiroom, saveMultiroom, mqttHost, integrations, saveIntegrations };
+  return { mqttHost, integrations, saveIntegrations };
 }
