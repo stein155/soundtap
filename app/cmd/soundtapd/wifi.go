@@ -51,6 +51,8 @@ func startWifi(ctx context.Context, wifiConf string, log *slog.Logger) {
 	cfg.Joined = func() { syncClockAfterJoin(log) } //nolint:contextcheck // the clock sync outlives the join
 	cfg.Problem = wifiProblem
 	cfg.RadioBusy = bco.Flashing
+	// What the radio hears, for the ST20's BCO LAN watch; it goes nowhere on other models.
+	cfg.RadioHeard = bco.ReportRadio
 	cfg.RegulatoryProblem = wifiRegulatoryProblem
 	cfg.Log = log
 

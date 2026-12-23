@@ -36,10 +36,11 @@ type LANWatch struct {
 	// walk of /sys/class/net, every second for as long as the speaker runs.
 	UpPoll time.Duration
 	Log    *slog.Logger
-	// Radio reports whether the LAN answers over the BCO; nil means never checked. The
-	// own BCO app can wedge with its USB link alive and nothing on the air (ST20,
-	// 2026-10-23, while it led a multiroom group): the link check alone never noticed.
-	Radio      func() bool
+	// Radio reports whether the LAN answers over the BCO, and whether there was anything to
+	// judge (no gateway and no frames is nothing); nil means never checked. The own BCO app
+	// can wedge with its USB link alive and nothing on the air (ST20, 2026-10-23, while it
+	// led a multiroom group): the link check alone never noticed.
+	Radio      func() (bool, bool)
 	RadioPolls int // UpPoll polls between Radio checks
 	RadioMiss  int // consecutive failed checks before a power cycle; doubles per cycle that did not help
 	// Evidence, when set, is logged before a radio power cycle: what the BCO and its
@@ -48,6 +49,16 @@ type LANWatch struct {
 	// Held reports a BCO flash in progress: the link is down on purpose and a power cycle
 	// would abort the transfer. nil means never held.
 	Held func() bool
+	// Reports are the Wi-Fi manager's verdicts on the radio (ReportRadio), counted as Radio
+	// checks: the judge once the lease is gone and Radio has no gateway to ping. On
+	// 2026-12-23 the ST20's radio went deaf in standby; 60 s later the lease was dropped, and
+	// with no gateway every check passed while the radio heard nothing until a plug pull.
+	// nil means none.
+	Reports <-chan bool
+	// Cycled runs once the link is back after a radio power cycle: wlan0 and wlan1 are new
+	// netdevs, and the daemons on the old ones (a setup AP's hostapd above all) are of no
+	// more use. nil means nothing runs.
+	Cycled func()
 }
 
 // FlashHold is the file a BCO flash keeps while it runs; the LAN watch does not cycle the
@@ -108,6 +119,7 @@ func NewLANWatch(home string, log *slog.Logger) LANWatch {
 		Held:   func() bool { return flashHeld(FlashHold, time.Now()) },
 		// A check every 20 s, cycle after 3 misses: a wedged BCO is back within ~2 min.
 		Radio:      radioCheck(lanAnswers, lanRxPackets),
+		Reports:    radioReports,
 		Evidence:   wedgeEvidence,
 		RadioPolls: lanRadioPolls,
 		RadioMiss:  lanRadioMiss,
@@ -137,6 +149,8 @@ type lanRun LANWatch
 
 func (w *lanRun) run(ctx context.Context) {
 	miss := max(w.RadioMiss, 1)
+	cycled := false
+
 	for ctx.Err() == nil {
 		if !w.up(ctx) {
 			// Out of cycles: take the link only if it comes back by itself, so a dead BCO
@@ -151,7 +165,11 @@ func (w *lanRun) run(ctx context.Context) {
 			}
 		}
 
-		if w.watchRadio(ctx, &miss) {
+		if cycled && w.Cycled != nil && ctx.Err() == nil {
+			w.Cycled()
+		}
+
+		if cycled = w.watchRadio(ctx, &miss); cycled {
 			continue
 		}
 
@@ -175,26 +193,33 @@ func (w *lanRun) holdOff(ctx context.Context) {
 	}
 }
 
-// watchRadio waits while the link is there, and power-cycles the BCO when Radio fails
-// *miss checks in a row. It returns true after such a cycle. A LAN that stays dead (the
-// router, not the BCO) doubles *miss each time, so it is not cycled every minute.
+// watchRadio waits while the link is there, and power-cycles the BCO when the radio fails
+// *miss checks in a row: Radio's own, every RadioPolls polls, and the Wi-Fi manager's
+// Reports; a check with nothing to judge counts neither way. It returns true after such a
+// cycle. A LAN that stays dead (the router, not the BCO) doubles *miss each time, so it is
+// not cycled every minute.
 func (w *lanRun) watchRadio(ctx context.Context, miss *int) bool {
 	failed := 0
 
-	for polls := 1; ctx.Err() == nil && w.Link() != ""; polls++ {
-		sleepFor(ctx, cmp.Or(w.UpPoll, w.Poll))
+	drainReports(w.Reports) // what the radio did before the link was there is no evidence now
 
-		if w.Radio == nil || polls%max(w.RadioPolls, 1) != 0 {
+	for polls := 0; ctx.Err() == nil && w.Link() != ""; {
+		heard, judged, reported := w.look(ctx, &polls)
+		if !judged {
 			continue
 		}
 
-		if w.Radio() {
+		if heard {
 			failed, *miss = 0, max(w.RadioMiss, 1)
 
 			continue
 		}
 
 		failed++
+		if reported {
+			w.Log.Info("Wi-Fi reports the BCO radio deaf", "checks", failed, "cycle_at", *miss)
+		}
+
 		if failed < *miss || w.Held != nil && w.Held() {
 			continue
 		}
@@ -203,7 +228,7 @@ func (w *lanRun) watchRadio(ctx context.Context, miss *int) bool {
 			w.Log.Warn("BCO wedge evidence", "evidence", w.Evidence(ctx))
 		}
 
-		w.Log.Warn("BCO link up but the LAN does not answer, power-cycling the BCO", "checks", failed)
+		w.Log.Warn("BCO link up but the radio hears nothing, power-cycling the BCO", "checks", failed)
 
 		err := w.Cycle()
 		if err != nil {
@@ -216,6 +241,56 @@ func (w *lanRun) watchRadio(ctx context.Context, miss *int) bool {
 	}
 
 	return false
+}
+
+// look waits for the next check of the radio: a Wi-Fi manager's report, which arrives when it
+// comes, or Radio every RadioPolls polls. judged is false for a poll without a check and a
+// check with nothing to judge; reported marks the manager's. It returns heard, judged and
+// reported.
+func (w *lanRun) look(ctx context.Context, polls *int) (bool, bool, bool) {
+	select {
+	case <-ctx.Done():
+		return false, false, false
+	case heard := <-w.Reports:
+		return heard, true, true
+	case <-time.After(cmp.Or(w.UpPoll, w.Poll)):
+	}
+
+	*polls++
+	if w.Radio == nil || *polls%max(w.RadioPolls, 1) != 0 {
+		return false, false, false
+	}
+
+	heard, judged := w.Radio()
+
+	return heard, judged, false
+}
+
+// radioReports carries the Wi-Fi manager's verdicts to NewLANWatch's watch. One is kept while
+// none is waiting for it; the watch takes each at once while the link is up.
+//
+//nolint:gochecknoglobals // process-wide: the Wi-Fi manager and the LAN watch are soundtapd's
+var radioReports = make(chan bool, 1)
+
+// ReportRadio tells the LAN watch what the radio heard: false for a join whose scan found no
+// network at all or a setup AP that received nothing while it beaconed, true once it hears.
+// It never blocks: where no watch runs (any speaker but the ST20) the report goes nowhere.
+func ReportRadio(heard bool) {
+	select {
+	case radioReports <- heard:
+	default:
+	}
+}
+
+// drainReports drops the reports waiting in reports.
+func drainReports(reports <-chan bool) {
+	for {
+		select {
+		case <-reports:
+		default:
+			return
+		}
+	}
 }
 
 // up returns true once the link is there and addressed, false after Tries power cycles
@@ -298,27 +373,30 @@ func sleepFor(ctx context.Context, d time.Duration) {
 // and power-cycled it every few minutes. A working radio on a live Wi-Fi still
 // receives ARP, mDNS and broadcast traffic, and the failed ping's own ARP request is
 // answered; a wedged radio receives no frames at all. rx reports false when there is
-// no counter to read, which counts as no evidence either way.
-func radioCheck(ping func() bool, rxCount func() (uint64, bool)) func() bool {
+// no counter to read, which counts as no evidence either way. A ping that had no gateway to
+// ask (judged false) and no frames leave the check unjudged: the Wi-Fi manager's Reports
+// judge then.
+func radioCheck(ping func() (bool, bool), rxCount func() (uint64, bool)) func() (bool, bool) {
 	var (
 		last uint64
 		seen bool
 	)
 
-	return func() bool {
+	return func() (bool, bool) {
 		count, counted := rxCount()
 		grew := counted && seen && count != last
 		last, seen = count, counted
 
-		if ping() {
-			return true
+		answered, judged := ping()
+		if answered {
+			return true, true
 		}
 		// Read again after the ping: its ARP exchange is evidence too.
 		if after, countedAfter := rxCount(); countedAfter && counted && after != count {
 			last, grew = after, true
 		}
 
-		return grew
+		return grew, grew || judged
 	}
 }
 
@@ -379,17 +457,20 @@ func ipWithin(args ...string) (string, error) {
 	return ip(ctx, args...)
 }
 
-// lanAnswers pings the default gateway when the own BCO link carries it. No gateway (setup
-// AP, no lease yet, stock BCO) is not a failure: there is nothing to judge.
-func lanAnswers() bool {
+// lanAnswers pings the default gateway when the own BCO link carries it, and returns whether
+// it answered and whether there was a gateway to ask. The stock BCO's gadget always passes:
+// its LAN is the stock app's to keep. No gateway on the own link (setup AP, no lease yet, a
+// lease dropped) judges nothing either way. It used to pass, and on 2026-12-23 the lease a
+// deaf radio lost made every check after it pass.
+func lanAnswers() (bool, bool) {
 	n := lanNetdev()
 	if n == "" || usbID(sysNet, n) != ownLink {
-		return true
+		return true, true
 	}
 
 	gateway := defaultGateway("/proc/net/route")
 	if gateway == "" {
-		return true
+		return false, false
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), pingTimeout)
@@ -398,7 +479,7 @@ func lanAnswers() bool {
 	cmd := exec.CommandContext(ctx, "ping", "-c1", "-W3", gateway)
 	childproc.NetTool(cmd) // a raw ICMP socket
 
-	return cmd.Run() == nil
+	return cmd.Run() == nil, true
 }
 
 // wedgeEvidence is the BCO's UART output over two of its 3 s heartbeats and how the

@@ -179,7 +179,11 @@ type Config struct {
 	// RadioBusy reports a firmware flash of the radio's own processor (the ST20's BCO): its
 	// interface is gone for minutes, which is no probe failure.
 	RadioBusy func() bool
-	Log       *slog.Logger
+	// RadioHeard reports what the radio hears where the LAN cannot tell: false for a join
+	// whose scan found no network at all, true for one that found any. On the ST20 the LAN
+	// watch power-cycles a BCO that stays deaf (bco.ReportRadio); nil reports nothing.
+	RadioHeard func(heard bool)
+	Log        *slog.Logger
 }
 
 type kind int
@@ -372,6 +376,13 @@ func (m *Manager) transition(ctx context.Context, want kind) {
 		if !again {
 			return
 		}
+	}
+}
+
+// radioHeard passes a verdict on the radio to Config.RadioHeard.
+func (m *Manager) radioHeard(heard bool) {
+	if m.cfg.RadioHeard != nil {
+		m.cfg.RadioHeard(heard)
 	}
 }
 
@@ -619,7 +630,13 @@ func (m *Manager) joinOrRetry(ctx context.Context, nets []network) (*session, jo
 func (m *Manager) joinFailed(ctx context.Context, sess *session, confPath string, res *joinResult) (bool, error) {
 	good := confPath + ".good"
 	_ = os.WriteFile(m.state("wifi-join-failed"), []byte(res.reason+"\n"), publicFileMode)
-	m.log.Warn("wifi join failed", "reason", res.reason, "states", strings.Join(res.seen, " "))
+	m.log.Warn("wifi join failed", "reason", res.reason, "states", strings.Join(res.seen, " "), "bss", res.bss)
+	// No network at all in a whole join is a deaf radio, not one out of range: the ST20's
+	// BCO went deaf on 2026-12-23 and scanned nothing for minutes, where a healthy scan of
+	// the same room found 12.
+	if res.bss >= 0 {
+		m.radioHeard(res.bss > 0)
+	}
 
 	switch {
 	case exists(good) && !sameFile(confPath, good) && goodStandsIn(confPath, good, res.reason) &&

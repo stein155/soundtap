@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -305,10 +306,10 @@ func TestLANWatchCyclesAWedgedRadio(t *testing.T) {
 
 			return nil
 		},
-		Radio: func() bool {
+		Radio: func() (bool, bool) {
 			checks++
 
-			return false
+			return false, true
 		},
 		RadioPolls: 2,
 		RadioMiss:  3,
@@ -372,7 +373,7 @@ func TestRadioCheckJudgesTheRadioNotTheGateway(t *testing.T) {
 
 	rxOK := true
 	counter := func() (uint64, bool) { return received, rxOK }
-	noPing := func() bool { return false }
+	noPing := func() (bool, bool) { return false, true }
 
 	icmpFiltered := radioCheck(noPing, func() (uint64, bool) {
 		received += 7
@@ -380,7 +381,7 @@ func TestRadioCheckJudgesTheRadioNotTheGateway(t *testing.T) {
 		return received, true
 	})
 	for i := range 5 {
-		if !icmpFiltered() && i > 0 {
+		if !passes(icmpFiltered) && i > 0 {
 			t.Fatalf("check %d: a receiving radio behind an ICMP-dropping gateway failed", i)
 		}
 	}
@@ -389,29 +390,36 @@ func TestRadioCheckJudgesTheRadioNotTheGateway(t *testing.T) {
 
 	wedged := radioCheck(noPing, counter)
 	for i := range 5 {
-		if wedged() {
+		if passes(wedged) {
 			t.Fatalf("check %d: a radio that receives nothing passed", i)
 		}
 	}
 
-	pingSendsARP := radioCheck(func() bool {
+	pingSendsARP := radioCheck(func() (bool, bool) {
 		received++
 
-		return false
+		return false, true
 	}, counter)
-	if !pingSendsARP() {
+	if !passes(pingSendsARP) {
 		t.Fatal("the failed ping's answered ARP is evidence of a working radio")
 	}
 
 	rxOK = false
 
-	if !radioCheck(func() bool { return true }, counter)() {
+	if !passes(radioCheck(func() (bool, bool) { return true, true }, counter)) {
 		t.Fatal("a ping that answers passes without counters")
 	}
 
-	if radioCheck(noPing, counter)() {
+	if heard, judged := radioCheck(noPing, counter)(); heard || !judged {
 		t.Fatal("no counter and no ping is no evidence of a working radio")
 	}
+}
+
+// passes runs one radio check and reports whether it passed.
+func passes(check func() (bool, bool)) bool {
+	heard, _ := check()
+
+	return heard
 }
 
 // On the own BCO link the frames arrive on wlan0 and eth0 while bcolink0 stays at 0, also on a
@@ -439,14 +447,14 @@ func TestRadioCheckCountsTheOwnLinksPortsNotBcolink0(t *testing.T) {
 	setRx("bcolink0", 0)
 	setRx("wlan0", 100)
 
-	noPing := func() bool { return false }
+	noPing := func() (bool, bool) { return false, true }
 	healthy := radioCheck(noPing, func() (uint64, bool) { return rxPackets(root, "wlan0", "eth0") })
 	healthy() // the first check has nothing to compare with
 
 	for i := range 5 {
 		setRx("wlan0", uint64(200+i))
 
-		if !healthy() {
+		if !passes(healthy) {
 			t.Fatalf("check %d: a radio receiving on wlan0 failed because bcolink0 counts none", i)
 		}
 	}
@@ -460,7 +468,7 @@ func TestRadioCheckCountsTheOwnLinksPortsNotBcolink0(t *testing.T) {
 	wedged()
 
 	for i := range 5 {
-		if wedged() {
+		if passes(wedged) {
 			t.Fatalf("check %d: a radio that receives nothing on wlan0 or eth0 passed", i)
 		}
 	}
@@ -506,5 +514,135 @@ func TestLANWatchGivesUpOnAHungIP(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%s: no error with a hung ip", name)
 		}
+	}
+}
+
+// Without a gateway there is nothing to ping: no frames then is no verdict, frames still are.
+func TestRadioCheckWithoutAGatewayJudgesNothing(t *testing.T) {
+	t.Parallel()
+
+	var received uint64
+
+	noGateway := func() (bool, bool) { return false, false }
+	check := radioCheck(noGateway, func() (uint64, bool) { return received, true })
+
+	for i := range 3 {
+		if heard, judged := check(); heard || judged {
+			t.Fatalf("check %d: no gateway and no frames judged (heard %v)", i, heard)
+		}
+	}
+
+	received++
+
+	if heard, judged := check(); !heard || !judged {
+		t.Fatal("frames arriving without a gateway are evidence of a working radio")
+	}
+}
+
+// 2026-12-23: the ST20's radio went deaf in standby, two checks failed, and the Wi-Fi manager
+// dropped the lease 60 s later. With no gateway the checks judge nothing, so they neither cycle
+// nor clear the count: the manager's report of a join that found no network is the third
+// failure, the BCO is cycled, and the Wi-Fi manager starts over on the new netdevs.
+func TestLANWatchCyclesARadioTheWiFiFindsDeaf(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	var checks atomic.Int32
+
+	reports := make(chan bool)
+	cycled, restarted := make(chan struct{}, 1), make(chan struct{}, 1)
+	watch := wifiWatch(reports, cycled, restarted, func() (bool, bool) {
+		return false, checks.Add(1) <= 2 // two failed pings, then the lease is gone
+	})
+
+	go watch.Run(ctx)
+
+	for checks.Load() < 10 {
+		time.Sleep(time.Millisecond)
+	}
+
+	select {
+	case <-cycled:
+		t.Fatal("cycled on two failed checks and a lease gone")
+	default:
+	}
+
+	reports <- false
+
+	for _, step := range []chan struct{}{cycled, restarted} {
+		select {
+		case <-step:
+		case <-time.After(5 * time.Second):
+			t.Fatal("a deaf radio was not cycled, or the Wi-Fi manager not restarted after it")
+		}
+	}
+}
+
+// A radio that is fine with no saved network in range finds other networks, or hears probes
+// on the setup AP: each such report clears the count, so the deaf reports between them never
+// add up to a cycle. Three deaf ones in a row do.
+func TestLANWatchCountsDeafReportsInARow(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	reports := make(chan bool)
+	cycled := make(chan struct{}, 1)
+	watch := wifiWatch(reports, cycled, nil, func() (bool, bool) { return false, false })
+
+	go watch.Run(ctx)
+
+	// Each send waits for the watch to take it, so the one after a third deaf report in a
+	// row would only be taken after the cycle.
+	for _, heard := range []bool{false, false, true, false, false, true, false, true} {
+		reports <- heard
+	}
+
+	select {
+	case <-cycled:
+		t.Fatal("cycled a radio that heard between its deaf reports")
+	default:
+	}
+
+	for range 3 {
+		reports <- false
+	}
+
+	select {
+	case <-cycled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("three deaf reports in a row did not cycle the BCO")
+	}
+}
+
+// wifiWatch is a LAN watch whose link is always there, checking radio on every poll.
+func wifiWatch(reports chan bool, cycled, restarted chan struct{}, radio func() (bool, bool)) LANWatch {
+	return LANWatch{
+		Link: func() string { return "wlan0" },
+		Cycle: func() error {
+			cycled <- struct{}{}
+
+			return nil
+		},
+		Apply:      func(string) error { return nil },
+		Wait:       time.Millisecond,
+		Tries:      2,
+		Poll:       time.Millisecond,
+		UpPoll:     0,
+		Log:        slog.New(slog.DiscardHandler),
+		Radio:      radio,
+		RadioPolls: 1,
+		RadioMiss:  3,
+		Evidence:   nil,
+		Held:       nil,
+		Reports:    reports,
+		Cycled: func() {
+			if restarted != nil {
+				restarted <- struct{}{}
+			}
+		},
 	}
 }

@@ -152,7 +152,12 @@ func wireFirmwareLane(ctx context.Context, webSrv *web.Server, upd *update.Manag
 		}
 
 		//nolint:contextcheck // ctx is passed to Run; the context-free calls are inside internal/bco's watch
-		goSafe("bcoLAN", func() { bco.NewLANWatch(home, lanLog.With("comp", "bco-lan")).Run(ctx) })
+		watch := bco.NewLANWatch(home, lanLog.With("comp", "bco-lan"))
+		// A radio power cycle takes wlan0 and wlan1 away: the Wi-Fi manager starts over on the
+		// new ones, or a setup AP's hostapd stays on a netdev that is gone until its retry.
+		watch.Cycled = func() { _ = restartWifi(log) }
+
+		goSafe("bcoLAN", func() { watch.Run(ctx) })
 	}
 }
 

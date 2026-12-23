@@ -82,6 +82,7 @@ type joinResult struct {
 	took   int // seconds to an address
 	seen   []string
 	reason string // why it failed: no_address, wrong_password, refused, timeout, not_found
+	bss    int    // networks in the scan results when it failed, -1 when they could not be read
 }
 
 // supplicantConf is the configuration wpa_supplicant starts with: its control socket, and
@@ -505,7 +506,7 @@ func udhcpcArgs(iface, pidfile, hostname string) []string {
 // results seen so far: on the ST20 a slow join finished in the same second as the BCO's LAN
 // link came up, and this splits it into scan, association and DHCP.
 func (m *Manager) waitJoin(ctx context.Context, sess *session, saved *network) joinResult {
-	res := joinResult{assoc: -1}
+	res := joinResult{assoc: -1, bss: -1}
 	state := ""
 	// The window is wall-clock time: a poll can take seconds when wpa_supplicant waits on the
 	// ST20's BCO driver, and 90 polls then stretched "90 s" of "Connecting" to minutes.
@@ -557,6 +558,11 @@ func (m *Manager) waitJoin(ctx context.Context, sess *session, saved *network) j
 	}
 
 	res.reason = m.failReason(ctx, sess, res.seen, saved)
+
+	bss, err := sess.scanResults(ctx)
+	if err == nil {
+		res.bss = len(bss)
+	}
 
 	return res
 }

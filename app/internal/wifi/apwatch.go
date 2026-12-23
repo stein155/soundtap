@@ -17,6 +17,12 @@ import (
 // apStartRounding is how finely the time to the first beacon is logged.
 const apStartRounding = 100 * time.Millisecond
 
+// apDeafAfter is how long the ST20's setup AP may beacon without receiving a frame or a probe
+// before its radio counts as deaf. On 2026-12-23 a healthy one had 40 probes at its first look,
+// 12 s after it began, and kept at ~3 a second; the deaf one had none after 120 beacons and none
+// a minute later, until a plug pull.
+const apDeafAfter = 30 * time.Second
+
 // apWatchQuiet is how many looks apart the setup AP's state is logged when only its running
 // counters changed: once a minute at the speaker's 10 s.
 const apWatchQuiet = 6
@@ -27,6 +33,8 @@ const apWatchQuiet = 6
 // probe responses, the core's receive counters and each associated client. Its first beacon
 // is logged once, with the time since "starting the setup AP". A phone that joins and gets no
 // address then shows where its frames stopped: at the radio, the BCO, the link or udhcpd.
+// Where the BCO counts beacons the watch also judges the radio once (judgeAP) and reports it
+// (Config.RadioHeard).
 func (m *Manager) watchAP(ctx context.Context, started time.Time) {
 	every := m.cfg.Timing.APWatch
 	if every <= 0 {
@@ -38,17 +46,21 @@ func (m *Manager) watchAP(ctx context.Context, started time.Time) {
 	safego.Go("wifi-apwatch", func() {
 		var lastEvent, lastAll string
 
-		var logged time.Time
+		var logged, beaconing time.Time
 
-		beaconing := false
+		verdict := apUndecided
 
 		for sleep(ctx, every) && m.apGen.Load() == gen && exists(m.state("setup-ap")) {
 			state := m.readAPState()
-			if !beaconing && state.counter("beacons") > 0 {
-				beaconing = true
+			if beaconing.IsZero() && state.counter("beacons") > 0 {
+				beaconing = time.Now()
 
 				m.log.Info("setup AP beaconing", "after", time.Since(started).Round(apStartRounding),
 					"first_beacon_ms", state.counter("first_beacon_ms"))
+			}
+
+			if verdict == apUndecided && !beaconing.IsZero() {
+				verdict = m.judgeRadio(&state, time.Since(beaconing))
 			}
 
 			// What a phone does logs at once; the counters that change on every look
@@ -61,6 +73,45 @@ func (m *Manager) watchAP(ctx context.Context, started time.Time) {
 			}
 		}
 	})
+}
+
+// apVerdict is what the setup AP's counters say of the radio.
+type apVerdict int
+
+const (
+	apUndecided apVerdict = iota
+	apHeard               // it received a frame or a probe
+	apDeaf                // it beaconed for apDeafAfter and received neither
+)
+
+// judgeAP judges a look at a setup AP that has beaconed for beaconing. The BCO counts what
+// reached its AP (rx) and the probes it answered: a healthy one sees phones probe within
+// seconds, a deaf radio sees nothing however long it beacons.
+func judgeAP(state *apState, beaconing time.Duration) apVerdict {
+	switch {
+	case state.counter("rx") > 0 || state.counter("probes") > 0:
+		return apHeard
+	case state.counter("beacons") > 0 && beaconing >= apDeafAfter:
+		return apDeaf
+	default:
+		return apUndecided
+	}
+}
+
+// judgeRadio judges the radio by a look at the setup AP (judgeAP) and reports a verdict.
+func (m *Manager) judgeRadio(state *apState, beaconing time.Duration) apVerdict {
+	verdict := judgeAP(state, beaconing)
+	if verdict == apHeard {
+		m.radioHeard(true)
+	}
+
+	if verdict == apDeaf {
+		m.log.Warn("setup AP deaf: it beacons but receives nothing", "beacons", state.counter("beacons"),
+			"beaconing", beaconing.Round(time.Second))
+		m.radioHeard(false)
+	}
+
+	return verdict
 }
 
 // worthLogging says whether a look at the setup AP goes into the log: at once when a phone did

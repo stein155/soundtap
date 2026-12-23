@@ -176,11 +176,19 @@ stops playback, so a cycle needs evidence about the BCO itself:
   received frames since the previous check. A working radio on a live Wi-Fi always receives
   something (ARP, mDNS, broadcasts, the answer to the failed ping's own ARP request); the wedge
   receives nothing.
+- Without a gateway (setup AP, no lease yet, a lease dropped) the check judges nothing unless
+  frames arrived, and the Wi-Fi manager's verdicts count instead: a join whose scan found no
+  network at all, or a setup AP that beaconed for 30 s and received neither a frame nor a probe,
+  fails; a join that found any network, or a setup AP that received one, passes. A radio that is
+  fine but has its saved network out of range still finds the neighbours' networks or hears
+  phones probe. On 2026-12-23 an ST20's radio went deaf in standby; the lease was dropped a
+  minute later, and while a missing gateway counted as a pass the watch never cycled it.
 - Three failed checks in a row lead to a cycle. The threshold doubles after each cycle that did
   not help, up to 32.
-- There is no cycle while a BCO flash holds the watch (`/run/soundtap/bco-flash`), while there is
-  no gateway (setup AP, no lease yet), or with stock BCO firmware.
-- Before each cycle the watch logs the BCO's UART and the netdev counters.
+- There is no cycle while a BCO flash holds the watch (`/run/soundtap/bco-flash`), or with stock
+  BCO firmware.
+- Before each cycle the watch logs the BCO's UART and the netdev counters. Once the link is back
+  after it, the Wi-Fi manager starts over on the new `wlan0` and `wlan1`.
 
 The same watch power-cycles the BCO when its link misses the boot, a bounded number of times. No
 other watchdog reboots the SCM or restarts its networking because the gateway does not answer

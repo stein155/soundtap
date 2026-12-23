@@ -894,6 +894,36 @@ func TestNetworkNotThereIsTriedSooner(t *testing.T) {
 	}
 }
 
+// 2026-12-23: the ST20's radio went deaf and its join scanned nothing for 90 s, where the same
+// room showed 12 networks before. A join whose scan finds no network at all reports a deaf
+// radio; one that finds others, but not the saved one, a radio that hears.
+func TestJoinReportsWhatTheRadioHears(t *testing.T) {
+	t.Parallel()
+
+	for _, tcase := range []struct {
+		name string
+		scan []string
+		want bool
+	}{
+		{"no network at all", nil, false},
+		{"only the neighbours", []string{"cafe"}, true},
+	} {
+		t.Run(tcase.name, func(t *testing.T) {
+			t.Parallel()
+
+			bench := newRig(t, "rhino")
+			bench.save("home", "homepass1")
+			bench.sys.scan = tcase.scan
+			bench.start()
+			bench.eventually("a verdict", func() bool { return len(bench.verdicts()) > 0 })
+
+			if got := bench.verdicts()[0]; got != tcase.want {
+				t.Fatalf("reported heard=%v, want %v", got, tcase.want)
+			}
+		})
+	}
+}
+
 func TestJoinFailureReasons(t *testing.T) {
 	t.Parallel()
 

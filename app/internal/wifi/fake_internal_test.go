@@ -766,6 +766,7 @@ type rig struct {
 	m        *Manager
 	conf     string
 	problems []string
+	heard    []bool // the radio verdicts reported (Config.RadioHeard)
 	joins    int
 	mu       sync.Mutex
 	cancel   context.CancelFunc
@@ -814,7 +815,7 @@ func newRig(t *testing.T, variant string) *rig {
 
 	bench := &rig{
 		t: t, dir: dir, p: paths, sys: nil, m: nil, conf: filepath.Join(dir, "nv", "wifi.conf"),
-		problems: nil, joins: 0, mu: sync.Mutex{}, cancel: nil, done: nil,
+		problems: nil, heard: nil, joins: 0, mu: sync.Mutex{}, cancel: nil, done: nil,
 	}
 	bench.sys = newFakeSys(t, &paths)
 	bench.m = New(Config{
@@ -837,7 +838,12 @@ func newRig(t *testing.T, variant string) *rig {
 		},
 		RegulatoryProblem: nil,
 		RadioBusy:         nil,
-		Log:               quiet(),
+		RadioHeard: func(heard bool) {
+			bench.mu.Lock()
+			bench.heard = append(bench.heard, heard)
+			bench.mu.Unlock()
+		},
+		Log: quiet(),
 	})
 
 	return bench
@@ -900,6 +906,14 @@ func (r *rig) lastProblem() string {
 	}
 
 	return r.problems[len(r.problems)-1]
+}
+
+// verdicts is the radio verdicts reported so far.
+func (r *rig) verdicts() []bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return slices.Clone(r.heard)
 }
 
 func (r *rig) joinCount() int {

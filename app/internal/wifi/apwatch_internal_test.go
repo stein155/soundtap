@@ -5,9 +5,12 @@ package wifi
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -90,7 +93,7 @@ func TestSetupAPStateIsLoggedWhenItChanges(t *testing.T) {
 		mgr := New(Config{
 			Conf: "", Baked: "", STA: "", AP: "", Variant: "spotty", Paths: paths, Timing: timing, Sys: nil,
 			Hostname: nil, SetupSSID: nil, Ready: nil, Joined: nil, Problem: nil, RegulatoryProblem: nil,
-			RadioBusy: nil, Log: slog.New(slog.NewTextHandler(&out, nil)),
+			RadioBusy: nil, RadioHeard: nil, Log: slog.New(slog.NewTextHandler(&out, nil)),
 		})
 
 		mgr.watchAP(t.Context(), time.Now())
@@ -203,5 +206,122 @@ func TestShortMACKeepsTheLastThreeOctets(t *testing.T) {
 
 	if got := shortMAC("odd"); got != "odd" {
 		t.Fatalf("shortMAC(odd) = %q", got)
+	}
+}
+
+// The ST20's setup AP status lines of 2026-12-23: a healthy radio's first look, and the deaf
+// one's after the drop, both about 12 s into beaconing.
+const (
+	healthyAPLook = "wlan1_rx_packets=0 wlan1_tx_packets=57 wlan1_rx_dropped=0 wlan1_tx_dropped=0 up=1 " +
+		"probes=40 rx=40 tx_ok=1938 tx_failed=7 tx_dropped=0 to_scm=2230 beacons=119 first_beacon_ms=0 " +
+		"core_to_us=21 core_filter_missed=4 core_client_data=0"
+	deafAPLook = "wlan1_rx_packets=0 wlan1_tx_packets=74 wlan1_rx_dropped=0 wlan1_tx_dropped=0 up=1 " +
+		"probes=0 rx=0 tx_ok=3293 tx_failed=25 tx_dropped=0 to_scm=4659 beacons=120 first_beacon_ms=0 " +
+		"core_to_us=0 core_filter_missed=0 core_client_data=0"
+)
+
+// stateFromLog is the look a "setup AP status" line logged.
+func stateFromLog(line string) apState {
+	state := apState{names: nil, values: map[string]uint64{}, groups: map[string]string{}, clients: nil}
+
+	for field := range strings.FieldsSeq(line) {
+		name, value, _ := strings.Cut(field, "=")
+
+		v, err := strconv.ParseUint(value, 0, 64)
+		if err == nil {
+			state.add(name, v)
+		}
+	}
+
+	return state
+}
+
+func TestJudgeAPByWhatItReceived(t *testing.T) {
+	t.Parallel()
+
+	healthy, deaf := stateFromLog(healthyAPLook), stateFromLog(deafAPLook)
+	silent := stateFromLog("up=1 probes=0 rx=0 beacons=0")
+
+	for _, tcase := range []struct {
+		name      string
+		look      *apState
+		beaconing time.Duration
+		want      apVerdict
+	}{
+		{"healthy at its first look", &healthy, 12 * time.Second, apHeard},
+		{"deaf, but only 12 s in", &deaf, 12 * time.Second, apUndecided},
+		{"deaf for 30 s", &deaf, apDeafAfter, apDeaf},
+		{"no beacon yet", &silent, time.Minute, apUndecided},
+	} {
+		if got := judgeAP(tcase.look, tcase.beaconing); got != tcase.want {
+			t.Errorf("%s: %d, want %d", tcase.name, got, tcase.want)
+		}
+	}
+}
+
+// A setup AP that beacons and receives nothing for apDeafAfter reports a deaf radio, once; one
+// that hears a probe reports a radio that hears. An AP without the BCO's counters reports
+// nothing.
+func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
+	t.Parallel()
+
+	for _, tcase := range []struct {
+		name, ap string
+		want     []bool
+	}{
+		{"deaf", "up 1\nbeacons 120\nprobes 0\nrx 0\n", []bool{false}},
+		{"healthy", "up 1\nbeacons 119\nprobes 40\nrx 40\n", []bool{true}},
+		{"no BCO counters", "", nil},
+	} {
+		t.Run(tcase.name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				dir := t.TempDir()
+				paths := DefaultPaths()
+				paths.SysNet, paths.State = filepath.Join(dir, "net"), filepath.Join(dir, "st")
+				writeFile(t, filepath.Join(paths.SysNet, "wlan1", "statistics", "rx_packets"), "0\n")
+				writeFile(t, filepath.Join(paths.State, "setup-ap"), "")
+
+				apFile := filepath.Join(paths.SysNet, "bcolink0", "bco", "ap")
+				if tcase.ap != "" {
+					writeFile(t, apFile, tcase.ap)
+				}
+
+				var (
+					mu    sync.Mutex
+					heard []bool
+				)
+
+				mgr := New(Config{
+					Conf: "", Baked: "", STA: "", AP: "", Variant: "spotty", Paths: paths, Timing: DefaultTiming(),
+					Sys: nil, Hostname: nil, SetupSSID: nil, Ready: nil, Joined: nil, Problem: nil,
+					RegulatoryProblem: nil, RadioBusy: nil, Log: slog.New(slog.DiscardHandler),
+					RadioHeard: func(h bool) { mu.Lock(); heard = append(heard, h); mu.Unlock() },
+				})
+
+				ctx, cancel := context.WithCancel(t.Context())
+				defer cancel()
+
+				mgr.watchAP(ctx, time.Now())
+				time.Sleep(time.Minute)
+
+				if tcase.ap != "" {
+					// What the radio does after its verdict is reported no more.
+					writeFile(t, apFile, "up 1\nbeacons 900\nprobes 3\nrx 3\n")
+				}
+
+				time.Sleep(time.Minute)
+				cancel()
+				synctest.Wait()
+
+				mu.Lock()
+				defer mu.Unlock()
+
+				if !slices.Equal(heard, tcase.want) {
+					t.Fatalf("reported %v, want %v", heard, tcase.want)
+				}
+			})
+		})
 	}
 }
