@@ -1044,9 +1044,11 @@ main(void)
 		fake_handoff_works = false;
 		assert(!boot_served(&run) && traced(" MLO@rom! handoff"));
 		fake_handoff_works = true;
-		/* No ROM on the bus by the deadline: nothing is served. */
+		/* No ROM on the bus by the deadline: nothing is served, after the whole wait for it. */
 		fake_rom.arrives_ms = fake_clock_ms + DEVICE_WAIT_MS + 1000;
+		uint64_t waited_from = now_ms();
 		assert(!boot_served(&run) && traced(""));
+		assert(now_ms() - waited_from >= DEVICE_WAIT_MS);
 		fake_rom.arrives_ms = 0;
 		netconsole_seconds = 0;
 		mode = (struct mode){ 0 };

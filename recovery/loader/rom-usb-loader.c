@@ -897,10 +897,13 @@ rndis_open(struct hotplug_session *session, struct rndis_device *rndis)
 	 * (2 s once ran out on a busy host).
 	 */
 	rc = libusb_open(session->device, &rndis->handle);
-	for (unsigned try = 0; rc == LIBUSB_ERROR_ACCESS && try < 400; try++) {
+	unsigned waits = 0;
+	for (; rc == LIBUSB_ERROR_ACCESS && waits < 400; waits++) {
 		nanosleep(&(struct timespec){ .tv_nsec = 25000000L }, NULL);
 		rc = libusb_open(session->device, &rndis->handle);
 	}
+	if (waits > 0)
+		log_line("waited %u ms for udev to open up the node", waits * 25);
 	if (rc != LIBUSB_SUCCESS) {
 		log_line("cannot open USB device: %s", libusb_error_name(rc));
 		if (rc == LIBUSB_ERROR_ACCESS)
