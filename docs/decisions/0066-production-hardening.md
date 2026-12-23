@@ -159,7 +159,7 @@ helper never opens a path soundtapd names and runs no shell. Each request is log
 | `hostname.set` | `sethostname` | not one lowercase DNS label |
 | `gpio.export` | export the line and hand its attributes to soundtapd | not one of the keypad, ST20 amplifier and panel lines soundtapd drives |
 | `spotify.forget` | `/mnt/nv/spotify/system/credentials.json` removed, without leaving `/mnt/nv`; none there is a success | — |
-| `clock.sync`, `log.save`, `bt.ctl`, `nv.reset` | `init.d/soundtap sync-clock`; `init.d/soundtap save-log`, the RAM log's last 32 KiB as `/mnt/nv/soundtap/current-boot.log`, before soundtapd reboots the soundbar (ADR 0109); `bt-ctl.sh VERB`; `/mnt/nv/{spotify,bluetooth,bluealsa}` removed and made again, Spotify's and bluealsa's for their users; `/mnt/nv/soundtap-boot.log`, `/mnt/nv/soundtap-netfail.log` and `/tmp/soundtap.log.0` removed, `/tmp/soundtap.log` emptied (only a regular file with one link, opened without following a link) | a verb bt-ctl.sh does not have |
+| `clock.sync`, `bt.ctl`, `nv.reset` | `init.d/soundtap sync-clock`; `bt-ctl.sh VERB`; `/mnt/nv/{spotify,bluetooth,bluealsa}` removed and made again, Spotify's and bluealsa's for their users; `/mnt/nv/soundtap-boot.log`, `/mnt/nv/soundtap-netfail.log` and `/tmp/soundtap.log.0` removed, `/tmp/soundtap.log` emptied (only a regular file with one link, opened without following a link) | a verb bt-ctl.sh does not have |
 
 On a NAND boot whose running slot cannot be told from the command line no slot is writable; a RAM
 boot runs neither slot and may write either, as the recovery plan does. The running slot,

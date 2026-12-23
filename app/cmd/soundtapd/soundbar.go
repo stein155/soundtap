@@ -6,8 +6,6 @@ package main
 import (
 	"context"
 	"log/slog"
-	"os"
-	"os/exec"
 
 	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/lpm"
@@ -42,25 +40,6 @@ func resumesAfterBarReboot(profile *model.Model) bool {
 	return profile.Name == model.ST300 && profile.Type == model.Named(model.ST300).Type
 }
 
-// saveLog keeps the tail of the RAM log on flash now, through the boot script's save-log,
-// as root (ADR 0066): a bar reboot cuts the module's power, and the 15-minute save before
-// it may be up to 15 minutes old.
-func saveLog(ctx context.Context, log *slog.Logger) {
-	var err error
-
-	switch _, missing := os.Stat(initScript); {
-	case rootHelper != nil:
-		err = rootHelper.SaveLog()
-	case missing == nil:
-		err = exec.CommandContext(ctx, initScript, "save-log").Run()
-	default: // a development run: no boot script, no log to keep
-	}
-
-	if err != nil {
-		log.Warn("log save", "err", err)
-	}
-}
-
 // wireSoundbar hands the SoundTouch 300's soundbar processor to the web server and runs
 // the link to it (ADR 0109).
 func wireSoundbar(
@@ -69,7 +48,6 @@ func wireSoundbar(
 	bar := soundbar
 	bar.BootConfirmed = webSrv.BootConfirmed
 	bar.ResumeAfterReboot = resumesAfterBarReboot(&board)
-	bar.SaveLog = func() { saveLog(ctx, log) }
 	bar.Problem = func(refused bool) {
 		if !refused {
 			problems.clear("soundbar")

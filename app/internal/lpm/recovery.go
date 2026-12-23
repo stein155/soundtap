@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -135,42 +136,88 @@ func (l *Link) rebootBar(
 
 	mark = rebootMark{Sent: now, Why: why, Silent: silent.Round(time.Second).String(), Talked: talked}
 
+	// The log before the mark: a mark on disk with no reboot after it would block every
+	// later one, and the save may take a while.
+	log.Error("lpm "+why+"; rebooting the bar", "silent", mark.Silent, "talked", talked)
+	l.saveLog(log)
+
 	err = atomicjson.Write(l.rebootPath, mark, rebootMarkMode)
 	if err != nil {
-		log.Error("lpm "+why+"; not rebooting the bar", "err", err)
+		log.Error("lpm "+why+"; not rebooting the bar after all", "err", err)
 
 		return false
 	}
 
-	log.Error("lpm "+why+"; rebooting the bar", "silent", mark.Silent, "talked", talked)
-	l.saveLog()
 	send("reboot", lpmFrame(lpmProcessor, lpmReboot, nil))
 
 	return true
 }
 
-// lpmLogWait is how long rebootBar waits for SaveLog: a save that hangs must not hold back
-// the reboot.
-const lpmLogWait = 10 * time.Second
+// The init script keeps the last lpmLogKeep bytes of the RAM log as current-boot.log every
+// 15 minutes (save-log), which the next boot rotates into previous-boot.log. A bar reboot
+// cuts the module's power, so rebootBar keeps them itself first: the 2026-12-23 reboots
+// left logs that ended 2 to 14 minutes before them, without the silence that caused them.
+const (
+	lpmLogKeep = 32 << 10
+	// lpmLogWait is how long rebootBar waits for the save: one that hangs on the flash must
+	// not hold back the reboot, nor silenceLoop past stuck's limit.
+	lpmLogWait = 5 * time.Second
+	// lpmLogDrain lets the line that announces the reboot reach the file first: soundtapd's
+	// log goes through a FIFO, logger and syslogd (ADR 0066).
+	lpmLogDrain = 300 * time.Millisecond
+)
 
-// saveLog runs SaveLog, waiting for it at most lpmLogWait.
-func (l *Link) saveLog() {
-	if l.SaveLog == nil {
-		return
-	}
+// saveLog writes the tail of the RAM log to bootLog, synced, waiting at most lpmLogWait. The
+// directory is soundtapd's own, so it needs no root (ADR 0066); a save of init's at the same
+// time writes a temporary file of its own, and either result keeps the reboot's cause.
+func (l *Link) saveLog(log *slog.Logger) {
+	done := make(chan error, 1)
 
-	done := make(chan struct{})
-
+	// ponytail: right after syslogd rotated the RAM log the tail is short; add soundtap.log.0
+	// if that ever costs a cause.
 	safego.Go("lpmSaveLog", func() {
-		defer close(done)
-
-		l.SaveLog()
+		time.Sleep(lpmLogDrain)
+		done <- copyTail(l.ramLog, l.bootLog, lpmLogKeep)
 	})
 
 	select {
-	case <-done:
+	case err := <-done:
+		if err != nil {
+			log.Warn("lpm log save", "err", err)
+		}
 	case <-time.After(lpmLogWait):
+		log.Warn("lpm log save", "err", "still writing after "+lpmLogWait.String())
 	}
+}
+
+// copyTail atomically replaces dst with the last keep bytes of src.
+func copyTail(src, dst string, keep int64) error {
+	file, err := os.Open(src)
+	if err != nil {
+		return fmt.Errorf("lpm log: %w", err)
+	}
+	defer file.Close()
+
+	info, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("lpm log: %w", err)
+	}
+
+	_, err = file.Seek(max(info.Size()-keep, 0), io.SeekStart)
+	if err != nil {
+		return fmt.Errorf("lpm log: %w", err)
+	}
+
+	err = atomicjson.WriteStream(dst, rebootMarkMode, func(w io.Writer) error {
+		_, err := io.Copy(w, io.LimitReader(file, keep))
+
+		return err //nolint:wrapcheck // WriteStream wraps it
+	})
+	if err != nil {
+		return fmt.Errorf("lpm log: %w", err)
+	}
+
+	return nil
 }
 
 // markAnswered notes in the mark that the processor answered after the last lpmReboot. It

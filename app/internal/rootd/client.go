@@ -157,9 +157,6 @@ func (c *Client) ExportGPIO(gpio int) error {
 // SyncClock starts init.d/soundtap sync-clock.
 func (c *Client) SyncClock() error { return c.simple(request(OpClockSync)) }
 
-// SaveLog keeps the tail of the RAM log on flash now, and waits for it.
-func (c *Client) SaveLog() error { return c.simple(request(OpLogSave)) }
-
 // ResetForeignState removes and recreates Spotify's and BlueZ's state (a factory reset).
 func (c *Client) ResetForeignState() error { return c.simple(request(OpNVReset)) }
 
