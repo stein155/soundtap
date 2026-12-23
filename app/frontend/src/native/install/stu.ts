@@ -9,8 +9,9 @@ import { uploadURL } from '../../lib/install/stock';
 // release, the newest stable release, and an alpha only while no stable release exists.
 const RELEASES =
   process.env['EXPO_PUBLIC_SOUNDTAP_RELEASES'] ??
-  'https://api.github.com/repos/stein155/soundtap/releases?per_page=100';
+  'https://api.github.com/repos/stein155/soundtap/releases';
 // GitHub lists newest first, so the first page with a stable release has the newest one.
+const PER_PAGE = 100;
 const PAGES = 5;
 
 export interface Stu {
@@ -45,11 +46,18 @@ function candidate(rel: Release): Candidate | null {
   if (!v) return null;
   // Up to 0.1.0-alpha.22 a release was os-v<version> with SoundTap-Core-<version>.stu.
   const name = `SoundTap-${v['os'] === undefined ? '' : 'Core-'}${v['version'] ?? ''}.stu`;
+  // A release without its package is passed over, where a speaker's peer install fails on it;
+  // every published release carries one.
   const a = rel.assets?.find((x) => x.name === name);
   if (!a) return null;
   const alpha = v['n'] !== undefined || rel.prerelease === true;
   // An alpha sorts before the release of its number.
-  const key = [v['x'], v['y'], v['z'], v['n'] ?? 'Infinity'].map(Number);
+  const key = [
+    Number(v['x']),
+    Number(v['y']),
+    Number(v['z']),
+    v['n'] === undefined ? Infinity : Number(v['n']),
+  ];
   return { name, url: a.browser_download_url, size: a.size, key, alpha };
 }
 
@@ -61,8 +69,9 @@ const newer = (a: number[], b: number[]): boolean => {
 async function newestPackage(): Promise<{ name: string; url: string; size: number }> {
   const best: { stable?: Candidate; alpha?: Candidate } = {};
   for (let page = 1; page <= PAGES && best.stable === undefined; page++) {
+    const query = `per_page=${PER_PAGE}&page=${page}`;
     // eslint-disable-next-line no-await-in-loop -- one page after another, until a stable release
-    const r = await fetch(`${RELEASES}${RELEASES.includes('?') ? '&' : '?'}page=${page}`, {
+    const r = await fetch(`${RELEASES}${RELEASES.includes('?') ? '&' : '?'}${query}`, {
       headers: { Accept: 'application/vnd.github+json' },
     });
     if (!r.ok) throw new Error(`GitHub ${r.status}`);
@@ -75,7 +84,7 @@ async function newestPackage(): Promise<{ name: string; url: string; size: numbe
       const kept = best[kind];
       if (kept === undefined || newer(c.key, kept.key)) best[kind] = c;
     }
-    if (releases.length < 100) break;
+    if (releases.length < PER_PAGE) break;
   }
   const pick = best.stable ?? best.alpha;
   if (pick) return { name: pick.name, url: pick.url, size: pick.size };

@@ -90,11 +90,16 @@ describe('fetchStu', () => {
       },
       {
         tag_name: 'v1.0.0',
-        body: '- Withdrawn: is no marker inside a list',
+        body: 'Notes written on Windows\r\nWithdrawn: the line still counts',
         assets: [asset('SoundTap-1.0.0.stu')],
       },
+      {
+        tag_name: 'v0.9.0',
+        body: '- Withdrawn: is no marker inside a list',
+        assets: [asset('SoundTap-0.9.0.stu')],
+      },
     ]);
-    expect((await fetchStu(() => undefined)).name).toBe('SoundTap-1.0.0.stu');
+    expect((await fetchStu(() => undefined)).name).toBe('SoundTap-0.9.0.stu');
   });
 
   it('takes the newest stable release over a newer alpha', async () => {
@@ -131,13 +136,33 @@ describe('fetchStu', () => {
     expect((await fetchStu(() => undefined)).name).toBe('SoundTap-0.1.0-alpha.10.stu');
   });
 
+  it('takes an os-v release by its SoundTap-Core- package', async () => {
+    releases([
+      {
+        tag_name: 'os-v0.1.0-alpha.22',
+        prerelease: true,
+        assets: [asset('SoundTap-0.1.0-alpha.22.stu'), asset('SoundTap-Core-0.1.0-alpha.22.stu')],
+      },
+      {
+        tag_name: 'os-v0.1.0-alpha.21',
+        prerelease: true,
+        assets: [asset('SoundTap-Core-0.1.0-alpha.21.stu')],
+      },
+    ]);
+    expect((await fetchStu(() => undefined)).name).toBe('SoundTap-Core-0.1.0-alpha.22.stu');
+  });
+
   it('pages on to find a stable release behind a full page of alphas', async () => {
     const alphas = Array.from({ length: 100 }, (_, i) => ({
       tag_name: `v1.1.0-alpha.${100 - i}`,
       prerelease: true,
       assets: [asset(`SoundTap-1.1.0-alpha.${100 - i}.stu`)],
     }));
-    const pages = [alphas, [{ tag_name: 'v1.0.0', assets: [asset('SoundTap-1.0.0.stu')] }]];
+    const pages = [
+      alphas,
+      [{ tag_name: 'v1.0.0', assets: [asset('SoundTap-1.0.0.stu')] }, ...alphas.slice(1)],
+      [{ tag_name: 'v0.9.0', assets: [asset('SoundTap-0.9.0.stu')] }],
+    ];
     const urls: string[] = [];
     vi.stubGlobal(
       'fetch',
@@ -147,8 +172,9 @@ describe('fetchStu', () => {
       })
     );
     expect((await fetchStu(() => undefined)).name).toBe('SoundTap-1.0.0.stu');
+    // Page 2 is full, but its stable release ends the search.
     expect(urls).toHaveLength(2);
-    expect(urls[1]).toMatch(/[?&]page=2$/u);
+    expect(urls[1]).toMatch(/[?&]per_page=100&page=2$/u);
   });
 
   it('says why when GitHub refuses', async () => {
