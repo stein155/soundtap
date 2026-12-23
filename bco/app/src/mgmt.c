@@ -140,7 +140,6 @@ static int caches_reply(unsigned type)
            type == MGMT_EVENTS;
 }
 
-
 /* One handler per message type. Each writes its reply payload at o and returns the end of it; a is
  * the request payload of len bytes. mgmt_handle checks the header, writes the reply's and keeps the
  * reply of a state change for a resend. */

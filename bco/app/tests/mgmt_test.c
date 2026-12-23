@@ -116,6 +116,16 @@ int main(void)
                n <= MGMT_MAX && (big.r[4] << 8 | big.r[5]) == n - MGMT_HDR);
         for (unsigned i = 0; i < sizeof big.guard; i++)
             assert(big.guard[i] == 0x5c);
+        /* 36 entries leave 16 bytes: an entry of exactly that size (a 6-byte SSID) still goes in,
+         * one byte more does not */
+        extern unsigned fake_ssid_last;
+        fake_nbss = 37, fake_ssid_last = 6;
+        n = ask(MGMT_SCAN, 0, 0, big.r);
+        assert(big.r[7] == 37 && n == MGMT_MAX);
+        fake_ssid_last = 7;
+        n = ask(MGMT_SCAN, 0, 0, big.r);
+        assert(big.r[7] == 36 && n == MGMT_MAX - 16);
+        fake_ssid_last = 0;
         /* with the security detail (MGMT_SCAN_DETAIL, a poll {2}): 6 bytes more per entry, fewer fit */
         const unsigned char det = MGMT_SCAN_DETAIL;
         n = ask(MGMT_SCAN, &det, 1, big.r);

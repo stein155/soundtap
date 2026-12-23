@@ -62,22 +62,24 @@ int main(void)
     ask(MGMT_WILD_WRITE, wr, 3, r); assert(r[6] == 1 && w_calls == 2); /* no offset */
     ask(MGMT_WILD_WRITE, wr, 4, r); assert(r[6] == 0 && w_calls == 3 && w_n == 0);
 
-    const unsigned char bt[] = {0x00, 0x00, 0x70, 0x00, 0xde, 0xad, 0xbe, 0xef};
-    n = ask(MGMT_WILD_BOOT, bt, sizeof bt, r);
+    const unsigned char bt[] = {0x00, 0x00, 0x70, 0x00, 0xde, 0xad, 0xbe, 0xef, 0x00};
+    n = ask(MGMT_WILD_BOOT, bt, 8, r);
     assert(n == MGMT_HDR + 1 && r[1] == (MGMT_WILD_BOOT | 0x80) && r[6] == 0 && b_calls == 1 &&
            b_len == 0x7000 && b_crc == 0xdeadbeef);
     ask(MGMT_WILD_BOOT, bt, 7, r); assert(r[6] == 1 && b_calls == 1);
+    ask(MGMT_WILD_BOOT, bt, 9, r); assert(r[6] == 1 && b_calls == 1); /* exactly 8 bytes */
 
-    const unsigned char pk[] = {0x00, 0x00, 0x01, 0x00, 0x00, 0x40};
-    n = ask(MGMT_WILD_PEEK, pk, sizeof pk, r);
+    const unsigned char pk[] = {0x00, 0x00, 0x01, 0x00, 0x01, 0x40, 0x00};
+    n = ask(MGMT_WILD_PEEK, pk, 6, r);
     assert(n == MGMT_HDR + 1 && r[1] == (MGMT_WILD_PEEK | 0x80) && r[6] == 0 && p_calls == 1 &&
-           p_off == 0x100 && p_n == 0x40);
+           p_off == 0x100 && p_n == 0x140);
     ask(MGMT_WILD_PEEK, pk, 5, r); assert(r[6] == 1 && p_calls == 1);
+    ask(MGMT_WILD_PEEK, pk, 7, r); assert(r[6] == 1 && p_calls == 1); /* exactly 6 bytes */
 
     fake_wild_fail = 1; /* the loader refuses: status 1 */
     ask(MGMT_WILD_WRITE, wr, sizeof wr, r); assert(r[6] == 1 && w_calls == 4);
-    ask(MGMT_WILD_BOOT, bt, sizeof bt, r); assert(r[6] == 1 && b_calls == 2);
-    ask(MGMT_WILD_PEEK, pk, sizeof pk, r); assert(r[6] == 1 && p_calls == 2);
+    ask(MGMT_WILD_BOOT, bt, 8, r); assert(r[6] == 1 && b_calls == 2);
+    ask(MGMT_WILD_PEEK, pk, 6, r); assert(r[6] == 1 && p_calls == 2);
     puts("mgmt_wild ok");
     return 0;
 }

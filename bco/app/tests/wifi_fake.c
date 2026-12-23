@@ -7,6 +7,7 @@
 
 unsigned fake_state, fake_scanning, fake_nbss, fake_joins, fake_leaves;
 unsigned fake_ssid_max; /* 1: every scan entry has a 32-byte SSID, the longest a reply carries */
+unsigned fake_ssid_last; /* not 0: the last entry's SSID length */
 unsigned char fake_ssid[32], fake_pmk[32], fake_seed[32];
 unsigned fake_ssid_len, fake_sec, fake_key_len;
 
@@ -25,6 +26,8 @@ int wifi_bss(unsigned i, struct wifi_bss *o)
     o->ssid_len = 3, memcpy(o->ssid, "ap0", 3), o->ssid[2] += i;
     if (fake_ssid_max)
         o->ssid_len = 32, memset(o->ssid + 3, 'x', 29);
+    if (fake_ssid_last && i == fake_nbss - 1)
+        o->ssid_len = fake_ssid_last;
     memcpy(o->bssid, "\x02\x00\x00\x00\x00\x10", 6), o->bssid[5] += i;
     o->chan = 1 + i, o->rssi = -40 - (int)i, o->sec = 1;
     return 0;
