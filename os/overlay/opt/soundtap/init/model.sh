@@ -79,6 +79,7 @@ codec_script_from_other_slot() {
 	name=$1
 	# The directory is soundtapd's: a link or a FIFO in place of the script is copied over.
 	nv_dir "${CODEC_DIR}" 2>>"${LOG}" || true  # mkdir -p below says it again
+	# shellcheck disable=SC2115 # CODEC_DIR is set above and name is a fixed script name; ${x:?} would end init
 	nv_file "${CODEC_DIR}/${name}" || rm -rf "${CODEC_DIR}/${name}" 2>/dev/null || true  # read-only flash: not taken below
 	nv_file "${CODEC_DIR}/${name}" && [ -s "${CODEC_DIR}/${name}" ] && return 0
 	running=$(sed -n 's/.*ubi\.mtd=\([89]\),.*/\1/p' /proc/cmdline)
