@@ -256,7 +256,7 @@ approval of the `rollout` environment instead of a second dispatch:
    `sign-release.sh`, which signs only the STU. The apps are not signed yet. Nothing waits for
    them: a failing desktop build never holds back the speaker release or the Android app
    (Steps 5 and 6). The run then shows the desktop job failed; the release goes out without the
-   apps, and a dispatch of `desktop.yml` with the tag adds them later. If the release is published
+   apps, and a dispatch of `desktop.yml` from `main` with the tag adds them later. If the release is published
    by then, they are only added: files it already has stay as they are.
 4. **Rollout.** The run summary lists the commands for the signed draft. Install it on your own
    speakers, then approve the **rollout** deployment of the run.
@@ -278,7 +278,7 @@ approval of the `rollout` environment instead of a second dispatch:
    the release; the Store certifies and publishes it itself. Until the `microsoft-store`
    environment holds its credentials ([The microsoft-store environment](#the-microsoft-store-environment))
    it submits nothing and says so in the run, so the release goes on without it. A failing
-   desktop build skips it; dispatch `desktop.yml` and then `store.yml` with the tag.
+   desktop build skips it; dispatch `desktop.yml` and then `store.yml` from `main` with the tag.
 
 A release (not an alpha) stops after Step 3: its hardware reports come from the soak of that very
 candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/vX.Y.Z` on `main`. Merge
