@@ -87,7 +87,17 @@ Alternatives that lost:
   every later reboot, so a bar that did not come back waits for its owner to power it off and
   on. It is never sent while `/mnt/nv` is the volatile fallback, where the mark would not
   survive. Silence is measured on the monotonic clock, so a clock step after a power cut
-  (restored clock, then NTP) cannot fake it. Not yet proven on the bar.
+  (restored clock, then NTP) cannot fake it. Before the mark it writes the last 32 KiB of
+  the log to `current-boot.log` itself, waiting at most 5 s: init keeps that tail only every
+  15 minutes, and the bar reboot cuts the module's power. Not yet proven on the bar.
+- The reader takes only frames addressed to the module: every frame from the processor on
+  record has header `0x26` (2026-12-23 logs). The checksum holds for every rotation of a
+  frame, and the processor repeats equal health asks, so after one lost byte the reader once
+  took a rotation for a frame and kept to it: on 2026-12-23, leading multiroom, it read the
+  asks as op `0x07`, answered none, and the processor gave the module up, twice in one
+  evening (bar reboots after 28 and 71 minutes). Bytes that make no frame and came before a
+  pause on the line (20 ms; the asks come seconds apart) are dropped at once, so the next
+  frame is read from its start; each resynchronisation logs `lpm reader skipped bytes`.
 - The processor answers each activation from the module with 0x51 {source, 0, status}. A
   working bar answered status 1 and then 3; on the silent first boot after Bose's updater had
   installed SoundTap it answered 0 and nothing after it, and did not switch (2026-12-18). Stock

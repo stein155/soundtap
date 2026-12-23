@@ -513,6 +513,9 @@ Every hardware action on it needs a fresh explicit approval, and audio stays at 
 - On a cable: `eth0` gets a DHCP lease, the log shows `lpm radio status` with `net=4` and the
   Wi-Fi lamp goes off; pulling the cable brings `net=2` and the lamp back within about 5 s,
   and plugging it in again returns to `net=4` once the lease is back.
+- Leading a multiroom group for two hours: no bar reboot and no `lpm processor silent` in the
+  log; count the `lpm reader skipped bytes` lines. After a bar reboot by soundtapd,
+  `previous-boot.log` ends at its `rebooting the bar` line.
 - ADAPTiQ and tone controls are never run on a bar.
 
 Record model `SoundTouch 300`, variant `ginger`.
