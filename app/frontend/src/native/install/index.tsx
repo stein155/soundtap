@@ -3,8 +3,8 @@
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {
+  Animated,
   Linking,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -16,12 +16,15 @@ import { Button } from '../../components/atoms/Button';
 import { Icon } from '../../components/atoms/Icon';
 import { o } from '../../components/organisms/OfflinePage/look';
 import { useI18n } from '../../lib/i18n';
+import { addressKeys } from '../../ui/addressKeys';
+import { usePush } from '../../ui/motion';
 import { Tap } from '../../ui/Tap';
 import { color, inheritFont, weight } from '../../ui/tokens';
+import { Window } from '../../ui/Window';
 import { ports, stockInfo, webBase } from '../../lib/install/stock';
 import { findUploadPage, install, type Phase } from './flow';
 import { installT, type InstallT } from './messages';
-import { firstSpeaker, stoppable, type InstallTarget } from './phase';
+import { firstSpeaker, screenOf, stoppable, type InstallTarget } from './phase';
 import { Confirm, Heading, PhaseView } from './screens';
 
 export type { InstallTarget } from './phase';
@@ -139,7 +142,7 @@ function AddressField({
           placeholder="192.168.1.20"
           placeholderTextColor={color.ink3}
           aria-label={t('address')}
-          keyboardType="decimal-pad"
+          {...addressKeys}
           style={s.field}
         />
       </View>
@@ -280,28 +283,25 @@ export function InstallWizard({
   const asking = phase === null && a.speaker === undefined;
   const confirming = phase === null && a.speaker !== undefined && inSetup;
   const waiting = phase === null && !inSetup;
+  const pushIn = usePush(screenOf(phase, asking, confirming));
   return (
-    <Modal
-      visible
-      statusBarTranslucent
-      navigationBarTranslucent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
+    <Window visible animationType="slide" onRequestClose={onClose}>
       <ScrollView
         style={o.page}
         contentContainerStyle={o.pageIn}
         keyboardShouldPersistTaps="handled"
       >
         <Bar t={t} onClose={stoppable(phase) ? onClose : null} />
-        {asking && <AddressField ip={a.ip} onChange={a.setIp} onNext={next} t={t} />}
-        {confirming && (
-          <Confirm speaker={a.speaker ?? null} t={t} agreed={agreed} onAgree={setAgreed} />
-        )}
-        {waiting && <PhaseView phase={{ kind: 'ap' }} speaker={null} unseen t={t} />}
-        {phase !== null && (
-          <PhaseView phase={phase} speaker={a.speaker ?? null} unseen={unseen} t={t} />
-        )}
+        <Animated.View style={pushIn}>
+          {asking && <AddressField ip={a.ip} onChange={a.setIp} onNext={next} t={t} />}
+          {confirming && (
+            <Confirm speaker={a.speaker ?? null} t={t} agreed={agreed} onAgree={setAgreed} />
+          )}
+          {waiting && <PhaseView phase={{ kind: 'ap' }} speaker={null} unseen t={t} />}
+          {phase !== null && (
+            <PhaseView phase={phase} speaker={a.speaker ?? null} unseen={unseen} t={t} />
+          )}
+        </Animated.View>
         <View style={o.actions}>
           {asking && (
             <Tap onPress={next} disabled={!a.ready || a.looking} busy={a.looking} style={o.primary}>
@@ -319,6 +319,6 @@ export function InstallWizard({
           />
         </View>
       </ScrollView>
-    </Modal>
+    </Window>
   );
 }

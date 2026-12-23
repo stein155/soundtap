@@ -5,6 +5,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing } from 'react-native';
 import { CURVE, MS, type Curve, type Pace } from './curves';
+import { startTrail, step } from './trail';
 
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -126,6 +127,35 @@ export function useEnter(
     ...(from.opacity === undefined ? {} : { opacity: at(from.opacity, 1) }),
     ...(transform.length > 0 ? { transform } : {}),
   };
+}
+
+// The web's usePush (motion.ts). Each change has a value of its own, so the new level is
+// drawn from its start at once: one set back to it would show the level in place for a frame.
+export function usePush(
+  key: string | undefined
+): { opacity: Animated.Value; transform: { translateX: Moving<number> }[] } | null {
+  const reduced = useReducedMotion();
+  const [at, setAt] = useState(() => ({ trail: startTrail(key), value: new Animated.Value(1) }));
+  if (at.trail.keys.at(-1) !== key)
+    setAt({ trail: step(at.trail, key), value: new Animated.Value(0) });
+  const { trail, value } = at;
+  const enter = useEffectEvent(() => {
+    const run = Animated.timing(value, {
+      toValue: 1,
+      duration: reduced ? 0 : MS.base,
+      easing: CURVE.enter,
+      useNativeDriver: true,
+    });
+    run.start();
+    return run;
+  });
+  useEffect(() => {
+    const run = enter();
+    return () => run.stop();
+  }, [value]);
+  if (trail.way === 0) return null;
+  const translateX = value.interpolate({ inputRange: [0, 1], outputRange: [trail.way * 16, 0] });
+  return { opacity: value, transform: [{ translateX }] };
 }
 
 // A number that eases to each new value over the web's duration and curve (what a CSS

@@ -16,7 +16,7 @@ import { useScrollMemory } from '../../../hooks/useScrollMemory';
 import { useI18n } from '../../../lib/i18n';
 import { useAboveDock } from '../../../ui/aboveDock';
 import { mark } from '../../../ui/mark';
-import { useEnter } from '../../../ui/motion';
+import { useEnter, usePush } from '../../../ui/motion';
 import { PageEnter, usePageEnter } from '../../../ui/pageEnter';
 import { asDiv, color, gutterOf, safeBottom, thinScrollbar } from '../../../ui/tokens';
 import { useDesktop } from '../../../ui/useDesktop';
@@ -44,8 +44,8 @@ const s = StyleSheet.create({
 
 // The page every list and browse view uses: one shared header (back, title, close) over a
 // scrolling body. It fills what holds it. Escape and the phone's back do what the back
-// chevron does. Each browse level (scrollKey) keeps its own scroll position: going back
-// lands where you were, going deeper starts at the top.
+// chevron does. Each browse level (scrollKey) slides in as it comes and keeps its own scroll
+// position: going back lands where you were, going deeper starts at the top.
 export function Sheet({
   onExit,
   onBack,
@@ -68,6 +68,7 @@ export function Sheet({
   // The app's main page fades its body in as it comes; its bar stays.
   const enters = usePageEnter();
   const bodyIn = useEnter({ opacity: 0 }, 'base');
+  const pushIn = usePush(scrollKey);
   const [width, setWidth] = useState(0);
   const gutter = column ? Math.max(GUTTER, (width - COLUMN) / 2) : GUTTER;
   // The same stack of back handlers as the layers', so a layer opened over this page takes
@@ -121,7 +122,7 @@ export function Sheet({
       >
         <Animated.View
           {...mark('sheet-body')}
-          style={[s.inner, gutterOf(GUTTER), enters && bodyIn]}
+          style={[s.inner, gutterOf(GUTTER), pushIn ?? (enters && bodyIn)]}
         >
           <PageEnter.Provider value={false}>{children}</PageEnter.Provider>
         </Animated.View>

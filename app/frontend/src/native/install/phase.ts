@@ -37,6 +37,16 @@ export function progress(phase: Phase): { percent: number; status: InstallKey } 
   }
 }
 
+// The wizard's screen for a phase, which slides in as it comes: the phases that only move the
+// figure on share one. Before the first it is what the wizard waits for: an address, a yes, or
+// the speaker's setup mode.
+export function screenOf(phase: Phase | null, asking: boolean, confirming: boolean): string {
+  if (asking) return 'address';
+  if (confirming) return 'confirm';
+  const kind = phase?.kind ?? 'ap';
+  return kind === 'ap' || kind === 'join' || kind === 'done' || kind === 'failed' ? kind : 'run';
+}
+
 // Whether the install may still be left without a trace: nothing is written to the speaker
 // before it downloads SoundTap itself or the app sends it.
 export function stoppable(phase: Phase | null): boolean {

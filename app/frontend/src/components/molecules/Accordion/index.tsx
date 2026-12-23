@@ -10,25 +10,23 @@ import {
   type SubPageAction,
 } from '../../../hooks/useSubPage';
 import type { IconName } from '../../atoms/Icon';
-import { Animated, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { mark } from '../../../ui/mark';
 import { PageBoxes, PageBoxesContext } from '../../../ui/pageSlot';
-import { useEnter } from '../../../ui/motion';
 import { asDiv, toFoot } from '../../../ui/tokens';
 import { Portal } from '../../../ui/portal';
 
 const s = StyleSheet.create({ body: { ...asDiv, ...toFoot, flexDirection: 'column', gap: 12 } });
 
-// A row's own page: its fields and cards straight on the sheet, like any other page. It
-// slides in as it opens, as iOS pushes a page. Its boxes say what they are, and each stands
+// A row's own page: its fields and cards straight on the sheet, like any other page. The
+// sheet slides it in, as every level of a page. Its boxes say what they are, and each stands
 // off the one before it (ui/pageSlot.ts). A page that is not a row's (an integration's) uses
 // it too, so its explanation opens it the same way.
 export function PageBody({ children }: { readonly children: ReactNode }): ReactElement {
-  const pushIn = useEnter({ opacity: 0, translateX: 16 }, 'base', 'enter');
   return (
-    <Animated.View {...mark('page-body')} style={[s.body, pushIn]}>
+    <View {...mark('page-body')} style={s.body}>
       <Boxes>{children}</Boxes>
-    </Animated.View>
+    </View>
   );
 }
 

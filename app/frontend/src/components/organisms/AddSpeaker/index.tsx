@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Animated, Platform, Text, View } from 'react-native';
 import { Button } from '../../atoms/Button';
 import { Spinner } from '../../atoms/Spinner';
 import { ProgressRing } from '../../molecules/ProgressRing';
@@ -11,6 +11,7 @@ import { ListLoading } from '../../molecules/SheetLoading';
 import { SheetEmpty } from '../../molecules/SheetEmpty';
 import { useI18n, type TranslateFn } from '../../../lib/i18n';
 import type { Room } from '../../../hooks/useRooms';
+import { usePush } from '../../../ui/motion';
 import { Installed } from '../../../native/install/parts';
 import type { InstallT } from '../../../native/install/messages';
 import { AppInstall } from './appInstall';
@@ -285,9 +286,10 @@ export function AddSpeaker({
     setup,
   };
   const { body, actions } = show(step, ctx);
+  const pushIn = usePush(step.kind);
   return (
     <>
-      <View style={a.page}>{body}</View>
+      <Animated.View style={[a.page, pushIn]}>{body}</Animated.View>
       {actions !== undefined && <Frame gap={8}>{actions}</Frame>}
       {app !== null && (
         <AppInstall

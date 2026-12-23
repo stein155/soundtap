@@ -16,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Playing a station from TuneIn or a song from Spotify now leaves the page where it is, so you can try another one. Before, the app jumped back to the home screen. The bar at the bottom shows what starts, and a tap on it opens the player.
 - The lists of TuneIn and Spotify now mark the station or song that plays, as the presets do.
 - A song, playlist or album started from Spotify now shows in the bar the moment you tap it, as a station does. Before, nothing changed until the speaker answered.
+- Every step deeper into the settings, a list of stations or playlists, a media server's folders or "Add speaker" now slides in from the right, and going back slides in from the left. Before, only a setting's own page did.
 
 ### Fixed
 
@@ -27,6 +28,17 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - On the "Add speaker" page, the button at the bottom now keeps its margin at the sides. Before, it ran to the edges of the screen.
 - The SoundTap icon on Android now sits in the middle of its circle. Before, it hung low and to the left.
 - Two fingers on a trackpad now close a sheet with a swipe down and the menu with a swipe to the left, in the browser and in the desktop app. Before, only a finger or a drag with the mouse did.
+- In the SoundTap app on an iPhone, Presets, the sleep timer and Group now open from the player, and a speaker's settings open from the speakers list. Before, nothing happened: iOS shows one layer at a time and dropped the second.
+- Tapping a speaker in Settings no longer shows an empty page for a moment. The list stays until the speaker's settings are in, or for a quarter of a second at most.
+- In the SoundTap app on an iPhone, the headings between groups of settings now sit in the middle of their bar.
+- In the SoundTap app on a phone, the time and battery at the top now show in white over the player, and the player's background has the same colours as in the browser.
+- In the SoundTap app on a phone, the Spotify logo in the menu is now grey until its page is open, as in the browser.
+- In the SoundTap app on a phone, a message such as "Hold a button on the speaker" now shows above an open sheet instead of behind it.
+- Closing the installation in the SoundTap app on a phone while it still downloads now really stops it. Before, SoundTap could still go onto the speaker once the download was done.
+- When GitHub answers the SoundTap app with an error instead of the software, the installation now says so. Before, it sent that error page to the speaker as if it were SoundTap.
+- In the SoundTap app on a phone, a lost connection now reads as one and is tried again, as in the browser. Before, it could show a technical message.
+- Allowing the SoundTap app on an iPhone onto your network after refusing it, or after leaving the question open for a while, now starts the search again when you come back to the app.
+- You can now type the dots of a speaker's address on an iPhone in every language. Before, the keyboard had a comma instead in languages that write numbers with one, such as Dutch.
 
 ## [v0.1.0-alpha.44] - 2026-12-23
 

@@ -6,6 +6,7 @@
 // people who asked their system for less motion.
 import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
+import { startTrail, step } from './trail';
 
 // react-native-web writes a style's keyframes only from StyleSheet.create: given inline,
 // animationKeyframes is dropped and nothing moves. Each motion is compiled once, by value.
@@ -124,6 +125,21 @@ export function useEnter(
     animationTimingFunction: curve === 'ease' ? 'var(--ease)' : `var(--ease-${curve})`,
     ...(delay > 0 ? { animationDelay: `${delay}ms`, animationFillMode: 'backwards' } : {}),
   });
+}
+
+// A page's body as it changes level (`key`): a deeper one slides in from the right as iOS
+// pushes a page, one it came from slides back in from the left. Null until the first change.
+export function usePush(key: string | undefined): Record<string, unknown> | null {
+  const [at, setAt] = useState(() => ({ trail: startTrail(key), turn: 0 }));
+  if (at.trail.keys.at(-1) !== key) setAt({ trail: step(at.trail, key), turn: at.turn + 1 });
+  // A CSS animation runs again only under another name, which is made of its frames: every
+  // other one starts from an opacity no eye tells from none.
+  const style = useEnter(
+    { opacity: at.turn % 2 === 0 ? 0 : 0.001, translateX: at.trail.way * 16 },
+    'base',
+    'enter'
+  );
+  return at.turn === 0 ? null : style;
 }
 
 // A number that eases to each new value. On the web the style's CSS transition does the

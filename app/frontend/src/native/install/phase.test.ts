@@ -4,11 +4,21 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Phase } from './flow';
-import { firstSpeaker, progress, stoppable } from './phase';
+import { firstSpeaker, progress, screenOf, stoppable } from './phase';
 
 const speaker = { name: 'Kitchen', type: 'SoundTouch 10', deviceID: '0123456789AB' };
 
 describe('the install phase', () => {
+  it('keeps one screen while only the figure moves on', () => {
+    expect(screenOf(null, true, false)).toBe('address');
+    expect(screenOf(null, false, true)).toBe('confirm');
+    expect(screenOf(null, false, false)).toBe(screenOf({ kind: 'ap' }, false, false));
+    const run = screenOf({ kind: 'reach' }, false, false);
+    expect(screenOf({ kind: 'fetch', percent: 50 }, false, false)).toBe(run);
+    expect(screenOf({ kind: 'restart', via: 'network' }, false, false)).toBe(run);
+    expect(screenOf({ kind: 'failed', why: 'x' }, false, false)).not.toBe(run);
+  });
+
   it.each<[Phase, number, string, boolean]>([
     [{ kind: 'reach' }, 0, 'preparing', true],
     [{ kind: 'http', state: 'idle', percent: 0 }, 0, 'preparing', true],

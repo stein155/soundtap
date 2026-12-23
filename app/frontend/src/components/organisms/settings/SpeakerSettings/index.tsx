@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactElement } from 'react';
 import { useReportDirty } from '../../../../hooks/useReportDirty';
 import { failureText } from '../../../../lib/failure';
 import { Icon } from '../../../atoms/Icon';
@@ -46,6 +46,8 @@ interface Props {
   readonly rooms: Room[];
   readonly onRenamed: () => void;
   readonly onDirty?: (dirty: boolean) => void;
+  // Called once it has something to show: the settings, or that the speaker is away.
+  readonly onReady?: () => void;
 }
 
 // A speaker that did not answer: what to try.
@@ -105,7 +107,7 @@ function useSpeakerActions(page: Page, onRenamed: () => void) {
 // itself (its name opens a page to change it), Speaker (Sound first), Connection and Maintenance,
 // with the factory reset apart at the bottom. A switch, slider or choice goes to the
 // speaker at once; the name and the alarm, which are typed, have their own Save.
-export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): ReactElement {
+export function SpeakerSettings({ room, rooms, onRenamed, onDirty, onReady }: Props): ReactElement {
   const { t } = useI18n();
   const speaker = speakerArg(room);
   const page = useSpeakerSettings(speaker, room.name);
@@ -115,6 +117,12 @@ export function SpeakerSettings({ room, rooms, onRenamed, onDirty }: Props): Rea
   // Switched on the developer page; the notice above the name follows at once.
   const [crashOn, setCrashOn] = useState<boolean | null>(null);
   const { error, commit, onBass, saveBar } = useSpeakerActions(page, onRenamed);
+
+  const loaded = settings === null || !!(settings && form && saved);
+  const ready = useEffectEvent(() => onReady?.());
+  useEffect(() => {
+    if (loaded) ready();
+  }, [loaded]);
 
   if (settings === null) return <OfflineSpeaker />;
   // The form follows the first answer a render later: until then the page still loads,

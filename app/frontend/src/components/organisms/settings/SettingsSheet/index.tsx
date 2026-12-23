@@ -4,6 +4,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useState,
   type ReactElement,
@@ -55,6 +56,26 @@ interface Location {
 }
 const OVERVIEW: Location = { speakerId: null, page: null };
 
+// How long the overview stays for a speaker just picked. Its page loads out of sight
+// meanwhile, so a speaker that answers in time is there at once, not after an empty page; a
+// slower one shows its page's grey shapes.
+const NEXT_WAIT_MS = 250;
+
+function useNextSpeaker(open: (id: string) => void) {
+  const [next, setNext] = useState<string | null>(null);
+  const arrive = useEffectEvent(() => {
+    if (next === null) return;
+    setNext(null);
+    open(next);
+  });
+  useEffect(() => {
+    if (next === null) return undefined;
+    const timer = setTimeout(() => arrive(), NEXT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [next]);
+  return { next, setNext };
+}
+
 function headlineOf(t: TranslateFn, sub: SubPage | null, room: Room | null, page: Page | null) {
   if (sub) return sub.title;
   if (page !== null) {
@@ -77,6 +98,60 @@ function integrationPage(
     return <Integration rooms={rooms} which={page} />;
   if (page === 'mqtt') return <Mqtt rooms={rooms} onDirty={onDirty} />;
   return null;
+}
+
+// The page itself, under a row's own page when one covers it: the overview, an integration or
+// a speaker, and out of sight the page of the speaker just picked while it loads.
+function Pages({
+  rooms,
+  room,
+  page,
+  covered,
+  go,
+  onRenamed,
+  onDirty,
+}: Pick<Props, 'rooms' | 'onRenamed'> & {
+  readonly room: Room | null;
+  readonly page: Page | null;
+  readonly covered: boolean;
+  readonly go: (to: Location) => void;
+  readonly onDirty: (dirty: boolean) => void;
+}): ReactElement {
+  const openSpeaker = (id: string) => go({ speakerId: id, page: null });
+  const { next, setNext } = useNextSpeaker(openSpeaker);
+  const openPage = (to: Page) => {
+    setNext(null);
+    go({ speakerId: null, page: to });
+  };
+  const list = integrationPage(page, rooms, openPage, onDirty) ?? (
+    <SettingsOverview
+      rooms={rooms}
+      onSpeaker={setNext}
+      onIntegrations={() => openPage('integrations')}
+    />
+  );
+  const speaker = room ?? rooms.find((r) => r.id === next) ?? null;
+  return (
+    <>
+      {!room && <Hideable hidden={covered}>{list}</Hideable>}
+      {speaker && (
+        // Keyed by speaker: no section may carry one speaker's state onto another.
+        <Hideable key={speaker.id} hidden={!room || covered}>
+          <SpeakerSettings
+            room={speaker}
+            rooms={rooms}
+            onRenamed={onRenamed}
+            onDirty={onDirty}
+            onReady={() => {
+              if (room) return;
+              setNext(null);
+              openSpeaker(speaker.id);
+            }}
+          />
+        </Hideable>
+      )}
+    </>
+  );
 }
 
 // The Settings tab, in two levels: an overview and one page per speaker; the integrations
@@ -121,30 +196,6 @@ export function SettingsSheet({
   // How the overview is left: the app's own bar, or a Close of its own.
   const exit = deep || bar !== undefined ? undefined : onExit;
 
-  const settingsPage = () => {
-    if (room)
-      return (
-        // Keyed by speaker: no section may carry one speaker's state onto another.
-        <SpeakerSettings
-          key={room.id}
-          room={room}
-          rooms={rooms}
-          onRenamed={onRenamed}
-          onDirty={onDirty}
-        />
-      );
-    return (
-      <SettingsOverview
-        rooms={rooms}
-        onSpeaker={(id) => setAt({ speakerId: id, page: null })}
-        onIntegrations={() => setAt({ speakerId: null, page: 'integrations' })}
-      />
-    );
-  };
-  const body =
-    integrationPage(at.page, rooms, (page) => setAt({ speakerId: null, page }), onDirty) ??
-    settingsPage();
-
   return (
     <Sheet
       bar={deep ? undefined : bar}
@@ -157,7 +208,15 @@ export function SettingsSheet({
       action={sub?.action}
     >
       <SubPageContext.Provider value={host}>
-        <Hideable hidden={!!sub}>{body}</Hideable>
+        <Pages
+          rooms={rooms}
+          room={room}
+          page={at.page}
+          covered={sub !== null}
+          go={setAt}
+          onRenamed={onRenamed}
+          onDirty={onDirty}
+        />
         <PortalHost onLayer={setLayer} hidden={!sub} />
       </SubPageContext.Provider>
       {discard.sheet}
