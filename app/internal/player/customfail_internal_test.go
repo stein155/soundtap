@@ -191,3 +191,53 @@ func TestRunPlayerShowsWhyACustomLANStreamFailed(t *testing.T) {
 		}
 	}
 }
+
+// A stream URL of the user's own whose server refuses it, or answers 404, fails for good:
+// /api/now shows it failed, and the player does not try it again behind that.
+func TestRefusedCustomStreamIsNotRetried(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		answer func(*http.Request) (*http.Response, error)
+		want   string
+	}{
+		"connection refused": {
+			func(*http.Request) (*http.Response, error) {
+				return nil, &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
+			}, reasonConnect,
+		},
+		"404": {
+			func(r *http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusNotFound, Header: http.Header{},
+					Body: io.NopCloser(strings.NewReader("")), ContentLength: 0, Request: r,
+				}, nil
+			}, reasonNoStream,
+		},
+	}
+
+	for name, scenario := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg := testConfig()
+			cfg.readAhead = &http.Client{Transport: roundTripFunc(scenario.answer)}
+			spawns := fakeDecoder(t, cfg, "exit 1")
+			speakerState := startPlayerWith(t, nil, cfg)
+
+			err := speakerState.Select(t.Context(), sourceTuneIn, "stationurl",
+				"http://192.0.2.10:9/live.mp3", "Own", "", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			nextSpawn(t, spawns, 2*time.Second)
+			noSpawn(t, spawns, retryBackoffMin+2*time.Second)
+
+			now, _ := speakerState.NowPlaying(t.Context())
+			if !now.Failed || now.FailReason != scenario.want {
+				t.Fatalf("failed %v, reason %q, want %q", now.Failed, now.FailReason, scenario.want)
+			}
+		})
+	}
+}
