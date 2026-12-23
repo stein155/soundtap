@@ -26,6 +26,16 @@ workflow = (root / ".github/workflows/build.yml").read_text()
 release = (root / ".github/workflows/release.yml").read_text()
 sign = (root / ".github/workflows/sign.yml").read_text()
 release_all = (root / ".github/workflows/release-all.yml").read_text()
+# The environment without a GIT_DIR or GIT_INDEX_FILE from a hook that could point a test's git at
+# this repository, and without the user's git configuration.
+GIT_ENV = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.org",
+               GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.org")
+# The bash of release.yml's release step and of release-all.yml's build step.
+DRAFT_SH = root / "tools/release/draft.sh"
+BUILD_WAIT_SH = root / "tools/release/build-wait.sh"
+draft = DRAFT_SH.read_text()
+build_wait = BUILD_WAIT_SH.read_text()
 play = (root / ".github/workflows/play.yml").read_text()
 desktop = (root / ".github/workflows/desktop.yml").read_text()
 store = (root / ".github/workflows/store.yml").read_text()
@@ -98,21 +108,21 @@ class ReleaseShapeTest(unittest.TestCase):
         only that artifact, so a build that could not upload it fails.
         """
         self.assertNotIn("ci-store", workflow)
-        self.assertNotIn("ci-store", release)
+        self.assertNotIn("ci-store", release + draft)
         self.assertIn("name: candidate", workflow)
         self.assertIn("actions/upload-artifact", workflow)
         self.assertNotIn("gh release", workflow)
         self.assertNotIn("contents: write", workflow)
         self.assertNotIn("continue-on-error", package_job)
-        self.assertNotIn("gh release download candidate-", release)
+        self.assertNotIn("gh release download candidate-", draft)
 
     def test_tags_and_names_come_from_the_version_files(self) -> None:
         """ADR 0140: tags and names come from the VERSION files, never from a typed input."""
         self.assertNotIn("version:", release.split("jobs:")[0])
-        self.assertIn("tag=v$version stu=SoundTap-$version.stu", release)
-        self.assertNotIn("tag=app-v", release)
-        self.assertIn('--title "SoundTap $version"', release)
-        self.assertEqual(release.count("tools/release/notes.py"), 1)
+        self.assertIn("tag=v${version} stu=SoundTap-${version}.stu", draft)
+        self.assertNotIn("tag=app-v", draft)
+        self.assertIn('--title "SoundTap ${version}"', draft)
+        self.assertEqual(draft.count("tools/release/notes.py"), 1)
 
     def test_os_version_keeps_lf_on_every_runner(self) -> None:
         """os/VERSION is checked out with LF on every runner, Windows included: with a CR the desktop build's tag check fails."""
@@ -123,19 +133,19 @@ class ReleaseShapeTest(unittest.TestCase):
 
     def test_release_publishes_the_build_of_this_commit(self) -> None:
         """Release downloads the candidate the Build run made from this very commit."""
-        self.assertIn('gh run download "$run"', release)
-        self.assertIn("-n candidate -D dist", release)
-        self.assertIn('-w build.yml --commit "$GITHUB_SHA"', release)
-        self.assertIn('test "$built" = "$GITHUB_SHA"', release)
+        self.assertIn('gh run download "${run}"', draft)
+        self.assertIn("-n candidate -D dist", draft)
+        self.assertIn('-w build.yml --commit "${GITHUB_SHA}"', draft)
+        self.assertIn('test "${built}" = "${GITHUB_SHA}"', draft)
 
     def test_only_an_alpha_draft_is_a_prerelease(self) -> None:
         """ADR 0140: an X.Y.Z-alpha.N version makes its draft a prerelease; nothing else does.
 
         HostedDraftTest runs the release script with both.
         """
-        self.assertEqual(release.count('if [[ "$version" == *-alpha.* ]]; then pre=(--prerelease); fi'), 1)
-        self.assertEqual(release.count('--draft "${pre[@]}"'), 1)
-        self.assertEqual(release.count("--prerelease"), 1)
+        self.assertEqual(draft.count('if [[ "${version}" == *-alpha.* ]]; then pre=(--prerelease); fi'), 1)
+        self.assertEqual(draft.count('--draft "${pre[@]}"'), 1)
+        self.assertEqual(draft.count("--prerelease"), 1)
 
     def test_neither_lane_publishes_a_commit_ci_has_not_passed(self) -> None:
         """ADR 0140: no release publishes a commit CI has not passed on.
@@ -152,11 +162,11 @@ class ReleaseShapeTest(unittest.TestCase):
         sign.yml signs it in the release environment (SignWorkflowTest) and makes it public on
         request.
         """
-        self.assertNotIn("SOUNDTAP_RELEASE_KEY", release)
-        self.assertNotIn("sign.sh", release)
+        self.assertNotIn("SOUNDTAP_RELEASE_KEY", release + draft)
+        self.assertNotIn("sign.sh", release + draft)
         self.assertNotIn("secrets.", release)
         self.assertNotIn("environment:", release)
-        self.assertEqual(release.count("--draft"), 1)
+        self.assertEqual(draft.count("--draft"), 1)
         sign_release = (root / "tools/release/sign-release.sh").read_text()
         self.assertIn("sign.sh", sign_release)
         self.assertIn("--draft=false", sign_release)
@@ -174,7 +184,7 @@ class ReleaseShapeTest(unittest.TestCase):
             self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
             self.assertNotIn("publish", block, job)
             self.assertIn("    secrets: inherit", block.splitlines(), job)
-        self.assertEqual(release.count('echo "tag=$tag" >> "$GITHUB_OUTPUT"'), 1)
+        self.assertEqual(draft.count('echo "tag=${tag}" >> "${GITHUB_OUTPUT}"'), 1)
 
 
     def test_field_contract(self) -> None:
@@ -190,7 +200,7 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertIn('return "SoundTap-" + strings.TrimPrefix(tag, "v") + ".stu", true', update)
         self.assertIn("release.Verify(m.keys, sig, release.KindCore)", update)
         self.assertIn("statement.Version != version", update)
-        self.assertIn("tag=v$version stu=SoundTap-$version.stu", release)
+        self.assertIn("tag=v${version} stu=SoundTap-${version}.stu", draft)
         self.assertIn("v*) kind=core version=${tag#v}", sign_release)
         self.assertIn('[ "${asset}" = "SoundTap-${version}.stu" ]', sign_release)
 
@@ -206,16 +216,17 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertNotIn("uses: ./.github/workflows/build.yml", release_all)
         self.assertIn("  build:\n    needs: preflight\n", release_all)
         block = release_all.split("\n  build:\n", 1)[1].split("\n\n  release-os:", 1)[0]
-        self.assertIn('-w build.yml --commit "$GITHUB_SHA"', block)
-        self.assertIn("--branch main", block)
-        self.assertIn('select(.conclusion == "success")', block)
-        self.assertIn('echo "run=$run" >> "$GITHUB_OUTPUT"', block)
+        self.assertIn("        run: tools/release/build-wait.sh", block.splitlines())
+        self.assertIn('-w build.yml --commit "${GITHUB_SHA}"', build_wait)
+        self.assertIn("--branch main", build_wait)
+        self.assertIn('select(.conclusion == "success")', build_wait)
+        self.assertIn('echo "run=${run}" >> "${GITHUB_OUTPUT}"', build_wait)
         # Only a production Build: the step that runs on that profile alone, by its name in build.yml.
         step = "License texts, sources and SBOM"
-        self.assertIn(f'.name == "{step}"', block)
+        self.assertIn(f'.name == "{step}"', build_wait)
         self.assertIn(f"- name: {step}\n        if: env.SOUNDTAP_PROFILE == 'production'\n", workflow)
         # The wait (340 minutes plus one last poll) ends well before the job's own limit.
-        self.assertIn("end=$((SECONDS + 340 * 60))", block)
+        self.assertIn("end=$((SECONDS + 340 * 60))", build_wait)
         self.assertGreaterEqual(int(re.search(r"timeout-minutes: (\d+)", block).group(1)), 350)
         for job in ("release-os",):
             block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
@@ -453,7 +464,7 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn('select(.conclusion == "success")', gate)
         self.assertIn("sleep 30", gate)
         self.assertTrue(gate.rstrip().endswith('python3 tools/release/screenshots.py check "$GITHUB_SHA"'))
-        self.assertIn("run=${BUILD_RUN:-$(gh run list", release)
+        self.assertIn("run=${BUILD_RUN:-$(gh run list", draft)
 
     def test_a_push_to_main_never_cancels_the_ci_of_the_commit_before(self) -> None:
         """CI on main groups by commit, so the release commit's CI runs to the end; elsewhere a newer push still cancels."""
@@ -464,12 +475,6 @@ class ReleaseAllTest(unittest.TestCase):
     def test_a_production_build_never_queues_behind_an_alpha(self) -> None:
         """The profile is part of Build's concurrency group, so a release's build starts at once."""
         self.assertIn("group: buildroot-nand-${{ github.ref }}-" + PROFILE, workflow)
-
-
-def build_wait_script() -> str:
-    """Return release-all.yml's actual Build wait, to run against a stubbed gh."""
-    section = release_all.split("      - name: The Build of this commit passed\n", 1)[1]
-    return textwrap.dedent(section.split("        run: |\n", 1)[1].split("\n\n  release-os:", 1)[0])
 
 
 def build(run_id: int, state: str = "success", title: str = "Build production", event: str = "push",
@@ -485,7 +490,7 @@ MINE = "Build production for Release all 7.1"
 
 
 class BuildWaitTest(unittest.TestCase):
-    """release-all.yml's Build wait, with gh and sleep stubbed; each poll is a minute.
+    """build-wait.sh, release-all.yml's Build wait, with gh and sleep stubbed; each poll is a minute.
 
     BUILDS lists the Build runs of the commit per poll (the last one repeats), CI likewise,
     PRODUCTION the runs whose sources step passed, DISPATCHES the dispatched Builds of main per
@@ -536,7 +541,7 @@ else:
                    SCENARIO=json.dumps(scenario), GITHUB_SHA="sha", GITHUB_REPOSITORY="fixture/soundtap",
                    GITHUB_SERVER_URL="https://github.com", GITHUB_RUN_ID="7", GITHUB_RUN_ATTEMPT="1",
                    GITHUB_OUTPUT=str(base / "output"), GITHUB_STEP_SUMMARY=str(base / "summary"))
-        result = subprocess.run(["bash", "-e", "-c", build_wait_script()], env=env, text=True,
+        result = subprocess.run(["bash", str(BUILD_WAIT_SH)], env=env, text=True,
                                 capture_output=True, check=False, timeout=60)
         calls = [json.loads(line) for line in (base / "calls").read_text().splitlines()]
         output = (base / "output").read_text() if (base / "output").exists() else ""
@@ -677,22 +682,22 @@ class CveJobTest(unittest.TestCase):
         self.assertIn("name: sbom", package_job)
 
 
-def core_release_script() -> str:
-    """Return the workflow's actual Core draft script, to run against local candidate fixtures."""
-    section = release.split("      - name: Publish the candidate built from this commit\n", 1)[1]
-    block = section.split("        run: |\n", 1)[1].split("\n  # An alpha needs", 1)[0]
-    return textwrap.dedent(block)
+def git_repo(path: Path, tags: list[str]) -> None:
+    """Make path a git repository of one commit with these tags."""
+    for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], *(["tag", tag] for tag in tags)):
+        subprocess.run(["git", "-C", str(path), *args], env=GIT_ENV, check=True)
 
 
 class HostedDraftTest(unittest.TestCase):
-    """The Core draft script, with GitHub, tag lookup and package inspection stubbed; checksums and shell gates run."""
+    """draft.sh, release.yml's release step, with GitHub, tag lookup and package inspection stubbed; checksums and shell gates run."""
 
-    def draft(self, scenario: str, version: str = "0.1.0",
-              tags: str = "") -> tuple[subprocess.CompletedProcess[str], list[str] | None, list[str] | None]:
+    def draft(self, scenario: str, version: str = "0.1.0", tags: str = "", git_tags: list[str] | None = None,
+              ) -> tuple[subprocess.CompletedProcess[str], list[str] | None, list[str] | None]:
         """Run the script and return its result, the `gh release create` arguments and the notes.py arguments.
 
         The `gh release create` arguments are None when it creates no draft, the notes.py
-        arguments None when notes.py did not run.
+        arguments None when notes.py did not run. With git_tags the real git runs, in a
+        repository with those tags; without, a stub lists `tags` as given.
         """
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -723,8 +728,7 @@ class HostedDraftTest(unittest.TestCase):
                 (candidate / stu).write_bytes(b"changed")
             bin_dir = base / "bin"
             bin_dir.mkdir()
-            gh = bin_dir / "gh"
-            gh.write_text("""#!/usr/bin/env python3
+            (bin_dir / "gh").write_text("""#!/usr/bin/env python3
 import json, os, pathlib, shutil, sys
 args = sys.argv[1:]
 base = pathlib.Path(os.environ['FIXTURE'])
@@ -748,7 +752,8 @@ else:
     sys.exit('unexpected gh command')
 """)
             # The tag list comes back as git would sort it with the alphas' suffix.
-            (bin_dir / "git").write_text("""#!/bin/sh
+            if git_tags is None:
+                (bin_dir / "git").write_text("""#!/bin/sh
 if [ "$1" = -c ]; then
 	[ "$2" = versionsort.suffix=-alpha. ] || exit 98
 	shift 2
@@ -759,6 +764,8 @@ tag) [ "$2" != -l ] || printf '%s' "$TAGS";;
 *) exit 99;;
 esac
 """)
+            else:
+                git_repo(base, git_tags)
             # Keep the independent STU parser out of this release-orchestration fixture.
             inspector = base / "os/support"
             inspector.mkdir(parents=True)
@@ -780,12 +787,12 @@ esac
             (base / "CHANGELOG.md").write_text(f"# Changelog\n\n## [Unreleased]\n\n## [{tag}] - 2026-12-01\n\n- First.\n")
             for command in bin_dir.iterdir():
                 command.chmod(0o755)
-            env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+            env = dict(GIT_ENV, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
                        FIXTURE=tmp, SCENARIO=scenario, GITHUB_SHA="candidate-sha",
                        GITHUB_REPOSITORY="fixture/soundtap", VERSION=version, TAGS=tags,
                        GITHUB_SERVER_URL="https://github.com", GITHUB_RUN_ID="7",
                        GITHUB_OUTPUT=str(base / "output"))
-            result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", core_release_script()],
+            result = subprocess.run(["bash", str(DRAFT_SH)],
                                     cwd=base, env=env, text=True, capture_output=True, check=False)
             # The tag goes to the job's outputs, for sign.yml to sign an alpha right away.
             if result.returncode == 0:
@@ -813,8 +820,8 @@ esac
     @unittest.skipUnless(shutil.which("sha256sum"), "GNU checksum tools required")
     def test_a_refused_create_names_both_commits_and_the_run(self) -> None:
         """The guard runs right before the create; a 403 from GitHub still says which commits and which run."""
-        self.assertLess(release.index('main=$(python3 tools/release/release_guard.py "$tag")'),
-                        release.index('gh release create "$tag"'))
+        self.assertLess(draft.index('main=$(python3 tools/release/release_guard.py "${tag}")'),
+                        draft.index('gh release create "${tag}"'))
         result, _, _ = self.draft("403")
         self.assertEqual(result.returncode, 1)
         self.assertIn("HTTP 403", result.stderr)
@@ -861,33 +868,22 @@ esac
                 self.assertEqual(notes[3:notes.index("--preview")], [previous] if previous else [])
                 self.assertEqual(notes[notes.index("--preview") + 1], f"SoundTap-{version}-preview.stu")
 
+    @unittest.skipUnless(shutil.which("sha256sum"), "GNU checksum tools required")
     def test_git_itself_sorts_the_previous_tag(self) -> None:
         """The draft's tag pick against real tags, sorted by git: alpha.22 above alpha.9, a release above its alphas.
 
         The test above feeds the pick a list already in order; this one has git sort it.
         """
-        script = core_release_script()
-        pick = script[script.index("previous=$("):script.index("python3 tools/release/notes.py")]
-        # No GIT_DIR or GIT_INDEX_FILE from a hook may point these commands at the real repository.
-        env = dict({k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, GIT_CONFIG_GLOBAL=os.devnull,
-                   GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.org", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.org")
         for tags, version, previous in (
                 (["os-v0.1.0-alpha.9", "os-v0.1.0-alpha.22"], "0.1.0-alpha.23", "os-v0.1.0-alpha.22"),
                 (["os-v0.1.0-alpha.22", "v0.1.0-alpha.23", "v0.1.0-alpha.42"], "0.1.0-alpha.43", "v0.1.0-alpha.42"),
                 (["os-v0.1.0-alpha.22", "v0.1.0-alpha.42"], "1.0.0", ""),
                 (["v1.0.0-alpha.3", "v1.0.0", "v1.1.0-alpha.1"], "1.1.0", "v1.0.0"),
                 (["v1.0.0-alpha.3", "v1.0.0"], "1.1.0-alpha.1", "v1.0.0")):
-            with self.subTest(version=version), tempfile.TemporaryDirectory() as tmp:
-                git = ["git", "-C", tmp]
-                subprocess.run([*git, "init", "-q"], env=env, check=True)
-                subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], env=env, check=True)
-                for tag in tags:
-                    subprocess.run([*git, "tag", tag], env=env, check=True)
-                pre = "pre=(--prerelease)" if "-alpha." in version else "pre=()"
-                result = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", f'{pre}\n{pick}echo "$previous"'],
-                                        cwd=tmp, env=env, text=True, capture_output=True, check=False)
+            with self.subTest(version=version):
+                result, _, notes = self.draft("success", version=version, git_tags=tags)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout, previous + "\n")
+                self.assertEqual(notes[3:notes.index("--preview")], [previous] if previous else [])
 
 
 class ReleaseGuardTest(unittest.TestCase):

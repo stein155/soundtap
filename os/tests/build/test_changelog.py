@@ -130,8 +130,8 @@ class RepositoryChangelogTest(unittest.TestCase):
         """The dry run and both release lanes check the section; the order matters less than that each asks."""
         self.assertIn('changelog.py" check "v${version}" --commit "${commit}"',
                       (ROOT / "tools/release/dry-run.sh").read_text())
-        workflow = (ROOT / ".github/workflows/release.yml").read_text()
-        self.assertEqual(workflow.count('python3 tools/release/changelog.py check "$tag"'), 1)
+        draft = (ROOT / "tools/release/draft.sh").read_text()
+        self.assertEqual(draft.count('python3 tools/release/changelog.py check "${tag}"'), 1)
 
 
 if __name__ == "__main__":
