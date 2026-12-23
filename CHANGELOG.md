@@ -15,6 +15,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - When the speakers could not report over their live connection and one of them answered slowly, the other speakers in the app stopped updating: what they played and their volume stayed as they were until that speaker sped up again. They now keep updating, as often as the slowest speaker answers.
 - Clearing presets and settings, starting Bluetooth pairing, forgetting a Bluetooth device and removing a paired app now say why they failed when the speaker gives a reason, for example that nobody held a button on the speaker in time. Before, they only said that it failed.
 - Switching AirPlay or Spotify Connect on or off now says "Couldn’t save" when no speaker took the change. Before, the switch went back without a word.
+- `soundtap-recovery`: a USB recovery session no longer sometimes stops after the first step and leaves the speaker off USB until its power is pulled. The speaker's recovery U-Boot now only shows itself on USB once it can answer, which was what made the computer give up on it, and it restarts by itself when no computer answers it within a minute or an upload fails. The tool then starts the speaker over, up to three times in one run.
 
 ## [v0.1.0-alpha.43] - 2026-12-23
 
