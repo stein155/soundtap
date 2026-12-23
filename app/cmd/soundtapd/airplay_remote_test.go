@@ -37,6 +37,7 @@ func TestAirPlayKeyStaysOffLoopback(t *testing.T) {
 	t.Parallel()
 
 	reached := make(chan string, 2)
+
 	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		reached <- r.URL.Path
 	}))
