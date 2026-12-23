@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { FormSection } from '../../../atoms/FormSection';
 import { Hint } from '../../../atoms/Hint';
 import { Note } from '../../../atoms/Note';
@@ -45,6 +45,16 @@ export function clockText(at: Date, hour12: boolean): string {
   return `${hour}:${String(at.getMinutes()).padStart(2, '0')}`;
 }
 
+// The preview's time, moved on while the page stays open; a few seconds late at most.
+function useClock(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 5000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
 // The ST20 standby screen: the time alone, as stock's, in the zone of the browser that
 // saves these settings. No brightness: stock's clock does not dim, and walks against
 // burn-in instead. Every change goes to the speaker at once.
@@ -57,12 +67,13 @@ export function DisplaySettings({
 }): ReactElement {
   const { t } = useI18n();
   const clockOn = !config.clockOff;
+  const now = useClock();
   return (
     <>
       <Note intro>{t('displayIntro')}</Note>
       {clockOn && (
         <View aria-hidden style={s.preview}>
-          <Text style={s.time}>{clockText(new Date(), config.hour12)}</Text>
+          <Text style={s.time}>{clockText(now, config.hour12)}</Text>
         </View>
       )}
       <SetMenu>

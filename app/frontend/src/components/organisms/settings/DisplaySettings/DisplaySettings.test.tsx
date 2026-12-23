@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import type { DisplayConfig } from '../../../../lib/types';
 import { clockText, DisplaySettings } from '.';
@@ -15,6 +15,21 @@ const clock = (patch: Partial<DisplayConfig> = {}): DisplayConfig => ({
 });
 
 describe('DisplaySettings', () => {
+  // The preview is a clock: left open past the minute, it must not show the old time.
+  it('keeps the preview on the time', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 23, 10, 0, 50) });
+    try {
+      const { getByText } = renderWithI18n(<DisplaySettings config={clock()} onChange={vi.fn()} />);
+      expect(getByText('10:00')).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(20000);
+      });
+      expect(getByText('10:01')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('switches the clock off', () => {
     const onChange = vi.fn();
     const { getByText } = renderWithI18n(<DisplaySettings config={clock()} onChange={onChange} />);
