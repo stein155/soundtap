@@ -180,7 +180,7 @@ class Detect(Fixture):
         """The tool's and rom-usb-restore.py's waits cover as many boots as the loader makes."""
         source = (ROOT / "recovery/loader/rom-usb-loader.c").read_text()
         restore = (ROOT / "recovery/scripts/rom-usb-restore.py").read_text()
-        attempts = int(re.search(r"^#define BOOT_ATTEMPTS (\d+)$", source, re.M).group(1))
+        attempts = int(re.search(r"^#define BOOT_ATTEMPTS (\d+)$", source, re.MULTILINE).group(1))
         self.assertEqual(session.BOOTS, attempts)
         self.assertIn(f"\nBOOTS = {attempts}\n", restore)
         self.assertIn(f'"{session.RESTARTED}, boot %u of %u"', source)
