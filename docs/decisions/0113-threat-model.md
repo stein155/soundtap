@@ -112,7 +112,7 @@ caught; the hold is what keeps someone on the LAN from doing that again and agai
 that accepts an unsigned package needs hands on the speaker: an upload to
 those two routes, after the hold; the stock installer on :17008, which runs only on stock
 firmware and takes its package only from a caller on the speaker itself (stock calls from
-127.0.0.1; one from another address is refused, so a host on the LAN cannot hand it its own
+127.0.0.1, measured on the Wireless Link; one from another address is refused, so a host on the LAN cannot hand it its own
 package during an install from stock); and the power-on USB stick, whose key chord is the authorization and which also takes
 Bose's own file back to stock ([ADR 0130](0130-usb-stick-recovery.md)). Someone on the network
 who gets a household member to hold a button for their request installs what they sent.

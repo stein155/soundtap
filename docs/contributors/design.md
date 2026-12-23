@@ -304,11 +304,11 @@ A/B rules and the confirm sequence: [ADR 0010](../decisions/0010-ab-slots-boot-c
 Under stock, the installer stops stock's updater (`SoftwareUpdate` and any `UbootUpdate`) before
 it writes the boot chain, so stock's UbootUpdate cannot write Bose's bootloader back over it
 ([ADR 0008](../decisions/0008-one-universal-stu.md)).
-Stock's updater calls the installer on :40015 from 127.0.0.1; the installer refuses a caller from
-any other address, so a host on the LAN cannot hand it a package, and its kept log names the
-caller ([ADR 0113](../decisions/0113-threat-model.md)). The rows "Install from stock (update
-feed)" and "First install from a pristine stock layout" in the
-[hardware test](../hardware/hardware-test.md) prove it per model.
+Stock's updater calls the installer on :40015 from 127.0.0.1 (measured on the Wireless Link); the
+installer refuses a caller from any other address, so a host on the LAN cannot hand it a package,
+and its kept log names the caller ([ADR 0113](../decisions/0113-threat-model.md)). The rows
+"Install from stock (update feed)" and "First install from a pristine stock layout" in the
+[hardware test](../hardware/hardware-test.md) check that line on each model.
 A preview model installs only from the preview package, which differs from the main one in its
 installer (module 0) alone and has its own `.sig` and feed ([ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md)).
 "Alive" means soundtapd has run a minute and its API answers on loopback; on the ST20 also

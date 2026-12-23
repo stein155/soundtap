@@ -198,22 +198,32 @@ int swu_listen_and_accept(struct swu_link *link, int port)
     swu_log("listening on 0.0.0.0:%d", port);
 
     struct timeval timeout = {120, 0};
-    setsockopt(srv, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
+    struct timespec start, now;
+    clock_gettime(CLOCK_MONOTONIC, &start);
     struct sockaddr_in peer;
-    int fd;
+    int fd, refused = 0;
     for (;;) {
+        /* One 120 s wait in all: refused callers do not start it over. */
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        struct timeval left = {timeout.tv_sec - (now.tv_sec - start.tv_sec), 0};
+        if (left.tv_sec <= 0) {
+            swu_log("no call from the speaker itself within %ld s", (long)timeout.tv_sec);
+            return -1;
+        }
+        setsockopt(srv, SOL_SOCKET, SO_RCVTIMEO, &left, sizeof left);
         socklen_t peerlen = sizeof peer;
         fd = accept(srv, (struct sockaddr *)&peer, &peerlen);
         if (fd < 0) {
             swu_log("accept failed errno=%d", errno);
             return -1;
         }
-        /* Stock calls from the speaker itself: 127.0.0.1 in the measured handshake. A caller
-         * from any other address, a host on the LAN, would be taken for stock and could send
-         * its own package, which needs no more than valid CRCs. */
+        /* Stock calls from the speaker itself: 127.0.0.1 in the measured handshake (WLA). A
+         * caller from any other address, a host on the LAN, would be taken for stock and could
+         * send its own package, which needs no more than valid CRCs. */
         if ((ntohl(peer.sin_addr.s_addr) >> 24) == 127) break;
-        swu_log("refused a call from %s:%d: stock calls from the speaker itself",
-                inet_ntoa(peer.sin_addr), ntohs(peer.sin_port));
+        if (++refused <= 10)
+            swu_log("refused a call from %s:%d: stock calls from the speaker itself",
+                    inet_ntoa(peer.sin_addr), ntohs(peer.sin_port));
         close(fd);
     }
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
