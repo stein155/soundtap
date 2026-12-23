@@ -17,6 +17,11 @@ import (
 	"time"
 )
 
+// setupAPUp is the marker of a setup AP that is up on the air, which the front panel and the
+// Wi-Fi lamp show (hw.ReadLink). hostapd alone says nothing on the ST20: it runs on the SCM and
+// drives the BCO's radio, and it stayed up on 2026-12-23 while that radio was deaf.
+const setupAPUp = "setup-ap-up"
+
 // The setup network (ADR 0063): an open AP on wlan1 named after the speaker, our own
 // subnet, a catch-all DNS that sends every captive-portal probe to the setup page, and
 // leases of 600 s.
@@ -241,6 +246,11 @@ func (m *Manager) startHostapd(ctx context.Context, ssid, scan string) (func(), 
 	}
 
 	m.log.Info("hostapd up", "ssid", ssid, "channel", channel)
+	// A radio that counts nothing cannot prove the AP on the air: it is up as hostapd is. The
+	// ST20's BCO counts what it receives, and its watch (watchAP) marks it once a frame comes.
+	if m.bcoAP() == "" {
+		touch(m.state(setupAPUp))
+	}
 
 	stopAP := func() {
 		m.stopDaemon(ctx, "hostapd")

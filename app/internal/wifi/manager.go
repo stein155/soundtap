@@ -532,7 +532,7 @@ func (m *Manager) noInterface(ctx context.Context) bool {
 // ends.
 func (m *Manager) bringUp(ctx context.Context, pass kind) (bool, error) {
 	m.ensureRegulatory(ctx)
-	remove(m.state("network-ready"), m.state("setup-ap"), m.cfg.Paths.ScanCache)
+	remove(m.state("network-ready"), m.state("setup-ap"), m.state(setupAPUp), m.cfg.Paths.ScanCache)
 
 	if !m.waitIface(ctx) {
 		return m.noInterface(ctx), nil

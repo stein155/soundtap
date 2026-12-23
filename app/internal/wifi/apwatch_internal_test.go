@@ -267,7 +267,9 @@ func TestJudgeAPByWhatItReceived(t *testing.T) {
 
 // A setup AP that beacons and receives nothing new for apDeafAfter, after a setup scan that
 // found nothing, reports a deaf radio, once; one that hears a probe, or whose scan found
-// networks, reports a radio that hears. An AP without the BCO's counters reports nothing.
+// networks, reports a radio that hears. The deaf one is taken down; the one that hears is marked
+// up for the panel. An AP without the BCO's counters reports nothing: openAP marked it up as
+// hostapd came.
 func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
 	t.Parallel()
 
@@ -281,12 +283,13 @@ func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
 	for _, tcase := range []struct {
 		name, start, look, scan string
 		want                    []bool
+		up, restart             bool
 	}{
-		{"deaf", zero, deaf, "", []bool{false}},
-		{"healthy", zero, "up 1\nbeacons 119\nprobes 40\nrx 40\n", "", []bool{true}},
-		{"an earlier AP's probes", earlier, stale, "", []bool{false}},
-		{"quiet room", zero, deaf, "BSS 02:11:22:33:44:55(on wlan0)\n\tfreq: 2412\n", []bool{true}},
-		{"no BCO counters", "", "", "", nil},
+		{"deaf", zero, deaf, "", []bool{false}, false, true},
+		{"healthy", zero, "up 1\nbeacons 119\nprobes 40\nrx 40\n", "", []bool{true}, true, false},
+		{"an earlier AP's probes", earlier, stale, "", []bool{false}, false, true},
+		{"quiet room", zero, deaf, "BSS 02:11:22:33:44:55(on wlan0)\n\tfreq: 2412\n", []bool{true}, true, false},
+		{"no BCO counters", "", "", "", nil, false, false},
 	} {
 		t.Run(tcase.name, func(t *testing.T) {
 			t.Parallel()
@@ -342,6 +345,14 @@ func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
 
 				if !slices.Equal(heard, tcase.want) {
 					t.Fatalf("reported %v, want %v", heard, tcase.want)
+				}
+
+				if up := exists(filepath.Join(paths.State, setupAPUp)); up != tcase.up {
+					t.Fatalf("marked up %v, want %v", up, tcase.up)
+				}
+
+				if next, asked := mgr.take(); asked != tcase.restart || asked && next != kindRestart {
+					t.Fatalf("asked for %v (%v), want a restart %v", next, asked, tcase.restart)
 				}
 			})
 		})

@@ -102,6 +102,16 @@ keeps the 5 minutes, since it needs the AP and trying sooner does not help.
 A speaker already joined whose link then stays down for a minute starts over the same way: a
 new join, and the setup AP when that fails too.
 
+On the ST20 a running hostapd does not prove the AP: it runs on the SCM and drives the BCO's
+radio, which went deaf on 2026-12-23 while hostapd ran on and the panel asked the owner to join
+a network no phone could find. The BCO counts what its AP receives, so there the manager marks
+the AP up (`/run/soundtap/setup-ap-up`) once it received a frame or a probe, and the front panel
+and the Wi-Fi lamp show the setup AP only then; until then they show no connection. An AP that
+beacons for 30 s and receives nothing is taken down as a failed one (a healthy one heard 40
+probes in its first 12 s), the saved network is tried again, or the AP opened again where there
+is none, and the BCO is power-cycled on that evidence (ADR 0031). A radio that counts nothing,
+every other model's, marks its AP up as hostapd starts.
+
 Before the setup AP opens after a failed join, the manager tries what else is saved:
 
 - **The last network that worked** (`wifi.conf.good`) takes wifi.conf's place when it is

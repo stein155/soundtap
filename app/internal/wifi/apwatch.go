@@ -34,7 +34,7 @@ const apWatchQuiet = 6
 // is logged once, with the time since "starting the setup AP". A phone that joins and gets no
 // address then shows where its frames stopped: at the radio, the BCO, the link or udhcpd.
 // Where the BCO counts beacons the watch also judges the radio once (judgeAP) and reports it
-// (Config.RadioHeard).
+// (Config.RadioHeard): an AP that hears is marked up (setup-ap-up), a deaf one is taken down.
 //
 // base is the BCO's counters from before the AP started: it counts rx and probes from its
 // power-on, not per AP, so only what this AP adds is its own.
@@ -126,17 +126,23 @@ func (m *Manager) setupScanNetworks() int {
 	return len(freqLine.FindAllIndex(raw, -1))
 }
 
-// judgeRadio judges the radio by a look at the setup AP (judgeAP) and reports a verdict.
+// judgeRadio judges the radio by a look at the setup AP (judgeAP) and acts on a verdict. An AP
+// that hears is up for the front panel and the lamp (setup-ap-up). A deaf one helps nobody: a
+// phone cannot find it, and the panel would ask the owner to join it. It is taken down, and the
+// saved network tried again, or the AP opened again where there is none, while the LAN watch
+// power-cycles the BCO.
 func (m *Manager) judgeRadio(base, state *apState, networks int, beaconing time.Duration) apVerdict {
 	verdict := judgeAP(base, state, networks, beaconing)
 	if verdict == apHeard {
+		touch(m.state(setupAPUp))
 		m.radioHeard(true)
 	}
 
 	if verdict == apDeaf {
-		m.log.Warn("setup AP deaf: it beacons but receives nothing", "beacons", state.counter("beacons"),
-			"beaconing", beaconing.Round(time.Second))
+		m.log.Warn("setup AP deaf: it beacons but receives nothing; taking it down",
+			"beacons", state.counter("beacons"), "beaconing", beaconing.Round(time.Second))
 		m.radioHeard(false)
+		m.Restart()
 	}
 
 	return verdict
@@ -162,6 +168,16 @@ type apState struct {
 // nameValue is a line of one counter: its name and its value.
 const nameValue = 2
 
+// bcoAP is the BCO's bco/ap, the counters of an AP the ST20's BCO runs; "" without one.
+func (m *Manager) bcoAP() string {
+	files, _ := filepath.Glob(filepath.Join(m.cfg.Paths.SysNet, "bcolink*", "bco", "ap"))
+	if len(files) == 0 {
+		return ""
+	}
+
+	return files[0]
+}
+
 // readAPState reads wlan1's statistics and, where there is one, the BCO's bco/ap.
 func (m *Manager) readAPState() apState {
 	state := apState{values: map[string]uint64{}, groups: map[string]string{}}
@@ -173,12 +189,12 @@ func (m *Manager) readAPState() apState {
 		}
 	}
 
-	files, _ := filepath.Glob(filepath.Join(m.cfg.Paths.SysNet, "bcolink*", "bco", "ap"))
-	if len(files) == 0 {
+	file := m.bcoAP()
+	if file == "" {
 		return state
 	}
 
-	raw, err := os.ReadFile(files[0])
+	raw, err := os.ReadFile(file)
 	if err != nil {
 		return state
 	}

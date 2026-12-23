@@ -857,8 +857,8 @@ func TestNetworkNotThereIsTriedSooner(t *testing.T) {
 
 	bench.start()
 
-	// The marker is read while the AP is up: the retry after Timing.ShortPause removes it.
-	marker := "-"
+	// The markers are read while the AP is up: the retry after Timing.ShortPause removes them.
+	marker, markedUp := "-", false
 
 	bench.eventually("the setup AP", func() bool {
 		if !bench.exists("setup-ap") {
@@ -866,6 +866,7 @@ func TestNetworkNotThereIsTriedSooner(t *testing.T) {
 		}
 
 		marker = bench.read(filepath.Join(bench.p.State, "setup-ap"))
+		markedUp = bench.exists(setupAPUp)
 
 		return bench.exists("setup-ap")
 	})
@@ -877,13 +878,17 @@ func TestNetworkNotThereIsTriedSooner(t *testing.T) {
 	if marker != "" {
 		t.Fatalf("setup AP marker = %q, want it empty: it only waits for the retry", marker)
 	}
+	// A radio that counts nothing proves nothing: the AP is up for the panel as hostapd is.
+	if !markedUp {
+		t.Fatal("the setup AP of a radio without the BCO's counters is not marked up")
+	}
 	// The router comes back: the next try joins and takes the AP down.
 	bench.sys.mu.Lock()
 	bench.sys.where["home"] = "ok"
 	bench.sys.mu.Unlock()
 	bench.eventually("the join on a retry", func() bool { return bench.joinCount() == 1 })
 
-	if bench.exists("setup-ap") || bench.exists("wifi-join-failed") {
+	if bench.exists("setup-ap") || bench.exists(setupAPUp) || bench.exists("wifi-join-failed") {
 		t.Fatal("the setup AP's state stayed after the join")
 	}
 

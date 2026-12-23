@@ -57,8 +57,9 @@ type BootStatus struct {
 //     the grace after it (bootClock.quietAt): bootNetGrace, or bootJoinGrace while the
 //     boot's first join is still under way. "Connecting" flashed between the mark and the
 //     home screen otherwise.
-//   - setup: hostapd is running, so the speaker has no Wi-Fi and is offering its
-//     own. Says which network to join and where to go once joined.
+//   - setup: the setup AP is up on the air (hw.ReadLink), so the speaker has no Wi-Fi and
+//     is offering its own. Says which network to join and where to go once joined. An AP
+//     the Wi-Fi manager has not seen receive yet (the ST20's) shows as offline.
 func RunBootScreen(ctx context.Context, disp *display.Manager, status BootStatus, log *slog.Logger) {
 	if !disp.Available() {
 		return

@@ -224,7 +224,7 @@ func TestReadLinkIgnoresStalePidfiles(t *testing.T) {
 func TestLiveWifiProcessesOverrideCachedIP(t *testing.T) {
 	t.Parallel()
 
-	setup := linkFromFacts(true, true, false)
+	setup := linkFromFacts(true, true, true, false)
 	if setup != LinkSetupAP {
 		t.Fatalf("setup AP after prior IP = %v, want linkSetupAP", setup)
 	}
@@ -233,11 +233,11 @@ func TestLiveWifiProcessesOverrideCachedIP(t *testing.T) {
 		t.Fatalf("setup AP lamps = %+v, want solid amber", lamps)
 	}
 
-	if got := linkFromFacts(true, false, true); got != LinkUp {
+	if got := linkFromFacts(true, false, false, true); got != LinkUp {
 		t.Fatalf("associated station with IP = %v, want linkUp", got)
 	}
 
-	connecting := linkFromFacts(false, false, true)
+	connecting := linkFromFacts(false, false, false, true)
 	if connecting != LinkConnecting {
 		t.Fatalf("station reconnect after prior IP = %v, want linkConnecting", connecting)
 	}
@@ -248,6 +248,28 @@ func TestLiveWifiProcessesOverrideCachedIP(t *testing.T) {
 
 	if lamps := ledPattern(snapshot("", "", 0), connecting, false); lamps.wifiWhite || lamps.wifiAmber {
 		t.Fatalf("station reconnect lamps = %+v, want white blink off", lamps)
+	}
+}
+
+// The ST20's hostapd runs on the SCM whether or not the BCO's radio is on the air: until the
+// Wi-Fi manager marks the AP up, the panel and the lamp say there is no connection, with a stale
+// address or without, rather than ask the owner to join an AP no phone can find.
+func TestSetupAPNotOnTheAirIsNoConnection(t *testing.T) {
+	t.Parallel()
+
+	for _, haveIP := range []bool{false, true} {
+		link := linkFromFacts(haveIP, true, false, false)
+		if link != LinkDown {
+			t.Fatalf("hostapd up, AP not on the air, address %v = %v, want linkDown", haveIP, link)
+		}
+
+		if lamps := ledPattern(snapshot("", "", 0), link, true); !lamps.wifiAmber || lamps.wifiWhite {
+			t.Fatalf("AP not on the air lamps = %+v, want the amber blink of no connection", lamps)
+		}
+
+		if lamps := ledPattern(snapshot("", "", 0), link, false); lamps.wifiAmber {
+			t.Fatalf("AP not on the air lamps = %+v, want blinking, not the solid amber of the setup AP", lamps)
+		}
 	}
 }
 
