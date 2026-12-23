@@ -472,14 +472,25 @@ def install(rig: session.Rig, stu_path: Path | None = None, images: Path | None 
 
 
 def install_boot_chain(rig: session.Rig, stu_path: Path | None, images: Path | None, *, erase_env: bool = False) -> dict:
-    """Write only SoundTap's boot chain (SPL copies and U-Boot) of a release, to the model the board is."""
+    """Write only SoundTap's boot chain (SPL copies and U-Boot) of a release, to the model the board is.
+
+    A .stu is checked as a whole install checks it, before the board is touched: every CRC, and
+    the .sig next to it when there is one.
+    """
+    data, signed = b"", ""
+    if stu_path:
+        data = stu.read(stu_path)
+        stu.modules(data)
+        signed = signature(stu_path, data)
     found, identity = writable_board(rig)
     model = R.MODELS[found["model"]]
-    mlo, uboot, source = refused(lambda: R.images_from_dir(images, model) if images else R.images_from_stu(stu_path, model))
+    mlo, uboot, source = refused(lambda: R.images_from_dir(images, model) if images else R.images_from_stu_bytes(data, model, str(stu_path)))
     refused(lambda: (R.check_mlo(mlo, source["spl"]), R.check_uboot(uboot, source["uboot"])))
     sessions = refused(lambda: R.plan(R.Request(mlo=mlo, uboot=uboot, erase_env=erase_env)))
     refuse_bad(sessions, bad_set(found))
     blobs = blobs_of(sessions, found["board"])
+    if stu_path:
+        rig.say(f"{stu_path.name}: SoundTap's boot chain, {signed}")
     confirmed(rig, sessions, found["title"])
     write_sessions(rig, sessions, blobs, found["model"], identity)
     return {"model": found["model"], "sessions": len(sessions), "erase_env": erase_env}

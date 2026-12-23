@@ -196,7 +196,8 @@ the way `nand write` and `ubiformat` lay them. The boot chain cannot move: a bad
 refuses. The slot comes first and the boot chain last, so a run that stops halfway leaves the
 old boot chain in place. `NAND.Manufacturing-Data`, `NAND.Persistent-Storage` and
 `NAND.Update-Staging` are never written by `install`. `--boot-chain-only` (or `--images DIR`)
-writes only SoundTap's SPL and U-Boot, as before, and `--erase-env` goes only with it.
+writes only SoundTap's SPL and U-Boot, as before, and `--erase-env` goes only with it. Its
+`.stu` gets the same CRC and `.sig` checks first.
 
 ### rescue BACKUP
 

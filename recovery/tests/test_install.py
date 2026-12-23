@@ -419,6 +419,29 @@ class Install(Board):
             self.go(self.board("wla"), lambda: write.install(self.rig(), self.stu))
         self.assertFalse(self.calls.exists())
 
+    def test_the_boot_chain_alone_checks_the_sig_and_every_crc_too(self) -> None:
+        """--boot-chain-only takes its SPL and U-Boot from a .stu checked as a whole install checks it, before the board is read."""
+        data = soundtap_stu()
+        self.stu.write_bytes(data)
+        sig_path = self.dir / "Update.stu.sig"
+        sig_path.write_text(statement(data, seed=bytes(32)))
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("wla"), lambda: write.install(self.rig(), self.stu, boot_chain_only=True))
+        self.assertIn("does not verify", str(caught.exception))
+        self.assertFalse(self.calls.exists())
+        sig_path.unlink()
+        broken = bytearray(data)
+        spl = data.index(b"soundtap-spl.binky") - 0x18 + 0x138  # the SPL's image, after its header
+        broken[spl + 0x100] ^= 1
+        self.stu.write_bytes(bytes(broken))
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("wla"), lambda: write.install(self.rig(), self.stu, boot_chain_only=True))
+        self.assertIn("CRC", str(caught.exception))
+        self.assertFalse(self.calls.exists())
+        self.stu.write_bytes(data)
+        self.go(self.board("wla"), lambda: write.install(self.rig(), self.stu, boot_chain_only=True))
+        self.assertTrue(any("unsigned" in s for s in self.said))
+
     def test_a_bad_block_in_the_boot_chain_refuses_one_in_the_slot_is_skipped(self) -> None:
         """The SPL and U-Boot cannot move around a bad block, so it refuses before the word; a rootfs block is placed past it."""
         self.stu.write_bytes(soundtap_stu())
