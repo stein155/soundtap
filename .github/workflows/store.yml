@@ -107,7 +107,7 @@ jobs:
             msstore reconfigure --tenantId "$MS_STORE_TENANT_ID" --sellerId "$MS_STORE_SELLER_ID" \
               --clientId "$MS_STORE_CLIENT_ID" --clientSecret "$MS_STORE_CLIENT_SECRET"
             pkg=$(ls pkg/*.msix)
-            msstore publish "$pkg" --inputFile "$pkg" --appId "$MS_STORE_PRODUCT_ID"
+            msstore publish "$pkg" --appId "$MS_STORE_PRODUCT_ID"
           '
 
       # When the CLI cannot sign in it says only "something doesn't seem to be right": ask Entra
