@@ -141,8 +141,8 @@ static int caches_reply(unsigned type)
 }
 
 /* One handler per message type. Each writes its reply payload at o and returns the end of it; a is
- * the request payload of len bytes. mgmt_handle checks the header, writes the reply's and keeps the
- * reply of a state change for a resend. */
+ * the request payload of len bytes. mgmt_handle checks the request's header, writes the reply's
+ * header and keeps the reply of a state change for a resend. */
 
 /* status, ver_len, ver, wifi mac, state, uptime, proto, caps */
 static unsigned char *hello(unsigned char *o)
