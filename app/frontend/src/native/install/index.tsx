@@ -15,6 +15,7 @@ import {
 import { Button } from '../../components/atoms/Button';
 import { Icon } from '../../components/atoms/Icon';
 import { o } from '../../components/organisms/OfflinePage/look';
+import { useEscape } from '../../hooks/useEscape';
 import { useI18n } from '../../lib/i18n';
 import { addressKeys } from '../../ui/addressKeys';
 import { usePush } from '../../ui/motion';
@@ -252,6 +253,11 @@ export function InstallWizard({
   const confirming = phase === null && a.speaker !== undefined;
   const screen = screenOf(phase, asking, confirming);
   const pushIn = usePush(screen);
+  // Not while SoundTap goes onto the speaker, as the cross is gone then too.
+  useEscape(true, () => {
+    if (confirming) back();
+    else if (stoppable(phase)) onClose();
+  });
   return (
     <Window visible animationType="slide" onRequestClose={onClose}>
       {screen === 'run' && <StayAwake />}

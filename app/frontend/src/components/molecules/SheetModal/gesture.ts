@@ -3,6 +3,7 @@
 
 import { Animated, PanResponder, type PanResponderGestureState } from 'react-native';
 import { CURVE, MS } from '../../../ui/curves';
+import { fromEdge } from '../../../ui/edgeSwipe';
 import type { SheetVariant } from './variant';
 
 // How far (px), or how fast (px/ms) at the end, a finger must pull a layer away to close it.
@@ -31,7 +32,7 @@ interface LayerHandlers {
   onMoveShouldSetPanResponderCapture: Pull;
   onMoveShouldSetPanResponder: Pull;
   onStartShouldSetPanResponder: () => boolean;
-  onPanResponderTerminationRequest: () => boolean;
+  onPanResponderTerminationRequest: Pull;
   onPanResponderMove: Step;
   onPanResponderRelease: Step;
   onPanResponderTerminate: () => void;
@@ -54,7 +55,8 @@ export class LayerMotion {
     // A touch nothing under it takes is the layer's from the start, so a pull on a blank
     // part of it (now playing's picture or title) goes somewhere.
     onStartShouldSetPanResponder: () => this.swipes(),
-    onPanResponderTerminationRequest: () => false,
+    // Only the way back from the edge may take the finger over.
+    onPanResponderTerminationRequest: (_e, g) => fromEdge(g.x0),
     onPanResponderMove: (_e, g) => {
       if (this.pulls(g)) this.follow(this.along(g));
     },

@@ -3,6 +3,7 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import { ScrollView } from 'react-native';
+import { useEscape } from '../hooks/useEscape';
 import { color } from './tokens';
 import { Window } from './Window';
 
@@ -15,6 +16,7 @@ export function Overlay({
   readonly onClose: () => void;
   readonly children: ReactNode;
 }): ReactElement {
+  useEscape(true, onClose);
   return (
     <Window visible animationType="fade" onRequestClose={onClose}>
       <ScrollView

@@ -6,7 +6,8 @@ import { BackHandler } from 'react-native';
 
 // The app's useEscape (useEscape.ts): Android's back button and back gesture close the top
 // overlay, as Escape and the browser's back do on the web. With nothing open, back leaves the
-// app as usual. iOS has no back button; its sheets close by swipe and their own buttons.
+// app as usual. iOS has no back button; a swipe from the left edge does the same there
+// (ui/edgeSwipe.native.ts), and its sheets close by a swipe down and their own buttons too.
 interface Entry {
   run: () => void;
 }

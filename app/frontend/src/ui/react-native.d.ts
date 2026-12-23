@@ -152,8 +152,12 @@ export const Easing: {
 };
 export const AccessibilityInfo: { isReduceMotionEnabled: () => Promise<boolean> };
 
-// A drag: how far and how fast the finger has moved since it came down.
+// A drag: how far and how fast the finger has moved since it came down, where it is, and
+// where it was when the responder took it.
 export interface PanResponderGestureState {
+  x0: number;
+  moveX: number;
+  numberActiveTouches: number;
   dx: number;
   dy: number;
   vx: number;
@@ -167,6 +171,7 @@ export const PanResponder: {
     onStartShouldSetPanResponder?: GestureHandler<boolean>;
     onMoveShouldSetPanResponder?: GestureHandler<boolean>;
     onMoveShouldSetPanResponderCapture?: GestureHandler<boolean>;
+    onPanResponderGrant?: GestureHandler<void>;
     onPanResponderTerminationRequest?: GestureHandler<boolean>;
     onPanResponderMove?: GestureHandler<void>;
     onPanResponderRelease?: GestureHandler<void>;

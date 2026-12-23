@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEscape } from '../../../hooks/useEscape';
 import { ChoiceList } from '../ChoiceList';
 import { color, gutter, radius, weight } from '../../../ui/tokens';
 import { Window } from '../../../ui/Window';
@@ -50,6 +51,7 @@ export function Picker<V extends string>({
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const { bottom } = useSafeAreaInsets();
+  useEscape(open, () => setOpen(false));
   const chosen = options.find((o) => o.value === value);
   return (
     <>

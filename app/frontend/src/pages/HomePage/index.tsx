@@ -128,6 +128,7 @@ export function HomePage(): ReactElement {
         ) : null
       }
       nav={useSideNav(layers)}
+      menu={{ open: open.drawer, show: () => show('drawer') }}
       header={<TopBar onMenu={() => show('drawer')} onPresets={() => show('presets')} />}
       footer={lead && <PlayerDock {...ctx} starting={starting} volume={volume} onMute={onMute} />}
       overlays={

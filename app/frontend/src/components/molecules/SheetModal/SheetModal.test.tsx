@@ -10,6 +10,9 @@ import { LayerMotion } from './gesture';
 
 // A finger's path so far, as the responder system reports it.
 const gesture = (dx: number, dy: number, vx = 0, vy = 0): PanResponderGestureState => ({
+  x0: 0,
+  moveX: dx,
+  numberActiveTouches: 1,
   dx,
   dy,
   vx,
