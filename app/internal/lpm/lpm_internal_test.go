@@ -197,6 +197,44 @@ func TestLPMFramesAfterALostByte(t *testing.T) {
 		if len(frames) < 4 {
 			t.Fatalf("byte %d lost: %d frames read, want the first and at least the last three", lost, len(frames))
 		}
+
+		// The reader held up while the cut ask and the next one came: it may read a rotation
+		// once, and is back on the asks after the next pause.
+		line = &pausedLine{
+			chunks: [][]byte{health, slices.Concat(health[:lost], health[lost+1:], health), health, health},
+			gap:    time.Second,
+		}
+		frames = nil
+
+		_ = lpmFrames(line, line.now, func(frame []byte) { frames = append(frames, frame) }, func(int) {})
+
+		if len(frames) < 2 || !bytes.Equal(frames[len(frames)-2], health) ||
+			!bytes.Equal(frames[len(frames)-1], health) {
+			t.Fatalf("byte %d lost, reader held up: the last two asks were not read as they came", lost)
+		}
+	}
+}
+
+// A reader on the rotation that starts at the checksum, a valid health ask, leaves it at
+// the next pause.
+func TestLPMFramesLeavesARotation(t *testing.T) {
+	t.Parallel()
+
+	health := healthAsk()
+	line := &pausedLine{chunks: [][]byte{health[lpmFrameLen-4:], health, health, health}, gap: time.Second}
+
+	var (
+		frames  [][]byte
+		skipped []int
+	)
+
+	_ = lpmFrames(line, line.now, func(frame []byte) { frames = append(frames, frame) },
+		func(n int) { skipped = append(skipped, n) })
+
+	if len(frames) != 3 || !bytes.Equal(frames[1], health) || !bytes.Equal(frames[2], health) ||
+		!slices.Equal(skipped, []int{4}) {
+		t.Fatalf("%d frames read, skipped %v; want the rotation, then 2 health asks after 4 bytes",
+			len(frames), skipped)
 	}
 }
 

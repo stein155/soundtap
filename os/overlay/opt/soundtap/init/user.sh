@@ -105,7 +105,8 @@ migrate_nv_owner() {
 	# ST20 trial boot. As root's alone those lines were refused, and nothing said so.
 	shared_file "${NV_DIR}/soundtap-boot.log"
 	mkdir -p "${NV_DIR}/soundtap"
-	# The boot logs are the init script's, written anew each boot; soundtapd only reads them.
+	# The boot logs are the init script's, written anew each boot; soundtapd reads them, and
+	# before it reboots an ST300's bar it renames its own current-boot.log over init's.
 	find "${NV_DIR}/soundtap" ! -user "${SOUNDTAPD_USER}" ! -name "current-boot.log*" ! -name "previous-boot*.log" -exec chown -h "${SOUNDTAPD_USER}:${SOUNDTAPD_USER}" {} + 2>>"${LOG}" || log "ERROR: ${NV_DIR}/soundtap not all soundtapd's"
 	for f in "${NV_DIR}"/wifi.conf "${NV_DIR}"/wifi.conf.good "${NV_DIR}"/wifi.conf.known "${NV_DIR}"/.wifi.conf*.tmp-*; do
 		[ ! -e "${f}" ] || [ -L "${f}" ] || chown "${SOUNDTAPD_USER}:${SOUNDTAPD_USER}" "${f}" || log "ERROR: ${f} not soundtapd's"

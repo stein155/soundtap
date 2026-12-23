@@ -218,30 +218,39 @@ func lpmForModule(f []byte) bool {
 const lpmIdle = 20 * time.Millisecond
 
 // lpmFrames reads frames off src, sliding one byte at a time past anything that is not a
-// frame for the module (lpmForModule), so a start mid-frame resynchronises. Bytes that do
-// not make a frame and came before the line went idle (lpmIdle, by now when each read
-// returned) are dropped at once: the next frame starts after the pause, and sliding into
-// it could stop on a rotation of it, which delays each health ask to the next one. A read
-// that returns late because the reader was held up keeps a frame split over it, as only
-// bytes that make no frame are dropped. skipped gets how many bytes went before each frame
-// found that way: a lost or garbled byte on the line.
+// frame for the module (lpmForModule), so a start mid-frame resynchronises. A frame ends
+// before a pause on the line (lpmIdle, by now when each read returned), so bytes that came
+// before one go at once when they make no frame, or when they directly followed a frame:
+// sliding into the next frame could stop on a rotation of it, and a rotation that starts
+// at the checksum is a valid health ask that, read whole, keeps the reader on it, each ask
+// read only when the next one came. A frame split by a held-up reader is kept, unless the
+// reader was held up right after another frame: then it is lost, and a health ask comes
+// again within a second. skipped gets how many bytes went before each frame found after
+// such a loss: a lost or garbled byte on the line.
 func lpmFrames(src io.Reader, now func() time.Time, frame func([]byte), skipped func(int)) error {
 	store := make([]byte, 0, 4*lpmFrameLen)
 	chunk := make([]byte, 2*lpmFrameLen)
 	buf := store
 
 	var (
-		idle []int // offsets in buf of bytes that came after the line was idle
-		last time.Time
-		skip int
+		idle       []int // offsets in buf of bytes that came after the line was idle
+		afterFrame bool  // buf starts right after a frame, with no pause since
+		last       time.Time
+		skip       int
 	)
 
 	for {
 		n, err := src.Read(chunk)
 		if n > 0 {
 			t := now()
-			if len(buf) > 0 && t.Sub(last) >= lpmIdle {
-				idle = append(idle, len(buf))
+			if t.Sub(last) >= lpmIdle {
+				if afterFrame {
+					skip, buf = skip+len(buf), buf[:0]
+				} else if len(buf) > 0 {
+					idle = append(idle, len(buf))
+				}
+
+				afterFrame = false
 			}
 
 			last = t
@@ -249,17 +258,19 @@ func lpmFrames(src io.Reader, now func() time.Time, frame func([]byte), skipped 
 		}
 
 		for len(buf) >= lpmFrameLen {
-			drop := 1
+			drop := lpmFrameLen
 
-			if lpmForModule(buf[:lpmFrameLen]) {
+			afterFrame = lpmForModule(buf[:lpmFrameLen])
+			if afterFrame {
 				if skip > 0 {
 					skipped(skip)
 				}
 
 				frame(bytes.Clone(buf[:lpmFrameLen]))
 
-				drop, skip = lpmFrameLen, 0
+				skip = 0
 			} else {
+				drop = 1
 				if len(idle) > 0 && idle[0] < lpmFrameLen {
 					drop = idle[0]
 				}

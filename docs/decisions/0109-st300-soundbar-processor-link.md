@@ -95,9 +95,10 @@ Alternatives that lost:
   frame, and the processor repeats equal health asks, so after one lost byte the reader once
   took a rotation for a frame and kept to it: on 2026-12-23, leading multiroom, it read the
   asks as op `0x07`, answered none, and the processor gave the module up, twice in one
-  evening (bar reboots after 28 and 71 minutes). Bytes that make no frame and came before a
-  pause on the line (20 ms; the asks come seconds apart) are dropped at once, so the next
-  frame is read from its start; each resynchronisation logs `lpm reader skipped bytes`.
+  evening (bar reboots after 28 and 71 minutes). A frame ends before a pause on the line
+  (20 ms; the asks come seconds apart): bytes before a pause that make no frame, or that
+  directly followed a frame, are dropped, so the next frame is read from its start; each
+  resynchronisation logs `lpm reader skipped bytes`.
 - The processor answers each activation from the module with 0x51 {source, 0, status}. A
   working bar answered status 1 and then 3; on the silent first boot after Bose's updater had
   installed SoundTap it answered 0 and nothing after it, and did not switch (2026-12-18). Stock
