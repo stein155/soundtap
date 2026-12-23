@@ -120,6 +120,22 @@ class NVReads(unittest.TestCase):
         self.run_step(f'CODEC_DIR="{codec}"\ncodec_script_from_other_slot rhino_sm2_normal.cfg || :')
         self.assertFalse((codec / "rhino_sm2_normal.cfg").is_dir())
 
+    def test_a_fifo_at_the_snapserver_probe_does_not_hold_the_boot(self) -> None:
+        """start_snapserver removes a FIFO at its write probe's name and goes on."""
+        (self.home / "snapserver").mkdir()
+        out = self.run_step('mkfifo "$NV_DIR/soundtap/snapserver/.writable.$$"\n'
+                            'start_snapserver >/dev/null 2>&1; echo "probe=$?"')
+        self.assertNotIn("probe=1", out)
+
+    def test_the_snapserver_directory_is_no_link(self) -> None:
+        """start_snapserver replaces a link at its directory instead of writing through it."""
+        target = self.root / "elsewhere"
+        target.mkdir()
+        (self.home / "snapserver").symlink_to(target)
+        self.run_step("start_snapserver >/dev/null 2>&1 || :")
+        self.assertFalse((self.home / "snapserver").is_symlink())
+        self.assertEqual(list(target.iterdir()), [])
+
     def test_a_fifo_at_the_saved_clock_is_not_read(self) -> None:
         """restore_clock goes on past a FIFO at the saved clock."""
         os.mkfifo(self.init.nv / "soundtap-clock")

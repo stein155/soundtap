@@ -43,7 +43,7 @@ mount_persistent() {
 	rm -f /run/soundtap/persistent-storage
 	if grep -q ' /mnt/nv ubifs ' /proc/mounts 2>/dev/null &&  # no /proc/mounts means not mounted
 		nv_dir "${NV_DIR}/soundtap" 2>/dev/null &&  # read-only flash: tmpfs fallback below
-		{ rm -rf "${NV_DIR}/soundtap/.writable.$$" 2>/dev/null || true; } &&  # a FIFO there would hold the probe
+		{ rm -rf "/mnt/nv/soundtap/.writable.$$" 2>/dev/null || true; } &&  # a FIFO there would hold the probe
 		true >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null; then  # read-only flash: tmpfs fallback below
 		rm -f "/mnt/nv/soundtap/.writable.$$"
 		PERSISTENT_CLOCK=1

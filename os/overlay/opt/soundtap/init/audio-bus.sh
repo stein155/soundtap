@@ -31,14 +31,15 @@ bus_writers() {
 start_snapserver() {
 	local snap_rate
 	SNAPSERVER_STARTED=0
-	# The directory is soundtapd's: a FIFO at the probe would hold the boot, so it goes first.
-	if ! mkdir -p /mnt/nv/soundtap/snapserver \
-		|| ! rm -rf /mnt/nv/soundtap/snapserver/.writable.$$ \
-		|| ! true >/mnt/nv/soundtap/snapserver/.writable.$$ 2>/dev/null; then  # logged on the next line
+	# The directory is soundtapd's: a link there or a FIFO at the probe goes first, or root
+	# would write through it or the boot wait at it.
+	if ! nv_dir "${NV_DIR}/soundtap/snapserver" \
+		|| ! rm -rf "${NV_DIR}/soundtap/snapserver/.writable.$$" \
+		|| ! true >"${NV_DIR}/soundtap/snapserver/.writable.$$" 2>/dev/null; then  # logged on the next line
 		log "ERROR: snapserver disabled: settings directory is not writable"
 		return 1
 	fi
-	rm -f /mnt/nv/soundtap/snapserver/.writable.$$
+	rm -f "${NV_DIR}/soundtap/snapserver/.writable.$$"
 	# What snapserver announces is the rate of the pipe it reads, and that pipe is the
 	# Mixer's tap: audio.SampleRate, 48000, on every model. It is not the card's rate --
 	# the ST10 and the Wireless Link both clock 46875 and ALSA's plug layer converts on
