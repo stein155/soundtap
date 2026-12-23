@@ -96,7 +96,8 @@ export function useHouseholdStream(
         const id = who.self ? household.devices.find((d) => d.self)?.id : who.id;
         if (!id || id === household.skip) return;
         household.pushed.add(id);
-        household.stateSeq += 1; // a poll in flight predates this push
+        // A poll in flight for this room predates this push.
+        household.stateSeq[id] = (household.stateSeq[id] ?? 0) + 1;
         setState((prev) => ({
           ...prev,
           [id]: {

@@ -52,17 +52,6 @@ async function discoverSpeakers(known: SpeakerDevice[]): Promise<SpeakerDevice[]
   );
 }
 
-// Each online speaker's now-playing and volume; null where a read failed.
-async function readState(list: SpeakerDevice[]) {
-  return Promise.all(
-    list.map(async (d) => {
-      const speaker = speakerArg(d);
-      const [now, volume] = await Promise.all([getNowPlaying(speaker), getVolume(speaker)]);
-      return [d.id, now, volume] as const;
-    })
-  );
-}
-
 // Who follows whom among `list`, from each leader's snapserver or, where given, from what
 // the stream said (`pushed`). `unread` are the speakers whose read failed.
 async function readGroups(
@@ -136,23 +125,27 @@ export function useRoomLoaders(householdRef: HouseholdRef, set: RoomSetters): Ro
     setLoaded(true);
   }, [householdRef, setDevices, setLoaded]);
 
+  // Each online speaker's now-playing and volume, landing per speaker as it answers.
   const loadState = useCallback(async () => {
-    householdRef.current.stateSeq += 1;
-    const seq = householdRef.current.stateSeq;
-    const { live, pushed, skip } = householdRef.current;
+    const { live, pushed, skip, stateSeq } = householdRef.current;
     const list = householdRef.current.devices.filter(
       (d) => d.online && d.id !== skip && !(live && pushed.has(d.id))
     );
-    if (list.length === 0) return;
-    const read = await readState(list);
-    if (seq !== householdRef.current.stateSeq) return;
-    setState((prev: RoomStates) => {
-      const next = { ...prev };
-      // A reading that failed keeps the last known one rather than showing 0 or idle.
-      for (const [id, now, volume] of read)
-        next[id] = { now: now ?? prev[id]?.now ?? null, volume: volume ?? prev[id]?.volume ?? 0 };
-      return next;
-    });
+    await Promise.all(
+      list.map(async (d) => {
+        const { id } = d;
+        const seq = (stateSeq[id] ?? 0) + 1;
+        stateSeq[id] = seq;
+        const speaker = speakerArg(d);
+        const [now, volume] = await Promise.all([getNowPlaying(speaker), getVolume(speaker)]);
+        if (seq !== stateSeq[id]) return;
+        // A reading that failed keeps the last known one rather than showing 0 or idle.
+        setState((prev: RoomStates) => ({
+          ...prev,
+          [id]: { now: now ?? prev[id]?.now ?? null, volume: volume ?? prev[id]?.volume ?? 0 },
+        }));
+      })
+    );
   }, [householdRef, setState]);
 
   const loadGroups = useCallback(

@@ -16,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Clearing presets and settings, starting Bluetooth pairing, forgetting a Bluetooth device and removing a paired app now say why they failed when the speaker gives a reason, for example that nobody held a button on the speaker in time. Before, they only said that it failed.
 - Switching AirPlay or Spotify Connect on or off now says "Couldn’t save" when no speaker took the change. Before, the switch went back without a word.
 - `soundtap-recovery`: a USB recovery session no longer sometimes stops after the first step and leaves the speaker off USB until its power is pulled. The speaker's recovery U-Boot no longer listens on its unused serial line, where one stray byte stopped it at a prompt. It also restarts by itself when the tool has not answered it within a minute, a backup's upload fails or a restore could not fetch what it writes, and the tool then starts the speaker over, for up to three boots in one run, but never once a restore has started writing. An ST20 starts from its own memory instead unless its pad is held, so there the run still stops as before.
+- A speaker whose live updates do not reach the app now keeps updating in the app while the other speakers report changes. Before, each change another speaker reported threw away what this speaker had just answered, so what it played and its volume could stay as they were.
 
 ## [v0.1.0-alpha.43] - 2026-12-23
 

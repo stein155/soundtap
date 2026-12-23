@@ -20,8 +20,9 @@ export interface Household {
   devices: SpeakerDevice[];
   skip: string | null;
   // Polls overlap (a slow speaker takes up to the request deadline, longer than a poll):
-  // only the newest one may land, or a late old answer overwrites a fresh one.
-  stateSeq: number;
+  // only the newest one may land, or a late old answer overwrites a fresh one. Counted per
+  // speaker, so a push or a read about one room does not drop the answer about another.
+  stateSeq: Record<string, number>;
   groupsSeq: number;
   devicesSeq: number;
   // The grouping this page just asked for, shown until the hold runs out. A read in between
@@ -57,7 +58,7 @@ export function useHousehold(devices: SpeakerDevice[], skip: string | null): Hou
   const householdRef = useRef<Household>({
     devices,
     skip,
-    stateSeq: 0,
+    stateSeq: {},
     groupsSeq: 0,
     devicesSeq: 0,
     wanted: null,

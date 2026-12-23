@@ -17,9 +17,7 @@ const room: Room = roomFixture({ id: 'a', name: 'Kitchen', self: true });
 describe('useHouseholdPrefs', () => {
   it('reads again after a failed read', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.mocked(api.getSettings)
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue(settingsFixture());
+    vi.mocked(api.getSettings).mockResolvedValueOnce(null).mockResolvedValue(settingsFixture());
     const { result } = renderHook(() => useHouseholdPrefs([room]));
     await waitFor(() => expect(api.getSettings).toHaveBeenCalledTimes(1));
     await act(async () => {

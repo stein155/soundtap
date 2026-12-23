@@ -253,6 +253,47 @@ describe('useRooms state polls', () => {
     }
   });
 
+  // A push about one room says nothing about another: a room the stream does not report on
+  // must still get its polled answer while the others keep pushing.
+  it('lands a polled room while the stream pushes about another', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(api.getDevices)
+        .mockReset()
+        .mockResolvedValue([
+          { id: 'a', name: 'A', ip: '', model: 'ST10', online: true, self: true },
+          { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+        ]);
+      vi.mocked(api.getVolume).mockReset().mockResolvedValue(10);
+      const { result } = renderHook(() => useRooms(null));
+      await waitFor(() => expect(result.current.rooms.map((r) => r.volume)).toEqual([10, 10]));
+      const h = must(
+        vi.mocked(events.subscribeHousehold).mock.calls.at(-1),
+        'a household subscription'
+      )[0];
+      act(() => {
+        h.onOpen?.();
+        h.onState({ self: true }, { volume: 10 });
+      });
+      vi.mocked(api.getVolume).mockImplementation(
+        async () =>
+          new Promise((r) => {
+            setTimeout(() => r(55), 1500);
+          })
+      );
+      for (let i = 0; i < 20; i += 1) {
+        act(() => h.onState({ self: true }, { volume: 10 + i }));
+        // eslint-disable-next-line no-await-in-loop -- a push each second, in order
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+        });
+      }
+      expect(result.current.rooms.find((r) => r.id === 'b')?.volume).toBe(55);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('closes the household stream while the page is hidden and reopens it on return', async () => {
     const close = vi.fn();
     vi.mocked(events.subscribeHousehold).mockClear().mockReturnValue(close);
