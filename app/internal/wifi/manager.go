@@ -447,6 +447,7 @@ func (m *Manager) adopt(ctx context.Context) adoption {
 
 	if m.alive(m.pid("hostapd")) && exists(m.state("setup-ap")) && exists(m.state("network-ready")) {
 		m.log.Info("setup AP already up; keeping it")
+		m.watchAP(ctx, time.Now())
 		m.ensureRegulatory(ctx)
 		m.checkCountry(ctx, m.reg.Country)
 		m.problem("")

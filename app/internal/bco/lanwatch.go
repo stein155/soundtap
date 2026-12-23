@@ -231,11 +231,16 @@ func (w *lanRun) watchRadio(ctx context.Context, miss *int) bool {
 		w.Log.Warn("BCO link up but the radio hears nothing, power-cycling the BCO", "checks", failed)
 
 		err := w.Cycle()
-		if err != nil {
-			w.Log.Error("BCO power cycle failed", "err", err)
-		}
-
 		*miss = min(*miss*radioMissGrowth, radioMissMax)
+
+		if err != nil {
+			// Nothing was cycled: watch on, and try again only after *miss more misses.
+			w.Log.Error("BCO power cycle failed", "err", err)
+
+			failed = 0
+
+			continue
+		}
 
 		return true
 	}

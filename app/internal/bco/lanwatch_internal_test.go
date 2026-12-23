@@ -5,6 +5,7 @@ package bco
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -615,6 +616,56 @@ func TestLANWatchCountsDeafReportsInARow(t *testing.T) {
 	case <-cycled:
 	case <-time.After(5 * time.Second):
 		t.Fatal("three deaf reports in a row did not cycle the BCO")
+	}
+}
+
+// A power cycle that fails changes nothing on the BCO: the Wi-Fi manager is not restarted, and
+// the watch tries again after twice as many misses.
+func TestLANWatchFailedCycleRestartsNothing(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	reports := make(chan bool)
+	cycled, restarted := make(chan struct{}, 2), make(chan struct{}, 1)
+	watch := wifiWatch(reports, cycled, restarted, func() (bool, bool) { return false, false })
+	watch.Cycle = func() error {
+		cycled <- struct{}{}
+
+		return errors.New("no GPIO")
+	}
+
+	go watch.Run(ctx)
+
+	for range 3 {
+		reports <- false
+	}
+
+	<-cycled
+
+	for range 5 {
+		reports <- false
+	}
+
+	select {
+	case <-cycled:
+		t.Fatal("tried again before twice the misses")
+	default:
+	}
+
+	reports <- false
+
+	select {
+	case <-cycled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("did not try again after twice the misses")
+	}
+
+	select {
+	case <-restarted:
+		t.Fatal("restarted the Wi-Fi manager after a cycle that failed")
+	default:
 	}
 }
 

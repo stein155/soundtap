@@ -49,9 +49,17 @@ func (m *Manager) watchAP(ctx context.Context, started time.Time) {
 		var logged, beaconing time.Time
 
 		verdict := apUndecided
+		// The BCO counts rx and probes from its power-on, not per AP: only what this AP adds
+		// is its own.
+		base := m.readAPState()
+		networks := m.setupScanNetworks()
 
 		for sleep(ctx, every) && m.apGen.Load() == gen && exists(m.state("setup-ap")) {
 			state := m.readAPState()
+			if ctx.Err() != nil || m.apGen.Load() != gen {
+				return // a later transition owns the AP now
+			}
+
 			if beaconing.IsZero() && state.counter("beacons") > 0 {
 				beaconing = time.Now()
 
@@ -60,7 +68,7 @@ func (m *Manager) watchAP(ctx context.Context, started time.Time) {
 			}
 
 			if verdict == apUndecided && !beaconing.IsZero() {
-				verdict = m.judgeRadio(&state, time.Since(beaconing))
+				verdict = m.judgeRadio(&base, &state, networks, time.Since(beaconing))
 			}
 
 			// What a phone does logs at once; the counters that change on every look
@@ -80,27 +88,42 @@ type apVerdict int
 
 const (
 	apUndecided apVerdict = iota
-	apHeard               // it received a frame or a probe
-	apDeaf                // it beaconed for apDeafAfter and received neither
+	apHeard               // it received a frame or a probe, or the scan before it found networks
+	apDeaf                // it beaconed for apDeafAfter and received nothing, after a scan that found nothing
 )
 
-// judgeAP judges a look at a setup AP that has beaconed for beaconing. The BCO counts what
-// reached its AP (rx) and the probes it answered: a healthy one sees phones probe within
-// seconds, a deaf radio sees nothing however long it beacons.
-func judgeAP(state *apState, beaconing time.Duration) apVerdict {
+// judgeAP judges a look at a setup AP that has beaconed for beaconing, against base, the BCO's
+// counters when the AP's watch began, and the networks the setup scan before it found. The BCO
+// counts what reached its AP (rx) and the probes it answered: a healthy AP sees phones probe
+// within seconds, a deaf radio sees nothing however long it beacons. A radio whose scan found
+// networks hears, so a quiet room without a probing phone is not taken for a deaf radio.
+func judgeAP(base, state *apState, networks int, beaconing time.Duration) apVerdict {
 	switch {
-	case state.counter("rx") > 0 || state.counter("probes") > 0:
+	case state.counter("beacons") == 0:
+		return apUndecided
+	case grew(base, state, "rx") || grew(base, state, "probes") || networks > 0:
 		return apHeard
-	case state.counter("beacons") > 0 && beaconing >= apDeafAfter:
+	case beaconing >= apDeafAfter:
 		return apDeaf
 	default:
 		return apUndecided
 	}
 }
 
+// grew says whether a counter rose since base.
+func grew(base, state *apState, name string) bool { return state.counter(name) > base.counter(name) }
+
+// setupScanNetworks is how many networks the setup scan found: one "freq:" line in iw's
+// output for each.
+func (m *Manager) setupScanNetworks() int {
+	raw, _ := os.ReadFile(m.cfg.Paths.ScanCache)
+
+	return len(freqLine.FindAllIndex(raw, -1))
+}
+
 // judgeRadio judges the radio by a look at the setup AP (judgeAP) and reports a verdict.
-func (m *Manager) judgeRadio(state *apState, beaconing time.Duration) apVerdict {
-	verdict := judgeAP(state, beaconing)
+func (m *Manager) judgeRadio(base, state *apState, networks int, beaconing time.Duration) apVerdict {
+	verdict := judgeAP(base, state, networks, beaconing)
 	if verdict == apHeard {
 		m.radioHeard(true)
 	}

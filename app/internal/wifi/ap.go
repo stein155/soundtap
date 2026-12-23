@@ -345,7 +345,7 @@ func (m *Manager) scanForAP(ctx context.Context) string {
 
 	for attempt := 1; attempt <= scanAttempts; attempt++ {
 		if out, ok := m.scanOnce(ctx); ok && os.WriteFile(cache, out, publicFileMode) == nil {
-			m.log.Info("setup scan cached", "attempt", attempt)
+			m.log.Info("setup scan cached", "attempt", attempt, "networks", len(freqLine.FindAllIndex(out, -1)))
 
 			return string(out)
 		}

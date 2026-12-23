@@ -240,38 +240,50 @@ func TestJudgeAPByWhatItReceived(t *testing.T) {
 	t.Parallel()
 
 	healthy, deaf := stateFromLog(healthyAPLook), stateFromLog(deafAPLook)
-	silent := stateFromLog("up=1 probes=0 rx=0 beacons=0")
+	fresh := stateFromLog("up=1 probes=0 rx=0 beacons=0")
+	stale := stateFromLog("up=1 probes=40 rx=40 beacons=300")
 
 	for _, tcase := range []struct {
-		name      string
-		look      *apState
-		beaconing time.Duration
-		want      apVerdict
+		name       string
+		base, look *apState
+		networks   int
+		beaconing  time.Duration
+		want       apVerdict
 	}{
-		{"healthy at its first look", &healthy, 12 * time.Second, apHeard},
-		{"deaf, but only 12 s in", &deaf, 12 * time.Second, apUndecided},
-		{"deaf for 30 s", &deaf, apDeafAfter, apDeaf},
-		{"no beacon yet", &silent, time.Minute, apUndecided},
+		{"healthy at its first look", &fresh, &healthy, 0, 12 * time.Second, apHeard},
+		{"deaf, but only 12 s in", &fresh, &deaf, 0, 12 * time.Second, apUndecided},
+		{"deaf for 30 s", &fresh, &deaf, 0, apDeafAfter, apDeaf},
+		{"an earlier AP's probes", &healthy, &stale, 0, apDeafAfter, apDeaf},
+		{"quiet, after a scan that found networks", &fresh, &deaf, 12, apDeafAfter, apHeard},
+		{"no beacon yet", &fresh, &fresh, 12, time.Minute, apUndecided},
 	} {
-		if got := judgeAP(tcase.look, tcase.beaconing); got != tcase.want {
+		if got := judgeAP(tcase.base, tcase.look, tcase.networks, tcase.beaconing); got != tcase.want {
 			t.Errorf("%s: %d, want %d", tcase.name, got, tcase.want)
 		}
 	}
 }
 
-// A setup AP that beacons and receives nothing for apDeafAfter reports a deaf radio, once; one
-// that hears a probe reports a radio that hears. An AP without the BCO's counters reports
-// nothing.
+// A setup AP that beacons and receives nothing new for apDeafAfter, after a setup scan that
+// found nothing, reports a deaf radio, once; one that hears a probe, or whose scan found
+// networks, reports a radio that hears. An AP without the BCO's counters reports nothing.
 func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
 	t.Parallel()
 
+	const (
+		zero = "up 1\nbeacons 0\nprobes 0\nrx 0\n"
+		deaf = "up 1\nbeacons 120\nprobes 0\nrx 0\n"
+	)
+
 	for _, tcase := range []struct {
-		name, ap string
-		want     []bool
+		name, start, look, scan string
+		want                    []bool
 	}{
-		{"deaf", "up 1\nbeacons 120\nprobes 0\nrx 0\n", []bool{false}},
-		{"healthy", "up 1\nbeacons 119\nprobes 40\nrx 40\n", []bool{true}},
-		{"no BCO counters", "", nil},
+		{"deaf", zero, deaf, "", []bool{false}},
+		{"healthy", zero, "up 1\nbeacons 119\nprobes 40\nrx 40\n", "", []bool{true}},
+		{"an earlier AP's probes", "up 1\nbeacons 0\nprobes 40\nrx 40\n", "up 1\nbeacons 120\nprobes 40\nrx 40\n",
+			"", []bool{false}},
+		{"quiet room", zero, deaf, "BSS 02:11:22:33:44:55(on wlan0)\n\tfreq: 2412\n", []bool{true}},
+		{"no BCO counters", "", "", "", nil},
 	} {
 		t.Run(tcase.name, func(t *testing.T) {
 			t.Parallel()
@@ -280,12 +292,14 @@ func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
 				dir := t.TempDir()
 				paths := DefaultPaths()
 				paths.SysNet, paths.State = filepath.Join(dir, "net"), filepath.Join(dir, "st")
+				paths.ScanCache = filepath.Join(dir, "scan")
 				writeFile(t, filepath.Join(paths.SysNet, "wlan1", "statistics", "rx_packets"), "0\n")
 				writeFile(t, filepath.Join(paths.State, "setup-ap"), "")
+				writeFile(t, paths.ScanCache, tcase.scan)
 
 				apFile := filepath.Join(paths.SysNet, "bcolink0", "bco", "ap")
-				if tcase.ap != "" {
-					writeFile(t, apFile, tcase.ap)
+				if tcase.start != "" {
+					writeFile(t, apFile, tcase.start)
 				}
 
 				var (
@@ -304,11 +318,17 @@ func TestSetupAPReportsWhatTheRadioHears(t *testing.T) {
 				defer cancel()
 
 				mgr.watchAP(ctx, time.Now())
+				synctest.Wait() // the watch has taken the counters it starts from
+
+				if tcase.look != "" {
+					writeFile(t, apFile, tcase.look)
+				}
+
 				time.Sleep(time.Minute)
 
-				if tcase.ap != "" {
+				if tcase.look != "" {
 					// What the radio does after its verdict is reported no more.
-					writeFile(t, apFile, "up 1\nbeacons 900\nprobes 3\nrx 3\n")
+					writeFile(t, apFile, "up 1\nbeacons 900\nprobes 99\nrx 99\n")
 				}
 
 				time.Sleep(time.Minute)
