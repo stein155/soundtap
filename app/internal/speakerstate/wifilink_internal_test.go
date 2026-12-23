@@ -127,7 +127,7 @@ func TestParseWpaStatusUndoesTheSSIDEscapes(t *testing.T) {
 	t.Parallel()
 
 	ssid, ok := parseWpaStatus(`ssid=Caf\xc3\xa9 \\ 5G` + "\nmode=station\nwpa_state=COMPLETED\n")
-	if !ok || ssid != `Caf\u00e9 \ 5G` {
+	if !ok || ssid != "Caf\u00e9 \\ 5G" {
 		t.Fatalf("got %q, %v; want the unescaped name", ssid, ok)
 	}
 }
