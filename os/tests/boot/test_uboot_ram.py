@@ -174,7 +174,7 @@ class UBootRamCheckTest(unittest.TestCase):
             "+\tclrbits_le32((void *)(CTRL_BASE + 0x620), 0x3);\n+\tmdelay(10);\n \tusb_ether_init();", patch)
 
     def test_ram_uboot_stays_off_usb_until_serviced_and_bounds_its_wait(self) -> None:
-        """ROM-USB RAM U-Boot drops D+ after binding and resets when no host frame comes in 60 s (W45).
+        """ROM-USB RAM U-Boot drops D+ after binding and resets when no loader frame comes in 60 s (W45).
 
         Both live in ether.c under the netconsole guard, so the product U-Boot (no netconsole)
         and every SPL (XPL) build compile none of it. Read as text: only the cross build compiles it.
@@ -184,7 +184,7 @@ class UBootRamCheckTest(unittest.TestCase):
         bound_start = patch.index(guard + "+/*\n+ * ROM-USB RAM U-Boot")
         self.assertLess(bound_start, patch.index("+#define ROM_USB_HOST_WAIT_MS\t60000\n"))
         bound = patch.split("+static void rom_usb_host_wait_check(", 1)[1].split("+}\n", 1)[0]
-        self.assertIn("l_priv->ethdev.stats.rx_packets", bound)
+        self.assertIn("if (rom_usb_host_heard) {", bound)
         self.assertIn("cyclic_unregister(c);", bound)
         self.assertIn("get_timer(rom_usb_host_wait_start) >= ROM_USB_HOST_WAIT_MS", bound)
         self.assertIn("reset_cpu();", bound)
@@ -193,6 +193,10 @@ class UBootRamCheckTest(unittest.TestCase):
         self.assertLess(probe.index("if (ret)"), probe.index("usb_gadget_disconnect(priv->ethdev.gadget);"))
         self.assertLess(probe.index("usb_gadget_disconnect(priv->ethdev.gadget);"),
                         probe.index("cyclic_register(&rom_usb_host_wait, rom_usb_host_wait_check,"))
+        # Only a frame addressed to the board counts: a host's own DHCP or IPv6 chatter on the
+        # gadget is broadcast or multicast and must not keep a board that has no loader.
+        recv = patch.split("static int usb_eth_recv(", 1)[1].split("\n \t\t\treturn ethdev->rx_req->length;", 1)[0]
+        self.assertIn("+\t\t\t    !is_multicast_ethaddr(*packetp))\n+\t\t\t\trom_usb_host_heard = true;\n", recv)
 
     def test_ram_spl_stops_wdt1_without_autostart(self) -> None:
         """A RAM SPL built without WATCHDOG_AUTOSTART stops the WDT1 that spl_soc_init() armed."""

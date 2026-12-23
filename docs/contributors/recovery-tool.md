@@ -108,18 +108,19 @@ sudo recovery/soundtap-recovery install --boot-chain-only FILE.stu | --images DI
 
 The SM2 models (ST10, Wireless Link, ST300) come back into ROM USB by themselves after each
 session's reset while the cable stays in, so a run of many sessions needs no hands; the ST20
-needs its R/B# pad held for each one.
+needs its R/B# pad held for each one. A whole install or rescue is several sessions, since a blob
+holds at most about 125 distinct blocks.
 
 A RAM U-Boot only shows its gadget on USB once it can answer the host. It used to pull D+ up
 when its gadget bound, ten seconds before anything answered, and on 2026-12-22 a Raspberry Pi
 gave up on such a deaf device for good (`unable to enumerate USB device`), so the loader never
 saw `0451:d022` and the board looped until its power was cut (W45). It also resets into the ROM
-when no frame from the host comes within 60 s, and a dump session resets when a `tftpput` fails.
-The loader then serves the MLO again on the same port, up to three boots in one run, but only
-while the marker it waits for is missing and never once U-Boot has asked for a restore's blob.
-Only first contact is timed, so a restore that is writing NAND is never cut off. The RAM SPL of
-a build without `WATCHDOG_AUTOSTART` stops the WDT1 that upstream `spl_soc_init()` arms. A whole install or rescue is several sessions, since a blob
-holds at most about 125 distinct blocks.
+when no frame addressed to it comes within 60 s (the loader's first is its ARP reply; a host's
+own broadcast DHCP or IPv6 traffic does not count), and a dump session resets when a `tftpput`
+fails. The loader then serves the MLO again on the same port, up to three boots in one run, but
+only while the marker it waits for is missing and never once U-Boot has asked for a restore's
+blob. Only first contact is timed, so a restore that is writing NAND is never cut off. The RAM
+SPL of a build without `WATCHDOG_AUTOSTART` stops the WDT1 that upstream `spl_soc_init()` arms.
 
 Once a run is over, unplug the USB cable (or switch the port's power off): the board leaves the
 ROM and starts from NAND without a power cut, as the Wireless Link did on 2026-12-16. If it does

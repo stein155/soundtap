@@ -576,7 +576,7 @@ index 2be7b73e..07fda2b5 100644
  #endif
  	return spl_net_load_image(spl_image, bootdev);
 diff --git a/drivers/usb/gadget/ether.c b/drivers/usb/gadget/ether.c
-index 7973927e..2305a7fa 100644
+index 7973927e..cead708e 100644
 --- a/drivers/usb/gadget/ether.c
 +++ b/drivers/usb/gadget/ether.c
 @@ -23,6 +23,15 @@
@@ -615,27 +615,31 @@ index 7973927e..2305a7fa 100644
  #endif
  		sprintf(product_desc, "RNDIS/%s", driver_desc);
  
-@@ -2455,6 +2470,31 @@ int usb_ether_init(void)
- 	return 0;
+@@ -2396,6 +2411,35 @@ static void usb_eth_stop(struct udevice *udev)
+ 	}
  }
  
 +#if !defined(CONFIG_XPL_BUILD) && defined(CONFIG_NETCONSOLE)
 +/*
 + * ROM-USB RAM U-Boot (netconsole marks those builds) has no serial console and
 + * nobody to power-cycle it: a host that never answers left it looping forever,
-+ * feeding its own watchdog. Unless a frame from the host arrives within this
-+ * time, reset into the ROM so the host's loader can start over. Only first
-+ * contact is timed, so a restore that is writing NAND is never cut off: its
-+ * blob comes over USB, so the host has spoken long before the first write.
++ * feeding its own watchdog. Unless a frame addressed to this board arrives
++ * within this time, reset into the ROM so the host's loader can start over.
++ * Only unicast counts: the loader's first word is its ARP reply for the boot
++ * server, while a host whose own network stack picked up the gadget sends
++ * broadcast and multicast (DHCP, IPv6) that must not keep the board here. Only
++ * first contact is timed, so a restore that is writing NAND is never cut off:
++ * its blob comes over USB, so the loader has spoken long before the first write.
 + */
 +#define ROM_USB_HOST_WAIT_MS	60000
 +
 +static struct cyclic_info rom_usb_host_wait;
 +static ulong rom_usb_host_wait_start;
++static bool rom_usb_host_heard;
 +
 +static void rom_usb_host_wait_check(struct cyclic_info *c)
 +{
-+	if (l_priv->ethdev.stats.rx_packets) {
++	if (rom_usb_host_heard) {
 +		cyclic_unregister(c);
 +		return;
 +	}
@@ -644,10 +648,22 @@ index 7973927e..2305a7fa 100644
 +}
 +#endif
 +
- static int usb_eth_probe(struct udevice *dev)
+ static int usb_eth_recv(struct udevice *dev, int flags, uchar **packetp)
  {
  	struct ether_priv *priv = dev_get_priv(dev);
-@@ -2464,7 +2504,6 @@ static int usb_eth_probe(struct udevice *dev)
+@@ -2406,6 +2450,11 @@ static int usb_eth_recv(struct udevice *dev, int flags, uchar **packetp)
+ 	if (packet_received) {
+ 		if (ethdev->rx_req) {
+ 			*packetp = (uchar *)net_rx_packets[0];
++#if !defined(CONFIG_XPL_BUILD) && defined(CONFIG_NETCONSOLE)
++			if (ethdev->rx_req->length >= ETH_HLEN &&
++			    !is_multicast_ethaddr(*packetp))
++				rom_usb_host_heard = true;
++#endif
+ 			return ethdev->rx_req->length;
+ 		} else {
+ 			pr_err("dev->rx_req invalid");
+@@ -2464,7 +2513,6 @@ static int usb_eth_probe(struct udevice *dev)
  	l_priv = priv;
  
  	get_ether_addr(CONFIG_USBNET_DEV_ADDR, pdata->enetaddr);
@@ -655,7 +671,7 @@ index 7973927e..2305a7fa 100644
  
  	/* Configure default mac-addresses for the USB ethernet device */
  #ifdef CONFIG_USBNET_DEV_ADDR
-@@ -2473,15 +2512,6 @@ static int usb_eth_probe(struct udevice *dev)
+@@ -2473,15 +2521,6 @@ static int usb_eth_probe(struct udevice *dev)
  #ifdef CONFIG_USBNET_HOST_ADDR
  	strlcpy(host_addr, CONFIG_USBNET_HOST_ADDR, sizeof(host_addr));
  #endif
@@ -671,7 +687,7 @@ index 7973927e..2305a7fa 100644
  	if (!is_eth_addr_valid(dev_addr)) {
  		pr_err("Need valid 'usbnet_devaddr' to be set");
  		return -EINVAL;
-@@ -2499,7 +2529,28 @@ static int usb_eth_probe(struct udevice *dev)
+@@ -2499,7 +2538,28 @@ static int usb_eth_probe(struct udevice *dev)
  	priv->eth_driver.disconnect	= eth_disconnect;
  	priv->eth_driver.suspend	= eth_suspend;
  	priv->eth_driver.resume		= eth_resume;
