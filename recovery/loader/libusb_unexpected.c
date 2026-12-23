@@ -6,6 +6,7 @@
  * fails the test with its name. In a file of their own: compiled in with the loader, they would
  * let the compiler and cppcheck drop or misread the loader code after them.
  */
+/* cppcheck-suppress-file constParameterPointer ; the parameters are libusb.h's */
 #include <libusb.h>
 
 #include <stdint.h>
