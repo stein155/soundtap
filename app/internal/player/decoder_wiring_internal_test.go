@@ -6,11 +6,13 @@ package player
 import (
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -480,4 +482,91 @@ func TestConnectedStreamUnknownExitMeansNoAudio(t *testing.T) {
 	}
 
 	t.Fatal("never failed")
+}
+
+// silentHealth is the Mixer of a stream that never delivers audio.
+func silentHealth() audio.Health {
+	return audio.Health{
+		BusBytes: 0, SourceBytes: 0, SourceNonzeroBlocks: 0, MixedBytes: 0,
+		MixedNonzeroBlocks: 0, SinkBytes: 0, SinkNonzeroBlocks: 0, Underruns: 0, NewSourceStarts: 0,
+	}
+}
+
+// answerThen answers the read-ahead's first request with first and every later one with rest.
+func answerThen(first, rest func(*http.Request) (*http.Response, error)) *http.Client {
+	var requests atomic.Uint64
+
+	return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if requests.Add(1) == 1 {
+			return first(r)
+		}
+
+		return rest(r)
+	})}
+}
+
+func unavailable(r *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusServiceUnavailable, Header: http.Header{},
+		Body: io.NopCloser(strings.NewReader("")), ContentLength: 0, Request: r,
+	}, nil
+}
+
+// A volume change while a failing stream waits for its next retry is handled by the Mixer:
+// the retry still comes, on the backoff it had, not sooner and not never.
+func TestVolumeChangeKeepsTheRetryBackoff(t *testing.T) {
+	t.Parallel()
+
+	cfg := testConfig()
+	cfg.readAhead = answerThen(unavailable, unavailable)
+	cfg.Health = silentHealth
+	spawns := fakeDecoder(t, cfg, "exit 1")
+	spk := startPlayerWith(t, nil, cfg)
+
+	err := spk.Select(t.Context(), sourceTuneIn, "stationurl", "http://192.0.2.10/live", "Own", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nextSpawn(t, spawns, 2*time.Second)
+	nextSpawn(t, spawns, retryBackoffMin+2*time.Second) // the next wait is 2*retryBackoffMin
+
+	time.Sleep(500 * time.Millisecond)
+
+	err = spk.SetVolume(t.Context(), 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	noSpawn(t, spawns, retryBackoffMin+time.Second)
+	nextSpawn(t, spawns, retryBackoffMin+time.Second)
+}
+
+// A retry of a stream URL of the user's own that its server refused ends the retries with
+// "cannot connect"; the startup watchdog of that attempt, whose decoder already ended,
+// does not replace the reason with "station sent no audio" later.
+func TestRefusedRetryKeepsItsReason(t *testing.T) {
+	t.Parallel()
+
+	cfg := testConfig()
+	cfg.readAhead = answerThen(unavailable, func(*http.Request) (*http.Response, error) {
+		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED}
+	})
+	cfg.Health = silentHealth
+	spawns := fakeDecoder(t, cfg, "exit 1")
+	spk := startPlayerWith(t, nil, cfg)
+
+	err := spk.Select(t.Context(), sourceTuneIn, "stationurl", "http://192.0.2.10/live", "Own", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nextSpawn(t, spawns, 2*time.Second)
+	nextSpawn(t, spawns, retryBackoffMin+2*time.Second)
+	noSpawn(t, spawns, bufferDeadline+3*time.Second)
+
+	now, _ := spk.NowPlaying(t.Context())
+	if !now.Failed || now.FailReason != reasonConnect {
+		t.Fatalf("failed %v, reason %q, want %q", now.Failed, now.FailReason, reasonConnect)
+	}
 }
