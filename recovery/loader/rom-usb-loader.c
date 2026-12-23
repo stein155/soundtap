@@ -183,22 +183,34 @@ struct notification {
 static uint64_t started_ms;
 static const char *log_stage = "startup";
 static unsigned log_session;
-static bool serialized_usbip;
-static bool same_session_usbip;
-static bool spl_only_usbip;
-static bool rom_only_usbip;
-static bool uart_handoff;
-static bool usb_spl;
-static bool stock_wla;
-/* Stale 68ff… U-Boot uses SPL's 6141 PID and two configurations. */
-static bool legacy_uboot;
+
+/* The stages a run serves. Each mode but the first stops after the stages it names. */
+enum stages {
+	STAGES_BOOT,		/* the MLO to the ROM, the SPL hand-off, u-boot.img, then U-Boot's watch or payload */
+	STAGES_ROM_ONLY,	/* the MLO to the ROM */
+	STAGES_SPL_ONLY,	/* u-boot.img to an SPL that is already running */
+	STAGES_SAME_SESSION,	/* the MLO and u-boot.img, both over the ROM's RNDIS session */
+};
+
+/* What the options ahead of the hashes ask for; mode_options lists them. */
+struct mode {
+	enum stages stages;
+	bool serialized_usbip;
+	bool uart_handoff;
+	bool usb_spl;
+	bool stock_wla;
+	/* Stale 68ff… U-Boot uses SPL's 6141 PID and two configurations. */
+	bool legacy_uboot;
+	bool fit_payload;
+	bool capture_payload;
+};
+
+static struct mode mode;
 static unsigned netconsole_seconds;
 static unsigned serve_rounds = 1;
 static uint16_t expected_usb_pid = AM335X_USB_PID;
 static bool stage_two;
 static bool accept_any_filename;
-static bool fit_payload;
-static bool capture_payload;
 static uint64_t device_wait_ms = DEVICE_WAIT_MS;
 static bool stage_three_rejection_seen;
 static uint8_t stage_three_rejection_bus;
@@ -221,7 +233,7 @@ tftp_filename_allowed(const char *requested, const struct image *image)
 static uint16_t
 stage_usb_pid(unsigned number)
 {
-	return number == 3 && !legacy_uboot ? UBOOT_USB_PID : AM335X_USB_PID;
+	return number == 3 && !mode.legacy_uboot ? UBOOT_USB_PID : AM335X_USB_PID;
 }
 
 static bool
@@ -834,7 +846,7 @@ parse_rndis_descriptors(libusb_device *device, struct rndis_device *rndis,
 	if (libusb_get_device_descriptor(device, &descriptor) != LIBUSB_SUCCESS ||
 	    descriptor.idVendor != TI_VID || descriptor.idProduct != expected_usb_pid ||
 	    !stage_accepts_configurations(log_session, descriptor.bNumConfigurations) ||
-	    (legacy_uboot && log_session == 3 && descriptor.bNumConfigurations != 2)) {
+	    (mode.legacy_uboot && log_session == 3 && descriptor.bNumConfigurations != 2)) {
 		log_line("device descriptor is not the expected AM335x RNDIS device");
 		return false;
 	}
@@ -998,7 +1010,7 @@ rndis_command(struct rndis_device *rndis, const uint8_t *command,
 	libusb_fill_interrupt_transfer(transfer, rndis->handle, rndis->status_ep,
 	    notification.bytes, sizeof(notification.bytes), notification_complete,
 	    &notification, USB_COMMAND_TIMEOUT_MS);
-	if (!serialized_usbip) {
+	if (!mode.serialized_usbip) {
 		rc = libusb_submit_transfer(transfer);
 		if (rc != LIBUSB_SUCCESS) {
 			log_line("cannot arm RNDIS status endpoint: %s", libusb_error_name(rc));
@@ -1010,7 +1022,7 @@ rndis_command(struct rndis_device *rndis, const uint8_t *command,
 	rc = libusb_control_transfer(rndis->handle, 0x21, 0x00, 0,
 	    rndis->control_if, (unsigned char *)(uintptr_t)command,
 	    (uint16_t)command_len, USB_COMMAND_TIMEOUT_MS);
-	if (serialized_usbip && rc == (int)command_len) {
+	if (mode.serialized_usbip && rc == (int)command_len) {
 		int submit_rc = libusb_submit_transfer(transfer);
 		if (submit_rc != LIBUSB_SUCCESS) {
 			log_line("cannot read queued RNDIS status: %s",
@@ -1051,7 +1063,7 @@ rndis_command(struct rndis_device *rndis, const uint8_t *command,
 	}
 	if (rc != (int)command_len ||
 	    !valid_rndis_notification(rndis, &notification)) {
-		if (!(serialized_usbip && strcmp(log_stage, "ROM") == 0 &&
+		if (!(mode.serialized_usbip && strcmp(log_stage, "ROM") == 0 &&
 		    rc == (int)command_len)) {
 			log_line("invalid RNDIS notification send=%d status=%d length=%d bytes=%02x%02x%02x%02x%02x%02x%02x%02x:%02x%02x%02x%02x%02x%02x%02x%02x",
 			    rc, notification.status, notification.actual_length,
@@ -1772,14 +1784,14 @@ spl_handoff(struct hotplug_session *rom, struct hotplug_session *spl,
 	bool found = false;
 	char path_text[40];
 
-	if (needs_rom_departure(usb_spl) &&
+	if (needs_rom_departure(mode.usb_spl) &&
 	    !pump_events_until(rom, true, now_ms() + DEPARTURE_WAIT_MS)) {
 		log_line("ROM device did not depart after MLO");
 		return false;
 	}
 	log_line("closing ROM libusb session after handoff");
 	session_stop(rom);
-	if (usb_spl)
+	if (mode.usb_spl)
 		nanosleep(&(struct timespec){ .tv_nsec = 500000000L }, NULL);
 	/* The SPL gets a new Darwin/libusb session, while retaining the port pin. */
 	log_stage = "SPL";
@@ -1834,7 +1846,7 @@ rom_comes_back(struct hotplug_session *rom, const struct usb_path *physical_path
 static bool
 may_boot_again(unsigned boot, bool marker_wanted)
 {
-	return usb_spl && marker_wanted && !watch_file_requested && boot < BOOT_ATTEMPTS;
+	return mode.usb_spl && marker_wanted && !watch_file_requested && boot < BOOT_ATTEMPTS;
 }
 
 enum uboot_watch { WATCH_DONE, WATCH_BOOT_AGAIN, WATCH_FAILED };
@@ -1962,63 +1974,98 @@ usage(const char *program)
 	    program);
 }
 
-int
-main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c renames main to loader_main and drives it */
-{
-	struct image mlo = {0}, uboot = {0}, payload = {0};
-	struct hotplug_session rom = {0}, spl = {0}, third = {0};
-	const char *payload_path = NULL;
-	uint8_t payload_hash[32];
-	struct usb_path physical_path;
-	uint8_t mlo_hash[32], uboot_hash[32];
-	bool check_only = false;
-	unsigned boot = 1;
-	const char *watch_marker = NULL;
-	int result = EXIT_FAILURE;
+/*
+ * The options that set the mode, ahead of everything else, and only in this order: one of rank
+ * 0, then --legacy-uboot, then a payload alias. Every rank 0 option takes the serialized RNDIS
+ * notification order.
+ */
+static const struct mode_option {
+	const char *flag;
+	unsigned rank;
+	struct mode mode;
+} mode_options[] = {
+	{ "--serialized-usbip", 0, { .serialized_usbip = true } },
+	{ "--same-session-usbip", 0, { .stages = STAGES_SAME_SESSION, .serialized_usbip = true } },
+	{ "--same-session-usb-spl", 0,
+	  { .stages = STAGES_SAME_SESSION, .serialized_usbip = true, .usb_spl = true } },
+	{ "--rom-only-usbip", 0, { .stages = STAGES_ROM_ONLY, .serialized_usbip = true } },
+	{ "--spl-only-usbip", 0, { .stages = STAGES_SPL_ONLY, .serialized_usbip = true } },
+	{ "--uart-handoff", 0,
+	  { .stages = STAGES_ROM_ONLY, .serialized_usbip = true, .uart_handoff = true } },
+	{ "--stock-wla", 0, { .serialized_usbip = true, .stock_wla = true } },
+	{ "--usb-spl", 0, { .serialized_usbip = true, .usb_spl = true } },
+	{ "--legacy-uboot", 1, { .legacy_uboot = true } },
+	{ "--fit-payload", 2, { .fit_payload = true } },
+	{ "--capture-payload", 3, { .capture_payload = true } },
+};
 
-	started_ms = now_ms();
-	if (argc > 1 && (strcmp(argv[1], "--serialized-usbip") == 0 ||
-	    strcmp(argv[1], "--same-session-usbip") == 0 ||
-	    strcmp(argv[1], "--same-session-usb-spl") == 0 ||
-	    strcmp(argv[1], "--rom-only-usbip") == 0 ||
-	    strcmp(argv[1], "--spl-only-usbip") == 0 ||
-	    strcmp(argv[1], "--uart-handoff") == 0 ||
-	    strcmp(argv[1], "--stock-wla") == 0 ||
-	    strcmp(argv[1], "--usb-spl") == 0)) {
-		serialized_usbip = true;
-		same_session_usbip = strcmp(argv[1], "--same-session-usbip") == 0 ||
-		    strcmp(argv[1], "--same-session-usb-spl") == 0;
-		spl_only_usbip = strcmp(argv[1], "--spl-only-usbip") == 0;
-		uart_handoff = strcmp(argv[1], "--uart-handoff") == 0;
-		stock_wla = strcmp(argv[1], "--stock-wla") == 0;
-		usb_spl = strcmp(argv[1], "--usb-spl") == 0 ||
-		    strcmp(argv[1], "--same-session-usb-spl") == 0;
-		rom_only_usbip = strcmp(argv[1], "--rom-only-usbip") == 0 ||
-		    uart_handoff;
-		argv++;
-		argc--;
+static void
+mode_add(struct mode *to, const struct mode *from)
+{
+	if (from->stages != STAGES_BOOT)
+		to->stages = from->stages;
+	to->serialized_usbip = to->serialized_usbip || from->serialized_usbip;
+	to->uart_handoff = to->uart_handoff || from->uart_handoff;
+	to->usb_spl = to->usb_spl || from->usb_spl;
+	to->stock_wla = to->stock_wla || from->stock_wla;
+	to->legacy_uboot = to->legacy_uboot || from->legacy_uboot;
+	to->fit_payload = to->fit_payload || from->fit_payload;
+	to->capture_payload = to->capture_payload || from->capture_payload;
+}
+
+/* Adds the mode options at the front of argv, after the program name, to mode; returns how many. */
+static int
+parse_mode(int argc, char **argv)
+{
+	unsigned rank = 0;
+	int taken = 0;
+
+	for (size_t i = 0; i < sizeof(mode_options) / sizeof(mode_options[0]); i++) {
+		const struct mode_option *option = &mode_options[i];
+
+		if (option->rank < rank || taken + 1 >= argc ||
+		    strcmp(argv[taken + 1], option->flag) != 0)
+			continue;
+		mode_add(&mode, &option->mode);
+		rank = option->rank + 1;
+		taken++;
 	}
-	if (argc > 1 && strcmp(argv[1], "--legacy-uboot") == 0) {
-		legacy_uboot = true;
-		argv++;
-		argc--;
-	}
-	if (argc > 1 && strcmp(argv[1], "--fit-payload") == 0) {
-		fit_payload = true;
-		argv++;
-		argc--;
-	}
-	if (argc > 1 && strcmp(argv[1], "--capture-payload") == 0) {
-		capture_payload = true;
-		argv++;
-		argc--;
-	}
-	if (fit_payload && capture_payload) {
+	return taken;
+}
+
+/* What the command line names, and the images read for it. */
+struct run {
+	const char *mlo_path;
+	const char *uboot_path;
+	const char *payload_path;
+	const char *watch_marker;
+	uint8_t mlo_hash[32];
+	uint8_t uboot_hash[32];
+	uint8_t payload_hash[32];
+	bool check_only;
+	struct image mlo;
+	struct image uboot;
+	struct image payload;
+};
+
+/*
+ * The command line, into mode, run and the watch and upload settings. Everything but the mode
+ * options is found by its place, from both ends. A command line it refuses gets the usage or a
+ * line saying why, and false.
+ */
+static bool
+parse_args(int argc, char **argv, struct run *run)
+{
+	int taken = parse_mode(argc, argv);
+
+	argv += taken;
+	argc -= taken;
+	if (mode.fit_payload && mode.capture_payload) {
 		usage(argv[0]);
-		return EXIT_FAILURE;
+		return false;
 	}
 	if (argc > 1 && strcmp(argv[argc - 1], "--check") == 0) {
-		check_only = true;
+		run->check_only = true;
 		argc--;
 	}
 	/*
@@ -2031,37 +2078,37 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 
 		if (stat(argv[argc - 1], &st) != 0 || !S_ISDIR(st.st_mode)) {
 			log_line("--upload-dir must name an existing directory");
-			return EXIT_FAILURE;
+			return false;
 		}
 		upload_dir = argv[argc - 1];
 		argc -= 2;
 	}
 	if (argc > 2 && strcmp(argv[1], "--mlo-sha256") == 0) {
-		if (!usb_spl || !parse_sha256(argv[2], mlo_hash)) {
+		if (!mode.usb_spl || !parse_sha256(argv[2], run->mlo_hash)) {
 			usage(argv[0]);
-			return EXIT_FAILURE;
+			return false;
 		}
 		argv += 2;
 		argc -= 2;
-	} else if (!parse_sha256(usb_spl ? approved_usb_spl_sha256 :
-	    stock_wla ? approved_wla_mlo_sha256 : approved_mlo_sha256, mlo_hash)) {
+	} else if (!parse_sha256(mode.usb_spl ? approved_usb_spl_sha256 :
+	    mode.stock_wla ? approved_wla_mlo_sha256 : approved_mlo_sha256, run->mlo_hash)) {
 		usage(argv[0]);
-		return EXIT_FAILURE;
+		return false;
 	}
 	if (argc == 10 && strcmp(argv[8], "--rounds") == 0) {
 		serve_rounds = (unsigned)strtoul(argv[9], NULL, 10);
 		if (serve_rounds == 0 || serve_rounds > 32) {
 			usage(argv[0]);
-			return EXIT_FAILURE;
+			return false;
 		}
 		argc -= 2;
 	}
 	if (argc >= 7 && strcmp(argv[argc - 2], "--watch-marker") == 0) {
 		if (argv[argc - 1][0] == '\0') {
 			usage(argv[0]);
-			return EXIT_FAILURE;
+			return false;
 		}
-		watch_marker = argv[argc - 1];
+		run->watch_marker = argv[argc - 1];
 		argc -= 2;
 	}
 	if (argc >= 9 && strcmp(argv[argc - 4], "--watch-file") == 0) {
@@ -2069,7 +2116,7 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 
 		if (!parse_sha256(argv[argc - 2], hash)) {
 			usage(argv[0]);
-			return EXIT_FAILURE;
+			return false;
 		}
 		/*
 		 * A restore serves one NAND piece back to the board, and those are 16 MiB,
@@ -2077,7 +2124,7 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 		 */
 		if (!read_image(argv[argc - 1], argv[argc - 3], PAYLOAD_MAX_SIZE, hash,
 		    &watch_file))
-			return EXIT_FAILURE;
+			return false;
 		have_watch_file = true;
 		argc -= 4;
 	}
@@ -2090,159 +2137,200 @@ main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c r
 		 */
 		if (netconsole_seconds == 0 || netconsole_seconds > 3600) {
 			usage(argv[0]);
-			return EXIT_FAILURE;
+			return false;
 		}
 		argc -= 2;
 	}
-	if (watch_marker != NULL && netconsole_seconds == 0) {
+	if (run->watch_marker != NULL && netconsole_seconds == 0) {
 		usage(argv[0]);
-		return EXIT_FAILURE;
+		return false;
 	}
 	if (argc == 8 && strcmp(argv[5], "--payload") == 0) {
-		if (!parse_sha256(argv[6], payload_hash)) {
+		if (!parse_sha256(argv[6], run->payload_hash)) {
 			usage(argv[0]);
-			return EXIT_FAILURE;
+			return false;
 		}
-		payload_path = argv[7];
+		run->payload_path = argv[7];
 		argc = 5;
 	}
 	if (argc != 5 || strcmp(argv[1], "--uboot-sha256") != 0 ||
-	    !parse_sha256(argv[2], uboot_hash)) {
+	    !parse_sha256(argv[2], run->uboot_hash)) {
 		usage(argv[0]);
-		return EXIT_FAILURE;
+		return false;
 	}
-	if (serialized_usbip)
-		log_line("using serialized USB/IP RNDIS notification order");
-	if (!read_image(argv[3], "MLO", MLO_MAX_SIZE, mlo_hash, &mlo) ||
-	    !read_image(argv[4], "u-boot.img", UBOOT_MAX_SIZE, uboot_hash, &uboot))
-		goto out;
-	if (payload_path != NULL) {
-		const char *name = fit_payload ? "soundtap-ram-nand.itb" :
-		    capture_payload ? "soundtap-ram-capture.itb" : strrchr(payload_path, '/');
+	run->mlo_path = argv[3];
+	run->uboot_path = argv[4];
+	return true;
+}
 
-		name = (fit_payload || capture_payload) ? name :
-		    (name == NULL ? payload_path : name + 1);
-		if (!read_image(payload_path, name, PAYLOAD_MAX_SIZE,
-		    payload_hash, &payload))
-			goto out;
+/* The MLO, u-boot.img and any payload, each checked against its hash; the MLO patched for UART. */
+static bool
+read_images(struct run *run)
+{
+	if (!read_image(run->mlo_path, "MLO", MLO_MAX_SIZE, run->mlo_hash, &run->mlo) ||
+	    !read_image(run->uboot_path, "u-boot.img", UBOOT_MAX_SIZE, run->uboot_hash, &run->uboot))
+		return false;
+	if (run->payload_path != NULL) {
+		const char *name = mode.fit_payload ? "soundtap-ram-nand.itb" :
+		    mode.capture_payload ? "soundtap-ram-capture.itb" : strrchr(run->payload_path, '/');
+
+		name = (mode.fit_payload || mode.capture_payload) ? name :
+		    (name == NULL ? run->payload_path : name + 1);
+		if (!read_image(run->payload_path, name, PAYLOAD_MAX_SIZE,
+		    run->payload_hash, &run->payload))
+			return false;
 	}
-	if (uart_handoff && !patch_uart_boot_device(&mlo))
-		goto out;
-	if (check_only) {
-		log_line("image checks complete; no USB access requested");
-		result = EXIT_SUCCESS;
-		goto out;
+	return !mode.uart_handoff || patch_uart_boot_device(&run->mlo);
+}
+
+/*
+ * The payload, into the U-Boot now in RAM. That U-Boot brings up its own gadget, so it arrives
+ * as a third generation on the same port. It, not us, picks the filename it asks for.
+ */
+static bool
+serve_payload(struct hotplug_session *spl, struct hotplug_session *third,
+	const struct usb_path *physical_path, const struct image *payload)
+{
+	unsigned attempt, round;
+	bool served = false;
+
+	log_stage = "UBOOT";
+	accept_any_filename = !mode.fit_payload;
+	device_wait_ms = 2500;
+	session_stop(spl);
+	/*
+	 * U-Boot re-registers its gadget on the same MUSB session, so
+	 * the device does not always leave the bus. Re-open and retry
+	 * until its own RNDIS instance answers.
+	 */
+	for (attempt = 1; attempt <= UBOOT_STAGE_ATTEMPTS; attempt++) {
+		nanosleep(&(struct timespec){ .tv_sec = 1 }, NULL);
+		session_stop(third);
+		if (session_attach_present(third, 3, physical_path, 0) &&
+		    run_stage(third, payload, false)) {
+			served = true;
+			break;
+		}
+		log_line("attempt %u did not reach U-Boot's gadget", attempt);
 	}
+	if (!served)
+		return false;
+	log_line("payload %s served into RAM; no flash or reset performed",
+	    payload->name);
+	/*
+	 * Every net command in U-Boot halts the ethernet device, so the gadget
+	 * leaves the bus and returns as a fresh generation for the next one.
+	 * Re-attach between rounds: a bootcmd that reports its progress by
+	 * asking for differently named files needs each request answered.
+	 */
+	for (round = 2; round <= serve_rounds; round++) {
+		bool again = false;
+
+		for (attempt = 1; attempt <= UBOOT_STAGE_ATTEMPTS; attempt++) {
+			nanosleep(&(struct timespec){ .tv_nsec = 400000000L }, NULL);
+			session_stop(third);
+			if (session_attach_present(third, 3, physical_path, 0) &&
+			    run_stage(third, payload, false)) {
+				again = true;
+				break;
+			}
+		}
+		if (!again) {
+			log_line("no further request after round %u", round - 1);
+			break;
+		}
+	}
+	return true;
+}
+
+/*
+ * The board from its ROM: the MLO, the hand-off to the SPL, u-boot.img, then U-Boot's payload or
+ * its watch. A watch that finds the board back in its ROM starts it over from the MLO.
+ */
+static bool
+serve_boot(const struct run *run, struct hotplug_session *rom, struct hotplug_session *spl,
+	struct hotplug_session *third)
+{
+	struct usb_path physical_path;
+
+	if (!session_start(rom, 1, NULL, 0))
+		return false;
+	physical_path = rom->path;
+	for (unsigned boot = 1;; boot++) {
+		enum uboot_watch watched;
+
+		if (!run_stage(rom, &run->mlo, true))
+			return false;
+		if (!spl_handoff(rom, spl, &physical_path) || !run_stage(spl, &run->uboot, false))
+			return false;
+		log_line("TFTP serving complete for u-boot.img; board copy and branch unproven");
+		if (run->payload_path != NULL)
+			return serve_payload(spl, third, &physical_path, &run->payload);
+		if (netconsole_seconds == 0)
+			return true;
+		watched = watch_uboot(rom, spl, third, &physical_path, boot, run->watch_marker);
+		if (watched != WATCH_BOOT_AGAIN)
+			return watched == WATCH_DONE;
+		log_stage = "ROM";
+		log_line("board is back in the ROM; serving the MLO again, boot %u of %u",
+		    boot + 1, BOOT_ATTEMPTS);
+	}
+}
+
+/* The stages mode.stages names, each over its own hotplug session. */
+static bool
+serve(const struct run *run)
+{
+	struct hotplug_session rom = {0}, spl = {0}, third = {0};
+	bool ok = false;
 
 	log_stage = "ROM";
-	if (rom_only_usbip) {
-		if (!session_start(&rom, 1, NULL, 0) || !run_stage(&rom, &mlo, false))
-			goto out;
-		log_line("ROM-only MLO transfer complete; host must release generation");
-		result = EXIT_SUCCESS;
-		goto out;
-	}
-	if (spl_only_usbip) {
+	switch (mode.stages) {
+	case STAGES_ROM_ONLY:
+		ok = session_start(&rom, 1, NULL, 0) && run_stage(&rom, &run->mlo, false);
+		if (ok)
+			log_line("ROM-only MLO transfer complete; host must release generation");
+		break;
+	case STAGES_SPL_ONLY:
 		log_stage = "SPL";
-		if (!session_start(&spl, 2, NULL, 0) || !run_stage(&spl, &uboot, false))
-			goto out;
-		log_line("SPL-only TFTP serving complete for u-boot.img; board copy and branch unproven");
-		result = EXIT_SUCCESS;
-		goto out;
+		ok = session_start(&spl, 2, NULL, 0) && run_stage(&spl, &run->uboot, false);
+		if (ok)
+			log_line("SPL-only TFTP serving complete for u-boot.img; board copy and branch unproven");
+		break;
+	case STAGES_SAME_SESSION:
+		ok = session_start(&rom, 1, NULL, 0) && run_same_session(&rom, &run->mlo, &run->uboot);
+		if (ok)
+			log_line("same-session TFTP serving complete for u-boot.img; board copy and branch unproven");
+		break;
+	case STAGES_BOOT:
+		ok = serve_boot(run, &rom, &spl, &third);
+		break;
 	}
-	if (same_session_usbip) {
-		if (!session_start(&rom, 1, NULL, 0) ||
-		    !run_same_session(&rom, &mlo, &uboot))
-			goto out;
-		log_line("same-session TFTP serving complete for u-boot.img; board copy and branch unproven");
-		result = EXIT_SUCCESS;
-		goto out;
-	}
-	if (!session_start(&rom, 1, NULL, 0))
-		goto out;
-	physical_path = rom.path;
-next_boot:
-	if (!run_stage(&rom, &mlo, true))
-		goto out;
-	if (!spl_handoff(&rom, &spl, &physical_path) || !run_stage(&spl, &uboot, false))
-		goto out;
-	log_line("TFTP serving complete for u-boot.img; board copy and branch unproven");
-	if (payload_path == NULL && netconsole_seconds > 0) {
-		enum uboot_watch watched = watch_uboot(&rom, &spl, &third, &physical_path, boot, watch_marker);
-
-		if (watched == WATCH_BOOT_AGAIN) {
-			boot++;
-			log_stage = "ROM";
-			log_line("board is back in the ROM; serving the MLO again, boot %u of %u",
-			    boot, BOOT_ATTEMPTS);
-			goto next_boot;
-		}
-		if (watched == WATCH_FAILED)
-			goto out;
-	}
-	if (payload_path != NULL) {
-		/*
-		 * The U-Boot now in RAM brings up its own gadget, so it arrives
-		 * as a third generation on the same port. It, not us, picks the
-		 * filename it asks for.
-		 */
-		unsigned attempt, round;
-		bool served = false;
-
-		log_stage = "UBOOT";
-		accept_any_filename = !fit_payload;
-		device_wait_ms = 2500;
-		session_stop(&spl);
-		/*
-		 * U-Boot re-registers its gadget on the same MUSB session, so
-		 * the device does not always leave the bus. Re-open and retry
-		 * until its own RNDIS instance answers.
-		 */
-		for (attempt = 1; attempt <= UBOOT_STAGE_ATTEMPTS; attempt++) {
-			nanosleep(&(struct timespec){ .tv_sec = 1 }, NULL);
-			session_stop(&third);
-			if (session_attach_present(&third, 3, &physical_path, 0) &&
-			    run_stage(&third, &payload, false)) {
-				served = true;
-				break;
-			}
-			log_line("attempt %u did not reach U-Boot's gadget", attempt);
-		}
-		if (!served)
-			goto out;
-		log_line("payload %s served into RAM; no flash or reset performed",
-		    payload.name);
-		/*
-		 * Every net command in U-Boot halts the ethernet device, so the gadget
-		 * leaves the bus and returns as a fresh generation for the next one.
-		 * Re-attach between rounds: a bootcmd that reports its progress by
-		 * asking for differently named files needs each request answered.
-		 */
-		for (round = 2; round <= serve_rounds; round++) {
-			bool again = false;
-
-			for (attempt = 1; attempt <= UBOOT_STAGE_ATTEMPTS; attempt++) {
-				nanosleep(&(struct timespec){ .tv_nsec = 400000000L }, NULL);
-				session_stop(&third);
-				if (session_attach_present(&third, 3, &physical_path, 0) &&
-				    run_stage(&third, &payload, false)) {
-					again = true;
-					break;
-				}
-			}
-			if (!again) {
-				log_line("no further request after round %u", round - 1);
-				break;
-			}
-		}
-	}
-	result = EXIT_SUCCESS;
-out:
 	session_stop(&third);
 	session_stop(&spl);
 	session_stop(&rom);
-	free(payload.data);
-	free(uboot.data);
-	free(mlo.data);
+	return ok;
+}
+
+int
+main(int argc, char **argv) /* cppcheck-suppress unusedFunction ; test_stage.c renames main to loader_main */
+{
+	struct run run = {0};
+	int result = EXIT_FAILURE;
+
+	started_ms = now_ms();
+	if (!parse_args(argc, argv, &run))
+		return EXIT_FAILURE;
+	if (mode.serialized_usbip)
+		log_line("using serialized USB/IP RNDIS notification order");
+	if (read_images(&run)) {
+		if (run.check_only)
+			log_line("image checks complete; no USB access requested");
+		if (run.check_only || serve(&run))
+			result = EXIT_SUCCESS;
+	}
+	free(run.payload.data);
+	free(run.uboot.data);
+	free(run.mlo.data);
 	return result;
 }

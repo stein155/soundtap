@@ -355,6 +355,41 @@ netconsole_says(const char *line, const char *marker)
 	return log_netconsole((const uint8_t *)line, strlen(line), marker);
 }
 
+/* A command line, NULL-terminated, through the loader's parser from a clean mode; whether it parsed. */
+static bool
+parsed(struct run *run, char **argv)
+{
+	int argc = 0;
+
+	while (argv[argc] != NULL)
+		argc++;
+	mode = (struct mode){ 0 };
+	*run = (struct run){ 0 };
+	return parse_args(argc, argv, run);
+}
+
+#define PARSED(run, ...) parsed(run, (char *[]){ "rom-usb-loader", __VA_ARGS__, NULL })
+#define TEST_HASH "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+#define IMAGES "--uboot-sha256", TEST_HASH, "/x/MLO", "/x/u-boot.img"
+
+static bool
+mode_is(const struct mode *want)
+{
+	return mode.stages == want->stages && mode.serialized_usbip == want->serialized_usbip &&
+	    mode.uart_handoff == want->uart_handoff && mode.usb_spl == want->usb_spl &&
+	    mode.stock_wla == want->stock_wla && mode.legacy_uboot == want->legacy_uboot &&
+	    mode.fit_payload == want->fit_payload && mode.capture_payload == want->capture_payload;
+}
+
+/* Whether run pins the MLO to the digest written out as text. */
+static bool
+mlo_pinned_to(const struct run *run, const char *text)
+{
+	uint8_t hash[32];
+
+	return parse_sha256(text, hash) && memcmp(run->mlo_hash, hash, sizeof(hash)) == 0;
+}
+
 int
 main(void)
 {
@@ -481,7 +516,7 @@ main(void)
 			.actual_length = 0,
 		};
 
-		legacy_uboot = false;
+		mode.legacy_uboot = false;
 		stage_two = false;
 		log_session = 3;
 		assert(valid_rndis_notification(&rndis, &uboot));
@@ -489,7 +524,7 @@ main(void)
 		assert(!valid_rndis_notification(&rndis, &uboot));
 		assert(!valid_rndis_notification(&rndis, &overflow));
 	}
-	legacy_uboot = true;
+	mode.legacy_uboot = true;
 	assert(!stage_device_matches(3, 0, 8, TI_VID, UBOOT_USB_PID));
 	assert(stage_device_matches(3, 0, 8, TI_VID, AM335X_USB_PID));
 	stage_two = false;
@@ -501,7 +536,7 @@ main(void)
 		/* Each stage waits for its own PID: the ROM's and the SPL's 0451:6141, U-Boot's 0451:d022. */
 		struct hotplug_session session;
 
-		legacy_uboot = false;
+		mode.legacy_uboot = false;
 		session_begin(&session, 1, NULL, 0);
 		assert(!stage_two && expected_usb_pid == 0x6141 && log_session == 1);
 		session_begin(&session, 2, NULL, 7);
@@ -509,10 +544,10 @@ main(void)
 		assert(session.number == 2 && session.previous_address == 7);
 		session_begin(&session, 3, NULL, 0);
 		assert(!stage_two && expected_usb_pid == 0xd022 && log_session == 3);
-		legacy_uboot = true;
+		mode.legacy_uboot = true;
 		session_begin(&session, 3, NULL, 0);
 		assert(expected_usb_pid == 0x6141);
-		legacy_uboot = false;
+		mode.legacy_uboot = false;
 	}
 	{
 		/* After the MLO the ROM's gadget has 60 s to leave the bus, read on its bulk-in endpoint. */
@@ -533,7 +568,7 @@ main(void)
 	    .configurations = 1, .interfaces = 2 };
 	fake_spl = (struct fake_gadget){ .product = 0x6141, .address = 8, .bus = 1, .ports = { 1, 2 },
 	    .configurations = 2, .interfaces = 2 };
-	usb_spl = false;
+	mode.usb_spl = false;
 	assert(spl_handoff_after(true, 59000));
 	assert(fake_device_scans == 60 && fake_event_pumps == 0);
 	assert(!spl_handoff_after(true, 61000));
@@ -549,10 +584,10 @@ main(void)
 	assert(!spl_handoff_after(true, 0));
 	fake_spl.address = 8;
 	/* An SPL that takes USB over from the ROM in place leaves no ROM departure to wait out. */
-	usb_spl = true;
+	mode.usb_spl = true;
 	assert(spl_handoff_after(false, 0));
 	assert(fake_device_scans == 1 && fake_event_pumps == 0);
-	usb_spl = false;
+	mode.usb_spl = false;
 	{
 		/*
 		 * RAM U-Boot that gets no host resets the board into the ROM. Only the ROM's own
@@ -592,14 +627,14 @@ main(void)
 	 * A watch starts the board over only with the USB SPL, while its marker is missing, for
 	 * three boots in all, and never once U-Boot has asked for the file a restore writes.
 	 */
-	usb_spl = true;
+	mode.usb_spl = true;
 	assert(may_boot_again(1, true) && may_boot_again(2, true));
 	assert(!may_boot_again(3, true));
 	assert(!may_boot_again(1, false));
 	watch_file_requested = true;
 	assert(!may_boot_again(1, true));
 	watch_file_requested = false;
-	usb_spl = false;
+	mode.usb_spl = false;
 	assert(!may_boot_again(1, true));
 	{
 		/*
@@ -612,7 +647,7 @@ main(void)
 
 		assert(device_path(as_device(&fake_rom), &physical_path));
 		netconsole_seconds = 240;
-		usb_spl = true;
+		mode.usb_spl = true;
 		fake_rom.arrives_ms = 0;
 		fake_listed = &fake_rom;
 		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, "DP-end") == WATCH_BOOT_AGAIN);
@@ -627,10 +662,10 @@ main(void)
 		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, "RU-complete") == WATCH_FAILED);
 		assert(rom.device == NULL);
 		watch_file_requested = false;
-		usb_spl = false;
+		mode.usb_spl = false;
 		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, "DP-end") == WATCH_FAILED);
 		assert(rom.device == NULL);
-		usb_spl = true;
+		mode.usb_spl = true;
 		/* A watch without a marker has nothing left to wait for. */
 		assert(watch_uboot(&rom, &spl, &third, &physical_path, 1, NULL) == WATCH_FAILED);
 		assert(rom.device == NULL);
@@ -649,12 +684,54 @@ main(void)
 		session_stop(&third);
 		fake_rom.arrives_ms = 0;
 		fake_listed = &fake_spl;
-		usb_spl = false;
+		mode.usb_spl = false;
 	}
 	/* A netconsole line with the watch's marker ends the watch; line breaks read as spaces. */
 	assert(netconsole_says("boot\r\nsoundtap-ok\n", "soundtap-ok"));
 	assert(netconsole_says("a\r\nb", "a  b"));
 	assert(!netconsole_says("soundtap-", "soundtap-ok"));
 	assert(!netconsole_says("soundtap-ok", NULL));
+	{
+		/* Each mode option: the stages the run serves, and what else it sets. */
+		struct run run;
+
+		assert(PARSED(&run, IMAGES) && mode_is(&(const struct mode){ .stages = STAGES_BOOT }));
+		assert(strcmp(run.mlo_path, "/x/MLO") == 0 && strcmp(run.uboot_path, "/x/u-boot.img") == 0);
+		assert(mlo_pinned_to(&run, approved_mlo_sha256) && !run.check_only && run.payload_path == NULL);
+		assert(PARSED(&run, "--serialized-usbip", IMAGES) &&
+		    mode_is(&(const struct mode){ .stages = STAGES_BOOT, .serialized_usbip = true }));
+		assert(PARSED(&run, "--same-session-usbip", IMAGES) &&
+		    mode_is(&(const struct mode){ .stages = STAGES_SAME_SESSION, .serialized_usbip = true }));
+		assert(PARSED(&run, "--same-session-usb-spl", IMAGES) &&
+		    mode_is(&(const struct mode){ .stages = STAGES_SAME_SESSION, .serialized_usbip = true,
+		    .usb_spl = true }));
+		assert(mlo_pinned_to(&run, approved_usb_spl_sha256));
+		assert(PARSED(&run, "--rom-only-usbip", IMAGES) &&
+		    mode_is(&(const struct mode){ .stages = STAGES_ROM_ONLY, .serialized_usbip = true }));
+		assert(PARSED(&run, "--spl-only-usbip", IMAGES) &&
+		    mode_is(&(const struct mode){ .stages = STAGES_SPL_ONLY, .serialized_usbip = true }));
+		assert(PARSED(&run, "--uart-handoff", IMAGES) &&
+		    mode_is(&(const struct mode){ .stages = STAGES_ROM_ONLY, .serialized_usbip = true,
+		    .uart_handoff = true }));
+		assert(PARSED(&run, "--stock-wla", IMAGES) &&
+		    mode_is(&(const struct mode){ .stages = STAGES_BOOT, .serialized_usbip = true, .stock_wla = true }));
+		assert(mlo_pinned_to(&run, approved_wla_mlo_sha256));
+		assert(PARSED(&run, "--usb-spl", IMAGES, "--check") &&
+		    mode_is(&(const struct mode){ .stages = STAGES_BOOT, .serialized_usbip = true, .usb_spl = true }));
+		assert(mlo_pinned_to(&run, approved_usb_spl_sha256) && run.check_only);
+		/* The three that may follow, in their order; U-Boot's PID follows --legacy-uboot. */
+		assert(PARSED(&run, "--legacy-uboot", IMAGES) &&
+		    mode_is(&(const struct mode){ .stages = STAGES_BOOT, .legacy_uboot = true }));
+		assert(stage_usb_pid(3) == AM335X_USB_PID);
+		assert(PARSED(&run, "--usb-spl", "--legacy-uboot", "--fit-payload", "--mlo-sha256", TEST_HASH,
+		    IMAGES, "--payload", TEST_HASH, "/x/soundtap-ram-nand.itb") &&
+		    mode_is(&(const struct mode){ .stages = STAGES_BOOT, .serialized_usbip = true, .usb_spl = true,
+		    .legacy_uboot = true, .fit_payload = true }));
+		assert(mlo_pinned_to(&run, TEST_HASH) && strcmp(run.payload_path, "/x/soundtap-ram-nand.itb") == 0);
+		assert(PARSED(&run, "--capture-payload", IMAGES, "--payload", TEST_HASH, "/x/soundtap-ram-capture.itb") &&
+		    mode_is(&(const struct mode){ .stages = STAGES_BOOT, .capture_payload = true }));
+		mode = (struct mode){ 0 };
+		assert(stage_usb_pid(3) == UBOOT_USB_PID);
+	}
 	return 0;
 }
