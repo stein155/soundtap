@@ -75,15 +75,15 @@ export function useSpeaker(speaker = ''): SpeakerLive {
     void refresh();
   }, [volumeFailures, releaseHold, refresh]);
 
-  const { pending, nowPlaying, lastPicked, shownNameRef } = play;
+  const { pending, nowPlaying, lastPicked, shownRef } = play;
   const player = useMemo(
     () => derivePlayer(pending, nowPlaying, reads.presets, lastPicked),
     [pending, nowPlaying, reads.presets, lastPicked]
   );
   // Read by the next tap.
   useEffect(() => {
-    shownNameRef.current = player.station?.name || '';
-  }, [player, shownNameRef]);
+    shownRef.current = { name: player.station?.name || '', track: player.station?.track || '' };
+  }, [player, shownRef]);
 
   // Initial load, and again whenever the speaker changes.
   const { releaseStopHold } = play;

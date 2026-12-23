@@ -10,19 +10,22 @@ import { SheetGroup } from '../../molecules/SheetGroup';
 import { ListLoading } from '../../molecules/SheetLoading';
 import { useI18n } from '../../../lib/i18n';
 import { initials, logoURL } from '../../../lib/artwork';
-import type { Station } from '../../../lib/types';
+import { rowState } from '../../../lib/station';
+import type { Player, Station } from '../../../lib/types';
 import type { TuneInBrowser } from '../../../hooks/useTuneInBrowser';
 
 interface Props {
   readonly tunein: TuneInBrowser;
   readonly speaker: string;
+  // What the speaker plays: its row says so.
+  readonly player: Player;
   readonly onPick: (station: Station) => void;
   // Picking stores on a preset instead of playing.
   readonly onHold?: ((station: Station) => void) | undefined;
 }
 
 // The TuneIn tab's body: search results, or the current level of the directory.
-export function TuneInResults({ tunein, speaker, onPick, onHold }: Props): ReactElement {
+export function TuneInResults({ tunein, speaker, player, onPick, onHold }: Props): ReactElement {
   const { t } = useI18n();
   const { query, results, searching, trail, level, browsing, failed } = tunein;
   const stationRows = (stations: Station[]) =>
@@ -34,6 +37,7 @@ export function TuneInResults({ tunein, speaker, onPick, onHold }: Props): React
         subtitle={[station.genre, station.tagline || station.country].filter(Boolean).join(' · ')}
         onPress={() => onPick(station)}
         onHold={onHold && (() => onHold(station))}
+        state={station.tuneInId === player.station?.tuneInId ? rowState(player.status) : 'idle'}
       />
     ));
 

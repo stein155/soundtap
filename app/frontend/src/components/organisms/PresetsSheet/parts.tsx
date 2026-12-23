@@ -11,6 +11,7 @@ import { Art, artLook } from '../../molecules/Art';
 import { SheetModal, useSheetScroll } from '../../molecules/SheetModal';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
+import type { RowState } from '../../../lib/station';
 import type { Preset } from '../../../lib/types';
 import { paragraph } from '../../../ui/roles';
 import { Tap } from '../../../ui/Tap';
@@ -29,7 +30,7 @@ interface RowProps {
   readonly slot: number;
   readonly preset: Preset | null;
   readonly speaker: string;
-  readonly state: 'idle' | 'starting' | 'playing';
+  readonly state: RowState;
   readonly canStore: boolean;
   readonly onPlay: () => void;
   // On a TV the remote starts here: the slot that plays, or the first.

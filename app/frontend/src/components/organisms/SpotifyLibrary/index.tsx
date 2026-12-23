@@ -17,13 +17,22 @@ import {
   artistNames,
   artistsOf,
   artworkURL,
+  playingTrack,
   type SpotifyAlbum,
   type SpotifyView,
 } from '../../../lib/spotify';
+import { rowState } from '../../../lib/station';
+import type { Player } from '../../../lib/types';
 import type { LoadedPage, SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
 import { Home, Ribbon } from './Home';
 import { Hero, Invitation, LinkButton, Sentence, playStyle } from './parts';
 import { color } from '../../../ui/tokens';
+
+interface Props {
+  readonly library: Library;
+  // What the speaker plays: its track's row says so.
+  readonly player: Player;
+}
 
 const NOT_READY: Record<Exclude<SpotifyView, 'ready'>, I18nKey> = {
   pair: 'spotifyPair',
@@ -113,8 +122,17 @@ function Releases({
 }
 
 // A playlist, album, artist or Liked Songs: play it all, or one track.
-function PageView({ library, page }: { readonly library: Library; readonly page: LoadedPage }) {
+function PageView({
+  library,
+  page,
+  player,
+}: {
+  readonly library: Library;
+  readonly page: LoadedPage;
+  readonly player: Player;
+}) {
   const { t } = useI18n();
+  const playing = playingTrack(page, player.station);
   const cover = artworkURL(page.artwork);
   return (
     <>
@@ -136,7 +154,7 @@ function PageView({ library, page }: { readonly library: Library; readonly page:
         </Button>
       </Hero>
       <SheetGroup title={t('spotifyTracks')}>
-        {page.tracks.map((track) => (
+        {page.tracks.map((track, i) => (
           <ListRow
             key={track.uri}
             art={art(track.name, track.artwork)}
@@ -148,14 +166,20 @@ function PageView({ library, page }: { readonly library: Library; readonly page:
               // what a held preset key stores. Naming the track kept its title up after it
               // ended.
               {
-                void library.play(track.uri, page.context, {
-                  uri: page.context,
-                  name: page.title,
-                  artwork: page.artwork,
-                });
+                void library.play(
+                  track.uri,
+                  page.context,
+                  { uri: page.context, name: page.title, artwork: page.artwork },
+                  {
+                    name: track.name,
+                    artist: artistNames(track.artists),
+                    artwork: track.artwork,
+                  }
+                );
               }
             }
             onHold={holdable(library, track)}
+            state={i === playing ? rowState(player.status) : 'idle'}
           />
         ))}
       </SheetGroup>
@@ -179,10 +203,10 @@ function PageView({ library, page }: { readonly library: Library; readonly page:
 
 // What the library shows: its home, an opened page, a retry after a failed load, or the
 // page's skeleton while it loads.
-function LibraryBody({ library }: { readonly library: Library }): ReactElement {
+function LibraryBody({ library, player }: Props): ReactElement {
   const { t } = useI18n();
   if (library.trail.length === 0) return <Home library={library} />;
-  if (library.page) return <PageView library={library} page={library.page} />;
+  if (library.page) return <PageView library={library} page={library.page} player={player} />;
   // The load failed and is over: offer it again instead of a spinner.
   if (library.error) return <LinkButton onPress={library.retry}>{t('reconnect')}</LinkButton>;
   return <PageLoading />;
@@ -191,13 +215,13 @@ function LibraryBody({ library }: { readonly library: Library }): ReactElement {
 // The Spotify tab's body. One skeleton stands from the opening until the home list is
 // there: the session's and the list's each had one of their own, and the second started
 // over, blank for a moment, under the search row that came in above it.
-export function SpotifyLibrary({ library }: { readonly library: Library }): ReactElement {
+export function SpotifyLibrary({ library, player }: Props): ReactElement {
   const homeWaits = library.view === 'ready' && library.trail.length === 0 && !library.homeLoaded;
   if (!library.statusLoaded || homeWaits) return <ListLoading />;
   if (library.view !== 'ready') return <NotReady view={library.view} />;
   return (
     <>
-      <LibraryBody library={library} />
+      <LibraryBody library={library} player={player} />
       {library.error !== '' && (
         <FloatingHint error role="alert">
           {library.error}

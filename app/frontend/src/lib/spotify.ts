@@ -6,6 +6,7 @@
 import { contract, deadline } from './api/http';
 import { apiFetch, apiURL } from './base';
 import type { TranslateFn } from './i18n';
+import type { PlayerStation } from './types';
 
 export interface SpotifyRef {
   uri: string;
@@ -187,3 +188,20 @@ export const artistNames = (artists: SpotifyRef[]): string => artists.map((a) =>
 export const artistsOf = (tracks: SpotifyTrack[]): SpotifyRef[] => [
   ...new Map(tracks.flatMap((t) => t.artists).map((a) => [a.uri, a])).values(),
 ];
+
+// The row of a page's tracks that the player is on, or -1. The speaker names the list and the
+// song, not the song's place in the list; while a list starts it has only its name.
+export function playingTrack(
+  page: { context: string; title: string; tracks: SpotifyTrack[] },
+  station: PlayerStation | null
+): number {
+  if (!station?.track) return -1;
+  const here = station.tuneInId ? station.tuneInId === page.context : station.name === page.title;
+  if (!here) return -1;
+  const named = (track: SpotifyTrack) => track.name === station.track;
+  // Two songs of one name in a list: the artist tells them apart.
+  const exact = page.tracks.findIndex(
+    (track) => named(track) && artistNames(track.artists) === station.artist
+  );
+  return exact >= 0 ? exact : page.tracks.findIndex(named);
+}

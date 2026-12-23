@@ -13,9 +13,9 @@ import { SpotifyLibrary } from '../SpotifyLibrary';
 import { sync } from '../../../ui/sync';
 import { useEscape } from '../../../hooks/useEscape';
 import { useTuneInBrowser } from '../../../hooks/useTuneInBrowser';
-import { useSpotifyLibrary } from '../../../hooks/useSpotifyLibrary';
+import { useSpotifyLibrary, type PlaySpotify } from '../../../hooks/useSpotifyLibrary';
 import { useI18n } from '../../../lib/i18n';
-import type { Station } from '../../../lib/types';
+import type { Player, Station } from '../../../lib/types';
 import { LinkRow, SearchBox, type Focusable } from './parts';
 
 export type Service = 'tunein' | 'spotify';
@@ -36,7 +36,9 @@ interface Props {
   readonly onHoldStation?: ((station: Station) => void) | undefined;
   readonly onHoldSpotify?:
     ((item: { uri: string; name: string; artwork?: string | undefined }) => void) | undefined;
-  readonly onSpotifyPlayed: () => void;
+  readonly onPlaySpotify: PlaySpotify;
+  // What the speaker plays, marked in the lists.
+  readonly player: Player;
 }
 
 const serviceOf = (mode: SearchMode): Service => mode.service ?? 'tunein';
@@ -163,6 +165,7 @@ function TuneInPage({
   inSearch,
   search,
   speaker,
+  player,
   onPick,
   onHold,
   onLeave,
@@ -172,6 +175,7 @@ function TuneInPage({
   // Opens the search field; takeFocus when the field just went away while focused.
   readonly search: { open: () => void; takeFocus: boolean };
   readonly speaker: string;
+  readonly player: Player;
   readonly onPick: (station: Station) => void;
   readonly onHold?: ((station: Station) => void) | undefined;
   readonly onLeave: () => void;
@@ -191,7 +195,13 @@ function TuneInPage({
         </EntryRow>
       )}
       {(!inSearch || tunein.query.trim() !== '') && (
-        <TuneInResults tunein={tunein} speaker={speaker} onPick={onPick} onHold={onHold} />
+        <TuneInResults
+          tunein={tunein}
+          speaker={speaker}
+          player={player}
+          onPick={onPick}
+          onHold={onHold}
+        />
       )}
       {inSearch && <PlayFromLinkRow onPress={() => setCustom(true)} />}
       <CustomStationPage
@@ -207,7 +217,8 @@ function TuneInPage({
 // Pick something to play, or to store on a preset: TuneIn or the Spotify library. Only a
 // preset can hold either, so only then the page offers the choice; otherwise it shows the
 // service it was opened for. A main page as in Stockholm: the top bar stays and names the
-// source, and the bars at the bottom stay under it. A tap on the search row brings the field
+// source, and the bars at the bottom stay under it. Playing something leaves the page where it
+// is, to pick another; the bars open the player. A tap on the search row brings the field
 // into the top bar with the keyboard. The back chevron walks back up whichever tree is open;
 // the menu and the phone's back leave the page.
 export function SearchSheet({
@@ -219,20 +230,18 @@ export function SearchSheet({
   onPick,
   onHoldStation,
   onHoldSpotify,
-  onSpotifyPlayed,
+  onPlaySpotify,
+  player,
 }: Props): ReactElement {
   const { t, lang } = useI18n();
   const { service, searching, input, leftSearch, openSearch, leaveSearch } = useOpening(mode);
   const tunein = useTuneInBrowser(service === 'tunein', lang, true);
-  const spotify = useSpotifyLibrary(
-    service === 'spotify',
-    onHoldSpotify,
-    () => {
-      onSpotifyPlayed();
-      onClose();
-    },
-    true
-  );
+  const spotify = useSpotifyLibrary(service === 'spotify', onHoldSpotify, onPlaySpotify, true);
+  // The page stays: the keyboard makes way for the bars, which say what starts.
+  const pick = (station: Station) => {
+    input.current?.blur();
+    onPick(station);
+  };
 
   const browser = service === 'tunein' ? tunein : spotify;
   const inSearch = service === 'tunein' && searching;
@@ -269,12 +278,13 @@ export function SearchSheet({
           inSearch={inSearch}
           search={{ open: openSearch, takeFocus: leftSearch }}
           speaker={speaker}
-          onPick={onPick}
+          player={player}
+          onPick={pick}
           onHold={onHoldStation}
           onLeave={onClose}
         />
       ) : (
-        <SpotifyLibrary library={spotify} />
+        <SpotifyLibrary library={spotify} player={player} />
       )}
     </Sheet>
   );

@@ -11,12 +11,18 @@ import {
   type Picked,
 } from '../../lib/speakerPlayer';
 
+// What is on screen, by name: the station or list, and its song.
+interface Shown {
+  name: string;
+  track: string;
+}
+
 export interface OptimisticPlay {
   nowPlaying: NowPlaying | null;
   pending: Pending | null;
   gaveUp: Pending | null;
   lastPicked: Picked | null;
-  shownNameRef: RefObject<string>;
+  shownRef: RefObject<Shown>;
   applyNowPlaying: (np: NowPlaying | null | undefined) => void;
   playOptimistic: (station: PlayTarget | null) => Pending | null;
   stopOptimistic: () => void;
@@ -24,6 +30,18 @@ export interface OptimisticPlay {
   reset: () => void;
   releaseStopHold: () => void;
 }
+
+// The target a tap sets, with what it switches away from.
+const pendingFor = (station: PlayTarget, shown: Shown): Pending => ({
+  name: station.name || '',
+  tuneInId: station.tuneInId || null,
+  logo: station.logo || '',
+  since: Date.now(),
+  prevName: shown.name,
+  track: station.track,
+  artist: station.artist,
+  prevTrack: shown.track,
+});
 
 // The playback side of useSpeaker: the raw now-playing, and the optimistic target a tap
 // holds on screen until the box actually plays it (see useSpeaker for why).
@@ -55,7 +73,7 @@ export function useOptimisticPlay(): OptimisticPlay {
   }, [pending]);
   // What is on screen now (real or pending), so a tap can remember which station
   // it switches away from.
-  const shownNameRef = useRef<string>('');
+  const shownRef = useRef<Shown>({ name: '', track: '' });
   // Set on Stop: while it holds, ignore the box still reporting the old station
   // as playing (its state transitions lag, just like on start).
   const stopHoldRef = useRef(0);
@@ -80,7 +98,7 @@ export function useOptimisticPlay(): OptimisticPlay {
 
   // Optimistically show a station as starting the instant the user taps it, so the
   // UI reacts immediately and keeps that station on screen through wake + buffering.
-  // station: { name, tuneInId?, logo? }.
+  // station: { name, tuneInId?, logo?, track?, artist? }.
   // Returns the pending target, so a failed request can withdraw its own and no other.
   const playOptimistic = useCallback((station: PlayTarget | null): Pending | null => {
     if (!station) return null;
@@ -90,13 +108,7 @@ export function useOptimisticPlay(): OptimisticPlay {
       logo: station.logo || '',
       tuneInId: station.tuneInId || null,
     });
-    const next = {
-      name: station.name || '',
-      tuneInId: station.tuneInId || null,
-      logo: station.logo || '',
-      since: Date.now(),
-      prevName: shownNameRef.current, // station we're switching away from
-    };
+    const next = pendingFor(station, shownRef.current);
     setPending(next);
     return next;
   }, []);
@@ -132,7 +144,7 @@ export function useOptimisticPlay(): OptimisticPlay {
     pending,
     gaveUp,
     lastPicked,
-    shownNameRef,
+    shownRef,
     applyNowPlaying,
     playOptimistic,
     stopOptimistic,

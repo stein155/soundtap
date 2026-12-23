@@ -46,3 +46,37 @@ describe('usePlayback Spotify recent item', () => {
     expect(live.refreshNowPlaying).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('usePlayback Spotify library', () => {
+  beforeEach(() => vi.clearAllMocks());
+  const list = { uri: 'spotify:playlist:1', name: 'Mix', artwork: 'mix.jpg' };
+  const song = { name: 'Song', artist: 'Band', artwork: 'song.jpg' };
+
+  it('shows the tapped song starting at once', async () => {
+    vi.mocked(spotify.spotifyPlay).mockResolvedValue({ status: 'ok' });
+    const sel = selectedRoom({ speaker: 'kitchen', lead: room({ name: 'Kitchen' }) });
+    const { result } = renderHook(() => usePlayback(sel, () => vi.fn()));
+    await act(async () => result.current.playSpotify('spotify:track:1', list.uri, list, song));
+    expect(sel.live.playOptimistic).toHaveBeenCalledWith({
+      name: 'Mix',
+      logo: 'song.jpg',
+      track: 'Song',
+      artist: 'Band',
+    });
+    expect(spotify.spotifyPlay).toHaveBeenCalledWith('spotify:track:1', list.uri, list, 'kitchen');
+  });
+
+  it('withdraws it and leaves the reason to the library when the speaker refuses', async () => {
+    vi.mocked(spotify.spotifyPlay).mockRejectedValue(new Error('refused'));
+    const sel = selectedRoom({ speaker: 'kitchen', lead: room({ name: 'Kitchen' }) });
+    const reported = vi.fn();
+    const { result } = renderHook(() => usePlayback(sel, () => reported));
+    await act(async () => {
+      await expect(result.current.playSpotify(undefined, list.uri, list)).rejects.toThrow(
+        'refused'
+      );
+    });
+    expect(sel.live.cancelPending).toHaveBeenCalledTimes(1);
+    expect(reported).not.toHaveBeenCalled();
+  });
+});

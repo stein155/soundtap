@@ -7,6 +7,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- Playing a station from TuneIn or a song from Spotify now leaves the page where it is, so you can try another one. Before, the app jumped back to the home screen. The bar at the bottom shows what starts, and a tap on it opens the player.
+- The lists of TuneIn and Spotify now mark the station or song that plays, as the presets do.
+- A song, playlist or album started from Spotify now shows in the bar the moment you tap it, as a station does. Before, nothing changed until the speaker answered.
+
 ### Fixed
 
 - An alarm or a name you changed but did not save no longer shows as if the speaker had it. The speaker's settings now show the saved one until you tap Save. Before, the alarm's row could say "07:00" for an alarm that would never go off.
@@ -936,7 +942,7 @@ The seventh alpha of SoundTap Core 0.1.0.
   nobody nearby can knock it off your Wi-Fi. The other speakers join networks that mix WPA2 and
   WPA3 as before, over WPA2; a WPA3-only network needs support their Wi-Fi chip's driver does not
   have yet.
-- **Joins WEP networks**, on every speaker, as the original software did: pick *WEP* as the
+- **Joins WEP networks**, on every speaker, as the original software did: pick _WEP_ as the
   security type, or pick the network from the list and type its WEP key. A WEP network the
   original software had saved is taken over on the first install.
 - **The first install also keeps your Radio Browser presets** from the original software,
@@ -1139,15 +1145,15 @@ The fourth alpha of SoundTap Core 0.1.0.
 - **The speaker page's settings as designed**: Connection and maintenance in one group, the
   alarm picks a preset (a Spotify playlist too, named with its service), the support bundle
   has its own section, and the red row reads Clear presets and settings.
-- **Your own builds without a key**: upload any `.stu` on the Updates page under *Upload a
-  file*, signed or not, and press a button on the speaker to install it; this works on every
-  speaker. A signature now only lets an update install without you. *Your own signing key*
-  is gone from *For developers*: a key set earlier is no longer used, and the next install
+- **Your own builds without a key**: upload any `.stu` on the Updates page under _Upload a
+  file_, signed or not, and press a button on the speaker to install it; this works on every
+  speaker. A signature now only lets an update install without you. _Your own signing key_
+  is gone from _For developers_: a key set earlier is no longer used, and the next install
   removes it.
 - **Updating starts after one confirmation**: a release the speaker fetches itself installs
-  without a button press on the speaker, alpha or release, an older version too: *Update now*,
-  *Update* on a newer app or SoundTap Core and choosing a release.
-  *Update* first asks once, as the Bose app does (it takes a few
+  without a button press on the speaker, alpha or release, an older version too: _Update now_,
+  _Update_ on a newer app or SoundTap Core and choosing a release.
+  _Update_ first asks once, as the Bose app does (it takes a few
   minutes and the speaker restarts), then start. After a SoundTap Core update the speaker
   restarts into it by itself, never after a failed install; the update page follows it away
   and back, and on the SoundTouch 300 says the last step can take a while.
@@ -1325,7 +1331,7 @@ like a release but published before the hardware tests of 0.1.0 have passed on e
   a press on the speaker.
 - **Your own builds**: set your own signing key on the Updates page and install builds you
   signed yourself.
-- **A support archive** under *Settings*, redacted, for bug reports.
+- **A support archive** under _Settings_, redacted, for bug reports.
 
 ### Security
 

@@ -13,7 +13,7 @@ vi.mock('../lib/spotify', async (orig) => ({
   ...(await orig<typeof import('../lib/spotify')>()),
   spotifyStatus: vi.fn(),
   spotifyMyPlaylists: vi.fn().mockResolvedValue({ items: [], total: 0 }),
-  spotifyPlay: vi.fn().mockResolvedValue({ status: 'ok' }),
+  spotifyPlaylist: vi.fn().mockResolvedValue({ uri: '', name: 'X', total: 0 }),
   spotifyDisconnect: vi.fn().mockResolvedValue({ status: 'ok' }),
 }));
 
@@ -25,8 +25,6 @@ describe('useSpotifyLibrary session', () => {
     setTargetDevice('');
   });
 
-  // Stores on the speaker that was picked when the store began, not one picked meanwhile;
-  // storing no longer also plays.
   it('reads the session again after a disconnect instead of loading forever', async () => {
     vi.mocked(spotify.spotifyStatus)
       .mockResolvedValueOnce(spotifyStatus({ available: true, connected: true }))
@@ -45,26 +43,23 @@ describe('useSpotifyLibrary session', () => {
       .mockResolvedValueOnce(status({ available: true, connected: true }))
       .mockResolvedValueOnce(status({ available: true, authenticated: true }))
       .mockResolvedValue(status({ available: true, authenticated: true, connected: true }));
-    vi.mocked(spotify.spotifyPlay).mockRejectedValueOnce(
-      new spotify.SpotifyError('spotify_not_connected')
-    );
-    const { result } = renderHook(() => useSpotifyLibrary(true, undefined, vi.fn()));
+    const start = vi.fn().mockRejectedValue(new spotify.SpotifyError('spotify_not_connected'));
+    const { result } = renderHook(() => useSpotifyLibrary(true, undefined, start));
     await waitFor(() => expect(result.current.view).toBe('ready'));
     await act(async () => result.current.play(item.uri, undefined, item));
     await waitFor(() => expect(result.current.view).toBe('connecting'));
     await waitFor(() => expect(result.current.view).toBe('ready'), { timeout: 6000 });
   }, 10000);
 
-  it('ignores a play that finishes after the sheet was closed and reopened', async () => {
-    let release: () => void = vi.fn();
-    vi.mocked(spotify.spotifyPlay).mockImplementationOnce(
+  it('hears nothing of a play that fails after the sheet was closed and reopened', async () => {
+    let fail: () => void = vi.fn();
+    const start = vi.fn(
       async () =>
-        new Promise((r) => {
-          release = () => r({ status: 'ok' });
+        new Promise<void>((_, reject) => {
+          fail = () => reject(new Error('offline'));
         })
     );
-    const onPlayed = vi.fn();
-    const { result, rerender } = renderHook(({ o }) => useSpotifyLibrary(o, undefined, onPlayed), {
+    const { result, rerender } = renderHook(({ o }) => useSpotifyLibrary(o, undefined, start), {
       initialProps: { o: true },
     });
     let done: Promise<void> = Promise.resolve();
@@ -74,9 +69,22 @@ describe('useSpotifyLibrary session', () => {
     rerender({ o: false });
     rerender({ o: true });
     await act(async () => {
-      release();
+      fail();
       await done;
     });
-    expect(onPlayed).not.toHaveBeenCalled();
+    expect(result.current.error).toBe('');
+  });
+
+  it('stays on its page after a play, and says there when one fails', async () => {
+    const start = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() => useSpotifyLibrary(true, undefined, start));
+    await waitFor(() => expect(result.current.view).toBe('ready'));
+    act(() => result.current.open({ kind: 'playlist', uri: item.uri, title: 'X' }));
+    await act(async () => result.current.play(undefined, item.uri, item));
+    expect(result.current.trail).toHaveLength(1);
+    start.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => result.current.play(undefined, item.uri, item));
+    expect(result.current.error).not.toBe('');
+    expect(result.current.trail).toHaveLength(1);
   });
 });

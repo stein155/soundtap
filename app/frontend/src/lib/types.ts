@@ -94,7 +94,11 @@ export interface Player {
 export interface PlayTarget {
   name: string;
   tuneInId?: string | null;
-  logo?: string;
+  logo?: string | undefined;
+  // The song asked for, when the target is one out of a list: the list's name alone does not
+  // say that the speaker has reached it.
+  track?: string | undefined;
+  artist?: string | undefined;
 }
 
 export type BassCaps = Schemas['BassCaps'];

@@ -12,7 +12,7 @@ const api = vi.mocked(apiModule);
 
 import App from '../../App';
 import { settingsFixture } from '../../test/settings';
-import { version } from '../../hooks/testFixtures';
+import { station, version } from '../../hooks/testFixtures';
 import { must } from '../../test/must';
 
 const PRESETS = [{ slot: 1, name: 'Radio Foo', tuneInId: 's1', location: '', logo: '' }, null];
@@ -93,6 +93,20 @@ describe('HomePage', () => {
     expect(must(api.playPreset.mock.calls[0], 'the play')[0]).toBe(1);
     // Playing closes the sheet.
     await waitFor(() => expect(presets).not.toBeInTheDocument());
+  }, 30000);
+
+  it('stays on TuneIn after a station is picked there', async () => {
+    const jazz = station({ tuneInId: 's9', name: 'Jazz' });
+    api.browseTuneIn.mockResolvedValue({ categories: [], stations: [jazz] });
+    api.selectStation.mockResolvedValue(null);
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^TuneIn/u }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Jazz' }));
+    await waitFor(() => expect(api.selectStation).toHaveBeenCalledWith('s9', 'Jazz', ''));
+    // The bar names it, over the page it was picked on.
+    expect(await screen.findByRole('button', { name: 'Open player: Jazz' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: 'TuneIn' })).toBeInTheDocument();
   }, 30000);
 
   it('stops what plays from the mini bar', async () => {

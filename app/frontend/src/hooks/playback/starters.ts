@@ -4,6 +4,7 @@
 import { playPreset, selectStation } from '../../lib/api';
 import { spotifyPlay } from '../../lib/spotify';
 import type { RecentItem } from '../../lib/recent';
+import type { PlaySpotify } from '../useSpotifyLibrary';
 import type { PlaybackContext } from './context';
 
 export interface Playable {
@@ -16,6 +17,8 @@ export interface Starters {
   playSlot: (slot: number) => Promise<void>;
   playStation: (station: Playable) => Promise<void>;
   playRecent: (item: RecentItem) => Promise<void>;
+  // Rejects when the speaker refuses: the library says why on its own page.
+  playSpotify: PlaySpotify;
 }
 
 // Starting something on the selected room: shown as playing at once, a repeat tap ignored
@@ -54,30 +57,44 @@ export function starters({
     settle(key);
   };
 
+  // Like a station: shown as starting at once, and a repeat is ignored until settled.
+  const playSpotify: PlaySpotify = async (uri, context, item, track) => {
+    const key = `${speaker}|spotify:${uri ?? context ?? item.uri}`;
+    if (!begin(key)) return;
+    const mine = live.playOptimistic({
+      name: item.name,
+      logo: track?.artwork ?? item.artwork,
+      track: track?.name,
+      artist: track?.artist,
+    });
+    live.nudge();
+    try {
+      await spotifyPlay(uri, context, item, speaker);
+    } catch (err) {
+      live.cancelPending(mine);
+      throw err;
+    } finally {
+      settle(key);
+    }
+  };
+
   const playRecent = async (item: RecentItem) => {
     if (item.tuneInId) {
       await playStation({ tuneInId: item.tuneInId, name: item.name, logo: item.art });
       return;
     }
     if (item.spotifyUri) {
-      // Like a station: shown as starting at once, and a repeat is ignored until settled.
-      const key = `${speaker}|spotify:${item.spotifyUri}`;
-      if (!begin(key)) return;
       // A track plays on its own; a list (or Liked Songs) is the context.
       const track = item.spotifyUri.startsWith('spotify:track:');
       const uri = track ? item.spotifyUri : undefined;
       const ctx = track ? undefined : item.spotifyUri;
-      const mine = live.playOptimistic({ name: item.name, logo: item.art });
-      live.nudge();
-      await spotifyPlay(
-        uri,
-        ctx,
-        { uri: item.spotifyUri, name: item.name, artwork: item.art },
-        speaker
-      ).catch(playFailed(mine));
-      settle(key);
+      await playSpotify(uri, ctx, {
+        uri: item.spotifyUri,
+        name: item.name,
+        artwork: item.art,
+      }).catch(failed(lead?.name || '', 'actionFailed', true));
     }
   };
 
-  return { playSlot, playStation, playRecent };
+  return { playSlot, playStation, playRecent, playSpotify };
 }

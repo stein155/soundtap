@@ -12,6 +12,10 @@ export interface Pending {
   logo: string;
   since: number;
   prevName: string;
+  // The song asked for out of a list, and the one that played before the tap.
+  track?: string | undefined;
+  artist?: string | undefined;
+  prevTrack?: string | undefined;
 }
 export interface Picked {
   name: string;
@@ -50,6 +54,15 @@ export function stopHold(
   };
 }
 
+// Whether a reading is of what a tap asked for. A list keeps its name from one song to the
+// next, so a song asked for out of it has to be the one that plays.
+const isTarget = (np: NowPlaying, p: Pending): boolean =>
+  sameStation(np.stationName, p.name) && (!p.track || np.track === p.track);
+
+// Whether a reading is still of what played before the tap.
+const isPrevious = (np: NowPlaying, p: Pending): boolean =>
+  sameStation(np.stationName, p.prevName) && (!p.track || (np.track ?? '') === p.prevTrack);
+
 // Whether a reading ends the pending target (`clear`), and whether it ends it because the
 // box gave up on the stream (`failed`).
 export function pendingOutcome(
@@ -63,9 +76,7 @@ export function pendingOutcome(
   // onto something new; never while it still reports the station we switched away from
   // (that brief PLAY_STATE of the old station during a switch is what used to flicker
   // through).
-  const onOurs = sameStation(np.stationName, p.name);
-  const stillPrev = sameStation(np.stationName, p.prevName);
-  const settled = playing && (onOurs || !stillPrev);
+  const settled = playing && (isTarget(np, p) || !isPrevious(np, p));
   // A stream the box gave up on reports STOP_STATE. Drop the optimistic hold
   // then rather than spinning out the full PENDING_MAX_MS.
   const stopped = !np.standby && np.playStatus === 'STOP_STATE';
@@ -80,10 +91,7 @@ function pendingPlayer(pending: Pending, nowPlaying: NowPlaying | null): Player 
   let status: PlayerStatus = 'starting';
   if (nowPlaying && !nowPlaying.standby) {
     if (nowPlaying.playStatus === 'BUFFERING_STATE') status = 'buffering';
-    else if (
-      nowPlaying.playStatus === 'PLAY_STATE' &&
-      sameStation(nowPlaying.stationName, pending.name)
-    )
+    else if (nowPlaying.playStatus === 'PLAY_STATE' && isTarget(nowPlaying, pending))
       status = 'playing';
     // else keep 'starting': box is waking or still playing the previous station.
   }
@@ -93,8 +101,8 @@ function pendingPlayer(pending: Pending, nowPlaying: NowPlaying | null): Player 
       name: pending.name,
       art: pending.logo,
       tuneInId: pending.tuneInId,
-      track: '',
-      artist: '',
+      track: pending.track ?? '',
+      artist: pending.artist ?? '',
     },
   };
 }

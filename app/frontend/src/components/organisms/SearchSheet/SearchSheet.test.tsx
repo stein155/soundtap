@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { flushSync } from 'react-dom';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('../../../lib/api');
 import * as api from '../../../lib/api';
+import type { Player } from '../../../lib/types';
+import { station } from '../../../hooks/testFixtures';
 import { SearchSheet } from '.';
 
 const { sync } = vi.hoisted(() => ({ sync: vi.fn() }));
@@ -18,6 +20,8 @@ beforeEach(() => {
   sync.mockImplementation(flushSync);
 });
 
+const IDLE: Player = { status: 'idle', station: null };
+
 const renderSearch = (onPick = vi.fn(), onClose = vi.fn()) =>
   render(
     <SearchSheet
@@ -27,7 +31,8 @@ const renderSearch = (onPick = vi.fn(), onClose = vi.fn()) =>
       onPresets={vi.fn()}
       onClose={onClose}
       onPick={onPick}
-      onSpotifyPlayed={vi.fn()}
+      onPlaySpotify={vi.fn()}
+      player={IDLE}
     />
   );
 
@@ -44,7 +49,8 @@ describe('SearchSheet', () => {
         onPresets={vi.fn()}
         onClose={vi.fn()}
         onPick={vi.fn()}
-        onSpotifyPlayed={vi.fn()}
+        onPlaySpotify={vi.fn()}
+        player={IDLE}
       />
     );
     await userEvent.click(await screen.findByRole('button', { name: /^Search/u }));
@@ -58,6 +64,41 @@ describe('SearchSheet', () => {
     });
     expect(screen.getByRole('heading', { level: 1, name: 'Search' })).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
+  });
+
+  it('stays on the results after a pick, puts the keyboard away and marks what plays', async () => {
+    const jazz = station({ tuneInId: 's1', name: 'Jazz' });
+    const news = station({ tuneInId: 's2', name: 'News' });
+    vi.mocked(api.searchTuneIn).mockResolvedValue([jazz, news]);
+    const onPick = vi.fn();
+    const onClose = vi.fn();
+    const sheet = (player: Player) => (
+      <SearchSheet
+        mode={{ search: true }}
+        speaker=""
+        onMenu={vi.fn()}
+        onPresets={vi.fn()}
+        onClose={onClose}
+        onPick={onPick}
+        onPlaySpotify={vi.fn()}
+        player={player}
+      />
+    );
+    const { rerender } = render(sheet(IDLE));
+    await userEvent.type(screen.getByRole('searchbox'), 'radio');
+    const row = await screen.findByRole('button', { name: 'Jazz' });
+    const plain = row.childElementCount;
+    screen.getByRole('searchbox').focus();
+    fireEvent.click(row);
+    expect(onPick).toHaveBeenCalledWith(jazz);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('searchbox')).toHaveValue('radio');
+    expect(screen.getByRole('searchbox')).not.toHaveFocus();
+
+    const playing = { name: 'Jazz', art: '', tuneInId: 's1', track: '', artist: '' };
+    rerender(sheet({ status: 'playing', station: playing }));
+    expect(screen.getByRole('button', { name: 'Jazz' }).childElementCount).toBe(plain + 1);
+    expect(screen.getByRole('button', { name: 'News' }).childElementCount).toBe(plain);
   });
 
   it('plays a station from a link, on a page of its own', async () => {

@@ -11,6 +11,7 @@ import type { Room } from './useRooms';
 import { useI18n } from '../lib/i18n';
 import type { Block, Notify, ReportFailure } from './useErrorReporter';
 import type { SelectedRoom } from './useSelectedRoom';
+import type { PlaySpotify } from './useSpotifyLibrary';
 import { useSettling, type PlaybackContext } from './playback/context';
 import { presetStores } from './playback/presets';
 import { roomPowerer, roomTransporter, useSourcePicks } from './playback/rooms';
@@ -25,6 +26,7 @@ export interface Playback {
   playSlot: (slot: number) => Promise<void>;
   pick: (station: Station, slot: number | null) => Promise<void>;
   playRecent: (item: RecentItem) => Promise<void>;
+  playSpotify: PlaySpotify;
   transport: () => Promise<void>;
   skip: (dir: 'previous' | 'next') => Promise<void>;
   canStore: boolean;
@@ -72,7 +74,7 @@ export function usePlayback(
     begin,
     settle,
   };
-  const { playSlot, playStation, playRecent } = starters(c);
+  const { playSlot, playStation, playRecent, playSpotify } = starters(c);
   const { stop, transport, skip, power } = transports(c);
   const { storeSpotify, canStore, storeCurrent } = presetStores(c);
   const setSource = useSourcePicks(c, stop);
@@ -100,6 +102,7 @@ export function usePlayback(
     playSlot,
     pick,
     playRecent,
+    playSpotify,
     transport,
     skip,
     canStore,

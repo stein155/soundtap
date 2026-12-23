@@ -196,7 +196,6 @@ export function SourcePage({
       speaker={speaker}
       onClose={() => setSearch(null)}
       onPick={(station) => {
-        setSearch(null);
         void playback.pick(station, null);
       }}
       onHoldStation={
@@ -215,10 +214,8 @@ export function SourcePage({
               })
           : undefined
       }
-      onSpotifyPlayed={() => {
-        live.nudge();
-        void live.refreshPresets();
-      }}
+      onPlaySpotify={playback.playSpotify}
+      player={live.player}
     />
   );
 }

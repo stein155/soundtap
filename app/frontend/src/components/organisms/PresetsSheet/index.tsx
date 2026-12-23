@@ -7,7 +7,7 @@ import { useBreathe } from '../../../ui/motion';
 import { Favorites, type FavoriteActions } from './Favorites';
 import { SheetModal } from '../../molecules/SheetModal';
 import { useI18n } from '../../../lib/i18n';
-import { activePresetIndex } from '../../../lib/station';
+import { activePresetIndex, rowState } from '../../../lib/station';
 import type { Player, Preset } from '../../../lib/types';
 import { p } from './look';
 import { EmptyPreset, PageHead, PresetRow, SectionBar, SheetList } from './parts';
@@ -76,11 +76,6 @@ function PresetList({
   );
 }
 
-const playingState = (status: Player['status']): 'playing' | 'starting' | 'idle' => {
-  if (status === 'playing') return 'playing';
-  return status === 'starting' || status === 'buffering' ? 'starting' : 'idle';
-};
-
 // The selected room's six presets and its favorite, in a sheet from the bottom: tap one to
 // play it.
 export function PresetsSheet({
@@ -102,7 +97,7 @@ export function PresetsSheet({
   // One active slot, resolved once: a loose name match must never light up several.
   const active = activePresetIndex(presets, player.station);
   const hint = saving ? `${t('spotifySaveTo')}: ${saving}` : null;
-  const activeState = playingState(player.status);
+  const activeState = rowState(player.status);
   return (
     <SheetModal open={open} onClose={onClose} label={t('presetsAndFavorites')} frame="presets">
       {(close) => (

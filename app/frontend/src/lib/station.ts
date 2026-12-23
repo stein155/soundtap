@@ -7,7 +7,7 @@
 // TuneIn search results and the speaker's stationName (e.g. a "(London)" suffix),
 // so the match is loose: equal after normalising, or one clearly contains the other.
 
-import type { Preset, PlayerStation } from './types';
+import type { Player, Preset, PlayerStation } from './types';
 
 const normName = (s?: string | null): string => (s || '').trim().toLowerCase();
 
@@ -66,6 +66,15 @@ export function activePresetIndex(
   }
   return loose;
 }
+
+// What a row in a list shows of its own station, preset or song.
+export type RowState = 'idle' | 'starting' | 'playing';
+
+// The row's state once it is known to be what the player is on. A paused one shows nothing.
+export const rowState = (status: Player['status']): RowState => {
+  if (status === 'playing') return 'playing';
+  return status === 'starting' || status === 'buffering' ? 'starting' : 'idle';
+};
 
 // Whether the user typed an http(s) URL with a host: what the speaker can stream.
 export function isStreamUrl(url: string): boolean {

@@ -19,6 +19,7 @@ const sheet = (lead = kitchen, rooms = [kitchen, office]) => {
     playSlot: vi.fn(),
     pick: vi.fn(),
     playRecent: vi.fn(),
+    playSpotify: vi.fn(),
     transport: vi.fn(),
     skip: vi.fn(),
     canStore: false,

@@ -3,9 +3,12 @@
 
 import type { ReactNode, ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { EqualizerBars } from '../../atoms/EqualizerBars';
 import { HoldKey } from '../../atoms/HoldKey';
 import { Icon } from '../../atoms/Icon';
+import { Spinner } from '../../atoms/Spinner';
 import { useI18n } from '../../../lib/i18n';
+import type { RowState } from '../../../lib/station';
 import { Tap } from '../../../ui/Tap';
 import { isTV } from '../../../ui/tv';
 import {
@@ -34,6 +37,8 @@ interface Props {
   readonly onHold?: (() => void) | undefined;
   // A track: the smaller cover.
   readonly small?: boolean;
+  // It plays or is about to: marked as a preset that does.
+  readonly state?: RowState | undefined;
 }
 
 // The design's browse row: white across the page, a rounded square picture, the name in
@@ -59,6 +64,7 @@ const s = StyleSheet.create({
   // The faint line from a row to the one above it, inside the row's height.
   after: { borderTopWidth: 1, borderStyle: 'solid', borderTopColor: color.border },
   hovered: { backgroundColor: color.surface2 },
+  active: { boxShadow: `inset 3px 0 0 ${color.ink}` },
   art: {
     ...asDiv,
     position: 'relative',
@@ -121,6 +127,18 @@ const s = StyleSheet.create({
 // How long a press is held before it is a hold, as the presets.
 const HOLD_MS = 550;
 
+// The end of a row: what a folder opens, or that this one plays or is about to.
+function Tail({ folder, state }: { readonly folder: boolean; readonly state: RowState }) {
+  if (state === 'playing') return <EqualizerBars />;
+  if (state === 'starting') return <Spinner small />;
+  if (!folder) return null;
+  return (
+    <View style={s.chevron}>
+      <Icon.chevron width={18} height={18} style={{ display: 'block', color: color.ink3 }} />
+    </View>
+  );
+}
+
 // A row in a browse list: a station, a category, a playlist, a track. A row without a
 // picture is a folder: plain, with a chevron to what it opens.
 export function ListRow({
@@ -130,6 +148,7 @@ export function ListRow({
   onPress,
   onHold,
   small = false,
+  state = 'idle',
 }: Props): ReactElement {
   const { t } = useI18n();
   const after = useAfterRow();
@@ -142,7 +161,14 @@ export function ListRow({
       onPress={onPress}
       onLongPress={onHold}
       delayLongPress={HOLD_MS}
-      style={[s.row, small && s.small, folder && s.folder, after && s.after, more && s.grow]}
+      style={[
+        s.row,
+        small && s.small,
+        folder && s.folder,
+        after && s.after,
+        more && s.grow,
+        state !== 'idle' && s.active,
+      ]}
       hoveredStyle={s.hovered}
     >
       {hasArt && <View style={[s.art, small && s.smallArt]}>{art}</View>}
@@ -156,11 +182,7 @@ export function ListRow({
           </Text>
         )}
       </View>
-      {folder && (
-        <View style={s.chevron}>
-          <Icon.chevron width={18} height={18} style={{ display: 'block', color: color.ink3 }} />
-        </View>
-      )}
+      <Tail folder={folder} state={state} />
     </Tap>
   );
   if (!more) return row;

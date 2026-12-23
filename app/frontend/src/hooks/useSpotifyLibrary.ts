@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { targetDevice } from '../lib/base';
-import { spotifyPlay } from '../lib/spotify';
 import type { SpotifyArtist, SpotifyPlaylist, SpotifyRecent, SpotifyView } from '../lib/spotify';
 import { useSpotifyHome } from './spotify/home';
 import { useLibraryPages, type LibraryPage, type LoadedPage } from './spotify/pages';
@@ -15,6 +13,22 @@ export interface PlayItem {
   name: string;
   artwork?: string | undefined;
 }
+
+// The song a list starts at, for the bars to name while it starts.
+export interface PlayTrack {
+  name: string;
+  artist: string;
+  artwork?: string | undefined;
+}
+
+// Plays a track (uri), a list (context), or a list from one of its tracks. `item` is what
+// then plays by name and what a held preset key stores.
+export type PlaySpotify = (
+  uri: string | undefined,
+  context: string | undefined,
+  item: PlayItem,
+  track?: PlayTrack
+) => Promise<void>;
 
 export interface SpotifyLibrary {
   view: SpotifyView;
@@ -33,19 +47,20 @@ export interface SpotifyLibrary {
   goUp: () => void;
   retry: () => void;
   loadMore: () => Promise<void>;
-  play: (uri: string | undefined, context: string | undefined, item: PlayItem) => Promise<void>;
+  play: PlaySpotify;
   disconnect: () => Promise<void>;
 }
 
 // The selected speaker's own Spotify library (its librespot session, ADR 0014): Liked
 // Songs, playlists, recent plays and followed artists, drilled into tracks, albums and artists. Searching Spotify is deliberately
 // not offered. `hold` saves what a row holds on a preset.
+// `start` plays on that speaker; the library stays where it is and only says why it failed.
 // `opened`: the sheet is open. Closing it resets the library; switching to the TuneIn tab
 // and back does not.
 export function useSpotifyLibrary(
   active: boolean,
   hold: ((item: PlayItem) => void) | undefined,
-  onPlayed: () => void,
+  start: PlaySpotify,
   opened = active
 ): SpotifyLibrary {
   const { view, statusLoaded, renew, disconnect } = useSpotifySession(active);
@@ -54,17 +69,13 @@ export function useSpotifyLibrary(
   const pages = useLibraryPages(opened, { setError, showError });
   const { trail, show, openingRef } = pages;
 
-  const play = async (uri: string | undefined, context: string | undefined, item: PlayItem) => {
+  const play: PlaySpotify = async (uri, context, item, track) => {
     setError('');
-    // The request goes to the speaker selected at the tap, even if the room changes while
-    // it is in flight.
-    const speaker = targetDevice();
     // The request finishes on the speaker either way, but a sheet closed meanwhile has
-    // nothing to hear about it, and a reopened one must stay open.
+    // nothing to hear about it.
     const open = openingRef.current;
     try {
-      await spotifyPlay(uri, context, item, speaker);
-      if (open === openingRef.current) onPlayed();
+      await start(uri, context, item, track);
     } catch (e) {
       if (open === openingRef.current) showError(e);
     }
