@@ -12,7 +12,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/hw/model"
 )
 
-func TestIdentityDefaultsAreModelSpecific(t *testing.T) {
+func TestDefaultsAreModelSpecific(t *testing.T) {
 	t.Setenv("SOUNDTAP_DEFAULT_NAME", "")
 	t.Setenv("SOUNDTAP_DEVICE_ID", "")
 	netDir := withNetDir(t, nil)
@@ -160,9 +160,9 @@ func TestDefaultNameIsSoundTapModelAndMACSuffix(t *testing.T) {
 	}
 }
 
-// One box, one name. web.Server.identity applies the same rule, so /api/devices and the
+// One box, one name. web.Server.Identity applies the same rule, so /api/devices and the
 // snapcast host id the init builds cannot disagree about what this speaker is called.
-func TestSpeakerIdentityPrefersTheSerial(t *testing.T) {
+func TestOfPrefersTheSerial(t *testing.T) {
 	t.Parallel()
 
 	if got := Of("SN-12345", "020000A1B231"); got != "SN-12345" {

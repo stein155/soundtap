@@ -297,7 +297,7 @@ type audioWiring struct {
 	mux         *http.ServeMux
 	upd         mqttbridge.Updater // the Updates page's online update, for the update chord
 	home, port  string
-	identity    string
+	name        string             // the name the speaker goes by at start
 	names       identity.NameFiles // where the speaker's names are published
 	nameUpdates <-chan string
 	// receiverUpdates signals that an integration (Spotify, AirPlay) was switched.
@@ -572,7 +572,7 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 	})
 	goSafe("subprocesses", func() {
 		setup := receiverSetup{
-			name: wiring.identity, deviceID: speaker.DeviceID,
+			name: wiring.name, deviceID: speaker.DeviceID,
 			spotify: spotifyAccountAt(wiring.home), published: wiring.names,
 		}
 		runSubprocesses(ctx, &setup, wiring.nameUpdates, wiring.receiverUpdates,
@@ -581,7 +581,7 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 	})
 
 	reg := upnp.NewRegistry()
-	renderer := startUPnP(ctx, speaker, wiring.mux, webSrv.Guard, wiring.identity, wiring.port,
+	renderer := startUPnP(ctx, speaker, wiring.mux, webSrv.Guard, wiring.name, wiring.port,
 		log.With("comp", "upnp"))
 	seekUPnP := func(ctx context.Context, target time.Duration) error {
 		handled, err := speaker.SeekLocalUPnP(ctx, target)

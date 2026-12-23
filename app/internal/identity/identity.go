@@ -57,7 +57,8 @@ const (
 	hostnameMode    = 0o600
 )
 
-// The station and wired interfaces, whose MAC a default device id is.
+// The station and wired interfaces, whose MAC a default device id is: the same two that
+// soundtapd's network.go reads addresses from.
 const (
 	stationIface = "wlan0"
 	wiredIface   = "eth0"
@@ -418,7 +419,7 @@ func publishName(path, name string) error {
 // Of is what this speaker is called by anything that has to remember it
 // across a rename or a new DHCP lease: a device list, a group, a proxy route, a snapcast
 // host id. The factory serial when the manufacturing partition could be read, and the
-// MAC-derived device id when it could not -- the same rule web.Server.identity applies,
+// MAC-derived device id when it could not -- the same rule web.Server.Identity applies,
 // so /api/devices and the audio layer cannot disagree about what this box is called.
 func Of(serial, deviceID string) string {
 	if serial != "" {
@@ -462,8 +463,8 @@ func InitialName(
 		log.Warn("publish setup AP name", "err", err)
 	}
 
-	if identity := set.Get().Name; identity != "" {
-		return identity
+	if chosen := set.Get().Name; chosen != "" {
+		return chosen
 	}
 
 	return name
