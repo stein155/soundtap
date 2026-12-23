@@ -48,7 +48,7 @@ detect_model() {
 		log "ERROR: conflicting immutable hardware identity: proc=${PROC_MODEL} cmdline=${CMD_MODEL}"
 	elif [ -n "${PROC_MODEL}${CMD_MODEL}" ]; then
 		DETECTED_MODEL=${PROC_MODEL:-${CMD_MODEL}}
-		if [ -f "${NV_DIR}/model" ] && [ "$(cat "${NV_DIR}/model" 2>/dev/null || true)" != "${DETECTED_MODEL}" ]; then  # unreadable reads as a conflict, logged below
+		if nv_file "${NV_DIR}/model" && [ "$(cat "${NV_DIR}/model" 2>/dev/null || true)" != "${DETECTED_MODEL}" ]; then  # unreadable reads as a conflict, logged below
 			log "WARNING: ignored persisted model conflicting with hardware: $(cat "${NV_DIR}/model" 2>/dev/null || true)"  # same file as the line above
 		fi
 		MODEL=${DETECTED_MODEL}
@@ -77,6 +77,9 @@ detect_model() {
 codec_script_from_other_slot() {
 	local name running other mnt in_other
 	name=$1
+	# The directory is soundtapd's: a link or a FIFO in place of the script is copied over.
+	nv_dir "${CODEC_DIR}" 2>>"${LOG}" || true  # mkdir -p below says it again
+	nv_file "${CODEC_DIR}/${name}" || rm -f "${CODEC_DIR}/${name}" 2>/dev/null || true  # nothing there
 	[ -s "${CODEC_DIR}/${name}" ] && return 0
 	running=$(sed -n 's/.*ubi\.mtd=\([89]\),.*/\1/p' /proc/cmdline)
 	[ -n "${running}" ] || { log "ERROR: codec script ${name}: running slot unknown"; return 1; }

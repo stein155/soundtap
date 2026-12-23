@@ -14,7 +14,8 @@
 set_hostname() {
 	local mac room_host
 	mac=${identity_mac}
-	room_host=$(head -c 64 /mnt/nv/soundtap/hostname 2>/dev/null | head -n 1) || room_host=  # no file before the first boot of soundtapd
+	room_host=
+	! nv_file "${NV_DIR}/soundtap/hostname" || room_host=$(head -c 64 "${NV_DIR}/soundtap/hostname" 2>/dev/null | head -n 1) || room_host=  # unreadable: the default name
 	case ${room_host} in
 	'' | *[!a-z0-9-]* | -*) room_host= ;;
 	*) ;;

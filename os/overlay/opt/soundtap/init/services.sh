@@ -9,7 +9,7 @@
 # ALPHA only: root SSH with no password, absent from a production image (ADR 0011).
 # shellcheck disable=SC2086 # SOUNDTAPD_ARGS is a word list. On the function, as os/support/rootfs_check.py wants start_root_helper right above soundtapd_loop
 start_services() {
-	local rc
+	local rc server
 	[ ! -x /opt/soundtap/ssh.sh ] || /opt/soundtap/ssh.sh
 	# Never hold the boot back for the clock. A router that lost power with the speaker is the
 	# common case, and soundtapd, the keys and the setup flow waited up to 30 s for its route
@@ -69,13 +69,16 @@ start_services() {
 	# Respawn on exit: a panic must not brick the speaker until a power-cycle. The bring-up
 	# above (modules/network/audio) is one-shot; only the daemon is kept alive.
 	bootmark "snapserver set up"
+	# Read before soundtapd runs: its file, and once it runs it could put a FIFO there.
+	server=own
+	! nv_file "${NV_DIR}/soundtap/multiroom-server" || server=$(head -n 1 "${NV_DIR}/soundtap/multiroom-server" 2>/dev/null) || server=own  # unreadable: as if none
 	start_root_helper
 	soundtapd_loop ${SOUNDTAPD_ARGS:-} &
 	log "soundtapd :80 supervised (pid $!)"
 	bootmark "soundtapd supervisor launched"
 
 	if [ "${SNAPSERVER_STARTED}" = 1 ]; then
-		log "snapclient handed to soundtapd, format=${SNAPCLIENT_SAMPLEFORMAT} (server: $(head -n 1 /mnt/nv/soundtap/multiroom-server 2>/dev/null || echo own || true))"  # no file means this speaker serves itself
+		log "snapclient handed to soundtapd, format=${SNAPCLIENT_SAMPLEFORMAT} (server: ${server:-own})"  # no file means this speaker serves itself
 	else
 		log "snapclient disabled: local snapserver unavailable"
 	fi

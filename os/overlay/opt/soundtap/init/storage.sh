@@ -7,6 +7,19 @@
 # Sourced by /etc/init.d/soundtap, whose globals (log, LOG and the path variables) it uses;
 # it only defines, and main there runs the steps in order.
 
+# nv_file <path>: a regular file, not a link. soundtapd may put anything at a path in its own
+# /mnt/nv/soundtap, and at one missing from /mnt/nv: a FIFO, which blocks a read until a writer
+# comes and so the boot; a device; a link to a file of root's, which init would read into
+# the log. Init reads such a path only when it is a file of its own.
+nv_file() { [ -f "$1" ] && [ ! -L "$1" ]; }
+# nv_dir <dir>: a directory, not a link, made when missing; anything else in its place is
+# removed first. At boot, before soundtapd runs, so nothing can put it back in between.
+nv_dir() {
+	{ [ -d "$1" ] && [ ! -L "$1" ]; } && return 0
+	rm -f "$1" 2>/dev/null || true  # nothing there: mkdir says what went wrong
+	mkdir "$1"
+}
+
 # Persistent UBI is shared by both A/B rootfs slots. Find it by label: partition numbers
 # are layout details, and stock misspells "Persistent" on some images. Never format it
 # automatically: failed persistence must not become data loss. Use tmpfs as a recoverable,
@@ -29,7 +42,7 @@ mount_persistent() {
 	PERSISTENT_CLOCK=0
 	rm -f /run/soundtap/persistent-storage
 	if grep -q ' /mnt/nv ubifs ' /proc/mounts 2>/dev/null &&  # no /proc/mounts means not mounted
-		mkdir -p /mnt/nv/soundtap 2>/dev/null &&  # read-only flash: tmpfs fallback below
+		nv_dir "${NV_DIR}/soundtap" 2>/dev/null &&  # read-only flash: tmpfs fallback below
 		true >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null; then  # read-only flash: tmpfs fallback below
 		rm -f "/mnt/nv/soundtap/.writable.$$"
 		PERSISTENT_CLOCK=1
@@ -41,7 +54,7 @@ mount_persistent() {
 		# 192.168.1.101 default that nothing on the LAN can reach: read it before the tmpfs
 		# goes over the top.
 		mount -t ubifs -o ro ubi1:persistent_volume /mnt/nv 2>/dev/null || true
-		cp /mnt/nv/soundtap/st20-eth0 /run/soundtap/st20-eth0 2>/dev/null || true  # absent on a new ST20: plain DHCP
+		! nv_file "${NV_DIR}/soundtap/st20-eth0" || cp "${NV_DIR}/soundtap/st20-eth0" /run/soundtap/st20-eth0 2>/dev/null || true  # absent on a new ST20: plain DHCP
 		umount /mnt/nv 2>/dev/null || true  # may already be unmounted
 		if mount -t tmpfs -o mode=0755,size=8m tmpfs /mnt/nv 2>>"${LOG}"; then
 			log "WARNING: persistent storage unavailable or read-only; using volatile /mnt/nv"
@@ -52,7 +65,7 @@ mount_persistent() {
 }
 restore_clock() {
 	local now build_time saved_time
-	CLOCK_FILE=/mnt/nv/soundtap-clock
+	CLOCK_FILE=${NV_DIR}/soundtap-clock
 	now=$(date +%s 2>/dev/null || echo 0)  # busybox date always works; 0 means unset
 	if [ "${now}" -lt 1577836800 ] 2>/dev/null && read -r build_time </etc/soundtap-build-epoch; then  # not a number reads as unset
 		case "${build_time}" in
@@ -60,7 +73,7 @@ restore_clock() {
 		*) [ "${build_time}" -ge 1577836800 ] 2>/dev/null && date -u -s "@${build_time}" >>"${LOG}" 2>&1 || true;;  # not a number: no clock set
 		esac
 	fi
-	if [ "${PERSISTENT_CLOCK}" = 1 ] && [ -r "${CLOCK_FILE}" ]; then
+	if [ "${PERSISTENT_CLOCK}" = 1 ] && nv_file "${CLOCK_FILE}"; then
 		read -r saved_time <"${CLOCK_FILE}" || saved_time=
 		case "${saved_time}" in
 			''|*[!0-9]*) ;;
@@ -93,10 +106,14 @@ start_clock_saver() {
 # BlueZ owns /var/lib/bluetooth, a link the image carries to /mnt/nv/bluetooth: pairings
 # survive boots and factory reset has one persistent tree to remove.
 rotate_boot_logs() {
-	mkdir -p /mnt/nv/soundtap /mnt/nv/bluetooth /mnt/nv/bluealsa
+	mkdir -p "${NV_DIR}/soundtap" "${NV_DIR}/bluetooth" "${NV_DIR}/bluealsa"
 	# What the last boot left, clean shutdown or not, becomes previous-boot.log.
 	"${INIT_SCRIPT}" rotate-logs || true
-	BOOT_TRACE=/mnt/nv/soundtap-boot.log
+	BOOT_TRACE=${NV_DIR}/soundtap-boot.log
+	# soundtapd may make the trace after a factory reset: a FIFO there would hold the boot at
+	# the wc below, and a link would take every bootmark as root. Gone, the next mark makes it
+	# root's, before soundtapd runs.
+	nv_file "${BOOT_TRACE}" || rm -f "${BOOT_TRACE}" 2>/dev/null || true  # a directory stays: no mark lands, the boot goes on
 	# Flash, and on the ST20 shared with stock and nearly full: keep the last 32 KiB.
 	[ "$(wc -c <"${BOOT_TRACE}" 2>/dev/null || echo 0 || true)" -le 65536 ] \
 		|| { tail -c 32768 "${BOOT_TRACE}" >"${BOOT_TRACE}.tmp" && mv "${BOOT_TRACE}.tmp" "${BOOT_TRACE}"; } 2>/dev/null  # trim failure leaves the old trace
