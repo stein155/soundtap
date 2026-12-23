@@ -136,10 +136,10 @@ func (f *supplicant) handle(cmd string) string {
 func printfEncode(ssid string) string {
 	var out strings.Builder
 
-	for _, c := range []byte(ssid) {
-		switch c {
+	for _, char := range []byte(ssid) {
+		switch char {
 		case '"', '\\':
-			out.WriteString(`\` + string(c))
+			out.WriteString(`\` + string(char))
 		case '\x1b':
 			out.WriteString(`\e`)
 		case '\n':
@@ -149,10 +149,10 @@ func printfEncode(ssid string) string {
 		case '\t':
 			out.WriteString(`\t`)
 		default:
-			if c >= ' ' && c <= '~' {
-				out.WriteByte(c)
+			if char >= ' ' && char <= '~' {
+				out.WriteByte(char)
 			} else {
-				fmt.Fprintf(&out, `\x%02x`, c)
+				fmt.Fprintf(&out, `\x%02x`, char)
 			}
 		}
 	}

@@ -439,6 +439,9 @@ func ParseScanResults(out string) []BSS {
 	return res
 }
 
+// hexEscapeLen is the length of a \xNN escape.
+const hexEscapeLen = 4
+
 // DecodeSSID undoes wpa_supplicant's printf_encode, which SCAN_RESULTS and STATUS print an
 // SSID with: \" and \\ for a quote and a backslash, \e \n \r \t, and \xNN for any other byte
 // outside printable ASCII. Without it a name such as "Stein’s iPhone" (a UTF-8 apostrophe) read as
@@ -451,14 +454,14 @@ func DecodeSSID(text string) string {
 
 	var out strings.Builder
 
-	for i := 0; i < len(text); i++ {
-		if text[i] != '\\' || i+1 == len(text) {
-			out.WriteByte(text[i])
+	for pos := 0; pos < len(text); pos++ {
+		if text[pos] != '\\' || pos+1 == len(text) {
+			out.WriteByte(text[pos])
 
 			continue
 		}
 
-		switch next := text[i+1]; next {
+		switch next := text[pos+1]; next {
 		case '"', '\\':
 			out.WriteByte(next)
 		case 'e':
@@ -470,23 +473,23 @@ func DecodeSSID(text string) string {
 		case 't':
 			out.WriteByte('\t')
 		case 'x':
-			b, err := hex.DecodeString(text[i+2 : min(i+4, len(text))])
+			b, err := hex.DecodeString(text[pos+2 : min(pos+hexEscapeLen, len(text))])
 			if err != nil || len(b) != 1 {
-				out.WriteByte(text[i])
+				out.WriteByte(text[pos])
 
 				continue
 			}
 
 			out.WriteByte(b[0])
 
-			i += 2
+			pos += 2
 		default:
-			out.WriteByte(text[i])
+			out.WriteByte(text[pos])
 
 			continue
 		}
 
-		i++
+		pos++
 	}
 
 	return out.String()
