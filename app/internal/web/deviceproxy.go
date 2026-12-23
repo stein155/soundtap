@@ -340,7 +340,7 @@ func (s *Server) peerVerified(ctx context.Context, deviceID, base string) error 
 // else is not followed through the proxy: the browser gets the status without a Location.
 // A relative one already resolves under the proxied path. A backslash is refused: Go
 // parses it as part of a path, but a browser reads it as a slash, so \\evil.example is
-// another host to it.
+// another host to it. A control character, which browsers drop, is refused by url.Parse.
 func peerLocation(loc, deviceID, peerHost string) string {
 	parsed, err := url.Parse(loc)
 	if err != nil || parsed.Opaque != "" || strings.Contains(loc, `\`) {

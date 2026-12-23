@@ -311,6 +311,9 @@ func TestPeerLocation(t *testing.T) {
 		`\\evil.example/x`: "",
 		`\/evil.example/x`: "",
 		`/\evil.example/x`: "",
+		// So would a tab, which browsers drop, and a backslash ending the host.
+		"/\t/evil.example/x":                   "",
+		`http://evil.example\@192.168.1.9:80/`: "",
 	} {
 		if got := peerLocation(loc, "SN-peer", "192.168.1.9:80"); got != want {
 			t.Errorf("peerLocation(%q) = %q, want %q", loc, got, want)
