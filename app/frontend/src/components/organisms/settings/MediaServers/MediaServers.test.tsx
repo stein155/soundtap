@@ -41,8 +41,8 @@ describe('MediaServers', () => {
     expect(api.browseUPnP).toHaveBeenCalledWith('u', '0', 'Kitchen');
     fireEvent.click(getByRole('button', { name: 'Search again' }));
     await findByText('New NAS');
-    // Wait for the line itself, not only for the read: its answer sets state, and one that
-    // landed after the test's last await was an update outside act.
+    // Wait for New NAS's line, not only for its read: the answer sets state, and when it
+    // landed after the test's last await it was an update outside act.
     expect(await findByText('Podcasts')).toBeTruthy();
     expect(api.browseUPnP).toHaveBeenCalledTimes(2);
     expect(api.browseUPnP).toHaveBeenLastCalledWith('v', '0', 'Kitchen');
@@ -88,6 +88,8 @@ describe('MediaServers', () => {
   });
 
   it('searches on "search again" instead of rereading the list', async () => {
+    // Its own answer, not one an earlier test left: one with folders would set state late.
+    vi.mocked(api.browseUPnP).mockResolvedValue(null);
     const { findByText, getByRole } = renderWithI18n(
       <MediaServers speaker="" speakerName="Kitchen" />
     );
