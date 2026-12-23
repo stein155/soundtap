@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // noCorner is a playing screen with nothing in its corners.
@@ -266,5 +267,30 @@ func TestCornerBattery(t *testing.T) {
 
 	if lit(corner("L", 0), 60, 128) == lit(corner("L", 50), 60, 128) {
 		t.Fatal("the battery did not change the corner with a stereo mark")
+	}
+}
+
+// A title from the network can run to tens of kilobytes, a UPnP controller's above all: the
+// playing screen and the dimmed panel still lay it out at once, cut with an ellipsis as any
+// title too long for the panel is.
+func TestLongTitleLaysOutAtOnce(t *testing.T) {
+	t.Parallel()
+
+	word := strings.Repeat("W", 60000)
+	start := time.Now()
+	lines := TitleLines(word)
+
+	Song(noCorner(), word, word, 0, 0)
+	Ambient(word, 0, 0)
+
+	took := time.Since(start)
+	t.Logf("laid out in %v", took)
+
+	if took > 3*time.Second {
+		t.Errorf("a 60 KB title took %v to lay out", took)
+	}
+
+	if len(lines) != 1 || !strings.HasSuffix(lines[0], "…") || Width(montserrat(titleWeight, 14), lines[0]) > textWidth {
+		t.Errorf("TitleLines = %q, want one line cut to the panel with an ellipsis", lines)
 	}
 }
