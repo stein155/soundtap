@@ -338,10 +338,12 @@ func (s *Server) peerVerified(ctx context.Context, deviceID, base string) error 
 // peerLocation keeps a peer's redirect on that peer: its own paths come back under
 // /api/devices/{id}/, so the browser does not land on this speaker. A redirect anywhere
 // else is not followed through the proxy: the browser gets the status without a Location.
-// A relative one already resolves under the proxied path.
+// A relative one already resolves under the proxied path. A backslash is refused: Go
+// parses it as part of a path, but a browser reads it as a slash, so \\evil.example is
+// another host to it.
 func peerLocation(loc, deviceID, peerHost string) string {
 	parsed, err := url.Parse(loc)
-	if err != nil || parsed.Opaque != "" {
+	if err != nil || parsed.Opaque != "" || strings.Contains(loc, `\`) {
 		return ""
 	}
 
