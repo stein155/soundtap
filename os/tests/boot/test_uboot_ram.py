@@ -517,6 +517,8 @@ class CheckerRunTest(unittest.TestCase):
         ungated = built.replace("if tftpboot 0x81000000 soundtap-rom-usb; then ", "tftpboot 0x81000000 soundtap-rom-usb; ")
         ungated = ungated.replace("; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi", "")
         unsized = built.replace("if itest 0x${filesize} -eq 0x${bl_total}; then ", "if true; then ")
+        early = built.replace("soundtap-rom-usb; then ", "soundtap-rom-usb; then echo; fi; if true; then ")
+        quiet = built.replace("; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; fi", "; fi")
         clean = {k: v for k, v in os.environ.items() if not k.startswith(("SOUNDTAP_UBOOT_", "ST10_UBOOT_"))}
         probe = ("import runpy,sys; g = runpy.run_path(sys.argv[1]); g['check_nand_blob'].__globals__['BOOTCOMMAND'] = sys.argv[2]; "
                  "g['check_nand_blob'](sys.stdin.read())")
@@ -524,6 +526,8 @@ class CheckerRunTest(unittest.TestCase):
                                                            "LEGACY_IMAGE_FORMAT", "CMD_NAND_TRIMFFS", "CMD_ITEST", "CMD_SETEXPR",
                                                            "ENV_IS_NOWHERE"))
         for bootcmd, error in ((built, ""), (ungated, "generic restore bootcmd checks its image without knowing the transfer worked"),
+                               (early, "generic restore bootcmd checks its image outside its `if tftpboot`"),
+                               (quiet, "generic restore bootcmd does not say RU-fetch-failed when its transfer fails"),
                                (unsized, "generic restore bootcmd checks its blob without comparing it with the transfer")):
             with self.subTest(error=error):
                 done = subprocess.run([sys.executable, "-B", "-c", probe, str(CHECK), bootcmd], input=config,

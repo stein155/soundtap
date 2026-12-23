@@ -610,6 +610,15 @@ class Write(Fixture):
                 self.go(self.board("wla", blob=mode), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
             self.assertIn(text, str(caught.exception))
 
+    def test_a_lost_transfer_is_tried_again_and_never_counts_as_a_refusal(self) -> None:
+        """RU-fetch-failed wrote nothing, so the session gets all its attempts, unlike a refused blob."""
+        self.words = ["write"]
+        with self.assertRaises(bundle.RecoveryError) as caught:
+            self.go(self.board("wla", blob="lost"), lambda: write.restore(self.rig(), self.backup, ["Kernel-Ping"]))
+        self.assertNotIsInstance(caught.exception, write.RefusedError)
+        self.assertIn(f"tried {write.TRIES} times", str(caught.exception))
+        self.assertEqual(len(self.writes()), write.TRIES)
+
     def test_a_preview_board_is_written_only_when_asked_and_only_from_its_own_backup(self) -> None:
         """A restore refuses a preview board without --preview-board, install always; with it, its own backup goes back."""
         own = self.dir / "own"

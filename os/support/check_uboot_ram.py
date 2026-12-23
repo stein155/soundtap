@@ -464,6 +464,18 @@ def require_fetch_gate(kind: str) -> None:
     if fetch < 0 or fetch > BOOTCOMMAND.index("crc32 -v") or BOOTCOMMAND.count("tftpboot ") != 1:
         msg = f"{kind} bootcmd checks its image without knowing the transfer worked"
         raise SystemExit(msg)
+    # That `if` holds the rest of the bootcmd: its `fi` is the last word, after the else that
+    # says the transfer failed. One closed early would leave the checks after it ungated.
+    depth = 0
+    for word in re.finditer(r"\b(?:if|fi)\b", BOOTCOMMAND[fetch:]):
+        depth += 1 if word.group() == "if" else -1
+        if depth == 0 and fetch + word.end() != len(BOOTCOMMAND):
+            msg = f"{kind} bootcmd checks its image outside its `if tftpboot`"
+            raise SystemExit(msg)
+    said = "KI" if kind == "install" else "RU"
+    if depth or not BOOTCOMMAND.endswith(f"; else setenv stdout nc; setenv stderr nc; echo {said}-fetch-failed; fi"):
+        msg = f"{kind} bootcmd does not say {said}-fetch-failed when its transfer fails"
+        raise SystemExit(msg)
 
 
 def check_nand_blob(config: str) -> None:

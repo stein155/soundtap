@@ -229,10 +229,6 @@ def outcome(log: str, number: int, folder: Path) -> None:
         msg = (f"session {number}: the RAM U-Boot refused the blob (it can also be a short or corrupt transfer). This session wrote "
                f"nothing, but earlier attempts or sessions may have, so the speaker may be partly written: run the same command again and keep the backup. {tail}")
         raise RefusedError(msg)
-    if "RU-fetch-failed" in text:
-        msg = (f"session {number}: the RAM U-Boot's transfer of the blob failed, so this session wrote nothing, but earlier "
-               f"attempts or sessions may have, so the speaker may be partly written: run the same command again and keep the backup. {tail}")
-        raise RecoveryError(msg)
     if "RU-failed-board" in text:
         msg = (f"session {number}: the board that came up is not the one this run read at its start, so nothing was "
                f"written in this session, but earlier sessions may have written, so the speaker may be partly written. Connect the same speaker, run the same "
@@ -243,6 +239,10 @@ def outcome(log: str, number: int, folder: Path) -> None:
         step = after[0] if after else "?"
         msg = (f"session {number}: the board stopped at step {step}. A block may be erased or half written: "
                f"run the same command again, which writes the whole session once more. {tail}")
+    elif "RU-fetch-failed" in text:
+        # After RU-failed-: the console joins every boot of the run, and a later boot may have started writing.
+        msg = (f"session {number}: the RAM U-Boot's transfer of the blob failed, so this session wrote nothing, but earlier "
+               f"attempts or sessions may have, so the speaker may be partly written: run the same command again and keep the backup. {tail}")
     else:
         msg = (f"session {number}: the board never said {R.MARK_DONE}, so this session is unconfirmed, not done. The board may hold "
                f"a partial write: run the same command again, or back it up to see what it holds. {tail}")
