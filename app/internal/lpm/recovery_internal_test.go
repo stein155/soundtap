@@ -95,7 +95,8 @@ func TestCheckSilenceRebootsTheBarOncePerRun(t *testing.T) {
 		}
 
 		if reboots.Load() != 1 || saves.Load() != 1 {
-			t.Fatalf("talked=%v: %d reboots and %d log saves over 3 checks, want 1", talked, reboots.Load(), saves.Load())
+			t.Fatalf("talked=%v: %d reboots and %d log saves over 3 checks, want 1",
+				talked, reboots.Load(), saves.Load())
 		}
 	}
 }

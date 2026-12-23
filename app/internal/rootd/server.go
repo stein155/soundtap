@@ -457,17 +457,8 @@ func (s *Server) doOther(ctx context.Context, req *Request) (Response, error) {
 		return Response{}, s.SetHostname(req.Name)
 	case OpGPIOExport:
 		return Response{}, s.exportGPIO(req.GPIO)
-	case OpClockSync:
-		syncClock := program(s.InitScript, "sync-clock")
-		syncClock.Detach = true
-
-		_, err := s.Run(ctx, syncClock)
-
-		return Response{}, err
-	case OpLogSave:
-		_, err := s.Run(ctx, program(s.InitScript, "save-log"))
-
-		return Response{}, err
+	case OpClockSync, OpLogSave:
+		return Response{}, s.initStep(ctx, req.Op)
 	case OpBTCtl:
 		return s.btCtl(ctx, req.Name)
 	case OpNVReset:
@@ -477,6 +468,20 @@ func (s *Server) doOther(ctx context.Context, req *Request) (Response, error) {
 	}
 
 	return Response{}, fmt.Errorf("%w %q", errUnknownOp, req.Op)
+}
+
+// initStep runs the boot script's step for op: sync-clock in the background, save-log to
+// its end.
+func (s *Server) initStep(ctx context.Context, op string) error {
+	step := program(s.InitScript, "save-log")
+	if op == OpClockSync {
+		step = program(s.InitScript, "sync-clock")
+		step.Detach = true
+	}
+
+	_, err := s.Run(ctx, step)
+
+	return err
 }
 
 // btCtl runs bt-ctl.sh verb; its exit status is the answer, not an error.

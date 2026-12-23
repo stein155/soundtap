@@ -45,13 +45,14 @@ func resumesAfterBarReboot(profile *model.Model) bool {
 // saveLog keeps the tail of the RAM log on flash now, through the boot script's save-log,
 // as root (ADR 0066): a bar reboot cuts the module's power, and the 15-minute save before
 // it may be up to 15 minutes old.
-func saveLog(log *slog.Logger) {
+func saveLog(ctx context.Context, log *slog.Logger) {
 	var err error
 
-	if rootHelper != nil {
+	switch _, missing := os.Stat(initScript); {
+	case rootHelper != nil:
 		err = rootHelper.SaveLog()
-	} else if _, statErr := os.Stat(initScript); statErr == nil {
-		err = exec.CommandContext(context.Background(), initScript, "save-log").Run()
+	case missing == nil:
+		err = exec.CommandContext(ctx, initScript, "save-log").Run()
 	}
 
 	if err != nil {
@@ -67,7 +68,7 @@ func wireSoundbar(
 	bar := soundbar
 	bar.BootConfirmed = webSrv.BootConfirmed
 	bar.ResumeAfterReboot = resumesAfterBarReboot(&board)
-	bar.SaveLog = func() { saveLog(log) }
+	bar.SaveLog = func() { saveLog(ctx, log) }
 	bar.Problem = func(refused bool) {
 		if !refused {
 			problems.clear("soundbar")

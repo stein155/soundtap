@@ -244,6 +244,7 @@ func lpmFrames(src io.Reader, frame func([]byte), skipped func(int)) error {
 		}
 
 		copy(buf, buf[1:])
+
 		skip++
 
 		err = readFull(src, buf[lpmFrameLen-1:])

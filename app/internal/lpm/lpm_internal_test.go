@@ -92,7 +92,8 @@ func TestLPMFramesAfterALostByte(t *testing.T) {
 
 		for _, frame := range frames {
 			if frame[1] != lpmHealthAsk || lpmSender(frame) != lpmProcessor {
-				t.Fatalf("byte %d lost: read op %#x from %d, want health asks from the processor", lost, frame[1], lpmSender(frame))
+				t.Fatalf("byte %d lost: read op %#x from %d, want health asks from the processor",
+					lost, frame[1], lpmSender(frame))
 			}
 		}
 
