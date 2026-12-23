@@ -307,6 +307,10 @@ func TestPeerLocation(t *testing.T) {
 		"//evil.example/x":                "",
 		"https://192.168.1.9:80/":         "",
 		"javascript:alert(1)":             "",
+		// Browsers read a backslash as a slash, so these leave for another host.
+		`\\evil.example/x`: "",
+		`\/evil.example/x`: "",
+		`/\evil.example/x`: "",
 	} {
 		if got := peerLocation(loc, "SN-peer", "192.168.1.9:80"); got != want {
 			t.Errorf("peerLocation(%q) = %q, want %q", loc, got, want)
