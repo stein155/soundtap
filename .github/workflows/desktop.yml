@@ -95,7 +95,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev \
-            libayatana-appindicator3-dev librsvg2-dev patchelf file
+            libayatana-appindicator3-dev librsvg2-dev patchelf file xvfb
 
       - name: Rust
         env:
@@ -121,6 +121,19 @@ jobs:
         run: |
           npx --prefix ../../frontend tauri build --ci --target "$TARGET" --bundles "$BUNDLES" \
             --config "{\"version\":\"$VERSION\"}"
+
+      # The built app starts and stays up, as the MSIX check below checks on Windows: a panic at
+      # start, or a window that cannot open, ends it before the 20 s are up.
+      - name: Start the app
+        if: matrix.name == 'linux'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          status=0
+          timeout 20 xvfb-run -a "app/desktop/src-tauri/target/$TARGET/release/SoundTap" > start.log 2>&1 || status=$?
+          cat start.log
+          test "$status" = 124 || { echo "SoundTap ended within 20 s, status $status" >&2; exit 1; }
+          ! grep -q panicked start.log
 
       # The Store's package: SoundTap.exe, the manifest with this version and the tile icons of
       # `npx tauri icon`, packed by the Windows SDK's MakeAppx (this repository takes only
