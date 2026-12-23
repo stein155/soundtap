@@ -53,6 +53,12 @@ platform's: a window of its own in the app (`SheetModal/host.native.tsx`), an el
 page on the web that hides the rest from screen readers and keeps Tab inside
 (`SheetModal/host.tsx`).
 
+Every window in the app is `ui/Window`. On Android it is React Native's `Modal`. iOS presents
+one modal at a time and drops a second without a word, so a sheet over the player never
+opened; there it is a full-window overlay of `react-native-screens`, of which any number stack
+and the last one opened lies on top. What has to show over every sheet (`ui/Above`: a toast,
+the press prompt) is such an overlay too.
+
 ### The web build stays Vite
 
 Expo can export the web UI too (`expo export --platform web`), and the code builds with it

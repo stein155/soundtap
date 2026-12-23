@@ -4,7 +4,7 @@
 import type { ViewStyle } from 'react-native';
 
 // Over the now-playing backdrop, as Stockholm: darkened, washed with the artwork's main
-// colour ("r g b"), deeper at the top and the bottom. wash.native.ts draws it flat.
+// colour ("r g b"), deeper at the top and the bottom. wash.native.ts writes the same for the app.
 export function washTint(wash: string): ViewStyle {
   const c = (alpha: number) => `rgb(${wash} / ${alpha}%)`;
   return {

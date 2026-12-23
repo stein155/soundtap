@@ -3,9 +3,17 @@
 
 import type { ViewStyle } from 'react-native';
 
-// The app's: the colour at 40% over black at 40%, without the web's gradients.
+// The app's: the web's gradients (wash.ts), in the colours React Native reads.
 export function washTint(wash: string): ViewStyle {
-  const [r = 0, g = 0, b = 0] = wash.split(' ').map(Number);
-  const mix = (v: number) => Math.round(v * 0.4);
-  return { backgroundColor: `rgba(${mix(r)}, ${mix(g)}, ${mix(b)}, 0.64)` };
+  const rgb = wash.split(' ').join(', ');
+  const c = (alpha: number) => `rgba(${rgb}, ${alpha / 100})`;
+  return {
+    backgroundImage: [
+      `linear-gradient(to bottom, ${c(60)}, ${c(0)} 26%)`,
+      `linear-gradient(to right, ${c(10)}, ${c(0)} 80%)`,
+      `linear-gradient(to top, ${c(60)}, ${c(0)} 45%)`,
+      `linear-gradient(${c(40)}, ${c(40)})`,
+    ].join(', '),
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  };
 }

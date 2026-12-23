@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getJSON, sendWithin } from '../../../lib/api/http';
+import { noConnection } from '../../../lib/base';
 import { useI18n } from '../../../lib/i18n';
 import {
   follow,
@@ -102,7 +103,7 @@ function noResponse(err: unknown): boolean {
   return (
     err instanceof Error &&
     !('status' in err) &&
-    (err instanceof TypeError || err.name === 'AbortError' || err.name === 'TimeoutError')
+    (noConnection(err) || err.name === 'AbortError' || err.name === 'TimeoutError')
   );
 }
 

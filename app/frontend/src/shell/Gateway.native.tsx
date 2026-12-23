@@ -148,6 +148,17 @@ function useGateway(searching: boolean) {
     setRound((n) => n + 1);
   };
   useNetwork(active, restart);
+  // The search was denied the network. The owner may have allowed it since: in the settings, or
+  // on iOS's own question, which counts as denied while it stays open for long.
+  const resumed = useEffectEvent(restart);
+  const denied = access === 'denied';
+  useEffect(() => {
+    if (!denied) return undefined;
+    const state = AppState.addEventListener('change', (now) => {
+      if (now === 'active') resumed();
+    });
+    return () => state.remove();
+  }, [denied]);
   const forget = (): void => {
     removePref(GATEWAY_PREF);
     removePref(PREF.rooms);

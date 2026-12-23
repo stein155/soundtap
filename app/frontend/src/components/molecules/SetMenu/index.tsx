@@ -17,17 +17,21 @@ const s = StyleSheet.create({
   group: { ...asDiv, flexDirection: 'column' },
   // Stockholm's section bar, as in the installer: grey, edge to edge, the group's title.
   bar: {
-    ...asTextBlock,
-    ...inheritFont,
-    display: 'flex',
+    ...asDiv,
+    flexDirection: 'row',
     alignItems: 'center',
     minHeight: 51,
     marginHorizontal: bleed,
     paddingVertical: 4,
     paddingHorizontal: gutter,
-    // A Text is no flex box in the app: its line is centred in the bar by this.
-    textAlignVertical: 'center',
     backgroundColor: color.sectionBar,
+  },
+  // In a bar of its own rather than being the bar: a Text is no flex box in the app, and only
+  // Android can centre a line in a taller one.
+  title: {
+    ...asTextBlock,
+    ...inheritFont,
+    flexShrink: 1,
     fontSize: 13,
     ...weight(700),
     letterSpacing: 0.5,
@@ -66,9 +70,11 @@ export function SetMenu({
     >
       <PageBoxesContext.Provider value={null}>
         {Boolean(title) && (
-          <Text role="heading" aria-level={2} style={s.bar}>
-            {title}
-          </Text>
+          <View style={s.bar}>
+            <Text role="heading" aria-level={2} style={s.title}>
+              {title}
+            </Text>
+          </View>
         )}
         <Rows style={apart === true && s.apart}>{children}</Rows>
         {Boolean(note) && (

@@ -76,6 +76,17 @@ describe('install', () => {
     expect(fetchStu).not.toHaveBeenCalled();
   });
 
+  it('sends nothing once the owner left during the download', async () => {
+    const { out, sink: s } = sink();
+    vi.mocked(fetchStu).mockImplementation(async () => {
+      out.left = true;
+      return { uri: 'file:///SoundTap-1.0.0.stu', name: 'SoundTap-1.0.0.stu', size: 40e6 };
+    });
+    await install(SPEAKER, s, t);
+    expect(sendStu).not.toHaveBeenCalled();
+    expect(kinds(out.phases)).not.toContain('restart');
+  });
+
   it('sends the package to the update page when the network route fails', async () => {
     soundTapAt(SPEAKER);
     const { out, sink: s } = sink();

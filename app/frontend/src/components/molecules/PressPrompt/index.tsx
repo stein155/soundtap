@@ -9,6 +9,7 @@ import { getVersion } from '../../../lib/api';
 import { onPressWait, settlePress, type PressWait } from '../../../lib/base';
 import { modelIcon } from '../../../lib/format';
 import { useI18n } from '../../../lib/i18n';
+import { Above } from '../../../ui/Above';
 import { Bubble } from '../Toast';
 import { color, inheritFont, weight } from '../../../ui/tokens';
 
@@ -68,8 +69,10 @@ function Prompt({ wait }: { readonly wait: PressWait }): ReactElement {
   const key = { waiting: asking, confirmed: 'pressConfirmed', expired: 'pressExpired' } as const;
   return (
     // Pinned to the window rather than the TopLayer: it has to show on the setup page too.
-    <Bubble role="status" pinned>
-      <Text style={s.text}>{t(key[phase])}</Text>
-    </Bubble>
+    <Above>
+      <Bubble role="status" pinned>
+        <Text style={s.text}>{t(key[phase])}</Text>
+      </Bubble>
+    </Above>
   );
 }

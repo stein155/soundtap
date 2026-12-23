@@ -144,7 +144,9 @@ export function NavList({
       </Row>
       <Row
         {...row}
-        icon={<Icon.spotifyInMenu {...mark()} />}
+        icon={
+          at === 'spotify' ? <Icon.spotifyInMenu {...mark()} /> : <Icon.spotifyGrey {...mark()} />
+        }
         source="#1ed760"
         active={at === 'spotify'}
         onPress={() => pick(onSpotify)}

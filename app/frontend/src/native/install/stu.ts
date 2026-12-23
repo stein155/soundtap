@@ -44,6 +44,8 @@ export async function fetchStu(onPercent: (p: number) => void): Promise<Stu> {
   });
   const done = await task.downloadAsync();
   if (!done) throw new Error('download stopped');
+  // An error page is saved as the file too, and must not go to the speaker.
+  if (done.status !== 200) throw new Error(`GitHub ${done.status}`);
   return { uri: done.uri, name: pkg.name, size: pkg.size };
 }
 

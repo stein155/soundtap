@@ -127,6 +127,9 @@ export function settlePress(id: number, phase: Exclude<PressPhase, 'waiting'>): 
   setTimeout(() => dropPress(id), PRESS_RESULT_MS);
 }
 
+const isResponse = (answer: object): answer is Response =>
+  'clone' in answer && typeof answer.clone === 'function';
+
 // What an answer says about the press: a fetch Response or an upload's outcome. Success
 // means it was held, not_confirmed that the window ended; anything else says nothing.
 async function pressResult(answer: unknown): Promise<'confirmed' | 'expired' | null> {
@@ -135,7 +138,8 @@ async function pressResult(answer: unknown): Promise<'confirmed' | 'expired' | n
   if (typeof status !== 'number') return null;
   if (status >= 200 && status < 300) return 'confirmed';
   if (status !== 403) return null;
-  const text = answer instanceof Response ? await answer.clone().text() : String(body);
+  // Not instanceof Response: the app's fetch answers with a class of its own.
+  const text = isResponse(answer) ? await answer.clone().text() : String(body);
   return text.includes('"not_confirmed"') ? 'expired' : null;
 }
 
@@ -170,6 +174,11 @@ export async function whilePress<T>(
   }
 }
 
+// Whether a request failed for want of a connection, not by an answer: a browser's fetch throws
+// a TypeError then, the app's (Expo's) an Error of its own that starts like this.
+export const noConnection = (err: unknown): boolean =>
+  err instanceof TypeError || (err instanceof Error && err.message.startsWith('fetch failed: '));
+
 export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase();
   const write = method !== 'GET' && method !== 'HEAD';
@@ -184,7 +193,7 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
     try {
       return await once();
     } catch (err) {
-      if (!write || !(err instanceof TypeError) || init.signal?.aborted === true) throw err;
+      if (!write || !noConnection(err) || init.signal?.aborted === true) throw err;
       return once();
     }
   };

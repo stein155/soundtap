@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement, ReactNode } from 'react';
-import { Modal, ScrollView } from 'react-native';
+import { ScrollView } from 'react-native';
 import { color } from './tokens';
+import { Window } from './Window';
 
 export function Overlay({
   label,
@@ -15,14 +16,7 @@ export function Overlay({
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <Modal
-      visible
-      transparent={false}
-      statusBarTranslucent
-      navigationBarTranslucent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
+    <Window visible animationType="fade" onRequestClose={onClose}>
       <ScrollView
         aria-label={label}
         style={{ flex: 1, backgroundColor: color.bg }}
@@ -30,6 +24,6 @@ export function Overlay({
       >
         {children}
       </ScrollView>
-    </Modal>
+    </Window>
   );
 }

@@ -3,7 +3,6 @@
 
 import { useState, type ReactElement } from 'react';
 import {
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChoiceList } from '../ChoiceList';
 import { color, gutter, radius, weight } from '../../../ui/tokens';
+import { Window } from '../../../ui/Window';
 import type { PickerProps } from './types';
 
 const s = StyleSheet.create({
@@ -64,7 +64,12 @@ export function Picker<V extends string>({
           {chosen?.label}
         </Text>
       </Pressable>
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Window
+        visible={open}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setOpen(false)}
+      >
         <Pressable style={s.backdrop} onPress={() => setOpen(false)}>
           <Pressable style={[s.sheet, { paddingBottom: bottom + 16 }]}>
             <ScrollView>
@@ -80,7 +85,7 @@ export function Picker<V extends string>({
             </ScrollView>
           </Pressable>
         </Pressable>
-      </Modal>
+      </Window>
     </>
   );
 }

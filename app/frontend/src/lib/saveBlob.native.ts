@@ -10,7 +10,12 @@ async function bytes(blob: Blob): Promise<Uint8Array> {
   return new Uint8Array(await new Response(blob).arrayBuffer());
 }
 
-export async function saveBlob(blob: Blob, name: string): Promise<void> {
+// The name comes from the speaker: only a plain file name, never a path out of the folder.
+const plain = (name: string): string =>
+  name.replace(/[^\w.-]+/gu, '_').replace(/^\.+/u, '') || 'soundtap.zip';
+
+export async function saveBlob(blob: Blob, given: string): Promise<void> {
+  const name = plain(given);
   const data = await bytes(blob);
   if (Platform.OS === 'android') {
     const folder = await Directory.pickDirectoryAsync();

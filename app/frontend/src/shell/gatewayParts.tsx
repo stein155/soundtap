@@ -12,6 +12,7 @@ import { AppShell } from '../components/templates/AppShell';
 import { useI18n } from '../lib/i18n';
 import { appT } from '../native/appMessages';
 import { Tap } from '../ui/Tap';
+import { addressKeys } from '../ui/addressKeys';
 import { color, inheritFont, radius } from '../ui/tokens';
 import { useNav } from '../ui/useNav';
 
@@ -174,7 +175,7 @@ function AddressForm({ onFound }: { readonly onFound: (origin: string) => void }
         aria-label={t('ipAddress')}
         autoCapitalize="none"
         autoCorrect={false}
-        inputMode="decimal"
+        {...addressKeys}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- the page is there to type the address: the field is all it holds
         autoFocus
         enterKeyHint="go"

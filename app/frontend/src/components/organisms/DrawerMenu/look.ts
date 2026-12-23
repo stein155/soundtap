@@ -28,7 +28,7 @@ export const m = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  grey: { filter: 'grayscale(1)', opacity: 0.75 },
+  grey: { opacity: 0.75 },
   rule: { height: 1, marginHorizontal: 25, backgroundColor: color.surface3 },
   // The rail (ui/useNav.ts): the icons alone, the name beside them as a tooltip.
   railRow: { position: 'relative', justifyContent: 'center', height: 52, paddingHorizontal: 0 },

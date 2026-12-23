@@ -54,6 +54,16 @@ describe('apiFetch', () => {
     expect(ids[1]).toBe(ids[0]);
   });
 
+  it("repeats a write the app's own fetch lost, which throws no TypeError", async () => {
+    const f = vi
+      .fn(async () => new Response('{}'))
+      .mockRejectedValueOnce(new Error('fetch failed: The network connection was lost.'));
+    vi.stubGlobal('fetch', f);
+    const r = await apiFetch('/api/play/1', { method: 'POST' });
+    expect(r.status).toBe(200);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
   it('does not repeat reads or aborted writes', async () => {
     const f = vi.fn(async () => {
       throw new TypeError('Load failed');

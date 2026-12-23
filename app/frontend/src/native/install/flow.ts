@@ -48,10 +48,12 @@ async function viaSetupMode(ip: string, sink: Sink, t: InstallT): Promise<string
     sink.phase({ kind: 'ap' });
     host = await findUploadPage(ip, sink);
   }
-  if (host === null) return null;
+  if (host === null || sink.cancelled()) return null;
   sink.log(t('logUpload', { ip: host }));
   sink.phase({ kind: 'fetch', percent: 0 });
   const stu = await fetchStu((percent) => sink.phase({ kind: 'fetch', percent }));
+  // Left while the app downloaded: the wizard is gone, so nothing may reach the speaker.
+  if (sink.cancelled()) return null;
   sink.log(t('logRelease', { name: stu.name }));
   sink.log(t('logFetched', { mb: (stu.size / 1e6).toFixed(1) }));
   await sendStu(host, stu, (sent, total) =>

@@ -11,7 +11,6 @@ import {
 } from 'react';
 import {
   Animated,
-  Modal,
   Pressable,
   Text,
   useWindowDimensions,
@@ -29,6 +28,7 @@ import { tvSkip } from '../../../ui/tvFocus';
 import { CURVE, MS } from '../../../ui/curves';
 import { lessMotion } from '../../../ui/lessMotion';
 import { color } from '../../../ui/tokens';
+import { Window } from '../../../ui/Window';
 import { sl } from './look';
 
 const CHOICES = [0, 15, 30, 60, 90];
@@ -171,15 +171,13 @@ export function SleepChoices({
   useEffect(() => {
     if (open) focusChecked(menu.current);
   }, [open]);
-  // Mounted only while open: a Modal's host joins the page when it mounts, and one there
+  // Mounted only while open: a window's host joins the page when it mounts, and one there
   // from before would be hidden with the rest of the page by a sheet it opens over.
   if (at === null) return null;
   return (
-    <Modal
+    <Window
       visible
       transparent
-      statusBarTranslucent
-      navigationBarTranslucent
       animationType="none"
       onShow={() => {
         requestAnimationFrame(() => setDrawn(true));
@@ -200,6 +198,6 @@ export function SleepChoices({
           </View>
         </Pop>
       </LayerId.Provider>
-    </Modal>
+    </Window>
   );
 }

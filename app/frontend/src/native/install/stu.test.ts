@@ -9,9 +9,9 @@ interface Progress {
   totalBytesExpectedToWrite: number;
 }
 const h = vi.hoisted(
-  (): { progress: Progress[]; done: { uri: string } | undefined; url: string } => ({
+  (): { progress: Progress[]; done: { uri: string; status: number } | undefined; url: string } => ({
     progress: [],
-    done: { uri: 'file:///cache/SoundTap-1.0.0.stu' },
+    done: { uri: 'file:///cache/SoundTap-1.0.0.stu', status: 200 },
     url: '',
   })
 );
@@ -48,7 +48,7 @@ const releases = (body: unknown, status = 200) =>
 
 beforeEach(() => {
   h.progress = [];
-  h.done = { uri: 'file:///cache/SoundTap-1.0.0.stu' };
+  h.done = { uri: 'file:///cache/SoundTap-1.0.0.stu', status: 200 };
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -86,6 +86,12 @@ describe('fetchStu', () => {
   it('fails when no release holds a package', async () => {
     releases([{ assets: [asset('SoundTap-1.0.1-preview.stu')] }, {}]);
     await expect(fetchStu(() => undefined)).rejects.toThrow('no package in the releases');
+  });
+
+  it('never takes an error page for the package', async () => {
+    releases([{ assets: [asset('SoundTap-1.0.0.stu')] }]);
+    h.done = { uri: 'file:///cache/SoundTap-1.0.0.stu', status: 503 };
+    await expect(fetchStu(() => undefined)).rejects.toThrow('GitHub 503');
   });
 
   it('fails when the download stops', async () => {

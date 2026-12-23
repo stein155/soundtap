@@ -26,6 +26,8 @@ export const sourcesIcons = {
   spotifyMark: spotify('#1db954', '#000'),
   spotifyOnGreen: spotify('#fff', '#1db954'),
   spotifyInMenu: spotify('#1ed760', '#fff'),
+  // The same without its colour, in the menu's other rows: iOS has no greyscale filter.
+  spotifyGrey: spotify('#a7a7a7', '#fff'),
   // TuneIn's own logo, in the colour around it.
   tuneinMark: {
     svg: { className: 'tunein-logo', viewBox: '56 56 200 88', fill: 'currentColor' },
