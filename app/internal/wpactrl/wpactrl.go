@@ -473,14 +473,14 @@ func DecodeSSID(text string) string {
 		case 't':
 			out.WriteByte('\t')
 		case 'x':
-			b, err := hex.DecodeString(text[pos+2 : min(pos+hexEscapeLen, len(text))])
-			if err != nil || len(b) != 1 {
+			octet, err := hex.DecodeString(text[pos+2 : min(pos+hexEscapeLen, len(text))])
+			if err != nil || len(octet) != 1 {
 				out.WriteByte(text[pos])
 
 				continue
 			}
 
-			out.WriteByte(b[0])
+			out.WriteByte(octet[0])
 
 			pos += 2
 		default:
