@@ -103,17 +103,32 @@ jobs:
           msstore publish "$pkg" --inputFile "$pkg" --appId "$MS_STORE_PRODUCT_ID"
 
       # When the CLI cannot sign in it says only "something doesn't seem to be right": ask Entra
-      # for a token the same way and print only its error code and description, never a token.
+      # and both Store APIs the same way and print only status codes and error text, never a token.
       - name: Why the Store sign-in failed
         if: failure() && steps.creds.outputs.ready == 'true'
         env:
           MS_STORE_TENANT_ID: ${{ secrets.MS_STORE_TENANT_ID }}
           MS_STORE_CLIENT_ID: ${{ secrets.MS_STORE_CLIENT_ID }}
           MS_STORE_CLIENT_SECRET: ${{ secrets.MS_STORE_CLIENT_SECRET }}
+          MS_STORE_SELLER_ID: ${{ secrets.MS_STORE_SELLER_ID }}
+          MS_STORE_PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}
         run: |
-          curl -s "https://login.microsoftonline.com/$MS_STORE_TENANT_ID/oauth2/v2.0/token" \
-            --data-urlencode grant_type=client_credentials \
-            --data-urlencode "client_id=$MS_STORE_CLIENT_ID" \
-            --data-urlencode "client_secret=$MS_STORE_CLIENT_SECRET" \
-            --data-urlencode scope=https://manage.devcenter.microsoft.com/.default |
-            jq -r 'if .access_token then "Entra sign-in works; the Store refused this app (Partner Center role or seller ID)" else "\(.error): \(.error_description)" end'
+          token() {
+            curl -s "https://login.microsoftonline.com/$MS_STORE_TENANT_ID/oauth2/v2.0/token" \
+              --data-urlencode grant_type=client_credentials \
+              --data-urlencode "client_id=$MS_STORE_CLIENT_ID" \
+              --data-urlencode "client_secret=$MS_STORE_CLIENT_SECRET" \
+              --data-urlencode "scope=$1/.default" > /tmp/t.json
+            jq -r '.access_token // empty' /tmp/t.json
+          }
+          ask() { # name, url, token, extra header
+            code=$(curl -s -o /tmp/r.txt -w '%{http_code}' -H "Authorization: Bearer $3" ${4:+-H "$4"} "$2")
+            echo "$1: HTTP $code $(head -c 400 /tmp/r.txt)"
+          }
+          dev=$(token https://manage.devcenter.microsoft.com)
+          [ -n "$dev" ] || { jq -r '"Entra: \(.error): \(.error_description)"' /tmp/t.json; exit 0; }
+          echo "Entra sign-in works"
+          ask "Dev Center applications" "https://manage.devcenter.microsoft.com/v1.0/my/applications?top=1" "$dev"
+          ask "Dev Center this app" "https://manage.devcenter.microsoft.com/v1.0/my/applications/$MS_STORE_PRODUCT_ID" "$dev"
+          store=$(token https://api.store.microsoft.com)
+          ask "Store API this app" "https://api.store.microsoft.com/submission/v1/product/$MS_STORE_PRODUCT_ID/status" "$store" "X-Seller-Account-Id: $MS_STORE_SELLER_ID"
