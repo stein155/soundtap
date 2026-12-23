@@ -5,6 +5,7 @@ package mdns
 
 import (
 	"context"
+	"net"
 	"strconv"
 	"strings"
 	"testing"
@@ -109,5 +110,37 @@ func TestAFailedResolveIsTriedAgain(t *testing.T) {
 
 	if len(brw.tries) != 0 || len(brw.pending) != 0 {
 		t.Fatalf("a success left tries %v, pending %v", brw.tries, brw.pending)
+	}
+}
+
+// A phone with the app publishes the service without an id; its host name, which its owner
+// chose, is not written to the trace a support bundle carries. A speaker's still is.
+func TestTheTraceLeavesOutAPhonesHostName(t *testing.T) {
+	t.Parallel()
+
+	brw := &browser{
+		r: new(Responder), c: nil, t: &table{self: "", known: map[string]map[string]Peer{}, why: ""},
+		updates: make(chan Peer, 1), path: "/b", pending: map[instanceKey]uint64{}, gen: 0,
+		results: make(chan lookup), slots: make(chan struct{}, 1),
+		inflight: 0, cancels: map[instanceKey]context.CancelFunc{}, tries: map[instanceKey]int{},
+	}
+	phone := resolved{host: "Telefoon-van-Jan.local", ip: net.IPv4(192, 168, 1, 5), port: 63430, txt: nil}
+	speaker := resolved{
+		host: "keuken.local", ip: net.IPv4(192, 168, 1, 6), port: 80, txt: map[string]string{"id": "abc"},
+	}
+
+	for name, res := range map[string]resolved{"rnzeroconf-4A6A8551": phone, "Keuken": speaker} {
+		key := instanceKey{iface: 2, name: name}
+		brw.pending[key] = 1
+		brw.resolved(t.Context(), &lookup{key: key, gen: 1, browser: "/b", res: res, err: nil})
+	}
+
+	got := strings.Join(brw.r.Recent(), "\n")
+	if !strings.Contains(got, whyNoID+": rnzeroconf-4A6A8551 on ") || !strings.Contains(got, "(192.168.1.5:63430)") {
+		t.Fatalf("the phone's line is missing:\n%s", got)
+	}
+
+	if strings.Contains(got, "Telefoon") || !strings.Contains(got, "(keuken.local 192.168.1.6:80)") {
+		t.Fatalf("want the phone's host left out and the speaker's kept:\n%s", got)
 	}
 }

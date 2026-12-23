@@ -305,7 +305,14 @@ func (b *browser) resolved(ctx context.Context, result *lookup) {
 		send(b.updates, &changed[i])
 	}
 
-	b.r.note(b.t.why + ": " + result.key.name + " on " + iface + " (" + result.res.host + " " +
+	// Without an id in TXT it is no speaker but a phone with the app, whose host name its
+	// owner chose, such as "Telefoon-van-Jan": that name stays out of the support bundle.
+	host := result.res.host + " "
+	if b.t.why == whyNoID {
+		host = ""
+	}
+
+	b.r.note(b.t.why + ": " + result.key.name + " on " + iface + " (" + host +
 		result.res.ip.String() + ":" + strconv.Itoa(int(result.res.port)) + ")")
 }
 
@@ -386,6 +393,9 @@ type table struct {
 	why   string // what the last event did, for Recent
 }
 
+// whyNoID is why an instance without an id in its TXT is ignored.
+const whyNoID = "ignored: no id in TXT"
+
 // resolved applies one resolved instance and returns what changed for the registry.
 func (t *table) resolved(iface, inst string, res resolved, usable func(net.IP) bool) []Peer {
 	api, _ := strconv.Atoi(res.txt["api"])
@@ -397,7 +407,7 @@ func (t *table) resolved(iface, inst string, res resolved, usable func(net.IP) b
 	// device proxy forwards /api/ requests to it: only an on-link address is taken.
 	switch {
 	case peer.ID == "":
-		t.why = "ignored: no id in TXT"
+		t.why = whyNoID
 
 		return nil
 	case peer.ID == t.self:

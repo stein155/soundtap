@@ -305,8 +305,8 @@ func withEscapedSpellings(literals []secretLiteral) []secretLiteral {
 }
 
 // scrub is the redaction every byte of a support bundle passes through: the known
-// secrets by value, in one pass so a placeholder is never matched again; then the host names
-// of personal devices, which carry their owner's name; then credential
+// secrets by value, in one pass so a placeholder is never matched again; then JWTs; then the
+// host names of personal devices, which carry their owner's name; then credential
 // assignments and URL userinfo; then network names given as a key; then MAC addresses;
 // then public addresses. Private, loopback and link-local addresses stay: they say how the
 // speaker sees its network, and not where the owner lives. A MAC does say where: the
