@@ -786,11 +786,13 @@ class Bundles(Fixture):
         self.assertNotIn("--upload-dir", cmd)
 
     def test_the_loader_command_pins_both_images(self) -> None:
-        """The loader is given the SHA-256 of the SPL and the U-Boot it serves, and the upload folder."""
+        """The loader is given the SHA-256 of the SPL and the U-Boot it serves, the upload folder and DP-end."""
         cmd = session.loader_command(self.rig(), "backup1", self.dir, check=False)
         self.assertIn(self.bundle.digest("backup1/MLO"), cmd)
         self.assertIn(self.bundle.digest("backup1/u-boot.img"), cmd)
         self.assertEqual(cmd[cmd.index("--upload-dir") + 1], str(self.dir))
+        # The marker lets the loader start the board over when it resets before a read is done.
+        self.assertEqual(cmd[cmd.index("--watch-marker") + 1], "DP-end")
         self.assertEqual(session.loader_command(self.rig(), "backup1", self.dir, check=True)[-1], "--check")
 
 

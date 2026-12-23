@@ -28,8 +28,10 @@ POLL = 0.5
 ROM_WAIT = 60
 RESET_WAIT = 150  # how long a board still in the last session's U-Boot gets to reset itself back into the ROM: sessions end in reset
 WATCH = 240  # the loader's wait after the SPL's gadget shows up (45 s after the ROM): the slowest read session took 96 s of it, before the 5 s pause after each of its 11 pieces
-# A RAM U-Boot that hears no host in 60 s resets into the ROM, and the loader then boots the board again from the MLO, up
-# to this many boots in one run (BOOT_ATTEMPTS in recovery/loader/rom-usb-loader.c), each with a watch of its own.
+# A RAM U-Boot that hears no loader in 60 s resets into the ROM, and so does a read whose upload fails; while its marker
+# (DP-end or RU-complete) is missing, and never once a restore has its blob, the loader then boots the board again from
+# the MLO, up to this many boots in one run (BOOT_ATTEMPTS in recovery/loader/rom-usb-loader.c), each with its own watch.
+# An ST20 boots its NAND instead of the ROM unless its pad is held, so for it the run just fails as before.
 BOOTS = 3
 
 # Said when a run fails: what the log or the bus shows, and what the owner should try.
@@ -102,12 +104,13 @@ class Rig:
 def loader_command(rig: Rig, name: str, upload: Path, *, check: bool, blob: Path | None = None) -> list[str]:
     """Return the rom-usb-loader command line for one session image; --check reads the inputs and stops before USB.
 
-    With a blob the loader serves that file to the U-Boot and waits for its RU-complete; without one it receives uploads.
+    With a blob the loader serves that file to the U-Boot and waits for its RU-complete; without one it receives uploads
+    until DP-end. Either marker lets the loader start a board over that reset before it was seen (BOOTS).
     """
     mlo, uboot = f"{name}/MLO", f"{name}/u-boot.img"
     cmd = [str(rig.loader), "--usb-spl", "--mlo-sha256", rig.bundle.digest(mlo), "--uboot-sha256", rig.bundle.digest(uboot),
            str(rig.bundle.file(mlo)), str(rig.bundle.file(uboot)), "--watch", str(rig.watch)]
-    cmd += ["--upload-dir", str(upload)] if blob is None else [
+    cmd += ["--upload-dir", str(upload), "--watch-marker", END] if blob is None else [
         "--watch-file", R.TFTP_NAME, R.sha256(blob.read_bytes()), str(blob), "--watch-marker", R.MARK_DONE]
     return [*cmd, "--check"] if check else cmd
 

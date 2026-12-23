@@ -154,8 +154,9 @@ never be flashed away. One development tool,
   bootcmd fetches `soundtap-rom-usb`, refuses it unless length and crc32 match, and `source`s the
   script image at its front;
 - has the ROM load the RAM SPL of that build on every model; it sets up DDR as the NAND SPL does
-  and asks USB for U-Boot. That RAM U-Boot resets into the ROM when no host answers it within
-  60 s, and the loader then starts the board over from the MLO (W45);
+  and asks USB for U-Boot. That RAM U-Boot resets into the ROM when the loader has not answered
+  it within 60 s of its board init, and the loader then starts the board over from the MLO; an
+  ST20 boots its NAND after that reset unless its pad is held (W45);
 - writes the boot chain in the installers' order, each range erased whole, then written one block
   at a time, every block read back and checked against its crc32, and all of them once more at the
   end; the environment is left alone unless `--erase-env` erases both copies;

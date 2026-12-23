@@ -776,7 +776,9 @@ def execute(args: argparse.Namespace, model: Model, sessions: list[Session], inf
                 run([*shlex.split(args.power_cycle), "on"])
             else:
                 print(f"Power the board on into ROM USB now; the loader waits 60 s. {model.entry}")
-            code = loader.wait(timeout=args.watch + 300)
+            # The loader may boot the board up to three times, each with its own watch, while
+            # RU-complete is missing and before the board asks for the blob (BOOT_ATTEMPTS).
+            code = loader.wait(timeout=(args.watch + 300) * 3)
         if code != 0:
             msg = (
                 f"session {session.index}: the loader ended with {code} and did not see "

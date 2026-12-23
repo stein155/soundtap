@@ -43,6 +43,12 @@
  * watch then starts the board over from the MLO, this many boots in all.
  */
 #define BOOT_ATTEMPTS 3
+/*
+ * How long after u-boot.img was served a watch that never saw U-Boot's gadget waits for the
+ * board to come back to the ROM. RAM U-Boot's 60 s run from its gadget's probe at board init, a
+ * few seconds after the handoff, and the gadget watch gives up after about 50 s.
+ */
+#define ROM_BACK_WAIT_MS 90000
 #define USB_COMMAND_TIMEOUT_MS 250
 #define USB_BULK_TIMEOUT_MS 120
 /*
@@ -1801,6 +1807,21 @@ rom_is_back(struct hotplug_session *rom, const struct usb_path *physical_path)
 }
 
 /*
+ * Wait until deadline for a board that never showed U-Boot's gadget to come back to the ROM.
+ */
+static bool
+rom_comes_back(struct hotplug_session *rom, const struct usb_path *physical_path, uint64_t deadline)
+{
+	for (;;) {
+		if (rom_is_back(rom, physical_path))
+			return true;
+		if (now_ms() >= deadline)
+			return false;
+		nanosleep(&(struct timespec){ .tv_sec = 1 }, NULL);
+	}
+}
+
+/*
  * Whether a watch that lost U-Boot may start the board over: only for the USB SPL, only while
  * the marker it waits for is still missing, and never once U-Boot has asked for the watch file,
  * because a restore that has its blob may already be writing NAND.
@@ -2074,6 +2095,7 @@ next_boot:
 		bool seen = false;
 		bool rom_back = false;
 		uint64_t last_contact = now_ms();
+		uint64_t uboot_served = last_contact;
 
 		log_stage = "UBOOT";
 		device_wait_ms = 2500;
@@ -2112,6 +2134,10 @@ next_boot:
 				rom_back = true;
 				break;
 			}
+		}
+		if (!seen && !rom_back && may_boot_again(boot, !marker_found)) {
+			log_line("waiting for the board to come back to the ROM");
+			rom_back = rom_comes_back(&rom, &physical_path, uboot_served + ROM_BACK_WAIT_MS);
 		}
 		if (rom_back) {
 			session_stop(&third);

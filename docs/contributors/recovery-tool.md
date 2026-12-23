@@ -115,12 +115,16 @@ A RAM U-Boot only shows its gadget on USB once it can answer the host. It used t
 when its gadget bound, ten seconds before anything answered, and on 2026-12-22 a Raspberry Pi
 gave up on such a deaf device for good (`unable to enumerate USB device`), so the loader never
 saw `0451:d022` and the board looped until its power was cut (W45). It also resets into the ROM
-when no frame addressed to it comes within 60 s (the loader's first is its ARP reply; a host's
-own broadcast DHCP or IPv6 traffic does not count), and a dump session resets when a `tftpput`
-fails. The loader then serves the MLO again on the same port, up to three boots in one run, but
-only while the marker it waits for is missing and never once U-Boot has asked for a restore's
-blob. Only first contact is timed, so a restore that is writing NAND is never cut off. The RAM
-SPL of a build without `WATCHDOG_AUTOSTART` stops the WDT1 that upstream `spl_soc_init()` arms.
+when no frame sent to its own MAC comes within 60 s of its gadget's probe at board init (the
+loader's first is its ARP reply; a host's own broadcast DHCP or IPv6 traffic does not count),
+and a read session resets when a `tftpput` fails. The loader then waits for the ROM until 90 s
+after it served `u-boot.img` and serves the MLO again on the same port, up to three boots in one
+run, but only while the marker it waits for (`DP-end` for a backup, `RU-complete` for a write)
+is missing and never once U-Boot has asked for a restore's blob. Only first contact is timed, so
+a restore that is writing NAND is never cut off. An ST20 boots its NAND after such a reset
+unless its pad is held, so there the run fails as before and asks for the pad. A netconsole RAM
+SPL built without `WATCHDOG_AUTOSTART` (restore, kernel install) stops the WDT1 that upstream
+`spl_soc_init()` arms just before it jumps to U-Boot, so the SPL's own fetch stays bounded.
 
 Once a run is over, unplug the USB cable (or switch the port's power off): the board leaves the
 ROM and starts from NAND without a power cut, as the Wireless Link did on 2026-12-16. If it does

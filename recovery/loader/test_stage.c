@@ -540,8 +540,11 @@ main(void)
 		fake_rom.ports[1] = 3;
 		assert(!rom_is_back(&rom, &physical_path));
 		fake_rom.ports[1] = 2;
-		session_stop(&rom);
+		/* Waiting for it: the ROM ends the wait at once, anything else only at the deadline. */
+		assert(rom_comes_back(&rom, &physical_path, 0));
 		fake_listed = &fake_spl;
+		assert(!rom_comes_back(&rom, &physical_path, now_ms()));
+		session_stop(&rom);
 	}
 	/*
 	 * A watch starts the board over only with the USB SPL, while its marker is missing, for
