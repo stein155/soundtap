@@ -8,13 +8,13 @@ references that can be checked cheaply and without false alarms. The rules apply
 prose (fenced code blocks are skipped) of every tracked docs/decisions/NNNN-*.md and, except
 rule 6, of every tracked page under docs/hardware/ and docs/contributors/:
 
-1. Path in backticks. `app/...`, `os/...`, `bco/...`, `tools/...` or `.github/...` names a
-   tracked file, or a directory that holds one. Trailing `/`, `.`, `,` and `:` are ignored;
-   a path holding a placeholder or glob character (`*`, `<`, `>`, `{`, `$`, `[`, `...`) is
-   skipped. In a command line (`tools/x.sh --flag`) only the first word counts.
+1. Path in backticks. `app/...`, `os/...`, `bco/...`, `recovery/...`, `tools/...` or
+   `.github/...` names a tracked file, or a directory that holds one. Trailing `/`, `.`, `,`
+   and `:` are ignored; a path holding a placeholder or glob character (`*`, `<`, `>`, `{`,
+   `$`, `[`, `...`) is skipped. In a command line (`tools/x.sh --flag`) only the first word counts.
    `path/file.go:Symbol` is rule 3.
 2. Link target. A relative link whose target, resolved from the page's directory, lies under one
-   of those five roots names a tracked file or directory (a `#...` anchor is ignored).
+   of those six roots names a tracked file or directory (a `#...` anchor is ignored).
    Links to other docs pages are test_doc_links.py's job.
 3. `path/file.go:Symbol` in backticks. The file exists and declares Symbol at top level
    (func, type, var or const, also inside a grouped block) or as a method name.
@@ -60,7 +60,7 @@ ALLOWLIST = Path(__file__).with_name("adr_code_refs_allowlist.txt")
 # The number of entries when the list was introduced. Lower it as entries go; never raise it.
 ALLOWLIST_CEILING = 0
 
-CODE_ROOTS = ("app/", "os/", "bco/", "tools/", ".github/")
+CODE_ROOTS = ("app/", "os/", "bco/", "recovery/", "tools/", ".github/")
 SKIP_CHARS = "*<>{$[…"
 TICK = re.compile(r"`([^`\n]+)`")
 LINK = re.compile(r"\[([^\]\n]*)\]\(([^)\s]+)\)")

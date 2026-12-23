@@ -41,23 +41,23 @@ So far only `lan-allow.sh` and the udhcpc hook run under `set -eu`; `init.d/soun
 `gadget-console` run under `set -u` alone, and the other `opt/soundtap` scripts under
 neither.
 
-| Script | Lines | Verdict | Reason |
-|---|---|---|---|
-| `etc/init.d/soundtap` | a short dispatcher, and 12 modules in `opt/soundtap/init` | stays, shrinks | Boot and supervision must work without soundtapd. Policy that only matters once soundtapd runs (snapserver choice, codec-script copy, identity) moves out as each part is touched. |
-| `opt/soundtap/wifi.sh` | 600 | removed | Join, fallback, setup AP, regulatory country and DHCP are soundtapd's Wi-Fi manager over wpa_supplicant's control socket (ADR 0063). |
-| `opt/soundtap/wifi-event.sh` | 21 | removed | wpa_cli's action script; the manager takes the CONNECTED event from the control socket itself. |
-| `opt/soundtap/lan-allow.sh` | 100 | stays | The production filter's subnet set, called by the udhcpc hook, the init script's static ST20 `eth0` and the setup AP; `set -eu`, run by `os/tests/wifi/test_lan_allow.py`. |
-| `opt/soundtap/bt.sh` | 417 | shrinks | Pairing agent, window, trust and name moved to soundtapd (ADR 0114). Stack start/stop stays. Its watchers go when the helpers below move. |
-| `opt/soundtap/bt-source.sh` | 28 | moves | A2DP transport state is a D-Bus property soundtapd can watch over D-Bus (`internal/sysbus`). |
-| `opt/soundtap/bt-nowplaying.sh` | 68 | moves | Parses `bluetoothctl player.show` text; soundtapd can read `MediaPlayer1.Track` directly. |
-| `opt/soundtap/bt-ctl.sh` | 86 | moves | AVRCP play, pause, next and previous are `MediaPlayer1` calls. |
-| `opt/soundtap/spotify-source.sh` | 187 | shrinks | It is a librespot hook, so a forwarder stays. The pause grace period and its stamp file move to soundtapd. |
-| `opt/soundtap/airplay-source.sh` | 22 | stays | shairport-sync hook that only forwards. |
-| `opt/soundtap/snapclient.sh` | 51 | removed | soundtapd starts snapclient and builds its command line at every start (ADR 0121). |
-| `opt/soundtap/clock.sh` | 121 | stays | Sets the clock before TLS and soundtapd need it; the Wi-Fi manager calls it after a join through `init.d/soundtap sync-clock`. A library the init script sources, so no `set -e` of its own. |
-| `opt/soundtap/ssh.sh` | 25 | stays | Alpha-only way in (ADR 0011) when soundtapd is broken. |
-| `etc/init.d/gadget-console` | 85 | stays | USB recovery console, for when nothing else runs. |
-| `udhcpc/default.script.d/soundtap-log` | 35 | stays | udhcpc hook: logs a lease, fixes the `resolv.conf` mode, keeps the lease's NTP servers and subnet; `set -eu`. |
+| Script | Verdict | Reason |
+|---|---|---|
+| `etc/init.d/soundtap` | stays, shrinks | Boot and supervision must work without soundtapd. Policy that only matters once soundtapd runs (snapserver choice, codec-script copy, identity) moves out as each part is touched. |
+| `opt/soundtap/wifi.sh` | removed | Join, fallback, setup AP, regulatory country and DHCP are soundtapd's Wi-Fi manager over wpa_supplicant's control socket (ADR 0063). |
+| `opt/soundtap/wifi-event.sh` | removed | wpa_cli's action script; the manager takes the CONNECTED event from the control socket itself. |
+| `opt/soundtap/lan-allow.sh` | stays | The production filter's subnet set, called by the udhcpc hook, the init script's static ST20 `eth0` and the setup AP; `set -eu`, run by `os/tests/wifi/test_lan_allow.py`. |
+| `opt/soundtap/bt.sh` | shrinks | Pairing agent, window, trust and name moved to soundtapd (ADR 0114). Stack start/stop stays. Its watchers go when the helpers below move. |
+| `opt/soundtap/bt-source.sh` | moves | A2DP transport state is a D-Bus property soundtapd can watch over D-Bus (`internal/sysbus`). |
+| `opt/soundtap/bt-nowplaying.sh` | moves | Parses `bluetoothctl player.show` text; soundtapd can read `MediaPlayer1.Track` directly. |
+| `opt/soundtap/bt-ctl.sh` | moves | AVRCP play, pause, next and previous are `MediaPlayer1` calls. |
+| `opt/soundtap/spotify-source.sh` | shrinks | It is a librespot hook, so a forwarder stays. The pause grace period and its stamp file move to soundtapd. |
+| `opt/soundtap/airplay-source.sh` | stays | shairport-sync hook that only forwards. |
+| `opt/soundtap/snapclient.sh` | removed | soundtapd starts snapclient and builds its command line at every start (ADR 0121). |
+| `opt/soundtap/clock.sh` | stays | Sets the clock before TLS and soundtapd need it; the Wi-Fi manager calls it after a join through `init.d/soundtap sync-clock`. A library the init script sources, so no `set -e` of its own. |
+| `opt/soundtap/ssh.sh` | stays | Alpha-only way in (ADR 0011) when soundtapd is broken. |
+| `etc/init.d/gadget-console` | stays | USB recovery console, for when nothing else runs. |
+| `udhcpc/default.script.d/soundtap-log` | stays | udhcpc hook: logs a lease, fixes the `resolv.conf` mode, keeps the lease's NTP servers and subnet; `set -eu`. |
 
 ## Consequences
 
