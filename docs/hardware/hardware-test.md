@@ -249,21 +249,24 @@ historical report of the build it ran on, not approval of a later candidate.
 - 2026-12-23, drift soak of a follower's clock trim (`app/internal/audio/drift.go`), both on
   0.1.0-alpha.44 sha256:fb5ea3ef (the trim has not changed since 0.1.0-alpha.43): the ST300
   led NPO Klassiek from TuneIn and the ST20 followed, both at volume 3. Not passed: the soak
-  was to run 2 hours, but the ST300 rebooted itself twice, so the longest unbroken stretch
-  was 70 minutes. Both runs ended the same way, the first after 28 minutes and the second
-  after 71: the bar's processor stopped answering, soundtapd rebooted the bar after 2
-  minutes of silence (the next boot logged `lpm processor back after the bar reboot` with
-  `why="processor gave up on the module"`), and the group fell into standby. In the second
-  run the ST20 had no underrun in 70 minutes: `bufferUnderruns` in `/api/health` stayed the
-  same, and every `audio pcm health` line had `underruns_delta=0` and `silence_blocks=0`.
-  Its jitter buffer held at 3 to 8 blocks, `source_Bps` stayed between 190463 and 192767
-  per 10 s window, and the ST300 set its latency between 367 and 410 ms. Before the trim,
-  the same pair ran the buffer dry every 13 to 25 minutes (2026-12-22). The first run had
-  one underrun after 15 minutes, with `silence_blocks=0` and its window one block short. 23
-  seconds before it, the ST300 had logged a `multiroom tap stall` (352 ms, 260 ms late).
-  Each join from standby added one underrun while the follower filled. The trim's own state
-  (the frames it inserts or drops) is in no log and no API, so its bound could not be read
-  directly. Still to do: 2 hours unbroken, once the ST300 stops rebooting.
+  was to run 2 hours, but the ST300 rebooted itself after 28 and after 71 minutes of play.
+  In the 71-minute run the ST20 had no underrun after the join's own fill: `bufferUnderruns`
+  in `/api/health` stayed at 5 for 70 minutes of samples, and every later `audio pcm
+  health` line had `underruns_delta=0` and `silence_blocks=0`. `queued` read 3 to 8 blocks,
+  rising from 5 to 8 over the hour, and `source_Bps` (192000 is real time) stayed between
+  191615 and 192767. The ST300 set the ST20's Snapcast latency between 367 and 410 ms, with
+  one step from 375 to 409 ms after about 50 minutes, and no underrun followed it. Before
+  the trim the same pair ran the buffer dry every 13 to 25 minutes (2026-12-22). The
+  28-minute run had one underrun after 15 minutes, with `silence_blocks=0` and
+  `source_Bps=191615` (one 20 ms block short over 10 s). The ST300 had logged a `multiroom
+  tap stall` (352 ms, 260 ms late) 23 seconds before it, so a stall on the leader is likely,
+  not drift, but that is not proven. The trim's own state (the frames it inserts or drops)
+  is in no log and no API, so its bound could not be read directly. Still to do: 2 hours
+  unbroken.
+- 2026-12-23, the same soak: both ST300 reboots were soundtapd's own bar reboot. Each next
+  boot logged `lpm processor back after the bar reboot` with `why="processor gave up on the
+  module"`, and the group fell into standby with no resume. The kept log of the boot before
+  ended 2 to 14 minutes before each reboot, so the silence that led to it was not logged.
 
 ### Measuring CPU
 
