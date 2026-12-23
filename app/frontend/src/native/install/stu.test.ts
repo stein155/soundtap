@@ -52,6 +52,7 @@ beforeEach(() => {
   h.done = { uri: 'file:///cache/SoundTap-1.0.0.stu', status: 200 };
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -262,7 +263,6 @@ describe('newestFeed', () => {
     const feed = newestFeed();
     await vi.advanceTimersByTimeAsync(15_000);
     expect(await feed).toBe(FEED);
-    vi.useRealTimers();
   });
 
   it('keeps the feed on main when GitHub refuses', async () => {
