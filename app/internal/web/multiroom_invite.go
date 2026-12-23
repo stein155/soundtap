@@ -111,8 +111,9 @@ func ownAddress(addr net.IP) bool {
 // inviteLeader is the leader an invite names, its address and id; "" when this speaker
 // does not know its own address. A speaker that follows another passes on its own leader,
 // so the group stays one hop deep instead of chaining through this speaker. An unknown
-// leader id is left out rather than filled with this speaker's.
-func (s *Server) inviteLeader(ctx context.Context) (string, string) {
+// leader id is left out rather than filled with this speaker's. leads says the leader is
+// this speaker.
+func (s *Server) inviteLeader(ctx context.Context) (string, string, bool) {
 	self := ""
 	if s.selfAddress != nil {
 		self = s.selfAddress(ctx)
@@ -120,11 +121,11 @@ func (s *Server) inviteLeader(ctx context.Context) (string, string) {
 
 	leader, leaderID := s.Follow()
 	if leader != "" {
-		return leader, leaderID
+		return leader, leaderID, false
 	}
 
 	if self == "" {
-		return "", ""
+		return "", "", false
 	}
 
 	if s.backend != nil {
@@ -139,7 +140,7 @@ func (s *Server) inviteLeader(ctx context.Context) (string, string) {
 		s.wantAnchor()
 	}
 
-	return self, leaderID
+	return self, leaderID, true
 }
 
 // inviteDial is the host[:port] to send an invite to: a .local name as the address it
@@ -193,7 +194,7 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	self, leaderID := s.inviteLeader(ctx)
+	self, leaderID, leads := s.inviteLeader(ctx)
 	if self == "" {
 		apiError(w, http.StatusServiceUnavailable, "this speaker does not know its own address")
 
@@ -233,7 +234,7 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 	// A follower sent the speaker to its own leader, which took its ask: this one leads
 	// nobody, and counting the speaker as its listener made it refuse a follow of its own
 	// with "leads a group" for listenHold.
-	if leader, _ := s.Follow(); leader == "" {
+	if leads {
 		s.leadInvited(r.Context(), addrs)
 	}
 

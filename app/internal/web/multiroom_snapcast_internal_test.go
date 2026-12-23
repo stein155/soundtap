@@ -1509,8 +1509,8 @@ func TestFollowRefusedWhenTheTargetFollows(t *testing.T) {
 
 // A follower that invites another speaker hands over its own leader's address and id, so
 // the group stays one hop deep and the invited speaker can find that leader again
-// after it is renumbered. It does not count that speaker as its own listener. An unknown leader id is left out, never replaced by the
-// follower's own.
+// after it is renumbered. An unknown leader id is left out, never replaced by the
+// follower's own. It does not count that speaker as its own listener.
 func TestInviteFromFollowerPassesTheLeader(t *testing.T) {
 	t.Parallel()
 
