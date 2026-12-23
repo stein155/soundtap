@@ -7,7 +7,7 @@
  * the STU, it is executed as root with argc == 0, and everything after that point is ours.
  * Measured behaviour it implements (os/tests/fixtures/wla-stock-17008-handshake-20260913.txt):
  *
- *   - bind :40015; stock connects from 127.0.0.1 and then stays silent, so 127.0.0.1 is enough
+ *   - bind :40015; stock connects from 127.0.0.1 and then stays silent; any other caller is refused
  *   - the installer speaks first with SoftwareUpdateStatus, or stock kills it after ~10 s
  *   - stock answers SoftwareUpdateStart{url="bonjour//", update_crc=0, update_size}
  *   - the installer pulls update_size bytes in 16 KiB records, first sequence 2
@@ -1936,6 +1936,10 @@ int main(int argc, char **argv)
     }
     swu_log_keep();
     swu_log("board %s accepted; this log is also kept on /mnt/nv", running_variant());
+    struct sockaddr_in caller;
+    socklen_t callerlen = sizeof caller;
+    if (getpeername(link.fd, (struct sockaddr *)&caller, &callerlen) == 0)
+        swu_log("stock called from %s", inet_ntoa(caller.sin_addr));
     if (open_targets(&install) != 0) {
         swu_log("no candidate slot to install into");
         swu_failure(&link);

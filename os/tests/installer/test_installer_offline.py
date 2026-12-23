@@ -699,23 +699,48 @@ class TestInstallerOffline(unittest.TestCase):
             self.assertIn(f"{name}: ", log)
 
     def test_only_a_caller_on_the_speaker_itself_reaches_the_installer(self) -> None:
-        """Stock calls from 127.0.0.1; another address, as a host on the LAN would use, is refused.
+        """Stock calls from 127.0.0.1; a caller from another address, as a host on the LAN, is refused.
 
         A host that called first would be the package source, and its package needs no more than
-        valid CRCs to be written.
+        valid CRCs to be written. Calling this host's own LAN address comes from that address.
         """
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                probe.connect(("192.0.2.1", 9))   # picks the outgoing address; sends nothing
+                lan = probe.getsockname()[0]
+        except OSError:
+            lan = "127.0.0.1"
+        if lan.startswith("127."):
+            self.skipTest("this host has no address but loopback")
         env = dict(os.environ, TMPDIR=self.tmp.name)
         process = subprocess.Popen([str(self.binary)], stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, env=env)
+        stranger: socket.socket | None = None
         conn = None
         try:
+            end = time.monotonic() + 20
+            while stranger is None and time.monotonic() < end:
+                try:
+                    stranger = socket.create_connection((lan, self.port), 0.2)
+                except OSError:
+                    time.sleep(0.025)
+            if stranger is None:
+                self.fail(f"installer never listened on {lan}:{self.port}")
+            stranger.settimeout(10)
+            try:
+                said = stranger.recv(64)
+            except ConnectionResetError:
+                said = b""
+            self.assertEqual(said, b"", "the installer took a caller from the LAN for stock")
             conn = await_listener(process, self.port)
-            self.assertIsNotNone(conn, f"installer never listened on :{self.port}")
-            with self.assertRaises(ConnectionRefusedError):
-                socket.create_connection(("127.0.0.2", self.port), 2).close()
+            if conn is None:
+                self.fail("the installer stopped after refusing the stranger")
+            conn.settimeout(10)
+            self.assertNotEqual(conn.recv(4), b"", "stock's own call got no status")
         finally:
-            if conn:
-                conn.close()
+            for sock in (stranger, conn):
+                if sock:
+                    sock.close()
             process.kill()
             process.wait(30)
             process.stdout.close()

@@ -188,25 +188,33 @@ int swu_listen_and_accept(struct swu_link *link, int port)
     memset(&addr, 0, sizeof addr);
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
-    /* Stock calls from the speaker itself (127.0.0.1). Bound to every address, a host on the
-     * LAN that called first would be taken for stock and could send its own package. */
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
     if (bind(srv, (struct sockaddr *)&addr, sizeof addr) || listen(srv, 5)) {
         swu_log("bind :%d failed errno=%d", port, errno);
         close(srv);
         return -1;
     }
     link->listener = srv;
-    swu_log("listening on 127.0.0.1:%d", port);
+    swu_log("listening on 0.0.0.0:%d", port);
 
     struct timeval timeout = {120, 0};
     setsockopt(srv, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
     struct sockaddr_in peer;
-    socklen_t peerlen = sizeof peer;
-    int fd = accept(srv, (struct sockaddr *)&peer, &peerlen);
-    if (fd < 0) {
-        swu_log("accept failed errno=%d", errno);
-        return -1;
+    int fd;
+    for (;;) {
+        socklen_t peerlen = sizeof peer;
+        fd = accept(srv, (struct sockaddr *)&peer, &peerlen);
+        if (fd < 0) {
+            swu_log("accept failed errno=%d", errno);
+            return -1;
+        }
+        /* Stock calls from the speaker itself: 127.0.0.1 in the measured handshake. A caller
+         * from any other address, a host on the LAN, would be taken for stock and could send
+         * its own package, which needs no more than valid CRCs. */
+        if ((ntohl(peer.sin_addr.s_addr) >> 24) == 127) break;
+        swu_log("refused a call from %s:%d: stock calls from the speaker itself",
+                inet_ntoa(peer.sin_addr), ntohs(peer.sin_port));
+        close(fd);
     }
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout);
