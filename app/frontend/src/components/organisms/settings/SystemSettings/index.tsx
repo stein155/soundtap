@@ -54,7 +54,7 @@ function SupportBundle({ speaker }: { readonly speaker: string }) {
               void download();
             }}
             disabled={busy}
-            aria-busy={busy}
+            busy={busy}
           >
             <Icon.download width="18" height="18" />
             {t('supportDownload')}

@@ -64,6 +64,16 @@ describe('SystemSettings support bundle', () => {
     expect(alert.textContent).toContain('The support bundle couldn’t be downloaded.');
     expect(button.hasAttribute('disabled')).toBe(false);
   });
+
+  // The speaker waits for a press before it sends anything: a screen reader must hear that
+  // the download is still going.
+  it('marks the button busy while the speaker waits for a press', async () => {
+    vi.mocked(api.getSupportBundle).mockReturnValue(new Promise(vi.fn()));
+    const { getByRole } = renderWithI18n(<SupportSettings speaker="" />);
+    const button = getByRole('button', { name: 'Download support bundle' });
+    fireEvent.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('true'));
+  });
 });
 
 describe('SystemSettings factory reset', () => {
