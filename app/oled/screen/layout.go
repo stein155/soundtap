@@ -136,18 +136,18 @@ func breakWord(faceName, word string, width float64) []string {
 // redraw: the panel stalled and took the core with it.
 const layoutRunes = 512
 
-// clipRunes is s cut to its first layoutRunes letters.
-func clipRunes(s string) string {
+// clipRunes is text cut to its first layoutRunes letters.
+func clipRunes(text string) string {
 	count := 0
-	for i := range s {
+	for i := range text {
 		if count == layoutRunes {
-			return s[:i]
+			return text[:i]
 		}
 
 		count++
 	}
 
-	return s
+	return text
 }
 
 // fitted is a title laid out: its size and lines.
