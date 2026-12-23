@@ -312,8 +312,11 @@ func parseStockMarker(data string) map[int]string {
 	return before
 }
 
+// markStockTaken records the takeover with stock's preset fingerprint. Written whole and synced,
+// as markStockReset is: a power cut soon after it must not leave one cut short, whose lost
+// slots stockReturnTakeover would take as changed on stock and fill with stock's presets again.
 func markStockTaken(home string) error {
-	err := os.WriteFile(filepath.Join(home, stockTakenName), []byte(stockMarker(home)), stockTakenMode)
+	err := atomicjson.WriteFile(filepath.Join(home, stockTakenName), []byte(stockMarker(home)), stockTakenMode)
 	if err != nil {
 		return fmt.Errorf("mark stock taken over: %w", err)
 	}

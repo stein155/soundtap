@@ -628,3 +628,29 @@ func stockPresets(path string) stockPresetSet {
 
 	return presets
 }
+
+// The marker is replaced whole, never rewritten in place: a power cut in the middle of the
+// write leaves the old marker or the new one, not an empty or short one (atomicjson.WriteFile).
+func TestStockMarkerIsReplacedWhole(t *testing.T) {
+	t.Parallel()
+
+	home := t.TempDir()
+	must(t, markStockTaken(home))
+
+	marker := filepath.Join(home, stockTakenName)
+
+	before, err := os.Stat(marker)
+	must(t, err)
+	must(t, markStockTaken(home))
+
+	after, err := os.Stat(marker)
+	must(t, err)
+
+	if os.SameFile(before, after) {
+		t.Fatal("the marker was rewritten in place")
+	}
+
+	if after.Mode().Perm() != stockTakenMode {
+		t.Fatalf("mode = %v", after.Mode().Perm())
+	}
+}
