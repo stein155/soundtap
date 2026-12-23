@@ -44,6 +44,13 @@ func TestParseScanResults(t *testing.T) {
 	if len(nets) != 2 || !nets[0].Secure || !nets[0].WEP || !nets[1].Secure || nets[1].WEP {
 		t.Fatalf("WEP and SAE parsed wrong: %+v", nets)
 	}
+
+	// The setup page shows, and saves, the name itself, not wpa_supplicant's escapes.
+	nets = parseScanResults("bssid / frequency / signal level / flags / ssid\n" +
+		"aa:bb:cc:dd:ee:01\t2412\t-50\t[ESS]\tStein\\xe2\\x80\\x99s iPhone\n")
+	if len(nets) != 1 || nets[0].SSID != "Stein\u2019s iPhone" {
+		t.Fatalf("escaped SSID parsed wrong: %+v", nets)
+	}
 }
 
 func TestCheckWifiTakesWEPKeys(t *testing.T) {

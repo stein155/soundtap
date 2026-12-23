@@ -392,7 +392,7 @@ type BSS struct {
 	Freq   int // MHz
 	Signal int // dBm
 	Flags  string
-	SSID   string // as wpa_supplicant prints it: non-printable bytes escaped
+	SSID   string // the name's bytes, unescaped (decodeSSID)
 }
 
 // ScanResults is the last scan's table.
@@ -406,7 +406,7 @@ func (c *Conn) ScanResults(ctx context.Context) ([]BSS, error) {
 }
 
 // ParseScanResults reads SCAN_RESULTS: a header, then bssid, frequency, signal level, flags
-// and ssid separated by tabs. Spaces are part of an SSID and stay.
+// and ssid separated by tabs. Spaces are part of an SSID and stay; its escapes are undone.
 func ParseScanResults(out string) []BSS {
 	var res []BSS
 
@@ -427,10 +427,63 @@ func ParseScanResults(out string) []BSS {
 			continue
 		}
 
-		res = append(res, BSS{BSSID: fields[0], Freq: freq, Signal: sig, Flags: fields[3], SSID: fields[4]})
+		res = append(res, BSS{BSSID: fields[0], Freq: freq, Signal: sig, Flags: fields[3], SSID: decodeSSID(fields[4])})
 	}
 
 	return res
+}
+
+// decodeSSID undoes wpa_supplicant's printf_encode, which SCAN_RESULTS prints an SSID with:
+// \" and \\ for a quote and a backslash, \e \n \r \t, and \xNN for any other byte outside
+// printable ASCII. Without it a name such as "Stein’s iPhone" (a UTF-8 apostrophe) read as
+// "Stein\xe2\x80\x99s iPhone" and never matched the saved network. An escape it does not know
+// stays as it is.
+func decodeSSID(text string) string {
+	if !strings.Contains(text, `\`) {
+		return text
+	}
+
+	var out strings.Builder
+
+	for i := 0; i < len(text); i++ {
+		if text[i] != '\\' || i+1 == len(text) {
+			out.WriteByte(text[i])
+
+			continue
+		}
+
+		switch next := text[i+1]; next {
+		case '"', '\\':
+			out.WriteByte(next)
+		case 'e':
+			out.WriteByte('\x1b')
+		case 'n':
+			out.WriteByte('\n')
+		case 'r':
+			out.WriteByte('\r')
+		case 't':
+			out.WriteByte('\t')
+		case 'x':
+			b, err := hex.DecodeString(text[i+2 : min(i+4, len(text))])
+			if err != nil || len(b) != 1 {
+				out.WriteByte(text[i])
+
+				continue
+			}
+
+			out.WriteByte(b[0])
+
+			i += 2
+		default:
+			out.WriteByte(text[i])
+
+			continue
+		}
+
+		i++
+	}
+
+	return out.String()
 }
 
 // ParseKV reads key=value lines. Values keep inner spaces; leading indentation goes.

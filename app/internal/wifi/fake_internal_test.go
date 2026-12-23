@@ -106,7 +106,7 @@ func (f *supplicant) handle(cmd string) string {
 
 		reply := "wpa_state=" + f.state + "\nmode=station\n"
 		if f.state == "COMPLETED" {
-			reply += fmt.Sprintf("ssid=%s\nid=%d\n", f.nets[f.current].ssid, f.current)
+			reply += fmt.Sprintf("ssid=%s\nid=%d\n", printfEncode(f.nets[f.current].ssid), f.current)
 		}
 
 		return reply
@@ -120,7 +120,7 @@ func (f *supplicant) handle(cmd string) string {
 		for i, ssid := range f.scan {
 			flags := map[string]string{"open": "[ESS]", "wep": "[WEP][ESS]"}[f.sys.security(ssid)]
 			flags = cmp.Or(flags, "[WPA2-PSK-CCMP][ESS]")
-			fmt.Fprintf(&rows, "aa:bb:cc:dd:ee:%02x\t2437\t-50\t%s\t%s\n", i, flags, ssid)
+			fmt.Fprintf(&rows, "aa:bb:cc:dd:ee:%02x\t2437\t-50\t%s\t%s\n", i, flags, printfEncode(ssid))
 		}
 
 		reply += rows.String()
@@ -129,6 +129,35 @@ func (f *supplicant) handle(cmd string) string {
 	default:
 		return ""
 	}
+}
+
+// printfEncode is an SSID as wpa_supplicant prints it in STATUS and SCAN_RESULTS (printf_encode
+// in its utils/common.c).
+func printfEncode(ssid string) string {
+	var out strings.Builder
+
+	for _, c := range []byte(ssid) {
+		switch c {
+		case '"', '\\':
+			out.WriteString(`\` + string(c))
+		case '\x1b':
+			out.WriteString(`\e`)
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		default:
+			if c >= ' ' && c <= '~' {
+				out.WriteByte(c)
+			} else {
+				fmt.Fprintf(&out, `\x%02x`, c)
+			}
+		}
+	}
+
+	return out.String()
 }
 
 // setNetwork is SET_NETWORK <id> <variable> <value>.

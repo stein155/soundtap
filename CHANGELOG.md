@@ -12,6 +12,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - When the SoundTap app puts SoundTap on a speaker that still runs Bose's software, it now takes the newest stable release once there is one (until then the newest alpha), as the install script does, and never a release that was withdrawn. Before, it took the release published last, even a withdrawn one.
 - A device on your network can no longer make the speaker run out of memory, or keep it busy for minutes, with a made-up AirPlay track description.
 - SoundTouch 20 and SoundTouch 20/30 Series III: a very long track title sent by a music app on your network no longer freezes the display and slows the whole speaker down.
+- A speaker whose saved network has a name with a curly apostrophe (as an iPhone's hotspot has), an accented letter, a quote or a backslash now finds that network on the air. Before, when its main network failed it never tried such a saved network and opened its setup network instead, and a network that was there but did not answer was reported as not found.
 
 ## [v0.1.0-alpha.45] - 2026-12-23
 

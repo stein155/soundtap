@@ -279,3 +279,30 @@ func TestNetworkIDsReadsEachSSIDBack(t *testing.T) {
 		}
 	}
 }
+
+// SCAN_RESULTS prints an SSID with wpa_supplicant's printf_encode; ParseScanResults gives back
+// the name's own bytes, so it compares equal to the SSID a network was saved with.
+func TestParseScanResultsUndoesTheSSIDEscapes(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range []struct{ printed, want string }{
+		{`Stein\xe2\x80\x99s iPhone`, "Stein’s iPhone"},
+		{`Say \"hi\"`, `Say "hi"`},
+		{`back\\slash`, `back\slash`},
+		{`a\tb\nc\rd\ee`, "a\tb\nc\rd\x1be"},
+		{`\xc3\xa9\xC3\xA9`, "éé"},
+		{`plain name`, "plain name"},
+		// Not what wpa_supplicant prints: kept as it is rather than guessed at.
+		{`odd\q`, `odd\q`},
+		{`cut\x4`, `cut\x4`},
+		{`end\`, `end\`},
+	} {
+		out := "bssid / frequency / signal level / flags / ssid\n" +
+			"aa:bb:cc:dd:ee:01\t2437\t-50\t[ESS]\t" + row.printed + "\n"
+
+		bss := wpactrl.ParseScanResults(out)
+		if len(bss) != 1 || bss[0].SSID != row.want {
+			t.Errorf("%s: SSID = %+v, want %q", row.printed, bss, row.want)
+		}
+	}
+}

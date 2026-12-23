@@ -52,9 +52,6 @@ const (
 	dbmScale = 2
 )
 
-// scanResultFields is SCAN_RESULTS' bssid, frequency, signal, flags and ssid.
-const scanResultFields = 5
-
 func (s *Speaker) ScanWifi(ctx context.Context) ([]speaker.WifiNetwork, error) {
 	err := live(ctx)
 	if err != nil {
@@ -332,41 +329,27 @@ func unescapeIW(text string) string {
 	return out.String()
 }
 
-// parseScanResults parses SCAN_RESULTS (tab-separated: bssid, freq, signal dBm,
-// flags, ssid) into networks, dropping hidden SSIDs and keeping the strongest per SSID.
+// parseScanResults parses SCAN_RESULTS (wpactrl.ParseScanResults, which undoes the SSID's
+// escapes) into networks, dropping hidden SSIDs and keeping the strongest per SSID.
 func parseScanResults(out string) []speaker.WifiNetwork {
 	seen := map[string]int{} // ssid -> index in result
 	strongest := map[string]int{}
 
 	var res []speaker.WifiNetwork
 
-	for i, line := range strings.Split(out, "\n") {
-		if i == 0 || strings.TrimSpace(line) == "" {
-			continue // header / blank
-		}
-
-		fields := strings.Split(line, "\t")
-		if len(fields) < scanResultFields {
-			continue
-		}
-
-		ssid := strings.TrimRight(fields[4], "\r") // spaces are part of the SSID
+	for _, bss := range wpactrl.ParseScanResults(out) {
+		ssid, dbm := bss.SSID, bss.Signal
 		if ssid == "" {
 			continue // hidden network
-		}
-
-		dbm, err := strconv.Atoi(strings.TrimSpace(fields[2]))
-		if err != nil {
-			continue
 		}
 
 		net := speaker.WifiNetwork{
 			SSID:   ssid,
 			Signal: dbmToken(dbm),
-			Secure: strings.Contains(fields[3], "WPA") || strings.Contains(fields[3], "WEP") ||
-				strings.Contains(fields[3], "RSN"),
-			WEP: strings.Contains(fields[3], "WEP") && !strings.Contains(fields[3], "WPA") &&
-				!strings.Contains(fields[3], "RSN"),
+			Secure: strings.Contains(bss.Flags, "WPA") || strings.Contains(bss.Flags, "WEP") ||
+				strings.Contains(bss.Flags, "RSN"),
+			WEP: strings.Contains(bss.Flags, "WEP") && !strings.Contains(bss.Flags, "WPA") &&
+				!strings.Contains(bss.Flags, "RSN"),
 		}
 		if idx, ok := seen[ssid]; ok {
 			if dbm > strongest[ssid] {

@@ -1871,3 +1871,50 @@ func TestPMFJoinFailureReason(t *testing.T) {
 		})
 	}
 }
+
+// wpa_supplicant prints an SSID escaped (printf_encode): a name with a UTF-8 apostrophe, as an
+// iPhone's hotspot has, with a quote or a backslash, or 32 bytes of accented letters must still be
+// found in its scan. Unescaped, the other saved network in range was never tried and the setup AP
+// opened instead, and a network that was there but never answered read as not found.
+func TestSavedNetworksWithOddNamesAreFoundInTheScan(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{
+		"Stein’s iPhone", `Say "hi"`, `back\slash`, strings.Repeat("é", MaxSSIDBytes/len("é")), "tab\there",
+	} {
+		t.Run("other saved network", func(t *testing.T) {
+			t.Parallel()
+
+			bench := newRig(t, "spotty")
+			home, other := NewRecord("home", "", "homepass1"), NewRecord(name, "", "otherpass1")
+			bench.write(bench.conf, home)
+			bench.write(bench.conf+".good", home)
+			bench.write(bench.conf+".known", home, other)
+			bench.sys.where["home"] = "refused"
+			bench.sys.where[name] = "ok"
+			bench.sys.keys[name] = "otherpass1"
+			bench.sys.scan = []string{"home", name}
+			bench.start()
+			bench.eventually("the join of "+name, func() bool { return bench.joinCount() == 1 })
+
+			if bench.sys.called("hostapd") {
+				t.Errorf("%q: the setup AP opened although the saved network was in range", name)
+			}
+		})
+
+		t.Run("in range, never answers", func(t *testing.T) {
+			t.Parallel()
+
+			bench := newRig(t, "rhino")
+			bench.save(name, "homepass1")
+			bench.sys.scan = []string{name}
+			bench.start()
+			bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") })
+
+			got := strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed")))
+			if got != "timeout" {
+				t.Errorf("%q: join failed = %q, want timeout", name, got)
+			}
+		})
+	}
+}
