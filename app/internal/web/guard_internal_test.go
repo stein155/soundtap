@@ -578,7 +578,7 @@ func TestUnsentBodyDoesNotHoldTheConnection(t *testing.T) {
 
 	const window = 50 * time.Millisecond
 
-	srv := httptest.NewServer(bodyDeadline(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(bodyWindow(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		apiError(w, http.StatusForbidden, "forbidden host")
 	}), window))
 	defer srv.Close()

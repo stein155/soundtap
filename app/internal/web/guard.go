@@ -174,10 +174,10 @@ const bodyReadTimeout = 30 * time.Second
 // lets through afresh. Not http.Server.ReadTimeout: a read deadline that passes cancels the
 // request, and an event stream or a press wait without a body has to outlive any window.
 func BodyDeadline(next http.Handler) http.Handler {
-	return bodyDeadline(next, bodyReadTimeout)
+	return bodyWindow(next, bodyReadTimeout)
 }
 
-func bodyDeadline(next http.Handler, window time.Duration) http.Handler {
+func bodyWindow(next http.Handler, window time.Duration) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.ContentLength != 0 { // -1 is a chunked body of unknown length
 			_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(window))
