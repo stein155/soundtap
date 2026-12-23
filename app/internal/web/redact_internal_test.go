@@ -301,8 +301,10 @@ func TestScrubNumbersPersonalDeviceHosts(t *testing.T) {
 	red := newRedactorFrom(nil)
 
 	got := red.scrub(strings.Join([]string{
-		"browse     : 12:57:52 ignored: no id in TXT: rnzeroconf-4A6A8551 on wlan0 (iPhone-van-Jan.local 192.168.1.5:63430)",
-		"browse     : 12:58:06 ignored: no id in TXT: rnzeroconf-F1EB4732 on wlan0 (iphone-van-jan.local 192.168.1.5:63432)",
+		"browse     : 12:57:52 ignored: no id in TXT: rnzeroconf-4A6A8551 on wlan0 " +
+			"(iPhone-van-Jan.local 192.168.1.5:63430)",
+		"browse     : 12:58:06 ignored: no id in TXT: rnzeroconf-F1EB4732 on wlan0 " +
+			"(iphone-van-jan.local 192.168.1.5:63432)",
 		"resolved Jans-MacBook-Pro.local, Annes-iPad.local and iPhone-de-Marie.local",
 		"speaker werkkamer.local 192.168.1.7 and soundtap.local",
 	}, "\n"))
