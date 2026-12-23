@@ -114,7 +114,7 @@ func TestEventStreamOutlivesTheWriteDeadline(t *testing.T) {
 	}, slog.New(slog.DiscardHandler))
 
 	api := httptest.NewServer(progressWrites(jsonRouterErrors(http.HandlerFunc(srv.events)), streamIdle))
-	defer api.Close()
+	t.Cleanup(api.Close) // after streamLines' Cleanup has closed the stream: Close waits for it
 
 	lines := streamLines(t, api, api.URL+"/api/events")
 
@@ -143,7 +143,7 @@ func TestProxiedEventStreamOutlivesTheWriteDeadline(t *testing.T) {
 			w.(http.Flusher).Flush()
 		}
 	}))
-	defer peer.Close()
+	t.Cleanup(peer.Close)
 
 	target, err := url.Parse(peer.URL)
 	if err != nil {
@@ -153,7 +153,7 @@ func TestProxiedEventStreamOutlivesTheWriteDeadline(t *testing.T) {
 	proxy := &httputil.ReverseProxy{Rewrite: func(pr *httputil.ProxyRequest) { pr.SetURL(target) }}
 
 	api := httptest.NewServer(progressWrites(jsonRouterErrors(proxy), streamIdle))
-	defer api.Close()
+	t.Cleanup(api.Close) // after streamLines' Cleanup has closed the stream: Close waits for it
 
 	lines := streamLines(t, api, api.URL+"/api/devices/peer/api/events")
 
@@ -185,7 +185,11 @@ func streamLines(t *testing.T, api *httptest.Server, target string) <-chan strin
 
 		scanner := bufio.NewScanner(resp.Body)
 		for scanner.Scan() {
-			lines <- scanner.Text()
+			select {
+			case lines <- scanner.Text():
+			case <-req.Context().Done(): // the test is over: nobody reads the heartbeats now
+				return
+			}
 		}
 	}()
 
