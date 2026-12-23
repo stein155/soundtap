@@ -88,6 +88,16 @@
   }
  },
  {
+  "origin": "original",
+  "source": "made for this project: the Presets and Player home-screen widgets (app/frontend/src/native/widget) as Android's widget picker previews them (app/frontend/widget-config.js)",
+  "version": "n/a",
+  "license": "SoundTap project (GPL-3.0-or-later, see LICENSE)",
+  "files": {
+   "app/frontend/assets/widget-player.png": "c1475a3935ccfaeaf2bfac71dbb288b3667a381de4c900262a6204061739476c",
+   "app/frontend/assets/widget-presets.png": "f4c97e29b04cee9201ff68ad70ad0b9e3666471d3adbe4c2615a779261798911"
+  }
+ },
+ {
   "origin": "generated",
   "source": "app/desktop/scripts/icon.py draws app/desktop/icon.png from app/frontend/assets/icon.png; npx tauri icon makes app/desktop/src-tauri/icons from it",
   "version": "n/a",
