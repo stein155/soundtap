@@ -9,6 +9,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- The Bluetooth, AirPlay or Spotify player could crash as its stream ended, when the stop came while it was still handing audio on. It now finishes handing it on and stops cleanly.
 - When the SoundTap app puts SoundTap on a speaker that still runs Bose's software, it now takes the newest stable release once there is one (until then the newest alpha), as the install script does, and never a release that was withdrawn. Before, it took the release published last, even a withdrawn one.
 - A device on your network can no longer make the speaker run out of memory, or keep it busy for minutes, with a made-up AirPlay track description.
 - SoundTouch 20 and SoundTouch 20/30 Series III: a very long track title sent by a music app on your network no longer freezes the display and slows the whole speaker down.
