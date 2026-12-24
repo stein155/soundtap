@@ -1117,16 +1117,21 @@ body:has(.st-home) .st-footer__inner {
   font-size: clamp(18px, 1.9vw, 24px);
 }
 
-/* hero-*.png is 1600 by 900; the phones and speakers are its lower 448 pixels. */
+/* hero-*.png is 1600 by 1080; its title and buttons are the page's own here, so only the
+   devices and speakers show: its lower 580 pixels. */
 .st-hero__shots {
   width: min(1600px, 100vw);
-  margin: 24px auto 0;
-  aspect-ratio: 1600 / 448;
+  margin: 24px 0 0;
+  aspect-ratio: 1600 / 580;
   position: relative;
   left: 50%;
   transform: translateX(-50%);
-  /* The middle phone runs past the crop's top: fade it in instead of cutting it off. */
-  mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+  /* The light behind the devices and the floor under them fade into the page, above the laptop
+     and beside the speakers, instead of ending in an edge. */
+  mask-image:
+    linear-gradient(to bottom, transparent 0, #000 8%),
+    linear-gradient(to right, transparent 0, #000 2.5%, #000 97%, transparent 100%);
+  mask-composite: intersect;
 }
 
 .st-hero__shots img {

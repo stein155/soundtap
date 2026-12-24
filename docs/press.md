@@ -56,7 +56,7 @@ Free to use with a credit to SoundTap.
 
 - Logo: [logo.svg](assets/logo.svg)
 - Social preview, 1280 × 640: [social-preview.png](assets/social-preview.png)
-- Hero, the app between a speaker and a soundbar:
+- Hero, the app on a laptop, a tablet and a phone between two speakers:
   [light](assets/hero-light.png), [dark](assets/hero-dark.png)
 - Features: [light](assets/features-light.png), [dark](assets/features-dark.png)
 - Five app screens: [light](assets/screens.png), [dark](assets/screens-dark.png)
