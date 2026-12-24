@@ -310,7 +310,7 @@ describe('SpotifyLibrary', () => {
       next: 50,
     };
     const l = library({ trail: [{ kind: 'show', uri: LEX.uri, title: LEX.name }], page: show });
-    render(<SpotifyLibrary library={l} player={IDLE} {...atHome} />);
+    const { rerender } = render(<SpotifyLibrary library={l} player={IDLE} {...atHome} />);
     expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
     expect(screen.queryByText('Songs')).toBeNull();
     const row = screen.getByRole('button', { name: /^#507/u });
@@ -325,5 +325,13 @@ describe('SpotifyLibrary', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
     expect(l.loadMore).toHaveBeenCalled();
+    // The speaker has no URI for an episode: its name marks the row that plays.
+    const plain = row.childElementCount;
+    const playing: Player = {
+      status: 'playing',
+      station: { name: EPISODE.name, art: '', tuneInId: '', track: EPISODE.name, artist: LEX.name },
+    };
+    rerender(<SpotifyLibrary library={l} player={playing} {...atHome} />);
+    expect(screen.getByRole('button', { name: /^#507/u }).childElementCount).toBe(plain + 1);
   });
 });

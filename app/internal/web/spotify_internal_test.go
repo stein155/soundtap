@@ -6,8 +6,10 @@ package web
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -116,5 +118,55 @@ func TestSpotifyRoutesWithoutReceiver(t *testing.T) {
 
 	if !strings.Contains(w.Body.String(), `"state":"unavailable"`) {
 		t.Errorf("status: %s", w.Body)
+	}
+}
+
+// rememberingBackend records what the play handler names on the speaker.
+type rememberingBackend struct {
+	*countingBackend
+
+	remembered [][3]string
+}
+
+func (b *rememberingBackend) RememberSpotify(uri, name, art string) {
+	b.remembered = append(b.remembered, [3]string{uri, name, art})
+}
+
+// An episode is named on the speaker without a URI, so a held key does not store it, nor
+// what played before it; a song keeps its URI.
+func TestSpotifyPlayNamesAnEpisodeWithoutURI(t *testing.T) {
+	t.Parallel()
+
+	var backend *rememberingBackend
+
+	srv, _, _ := radioServerWith(t, func(sp *countingBackend) Backend {
+		backend = &rememberingBackend{countingBackend: sp, remembered: nil}
+
+		return backend
+	})
+	ctl := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "{}")
+	}))
+	t.Cleanup(ctl.Close)
+
+	srv.spotify = spotify.New()
+	srv.spotify.Ctl = ctl.URL
+
+	const episode, track = "spotify:episode:0t3NFoql3jFVlFW5iTWfIN", "spotify:track:4Wz1qVlDlRdG4iyDxORgSw"
+
+	for _, uri := range []string{episode, track} {
+		body := `{"uri":"` + uri + `","item":{"uri":"` + uri + `","name":"N","art":"a"}}`
+		rec := httptest.NewRecorder()
+		srv.spotifyPlay(rec, httptest.NewRequestWithContext(
+			t.Context(), http.MethodPost, "/api/spotify/play", strings.NewReader(body)))
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", uri, rec.Code, rec.Body)
+		}
+	}
+
+	want := [][3]string{{"", "N", "a"}, {track, "N", "a"}}
+	if !slices.Equal(backend.remembered, want) {
+		t.Errorf("remembered %v, want %v", backend.remembered, want)
 	}
 }

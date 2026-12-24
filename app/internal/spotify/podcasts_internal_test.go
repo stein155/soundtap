@@ -208,8 +208,10 @@ func TestFollowedShowsLatestFirstAcrossPages(t *testing.T) {
 	}
 	ctl := newCtl("connected", "listener", nil)
 	ctl.shows = map[string]string{
-		"":   item(older, 100) + str(2, "p2"),
-		"p2": item(newer, 200) + item(gone, 300, num(3, 1)) + str(1, str(1, "spotify:track:"+trackB62)),
+		"": item(older, 100) + str(2, "p2"),
+		// Older again, and its own token as the next: listed once, and asked no further.
+		"p2": item(newer, 200) + item(gone, 300, num(3, 1)) + str(1, str(1, "spotify:track:"+trackB62)) +
+			item(older, 100) + str(2, "p2"),
 	}
 	ctl.mercury = map[string]string{
 		"hm://metadata/4/show/" + older: showProto(older, "Older"),
@@ -297,6 +299,23 @@ func TestPlayAnEpisodeOnItsOwn(t *testing.T) {
 		err := client.Play(t.Context(), refused[0], refused[1])
 		if !errors.Is(err, ErrInvalid) {
 			t.Errorf("Play(%q, %q) = %v", refused[0], refused[1], err)
+		}
+	}
+}
+
+// An old episode may have only a year, or a year and a month (sint32 fields: 2·n).
+func TestReadDateKeepsWhatIsThere(t *testing.T) {
+	t.Parallel()
+
+	for body, want := range map[string]string{
+		num(1, 4040) + num(2, 6) + num(3, 2): "2020-03-01",
+		num(1, 4040) + num(2, 6):             "2020-03",
+		num(1, 4040) + num(2, 26):            "2020",
+		num(2, 6):                            "",
+	} {
+		got, err := readDate([]byte(body))
+		if err != nil || got != want {
+			t.Errorf("readDate = %q, %v; want %q", got, err, want)
 		}
 	}
 }

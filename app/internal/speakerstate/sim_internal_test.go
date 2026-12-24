@@ -560,6 +560,31 @@ func TestHoldStoresSpotifyFromWebUI(t *testing.T) {
 	}
 }
 
+// Something no preset can hold, such as a podcast episode, is named on the speaker but
+// leaves nothing for a held key to store: not even the list that played before it.
+func TestSpotifyWithoutURINamedButNotStored(t *testing.T) {
+	t.Parallel()
+
+	spk := New()
+	ctx := context.Background()
+
+	spk.RememberSpotify("", "Episode", "ep.jpg")
+	_ = spk.SetSource(ctx, "SPOTIFY")
+
+	now, _ := spk.NowPlaying(ctx)
+	if now.Station != "Episode" || now.Location != "" || spk.CanStorePreset() {
+		t.Fatalf("first play: %+v, storable %v", now, spk.CanStorePreset())
+	}
+
+	spk.RememberSpotify("spotify:album:4aawyAB9vmqN3uQ7FjRGTy", "Album", "")
+	spk.RememberSpotify("", "Next episode", "")
+
+	now, _ = spk.NowPlaying(ctx)
+	if now.Station != "Next episode" || spk.CanStorePreset() {
+		t.Fatalf("after an album: %+v, storable %v", now, spk.CanStorePreset())
+	}
+}
+
 // A volume change whose hook runs late must not overwrite a newer change already
 // delivered.
 func TestVolumeHookDropsStaleLevel(t *testing.T) {

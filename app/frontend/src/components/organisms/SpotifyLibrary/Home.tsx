@@ -68,8 +68,8 @@ export interface OpenSearch {
 
 // The library's top level, laid out as Stockholm's: the search bar, a ribbon per part, the
 // songs as a row under them. Stockholm's featured, genre and chart ribbons need Spotify's
-// catalogue, which this session cannot read. A pick for an alarm leaves the podcasts out: an
-// alarm cannot start an episode.
+// catalogue, which this session cannot read. A pick for an alarm or a scene leaves the podcasts
+// out: neither can start an episode.
 export function Home({
   library,
   search,

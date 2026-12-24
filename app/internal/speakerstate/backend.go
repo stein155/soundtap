@@ -524,7 +524,7 @@ func (s *Speaker) SetSource(ctx context.Context, source string) error {
 	s.lock()
 
 	if s.source != source {
-		if source == sourceSpotify && s.spotifyItem.Location != "" {
+		if source == sourceSpotify && s.spotifyItem.Source == sourceSpotify {
 			p := s.spotifyItem
 			s.applySourceLocked(source, p.Location, p.Name, p.Art)
 		} else {

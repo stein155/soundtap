@@ -72,7 +72,8 @@ function Songs({
 }
 
 // What a search found. The artists stand first, as one low row: under ten songs nobody saw
-// them. A pick for an alarm leaves the podcasts out: an alarm cannot start an episode.
+// them. A pick for an alarm or a scene leaves the podcasts out: neither can start
+// an episode.
 function Found({
   library,
   found,

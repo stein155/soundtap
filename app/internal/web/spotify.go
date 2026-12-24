@@ -310,9 +310,14 @@ func (s *Server) spotifyPlay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if rb, ok := s.backend.(interface{ RememberSpotify(uri, name, art string) }); ok && body.Item != nil {
-		if validSpotifyPreset(body.Item.URI) {
-			rb.RememberSpotify(body.Item.URI, body.Item.Name, body.Item.Art)
+		// What no preset can hold, such as a podcast episode, is named but has no URI: a
+		// held key then stores nothing, rather than the list that played before it.
+		uri := body.Item.URI
+		if !validSpotifyPreset(uri) {
+			uri = ""
 		}
+
+		rb.RememberSpotify(uri, body.Item.Name, body.Item.Art)
 	}
 
 	s.hub.nudge()

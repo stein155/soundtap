@@ -82,7 +82,7 @@ const (
 // msPerSecond bounds an episode's length in milliseconds by maxTrackSeconds.
 const msPerSecond = 1000
 
-// imageSizeDefault is the ~300 px image, the one a list shows.
+// imageSizeDefault is the 600 px image, the one a list shows.
 const imageSizeDefault = 0
 
 // showMeta is a show as the metadata service has it.
@@ -464,7 +464,10 @@ func (c *Client) FollowedShows(ctx context.Context) ([]Show, error) {
 
 	ids := make([]string, 0, len(followed))
 	for _, show := range followed {
-		ids = append(ids, show.id)
+		// A show could be on two pages; it is listed once.
+		if !slices.Contains(ids, show.id) {
+			ids = append(ids, show.id)
+		}
 	}
 
 	return each(ctx, ids, func(ctx context.Context, showID string) (Show, error) {

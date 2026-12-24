@@ -302,7 +302,9 @@ someone else started; the button beside the speaker's name looks at once.
 Yes, as **Spotify Connect**: the speaker shows up in the Spotify app like any other Connect
 speaker. You never type your Spotify password into SoundTap. Once you have played to it from
 the Spotify app, you can also search Spotify and browse your playlists, albums and liked songs
-from the speaker's page, and store them as presets. The speaker sends what you search for to
+from the speaker's page, and store them as presets. Spotify's podcasts are there too: search
+for one, or open one you follow on Spotify, and tap an episode to play it. An episode cannot go
+on a preset. The speaker sends what you search for to
 Spotify, with the account it is linked to. Spotify Connect on third-party speakers needs **Spotify
 Premium**.
 

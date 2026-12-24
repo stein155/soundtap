@@ -76,27 +76,30 @@ export interface SpotifyHome {
 interface Extras {
   recent: SpotifyRecent[];
   following: SpotifyArtist[];
-  shows: SpotifyShow[];
 }
 
-// The home list: the playlists, and as extras the recent plays, followed artists and
-// followed podcasts. A
+// The home list: the playlists, and as extras the recent plays and followed artists. A
 // failed extra hides its group; the rest of the library still works. The list counts as
 // loaded once the extras have answered too: the recent plays came in above the playlists,
-// and the artists below them, after the page had shown, and pushed it about.
+// and the artists below them, after the page had shown, and pushed it about. The followed
+// podcasts do not hold it up: each needs a request of its own, which for many shows takes
+// seconds; their row comes in below the artists when they are there.
 export function useSpotifyHome(ready: boolean): SpotifyHome {
   const { playlists, homeLoaded } = usePlaylists(ready);
   const [extras, setExtras] = useState<Extras | null>(null);
+  const [shows, setShows] = useState<SpotifyShow[]>([]);
   useEffect(() => {
     if (!ready) return undefined;
     let alive = true;
-    void Promise.all([
-      spotifyRecent().catch(() => []),
-      spotifyFollowing().catch(() => []),
-      spotifyFollowedShows().catch(() => []),
-    ]).then(([recent, following, shows]) => {
-      if (alive) setExtras({ recent, following, shows });
-    });
+    void Promise.all([spotifyRecent().catch(() => []), spotifyFollowing().catch(() => [])]).then(
+      ([recent, following]) => {
+        if (alive) setExtras({ recent, following });
+      }
+    );
+    void spotifyFollowedShows().then(
+      (followed) => alive && setShows(followed),
+      () => undefined
+    );
     return () => {
       alive = false;
     };
@@ -106,6 +109,6 @@ export function useSpotifyHome(ready: boolean): SpotifyHome {
     homeLoaded: homeLoaded && extras !== null,
     recent: extras?.recent ?? [],
     following: extras?.following ?? [],
-    shows: extras?.shows ?? [],
+    shows,
   };
 }

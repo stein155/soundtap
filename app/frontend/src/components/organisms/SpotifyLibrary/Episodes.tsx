@@ -60,7 +60,8 @@ export function Episodes({
               { name: episode.name, artist: episode.show?.name ?? '', artwork: episode.artwork }
             );
           }}
-          state={episode.uri === player.station?.tuneInId ? rowState(player.status) : 'idle'}
+          // An episode has no URI on the speaker (no preset can hold it): it goes by its name.
+          state={episode.name === player.station?.track ? rowState(player.status) : 'idle'}
         />
       ))}
     </SheetGroup>
