@@ -505,8 +505,9 @@ func TestSpeakersExchangeTheirScenes(t *testing.T) {
 		t.Errorf("%d requests", requests)
 	}
 
+	// Made in the same millisecond, the two sort by the random end of their ids.
 	for _, each := range []http.Handler{handler, counted} {
-		if got := sceneNames(t, each); !slices.Equal(got, []string{"Mine", "Theirs"}) {
+		if got := slices.Sorted(slices.Values(sceneNames(t, each))); !slices.Equal(got, []string{"Mine", "Theirs"}) {
 			t.Errorf("got %v", got)
 		}
 	}
