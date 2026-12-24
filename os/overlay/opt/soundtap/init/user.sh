@@ -113,12 +113,13 @@ migrate_nv_owner() {
 	done
 	# The tree is librespot's, which takes its input from the internet: a link it left in place of
 	# one of its directories would have the chmod below, as root, land on what the link names.
-	for f in "${NV_DIR}/spotify/cache" "${NV_DIR}/spotify/system"; do
-		[ ! -L "${f}" ] || rm -f "${f}"
-	done
-	mkdir -p "${NV_DIR}/spotify/cache" "${NV_DIR}/spotify/system"
-	find "${NV_DIR}/spotify" ! -user spotify -exec chown -h spotify:audio {} + 2>>"${LOG}" || log "ERROR: ${NV_DIR}/spotify not librespot's"
-	chmod 0700 "${NV_DIR}/spotify" "${NV_DIR}/spotify/system"
+	# nv_dir puts a directory there instead; without all three nothing is chmodded.
+	if { nv_dir "${NV_DIR}/spotify" && nv_dir "${NV_DIR}/spotify/cache" && nv_dir "${NV_DIR}/spotify/system"; } 2>>"${LOG}"; then
+		find "${NV_DIR}/spotify" ! -user spotify -exec chown -h spotify:audio {} + 2>>"${LOG}" || log "ERROR: ${NV_DIR}/spotify not librespot's"
+		chmod 0700 "${NV_DIR}/spotify" "${NV_DIR}/spotify/system"
+	else
+		log "ERROR: ${NV_DIR}/spotify is not a directory tree; librespot's state is left as it is"
+	fi
 	# shairport-sync keeps its Apple Home pairings here (home_state_file).
 	{ mkdir -p "${NV_DIR}/airplay" && chown -R airplay:audio "${NV_DIR}/airplay" && chmod 0700 "${NV_DIR}/airplay"; } || log "ERROR: ${NV_DIR}/airplay not shairport's"
 }

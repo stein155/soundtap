@@ -147,6 +147,19 @@ class MigrateNVOwner(unittest.TestCase):
             self.assertFalse(system.is_symlink(), "root's chmod 0700 follows the link")
             self.assertTrue(system.is_dir())
 
+    def test_a_link_that_cannot_be_removed_is_not_chmodded(self) -> None:
+        """When the link stays (flash went read-only), root's chmod is not run on it."""
+        with tempfile.TemporaryDirectory() as d:
+            init = InitScript(d)
+            for cmd in ("chown", "chgrp", "chmod", "rm"):
+                init.stub(cmd)
+            (init.run_dir / "persistent-storage").touch()
+            (init.nv / "spotify").mkdir(parents=True)
+            (init.nv / "spotify" / "system").symlink_to(Path(d))
+            init.run("SOUNDTAPD_USER=soundtapd\nmigrate_nv_owner\necho went-on")
+            self.assertFalse(any("spotify" in c for c in owner_calls(init) if c.startswith("chmod")))
+            self.assertIn("not a directory tree", init.log.read_text())
+
     def test_first_boot_hands_everything_over(self) -> None:
         """The first boot hands soundtapd its state, but not root's clock file or init's boot logs."""
         calls, log = self.migrate("root")  # none of the test's files is root's: an old build's
