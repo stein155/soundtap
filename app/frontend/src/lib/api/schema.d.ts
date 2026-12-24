@@ -5173,7 +5173,7 @@ export interface paths {
         put?: never;
         /**
          * Keep SoundTap on an untested model
-         * @description The owner says that sound and network work: the boot is confirmed and the question does not come back on this speaker. works must be true; `POST /api/devices/{device}/trial/back` is the other answer. Needs no key held on the speaker: nobody has tested the keys of these models. A 500 with code internal means that the approval is kept but confirming this start failed: the next start confirms.
+         * @description The owner says that sound and network work: the boot is confirmed and the question does not come back on this speaker. works must be true; `POST /api/devices/{device}/trial/back` is the other answer. Needs no key held on the speaker: nobody has tested the keys of these models. status kept: the approval is kept, but confirming this start failed; the next start confirms. On an error nothing was kept.
          */
         post: {
             parameters: {
@@ -5207,12 +5207,21 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            status: "confirmed";
+                            status: "confirmed" | "kept";
                         };
                     };
                 };
                 /** @description code conflict: this boot is not on trial, or its trial was answered already. */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description code storage_full: no room to keep the approval. */
+                507: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5277,8 +5286,26 @@ export interface paths {
                         };
                     };
                 };
-                /** @description code conflict: this boot is not on trial, or its trial was answered already. */
+                /** @description code not_confirmed: nobody held a key on the speaker. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description code conflict: this boot is not on trial, or its trial was answered already; busy: an install or a BCO flash is running; confirm_superseded: a later request waits for the key. */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description code unsupported: this speaker's bootloader does not count starts, so it cannot go back. */
+                501: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5334,6 +5361,24 @@ export interface paths {
                 };
                 /** @description code conflict: this boot is not on trial, or its trial was answered already. */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description code precondition_failed: the speaker is muted or its volume is 0. */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description code unavailable: the sound did not reach the audio output. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5812,7 +5857,7 @@ export interface components {
             active: boolean;
             /** @description Seconds until the speaker goes back by itself. 0 when not active. */
             secondsLeft: number;
-            /** @description True when this speaker cannot go back by itself: its bootloader does not count starts, so secondsLeft leads nowhere and POST /api/trial/back answers 501. Absent otherwise. */
+            /** @description True when this speaker cannot go back by itself: its bootloader does not count starts, so secondsLeft leads nowhere and `POST /api/devices/{device}/trial/back` answers 501. Absent otherwise. */
             noWayBack?: boolean;
         };
         Info: {

@@ -18,9 +18,12 @@ export async function getTrial(speaker?: string): Promise<Trial | null> {
   }
 }
 
-// Sound and network work: SoundTap stays, and the question does not come back.
-export async function keepTrial(speaker?: string): Promise<unknown> {
-  return send('/api/trial', 'POST', { works: true }, speaker);
+// Sound and network work: SoundTap stays, and the question does not come back. Whether this start
+// is confirmed too: where that failed the answer is kept, and the next start does the rest.
+export async function keepTrial(speaker?: string): Promise<boolean> {
+  const said = await send('/api/trial', 'POST', { works: true }, speaker);
+  const status = typeof said === 'object' && said !== null && 'status' in said ? said.status : '';
+  return status !== 'kept';
 }
 
 // They do not: once a key was held on the speaker (ADR 0055) it restarts into the software it

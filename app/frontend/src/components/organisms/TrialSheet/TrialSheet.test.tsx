@@ -65,7 +65,10 @@ async function ask() {
   const user = userEvent.setup();
   page();
   await user.click(await screen.findByRole('button', { name: 'Attic · Does SoundTap work?' }));
-  return { user, sheet: within(await dialog()) };
+  const sheet = await dialog();
+  // Its entrance: not drawn in the first frame.
+  await waitFor(() => expect(sheet).toBeVisible());
+  return { user, sheet: within(sheet) };
 }
 const closed = async () =>
   waitFor(() => expect(screen.queryByRole('dialog', { name: 'Does SoundTap work?' })).toBeNull());
@@ -81,6 +84,7 @@ afterEach(() => {
 
 describe('a speaker on trial', () => {
   it('asks its owner, says until when, and stays once it works', async () => {
+    vi.mocked(keepTrial).mockResolvedValue(true);
     const { user, sheet } = await ask();
     expect(sheet.getByText(/Do you hear sound from Attic/u)).toBeVisible();
     expect(sheet.getByText(/Attic goes back by itself in 23 hours/u)).toBeVisible();
@@ -150,10 +154,39 @@ describe('a speaker on trial', () => {
   });
 
   it('says that an answer is kept when only the speaker’s own part failed', async () => {
+    vi.mocked(keepTrial).mockResolvedValue(false);
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'It works, keep SoundTap' }));
+    await closed();
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining('Your answer is saved.'));
+  });
+
+  it('keeps asking when the answer was not saved', async () => {
     vi.mocked(keepTrial).mockRejectedValue(refused(500, 'internal'));
     const { user, sheet } = await ask();
     await user.click(sheet.getByRole('button', { name: 'It works, keep SoundTap' }));
-    expect(await sheet.findByRole('alert')).toHaveTextContent('Your answer is saved.');
+    expect(await sheet.findByRole('alert')).toHaveTextContent('Couldn’t save your answer.');
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  // Another speaker of an older release passes the request on, and does not wait for the key.
+  it('tells the way back without a key when the request got lost', async () => {
+    vi.mocked(endTrial).mockRejectedValue(refused(502, 'unavailable'));
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'It doesn’t work, go back' }));
+    await user.click(await screen.findByRole('button', { name: 'Go back' }));
+    expect(await sheet.findByText(/leave the question unanswered: Attic goes back/u)).toBeVisible();
+  });
+
+  it('opens again without the error of the last time', async () => {
+    vi.mocked(playTrialSound).mockRejectedValue(refused(409, 'busy'));
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'Play test sound' }));
+    await sheet.findByRole('alert');
+    act(() => closeTrial());
+    await closed();
+    act(() => openTrial('attic'));
+    expect(within(await dialog()).queryByRole('alert')).toBeNull();
   });
 
   it('is asked on the Updates page too', async () => {
@@ -318,6 +351,50 @@ describe('asking the speakers', () => {
     expect(vi.mocked(getTrial).mock.calls).toEqual([['attic']]);
     await act(async () => vi.advanceTimersByTimeAsync(1000));
     expect(screen.queryByText(/Does SoundTap work/u)).toBeNull();
+  });
+
+  const tick = async (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+
+  it('opens it later when the first answer came too early', async () => {
+    vi.useFakeTimers();
+    vi.mocked(getTrial).mockResolvedValue(over);
+    expectTrial({ ip: '192.0.2.30', deviceID: 'A0F6FD000030' });
+    page();
+    await tick(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    vi.mocked(getTrial).mockImplementation(async (id) => (id === 'attic' ? waiting : over));
+    await tick(60_000);
+    expect(screen.getByRole('dialog', { name: 'Does SoundTap work?' })).toBeInTheDocument();
+  });
+
+  it('never puts another speaker in place of the one on show', async () => {
+    vi.useFakeTimers();
+    vi.mocked(getTrial).mockResolvedValue(waiting);
+    page();
+    await tick(0);
+    act(() => {
+      openTrial('');
+      expectTrial({ ip: '192.0.2.30', deviceID: 'A0F6FD000030' });
+    });
+    await tick(60_000);
+    expect(screen.getByText(/Do you hear sound from Kitchen/u)).toBeInTheDocument();
+    act(() => closeTrial());
+    await tick(60_000);
+    expect(screen.getByText(/Do you hear sound from Attic/u)).toBeInTheDocument();
+  });
+
+  it('says that a speaker went back once its time is over and it is gone', async () => {
+    vi.useFakeTimers();
+    vi.mocked(getTrial).mockImplementation(async (id) =>
+      id === 'attic' ? { active: true, secondsLeft: 30 } : over
+    );
+    const view = page();
+    await tick(0);
+    act(() => openTrial('attic'));
+    view.rerender(<Page all={[kitchen, { ...attic, online: false }]} />);
+    await tick(60_000);
+    expect(screen.getByText(/Attic is going back/u)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Attic · /u })).toBeNull();
   });
 
   it('keeps the question while the speaker does not answer', async () => {

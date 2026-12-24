@@ -63,7 +63,7 @@ function Question({
         </Hint>
       )}
       {/* Nobody has tested this model's keys: the way back without them. */}
-      {failure?.unpressed === true && when !== null && (
+      {failure?.alone === true && when !== null && (
         <Hint>{t('trialBackAlone', { name, when })}</Hint>
       )}
       {press}
@@ -183,7 +183,10 @@ export function TrialSheet({
         title={t('trialBackTitle')}
         body={t('trialBackBody', { name })}
         confirmLabel={t('trialBackConfirm')}
-        onConfirm={answer.back}
+        onConfirm={() => {
+          // Not while it closes: the sheet behind it may be another speaker's by then.
+          if (sure) answer.back();
+        }}
         onClose={() => setAsking(null)}
       />
     </>

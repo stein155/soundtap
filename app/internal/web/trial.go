@@ -130,6 +130,14 @@ func (s *Server) approveTrial(w http.ResponseWriter, r *http.Request) {
 		err = s.trial.Approve(r.Context())
 	}
 
+	// Kept, so the question is answered; an approval that could not be written is an error.
+	if errors.Is(err, ErrApprovedUnconfirmed) {
+		s.log.Warn("trial", "err", err)
+		writeJSON(w, http.StatusOK, map[string]string{"status": "kept"})
+
+		return
+	}
+
 	if err != nil {
 		s.trialFailed(w, "approve SoundTap", err)
 
@@ -213,8 +221,6 @@ func (s *Server) trialFailed(w http.ResponseWriter, what string, err error) {
 		apiError(w, http.StatusPreconditionFailed, ErrTrialMuted.Error())
 	case errors.Is(err, ErrTrialSilent):
 		apiError(w, http.StatusServiceUnavailable, ErrTrialSilent.Error())
-	case errors.Is(err, ErrApprovedUnconfirmed):
-		s.fail(w, ErrApprovedUnconfirmed.Error(), err)
 	default:
 		s.fail(w, what+" failed", err)
 	}

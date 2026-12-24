@@ -175,8 +175,13 @@ func TestTrialActions(t *testing.T) {
 		{
 			"approved, not confirmed", approve, `{"works":true}`,
 			fakeTrial{approve: web.ErrApprovedUnconfirmed},
-			nil,
-			500, "the approval is kept", 0,
+			nil, 200, `"status":"kept"`, 0,
+			[]string{"approve"},
+		},
+		{
+			"approval not written", approve, `{"works":true}`,
+			fakeTrial{approve: syscall.EROFS},
+			nil, 500, "internal", 0,
 			[]string{"approve"},
 		},
 

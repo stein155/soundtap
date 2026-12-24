@@ -219,7 +219,13 @@
                         },
                         "reason": {
                           "type": "string",
-                          "enum": ["release", "model", "changed", "busy", "refused"],
+                          "enum": [
+                            "release",
+                            "model",
+                            "changed",
+                            "busy",
+                            "refused"
+                          ],
                           "description": "Once failed: the release could not be verified, the newest release does not install on this model yet, the speaker changed or stopped answering, Bose already installs, or Bose refused."
                         }
                       },
@@ -4678,7 +4684,7 @@
       "post": {
         "tags": ["System"],
         "summary": "Keep SoundTap on an untested model",
-        "description": "The owner says that sound and network work: the boot is confirmed and the question does not come back on this speaker. works must be true; `POST /api/devices/{device}/trial/back` is the other answer. Needs no key held on the speaker: nobody has tested the keys of these models. A 500 with code internal means that the approval is kept but confirming this start failed: the next start confirms.",
+        "description": "The owner says that sound and network work: the boot is confirmed and the question does not come back on this speaker. works must be true; `POST /api/devices/{device}/trial/back` is the other answer. Needs no key held on the speaker: nobody has tested the keys of these models. status kept: the approval is kept, but confirming this start failed; the next start confirms. On an error nothing was kept.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4709,7 +4715,7 @@
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["confirmed"]
+                      "enum": ["confirmed", "kept"]
                     }
                   },
                   "required": ["status"]
@@ -4719,6 +4725,16 @@
           },
           "409": {
             "description": "code conflict: this boot is not on trial, or its trial was answered already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "507": {
+            "description": "code storage_full: no room to keep the approval.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4780,8 +4796,28 @@
               }
             }
           },
+          "403": {
+            "description": "code not_confirmed: nobody held a key on the speaker.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
-            "description": "code conflict: this boot is not on trial, or its trial was answered already.",
+            "description": "code conflict: this boot is not on trial, or its trial was answered already; busy: an install or a BCO flash is running; confirm_superseded: a later request waits for the key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "code unsupported: this speaker's bootloader does not count starts, so it cannot go back.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4826,6 +4862,26 @@
           },
           "409": {
             "description": "code conflict: this boot is not on trial, or its trial was answered already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "code precondition_failed: the speaker is muted or its volume is 0.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "code unavailable: the sound did not reach the audio output.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5385,7 +5441,7 @@
           },
           "noWayBack": {
             "type": "boolean",
-            "description": "True when this speaker cannot go back by itself: its bootloader does not count starts, so secondsLeft leads nowhere and POST /api/trial/back answers 501. Absent otherwise."
+            "description": "True when this speaker cannot go back by itself: its bootloader does not count starts, so secondsLeft leads nowhere and `POST /api/devices/{device}/trial/back` answers 501. Absent otherwise."
           }
         },
         "required": ["active", "secondsLeft"]

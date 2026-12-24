@@ -28,9 +28,14 @@ let trials: ReadonlyMap<string, Waiting> = new Map();
 let shown: Shown | null = null;
 // The speaker the owner just put SoundTap on: its question shows by itself, once.
 let expected: { ip: string; id: string } | 'self' | null = null;
+// When that speaker first said that it has no question.
+let expectedNo: number | null = null;
 let turn = 0;
-// Read, and answered that it has no question: not asked again until it was away.
-const settled = new Set<string>();
+// Read, and answered that it has no question, and when: not asked again for a while. That answer
+// can be too early: a speaker still starting up, or a gateway that does not know it yet.
+const settled = new Map<string, number>();
+const SETTLED_MS = 10 * 60_000;
+const EXPECTED_MS = 5 * 60_000;
 const listeners = new Set<() => void>();
 
 const notify = () => listeners.forEach((l) => l());
@@ -59,7 +64,7 @@ export async function readTrial(speaker: string): Promise<boolean | null> {
   const trial = (await getTrial(speaker)) ?? null;
   if (trial === null) return null;
   if (trial.active) settled.delete(speaker);
-  else settled.add(speaker);
+  else settled.set(speaker, Date.now());
   const endsAt = trial.noWayBack === true ? null : Date.now() + trial.secondsLeft * 1000;
   setTrial(speaker, trial.active ? { endsAt } : null);
   return trial.active;
@@ -77,7 +82,7 @@ export function closeTrial(): void {
 
 // The owner said that it works: no question any more.
 export function trialKept(speaker: string): void {
-  settled.add(speaker);
+  settled.set(speaker, Date.now());
   setTrial(speaker, null);
 }
 
@@ -92,6 +97,7 @@ export function trialLeft(speaker: string, name: string): void {
 // question, that opens by itself.
 export function expectTrial(speaker: { ip: string; deviceID: string } | 'self'): void {
   expected = speaker === 'self' ? speaker : { ip: speaker.ip, id: speaker.deviceID.toUpperCase() };
+  expectedNo = null;
   turn += 1;
   notify();
 }
@@ -107,6 +113,7 @@ export function resetTrials(): void {
   trials = new Map();
   shown = null;
   expected = null;
+  expectedNo = null;
   turn = 0;
   settled.clear();
 }
@@ -152,8 +159,29 @@ const POLL_MS = 60_000;
 async function askOne(speaker: string, wanted: boolean): Promise<void> {
   const active = await readTrial(speaker);
   if (active === null || !wanted) return;
+  if (!active) {
+    // Perhaps too early to say, so it is asked again for a while.
+    expectedNo ??= Date.now();
+    if (Date.now() - expectedNo >= EXPECTED_MS) expected = null;
+    return;
+  }
+  // Never in place of a question on show: the owner may be about to answer that one.
+  if (shown !== null) return;
   expected = null;
-  if (active) openTrial(speaker);
+  openTrial(speaker);
+}
+
+const isSettled = (speaker: string): boolean =>
+  Date.now() - (settled.get(speaker) ?? -SETTLED_MS) < SETTLED_MS;
+
+// The time ran out and the speaker is away: it went back by itself. A question on show says so.
+function dropOverdue(rooms: readonly Room[]): void {
+  for (const [speaker, { endsAt }] of trials) {
+    const room = rooms.find((r) => speakerArg(r) === speaker);
+    if (endsAt === null || Date.now() < endsAt || room?.online === true) continue;
+    if (shown?.speaker === speaker) trialLeft(speaker, room?.name || 'SoundTap');
+    else setTrial(speaker, null);
+  }
 }
 
 // Asks every speaker once it is there, and one that has a question again every minute. The
@@ -162,18 +190,23 @@ export function useTrialWatch(rooms: readonly Room[]): void {
   const visible = usePageVisible();
   const here = rooms.filter((r) => r.online);
   const ask = useEffectEvent(() => {
+    dropOverdue(rooms);
     for (const room of here) {
       const wanted = isExpected(room);
-      if (wanted || !settled.has(speakerArg(room))) void askOne(speakerArg(room), wanted);
+      if (wanted || !isSettled(speakerArg(room))) void askOne(speakerArg(room), wanted);
     }
   });
   // A speaker that was away may come back with a question, or without one.
   const online = here.map(speakerArg).join('\n');
   const expecting = useSyncExternalStore(subscribe, () => turn);
   const forget = useEffectEvent(() => {
-    for (const speaker of settled)
+    for (const speaker of settled.keys())
       if (!here.some((r) => speakerArg(r) === speaker)) settled.delete(speaker);
   });
+  // Behind another page a speaker can go and come back unseen.
+  useEffect(() => {
+    if (visible) settled.clear();
+  }, [visible]);
   useEffect(() => {
     if (!visible) return undefined;
     forget();

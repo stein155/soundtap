@@ -25,7 +25,9 @@ be wrong. So the installers say this first and ask once more, and SoundTap stays
 approve it:
 
 - After the installation, open the speaker's page or the SoundTap app and answer whether sound
-  and network work. Say that they do, and SoundTap stays, also after later updates.
+  and network work. Say that they do, and SoundTap stays, also after later updates. Do you have
+  other speakers with SoundTap? Update those first, or open the new speaker's own address: a page
+  from an older SoundTap does not ask.
 - Say that they do not, confirm it with a button on the speaker, and it goes back to the software it ran
   before: after a first installation that is Bose's.
 - Without an answer within 24 hours, or without a network for an hour, it goes back by itself.
