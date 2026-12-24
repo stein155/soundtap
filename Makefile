@@ -77,7 +77,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 
 .PHONY: all lint-license-hashes help demo os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
 	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-deadcode lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
-	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
+	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race fuzz test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
 
 all: os
 
@@ -337,6 +337,20 @@ test-go: go-dist
 # internal/web alone needs 130-290 s under -race on a shared runner.
 test-go-race: go-dist
 	@$(GO_RUN) go test -race -shuffle=on -timeout 600s ./...
+
+# One Go fuzz target for a while, as .github/workflows/fuzz.yml runs each:
+#   make fuzz FUZZ="./internal/stu FuzzScan" FUZZTIME=7m
+# What the search kept is then run once more as 32-bit code: the speaker's int is 32 bits,
+# the build host's 64. An input that fails stays in the package's testdata/fuzz.
+FUZZTIME ?= 7m
+fuzz: go-dist
+	@$(GO_RUN) sh -euc 'set -- $(FUZZ); \
+		go test -run "^\$$" -fuzz "^$$2\$$" -fuzztime $(FUZZTIME) -timeout 30m "$$1"; \
+		found="$$(go env GOCACHE)/fuzz/$$(go list "$$1")/$$2"; kept="$$1/testdata/fuzz/$$2"; \
+		if [ -d "$$found" ]; then mkdir -p "$$kept"; \
+			for input in "$$found"/*; do [ -e "$$input" ] || continue; cp "$$input" "$$kept/found-$${input##*/}"; done; fi; \
+		GOARCH=386 go test -run "^$$2\$$" "$$1"; \
+		rm -f "$$kept"/found-*; rmdir -p "$$kept" 2>/dev/null || true'
 
 # In a copy of app/frontend, as `make web` does, so node_modules never lands in the tree.
 # typecheck regenerates the API types from ../internal/web/openapi.json, so that comes along.

@@ -71,6 +71,7 @@ func FuzzParseEvent(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, msg string) {
 		event, ok := wpactrl.ParseEvent(msg)
+
 		whole := strings.HasSuffix(strings.TrimRight(msg, "\n"), event.Text)
 		if ok && (!whole || !strings.HasPrefix(event.Text, event.Name)) {
 			t.Fatalf("%q read as %+v", msg, event)

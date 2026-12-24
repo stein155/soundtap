@@ -85,10 +85,20 @@ fails when a test file sits in a directory this table does not list.
   (`release`), the U-Boot environment copies, fw_printenv text and the
   fw_setenv script (`ubootenv`), SSDP, the device description, Browse answers, DIDL-Lite and
   UPnP times (`upnp`), the ICY stream title (`icy`), Spotify's search answers
-  (`spotify`), the ST300's LPM frames (`lpm`) and the environment script and host name soundtap-root takes from soundtapd (`rootd`). Each asserts a property (no panic, a round trip, a cap,
-  a host or scheme it must keep), not only that it returns. `go test` runs the seed corpus,
-  with any input a fuzzer once found under `testdata/fuzz/`; `go test -run '^$' -fuzz '^FuzzX$'
-  -fuzztime 1m ./internal/<pkg>` searches further.
+  and its show and episode answers (`spotify`), podcast feeds, picks and the household's
+  podcast list (`podcasts`), the household's scenes (`scenes`), a backup handed to
+  `/api/restore` (`web`), wpa_supplicant's answers (`wpactrl`), the ST20 network chip's shell
+  answers and stock log (`bco`), the kernel, root filesystem and bootloaders of an uploaded
+  package (`flash`, `install`), the ST300's LPM frames (`lpm`) and the environment script and
+  host name soundtap-root takes from soundtapd (`rootd`). Each asserts a property (no panic,
+  a round trip, a cap, a host or scheme it must keep), not only that it returns. `go test`
+  runs the seed corpus, with any input a fuzzer once found under `testdata/fuzz/`;
+  `make fuzz FUZZ="./internal/<pkg> FuzzX"` searches further for seven minutes and runs what
+  it kept as 32-bit code too, as the speaker is. The recovery tool's `.stu` reader gets
+  packages that are wrong behind right CRCs (`recovery/tests/test_stu_fuzz.py`; a few hundred
+  in `make test-python`, `SOUNDTAP_FUZZ_SECONDS=N` for longer), and the installer's reader of
+  stock's update stream has a libFuzzer harness (`os/tests/installer/fuzz/`). The Fuzz
+  workflow (`fuzz.yml`, started by hand) runs every one of them side by side.
 - D-Bus: `app/internal/dbustest` is a message bus for tests. The fake BlueZ (`bluez`,
   `btctl`) and the fake avahi-daemon (`mdns`) are godbus connections on it, so both sides
   exchange real D-Bus messages; `sysbus` tests the handshake timeout and the signal queue.

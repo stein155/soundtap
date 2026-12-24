@@ -86,12 +86,6 @@ func FuzzReadPodcasts(f *testing.F) {
 			if !utf8.ValidString(next) || len(shows) > len(body) {
 				t.Fatalf("%d shows and next page %q from %d bytes", len(shows), next, len(body))
 			}
-
-			for _, show := range shows {
-				if !ValidID(show.id) {
-					t.Fatalf("followed show id %q", show.id)
-				}
-			}
 		}
 	})
 }

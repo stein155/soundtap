@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Fuzz
+
+# Searches every parser of outside input for a while: each Go fuzz target (make fuzz), the
+# installer's reader of stock's update stream (libFuzzer, under ASan and UBSan) and the
+# recovery tool's .stu reader. Started by hand: a push runs only each target's seeds, in the
+# normal tests. An input that fails is uploaded; it goes into the package's testdata/fuzz with
+# the fix (docs/contributors/testing/README.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    name: List the Go targets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      targets: ${{ steps.list.outputs.targets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, pathlib, re
+          app = pathlib.Path("app")
+          print("targets=" + json.dumps(sorted(
+              f"./{path.parent.relative_to(app)} {name}"
+              for path in app.rglob("*_test.go") if "vendor" not in path.parts
+              for name in re.findall(r"^func (Fuzz\w+)\(", path.read_text(), re.M))))
+          PY
+
+  go:
+    name: ${{ matrix.target }}
+    needs: targets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.targets.outputs.targets) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+        run: make fuzz FUZZ="$TARGET"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: found-go-${{ strategy.job-index }}
+          path: app/**/testdata/fuzz/
+
+  installer:
+    name: installer stream on ${{ matrix.variant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [binky, rhino, spotty, ginger]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fuzz
+        env:
+          SOUNDTAP_VARIANT: ${{ matrix.variant }}
+        run: |
+          set -eu
+          clang -g -O1 -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined \
+            -o "$RUNNER_TEMP/installer_fuzz" os/tests/installer/fuzz/installer_fuzz.c os/installer/module/swupdate.c
+          mkdir -p "$RUNNER_TEMP/corpus" found
+          # Seeds: a small SoundTap package behind each record size, and a start message.
+          python3 - "$RUNNER_TEMP/corpus" <<'PY'
+          import pathlib, sys
+          sys.path.insert(0, "recovery/tests")
+          from release_images import make_stu
+          stu = make_stu([("soundtap-installer", b"x" * 40, ""), ("soundtap-kernel.binky", b"k" * 64, ""),
+                          ("soundtap-rootfs", b"UBI#" + b"r" * 60, "0.1.0"), ("soundtap-spl.spotty", b"s" * 40, ""),
+                          ("soundtap-uboot.binky", b"u" * 30, "")])
+          out = pathlib.Path(sys.argv[1])
+          for first in (1, 3, 255):
+              (out / f"stu-{first}").write_bytes(bytes([first]) + stu)
+          (out / "start").write_bytes(bytes.fromhex("00" "00000009" "0801" "1800" "3203" "18a60b"))
+          PY
+          cd found
+          "$RUNNER_TEMP/installer_fuzz" -close_fd_mask=2 -max_len=65536 -timeout=20 -max_total_time=420 \
+            -print_final_stats=1 "$RUNNER_TEMP/corpus"
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: found-installer-${{ matrix.variant }}
+          path: found/
+
+  recovery:
+    name: recovery .stu reader
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fuzz
+        env:
+          SOUNDTAP_FUZZ_SECONDS: 420
+        run: |
+          mkdir -p found
+          cd recovery/tests && SOUNDTAP_FUZZ_OUT="$GITHUB_WORKSPACE/found" python3 -m unittest -v test_stu_fuzz
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: found-recovery
+          path: found/
