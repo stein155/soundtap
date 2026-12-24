@@ -201,6 +201,31 @@ func TestMergeSkipsWhatIsStampedFarAhead(t *testing.T) {
 	}
 }
 
+// A speaker that took such a record while its clock was not set, or before it knew better,
+// drops it once its clock is set, and the scenes made after it are kept.
+func TestStampedFarAheadIsDroppedOnceTheClockIsSet(t *testing.T) {
+	t.Parallel()
+
+	store := opened(t, -11*365*24*time.Hour)
+
+	_, err := store.Merge([]Record{{ID: "gone", Rev: maxRev, Scene: nil}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	store.now = func() time.Time { return time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC) }
+
+	added(t, store, "Morning")
+
+	if got := names(Open(store.path)); !slices.Equal(got, []string{"Morning"}) {
+		t.Fatalf("scenes = %v, want the one just made", got)
+	}
+
+	if records := store.Records(); len(records) != 1 {
+		t.Fatalf("records %+v, want only the scene just made", records)
+	}
+}
+
 func TestTwoChangesAtOnceSettleTheSameWayEverywhere(t *testing.T) {
 	t.Parallel()
 
