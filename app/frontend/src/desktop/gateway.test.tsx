@@ -97,6 +97,23 @@ describe('the desktop app that found no speaker', () => {
       vi.useRealTimers();
     }
   });
+
+  it('leaves the app alone once the speaker is back', async () => {
+    vi.useFakeTimers();
+    try {
+      lateAnswer();
+      start();
+      await act(async () => vi.advanceTimersByTimeAsync(15_100));
+      expect(screen.getByText('home')).toBeInTheDocument();
+      await act(async () => {
+        window.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(screen.getByText('home')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 // Once in use, the app asks its speaker whether it is still there only while the window is

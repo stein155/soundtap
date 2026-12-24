@@ -147,10 +147,11 @@ function useGateway(searching: boolean) {
   }, [active, searching, round]);
   // Nothing found: a laptop often starts before its Wi-Fi does, and the page then stayed on
   // "Search again" with the speaker back within seconds. While the window shows, the speaker
-  // used last is asked again now and then, and a network that comes back searches again.
+  // used last is asked again now and then and when the window comes back, and a network that
+  // comes back searches again. Once a speaker is in use this stops: useStillThere watches it.
   const again = useEffectEvent(restart);
   useEffect(() => {
-    if (!failed || !searching) return undefined;
+    if (active || !failed || !searching) return undefined;
     let stopped = false;
     const ask = () => {
       const kept = readPref(GATEWAY_PREF);
@@ -162,12 +163,14 @@ function useGateway(searching: boolean) {
     const online = () => again();
     const timer = setInterval(ask, CHECK_MS);
     window.addEventListener('online', online);
+    document.addEventListener('visibilitychange', ask);
     return () => {
       stopped = true;
       clearInterval(timer);
       window.removeEventListener('online', online);
+      document.removeEventListener('visibilitychange', ask);
     };
-  }, [failed, searching]);
+  }, [active, failed, searching]);
   return { active, failed, stale, connect, forget, again: restart, first: round === 0 };
 }
 
