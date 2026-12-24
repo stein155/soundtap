@@ -372,6 +372,42 @@ function setAlarm(dev, id, method, sent) {
   alarms[dev] = rest.sort((a, b) => a.time.localeCompare(b.time));
   return alarm;
 }
+// Starts a scene: the first of its speakers that answers plays, the others with it, each at
+// its own volume; a speaker that is off the network is named.
+function startScene(id) {
+  const { item, rooms } = scenes.find((s) => s.id === id) ?? { rooms: [] };
+  const answers = (room) => devices.some((d) => d.id === room.id && d.online);
+  const [first, ...rest] = rooms.filter(answers);
+  if (first) {
+    delete leaders[first.id];
+    playItem(first.id, item);
+    for (const room of rest) leaders[room.id] = first.id;
+    for (const room of [first, ...rest]) {
+      volumes[room.id] = room.volume;
+      push(room.id);
+    }
+  }
+  return {
+    rooms: rooms.map((room) => ({
+      id: room.id,
+      name: room.name,
+      state: answers(room) ? "playing" : "offline",
+    })),
+  };
+}
+// Adds, changes or deletes a scene; a deleted one leaves the presets it was on too.
+function setScene(id, method, sent) {
+  const scene = { ...sent, id: id ?? `s${Date.now()}` };
+  const at = scenes.findIndex((s) => s.id === scene.id);
+  if (method === "DELETE") {
+    scenes = scenes.filter((s) => s.id !== id);
+    const other = (p) => p.source !== "SCENE" || p.location !== id;
+    for (const dev in presets) presets[dev] = presets[dev].filter(other);
+    revision += 1;
+  } else if (at < 0) scenes.push(scene);
+  else scenes[at] = scene;
+  return scene;
+}
 // What only the SoundTouch 300 has: its bass module and rears, its tone and its TV settings.
 const SOUNDBAR = {
   bassPaired: true,
@@ -431,6 +467,43 @@ const startAlarms = () => [
   },
   { id: "sleep", enabled: false, time: "09:30", days: [6, 7], slot: 2 },
 ];
+let scenes; // the household's: every speaker has them all
+const roomOf = (id, volume) => ({
+  id,
+  name: DEVICES.find((d) => d.id === id).name,
+  volume,
+});
+const radio = (s) => ({
+  source: "TUNEIN",
+  name: s.name,
+  location: s.tuneInId,
+  art: logo(s),
+});
+const startScenes = () => [
+  {
+    id: "morning",
+    name: "Good morning",
+    item: radio(STATIONS[2]),
+    rooms: [roomOf("woonkamer", 10), roomOf("keuken", 10)],
+  },
+  {
+    id: "party",
+    name: "Party",
+    item: {
+      source: "SPOTIFY",
+      name: PLAYLISTS[2].name,
+      location: PLAYLISTS[2].uri,
+      art: PLAYLISTS[2].artwork,
+    },
+    rooms: DEVICES.map((d, i) => roomOf(d.id, 24 + 2 * i)),
+  },
+  {
+    id: "dinner",
+    name: "Dinner",
+    item: radio(STATIONS[6]),
+    rooms: [roomOf("keuken", 24)],
+  },
+];
 let inBox = [STOCK]; // the speakers Add speaker can find
 export function reset() {
   const each = (value) =>
@@ -461,6 +534,7 @@ export function reset() {
   podcasts = demoPodcasts(coverOf);
   installs = [];
   alarms = { [DEVICES[0].id]: startAlarms() };
+  scenes = startScenes();
 }
 reset();
 
@@ -614,6 +688,7 @@ function api(path, dev, url) {
   if (path === "/api/volume")
     return { volume: volumes[dev] ?? 0, muted: muted[dev] === true };
   if (path === "/api/presets") return presets[dev] ?? [];
+  if (path === "/api/scenes") return { scenes };
   if (path === "/api/sleep") return sleep[dev] ?? { minutes: 0, endsAt: "" };
   if (path === "/api/user-sources") return [];
   if (path === "/api/favorites") return favorites[dev] ?? [];
@@ -805,14 +880,20 @@ function podcastKey(dev, key) {
   now[dev] = podcasts.key(now[dev], key);
   push(dev);
 }
+// What a preset or a scene plays, by its source.
+function playItem(dev, { source, location, name, art }) {
+  if (source === "SPOTIFY") playSong(dev, location, name, art);
+  // The show after how it plays, as in new:https://...
+  else if (source === "PODCAST")
+    playPodcast(dev, { feed: location.replace(/^\w+?:/, "") });
+  else playStation(dev, location, name);
+}
 function playPreset(dev, slot) {
   const p = presets[dev]?.find((x) => x.slot === slot);
   if (!p) return;
-  if (p.source === "SPOTIFY") playSong(dev, p.location, p.name, p.logo);
-  // The show after how it plays, as in new:https://...
-  else if (p.source === "PODCAST")
-    playPodcast(dev, { feed: p.location.replace(/^\w+?:/, "") });
-  else playStation(dev, p.stationId, p.name);
+  if (p.source === "SCENE") startScene(p.location);
+  else
+    playItem(dev, { ...p, location: p.stationId || p.location, art: p.logo });
 }
 
 // The writes about what plays: true when `path` was one.
@@ -867,7 +948,11 @@ function kept(method, path, dev, sent) {
         name: sent.name ?? "",
         stationId: sent.stationId ?? "",
         location: sent.location ?? "",
-        logo: sent.logo ?? "",
+        // A scene on a preset shows the picture of what it plays.
+        logo:
+          (sent.source === "SCENE"
+            ? scenes.find((s) => s.id === sent.location)?.item.art
+            : sent.logo) ?? "",
       });
     presets[dev].sort((a, b) => a.slot - b.slot);
     revision += 1;
@@ -908,6 +993,9 @@ async function write(method, path, dev, sent) {
   if (path === "/api/podcasts") podcasts.follow(method, sent);
   const alarm = path.match(/^\/api\/alarms(?:\/([^/]+))?$/);
   if (alarm) return setAlarm(dev, alarm[1], method, sent);
+  const scene = path.match(/^\/api\/scenes(?:\/([^/]+?)(\/start)?)?$/);
+  if (scene?.[2]) return startScene(scene[1]);
+  if (scene) return setScene(scene[1], method, sent);
   if (path === "/api/wifi/scan") return { networks: SURVEY };
   if (path === "/api/wifi")
     joined = { ssid: sent.ssid, security: sent.security };

@@ -71,10 +71,49 @@ const podcast = async (p, name = /^The Morning/u) => {
   await p.getByText('Episodes').waitFor();
 };
 
+// What can be done with the first scene, as a keyboard reaches it.
+const sceneMenu = async (p) => {
+  const more = p.getByRole('button', { name: 'More for Good morning' });
+  await more.focus();
+  await more.press('Enter');
+  await p.waitForTimeout(500);
+};
+
 // What each screen takes to reach from the home page.
 const SCENES = {
   home: () => Promise.resolve(),
   presets: (p) => tap(p, 'Presets'),
+  'home-no-scenes': async (p) => {
+    await answer(p, '/api/scenes', { scenes: [] });
+    await p.reload();
+    await p.getByText(/^One tap starts your music/u).waitFor();
+  },
+  'scene-new': (p) => tap(p, 'New'),
+  'scene-actions': sceneMenu,
+  'scene-edit': async (p) => {
+    await sceneMenu(p);
+    await tap(p, 'Change');
+  },
+  'scene-what': async (p) => {
+    await tap(p, 'New');
+    await p.waitForTimeout(500);
+    await tap(p, /TuneIn$/u);
+  },
+  'scene-saved': async (p) => {
+    await tap(p, 'New');
+    await p.getByRole('textbox', { name: 'Name' }).fill('Breakfast');
+    await tap(p, 'Save scene');
+    await p.getByText('Scene saved').waitFor();
+  },
+  'scene-preset': async (p) => {
+    await sceneMenu(p);
+    await tap(p, 'Put on a preset');
+    await p.getByRole('checkbox', { name: /^Preset 3/u }).click();
+  },
+  'scene-delete': async (p) => {
+    await sceneMenu(p);
+    await tap(p, 'Delete scene');
+  },
   // Kitchen has nothing on 2 yet; the others have the same six.
   'presets-copy': async (p) => {
     await p.request.delete('/api/devices/keuken/api/presets/2');

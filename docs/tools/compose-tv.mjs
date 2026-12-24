@@ -148,7 +148,11 @@ for (const [lang, [locale, tag]] of Object.entries(LANGS)) {
       await steps(page, lang);
       await page.mouse.move(0, 0);
       await page.waitForTimeout(1200);
-      await page.screenshot({ path: `${dir}/${i + 1}.jpg`, type: "jpeg", quality: 82 });
+      await page.screenshot({
+        path: `${dir}/${i + 1}.jpg`,
+        type: "jpeg",
+        quality: 82,
+      });
       await ctx.close();
     }
   }

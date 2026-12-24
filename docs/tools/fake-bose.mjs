@@ -18,7 +18,12 @@ import { createServer } from "node:http";
 
 const [port = "18090", host = "127.0.0.1"] = process.argv.slice(2);
 
-const start = { name: "Woonkamer", started: false, state: "downloading", percent: 42 };
+const start = {
+  name: "Woonkamer",
+  started: false,
+  state: "downloading",
+  percent: 42,
+};
 let speaker = { ...start };
 
 const xml = (res, body) => {
@@ -37,7 +42,10 @@ createServer((req, res) => {
           `<margeAccountUUID></margeAccountUUID></info>`,
       );
     case "/clockTime":
-      return xml(res, `<clockTime utcTime="${Math.floor(Date.now() / 1000)}" />`);
+      return xml(
+        res,
+        `<clockTime utcTime="${Math.floor(Date.now() / 1000)}" />`,
+      );
     case "/swUpdateStart":
       speaker.started = true;
       return xml(res, "<status>/swUpdateStart</status>");

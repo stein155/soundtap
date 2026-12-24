@@ -15,7 +15,8 @@ ST20 means the SoundTouch 20 Series I and II.
 | Multiroom (Snapcast) | Yes | Yes | Yes | Yes | ST300: the TV input can be shared with a group |
 | Stereo pair | Yes | Yes | Yes | Yes | Any two speakers, also of different models |
 | UPnP/DLNA renderer and media-server browsing | Yes | Yes | Yes | Yes | |
-| Presets | Yes | Yes | Yes | Yes | Radio, podcasts, Spotify and media-server items. TuneIn, podcast and Spotify presets can be copied to your other speakers |
+| Presets | Yes | Yes | Yes | Yes | Radio, podcasts, Spotify and media-server items, and scenes. TuneIn, podcast and Spotify presets and scenes can be copied to your other speakers |
+| Scenes | Yes | Yes | Yes | Yes | Up to 32: radio, Spotify or a podcast on the speakers you choose, each at its own volume. Started from the web page, the app or a preset key |
 | Recently played | Yes | Yes | Yes | Yes | Up to 50 entries |
 | MQTT | Yes | Yes | Yes | Yes | |
 | Alarms and sleep timer | Yes | Yes | Yes | Yes | Up to 32 alarms per speaker, each with its own days, sound (a preset, TuneIn, Spotify or a podcast) and volume |
