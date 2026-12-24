@@ -13,7 +13,7 @@ What is known about each speaker, what a release must prove on it, and how a boa
 | SoundTouch 300 | `ginger` / sm2 | [st300](st300/README.md) |
 
 Untested: the ordinary package installs on them, from what the stock packages show; nothing has been
-seen on one ([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md)).
+seen on one ([ADR 0145](../decisions/0145-untested-models-in-the-ordinary-package.md)).
 
 | Model | Codename | Page |
 | --- | --- | --- |

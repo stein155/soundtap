@@ -286,7 +286,7 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
 
 
     def test_an_untested_speaker_ends_with_the_owners_question(self) -> None:
-        """Done on an untested model points at the question and its limits; it does not wait for the answer (ADR 0144)."""
+        """Done on an untested model points at the question and its limits; it does not wait for the answer (ADR 0145)."""
         for shell in self.shells():
             for status in ("untested", "ok"):
                 speaker = FakeSpeaker([query("INSTALLING", 20)], soundtap=True)

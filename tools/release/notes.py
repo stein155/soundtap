@@ -8,7 +8,7 @@
                  [--preview SoundTap-0.1.0-preview.stu <sha256>]
 
 The notes say what the release is, how to install it, its checksum, and what changed since
-the previous release, grouped from the commit subjects. The untested models (ADR 0144) are named
+the previous release, grouped from the commit subjects. The untested models (ADR 0145) are named
 from docs/installer/versions.json, and never as tested ones.
 """
 import argparse
@@ -51,7 +51,7 @@ def group(subject: str) -> str:
 
 
 def untested_models() -> list[str]:
-    """Return the models the package installs on that nobody has run SoundTap on (ADR 0144)."""
+    """Return the models the package installs on that nobody has run SoundTap on (ADR 0145)."""
     return [rule["model"] for rule in json.loads(VERSIONS.read_text()).get("untested", [])]
 
 

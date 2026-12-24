@@ -9,7 +9,7 @@ name: Update feed
 # soundtapd (tools/release/feed_check.py; RELEASING.md, "The first-install feed"). The preview
 # feed updates/soundtouch-preview (ADR 0133) is held the same way to that release's preview
 # package, for the preview models only. Which models a feed lists goes by the release it names:
-# up to feed_check.py's LAST_WITHOUT_UNTESTED the untested models (ADR 0144) were previews.
+# up to feed_check.py's LAST_WITHOUT_UNTESTED the untested models (ADR 0145) were previews.
 # Every pull request, without a paths filter: branch protection requires this check, and a
 # required check that never starts blocks the merge. Without the feeds it takes seconds.
 on:

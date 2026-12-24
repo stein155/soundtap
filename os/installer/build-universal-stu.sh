@@ -79,7 +79,7 @@ if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
 	binky=$!
 	dryrun --variant spotty "${DIST}" &
 	spotty=$!
-	# The untested boards (ADR 0144) take this package too: the Series III as Bose's software
+	# The untested boards (ADR 0145) take this package too: the Series III as Bose's software
 	# names them, on the ST10's module, and the SoundTouch 30 on the ST20's.
 	dryrun --variant spotty3 "${DIST}" &
 	spotty3=$!

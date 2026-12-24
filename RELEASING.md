@@ -366,7 +366,7 @@ gets, so the feed is the one input that reaches a speaker without our signature.
 
 **The feed belongs to its release.** Every release carries two assets next to its package:
 `soundtouch` (the supported models and the untested ones, [ADR
-0144](docs/decisions/0144-untested-models-in-the-ordinary-package.md)) and `soundtouch-preview` (the preview models, which the
+0145](docs/decisions/0145-untested-models-in-the-ordinary-package.md)) and `soundtouch-preview` (the preview models, which the
 installers send a speaker to only after its owner confirmed the preview, [ADR
 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md)). `sign-release.sh --publish`
 writes them from the signed bytes of the release, checks them with
@@ -756,7 +756,7 @@ the BCO checks (`bco-network`, `bco-stock-payloads`); the ST300 report the sound
 link (`soundbar-link`), the TV input (`tv-input`) and the bass module (`bass-module`). A report
 records what was tested; it never authorises a hardware action.
 
-An untested model ([ADR 0144](docs/decisions/0144-untested-models-in-the-ordinary-package.md)) and a preview have no
+An untested model ([ADR 0145](docs/decisions/0145-untested-models-in-the-ordinary-package.md)) and a preview have no
 report, and `release_approval.py` knows no such model: a release goes out without one, and its
 notes say that these models were not tested. An owner's approval on the speaker is not a report.
 

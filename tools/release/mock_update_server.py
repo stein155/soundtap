@@ -60,7 +60,7 @@ INDEX_PAGE = (b"<!doctype html><title>SoundTouch Software Update</title>"
               b"<input type=file name=stu><button>Upload</button></form>")
 
 
-# The untested models (ADR 0144): the ordinary package installs on them, from the release after
+# The untested models (ADR 0145): the ordinary package installs on them, from the release after
 # feed_check.py's LAST_WITHOUT_UNTESTED on. The ST20 Series III (0x093B, sm2) is another device
 # than the Series I/II.
 UNTESTED_MODELS = [

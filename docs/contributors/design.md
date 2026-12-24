@@ -58,7 +58,7 @@ has one definition: [ADR 0049](../decisions/0049-no-stock-bytes.md).
 | SoundTouch 20 (ST20) | `spotty` / scm | fully SoundTap incl. SPL/U-Boot; BCO runs SoundTap's app and WiLD core (its BFL/BSL stay stock) |
 | SoundTouch 300 | `ginger` / sm2 | fully SoundTap incl. SPL/U-Boot; the soundbar processor (LPM) keeps its own firmware and drives the bass module, rears and HDMI |
 
-Untested ([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md)), worked out from
+Untested ([ADR 0145](../decisions/0145-untested-models-in-the-ordinary-package.md)), worked out from
 the stock packages ([ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md)) and never run on hardware. The
 ordinary package installs on them, after a confirmation of their own, and stays only once the
 owner says that sound and network work:
@@ -215,7 +215,7 @@ flowchart LR
     SA[SA-5: ST10 module + STM32 amplifier controller]
     AD[SoundTouch adapter: SCM or SM2 + Bose link UART to the host]
   end
-  subgraph Untested["Untested (ADR 0144, never run)"]
+  subgraph Untested["Untested (ADR 0145, never run)"]
     S3[Series III: ST10 module + panel + rear Ethernet]
     S30[ST30 Series I/II: ST20 board]
   end
@@ -324,9 +324,9 @@ A preview model installs only from the preview package, which differs from the m
 installer (module 0) alone and has its own `.sig` and feed ([ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md)).
 An untested model takes the main package and is in the main feed, from the first release whose
 installer takes it; `install.sh` and `install.ps1` look for the model's device in the release's feed
-before they offer it, since the site they come from is published from `main` ([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md)).
+before they offer it, since the site they come from is published from `main` ([ADR 0145](../decisions/0145-untested-models-in-the-ordinary-package.md)).
 On an untested model (`untested` in `os/models.json`) a trial boot also waits for its owner
-([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md); `ownerTrial` in
+([ADR 0145](../decisions/0145-untested-models-in-the-ordinary-package.md); `ownerTrial` in
 `app/cmd/soundtapd`): `POST /api/trial` keeps the approval in `trial-approved` on `/mnt/nv`, and this
 boot and every later update on that speaker then confirm as on any other model.
 `POST /api/trial/back` goes back after a key held on the speaker, and soundtapd goes back by itself

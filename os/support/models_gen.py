@@ -48,7 +48,7 @@ def check_detect(name: str, variant: dict, *, stock_only: bool) -> None:
 
 
 def check_marks(name: str, variant: dict) -> None:
-    """Check the marks of a board nobody ran: preview (ADR 0133) or untested (ADR 0144)."""
+    """Check the marks of a board nobody ran: preview (ADR 0133) or untested (ADR 0145)."""
     for flag in ("preview", "untested"):
         if not isinstance(variant.get(flag, False), bool):
             msg = f"variant {name}: {flag} {variant[flag]!r} is not true or false"

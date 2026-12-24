@@ -144,7 +144,7 @@ type stockRelease struct {
 	Images []stockImage `xml:"IMAGE"`
 }
 
-// errStockDevice: the newest release does not install on this model yet (ADR 0144).
+// errStockDevice: the newest release does not install on this model yet (ADR 0145).
 var errStockDevice = errors.New("the newest release does not list this speaker's model")
 
 type stockDevice struct {

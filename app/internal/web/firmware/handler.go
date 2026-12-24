@@ -49,7 +49,7 @@ type Handler struct {
 
 	// bootConfirmed is set once ConfirmBoot succeeded in this process (GET /api/version).
 	bootConfirmed atomic.Bool
-	// ownerAsked says that this boot waits for its owner's approval (ADR 0144); nil on every
+	// ownerAsked says that this boot waits for its owner's approval (ADR 0145); nil on every
 	// model that confirms by itself.
 	ownerAsked func() bool
 	// goingBack is set once GoBack counted this trial out: a restart must not clear that.

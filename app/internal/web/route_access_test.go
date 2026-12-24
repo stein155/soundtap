@@ -74,7 +74,7 @@ func routeAccess() map[string]string {
 		"PUT /api/multiroom/clients/{id}/membership": open,
 		"POST /api/multiroom/follow":                 open, "POST /api/multiroom/invite": open,
 		"POST /api/multiroom/listen": open, "GET /api/multiroom/listen-capabilities": open,
-		// Approving an untested model is open: nobody has tested its keys (ADR 0144). Going back
+		// Approving an untested model is open: nobody has tested its keys (ADR 0145). Going back
 		// restarts into other software, as a reboot, so it waits for the hold.
 		"GET /api/trial": open, "POST /api/trial": open, "POST /api/trial/sound": open,
 		"POST /api/trial/back":      press,

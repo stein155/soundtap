@@ -45,7 +45,7 @@ func (in *Installer) RunningOnTrial(read Reader) (bool, error) {
 }
 
 // CountOutTrial makes the next start fall back to the slot that booted before the running
-// one (ADR 0144): in one write it sets the trial's boot count to the limit. U-Boot starts
+// one (ADR 0145): in one write it sets the trial's boot count to the limit. U-Boot starts
 // from the larger of that count and the RTC's, adds one and compares, so the count passes
 // bootlimit on the very next start and altbootcmd runs. upgrade_available stays: without it
 // U-Boot reads no count from the environment.

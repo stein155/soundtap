@@ -21,7 +21,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/web/firmware"
 )
 
-// How long a trial boot waits for its owner (ADR 0144), counted from power-on so that a
+// How long a trial boot waits for its owner (ADR 0145), counted from power-on so that a
 // restarted soundtapd does not start over: ownerTrialLimit for an answer, and
 // ownerTrialOffline for a first network address, without which nobody can answer.
 const (
@@ -88,7 +88,7 @@ type ownerTrialDeps struct {
 }
 
 // ownerTrial keeps a boot of a model nobody has tested on trial until its owner says that
-// sound and network work, and otherwise goes back to the slot that booted before (ADR 0144).
+// sound and network work, and otherwise goes back to the slot that booted before (ADR 0145).
 // nil on every other model, which confirms a boot by itself (confirmBoot).
 type ownerTrial struct {
 	ownerTrialDeps

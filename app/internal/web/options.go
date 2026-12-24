@@ -64,7 +64,7 @@ type SpeakerOptions struct {
 	// warns.
 	Preview bool
 	// Untested is a model never run on hardware that the ordinary package installs on (ADR
-	// 0144): reported beside Preview, and the UI says so.
+	// 0145): reported beside Preview, and the UI says so.
 	Untested bool
 	// Port is the API port /api/devices reports for this speaker; 0 means 80.
 	Port uint16

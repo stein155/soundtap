@@ -179,7 +179,7 @@ is_soundtap() { curl -s -m 4 "http://$1${SOUNDTAP_WEB_PORT:+:${SOUNDTAP_WEB_PORT
 # stock <ip> <path>: the address of Bose's own web API on the speaker.
 stock() { printf 'http://%s:%s%s' "$1" "${SOUNDTAP_STOCK_PORT:-8090}" "$2"; }
 
-# say_trial: what the owner of an untested model does once it runs SoundTap (ADR 0144). The
+# say_trial: what the owner of an untested model does once it runs SoundTap (ADR 0145). The
 # answer is the owner's, so nothing here waits for it.
 say_trial() {
 	say "    SoundTap has not been tested on this model yet, so it asks you one thing: open the speaker's page"

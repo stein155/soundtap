@@ -210,7 +210,7 @@ def check_board(flash: Path, log: str, package: Path, variant: str, board: dict)
     The SPL in all four copies and the shared U-Boot, written in the same order as on the
     Wireless Link, the kernel of the board's own model, and the candidate selected through
     bootcmd with recipes that boot the board's kernel and tree under its own name. On an
-    untested board (ADR 0144) the log has to say that it is one.
+    untested board (ADR 0145) the log has to say that it is one.
     """
     entries, problems = written_env(flash, bootloaders=True)
     recipes = b"\0".join(entries)

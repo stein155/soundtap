@@ -89,7 +89,7 @@ func TestStockSupportedSoundTouch300(t *testing.T) {
 }
 
 // The list marks an untested speaker and says nothing on a tested one, and the untested one
-// starts only when its own confirmation came along (ADR 0144).
+// starts only when its own confirmation came along (ADR 0145).
 func TestStockUntestedNeedsItsOwnConfirmation(t *testing.T) {
 	t.Parallel()
 

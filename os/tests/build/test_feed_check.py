@@ -380,7 +380,7 @@ class FeedCheckTest(unittest.TestCase):
         self.assertIn("not the preview", str(e.exception))
 
     def test_the_untested_models_are_in_the_ordinary_feed_only(self) -> None:
-        """ADR 0144: the Series III and the SoundTouch 30 come from the ordinary feed, all three or it is refused."""
+        """ADR 0145: the Series III and the SoundTouch 30 come from the ordinary feed, all three or it is refused."""
         self.assertEqual({i for i, _ in UNTESTED_MODELS}, {"0x0924", "0x093B", "0x093C"})
         self.assertLessEqual(set(UNTESTED_MODELS), set(MODELS))
         for left_out in UNTESTED_MODELS:

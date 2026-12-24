@@ -35,7 +35,7 @@ var (
 	ErrTrialSilent = errors.New("the test sound did not reach the speaker's audio output")
 )
 
-// OwnerTrial is the trial of a model nobody has tested (ADR 0144): this boot waits for its
+// OwnerTrial is the trial of a model nobody has tested (ADR 0145): this boot waits for its
 // owner to say that sound and network work.
 type OwnerTrial interface {
 	// State says whether this boot waits for the answer, and how long until the speaker goes
