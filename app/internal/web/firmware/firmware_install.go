@@ -405,7 +405,7 @@ func (s *Handler) admitInstall(w http.ResponseWriter, r *http.Request) (installR
 	}
 	// The slot this would write is the only proven one while the running slot is on trial.
 	if s.refusesOnTrial() {
-		apiErrorCode(w, http.StatusConflict, apierror.BootUnconfirmed, errBootOnTrial.Error())
+		apiErrorCode(w, http.StatusConflict, apierror.BootUnconfirmed, s.trialRefusal().Error())
 
 		return req, false
 	}

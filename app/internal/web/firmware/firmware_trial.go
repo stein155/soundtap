@@ -6,8 +6,10 @@ package firmware
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/flash"
+	"github.com/stein155/soundtap/app/internal/safego"
 )
 
 // errBootOnTrial refuses an install while the running slot is on trial (ADR 0010).
@@ -15,6 +17,81 @@ var errBootOnTrial = errors.New("the speaker is still checking the firmware it r
 	"and its other slot holds the only firmware known to start; " +
 	"try again once this start is confirmed, a minute after start " +
 	"(on a SoundTouch 20, after its network card is set up)")
+
+// errOwnerAsked is errBootOnTrial on a model whose owner has to approve it first (ADR 0144).
+var errOwnerAsked = errors.New("SoundTap is on trial on this speaker until its owner says that sound and " +
+	"network work, and its other slot holds the only software known to start; answer that question first")
+
+// errNoReboot refuses GoBack where nothing can restart the speaker.
+var errNoReboot = errors.New("this build cannot reboot the speaker")
+
+// trialRefusal is why an install is refused on a trial boot.
+func (s *Handler) trialRefusal() error {
+	if s.ownerAsked != nil && s.ownerAsked() {
+		return errOwnerAsked
+	}
+
+	return errBootOnTrial
+}
+
+// GoBack leaves a trial boot for the slot that booted before it (ADR 0144): it counts the
+// trial out in U-Boot's environment and restarts the speaker a moment later, so the answer
+// to the request still goes out. The operations lock stays held until the restart, so it
+// never cuts an install or a BCO flash short; ErrInstallBusy is one that runs now. On an
+// error nothing restarts. failed runs when the restart itself did not work: the count then
+// stands, and the next start goes back.
+func (s *Handler) GoBack(failed func()) error {
+	if s.rebootFn == nil {
+		return errNoReboot
+	}
+
+	if !s.lockSoon() {
+		return ErrInstallBusy
+	}
+
+	err := s.countOutTrial()
+	if err != nil {
+		s.firmware.mu.Unlock()
+
+		return err
+	}
+
+	s.goingBack.Store(true)
+
+	safego.Go("firmware.back", func() {
+		time.Sleep(s.restartWait())
+
+		err := s.rebootFn()
+		if err != nil {
+			if s.log != nil {
+				s.log.Error("restart to go back", "err", err)
+			}
+
+			s.firmware.mu.Unlock()
+			failed()
+		}
+	})
+
+	return nil
+}
+
+// countOutTrial is flash.CountOutTrial on this speaker's NAND.
+func (s *Handler) countOutTrial() error {
+	target, err := s.livePlan()
+	if err != nil {
+		return err
+	}
+
+	run, read := s.flashIO()
+	inst := &flash.Installer{Target: target, Run: run, Open: nil}
+
+	err = inst.CountOutTrial(read)
+	if err != nil {
+		return fmt.Errorf("counting the trial out: %w", err)
+	}
+
+	return nil
+}
 
 // RunningOnTrial reports whether the running slot is on trial: an install selected it and
 // this boot has not confirmed it yet (flash.OnTrial). The other slot is then the only one

@@ -49,6 +49,11 @@ type Handler struct {
 
 	// bootConfirmed is set once ConfirmBoot succeeded in this process (GET /api/version).
 	bootConfirmed atomic.Bool
+	// ownerAsked says that this boot waits for its owner's approval (ADR 0144); nil on every
+	// model that confirms by itself.
+	ownerAsked func() bool
+	// goingBack is set once GoBack counted this trial out: a restart must not clear that.
+	goingBack atomic.Bool
 
 	// flashPlan reads this speaker's own NAND layout. nil off-device, where an
 	// install is refused rather than simulated.
@@ -131,6 +136,10 @@ func (s *Handler) EnableInstall(plan func() (flash.Target, error)) {
 
 // SetReboot wires POST /api/reboot.
 func (s *Handler) SetReboot(fn func() error) { s.rebootFn = fn }
+
+// SetOwnerAsked wires whether this boot waits for its owner's approval, for the text of a
+// refused install.
+func (s *Handler) SetOwnerAsked(fn func() bool) { s.ownerAsked = fn }
 
 // SetBootGuard wires boot confirmation to the boot guard.
 func (s *Handler) SetBootGuard(fn func(envCount uint32, settle func(fallback bool) error) error) {

@@ -295,7 +295,7 @@ flowchart LR
   STU -->|newer signed release, one confirmation, no key| CORE["POST /api/update<br/>downloads and streams"] --> TRIAL
   TRIAL -->|yes| WAIT["409 boot_unconfirmed<br/>nothing written"]
   TRIAL -->|no| INST
-  INST --> SLOT[inactive slot] --> RB["reboot<br/>/api/update: by itself"] --> CONF{"alive after 60 s?<br/>ST20: BCO link up"}
+  INST --> SLOT[inactive slot] --> RB["reboot<br/>/api/update: by itself"] --> CONF{"alive after 60 s?<br/>ST20: BCO link up<br/>untested model: owner approved"}
   CONF -->|yes| OK["slot confirmed<br/>boot count reset"]
   CONF -->|"no (ST20 without its BCO link:<br/>reboot after 30 min)"| FB["past bootlimit=4,<br/>U-Boot runs altbootcmd"]
 ```
@@ -311,6 +311,16 @@ and its kept log names the caller ([ADR 0113](../decisions/0113-threat-model.md)
 [hardware test](../hardware/hardware-test.md) check that line on each model.
 A preview model installs only from the preview package, which differs from the main one in its
 installer (module 0) alone and has its own `.sig` and feed ([ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md)).
+On an untested model (`untested` in `os/models.json`) a trial boot also waits for its owner
+([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md); `ownerTrial` in
+`app/cmd/soundtapd`): `POST /api/trial` keeps the approval in `trial-approved` on `/mnt/nv`, and this
+boot and every later update on that speaker then confirm as on any other model.
+`POST /api/trial/back` goes back after a key held on the speaker, and soundtapd goes back by itself
+24 hours after power-on without an answer, or one hour after it when wlan0 and eth0 never had an
+address. Going back sets `bootcount` to `bootlimit` in the environment, with
+`upgrade_available` still 1, and restarts under the operations lock, so U-Boot's next start runs
+`altbootcmd`. It writes only while the slot is on trial, at most three times by itself, and not at
+all where U-Boot kept no boot count.
 "Alive" means soundtapd has run a minute and its API answers on loopback; on the ST20 also
 that its BCO install step is over and SoundTap's BCO app's link (`bcolink0`) is up. The network is
 never checked, so a speaker on a broken LAN keeps a good image. On every model,

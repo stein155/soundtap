@@ -322,6 +322,7 @@ type audioWiring struct {
 	amp        *ampControl  // the speaker's amplifier
 	airplay    airplaySinks // the AirPlay cover store and the sender's remote
 	folder     *upnpFolder  // the media-server folder playing
+	trial      *ownerTrial  // the owner's trial; nil on a tested model
 	log        *slog.Logger
 }
 
@@ -331,6 +332,7 @@ func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	wiring.chime, wiring.eventChime = wireChimes(ctx, wiring.web, wiring.sp, wiring.port)
 	router, pack := newSourceRouter(), new(batteryPack)
 	tap := wireAudioPath(ctx, wiring, router, pack)
+	wireTrialSound(wiring, &tap)
 	wireSpotify(ctx, wiring, &tap)
 	wireSourceSwitch(ctx, wiring.sp, &tap, wiring.log)
 	wireBluetoothYield()

@@ -3,7 +3,15 @@
 
 package flash
 
-import "github.com/stein155/soundtap/app/internal/ubootenv"
+import (
+	"errors"
+	"strconv"
+
+	"github.com/stein155/soundtap/app/internal/ubootenv"
+)
+
+// ErrNotOnTrial refuses CountOutTrial on a slot that is not on trial.
+var ErrNotOnTrial = errors.New("the running slot is not on trial")
 
 // OnTrial reports whether an environment keeps the slot named running on trial (ADR 0010):
 // an install selected it (bootcmd), it has not been confirmed (upgrade_available=1), and
@@ -34,4 +42,27 @@ func (in *Installer) RunningOnTrial(read Reader) (bool, error) {
 	}
 
 	return OnTrial(env, in.Target.Running.Name), nil
+}
+
+// CountOutTrial makes the next start fall back to the slot that booted before the running
+// one (ADR 0144): in one write it sets the trial's boot count to the limit. U-Boot starts
+// from the larger of that count and the RTC's, adds one and compares, so the count passes
+// bootlimit on the very next start and altbootcmd runs. upgrade_available stays: without it
+// U-Boot reads no count from the environment.
+//
+// It refuses with ErrNotOnTrial, and writes nothing, unless the environment it reads now has
+// the running slot on trial: only then does altbootcmd lead to the other slot. A second call
+// writes nothing.
+func (in *Installer) CountOutTrial(read Reader) error {
+	return in.rewriteEnv(read, func(env *ubootenv.Env) (bool, error) {
+		if !OnTrial(env, in.Target.Running.Name) {
+			return false, ErrNotOnTrial
+		}
+
+		limit := strconv.Itoa(BootLimit)
+		env.Set(limitKey, limit)
+		env.Set(countKey, limit)
+
+		return true, nil
+	})
 }

@@ -51,6 +51,9 @@ type bootGate struct {
 	// every model but the ST20.
 	bco     chan struct{}
 	bcoOnce sync.Once
+	// owner is closed once the owner of an untested model approved SoundTap, or this boot is
+	// not on trial there (ownerTrial, ADR 0144); nil on every other model.
+	owner <-chan struct{}
 	// attempted is closed once confirmBoot has confirmed the boot or given up its tries.
 	attempted     chan struct{}
 	attemptedOnce sync.Once
@@ -96,6 +99,25 @@ func (g *bootGate) awaitAttempt(ctx context.Context, d time.Duration) bool {
 	return false
 }
 
+// awaitStart waits until the boot has been up for after and, on an untested model, until its
+// owner lets it confirm; false when ctx ended first.
+func (g *bootGate) awaitStart(ctx context.Context) bool {
+	if !sleepCtx(ctx, g.after) {
+		return false
+	}
+
+	if g.owner == nil {
+		return true
+	}
+
+	select {
+	case <-g.owner:
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
 // checks are the conditions confirmBoot waits for, the API's answer on probe first.
 func (g *bootGate) checks(probe string) []bootCheck {
 	const st20Checks = 3 // the API, the BCO install and its link
@@ -136,19 +158,18 @@ func (g *bootGate) checks(probe string) []bootCheck {
 		})
 }
 
-// confirmBoot tells the bootloader this boot worked (ADR 0010): bootConfirmAfter up, and
-// every check met. Until then the boot stays unconfirmed, and U-Boot counts it towards a
-// rollback to the other slot. A boot that does not show it yet is looked at again every
-// bootConfirmPoll for as long as soundtapd runs, so a slow start, a busy moment or a BCO
-// flash only delays the confirmation. The confirmation itself, which writes the
-// environment, is tried up to bootConfirmTries times, bootConfirmBackoff apart and doubling.
+// confirmBoot tells the bootloader this boot worked (ADR 0010): bootConfirmAfter up, on an
+// untested model the owner's approval, and every check met. Until then the boot stays
+// unconfirmed, and U-Boot counts it towards a rollback to the other slot. A boot that does not
+// show it yet is looked at again every bootConfirmPoll for as long as soundtapd runs, so a slow
+// start, a busy moment or a BCO flash only delays the confirmation. The confirmation itself,
+// which writes the environment, is tried up to bootConfirmTries times, bootConfirmBackoff apart
+// and doubling.
 func confirmBoot(
 	ctx context.Context, srv interface{ ConfirmBoot() error }, gate *bootGate, checks []bootCheck, log *slog.Logger,
 ) {
-	select {
-	case <-ctx.Done():
+	if !gate.awaitStart(ctx) {
 		return
-	case <-time.After(gate.after):
 	}
 
 	waiting := ""

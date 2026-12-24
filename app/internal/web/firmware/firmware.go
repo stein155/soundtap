@@ -356,19 +356,8 @@ func (s *Handler) reboot(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	// A deliberate reboot is not a failed attempt: without this, one before the boot
-	// confirm would count towards the fallback to the other slot. It is no confirmation
-	// either: a slot still on trial stays on trial.
-	settle := (*flash.Installer).ClearPendingBootCount
-	if s.bootConfirmed.Load() {
-		settle = (*flash.Installer).ConfirmPendingBoot
-	}
 
-	err = s.settleBootGuard(settle)
-	if err != nil && s.log != nil {
-		s.log.Warn("boot guard", "err", err)
-	}
-
+	s.settleBeforeReboot()
 	s.writeJSON(w, map[string]any{"rebooting": true})
 	// After the response, not before: the browser should hear "yes" rather than
 	// lose the connection and have to guess whether the request arrived.
@@ -385,6 +374,26 @@ func (s *Handler) reboot(w http.ResponseWriter, r *http.Request) {
 			s.firmware.mu.Unlock()
 		}
 	})
+}
+
+// settleBeforeReboot settles the boot count before a deliberate reboot, which is not a
+// failed attempt: without this, one before the boot confirm would count towards the fallback
+// to the other slot. It is no confirmation either: a slot still on trial stays on trial.
+// Once GoBack counted the trial out it leaves the count alone: that count is the way back.
+func (s *Handler) settleBeforeReboot() {
+	if s.goingBack.Load() {
+		return
+	}
+
+	settle := (*flash.Installer).ClearPendingBootCount
+	if s.bootConfirmed.Load() {
+		settle = (*flash.Installer).ConfirmPendingBoot
+	}
+
+	err := s.settleBootGuard(settle)
+	if err != nil && s.log != nil {
+		s.log.Warn("boot guard", "err", err)
+	}
 }
 
 // flashToolNames are the mtd-utils commands internal/flash shells out to. An image
@@ -449,6 +458,7 @@ func (s *Handler) ConfirmBoot() error {
 	}
 
 	s.bootConfirmed.Store(true)
+	s.goingBack.Store(false) // the confirmation cleared the count
 
 	return nil
 }

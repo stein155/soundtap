@@ -57,7 +57,7 @@ func needsPress(r *http.Request) bool {
 		// the speaker. Turning crash reports on opens a view of the logs and traces to the
 		// home network, which the support bundle keeps behind the press.
 		case "/api/factory-reset", "/api/restore", "/api/reboot", wifiPath, "/api/setup",
-			"/api/bluetooth/clear", bluetoothForgetPath, crashReportsOnPath, pairPath:
+			"/api/bluetooth/clear", bluetoothForgetPath, crashReportsOnPath, pairPath, trialBackPath:
 			return true
 		case firmwareUploadPath:
 			// Without ?install=1 it only says what a package is.
@@ -74,9 +74,10 @@ func needsPress(r *http.Request) bool {
 
 // pressesInHandler reports whether a press route asks for the press from its own handler,
 // once it has checked what it was asked: forgetting one Bluetooth device checks that the
-// address is paired first, so a stale list does not send the owner to the speaker for a 404.
+// address is paired first, so a stale list does not send the owner to the speaker for a 404,
+// and going back from an untested model that there is a trial to leave.
 func pressesInHandler(r *http.Request) bool {
-	return r.Method == http.MethodPost && r.URL.Path == bluetoothForgetPath
+	return r.Method == http.MethodPost && (r.URL.Path == bluetoothForgetPath || r.URL.Path == trialBackPath)
 }
 
 // bluetoothForgetPath forgets one paired Bluetooth device.

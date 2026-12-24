@@ -147,6 +147,19 @@ class BootCountAcrossResets(unittest.TestCase):
         boots, _ = self.boots("ccccc", {"bootlimit": self.LIMIT, "upgrade_available": 1})
         self.assertEqual(boots, [1, 2, 3, 4, 0])
 
+    def test_a_count_at_the_limit_goes_back_on_the_next_start(self) -> None:
+        """Going back from an untested model (flash.CountOutTrial, ADR 0144) needs one start.
+
+        soundtapd writes the count at bootlimit: the very next start, a warm restart or a power
+        cut, runs altbootcmd, and so does every one after it. One more NAND save, then none.
+        """
+        env = {"bootlimit": self.LIMIT, "upgrade_available": 1, "bootcount": self.LIMIT}
+        for resets in ("wwww", "cccc"):
+            self.assertEqual(self.boots(resets, env), ([0, 0, 0, 0], 1))
+        # One less boots the trial slot once more.
+        boots, _ = self.boots("ww", env | {"bootcount": self.LIMIT - 1})
+        self.assertEqual(boots, [self.LIMIT, 0])
+
     def test_warm_and_cold_resets_add_up(self) -> None:
         """Warm and cold resets count together."""
         boots, _ = self.boots("cwcwcwc", {"bootlimit": self.LIMIT, "upgrade_available": 1})

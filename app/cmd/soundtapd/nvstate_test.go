@@ -70,6 +70,7 @@ func nvFileReasons() map[string]string {
 		"soundtap/.stock-imported":            "",
 		"soundtap/stock-presets-pending.json": "",
 		"soundtap/multiroom-enabled":          "",
+		"soundtap/trial-approved":             "",
 		"soundtap/hostname":                   "",
 		"soundtap/bco-image":                  "",
 		"wifi.conf":                           "", // also joined by the Wi-Fi manager in app/internal/wifi
@@ -263,6 +264,7 @@ func writeNV(t *testing.T, nvDir string) {
 		nvStockPendingFixture()[0].FirstSeen, quietLog())
 	must(t, multiroom.PersistActive(filepath.Join(home, "multiroom-enabled"), true))
 	must(t, homeNames(home).PublishHostname(nvSettingsFixture().Name))
+	must(t, writeTrialApproval(filepath.Join(home, trialApprovedName)))
 
 	flashed, err := bco.AutoInstall(context.Background(), nvBCOImageFile(t), filepath.Join(home, "bco-image"),
 		func() bool { return true },
@@ -546,6 +548,7 @@ func loadNV(t *testing.T, nvDir string, wantSettings *settings.Settings) {
 
 	_, err = os.Stat(filepath.Join(home, "multiroom-enabled")) // the init script's test is presence
 	check("multiroom-enabled", err, nil)
+	check("trial-approved", exists(filepath.Join(home, trialApprovedName)), true)
 
 	// The init script names the host from this file before soundtapd starts; soundtapd
 	// leaves one that already holds the name alone.

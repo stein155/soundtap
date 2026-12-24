@@ -276,7 +276,7 @@ func runDaemon(
 	wireWeb(webSrv, speakerState)
 	wireTransport(ctx, speakerState, webSrv, spot, disp, airplay.remote, folder, log)
 	startBootScreen(ctx, disp, amp, wifiConf, log)
-	startFirmwareLane(ctx, webSrv, upd, gate, opt.home, log)
+	trial := startFirmwareLane(ctx, webSrv, upd, gate, opt.home, log)
 	// Before the Wi-Fi manager reads wifi.conf: on the first boot after an install from
 	// Bose's software it joins stock's network instead of opening the setup AP.
 	adoptStockWifi(opt.home, wifiConf, log)
@@ -300,7 +300,7 @@ func runDaemon(
 		tc: tuneinClient, disp: disp, mux: mux, upd: upd, home: opt.home, port: port, name: name,
 		names: names, nameUpdates: nameUpdates, receiverUpdates: receiverUpdates, bt: btAgent, keys: keys, amp: amp,
 		shutdown: life.shutdown, fadeOut: &life.fadeOut, savePrefs: &life.savePrefs, airplay: airplay, folder: folder,
-		chime: nil, eventChime: nil, log: log, // wireChimes sets the chimes
+		trial: trial, chime: nil, eventChime: nil, log: log, // wireChimes sets the chimes
 	})
 	serveUntilDone(ctx, &serveTarget{opt: opt, mux: mux, webSrv: webSrv, port: port, pump: pump, gate: gate}, log)
 }
@@ -408,10 +408,11 @@ func advertisedPorts(opt options) (string, uint16) {
 const updateFailedFor = 10 * time.Second
 
 // startFirmwareLane starts what only a flashed speaker runs beside its routes: Core updates
-// through the server, the BCO's LAN watch and its flash.
+// through the server, the BCO's LAN watch and its flash, and the owner's trial of an untested
+// model, which it returns: nil on every other.
 func startFirmwareLane(
 	ctx context.Context, webSrv *web.Server, upd *update.Manager, gate *bootGate, home string, log *slog.Logger,
-) {
+) *ownerTrial {
 	if onFirmware() {
 		wireFirmwareLane(ctx, webSrv, upd, home, log)
 	}
@@ -422,6 +423,8 @@ func startFirmwareLane(
 		wireBCOFlash(ctx, tty, filepath.Join(filepath.Dir(home), "wifi.conf"), layoutFor(home).bcoImageMarker, gate,
 			webSrv.RunningOnTrial, log)
 	}
+
+	return startOwnerTrial(ctx, webSrv, gate, home, log)
 }
 
 // installQuiet is how long an install waits after standby before it starts: the source's

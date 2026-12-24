@@ -712,6 +712,7 @@ func TestConfirmPrompt(t *testing.T) {
 		"POST /api/factory-reset":       "Reset?",
 		"POST /api/restore":             "Restore?",
 		"POST /api/reboot":              "Restart?",
+		"POST /api/trial/back":          "Restart?",
 		"POST /api/wifi":                "Change Wi-Fi?",
 		"POST /api/setup":               "Setup mode?",
 		"POST /api/bluetooth/clear":     "Unpair?",

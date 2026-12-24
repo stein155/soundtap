@@ -398,6 +398,10 @@ func (s *Server) collectHealth(ctx context.Context) health {
 		report.Warnings = append(report.Warnings, w)
 	}
 
+	if w := s.trialWarning(); w != "" {
+		report.Warnings = append(report.Warnings, w)
+	}
+
 	if s.ampFaultFn != nil && s.ampFaultFn() {
 		report.AmpFault = true
 		report.Warnings = append(report.Warnings, "amp fault detected: output muted")

@@ -131,7 +131,7 @@ func confirmPrompt(what string) string {
 		return "Reset?"
 	case "POST /api/restore":
 		return "Restore?"
-	case "POST /api/reboot":
+	case "POST /api/reboot", "POST /api/trial/back":
 		return "Restart?"
 	case "POST /api/wifi":
 		return "Change Wi-Fi?"

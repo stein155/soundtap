@@ -77,6 +77,7 @@ type audioTap struct {
 	// without a codec that takes the mute (codecVolume.Cut).
 	CutDAC        func()
 	Health        audioHealth
+	Announcing    func() bool // a chime or another clip is playing; nil without an arbiter
 	SetMultiroom  func(bool)
 	SetChannel    func(audio.Channel)
 	FadeOut       func()
@@ -201,7 +202,7 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 
 	return audioTap{
 		FlushWait: mix.FlushWait, Flush: mix.Flush, NewSource: mix.NewSource, Discard: mix.Discard,
-		Queued: mix.Queued, Health: mix.Health, SetChannel: mix.SetChannel,
+		Queued: mix.Queued, Health: mix.Health, SetChannel: mix.SetChannel, Announcing: arb.Announcing,
 		CutDAC: cutDAC(&codec, &delayBlocks, log), StreamEnded: mix.SetStreamEnded, MarkStreamEnd: mix.MarkStreamEnd,
 		FadeOut: func() {
 			shuttingDown.Store(true)

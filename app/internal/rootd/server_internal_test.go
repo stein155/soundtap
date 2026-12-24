@@ -761,6 +761,8 @@ func TestEnvKeysCoverEveryScriptFlashWrites(t *testing.T) {
 		{"hold", func() error { return installer.HoldRunningSlot(nand.Read) }},
 		{"settle", func() error { return installer.SettleRunningSlot(nand.Read, markers) }},
 		{"confirm", func() error { return installer.ConfirmPendingBoot(nand.Read) }},
+		{"trial", func() error { return installer.SelectBootSlot(nand.Read, target.Running, markers) }},
+		{"go back", func() error { return installer.CountOutTrial(nand.Read) }},
 		{"stock", func() error { return installer.InstallStockRecipes(nand.Read) }},
 	} {
 		err := step.run()
