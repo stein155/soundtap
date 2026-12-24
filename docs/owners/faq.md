@@ -280,7 +280,9 @@ needs no app store, no account and no updates of its own: every speaker serves t
 version.
 
 SoundTap 1.0 has no app for iPhone or iPad; use the web page there. An iOS app with widgets is
-in the works, but it is not in the App Store yet.
+in the works, but it is not in the App Store yet. To finish it and pay for its publication,
+such as Apple's yearly developer fee, SoundTap looks for sponsors: you can sponsor it through
+[GitHub Sponsors](https://github.com/sponsors/stein155).
 
 The Android app adds two widgets for the home screen: a large one with your six presets and
 what plays, and a small one with only what plays. Hold an empty spot on the home screen, choose
