@@ -545,7 +545,7 @@ func (m *Manager) bringUp(ctx context.Context, pass kind) (bool, error) {
 	}
 
 	if pass == kindSetup {
-		err := m.openAP(ctx, "asked for")
+		err := m.openAP(ctx, "asked for", SetupAPForSetup)
 		if err == nil {
 			m.problem("")
 
@@ -716,7 +716,7 @@ func (m *Manager) othersInRange(ctx context.Context, sess *session, confPath str
 func (m *Manager) apUntilRetry(ctx context.Context, reason string, pause time.Duration) bool {
 	m.triedOthers = false // the next try may find another saved network in range again
 
-	err := m.openAP(ctx, reason)
+	err := m.openAP(ctx, reason, "")
 	if err != nil {
 		if ctx.Err() != nil {
 			return false
@@ -739,7 +739,7 @@ func (m *Manager) apUntilRetry(ctx context.Context, reason string, pause time.Du
 // with no network saved it is the speaker's only way to be set up.
 func (m *Manager) apOnly(ctx context.Context, reason string) error {
 	for {
-		err := m.openAP(ctx, reason)
+		err := m.openAP(ctx, reason, SetupAPForSetup)
 		if err == nil {
 			m.problem("")
 			<-ctx.Done()

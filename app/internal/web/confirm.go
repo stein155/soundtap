@@ -6,11 +6,16 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
+	"net/netip"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/web/apierror"
+	"github.com/stein155/soundtap/app/internal/wifi"
 )
 
 // ConfirmWindow is how long a dangerous request waits for a key held on the speaker.
@@ -82,12 +87,132 @@ const bluetoothForgetPath = "/api/bluetooth/forget"
 // rather than only for the saved network's next try.
 const setupAPMarkerFile = "/run/soundtap/setup-ap"
 
+// setupAPIface is the setup AP's interface, as the Wi-Fi manager and the firewall name it.
+const setupAPIface = "wlan1"
+
+// setupAPPrefixLen is the length of the setup AP's subnet, 192.168.42.0/24 (ADR 0063).
+const setupAPPrefixLen = 24
+
+// setupAPNet is the setup AP's address in its subnet.
+func setupAPNet() netip.Prefix {
+	return netip.PrefixFrom(netip.MustParseAddr(wifi.APAddress), setupAPPrefixLen)
+}
+
+// setupAPJoin reports whether r joins the speaker to a Wi-Fi network from a phone on the
+// setup AP while that AP is up for setup (wifi.SetupAPForSetup): no network is saved, or
+// someone asked for the AP at the speaker. That join needs no hold, as on stock (ADR 0144).
+// The AP that only waits for the saved network's retry keeps the hold: it opens by itself
+// during an outage, with nobody at the speaker. So does a speaker on the LAN beside its AP
+// (setupAPOnlyLink). The proof is the connection's own addresses, not a header the phone
+// sends: it arrived on the AP's address from the AP's subnet, and only the AP's own link
+// reaches that address with such a source. When the AP goes down its marker and its address
+// go with it, and so does the exemption.
+func (s *Server) setupAPJoin(r *http.Request) bool {
+	if r.Method != http.MethodPost || r.URL.Path != "/api/wifi" || !fromSetupAPSubnet(r) {
+		return false
+	}
+
+	marker, err := os.ReadFile(sysPath(s.sysRoot, setupAPMarkerFile))
+	if err != nil || string(marker) != wifi.SetupAPForSetup || !s.setupAPOnlyLink() {
+		return false
+	}
+
+	s.log.Info("Wi-Fi join from a phone on the setup AP; no hold needed", "from", r.RemoteAddr)
+
+	return true
+}
+
+// fromSetupAPSubnet reports whether r arrived on the setup AP's address from an address in
+// its subnet.
+func fromSetupAPSubnet(r *http.Request) bool {
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok || local == nil {
+		return false
+	}
+
+	localAddr, err := netip.ParseAddrPort(local.String())
+	if err != nil || localAddr.Addr().Unmap() != setupAPNet().Addr() {
+		return false
+	}
+
+	remote, err := netip.ParseAddrPort(r.RemoteAddr)
+
+	return err == nil && setupAPNet().Contains(remote.Addr().Unmap())
+}
+
+// setupAPOnlyLink reports whether the setup AP is up and is the speaker's only network: the
+// AP's interface holds the AP's address; no other interface has an address in the AP's
+// subnet, as a network numbered like the AP would otherwise reach the AP's address with a
+// source in it; and neither the cable nor the Wi-Fi station has an address beyond link-local.
+// An ST20 or ST300 with no Wi-Fi saved runs the AP beside its cable, and is on the LAN then.
+func (s *Server) setupAPOnlyLink() bool {
+	list := s.ifaceAddrs
+	if list == nil {
+		list = interfaceAddrs
+	}
+
+	byIface, err := list()
+	if err != nil {
+		return false
+	}
+
+	apUp := false
+
+	for name, addrs := range byIface {
+		for _, addr := range addrs {
+			ipnet, ok := addr.(*net.IPNet)
+			if !ok {
+				continue
+			}
+
+			ip, _ := netip.AddrFromSlice(ipnet.IP)
+			ones, _ := ipnet.Mask.Size()
+			prefix := netip.PrefixFrom(ip.Unmap(), ones)
+
+			switch {
+			case !prefix.IsValid():
+				return false // an address it cannot place: no exemption
+			case name == setupAPIface && prefix.Addr() == setupAPNet().Addr():
+				apUp = true
+			case prefix.Overlaps(setupAPNet()):
+				return false // the AP's subnet on another link too
+			case (name == "eth0" || name == "wlan0") && prefix.Addr().IsGlobalUnicast():
+				return false // on the LAN as well
+			}
+		}
+	}
+
+	return apUp
+}
+
+// interfaceAddrs lists every network interface's addresses.
+func interfaceAddrs() (map[string][]net.Addr, error) {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil, fmt.Errorf("interfaces: %w", err)
+	}
+
+	byIface := make(map[string][]net.Addr, len(ifaces))
+
+	for _, iface := range ifaces {
+		addrs, err := iface.Addrs()
+		if err != nil {
+			return nil, fmt.Errorf("%s addresses: %w", iface.Name, err)
+		}
+
+		byIface[iface.Name] = addrs
+	}
+
+	return byIface, nil
+}
+
 // onDevice holds a dangerous request until someone holds a key on the speaker. An install
 // upload waits for it whether or not it carries a .sig (ADR 0048). A route that asks for
-// the press itself (pressesInHandler) passes through.
+// the press itself (pressesInHandler) passes through, and so does a Wi-Fi join from a phone
+// on the setup AP while it is up for setup (setupAPJoin).
 func (s *Server) onDevice(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !needsPress(r) || pressesInHandler(r) || s.pressed(w, r) {
+		if !needsPress(r) || pressesInHandler(r) || s.setupAPJoin(r) || s.pressed(w, r) {
 			next.ServeHTTP(w, r)
 		}
 	})

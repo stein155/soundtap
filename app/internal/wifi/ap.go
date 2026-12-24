@@ -143,7 +143,9 @@ func (m *Manager) setupSSID() string {
 // openAP brings up the setup network. wlan0 stays managed for the scans the setup page
 // shows; the wl18xx cannot reliably scan off-channel once hostapd owns a second interface,
 // so the scan is taken first and cached. Every step that fails undoes what came before it.
-func (m *Manager) openAP(ctx context.Context, reason string) error {
+// marker goes into the AP's marker: SetupAPForSetup when the AP is up for setup, "" when it
+// only waits for the saved network's next try.
+func (m *Manager) openAP(ctx context.Context, reason, marker string) error {
 	ssid := m.setupSSID()
 	m.log.Info("starting the setup AP", "reason", reason, "iface", m.cfg.AP, "ssid", ssid, "ip", APAddress)
 
@@ -159,7 +161,7 @@ func (m *Manager) openAP(ctx context.Context, reason string) error {
 		return err
 	}
 
-	err = m.startPortal(ctx, stopAP)
+	err = m.startPortal(ctx, stopAP, marker)
 	if err == nil {
 		m.watchAP(ctx, started)
 	}
@@ -248,8 +250,9 @@ func (m *Manager) startHostapd(ctx context.Context, ssid, scan string) (func(), 
 	return stopAP, nil
 }
 
-// startPortal starts the catch-all DNS and, once soundtapd answers, the DHCP server.
-func (m *Manager) startPortal(ctx context.Context, stopAP func()) error {
+// startPortal starts the catch-all DNS and, once soundtapd answers, the DHCP server. The
+// setup AP's marker holds marker (openAP).
+func (m *Manager) startPortal(ctx context.Context, stopAP func(), marker string) error {
 	dnsConf := filepath.Join(m.cfg.Paths.Tmp, "dnsd.conf")
 
 	err := os.WriteFile(dnsConf, []byte("* "+APAddress+"\n"), privateFileMode)
@@ -275,7 +278,7 @@ func (m *Manager) startPortal(ctx context.Context, stopAP func()) error {
 	// Let the boot skip its internet-only clock wait, then withhold DHCP until the web UI
 	// listens: phones probe for a captive portal as soon as they have a lease, and when that
 	// first request is refused iOS may not open the setup sheet at all.
-	touch(m.state("setup-ap"))
+	_ = os.WriteFile(m.state("setup-ap"), []byte(marker), publicFileMode)
 
 	if !m.waitReady(ctx) {
 		remove(m.state("setup-ap"), m.state("network-ready"))
