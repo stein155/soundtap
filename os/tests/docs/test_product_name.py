@@ -14,8 +14,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 HISTORY = {"CHANGELOG.md", "docs/hardware/install-records.md"}
-# "Core" as a word, except right after a version, where it names an old build.
-CORE = re.compile(r"(?<![\w.-])(?<!\d )Core\b")
+# "Core" as a word; right after a version it names an old build and is left alone.
+CORE = re.compile(r"(?<![\w.-])Core\b")
+OLD_BUILD = re.compile(r"\d+\.\d+\.\d+(-[\w.]+)? Core\b")
+
+
+def names_core(line: str) -> bool:
+    """Return whether line uses Core as a product name."""
+    return bool(CORE.search(OLD_BUILD.sub("", line)))
 
 
 def docs() -> list:
@@ -32,16 +38,15 @@ class ProductName(unittest.TestCase):
         found = []
         for path in docs():
             for number, line in enumerate((ROOT / path).read_text(errors="replace").splitlines(), 1):
-                if CORE.search(re.sub(r"\d+\.\d+\.\d+(-[\w.]+)? Core\b", "", line)):
+                if names_core(line):
                     found.append(f"{path}:{number}")
         self.assertEqual(found, [], "call it SoundTap, a release or the system")
 
     def test_the_check_sees_a_core_lane(self) -> None:
         """The pattern finds the lane's name and leaves an old build's name alone."""
-        line = "Every Core release carries two packages"
-        self.assertTrue(CORE.search(re.sub(r"\d+\.\d+\.\d+(-[\w.]+)? Core\b", "", line)))
-        line = "on 0.1.0-alpha.9 Core release build"
-        self.assertFalse(CORE.search(re.sub(r"\d+\.\d+\.\d+(-[\w.]+)? Core\b", "", line)))
+        self.assertTrue(names_core("Every Core release carries two packages"))
+        self.assertFalse(names_core("on 0.1.0-alpha.9 Core release build"))
+        self.assertFalse(names_core("the WLAN core and app/internal/core"))
 
 
 if __name__ == "__main__":
