@@ -10,6 +10,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' });
 const shell = (...args) => adb('shell', ...args);
 const demo = spawn('node', ['docs/tools/demo-server.mjs', '.', '8801']);
+// The home page of the demo's household. A first visit opens on a speaker that plays, the first
+// by name (ADR 0145): not Woonkamer, which plays too and is the one that answers.
+const HOME = 'Speaker: Keuken';
 let away = false;
 let stock = false;
 const server = createServer((req, res) => {
@@ -57,7 +60,7 @@ try {
   start();
   await screen('Next', true);
   await screen('Continue', true);
-  await screen('Woonkamer');
+  await screen(HOME);
   shell('am force-stop app.soundtap');
   stock = true;
   route('10.23.42.2', 80, 8800);
@@ -67,7 +70,7 @@ try {
   const idle = await screen('Search again');
   if (idle.includes('Searching your Wi-Fi') || idle.toLowerCase().includes('forget')) throw Error('Stale UI');
   away = true;
-  await screen('Woonkamer');
+  await screen(HOME);
   console.log('Recovered on second network');
 } catch (error) {
   console.error(shell('logcat -d -t 150 ReactNativeJS:V AndroidRuntime:E "*:S"'));
