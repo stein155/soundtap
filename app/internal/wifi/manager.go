@@ -407,10 +407,13 @@ func (m *Manager) adoptStation(ctx context.Context) (adoption, bool) {
 	m.logDomain(ctx)
 	m.problem("")
 
-	if m.watch(ctx, sess, nil) {
-		// wpa_supplicant went away: bring it up again.
-		sess.close()
+	// Closed on either way out: a transition cut short (a Wi-Fi restart, the setup AP) left
+	// it open, attached to wpa_supplicant, until soundtapd ended.
+	lost := m.watch(ctx, sess, nil)
+	sess.close()
 
+	if lost {
+		// wpa_supplicant went away: bring it up again.
 		return adoptRetry, true
 	}
 
