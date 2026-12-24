@@ -147,11 +147,18 @@ const SERVICE_NAME: Record<string, string> = {
 const radioSource = (source: string): boolean =>
   source !== 'PODCAST' && SERVICE_NAME[source] === undefined;
 
+// The service a source is: of what plays, a preset, a recent item, an alarm or a scene.
+// `other` is what any other source is called: internet radio, unless the caller has no name
+// for it.
+export function serviceName(source: string | undefined, t: TranslateFn, other = 'TuneIn'): string {
+  if (source === 'PODCAST') return t('podSource');
+  return SERVICE_NAME[source ?? ''] ?? (source === 'TUNEIN' ? 'TuneIn' : other);
+}
+
 // Which source a view is from, for the heading of the now-playing screen: the service
 // of a station, the input, or "Standby".
 export function sourceName(view: PlaybackView, t: TranslateFn): string {
-  if (view.artwork.kind === 'station')
-    return view.source === 'PODCAST' ? t('podSource') : (SERVICE_NAME[view.source] ?? 'TuneIn');
+  if (view.artwork.kind === 'station') return serviceName(view.source, t);
   if (view.artwork.kind === 'bluetooth') return t(SOURCE_LABEL.bluetooth);
   return view.artwork.kind === 'speaker' ? t('standby') : view.title;
 }

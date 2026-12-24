@@ -14,12 +14,12 @@ import { SetMenu } from '../../molecules/SetMenu';
 import { VolumeSlider } from '../../molecules/VolumeSlider';
 import { logoURL } from '../../../lib/artwork';
 import { useI18n } from '../../../lib/i18n';
+import { serviceName } from '../../../lib/playback';
 import type { AlarmItem, Scene } from '../../../lib/types';
 import { Tap } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
 import { isTV } from '../../../ui/tv';
 import { useRun } from '../../../hooks/useRun';
-import { serviceName } from '../SearchSheet/useFindItem';
 import type { Part } from './draft';
 import { e } from './pageLook';
 import { Page, type PageProps } from './parts';
@@ -56,7 +56,7 @@ function WhatRow({
         <Text numberOfLines={1} style={e.name}>
           {item ? item.name : t('alarmWhatTitle')}
         </Text>
-        {item && <Text style={e.sub}>{serviceName(item, t)}</Text>}
+        {item && <Text style={e.sub}>{serviceName(item.source, t)}</Text>}
       </View>
       <View aria-hidden>
         <Icon.chevron

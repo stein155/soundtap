@@ -7,13 +7,13 @@ import { Icon } from '../../atoms/Icon';
 import { Card, Rail, SectionRow } from '../../molecules/Rail';
 import { RailLoading } from '../../molecules/Rail/RailLoading';
 import { useI18n, type TranslateFn } from '../../../lib/i18n';
+import { serviceName } from '../../../lib/playback';
 import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
 import type { RecentItem } from '../../../lib/recent';
 import type { SearchMode } from '../SearchSheet';
 import { ScenesLoading } from '../Scenes/Loading';
 import { RecentActions } from './loadRecentActions';
-import { serviceName } from './recentLine';
 import { Tap } from '../../../ui/Tap';
 import { asDiv, color, inheritFont, radius, weight } from '../../../ui/tokens';
 
@@ -168,7 +168,7 @@ function RecentCard({
   return (
     <Card
       name={name}
-      sub={serviceName(item, t)}
+      sub={serviceName(item.source, t, '')}
       src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
       onPress={onPlay}
       onLongPress={onMore}

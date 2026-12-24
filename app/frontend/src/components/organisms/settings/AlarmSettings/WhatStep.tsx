@@ -8,10 +8,11 @@ import { useRadioKeys } from '../../../../hooks/useRadioKeys';
 import { alarmPreset } from '../../../../lib/alarms';
 import { logoURL } from '../../../../lib/artwork';
 import { useI18n } from '../../../../lib/i18n';
+import { serviceName } from '../../../../lib/playback';
 import type { AlarmItem, WakeAlarm } from '../../../../lib/types';
 import { asDiv } from '../../../../ui/tokens';
 import { StepPanel } from '../Mqtt/parts';
-import { serviceName, useFindItem } from '../../SearchSheet/useFindItem';
+import { useFindItem } from '../../SearchSheet/useFindItem';
 import { ChoiceRow, type Choice } from './ChoiceRow';
 import { StepEnd, useEyebrow, type StepProps } from './steps';
 
@@ -57,7 +58,7 @@ function useChoices({
   const fromFound = (item: AlarmItem): Choice => ({
     key: 'found',
     name: item.name,
-    sub: serviceName(item, t),
+    sub: serviceName(item.source, t),
     logo: logoURL(
       { logo: item.art, tuneInId: item.source === 'TUNEIN' ? item.location : null },
       speaker

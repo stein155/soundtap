@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadLanguage, makeT } from '../../../lib/i18n';
 import { renderWithI18n } from '../../../test/render';
 import { PresetRow } from '../PresetsSheet/parts';
-import { serviceName } from './useFindItem';
+import { serviceName } from '../../../lib/playback';
 
 const item = (source: string) => ({ source, name: 'De Ochtend', location: 'x', art: '' });
 
@@ -14,8 +14,16 @@ describe('the service of an alarm, scene or preset', () => {
 
   it('keeps brand names and names a podcast in the page’s language', () => {
     const ru = makeT('ru');
-    expect(serviceName(item('TUNEIN'), ru)).toBe('TuneIn');
-    expect(serviceName(item('PODCAST'), ru)).toBe('Подкаст');
+    expect(serviceName(item('TUNEIN').source, ru)).toBe('TuneIn');
+    expect(serviceName(item('PODCAST').source, ru)).toBe('Подкаст');
+  });
+
+  it('calls any other station internet radio, unless the caller has no name for it', () => {
+    const ru = makeT('ru');
+    expect(serviceName('AIRPLAY', ru)).toBe('AirPlay');
+    expect(serviceName('LOCAL_INTERNET_RADIO', ru)).toBe('TuneIn');
+    expect(serviceName(undefined, ru)).toBe('TuneIn');
+    expect(serviceName('LOCAL_INTERNET_RADIO', ru, '')).toBe('');
   });
 
   it('says it under a preset', () => {

@@ -10,6 +10,7 @@ import { Icon } from '../../atoms/Icon';
 import { Art, artLook } from '../../molecules/Art';
 import { SheetModal, useSheetScroll } from '../../molecules/SheetModal';
 import { useI18n, type TranslateFn } from '../../../lib/i18n';
+import { serviceName } from '../../../lib/playback';
 import { logoURL } from '../../../lib/artwork';
 import { isScene } from '../../../lib/scenes';
 import type { RowState } from '../../../lib/station';
@@ -27,15 +28,9 @@ const glyph = (size: number, c: string) =>
     style: { display: 'block', color: c },
   }) as const;
 
-const SERVICE: Partial<Record<string, string>> = { SPOTIFY: 'Spotify' };
-
-// Where a preset's sound comes from; for a scene, that it is one. Brand names are not
-// translated; a podcast is named in the page's language.
-function serviceOf(preset: Preset, t: TranslateFn): string {
-  if (isScene(preset)) return t('scene');
-  if (preset.source === 'PODCAST') return t('podSource');
-  return SERVICE[preset.source ?? ''] ?? 'TuneIn';
-}
+// Where a preset's sound comes from; for a scene, that it is one.
+const serviceOf = (preset: Preset, t: TranslateFn): string =>
+  isScene(preset) ? t('scene') : serviceName(preset.source, t);
 
 interface RowProps {
   readonly slot: number;

@@ -9,11 +9,12 @@ import { useRadioKeys } from '../../../hooks/useRadioKeys';
 import type { SelectedRoom } from '../../../hooks/useSelectedRoom';
 import { logoURL } from '../../../lib/artwork';
 import { useI18n } from '../../../lib/i18n';
+import { serviceName } from '../../../lib/playback';
 import { PODCAST } from '../../../lib/podcastRef';
 import { isScene } from '../../../lib/scenes';
 import type { AlarmItem, Preset } from '../../../lib/types';
 import { asDiv } from '../../../ui/tokens';
-import { serviceName, useFindItem } from '../SearchSheet/useFindItem';
+import { useFindItem } from '../SearchSheet/useFindItem';
 import { ChoiceRow, type Choice } from '../settings/AlarmSettings/ChoiceRow';
 
 // What a preset plays, for a scene to play it; null for a scene, and for what only the preset
@@ -67,7 +68,7 @@ function useChoices(
     stored: items.map(({ slot, plays }, i) =>
       choice(String(slot), plays, t('presetNumber', { slot }), i === chosen)
     ),
-    other: other.map((one) => choice('found', one, serviceName(one, t), same(one, item))),
+    other: other.map((one) => choice('found', one, serviceName(one.source, t), same(one, item))),
     chosen: chosen < 0 && other.some((one) => same(one, item)) ? items.length : chosen,
   };
 }

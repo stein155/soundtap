@@ -4,7 +4,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadLanguage, makeT } from '../../../lib/i18n';
 import type { RecentItem } from '../../../lib/recent';
-import { recentLine, serviceName } from './recentLine';
+import { serviceName } from '../../../lib/playback';
+import { recentLine } from './recentLine';
 
 const item = (source: string): RecentItem => ({
   key: `${source}:x`,
@@ -22,8 +23,8 @@ describe('the service under a recent item', () => {
 
   it('keeps brand names and names a podcast in the page’s language', () => {
     const ja = makeT('ja');
-    expect(serviceName(item('SPOTIFY'), ja)).toBe('Spotify');
-    expect(serviceName(item('PODCAST'), ja)).toBe('ポッドキャスト');
+    expect(serviceName(item('SPOTIFY').source, ja, '')).toBe('Spotify');
+    expect(serviceName(item('PODCAST').source, ja, '')).toBe('ポッドキャスト');
     expect(recentLine(item('PODCAST'), 'ja', ja)).toMatch(/ · ポッドキャスト$/u);
   });
 });
