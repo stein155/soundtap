@@ -553,7 +553,14 @@ func (m *Manager) bringUp(ctx context.Context, pass kind) (bool, error) {
 		if err == nil {
 			m.problem("")
 
-			return m.holdAP(ctx, m.cfg.Timing.LongPause), nil
+			back := m.holdAP(ctx, m.cfg.Timing.LongPause)
+			// Closed with no network saved from it (a save restarts the transition, which
+			// ends ctx): what it allowed ends with it, and an outage's AP keeps the hold.
+			if ctx.Err() == nil {
+				m.setupMarker = ""
+			}
+
+			return back, nil
 		}
 
 		m.log.Warn("setup AP unavailable; back to the saved network", "err", err)

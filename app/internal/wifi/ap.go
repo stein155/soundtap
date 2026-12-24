@@ -285,7 +285,11 @@ func (m *Manager) startPortal(ctx context.Context, stopAP func(), marker string)
 	// Let the boot skip its internet-only clock wait, then withhold DHCP until the web UI
 	// listens: phones probe for a captive portal as soon as they have a lease, and when that
 	// first request is refused iOS may not open the setup sheet at all.
-	_ = os.WriteFile(m.state("setup-ap"), []byte(marker), publicFileMode)
+	// Written whole and renamed: a reader never sees it half written.
+	tmp := m.state("setup-ap.tmp")
+	if os.WriteFile(tmp, []byte(marker), publicFileMode) != nil || os.Rename(tmp, m.state("setup-ap")) != nil {
+		remove(tmp)
+	}
 
 	if !m.waitReady(ctx) {
 		remove(m.state("setup-ap"), m.state("network-ready"))

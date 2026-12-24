@@ -790,9 +790,24 @@ func TestTheSetupAPStaysForSetupUntilAJoinWorks(t *testing.T) {
 	bench.eventually("the setup AP", func() bool { return marker() == SetupAPForSetup })
 	bench.save("home", "typo-pass")
 	bench.m.Restart()
-	bench.eventually("the AP for setup after the typo", func() bool {
-		return failed() == "wrong_password" && bench.exists("network-ready") && marker() == SetupAPForSetup
+	// That AP gives way to the next try after Timing.LongPause: read it while it is up,
+	// however long a loaded runner takes to look.
+	got := ""
+
+	bench.eventually("the AP after the typo", func() bool {
+		if failed() != "wrong_password" || !bench.exists("setup-ap") {
+			return false
+		}
+
+		got = marker()
+
+		return bench.exists("setup-ap")
 	})
+
+	if got != SetupAPForSetup {
+		t.Fatalf("setup AP marker = %q after a typo while setting up, want %q", got, SetupAPForSetup)
+	}
+
 	bench.save("home", "homepass1")
 	bench.m.Restart()
 	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
@@ -800,16 +815,16 @@ func TestTheSetupAPStaysForSetupUntilAJoinWorks(t *testing.T) {
 	bench.m.Restart()
 
 	// Read while that AP is up: the retry comes after Timing.ShortPause and clears it.
-	got := ""
+	got = SetupAPForSetup
 
 	bench.eventually("the AP after the network went", func() bool {
-		if !bench.exists("setup-ap") {
+		if failed() != "not_found" || !bench.exists("setup-ap") {
 			return false
 		}
 
 		got = marker()
 
-		return failed() == "not_found" && bench.exists("network-ready") && bench.exists("setup-ap")
+		return bench.exists("setup-ap")
 	})
 
 	if got != "" {
@@ -1025,6 +1040,43 @@ func TestOpenSetupKeepsTheSavedNetworkAndGoesBack(t *testing.T) {
 	}
 
 	bench.eventually("the way back after the idle pause", func() bool { return bench.joinCount() == 2 })
+}
+
+// A setup AP someone asked for and left unused leaves nothing behind: when the saved network
+// is gone afterwards, the AP that opens by itself keeps the hold (ADR 0144).
+func TestAnUnusedSetupAPLeavesTheOutageAPHeld(t *testing.T) {
+	t.Parallel()
+
+	bench := newRig(t, "rhino")
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.start()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+
+	marker := func() string { return bench.read(filepath.Join(bench.p.State, "setup-ap")) }
+	failed := func() string {
+		return strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed")))
+	}
+
+	bench.m.OpenSetup()
+	bench.eventually("the setup AP, up for setup", func() bool { return marker() == SetupAPForSetup })
+	bench.sys.setAir("home", "", "", "")
+
+	got := SetupAPForSetup
+
+	bench.eventually("the AP after the network went", func() bool {
+		if failed() != "not_found" || !bench.exists("setup-ap") {
+			return false
+		}
+
+		got = marker()
+
+		return bench.exists("setup-ap")
+	})
+
+	if got != "" {
+		t.Fatalf("setup AP marker = %q after the asked-for AP went unused, want it empty", got)
+	}
 }
 
 func TestNewCredentialsJoinAndAreRemembered(t *testing.T) {
