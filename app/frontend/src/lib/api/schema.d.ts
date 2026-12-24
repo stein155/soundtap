@@ -117,6 +117,8 @@ export interface paths {
                             type: string;
                             deviceID: string;
                             ip: string;
+                            /** @description True on a model SoundTap has not run on yet (ADR 0144): say so, and send untested true with the install. Absent on a tested one. */
+                            untested?: boolean;
                         }[];
                     };
                 };
@@ -212,6 +214,8 @@ export interface paths {
                      */
                     "application/json": {
                         confirm: boolean;
+                        /** @description Must be true for a speaker the list marks untested: its owner read that SoundTap was not tested on this model and wants it anyway. Without it such a speaker answers 400 with code confirm_required. */
+                        untested?: boolean;
                     };
                 };
             };
@@ -5131,6 +5135,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/{device}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trial of an untested model
+         * @description On a model SoundTap has not run on yet, a new installation stays only when its owner says that sound and network work (ADR 0144). active is false on every other model, and once it was answered.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Trial"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Answer the trial of an untested model
+         * @description works true keeps SoundTap: the boot is confirmed and the question does not come back on this speaker. works false goes back at once: the speaker restarts into the software it had before.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "works": true
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description Whether the owner hears sound and reaches the speaker over the network. */
+                        works: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            status: "confirmed" | "going_back";
+                        };
+                    };
+                };
+                /** @description code conflict: this boot is not on trial, or its trial was answered already. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/trial/sound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Play the trial's test sound
+         * @description A short tone, no louder than the speaker's own chimes, so the owner can answer the trial. Only while the trial is active.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            status: "playing";
+                        };
+                    };
+                };
+                /** @description code conflict: this boot is not on trial, or its trial was answered already. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{device}/debug": {
         parameters: {
             query?: never;
@@ -5588,6 +5741,12 @@ export interface components {
             /** @description Turns the crash report offer off (ADR 0126). Turning it on is POST /api/devices/{device}/crash-report/enable, behind a press on the speaker: true is refused with 400 while reports are off and changes nothing while they are on. */
             crashReports?: boolean;
         };
+        Trial: {
+            /** @description Whether this boot waits for its owner's answer. */
+            active: boolean;
+            /** @description Seconds until the speaker goes back by itself. 0 when not active. */
+            secondsLeft: number;
+        };
         Info: {
             /** @description The speaker's identity: its factory serial, else deviceId. */
             id: string;
@@ -5597,6 +5756,8 @@ export interface components {
             ip: string;
             /** @description True on a model SoundTap has never run on (ADR 0133); the UI warns. */
             preview?: boolean;
+            /** @description True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0144); the UI says so. Never together with preview. */
+            untested?: boolean;
         };
         Version: {
             version: string;
@@ -5860,6 +6021,8 @@ export interface components {
             model?: string;
             /** @description True on a model SoundTap has never run on (ADR 0133); the UI warns. */
             preview?: boolean;
+            /** @description True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0144); the UI says so. Never together with preview. */
+            untested?: boolean;
             bass?: components["schemas"]["BassCaps"];
             /** @description Soundbars only; null until the processor has answered. */
             soundbar?: components["schemas"]["Soundbar"] | null;

@@ -68,9 +68,10 @@ func speakerOptions(
 		// The identity a device list, a group or a proxy route can rely on. Read once at
 		// start, out of NAND.Manufacturing-Data; empty on a board whose partition could not
 		// be read, and /api/info then falls back to the MAC-derived DeviceID.
-		Serial:  serial,
-		Preview: board.Preview,
-		Port:    advertisedPort,
+		Serial:   serial,
+		Preview:  board.Preview,
+		Untested: board.Untested,
+		Port:     advertisedPort,
 		// What this speaker can do, for the device list a controller builds from /api/devices.
 		Capabilities:  board.Capabilities(),
 		NotifyBaseURL: "http://127.0.0.1:" + port,

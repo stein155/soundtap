@@ -93,7 +93,7 @@ func SuffixedKernelModels(pkg *stu.Package) []string {
 // those whose chain it matches (pkg.Targets). A ubi.img stamped for boards (stu.BoardsStamped) is
 // for the models of the tested boards it names, as boardStamp holds it: the ST10's rhino.sm2
 // reads ST10 and the generic sm2 package WLA, although both match the shared eight-module chain
-// under both ceilings. A stamp naming only preview boards (lisa.sm2, burns.sm2) is for their
+// under both ceilings. A stamp naming only preview or untested boards (lisa.sm2, burns.sm2) is for their
 // models, and one naming only boards the model table does not know is for none. An unstamped
 // ubi.img keeps the chain's answer, and so does a preview board with a Bose package of its own
 // (stu.BoardRootfs), which BoardRefusal decides by that package's size before the stamp. Last,
@@ -131,17 +131,17 @@ func StockModels(pkg *stu.Package, board string) []string {
 	return models
 }
 
-// stampedModels is the models of the tested boards in boards, else of its preview boards, out
-// of targets: none for a stamp naming only boards the model table does not know.
+// stampedModels is the models of the tested boards in boards, else of its preview and
+// untested ones, out of targets: none for a stamp naming only boards the model table does not know.
 func stampedModels(boards stu.BoardSet, targets []string) []string {
-	tested, preview := []string{}, []string{}
+	tested, unproven := []string{}, []string{}
 
 	for _, name := range boards.Names() {
 		variant, _ := modeltable.VariantNamed(name)
 		model, list := strings.ToUpper(variant.Model), &tested
 
-		if variant.Preview {
-			list = &preview
+		if variant.Preview || variant.Untested {
+			list = &unproven
 		}
 
 		if slices.Contains(targets, model) && !slices.Contains(*list, model) {
@@ -150,7 +150,7 @@ func stampedModels(boards stu.BoardSet, targets []string) []string {
 	}
 
 	if len(tested) == 0 {
-		return preview
+		return unproven
 	}
 
 	return tested

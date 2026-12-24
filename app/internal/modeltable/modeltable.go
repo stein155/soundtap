@@ -42,8 +42,12 @@ type Variant struct {
 	StockName string
 	// StockOnly marks a name only stock firmware reports: no recipe of ours writes it.
 	StockOnly bool
-	// Preview marks a board worked out from Bose's software and never run on hardware.
+	// Preview marks a board worked out from Bose's software and never run on hardware: it
+	// installs from the preview package only (ADR 0133).
 	Preview bool
+	// Untested marks a board never run on hardware either, that the ordinary package installs
+	// on once its owner agrees, and that its owner has to approve (ADR 0144).
+	Untested bool
 }
 
 // StockDTB is the device tree a slot that holds Bose's software has for this board. Our image

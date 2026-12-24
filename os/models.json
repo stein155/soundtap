@@ -89,7 +89,7 @@
       "dts": "am335x-soundtap-st20-iii",
       "codec_script": "spotty_sm2_normal.cfg",
       "detect": {"mfg": "spotty"},
-      "preview": true
+      "untested": true
     },
     "mojo3": {
       "model": "st10",
@@ -101,7 +101,7 @@
       "dts": "am335x-soundtap-st20-iii",
       "codec_script": "mojo_sm2_normal.cfg",
       "detect": {"mfg": "mojo"},
-      "preview": true
+      "untested": true
     },
     "burns": {
       "model": "st10",
@@ -133,7 +133,7 @@
       "dts": "am335x-soundtap-st20",
       "codec_script": "mojo_scm_normal.cfg",
       "detect": {"variant_raw": [2047, 2867]},
-      "preview": true
+      "untested": true
     },
     "taigan": {
       "model": "st20",

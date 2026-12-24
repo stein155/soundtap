@@ -33,6 +33,10 @@ func TestModelTable(t *testing.T) {
 				t.Errorf("profile preview is %v, the table says %v", profile.Preview, variant.Preview)
 			}
 
+			if profile.Untested != variant.Untested {
+				t.Errorf("profile untested is %v, the table says %v", profile.Untested, variant.Untested)
+			}
+
 			// parkAmp drives the standby line only after a fault it watched: a standby line
 			// anywhere else is a trap (on the SA-5 it is the controller-gated power line).
 			if profile.AmpStandbyGPIO > 0 && (profile.AmpFaultGPIO <= 0 || profile.AmpPowerGPIO != "") {
@@ -132,17 +136,22 @@ func TestModelTable(t *testing.T) {
 	}
 }
 
-// The preview mark is found however the variant is spelled, as the profile itself is.
-func TestPreviewMarkIgnoresCaseAndSpace(t *testing.T) {
+// The marks are found however the variant is spelled, as the profile itself is.
+func TestMarksIgnoreCaseAndSpace(t *testing.T) {
 	t.Parallel()
 
-	profile, err := forVariants([]string{" MOJO3\n"})
-	if err != nil || !profile.Preview {
-		t.Errorf("forVariants(\" MOJO3\\n\") preview = %v, err %v; want a preview", profile.Preview, err)
-	}
-
-	profile, err = forVariants([]string{" RHINO\n"})
-	if err != nil || profile.Preview {
-		t.Errorf("forVariants(\" RHINO\\n\") preview = %v, err %v; want none", profile.Preview, err)
+	for _, tt := range []struct {
+		variant           string
+		preview, untested bool
+	}{
+		{" TAIGAN\n", true, false},
+		{" MOJO3\n", false, true},
+		{" RHINO\n", false, false},
+	} {
+		profile, err := forVariants([]string{tt.variant})
+		if err != nil || profile.Preview != tt.preview || profile.Untested != tt.untested {
+			t.Errorf("forVariants(%q) preview = %v, untested = %v, err %v; want %v and %v",
+				tt.variant, profile.Preview, profile.Untested, err, tt.preview, tt.untested)
+		}
 	}
 }

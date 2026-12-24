@@ -44,6 +44,10 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	if s.opts.Speaker.Preview {
 		out["preview"] = true
 	}
+	// So does an untested one (ADR 0144).
+	if s.opts.Speaker.Untested {
+		out["untested"] = true
+	}
 
 	b, err := s.backend.Bass(ctx)
 	if err == nil {

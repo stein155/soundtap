@@ -29,6 +29,9 @@ type Model struct {
 	// Preview is a board worked out from Bose's software and never run on hardware (ADR
 	// 0133): /api/info says so and the web UI warns.
 	Preview bool
+	// Untested is a board never run on hardware that the ordinary package installs on: its
+	// owner has to approve it before SoundTap stays (ADR 0144).
+	Untested bool
 	// ListenAddr is the API address: :80 on every model (ADR 0001).
 	ListenAddr    string
 	AudioDev      string // raw S16_LE PCM sink
@@ -518,6 +521,10 @@ func forVariants(variants []string) (Model, error) {
 		v, ok := modeltable.VariantNamed(strings.ToLower(strings.TrimSpace(name)))
 		if ok && v.Preview {
 			profile.Preview = true
+		}
+
+		if ok && v.Untested {
+			profile.Untested = true
 		}
 	}
 

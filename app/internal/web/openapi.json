@@ -161,6 +161,10 @@
                       },
                       "ip": {
                         "type": "string"
+                      },
+                      "untested": {
+                        "type": "boolean",
+                        "description": "True on a model SoundTap has not run on yet (ADR 0144): say so, and send untested true with the install. Absent on a tested one."
                       }
                     },
                     "required": ["name", "type", "deviceID", "ip"]
@@ -318,6 +322,10 @@
                 "properties": {
                   "confirm": {
                     "type": "boolean"
+                  },
+                  "untested": {
+                    "type": "boolean",
+                    "description": "Must be true for a speaker the list marks untested: its owner read that SoundTap was not tested on this model and wants it anyway. Without it such a speaker answers 400 with code confirm_required."
                   }
                 },
                 "required": ["confirm"]
@@ -4641,6 +4649,139 @@
         ]
       }
     },
+    "/api/devices/{device}/trial": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Trial of an untested model",
+        "description": "On a model SoundTap has not run on yet, a new installation stays only when its owner says that sound and network work (ADR 0144). active is false on every other model, and once it was answered.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trial"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      },
+      "post": {
+        "tags": ["System"],
+        "summary": "Answer the trial of an untested model",
+        "description": "works true keeps SoundTap: the boot is confirmed and the question does not come back on this speaker. works false goes back at once: the speaker restarts into the software it had before.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "works": {
+                    "type": "boolean",
+                    "description": "Whether the owner hears sound and reaches the speaker over the network."
+                  }
+                },
+                "required": ["works"]
+              },
+              "example": {
+                "works": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["confirmed", "going_back"]
+                    }
+                  },
+                  "required": ["status"]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "code conflict: this boot is not on trial, or its trial was answered already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      }
+    },
+    "/api/devices/{device}/trial/sound": {
+      "post": {
+        "tags": ["System"],
+        "summary": "Play the trial's test sound",
+        "description": "A short tone, no louder than the speaker's own chimes, so the owner can answer the trial. Only while the trial is active.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["playing"]
+                    }
+                  },
+                  "required": ["status"]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "code conflict: this boot is not on trial, or its trial was answered already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      }
+    },
     "/api/devices/{device}/debug": {
       "get": {
         "tags": ["System"],
@@ -5168,6 +5309,20 @@
         },
         "description": "Every field is optional: what is absent keeps its stored value."
       },
+      "Trial": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "Whether this boot waits for its owner's answer."
+          },
+          "secondsLeft": {
+            "type": "integer",
+            "description": "Seconds until the speaker goes back by itself. 0 when not active."
+          }
+        },
+        "required": ["active", "secondsLeft"]
+      },
       "Info": {
         "type": "object",
         "properties": {
@@ -5190,6 +5345,10 @@
           "preview": {
             "type": "boolean",
             "description": "True on a model SoundTap has never run on (ADR 0133); the UI warns."
+          },
+          "untested": {
+            "type": "boolean",
+            "description": "True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0144); the UI says so. Never together with preview."
           }
         },
         "required": ["id", "deviceId", "name", "model", "ip"]
@@ -5906,6 +6065,10 @@
           "preview": {
             "type": "boolean",
             "description": "True on a model SoundTap has never run on (ADR 0133); the UI warns."
+          },
+          "untested": {
+            "type": "boolean",
+            "description": "True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0144); the UI says so. Never together with preview."
           },
           "bass": {
             "$ref": "#/components/schemas/BassCaps"

@@ -201,7 +201,11 @@ reasons and details are in the linked ADRs and docs. The design starts at
 - Never format or erase persistent NAND (`mtd10`) or manufacturing data (`mtd12`) from code.
 - QEMU never approves hardware. Never infer one model's safety from another model, from QEMU,
   from the simulated-NAND install gate or from offline STU validation. ST20 safety is never
-  inferred from the ST10.
+  inferred from the ST10. The ordinary package may still install on a model nobody has run
+  SoundTap on, as an **untested** model and never as a tested one, when all of this holds
+  ([ADR 0144](docs/decisions/0144-untested-models-in-the-ordinary-package.md)): the simulator
+  test passes for that board on the exact package, every installer says the model is not tested
+  and asks once more, and SoundTap stays only after its owner said that sound and network work.
 - No automated job installs on a speaker ([ADR 0117](docs/decisions/0117-no-automated-speaker-install.md)).
 
 ### Recovery invariant

@@ -1,0 +1,76 @@
+# 0144. Untested models install from the ordinary package, on trial until their owner approves
+
+Status: accepted — 2026-12-24
+
+## Context
+
+The SoundTouch 20 Series III (`spotty3`), the SoundTouch 30 Series III (`mojo3`) and the
+SoundTouch 30 Series I/II (`mojo`) were previews ([ADR 0133](0133-more-soundtouch-models-from-stock.md)):
+worked out from Bose's software, with a package of their own. Nobody on the project owns one, so
+no hardware record will come from the project itself. The three run on the modules of the
+SoundTouch 10 and 20, with the same kernels.
+
+What was missing is protection for the first owner. A boot counted as good after a minute with
+an answering API ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)), whatever the sound or the network did,
+and nothing tested the way back to Bose's software on every build.
+
+## Decision
+
+These three boards are **untested**: `untested` in `os/models.json`, where the other boards of
+ADR 0133 stay `preview`. The ordinary package installs on them. Three things take the place of
+the separate package.
+
+**The owner is told and asked.** Every installer, the app and the speaker's own list of Bose
+speakers offer an untested model with the words that SoundTap was not tested on it yet, and ask
+once more before they start. `/api/info` and `/api/settings` report `untested`, and the settings
+page says so.
+
+**A simulator test per board holds up the release.** For each untested board the build runs the
+exact package: the install onto simulated NAND, the same install cut off by a power loss, our
+U-Boot starting the installed kernel, and U-Boot going back to the other slot after four boots
+nobody confirmed. A build in which one of them fails gives no release candidate. The other slot
+holds a stand-in there, since no Bose file is in the repository
+([ADR 0049](0049-no-stock-bytes.md)). A pass says that the boot chain does what it should. It says nothing about
+sound, radio, display or the board itself.
+
+**SoundTap is on trial until its owner approves it.** On an untested board, a boot that is on
+trial (`flash.OnTrial`) is confirmed only when ADR 0010's checks pass and its owner said, in the
+app or the web UI, that sound and network work.
+
+- The approval is kept on the speaker and holds for later updates, which confirm as on any other
+  model: it is about the speaker, not about the version.
+- The owner can say that it does not work. The speaker then goes back at once.
+- It goes back by itself when nobody answered within 24 hours of the start, and when it had no
+  network address in the first hour. Without an address nobody can answer.
+- Going back is U-Boot's own fallback, the one the simulator tests: soundtapd sets the count in
+  the environment to the limit and restarts, and U-Boot starts the slot that booted before. After
+  a first install that is Bose's software.
+- Power cuts count as before: the fifth start after four without approval goes back too.
+- Until the approval no update installs (`boot_unconfirmed`), so the other slot stays whole.
+
+The trial is for untested boards only. On a preview board the way back is not in the simulator
+test, and sending a working speaker there after 24 hours could break it.
+
+Alternatives that lost:
+- Leaving them previews: their owners do not find them, so no record ever comes.
+- Calling them supported on the strength of the simulator: it has no sound, radio or display.
+- Restarting for want of a network on every model: ADR 0031 forbids it on a confirmed boot, and
+  that stays so.
+
+## Consequences
+
+- ADR 0133's preview package and feed stay for the Portable, the SA-5 and the adapters. The feeds
+  move the device ids 0x0924, 0x093B and 0x093C to `updates/soundtouch`, with the first release
+  whose installer takes them and not before: an older package refuses these boards.
+- `untested` comes off a board only with its hardware record, as `preview` does.
+- Do not mark a board `untested` that the simulator test does not cover, and do not infer from a
+  pass that the board works.
+- A speaker without a network for an hour after its first install goes back to Bose's software,
+  also when only the router was off.
+
+## Code
+
+- `os/models.json`, `os/support/models_gen.py`: the mark.
+- `app/cmd/soundtapd/`: the trial and its limits; `app/internal/web/`: `/api/trial`.
+- `os/installer/module/installer.c`: which boards the ordinary package takes.
+- `os/tests/boot/`: the simulator test.

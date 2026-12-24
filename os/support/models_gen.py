@@ -75,12 +75,16 @@ def load(path: str | Path = TABLE) -> Table:
                 msg = f"model {name}: {key} {model[key]} is not a variant SoundTap boots"
                 raise ValueError(msg)
     for name, variant in variants.items():
-        if set(variant) - {"stock_only", "preview", "stock_name"} != VARIANT_KEYS:
+        if set(variant) - {"stock_only", "preview", "untested", "stock_name"} != VARIANT_KEYS:
             msg = f"variant {name}: keys {sorted(variant)}, want {sorted(VARIANT_KEYS)}"
             raise ValueError(msg)
-        if not isinstance(variant.get("preview", False), bool):
-            msg = f"variant {name}: preview {variant['preview']!r} is not true or false"
-            raise TypeError(msg)
+        for flag in ("preview", "untested"):
+            if not isinstance(variant.get(flag, False), bool):
+                msg = f"variant {name}: {flag} {variant[flag]!r} is not true or false"
+                raise TypeError(msg)
+        if variant.get("preview") and variant.get("untested"):
+            msg = f"variant {name}: preview and untested are two different marks"
+            raise ValueError(msg)
         if variant["model"] not in models:
             msg = f"variant {name}: unknown model {variant['model']}"
             raise ValueError(msg)
@@ -140,7 +144,8 @@ def go_source(table: Table) -> str:
             f"Product: {go_string(v['product'])}, ModuleType: {go_string(v['module_type'])}, "
             f"DTB: {go_string(v['dtb'])}, Kernel: {go_string(v['kernel'])}, "
             f"CodecScript: {go_string(v['codec_script'])}, StockName: {go_string(stock_name(name, v))}, StockOnly: {str(bool(v.get('stock_only'))).lower()}, "
-            f"Preview: {str(bool(v.get('preview'))).lower()}}},")
+            f"Preview: {str(bool(v.get('preview'))).lower()}, "
+            f"Untested: {str(bool(v.get('untested'))).lower()}}},")
     lines += ["}", "", "// The largest ubi.img Bose's own installer has streamed to each model.", "const ("]
     width = max(len(name) for name in table["models"])
     for name, m in table["models"].items():

@@ -63,6 +63,9 @@ type SpeakerOptions struct {
 	// Preview is a model never run on hardware (ADR 0133): /api/info reports it and the UI
 	// warns.
 	Preview bool
+	// Untested is a model never run on hardware that the ordinary package installs on (ADR
+	// 0144): reported beside Preview, and the UI says so.
+	Untested bool
 	// Port is the API port /api/devices reports for this speaker; 0 means 80.
 	Port uint16
 	// Capabilities is what this speaker can do. soundtapd derives the list from its
