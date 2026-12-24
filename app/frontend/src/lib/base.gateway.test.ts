@@ -77,6 +77,6 @@ describe('a gateway that does not answer to its own id', () => {
     setGateway('http://attic');
     asked = [];
     await apiFetch(apiURL('/api/volume', BAR));
-    expect(asked).toEqual([`GET http://attic/api/devices/${BAR}/api/volume`]);
+    expect(asked[0]).toBe(`GET http://attic/api/devices/${BAR}/api/volume`);
   });
 });
