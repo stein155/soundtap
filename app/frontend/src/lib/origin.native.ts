@@ -11,10 +11,15 @@ let gateway = '';
 // to a request under it: every control of that speaker failed in an app newer than the speaker,
 // its update included. It is asked without the id, as before ADR 0145.
 let nameless = '';
+// Ids the gateway's list showed not to be its own: asked once, not on every refusal.
+const others = new Set<string>();
 
 export function setGateway(origin: string): void {
   const next = origin.replace(/\/+$/u, '');
-  if (next !== gateway) nameless = '';
+  if (next !== gateway) {
+    nameless = '';
+    others.clear();
+  }
   gateway = next;
 }
 
@@ -30,6 +35,7 @@ const PROBE_MS = 4000;
 // Whether id is the gateway itself, by its own list: only then is it asked without the id from
 // here on. Another speaker the gateway does not know stays unknown.
 export async function gatewayIs(id: string): Promise<boolean> {
+  if (others.has(id)) return false;
   const asked = gateway;
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), PROBE_MS);
@@ -50,7 +56,11 @@ export async function gatewayIs(id: string): Promise<boolean> {
         'self' in d &&
         d.self === true
     );
-  if (!own || asked !== gateway) return false;
+  if (asked !== gateway) return false;
+  if (!own) {
+    if (Array.isArray(devices)) others.add(id);
+    return false;
+  }
   nameless = id;
   return true;
 }

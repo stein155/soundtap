@@ -57,7 +57,11 @@ describe('a gateway that does not answer to its own id', () => {
     const gone = await apiFetch(apiURL('/api/play/1', 'GONE'), { method: 'POST' });
     expect(gone.status).toBe(404);
     expect(await gone.json()).toEqual({ error: 'unknown device', code: 'not_found' });
-    expect(asked.filter((a) => a.startsWith('POST'))).toEqual([
+    // Its list is read once to see that the id is not its own, not on every refusal.
+    await apiFetch(apiURL('/api/play/1', 'GONE'), { method: 'POST' });
+    expect(asked).toEqual([
+      'POST /api/devices/GONE/api/play/1',
+      'GET /api/devices',
       'POST /api/devices/GONE/api/play/1',
     ]);
   });

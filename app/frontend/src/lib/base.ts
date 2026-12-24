@@ -214,7 +214,7 @@ async function unknownToItself(url: string, answer: Response): Promise<Response 
   if (answer.status !== 404 || speaker === '' || absolute(url) === url) return answer;
   const body = await answer.text().catch(() => '');
   if (body.includes('"unknown device"') && (await gatewayIs(speaker))) return null;
-  return new Response(body, { status: 404 });
+  return new Response(body, { status: 404, headers: answer.headers });
 }
 
 export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
