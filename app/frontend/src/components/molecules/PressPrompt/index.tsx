@@ -9,8 +9,8 @@ import { getVersion } from '../../../lib/api';
 import { onPressWait, settlePress, showPress, type PressWait } from '../../../lib/base';
 import { modelIcon } from '../../../lib/format';
 import { useI18n } from '../../../lib/i18n';
-import { Above } from '../../../ui/Above';
 import { Bubble } from '../Toast';
+import { TopLayer } from '../TopLayer';
 import { color, inheritFont, weight } from '../../../ui/tokens';
 
 const s = StyleSheet.create({
@@ -85,11 +85,12 @@ function Prompt({ wait }: { readonly wait: PressWait }): ReactElement | null {
   const key = { waiting: asking, confirmed: 'pressConfirmed', expired: 'pressExpired' } as const;
   if (phase === 'pending') return null;
   return (
-    // Pinned to the window rather than the TopLayer: it has to show on the setup page too.
-    <Above>
+    // Above every sheet, as a sheet can be what asks for the key; pinned to the window, as it
+    // has to show on the setup page too.
+    <TopLayer>
       <Bubble role="status" pinned>
         <Text style={s.text}>{t(key[phase])}</Text>
       </Bubble>
-    </Above>
+    </TopLayer>
   );
 }
