@@ -172,17 +172,29 @@ func denyRootProgram(table idTable) []unix.SockFilter {
 	return append(prog, ret(retAllow))
 }
 
+// seccompFilter is the mode prctl(PR_GET_SECCOMP) reports for a thread under a filter.
+const seccompFilter = 2
+
+// Filtered reports whether this thread runs under a seccomp filter: DenyRoot's, on the
+// speaker, where nothing else installs one.
+func Filtered() bool {
+	mode, _, errno := syscall.RawSyscall6(syscall.SYS_PRCTL, unix.PR_GET_SECCOMP, 0, 0, 0, 0, 0)
+
+	return errno == 0 && mode == seccompFilter
+}
+
 // RootAttempt is one call that asks for user or group 0, and the kernel's answer.
 type RootAttempt struct {
 	Call string
 	Err  error
 }
 
-// AttemptRoot asks for user 0 and group 0 each way a caller can and returns the kernel's
-// answers: EPERM each under DenyRoot. It is the probe of the hardware test and of the tests
-// here. An answer of nil means this process has just taken root; it must end.
+// AttemptRoot asks for user 0 and group 0 each way a caller can, the 16-bit calls of 32-bit
+// ARM included, and returns the kernel's answers: EPERM each under DenyRoot. It is the probe
+// of the hardware test and of the tests here. An answer of nil means this process has just
+// taken root; it must end.
 func AttemptRoot() []RootAttempt {
-	return []RootAttempt{
+	return append(narrowAttempts(), []RootAttempt{
 		{"setuid(0)", syscall.Setuid(0)},
 		{"setreuid(-1, 0)", syscall.Setreuid(-1, 0)},
 		{"setresuid(0, 0, 0)", syscall.Setresuid(0, 0, 0)},
@@ -192,7 +204,7 @@ func AttemptRoot() []RootAttempt {
 		{"setresgid(0, 0, 0)", syscall.Setresgid(0, 0, 0)},
 		{"setfsgid(0)", unix.Setfsgid(0)},
 		{"setgroups([0])", syscall.Setgroups([]int{0})},
-	}
+	}...)
 }
 
 // block is what the filter does once it has found the call's number: a verdict on every path.

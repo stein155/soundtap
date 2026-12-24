@@ -119,10 +119,10 @@ sets between fork and exec.
 `CAP_SETUID` and `CAP_SETGID` alone would let code running inside soundtapd call `setuid(0)`. That
 gives no capability back (the bounding set holds the six), but user 0 owns `/dev/mtd*`,
 `/proc/sys/kernel/core_pattern`, soundtap-root's socket and every file of root's, which is all the
-NAND contract rests on. So right after it clears those sets, and before it starts anything,
-soundtapd sets `no_new_privs` and installs a seccomp filter on all its threads
-(`childproc.DenyRoot`), which every child inherits and nothing can take off again. The filter
-answers `EPERM` to:
+NAND contract rests on. So `soundtap-root exec-soundtapd`, once it has dropped to soundtapd's user
+and capabilities and before it execs soundtapd, sets `no_new_privs` and installs a seccomp filter
+on all its threads (`childproc.DenyRoot` in `childproc.ExecAs`). soundtapd is born with it, every
+child inherits it and nothing can take it off again. The filter answers `EPERM` to:
 
 - `setuid`, `setreuid`, `setresuid`, `setfsuid`, `setgid`, `setregid`, `setresgid` and `setfsgid`
   when one of their ids is 0. It reads the 32 bits of an argument the kernel reads, so `-1` ("leave
@@ -137,12 +137,15 @@ A call made through another architecture's call table kills the process; the ker
 (`OABI_COMPAT` is off). The table of call numbers is per architecture (`arm` for the speaker,
 `amd64` and `arm64` for the tests and a development run), and a test reads it against the kernel's
 own list. The kernel must have `CONFIG_SECCOMP_FILTER`, and no user namespaces
-(`CONFIG_NAMESPACES` off), the other way to an id 0; `kernel_config_check.py` holds both. When the
-filter cannot be installed soundtapd logs `no seccomp filter: soundtapd could make itself root
-again` as an error and runs on: a speaker that does not start is worse than this wall missing.
+(`CONFIG_NAMESPACES` off), the other way to an id 0; `kernel_config_check.py` holds both.
+soundtapd checks at its start that it runs under the filter and logs `seccomp filter on`. When it
+does not, it installs the filter itself and logs a warning (`seccomp filter set late`); when that
+fails too it logs `no seccomp filter: soundtapd could make itself root again` as an error and runs
+on: a speaker that does not start is worse than this wall missing.
 `soundtapd -deny-root-check`, started as root through `soundtap-root exec-soundtapd`, is the
 hardware test's probe: it becomes what the daemon is (the user, the six capabilities, the filter),
-asks for user and group 0 each way and prints what the kernel answered.
+asks for user and group 0 each way, the 16-bit calls on the speaker included, and prints what the
+kernel answered.
 `no_new_privs` also means an exec from soundtapd honours no set-id bit and no file capability;
 nothing soundtapd starts has either (BusyBox is built without `FEATURE_SUID`, and the image keeps
 no xattrs).
@@ -262,9 +265,9 @@ it is the route to take if the filter ever cannot hold).
   the call. Still open to it, by design of the two capabilities: it can become any other user or
   group on the speaker, so a media daemon's state (Spotify's stored login among it) and whatever a
   non-root user or group owns are within its reach; only starting the daemons through soundtap-root
-  would close that. `CAP_KILL` lets it signal root's processes. The filter is soundtapd's own first
-  step, not something it is born with: before it, soundtapd has read only the arguments and
-  environment init gave it. Root's own processes (init, bt.sh, soundtap-root, bluetoothd) are not
+  would close that. `CAP_KILL` lets it signal root's processes. soundtapd is born with the
+  filter, so a process of its user that outlived an earlier soundtapd finds no moment at which a
+  fresh one can still be made to ask for root. Root's own processes (init, bt.sh, soundtap-root, bluetoothd) are not
   filtered. And a kernel that refuses the filter leaves a speaker running without it, with an
   error in the log (`/api/debug`).
 - A program soundtapd starts cannot gain anything from a set-id bit or a file capability

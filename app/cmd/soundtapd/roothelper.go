@@ -63,13 +63,21 @@ func useRootHelper(names *identity.NameFiles, log *slog.Logger) {
 	names.SetHostname = func(b []byte) error { return helper.SetHostname(string(b)) }
 }
 
-// denyRoot closes the way back to root that CAP_SETUID and CAP_SETGID leave open (ADR
-// 0066): soundtapd keeps both to start the media daemons as their users, and with them alone
-// code running inside it could call setuid(0) and own every file of root's. A kernel that
-// refuses the filter does not stop the speaker: it runs without this wall and says so.
+// denyRoot sees to it that soundtapd cannot make itself root again (ADR 0066): it keeps
+// CAP_SETUID and CAP_SETGID to start the media daemons as their users, and with them alone
+// code running inside it could call setuid(0) and own every file of root's. soundtap-root
+// sets the seccomp filter that refuses that before it execs soundtapd; here soundtapd checks
+// it is there, and tries itself when it is not. A kernel that refuses the filter does not
+// stop the speaker: it runs without this wall and says so.
 func denyRoot(log *slog.Logger) {
 	if !childproc.HasCap(childproc.CapSetuid) && !childproc.HasCap(childproc.CapSetgid) {
 		return // a development run: nothing to take root with
+	}
+
+	if childproc.Filtered() {
+		log.Info("seccomp filter on: no call sets user or group 0")
+
+		return
 	}
 
 	err := childproc.DenyRoot()
@@ -79,7 +87,7 @@ func denyRoot(log *slog.Logger) {
 		return
 	}
 
-	log.Info("seccomp filter on: no call sets user or group 0 from here on")
+	log.Warn("seccomp filter set late: soundtapd was started without it")
 }
 
 // Exit codes of `soundtapd -deny-root-check`.
@@ -90,8 +98,8 @@ const (
 
 // denyRootCheck is `soundtapd -deny-root-check`, the hardware test's probe of the filter (ADR
 // 0066). Started as `soundtap-root exec-soundtapd /opt/soundtap/soundtapd -deny-root-check`
-// it is what the daemon is at that point: soundtapd's user, its six capabilities and, since
-// useRootHelper, the filter. It asks for user and group 0 each way and prints the kernel's
+// it is what the daemon is: soundtapd's user, its six capabilities and the filter
+// soundtap-root sets before the exec. It asks for user and group 0 each way and prints the kernel's
 // answers; 0 when every call was refused.
 func denyRootCheck() int {
 	if !childproc.HasCap(childproc.CapSetuid) || !childproc.HasCap(childproc.CapSetgid) {

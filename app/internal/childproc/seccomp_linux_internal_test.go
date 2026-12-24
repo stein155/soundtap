@@ -321,6 +321,12 @@ func denyRootChild(t *testing.T) {
 			t.Errorf("setuid to this process's own user: %v", err)
 		}
 
+		// The one call that tells: without the filter the kernel ignores it and reports no error.
+		err = unix.Setfsuid(0)
+		if !errors.Is(err, syscall.EPERM) {
+			t.Errorf("setfsuid(0): %v, want EPERM", err)
+		}
+
 		t.Skip("refusing root to a process that could take it needs root")
 	}
 
@@ -357,5 +363,50 @@ func daemonUserStarts(t *testing.T) {
 	want := strconv.FormatUint(uint64(uid), 10) + "\nNoNewPrivs:\t1\nSeccomp:\t2\n"
 	if string(out) != want {
 		t.Errorf("as nobody: %q, want %q", out, want)
+	}
+}
+
+// ExecAs hands over a program that is filtered from its first step: as nobody, holding the
+// two capabilities ExecAs was asked for, with no_new_privs and the filter. ExecAs replaces
+// the process, so the test runs it in a child of the test binary.
+func TestExecAsStartsTheProgramFiltered(t *testing.T) {
+	t.Parallel()
+
+	const status = `grep -E "^(Uid|CapEff|NoNewPrivs|Seccomp):" /proc/self/status`
+
+	if os.Getenv("CHILDPROC_EXEC_AS") == "1" {
+		err := ExecAs("nobody", nil, []uintptr{CapSetgid, CapSetuid}, "/bin/sh", []string{"sh", "-c", status}, nil)
+		if errors.Is(err, errNotRoot) || errors.Is(err, syscall.ENOTSUP) {
+			t.Skip("needs root and a pure Go build: ", err)
+		}
+
+		t.Fatal(err)
+	}
+
+	uid, _, err := Lookup("nobody")
+	if err != nil {
+		t.Skip(err)
+	}
+
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.v", "-test.run=^TestExecAsStartsTheProgramFiltered$")
+	cmd.Env = append(os.Environ(), "CHILDPROC_EXEC_AS=1")
+
+	out, err := cmd.CombinedOutput()
+	if strings.Contains(string(out), "--- SKIP") {
+		t.Skip(strings.TrimSpace(string(out)))
+	}
+
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	id := strconv.FormatUint(uint64(uid), 10)
+	for _, want := range []string{
+		"Uid:\t" + id + "\t" + id + "\t" + id + "\t" + id + "\n",
+		"CapEff:\t00000000000000c0\n", "NoNewPrivs:\t1\n", "Seccomp:\t2\n",
+	} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("the program's status lacks %q:\n%s", want, out)
+		}
 	}
 }

@@ -73,6 +73,9 @@ type RootAttempt struct {
 	Err  error
 }
 
+// Filtered is false off Linux.
+func Filtered() bool { return false }
+
 // AttemptRoot tries nothing off Linux.
 func AttemptRoot() []RootAttempt { return nil }
 

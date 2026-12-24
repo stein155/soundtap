@@ -149,7 +149,8 @@ func ClearInheritable() error {
 }
 
 // ExecAs replaces this process, which must be root, with path running as user, in its
-// primary group and groups, holding caps and no other capability (ADR 0066). The
+// primary group and groups, holding caps and no other capability, and unable to take user
+// or group 0 again (DenyRoot, ADR 0066). The
 // bounding set loses everything else first, while this is still root, so no later exec
 // regains it; the capabilities are then raised as ambient ones, the only kind a program
 // without file capabilities keeps across exec as a user other than root.
@@ -203,6 +204,13 @@ func ExecAs(user string, groups []string, caps []uintptr, path string, argv, env
 	if err != nil {
 		return err
 	}
+
+	// Before the exec, so the program never runs a step without the filter: a process of
+	// its user left behind by an earlier one could otherwise stop a fresh one, attach to it
+	// and have it ask for root before it had installed the filter itself. A kernel that
+	// refuses does not stop the speaker: soundtapd finds itself unfiltered, tries again and
+	// logs it (ADR 0066).
+	_ = DenyRoot()
 
 	err = syscall.Exec(path, argv, env)
 
