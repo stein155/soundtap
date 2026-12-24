@@ -2,7 +2,7 @@
 
 This page covers the SoundTap app for Android, the SoundTap desktop app for macOS, Windows
 (also from the Microsoft Store) and Linux, and the web UI your speaker serves. It also covers
-the app for iPhone and iPad, which is not in the App Store yet.
+the app for iPhone and iPad, which is planned for the App Store after SoundTap 1.0.
 The short version: SoundTap has no account, no analytics, no ads and no server of its own. The
 apps talk to the speakers on your home network; nothing about you or how you use them is
 collected.

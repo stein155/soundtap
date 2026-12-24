@@ -279,8 +279,8 @@ computer and add it to the home screen. It installs like an app, has light and d
 needs no app store, no account and no updates of its own: every speaker serves the current
 version.
 
-SoundTap 1.0 has no app for iPhone or iPad; use the web page there. An iOS app with widgets is
-in the works, but it is not in the App Store yet. To finish it and pay for its publication,
+An app for iPhone and iPad, with widgets, is planned: it comes to the App Store after
+SoundTap 1.0, so until then use the web page there. To finish it and pay for its publication,
 such as Apple's yearly developer fee, SoundTap looks for sponsors: you can sponsor it through
 [GitHub Sponsors](https://github.com/sponsors/stein155).
 
