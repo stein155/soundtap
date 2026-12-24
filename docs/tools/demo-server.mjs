@@ -15,8 +15,15 @@
 //   POST /api/demo/reset  back to the state it started in
 //   POST /api/demo/offer-update  every speaker offers SoundTap 0.2.0; one asked to update then
 //                         downloads it for ever, 42% of the way (an update the page follows)
+//   POST /api/demo/trial  Keuken becomes a model SoundTap was not tested on, just installed: it
+//                         asks whether sound and network work (/api/trial)
+//   POST /api/demo/no-press  nobody holds a key on the speaker: going back is refused
 //   GET  /api/demo/state  what the page has sent: volumes, names, the Wi-Fi it joined,
-//                         the speakers asked to update
+//                         the speakers asked to update, the test sounds, the trials still open
+//                         and the installs it asked for
+//
+// Add speaker finds one speaker with Bose's software, Zolder: a SoundTouch 30, not tested yet.
+// Installing on it takes a moment; it then joins the household with the same question.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -280,6 +287,14 @@ const DEVICES = [
   },
 ];
 const VOLUMES = { woonkamer: 28, keuken: 18, slaapkamer: 0, tv: 22 };
+// What Add speaker finds: a speaker that still runs Bose's software.
+const STOCK = {
+  name: "Zolder",
+  type: "SoundTouch 30",
+  deviceID: "A0F6FD000030",
+  ip: "192.168.1.24",
+  untested: true,
+};
 // What /api/wifi/scan finds from the setup access point.
 const SURVEY = [
   { ssid: "HomeNet", signal: "excellent", secure: true },
@@ -305,6 +320,11 @@ let leaders; // follower id -> the id of the speaker it plays along with
 let offer; // whether the speakers offer a newer release (/api/demo/offer-update)
 let updating; // speaker id -> true once asked to update
 let presets; // speaker id -> its presets, the same six at the start
+let untested; // speaker id -> true on a model SoundTap was not tested on
+let trials; // speaker id -> when it goes back by itself, while it waits for an answer
+let sounds; // the speakers that played the test sound
+let pressed; // whether somebody holds a key on the speaker when asked
+let installs; // what POST /api/stock/{id} was sent
 function reset() {
   devices = DEVICES.map((d) => ({ ...d }));
   volumes = { ...VOLUMES };
@@ -315,6 +335,16 @@ function reset() {
   offer = false;
   updating = {};
   presets = Object.fromEntries(DEVICES.map((d) => [d.id, startPresets()]));
+  untested = {};
+  trials = {};
+  sounds = [];
+  pressed = true;
+  installs = [];
+}
+// 23 hours and a bit left of the day it waits for an answer.
+function onTrial(dev) {
+  untested[dev] = true;
+  trials[dev] = Date.now() + 23.5 * 3600 * 1000;
 }
 reset();
 const now = {
@@ -415,9 +445,78 @@ const followers = (dev) =>
       };
     });
 
+// How the install on Zolder goes: Bose's own status, its clock, and whether SoundTap answers.
+function stock(url) {
+  if (url.searchParams.has("clock"))
+    return {
+      xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>`,
+    };
+  if (url.searchParams.has("restart")) return { done: true, name: STOCK.name };
+  return {
+    xml: `<state>${installs.length > 0 ? "COMPLETED" : "IDLE"}</state>`,
+  };
+}
+
+const conflict = { failed: 409, error: "not on trial", code: "conflict" };
+
+// The answers of a speaker on trial (ADR 0144).
+async function answerTrial(path, dev, sent) {
+  if (!trials[dev]) return conflict;
+  if (path === "/api/trial/sound") {
+    sounds.push(dev);
+    return { status: "playing" };
+  }
+  if (path === "/api/trial") {
+    if (sent.works !== true)
+      return { failed: 400, error: "works must be true", code: "bad_request" };
+    delete trials[dev];
+    return { status: "confirmed" };
+  }
+  // Going back waits for a key held on the speaker.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  if (!pressed)
+    return {
+      failed: 403,
+      error: "no key was held on the speaker",
+      code: "not_confirmed",
+    };
+  delete trials[dev];
+  devices = devices.filter((d) => d.id !== dev);
+  return { status: "going_back" };
+}
+
+function installStock(sent) {
+  if (sent.confirm !== true || sent.untested !== true)
+    return {
+      failed: 400,
+      error: "untested model: confirm it",
+      code: "confirm_required",
+    };
+  installs.push(sent);
+  devices.push({
+    id: STOCK.deviceID,
+    name: STOCK.name,
+    ip: STOCK.ip,
+    model: "ST30",
+    online: true,
+    self: false,
+  });
+  onTrial(STOCK.deviceID);
+  return { status: "ok" };
+}
+
 // A GET of `path` on speaker `dev`: the answer, or null for a 404.
 function api(path, dev, url) {
   if (path === "/api/devices") return { devices };
+  if (path === "/api/stock") return installs.length > 0 ? [] : [STOCK];
+  if (path === `/api/stock/${STOCK.deviceID}`) return stock(url);
+  if (path === "/api/trial")
+    return {
+      active: !!trials[dev],
+      secondsLeft: trials[dev]
+        ? Math.max(0, Math.round((trials[dev] - Date.now()) / 1000))
+        : 0,
+    };
   if (path === "/api/now") return now[dev] ?? { source: "STANDBY" };
   if (path === "/api/volume")
     return { volume: volumes[dev] ?? 0, muted: muted[dev] === true };
@@ -444,6 +543,7 @@ function api(path, dev, url) {
       ...settings,
       name: d.name,
       model: d.model,
+      ...(untested[dev] && { untested: true }),
       ...(d.model === "ST300" && { soundbar: SOUNDBAR }),
     };
   }
@@ -559,7 +659,9 @@ const body = (req) =>
   });
 
 // The writes the page makes that a test looks for; every other one is accepted and forgotten.
-function post(path, dev, sent, method) {
+async function post(path, dev, sent, method) {
+  if (path.startsWith("/api/trial")) return answerTrial(path, dev, sent);
+  if (path === `/api/stock/${STOCK.deviceID}`) return installStock(sent);
   const slot = Number(path.match(/^\/api\/presets\/([1-6])$/)?.[1]);
   if (slot) {
     const rest = (presets[dev] ?? []).filter((p) => p.slot !== slot);
@@ -601,6 +703,8 @@ function demo(path, res) {
     dropStreams();
   } else if (path === "/api/demo/back") away = false;
   else if (path === "/api/demo/offer-update") offer = true;
+  else if (path === "/api/demo/trial") onTrial("keuken");
+  else if (path === "/api/demo/no-press") pressed = false;
   // Another speaker answers to soundtap.local from now on.
   else if (path.startsWith("/api/demo/serve/")) {
     const id = path.slice("/api/demo/serve/".length);
@@ -622,6 +726,9 @@ function demo(path, res) {
     joined,
     names: Object.fromEntries(devices.map((d) => [d.id, d.name])),
     updating,
+    sounds,
+    trials: Object.keys(trials),
+    installs,
   });
   return true;
 }
@@ -657,17 +764,30 @@ createServer(async (req, res) => {
     if (routed) path = routed[2].replace(/^(?!\/api\/)/, "/api");
     if (path === "/api/events") return stream(req, res, dev);
     if (path.includes("/events")) return send(404, "text/plain", "no stream");
+    // An untested model stays on its first start until its owner answered.
+    if (path === "/api/core-update" && req.method === "POST" && trials[dev])
+      return send(
+        409,
+        "application/json",
+        JSON.stringify({
+          error: "this start is not confirmed yet",
+          code: "boot_unconfirmed",
+        }),
+      );
     // Keep the Core download in progress so the page can follow it.
     if (path === "/api/core-update" && req.method === "POST" && offer) {
       updating[dev] = true;
       return;
     }
-    if (req.method !== "GET")
-      return send(
-        200,
-        "application/json",
-        JSON.stringify(post(path, dev, await body(req), req.method)),
+    if (req.method !== "GET") {
+      const { failed = 200, ...said } = await post(
+        path,
+        dev,
+        await body(req),
+        req.method,
       );
+      return send(failed, "application/json", JSON.stringify(said));
+    }
     const answer = api(path, dev, url);
     return answer === null
       ? send(404, "text/plain", "not found")
