@@ -4,6 +4,7 @@
 package spotify
 
 import (
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"strconv"
@@ -26,6 +27,9 @@ type searchHit struct {
 	year        uint64
 	owner       string
 	total       int
+	publisher   string // a show's
+	show        *Ref   // an episode's
+	released    string // an episode's day, YYYY-MM-DD
 }
 
 func (h *searchHit) asTrack() Track {
@@ -52,20 +56,36 @@ func (h *searchHit) asPlaylist() Playlist {
 	return Playlist{URI: h.uri, Name: h.name, Owner: h.owner, Artwork: h.artwork, Total: h.total}
 }
 
+func (h *searchHit) asShow() Show {
+	return Show{URI: h.uri, Name: h.name, Publisher: h.publisher, Artwork: h.artwork}
+}
+
+func (h *searchHit) asEpisode() Episode {
+	return Episode{
+		URI: h.uri, Name: h.name, Show: h.show, Artwork: h.artwork, ReleaseDate: h.released,
+		DurationMs: int(h.duration.Milliseconds()),
+	}
+}
+
 // The numbers of the fields that are read. The answer is a list of entities; an entity has
 // one more message in it with what only its kind has.
 const (
 	answerEntity = 1
 
-	entityURI, entityName, entityImage              = 1, 2, 3
-	entityTrack, entityAlbum, entityPlaylist        = 5, 6, 7
-	trackAlbum, trackArtist, trackDuration          = 3, 4, 18
-	albumArtistNames, albumType, albumYear          = 1, 2, 3
-	albumArtist                                     = 7
-	playlistTracks, playlistOwner                   = 3, 5
-	relatedURI, relatedName                         = 1, 2
-	durationSeconds, durationNanos                  = 1, 2
-	albumTypeAudiobook, albumTypePodcast     uint64 = 5, 6
+	entityURI, entityName, entityImage                     = 1, 2, 3
+	entityTrack, entityAlbum, entityPlaylist               = 5, 6, 7
+	entityShow, entityEpisode                              = 9, 10
+	hitPublisher                                           = 1
+	episodeShowName, episodeLength, episodeReleased        = 1, 3, 8
+	episodeShowURI                                         = 2000
+	lengthSeconds, releasedSeconds                         = 1, 1
+	trackAlbum, trackArtist, trackDuration                 = 3, 4, 18
+	albumArtistNames, albumType, albumYear                 = 1, 2, 3
+	albumArtist                                            = 7
+	playlistTracks, playlistOwner                          = 3, 5
+	relatedURI, relatedName                                = 1, 2
+	durationSeconds, durationNanos                         = 1, 2
+	albumTypeAudiobook, albumTypePodcast            uint64 = 5, 6
 )
 
 // readHits reads the entities of one kind from a search answer, each once. Anything else in
@@ -102,13 +122,19 @@ func readHits(body []byte, kind string) ([]searchHit, error) {
 	return hits, nil
 }
 
+// kindOf is the kind of a URI a search found, or "" for one it does not keep.
 func kindOf(uri string) string {
-	kind, _, ok := ParseURI(uri)
-	if !ok {
-		return ""
+	if kind, _, ok := ParseURI(uri); ok {
+		return kind
 	}
 
-	return kind
+	for _, kind := range []string{kindShow, kindEpisode} {
+		if _, ok := uriID(uri, kind); ok {
+			return kind
+		}
+	}
+
+	return ""
 }
 
 func readHit(body []byte) (searchHit, error) {
@@ -128,6 +154,16 @@ func readHit(body []byte) (searchHit, error) {
 			return eachField(field.data, hit.readAlbum)
 		case entityPlaylist:
 			return eachField(field.data, hit.readPlaylist)
+		case entityShow:
+			return eachField(field.data, func(part wireField) error {
+				if part.number == hitPublisher {
+					hit.publisher = part.text()
+				}
+
+				return nil
+			})
+		case entityEpisode:
+			return eachField(field.data, hit.readEpisode)
 		default:
 		}
 
@@ -205,6 +241,41 @@ func (h *searchHit) readPlaylist(field wireField) error {
 
 	return nil
 }
+
+func (h *searchHit) readEpisode(field wireField) error {
+	switch field.number {
+	case episodeShowName:
+		h.show = cmp.Or(h.show, &Ref{})
+		h.show.Name = field.text()
+	case episodeShowURI:
+		if _, ok := uriID(field.text(), kindShow); ok {
+			h.show = cmp.Or(h.show, &Ref{})
+			h.show.URI = field.text()
+		}
+	case episodeLength:
+		return eachField(field.data, func(part wireField) error {
+			if part.number == lengthSeconds {
+				h.duration = time.Duration(min(part.value, maxTrackSeconds)) * time.Second
+			}
+
+			return nil
+		})
+	case episodeReleased:
+		return eachField(field.data, func(part wireField) error {
+			if part.number == releasedSeconds && part.value > 0 && part.value <= maxReleased {
+				h.released = time.Unix(int64(part.value), 0).UTC().Format(time.DateOnly)
+			}
+
+			return nil
+		})
+	default:
+	}
+
+	return nil
+}
+
+// maxReleased is the last second of the year 9999.
+const maxReleased = 253402300799
 
 // maxPlaylistTracks is above the most tracks a playlist can hold (10,000).
 const maxPlaylistTracks = 1_000_000

@@ -176,10 +176,12 @@ type ctlState struct {
 	State string `json:"State"`
 }
 
-// ctlError is the body of a control-API 502: what Spotify answered.
+// ctlError is the body of a control-API 502: what Spotify answered. A request over the
+// session's own channel (/mercury) names the status it got instead of a kind.
 type ctlError struct {
 	Kind    string `json:"Kind"`
 	Message string `json:"Message"`
+	Status  int    `json:"Status"`
 }
 
 // ---- SoundTap models ------------------------------------------------------------
@@ -229,6 +231,8 @@ type SearchResult struct {
 	Artists   []Artist   `json:"artists"`
 	Albums    []Album    `json:"albums"`
 	Playlists []Playlist `json:"playlists"`
+	Shows     []Show     `json:"shows"`
+	Episodes  []Episode  `json:"episodes"`
 }
 
 type ArtistPage struct {
@@ -295,9 +299,10 @@ func (c *Client) PlayingContext(ctx context.Context) (string, bool) {
 // LikedContext is the pseudo URI the UI uses for "play my Liked Songs".
 const LikedContext = "spotify:collection"
 
-// Play starts uri (a track) and/or context (album, playlist, artist or Liked Songs)
-// on this speaker, making it the active Connect device. A track with a context starts
-// the context at that track, so next/previous and ordering stay the context's.
+// Play starts uri (a track or a podcast episode) and/or context (album, playlist, artist or
+// Liked Songs) on this speaker, making it the active Connect device. A track with a
+// context starts the context at that track, so next/previous and ordering stay the
+// context's. An episode plays on its own.
 //
 // While librespot reconnects (Spotify closed the session, the network dropped, or it is
 // restarting), Play waits for the new session until ctx ends instead of failing: a
@@ -545,7 +550,8 @@ func (c *Client) ctl(ctx context.Context, method, path string, query url.Values)
 		var failed ctlError
 
 		_ = json.Unmarshal(body, &failed)
-		if failed.Kind == "NotFound" || failed.Kind == "InvalidArgument" {
+		if failed.Kind == "NotFound" || failed.Kind == "InvalidArgument" ||
+			failed.Status == http.StatusNotFound || failed.Status == http.StatusBadRequest {
 			return nil, fmt.Errorf("%w: %s", ErrUnavailable, failed.Message)
 		}
 
@@ -566,8 +572,11 @@ func (c *Client) loadQuery(ctx context.Context, uri, contextURI string) (url.Val
 	query := url.Values{}
 
 	if uri != "" {
+		// A song, or a podcast episode, which plays on its own.
 		if kind, _, ok := ParseURI(uri); !ok || kind != kindTrack {
-			return nil, ErrInvalid
+			if _, episode := uriID(uri, kindEpisode); !episode || contextURI != "" {
+				return nil, ErrInvalid
+			}
 		}
 
 		query.Set(uriParam, uri)

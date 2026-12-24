@@ -64,6 +64,8 @@ path = [
   "app/oled/screen/testdata/**",
   # Bose's retry file as read from an ST10 (2026-12-17), kept as captured.
   "app/cmd/soundtap-root/testdata/**",
+  # Spotify's answers as a speaker's session read them (2026-12-24), personal data replaced.
+  "app/internal/spotify/testdata/**",
   "os/configs/*defconfig",
   "os/external.desc",
   "os/overlay/etc/asound.conf.*",

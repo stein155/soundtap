@@ -45,6 +45,9 @@ func (s *Server) spotifyRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /api/spotify/me/tracks", s.spotifyLiked)
 	mux.HandleFunc("GET /api/spotify/me/recent", s.spotifyRecent)
 	mux.HandleFunc("GET /api/spotify/me/following", s.spotifyFollowing)
+	mux.HandleFunc("GET /api/spotify/me/shows", s.spotifyFollowedShows)
+	mux.HandleFunc("GET /api/spotify/shows/{id}", s.spotifyShow)
+	mux.HandleFunc("GET /api/spotify/episodes/{id}", s.spotifyEpisode)
 	mux.HandleFunc("GET /api/spotify/player", s.spotifyPlayer)
 	mux.HandleFunc("GET /api/spotify/images/{id}", s.spotifyImage)
 	mux.HandleFunc("POST /api/spotify/play", s.spotifyPlay)
@@ -189,6 +192,34 @@ func (s *Server) spotifyPlaylist(w http.ResponseWriter, r *http.Request) {
 
 		return page{Playlist: playlist, Next: next}, nil
 	})
+}
+
+// spotifyShow is a Spotify podcast with one page of its episodes.
+func (s *Server) spotifyShow(w http.ResponseWriter, r *http.Request) {
+	type page struct {
+		spotify.Show
+
+		Next int `json:"next,omitempty"`
+	}
+
+	spotifyServe(s, w, r, "show", func(ctx context.Context) (page, error) {
+		show, next, err := s.spotify.Show(ctx, r.PathValue("id"), offsetParam(r))
+		if err != nil {
+			return page{Show: show, Next: next}, fmt.Errorf("show: %w", err)
+		}
+
+		return page{Show: show, Next: next}, nil
+	})
+}
+
+func (s *Server) spotifyEpisode(w http.ResponseWriter, r *http.Request) {
+	spotifyServe(s, w, r, "episode", func(ctx context.Context) (spotify.Episode, error) {
+		return s.spotify.Episode(ctx, r.PathValue("id"))
+	})
+}
+
+func (s *Server) spotifyFollowedShows(w http.ResponseWriter, r *http.Request) {
+	spotifyServe(s, w, r, "followed shows", s.spotify.FollowedShows)
 }
 
 func (s *Server) spotifyRecent(w http.ResponseWriter, r *http.Request) {

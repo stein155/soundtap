@@ -105,7 +105,8 @@ func TestSearchNormalizes(t *testing.T) {
 		`"artists":[{"uri":"` + daftPunk + `","name":"Daft Punk"}],` +
 		`"albums":[{"uri":"` + discovery + `","name":"Discovery",` +
 		`"artists":[{"uri":"","name":"Daft Punk"}],"releaseDate":"2001"}],` +
-		`"playlists":[{"uri":"spotify:playlist:` + mix + `","name":"Mix","owner":"Spotify","total":50}]}`
+		`"playlists":[{"uri":"spotify:playlist:` + mix + `","name":"Mix","owner":"Spotify","total":50}],` +
+		`"shows":[],"episodes":[]}`
 	if string(got) != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -121,7 +122,8 @@ func TestSearchAsksForEachKindOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(res.Tracks)+len(res.Artists)+len(res.Albums)+len(res.Playlists) != 0 || res.Tracks == nil {
+	if len(res.Tracks)+len(res.Artists)+len(res.Albums)+len(res.Playlists)+len(res.Shows)+len(res.Episodes) != 0 ||
+		res.Tracks == nil || res.Episodes == nil {
 		t.Fatalf("an empty answer is no results: %+v", res)
 	}
 
@@ -141,7 +143,7 @@ func TestSearchAsksForEachKindOnce(t *testing.T) {
 
 	slices.Sort(kinds)
 
-	if !slices.Equal(kinds, []string{"album", "artist", "playlist", "track"}) {
+	if !slices.Equal(kinds, []string{"album", "artist", "audio_episode", "playlist", "show", "track"}) {
 		t.Fatalf("kinds = %v", kinds)
 	}
 }

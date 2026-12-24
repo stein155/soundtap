@@ -100,6 +100,8 @@ func TestSpotifyRoutesWithoutReceiver(t *testing.T) {
 
 	for _, path := range []string{
 		"/api/spotify/search?q=x", "/api/spotify/albums/2noRn2Aes5aoNVsU6iWThc", "/api/spotify/liked",
+		"/api/spotify/shows/2MAi0BvDc6GTFvKFPXnkCL?offset=50", "/api/spotify/episodes/0t3NFoql3jFVlFW5iTWfIN",
+		"/api/spotify/me/shows",
 	} {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))

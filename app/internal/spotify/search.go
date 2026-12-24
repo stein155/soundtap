@@ -82,17 +82,23 @@ func (c *Client) pauseSearch(pause time.Duration) {
 // out the rest. A kind that fails stays empty; only when all fail is it an error. Too many
 // requests for one kind is too many for all: the next search waits either way.
 func (c *Client) searchKinds(ctx context.Context, query string) (SearchResult, error) {
-	out := SearchResult{Tracks: []Track{}, Artists: []Artist{}, Albums: []Album{}, Playlists: []Playlist{}}
+	out := SearchResult{
+		Tracks: []Track{}, Artists: []Artist{}, Albums: []Album{}, Playlists: []Playlist{},
+		Shows: []Show{}, Episodes: []Episode{},
+	}
+	// entity is what Spotify calls the kind in a search; kind is the kind in the URIs it finds.
 	kinds := []struct {
-		name string
-		keep func(*searchHit)
+		entity, kind string
+		keep         func(*searchHit)
 	}{
-		{kindTrack, func(hit *searchHit) { out.Tracks = append(out.Tracks, hit.asTrack()) }},
-		{kindArtist, func(hit *searchHit) {
+		{kindTrack, kindTrack, func(hit *searchHit) { out.Tracks = append(out.Tracks, hit.asTrack()) }},
+		{kindArtist, kindArtist, func(hit *searchHit) {
 			out.Artists = append(out.Artists, Artist{URI: hit.uri, Name: hit.name, Artwork: hit.artwork})
 		}},
-		{kindAlbum, func(hit *searchHit) { out.Albums = append(out.Albums, hit.asAlbum()) }},
-		{kindPlaylist, func(hit *searchHit) { out.Playlists = append(out.Playlists, hit.asPlaylist()) }},
+		{kindAlbum, kindAlbum, func(hit *searchHit) { out.Albums = append(out.Albums, hit.asAlbum()) }},
+		{kindPlaylist, kindPlaylist, func(hit *searchHit) { out.Playlists = append(out.Playlists, hit.asPlaylist()) }},
+		{kindShow, kindShow, func(hit *searchHit) { out.Shows = append(out.Shows, hit.asShow()) }},
+		{"audio_episode", kindEpisode, func(hit *searchHit) { out.Episodes = append(out.Episodes, hit.asEpisode()) }},
 	}
 	errs := make([]error, len(kinds))
 
@@ -104,7 +110,7 @@ func (c *Client) searchKinds(ctx context.Context, query string) (SearchResult, e
 		safego.Go("spotify.search", func() {
 			defer wait.Done()
 
-			hits, err := c.searchKind(ctx, query, kind.name)
+			hits, err := c.searchKind(ctx, query, kind.entity, kind.kind)
 			errs[index] = err
 
 			for i := range hits {
@@ -129,10 +135,10 @@ func (c *Client) searchKinds(ctx context.Context, query string) (SearchResult, e
 	return SearchResult{}, failed
 }
 
-// searchKind asks for one kind and returns what of the answer is that kind.
-func (c *Client) searchKind(ctx context.Context, query, kind string) ([]searchHit, error) {
+// searchKind asks for one entity type and returns what of the answer is of its kind.
+func (c *Client) searchKind(ctx context.Context, query, entity, kind string) ([]searchHit, error) {
 	params := url.Values{
-		"query": {query}, "entity_types": {kind}, "limit": {strconv.Itoa(searchLimit)},
+		"query": {query}, "entity_types": {entity}, "limit": {strconv.Itoa(searchLimit)},
 		"timestamp": {strconv.FormatInt(time.Now().UnixMilli(), 10)}, "request_id": {requestID()},
 	}
 	// A space as %20: a + is only a space where a server reads the query as a form.

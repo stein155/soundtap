@@ -26,6 +26,8 @@ type fakeCtl struct {
 	calls    []string
 	spclient map[string]string // path -> JSON body
 	search   http.HandlerFunc  // answers a search; without one it is a route not there
+	mercury  map[string]string // hm:// URI -> protobuf body
+	shows    map[string]string // page token ("" for the first) -> protobuf page of followed shows
 }
 
 func (f *fakeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +53,32 @@ func (f *fakeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			w.WriteHeader(http.StatusBadGateway)
 			_, _ = w.Write([]byte(`{"error":"spclient_failed","kind":"NotFound","message":"404"}`))
+
+			return
+		}
+
+		_, _ = w.Write([]byte(body))
+
+		return
+	case "/mercury":
+		body, ok := f.mercury[r.URL.Query().Get("uri")]
+		if !ok {
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte(`{"error":"mercury_failed","status":404}`))
+
+			return
+		}
+
+		_, _ = w.Write([]byte(body))
+
+		return
+	case "/shows":
+		f.calls = append(f.calls, "/shows?"+r.URL.RawQuery)
+
+		body, ok := f.shows[r.URL.Query().Get("token")]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"not_found"}`))
 
 			return
 		}
@@ -92,7 +120,10 @@ func writeJSON(w http.ResponseWriter, fields map[string]string) {
 
 // newCtl is a control API in state for user, answering spclient paths with their bodies.
 func newCtl(state, user string, spclient map[string]string) *fakeCtl {
-	return &fakeCtl{mu: sync.Mutex{}, state: state, user: user, calls: nil, spclient: spclient, search: nil}
+	return &fakeCtl{
+		mu: sync.Mutex{}, state: state, user: user, calls: nil, spclient: spclient, search: nil,
+		mercury: nil, shows: nil,
+	}
 }
 
 func newTest(t *testing.T, ctl *fakeCtl) *Client {

@@ -92,6 +92,12 @@ Alternatives that lost:
   that Spotify refuses leads the owner to Spotify's own app.
 - A song from the search plays on its own, since no list surrounds it; an album, artist or playlist
   plays as a list.
+- Spotify podcasts are read over the session too: a show and an episode from Mercury
+  (`hm://metadata/4/show|episode/<id>`; spclient's `/metadata/4/` answers 502 for them), the
+  followed shows from the collection service (`POST /collection/v2/paging`, set `show`), which
+  the control API's `/shows` asks. An episode plays on its own, like a song from the search; a
+  show is no context to play, and neither is a preset, alarm or scene item (`spotify.ParseURI`
+  does not take them).
 - SoundTap's librespot carries patches (control API, volume follow and more), so it is built from a
   pinned version and the patches are rebased on every upgrade.
 - Natural track tails are complete, but gapless albums are not promised: upstream ALSA pads the
@@ -112,10 +118,11 @@ Alternatives that lost:
 
 - `os/package/soundtap-librespot`: the pinned librespot and its patches (control API in
   `os/package/soundtap-librespot/0003-soundtap-control-api.patch`, search in
-  `os/package/soundtap-librespot/0013-soundtap-search.patch`).
+  `os/package/soundtap-librespot/0013-soundtap-search.patch`, the followed shows in
+  `os/package/soundtap-librespot/0014-soundtap-followed-shows.patch`).
 - `app/internal/spotify`: the client of the control API (`spotify.CtlAddr`, `spotify.Client.Play`,
   `spotify.ParseURI`); `spotify.Client.Search` and the reader of its answers in
-  `app/internal/spotify/searchanswer.go`.
+  `app/internal/spotify/searchanswer.go`; podcasts in `app/internal/spotify/podcasts.go`.
 - `app/cmd/soundtapd/procs.go`: librespot's environment, with `SOUNDTAP_SPOTIFY_BOUNDARY=1`.
 - `os/overlay/opt/soundtap/spotify-source.sh`: the sink-event hook that posts `flush_wait`;
   `web.Server.setSource` (`app/internal/web/sources.go`) answers it.

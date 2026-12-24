@@ -1,0 +1,32 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] List the shows the user follows
+
+A control route for one page of the user's followed shows, from the
+collection service as Liked Songs already is. soundtapd reads the answer
+and fetches each show's metadata itself.
+
+--- a/src/soundtap_ctl.rs
++++ b/src/soundtap_ctl.rs
+@@ -345,6 +345,22 @@
+                 Err(e) => ("502 Bad Gateway", err_body("liked_failed", &e).into_bytes()),
+             }
+         }
++        // One page of the shows the user follows: Spotify's answer as it comes, for soundtapd
++        // to read. token is the page's token from the answer before, absent for the first.
++        ("GET", "/shows") => {
++            let mut body = Vec::new();
++            pb_bytes(&mut body, 1, session.username().as_bytes());
++            pb_bytes(&mut body, 2, b"show");
++            if let Some(token) = q.get("token").filter(|t| !t.is_empty()) {
++                pb_bytes(&mut body, 3, token.as_bytes());
++            }
++            body.push(4 << 3);
++            pb_varint(&mut body, 200);
++            match session.spclient().collection_request("/collection/v2/paging", &body).await {
++                Ok(bytes) => ("200 OK", bytes.to_vec()),
++                Err(e) => ("502 Bad Gateway", err_body("shows_failed", &e).into_bytes()),
++            }
++        }
+         _ => ("404 Not Found", b"{\"error\":\"not_found\"}".to_vec()),
+     }
+ }

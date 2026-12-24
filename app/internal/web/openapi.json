@@ -2329,7 +2329,7 @@
       "post": {
         "tags": ["Spotify"],
         "summary": "Play from Spotify",
-        "description": "`uri` is a Spotify URI. `context` is the album or playlist to go on with after it.",
+        "description": "`uri` is a Spotify URI: a song or a podcast episode. `context` is the album or playlist to go on with after a song; an episode plays on its own.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2737,7 +2737,7 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "Search Spotify",
-        "description": "Up to ten songs, artists, albums and playlists each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.",
+        "description": "Up to ten songs, artists, albums, playlists, podcasts (`shows`) and podcast episodes (`episodes`) each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -2834,6 +2834,36 @@
         "tags": ["Spotify"],
         "summary": "List the artists you follow",
         "description": "Of the account connected to this speaker.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      }
+    },
+    "/api/devices/{device}/spotify/me/shows": {
+      "get": {
+        "tags": ["Spotify"],
+        "summary": "List the podcasts you follow",
+        "description": "The Spotify podcasts the account connected to this speaker follows, the latest followed first. SoundTap's own podcasts are under `/podcasts`.",
         "responses": {
           "200": {
             "description": "OK",
@@ -2981,6 +3011,88 @@
           },
           {
             "$ref": "#/components/parameters/Offset"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/spotify/shows/{id}": {
+      "get": {
+        "tags": ["Spotify"],
+        "summary": "Get a podcast",
+        "description": "A Spotify podcast (show) with one page of its episodes, newest first. `total` counts every episode; `next` is the offset of the next page, absent on the last.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Spotify id.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Where the page of episodes starts; the answer's `next` names the next page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/spotify/episodes/{id}": {
+      "get": {
+        "tags": ["Spotify"],
+        "summary": "Get a podcast episode",
+        "description": "One episode of a Spotify podcast, with its description and the show it belongs to. Play it with `POST /spotify/play` and its URI.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Spotify id.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
