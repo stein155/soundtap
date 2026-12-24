@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSpeakerResources } from '../../../hooks/speaker/store';
 import { preset, room, scene, selectedRoom } from '../../../hooks/testFixtures';
 import * as api from '../../../lib/api';
+import { loadLanguage, makeT } from '../../../lib/i18n';
 import type { Preset, Scene } from '../../../lib/types';
 import { renderWithI18n } from '../../../test/render';
 import type { ScenePlace } from './place';
@@ -320,6 +321,18 @@ describe('a scene on a preset', () => {
     await press('Put on preset 2');
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
     expect(await slot('Preset 2, Empty')).toBeChecked();
+  });
+
+  it('numbers a preset as the page’s language does', async () => {
+    await loadLanguage('hu');
+    const t = makeT('hu');
+    vi.mocked(api.getScenes).mockResolvedValue({ list: [dinner] });
+    renderWithI18n(<Home selected={on()} />, { lang: 'hu' });
+    const button = await screen.findByRole('button', { name: t('moreFor', { name: 'Dinner' }) });
+    act(() => button.focus());
+    await userEvent.keyboard('{Enter}');
+    await press(t('presetPut'));
+    expect(await slot('2. programhely, Szabad')).toBeInTheDocument();
   });
 
   it('calls no preset empty while they load', async () => {
