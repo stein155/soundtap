@@ -314,6 +314,21 @@ const ro: Messages = {
   undo: 'Anulare acțiune',
   presetStored: 'Salvat pe presetarea {slot}',
   presetChanged: 'Presetarea {slot} a fost modificată între timp, deci rămâne neschimbată',
+  copyPresets: 'Copiați pe alte difuzoare',
+  copyPresetsTitle: 'Copiați presetările',
+  copyPresetsNote:
+    'Favoritul și alarmele nu se copiază. Dacă o presetare este goală aici, cea de pe celălalt difuzor rămâne neschimbată.',
+  copyPresetsSame: 'Are deja aceste presetări',
+  copyPresetsChanges: 'Se vor schimba: {slots}',
+  copyPresetsAlarm: 'Alarma de la {time} va reda apoi {name}',
+  copyPresetsSpotify:
+    'Presetările Spotify pornesc acolo abia după ce și acest difuzor este conectat la Spotify',
+  copyPresetsLeft: 'Nu se pot copia: {slots}',
+  copyPresetsGo: 'Copiați',
+  copyPresetsDone: 'Copiate: {slots}',
+  copyPresetsFailed: 'Necopiate: {slots}',
+  copyPresetsUndone: 'Restabilite: {slots}',
+  copyPresetsUndoFailed: 'Nerestabilite: {slots}',
   noOtherSpeakers: 'Nu s-au găsit alte difuzoare SoundTap în această rețea.',
   actionRefused: '{name} a refuzat acțiunea',
   pressToConfirm:

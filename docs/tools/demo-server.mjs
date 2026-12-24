@@ -286,6 +286,15 @@ const SURVEY = [
   { ssid: "Neighbours", signal: "fair", secure: true },
   { ssid: "Café Guest", signal: "poor", secure: false },
 ];
+const startPresets = () =>
+  STATIONS.slice(0, 6).map((s, i) => ({
+    slot: i + 1,
+    source: "TUNEIN",
+    name: s.name,
+    stationId: s.tuneInId,
+    location: "",
+    logo: logo(s),
+  }));
 // What the page changes; /api/demo/reset puts it back.
 let devices;
 let volumes;
@@ -295,6 +304,7 @@ let away;
 let leaders; // follower id -> the id of the speaker it plays along with
 let offer; // whether the speakers offer a newer release (/api/demo/offer-update)
 let updating; // speaker id -> true once asked to update
+let presets; // speaker id -> its presets, the same six at the start
 function reset() {
   devices = DEVICES.map((d) => ({ ...d }));
   volumes = { ...VOLUMES };
@@ -304,6 +314,7 @@ function reset() {
   leaders = {};
   offer = false;
   updating = {};
+  presets = Object.fromEntries(DEVICES.map((d) => [d.id, startPresets()]));
 }
 reset();
 const now = {
@@ -328,14 +339,6 @@ const now = {
   slaapkamer: { source: "STANDBY" },
   tv: { source: "STANDBY" },
 };
-const presets = STATIONS.slice(0, 6).map((s, i) => ({
-  slot: i + 1,
-  source: "TUNEIN",
-  name: s.name,
-  stationId: s.tuneInId,
-  location: "",
-  logo: logo(s),
-}));
 const station = (s) => ({
   type: "audio",
   item: "station",
@@ -418,7 +421,7 @@ function api(path, dev, url) {
   if (path === "/api/now") return now[dev] ?? { source: "STANDBY" };
   if (path === "/api/volume")
     return { volume: volumes[dev] ?? 0, muted: muted[dev] === true };
-  if (path === "/api/presets") return presets;
+  if (path === "/api/presets") return presets[dev] ?? [];
   if (path === "/api/sleep") return { minutes: 0, endsAt: "" };
   if (path === "/api/user-sources" || path === "/api/favorites") return [];
   if (path === "/api/recent") {
@@ -556,7 +559,13 @@ const body = (req) =>
   });
 
 // The writes the page makes that a test looks for; every other one is accepted and forgotten.
-function post(path, dev, sent) {
+function post(path, dev, sent, method) {
+  const slot = Number(path.match(/^\/api\/presets\/([1-6])$/)?.[1]);
+  if (slot) {
+    const rest = (presets[dev] ?? []).filter((p) => p.slot !== slot);
+    if (method === "PUT") rest.push({ location: "", ...sent, slot });
+    presets[dev] = rest.sort((a, b) => a.slot - b.slot);
+  }
   if (path === "/api/wifi/scan") return { networks: SURVEY };
   if (path === "/api/wifi")
     joined = { ssid: sent.ssid, security: sent.security };
@@ -644,7 +653,7 @@ createServer(async (req, res) => {
       return send(
         200,
         "application/json",
-        JSON.stringify(post(path, dev, await body(req))),
+        JSON.stringify(post(path, dev, await body(req), req.method)),
       );
     const answer = api(path, dev, url);
     return answer === null

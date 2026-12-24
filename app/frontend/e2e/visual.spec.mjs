@@ -56,6 +56,13 @@ const CRASH = {
 const SCENES = {
   home: () => Promise.resolve(),
   presets: (p) => tap(p, 'Presets'),
+  // Kitchen has nothing on 2 yet; the others have the same six.
+  'presets-copy': async (p) => {
+    await p.request.delete('/api/devices/keuken/api/presets/2');
+    await tap(p, 'Presets');
+    await tap(p, 'Copy to other speakers');
+    await p.getByRole('checkbox', { name: /#2/u }).click();
+  },
   speaker: (p) => tap(p, /^Speaker: /u),
   volume: (p) => tap(p, /^Volume /u),
   now: (p) => tap(p, /^Open player: /u),

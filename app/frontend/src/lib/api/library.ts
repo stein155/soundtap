@@ -122,3 +122,8 @@ export async function storePreset(
     speaker
   );
 }
+
+// Leaves a preset slot empty.
+export async function clearPreset(slot: number, speaker?: string): Promise<unknown> {
+  return send(`/api/presets/${slot}`, 'DELETE', undefined, speaker);
+}

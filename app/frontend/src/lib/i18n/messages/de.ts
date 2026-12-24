@@ -318,6 +318,21 @@ const de: Messages = {
   undo: 'Rückgängig',
   presetStored: 'Auf #{slot} gespeichert',
   presetChanged: '#{slot} wurde inzwischen geändert und deshalb nicht überschrieben',
+  copyPresets: 'Auf andere Lautsprecher kopieren',
+  copyPresetsTitle: 'Presets kopieren',
+  copyPresetsNote:
+    'Ihr Favorit und Ihre Wecker werden nicht kopiert. Ist ein Preset hier leer, bleibt es auf dem anderen Lautsprecher, wie es ist.',
+  copyPresetsSame: 'Hat diese Presets bereits',
+  copyPresetsChanges: 'Wird geändert: {slots}',
+  copyPresetsAlarm: 'Der Wecker um {time} spielt dann {name}',
+  copyPresetsSpotify:
+    'Spotify-Presets spielen dort erst, wenn auch dieser Lautsprecher mit Spotify verbunden ist',
+  copyPresetsLeft: 'Nicht kopierbar: {slots}',
+  copyPresetsGo: 'Kopieren',
+  copyPresetsDone: 'Kopiert: {slots}',
+  copyPresetsFailed: 'Nicht kopiert: {slots}',
+  copyPresetsUndone: 'Zurückgesetzt: {slots}',
+  copyPresetsUndoFailed: 'Nicht zurückgesetzt: {slots}',
   noOtherSpeakers: 'Keine anderen SoundTap-Lautsprecher in diesem Netzwerk gefunden.',
   actionRefused: '{name} hat das abgelehnt',
   pressToConfirm:

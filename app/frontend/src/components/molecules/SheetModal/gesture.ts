@@ -15,6 +15,9 @@ interface Setup {
   // How far the layer travels between open and gone, in px.
   readonly size: number;
   readonly onClose: () => void;
+  // Whether no other layer lies over it. In the app a sheet opened from another one hands its
+  // touches to that one first (React's tree, not the windows'), and both would follow.
+  readonly onTop: () => boolean;
 }
 
 const ease = (
@@ -78,7 +81,12 @@ export class LayerMotion {
   public readonly pan = PanResponder.create(this.handlers);
 
   private atTop = true;
-  private setup: Setup = { variant: 'sheet', size: 1, onClose: () => undefined };
+  private setup: Setup = {
+    variant: 'sheet',
+    size: 1,
+    onClose: () => undefined,
+    onTop: () => true,
+  };
 
   // The layer's list says whether it stands at its top (SheetScroll).
   public readonly report = (top: boolean): void => {
@@ -108,6 +116,9 @@ export class LayerMotion {
       ease(this.shade, 1, MS.base, CURVE.enter),
     ]).start();
   };
+
+  // Whether no other layer lies over this one.
+  public readonly onTop = (): boolean => this.setup.onTop();
 
   public configure(setup: Setup): void {
     this.setup = setup;
@@ -140,8 +151,8 @@ export class LayerMotion {
   }
 
   private swipes(): boolean {
-    const { variant } = this.setup;
-    return variant === 'sheet' || variant === 'full' || variant === 'drawer';
+    const { variant, onTop } = this.setup;
+    return (variant === 'sheet' || variant === 'full' || variant === 'drawer') && onTop();
   }
 
   // How far the finger has gone toward closing, and across that.

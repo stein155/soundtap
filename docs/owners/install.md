@@ -326,7 +326,8 @@ computer you can also use the SoundTap app for macOS, Windows or Linux: on Windo
 there:
 
 - **Presets:** search a station, then hold a preset tile to save it. The buttons on the speaker
-  play the same six presets.
+  play the same six presets. With more than one speaker, **Copy to other speakers** under the
+  presets puts the TuneIn and Spotify ones on the others too.
 - **Spotify:** the speaker appears in the Spotify app under *Devices*.
 - **AirPlay:** it appears in the AirPlay menu of your iPhone, iPad or Mac.
 - **MQTT:** *Settings → Integrations → MQTT*, enter your broker, and the speaker publishes its

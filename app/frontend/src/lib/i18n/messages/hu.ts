@@ -317,6 +317,21 @@ const hu: Messages = {
   undo: 'Visszavonás',
   presetStored: 'Mentve a(z) {slot}. programhelyre',
   presetChanged: 'A(z) {slot}. programhely közben megváltozott, ezért változatlan marad',
+  copyPresets: 'Másolás más hangszórókra',
+  copyPresetsTitle: 'Programhelyek másolása',
+  copyPresetsNote:
+    'A kedvenc és az ébresztők nem másolódnak. Ha egy programhely itt üres, a másik hangszórón változatlan marad.',
+  copyPresetsSame: 'Már ezek a programhelyek vannak rajta',
+  copyPresetsChanges: 'Megváltozik: {slots}',
+  copyPresetsAlarm: 'A(z) {time} időpontú ébresztő ezután ezt játssza le: {name}',
+  copyPresetsSpotify:
+    'A Spotify-programhelyek ott csak akkor szólalnak meg, ha ez a hangszóró is csatlakozik a Spotifyhoz',
+  copyPresetsLeft: 'Nem másolható: {slots}',
+  copyPresetsGo: 'Másolás',
+  copyPresetsDone: 'Átmásolva: {slots}',
+  copyPresetsFailed: 'Nincs átmásolva: {slots}',
+  copyPresetsUndone: 'Visszaállítva: {slots}',
+  copyPresetsUndoFailed: 'Nincs visszaállítva: {slots}',
   noOtherSpeakers: 'Nem található más SoundTap hangszóró ezen a hálózaton.',
   actionRefused: '{name} ezt elutasította',
   pressToConfirm:

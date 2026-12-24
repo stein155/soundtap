@@ -13,7 +13,7 @@ import {
 import { useEscape } from '../../../hooks/useEscape';
 import { useI18n } from '../../../lib/i18n';
 import { AboveDock } from '../../../ui/aboveDock';
-import { LayerId, useLayerOpen } from '../../../ui/layerTop';
+import { isCovered, LayerId, useLayerOpen } from '../../../ui/layerTop';
 import { useInsets } from '../../../ui/insets';
 import { useKeyboard } from '../../../ui/keyboard';
 import { useReducedMotion } from '../../../ui/motion';
@@ -187,13 +187,13 @@ export function SheetModal({
   const drawer = variant === 'drawer';
   const layerHeight = height - gapAbove(variant, desktop, top);
   const size = drawer ? Math.min(width * 0.85, 332) : layerHeight;
-  useEffect(() => {
-    motion.configure({ variant, size, onClose });
-  }, [motion, variant, size, onClose]);
   const [shown, drawn, onShown] = useShown(open, motion);
   // On top once its window is up: a row asking for the remote's focus before that asks in
   // vain (ui/tvFocus.native.tsx).
   const layer = useLayerOpen(shown && drawn);
+  useEffect(() => {
+    motion.configure({ variant, size, onClose, onTop: () => !isCovered(layer) });
+  }, [motion, variant, size, onClose, layer]);
   const wide = widthFor(desktop, frame, width - menu);
   const look = {
     sheet: [s.sheet, { height: layerHeight, maxWidth: wide }],

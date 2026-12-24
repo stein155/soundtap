@@ -317,6 +317,21 @@ const el: Messages = {
   undo: 'Αναίρεση',
   presetStored: 'Αποθηκεύτηκε στο #{slot}',
   presetChanged: 'Το #{slot} άλλαξε στο μεταξύ, οπότε μένει ως έχει',
+  copyPresets: 'Αντιγραφή σε άλλα ηχεία',
+  copyPresetsTitle: 'Αντιγραφή προεπιλογών',
+  copyPresetsNote:
+    'Το αγαπημένο και τα ξυπνητήρια δεν αντιγράφονται. Μια προεπιλογή που είναι κενή εδώ μένει ως έχει στο άλλο ηχείο.',
+  copyPresetsSame: 'Έχει ήδη αυτές τις προεπιλογές',
+  copyPresetsChanges: 'Θα αλλάξουν: {slots}',
+  copyPresetsAlarm: 'Το ξυπνητήρι των {time} θα παίζει τότε {name}',
+  copyPresetsSpotify:
+    'Οι προεπιλογές Spotify παίζουν εκεί μόνο αφού συνδεθεί και αυτό το ηχείο με το Spotify',
+  copyPresetsLeft: 'Δεν μπορούν να αντιγραφούν: {slots}',
+  copyPresetsGo: 'Αντιγραφή',
+  copyPresetsDone: 'Αντιγράφηκαν: {slots}',
+  copyPresetsFailed: 'Δεν αντιγράφηκαν: {slots}',
+  copyPresetsUndone: 'Επαναφέρθηκαν: {slots}',
+  copyPresetsUndoFailed: 'Δεν επαναφέρθηκαν: {slots}',
   noOtherSpeakers: 'Δεν βρέθηκαν άλλα ηχεία SoundTap σε αυτό το δίκτυο.',
   actionRefused: 'Το {name} το απέρριψε',
   pressToConfirm:

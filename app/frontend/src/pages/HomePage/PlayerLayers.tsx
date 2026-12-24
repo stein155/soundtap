@@ -57,7 +57,7 @@ function PlayerPresets({
   favorites,
 }: Pick<PlayerLayersProps, 'layers' | 'selected' | 'playback' | 'favorites'>): ReactElement {
   const { open, hide, saving, setSaving } = layers;
-  const { speaker, live } = selected;
+  const { speaker, live, rooms, lead } = selected;
   return (
     <PresetsSheet
       open={open.presets}
@@ -83,6 +83,7 @@ function PlayerPresets({
         playback,
         () => saving?.entry ?? playingEntry(live.player.station)
       )}
+      others={rooms.filter((r) => r.id !== lead?.id)}
     />
   );
 }

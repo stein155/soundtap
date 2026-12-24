@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- Copy a speaker's presets to your other speakers: under the presets, tap Copy to other speakers and tick the speakers. You see beforehand which presets change on each one, and when an alarm there will play something else. A preset that is empty here stays as it is on the other speaker, and Undo puts back what a speaker had. Favorites, alarms and presets that play from a media server or your own link are not copied. Spotify presets play on the other speaker once it is linked to Spotify too.
+
 ### Changed
 
 - A speaker that does not answer now shows its name and drawing on its settings page, with two things to try and a *Try again* button that asks it at once.

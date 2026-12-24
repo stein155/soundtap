@@ -11,6 +11,7 @@ import { TopLayer } from '../../components/molecules/TopLayer';
 import { DrawerMenu } from '../../components/organisms/DrawerMenu';
 import { UpdateScreen } from '../../components/organisms/settings/UpdateSettings/UpdateScreen';
 import type { useErrorReporter } from '../../hooks/useErrorReporter';
+import { NotifyContext } from '../../hooks/useNotify';
 import { useRoomUpdate } from '../../hooks/updates';
 import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import { useI18n } from '../../lib/i18n';
@@ -96,7 +97,7 @@ export function HomeOverlays({
         onClose={() => hide('drawer')}
         {...navTargets(layers)}
       />
-      {children}
+      <NotifyContext.Provider value={errors.notify}>{children}</NotifyContext.Provider>
       <UpdateScreen rooms={selected.rooms} onOther={() => layers.show('speakers')} />
     </>
   );

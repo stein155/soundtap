@@ -310,6 +310,21 @@ const es: Messages = {
   undo: 'Deshacer',
   presetStored: 'Guardado en la preselección {slot}',
   presetChanged: 'La preselección {slot} ha cambiado mientras tanto, así que se queda como está',
+  copyPresets: 'Copiar a otros altavoces',
+  copyPresetsTitle: 'Copiar preselecciones',
+  copyPresetsNote:
+    'Tu favorito y tus alarmas no se copian. Si una preselección está vacía aquí, la del otro altavoz se queda como está.',
+  copyPresetsSame: 'Ya tiene estas preselecciones',
+  copyPresetsChanges: 'Cambiarán: {slots}',
+  copyPresetsAlarm: 'La alarma de las {time} reproducirá entonces {name}',
+  copyPresetsSpotify:
+    'Las preselecciones de Spotify solo suenan allí cuando este altavoz también está conectado a Spotify',
+  copyPresetsLeft: 'No se pueden copiar: {slots}',
+  copyPresetsGo: 'Copiar',
+  copyPresetsDone: 'Copiadas: {slots}',
+  copyPresetsFailed: 'No copiadas: {slots}',
+  copyPresetsUndone: 'Restauradas: {slots}',
+  copyPresetsUndoFailed: 'No restauradas: {slots}',
   noOtherSpeakers: 'No se encontraron otros altavoces SoundTap en esta red.',
   actionRefused: '{name} lo ha rechazado',
   pressToConfirm:

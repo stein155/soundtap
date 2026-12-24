@@ -42,6 +42,10 @@ export function useLayerOpen(shown: boolean): number {
   return id;
 }
 
+// Whether another layer lies over this one (useLayerOpen's id) right now, for a handler. A
+// layer still on its way in is not on the stack yet, and nothing lies over it.
+export const isCovered = (id: number): boolean => stack.includes(id) && top() !== id;
+
 // Whether what is drawn here lies in the top layer.
 export function useInTopLayer(): boolean {
   const id = useContext(LayerId);

@@ -145,8 +145,8 @@ export const idOf = (uri: string): string => uri.split(':')[2] ?? '';
 // call, so another speaker's artwork loads through the one serving the page.
 export const artworkURL = (path?: string): string | undefined => (path ? apiURL(path) : undefined);
 
-export const spotifyStatus = async (): Promise<SpotifyStatus> =>
-  call<SpotifyStatus>('/api/spotify/status');
+export const spotifyStatus = async (speaker?: string): Promise<SpotifyStatus> =>
+  call<SpotifyStatus>('/api/spotify/status', undefined, speaker);
 export const spotifySearch = async (query: string): Promise<SpotifyFound> =>
   call<SpotifyFound>(`/api/spotify/search?q=${encodeURIComponent(query)}`);
 export const spotifyArtist = async (id: string): Promise<SpotifyArtistPage> =>

@@ -315,6 +315,21 @@ const it: Messages = {
   undo: 'Annulla',
   presetStored: 'Salvato sul preset {slot}',
   presetChanged: 'Il preset {slot} è stato modificato nel frattempo, quindi resta com’è',
+  copyPresets: 'Copia su altri diffusori',
+  copyPresetsTitle: 'Copia i preset',
+  copyPresetsNote:
+    'Il preferito e le sveglie non vengono copiati. Se un preset qui è vuoto, quello dell’altro diffusore resta com’è.',
+  copyPresetsSame: 'Ha già questi preset',
+  copyPresetsChanges: 'Cambieranno: {slots}',
+  copyPresetsAlarm: 'La sveglia delle {time} riprodurrà quindi {name}',
+  copyPresetsSpotify:
+    'I preset Spotify funzionano lì solo quando anche questo diffusore è collegato a Spotify',
+  copyPresetsLeft: 'Non si possono copiare: {slots}',
+  copyPresetsGo: 'Copia',
+  copyPresetsDone: 'Copiati: {slots}',
+  copyPresetsFailed: 'Non copiati: {slots}',
+  copyPresetsUndone: 'Ripristinati: {slots}',
+  copyPresetsUndoFailed: 'Non ripristinati: {slots}',
   noOtherSpeakers: 'Nessun altro diffusore SoundTap trovato in questa rete.',
   actionRefused: '{name} ha rifiutato l’operazione',
   pressToConfirm:

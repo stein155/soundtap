@@ -28,6 +28,10 @@ export function LayerHost({ visible, onShown, children, motion }: HostProps): Re
     const key = (e: KeyboardEvent) => {
       if (dialog) keepTab(dialog, e);
     };
+    // A button that went away with the focus on it left it on the page: Tab goes on in here.
+    const lost = (e: KeyboardEvent) => {
+      if (dialog && document.activeElement === document.body && motion.onTop()) keepTab(dialog, e);
+    };
     let from: { x: number; y: number } | null = null;
     const touchStart = (e: TouchEvent) => {
       const [p] = e.touches;
@@ -40,11 +44,13 @@ export function LayerHost({ visible, onShown, children, motion }: HostProps): Re
         e.preventDefault();
     };
     el.addEventListener('keydown', key);
+    document.addEventListener('keydown', lost);
     el.addEventListener('touchstart', touchStart, { passive: true });
     el.addEventListener('touchmove', touchMove, { passive: false });
     const leaveTrackpad = trackpad(el, motion);
     return () => {
       el.removeEventListener('keydown', key);
+      document.removeEventListener('keydown', lost);
       el.removeEventListener('touchstart', touchStart);
       el.removeEventListener('touchmove', touchMove);
       leaveTrackpad();

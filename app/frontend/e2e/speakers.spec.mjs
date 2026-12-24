@@ -60,3 +60,31 @@ test('a volume slider sets the speaker’s volume', async ({ page, request }) =>
   // Another room's volume is its own.
   expect((await demoState(request)).volumes.keuken).toBe(18);
 });
+
+test('copies the presets to another speaker, and puts them back', async ({ page, request }) => {
+  // Keuken has another station on 1 and nothing on 2; Slaapkamer has the same six.
+  const keuken = '/api/devices/keuken/api/presets';
+  const names = async () => (await (await request.get(keuken)).json()).map((p) => p.name);
+  const nts = { stationId: 's8', source: 'TUNEIN', name: 'NTS 1', logo: '' };
+  await openHome(page);
+  await request.put(`${keuken}/1`, { data: nts });
+  await request.delete(`${keuken}/2`);
+
+  await page.getByRole('button', { name: 'Presets' }).click();
+  await page.getByRole('button', { name: 'Copy to other speakers' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Copy presets' });
+  await expect(sheet.getByRole('checkbox', { name: /Slaapkamer/u })).toBeDisabled();
+  await sheet.getByRole('checkbox', { name: /Keuken.*#1, #2/u }).click();
+  await sheet.getByRole('button', { name: 'Copy', exact: true }).click();
+
+  await expect(sheet.getByText('Copied: #1, #2')).toBeVisible();
+  expect((await names()).slice(0, 2)).toEqual(['Radio Paradise', 'KEXP 90.3 FM']);
+
+  await sheet.getByRole('button', { name: 'Undo Keuken' }).click();
+  await expect(sheet.getByText('Put back: #1, #2')).toBeVisible();
+  expect((await names()).slice(0, 2)).toEqual(['NTS 1', 'NPO Radio 2']);
+
+  // Undo went away with the focus on it: Tab goes on in the sheet, not in the page behind.
+  await page.keyboard.press('Tab');
+  await expect(sheet.locator(':focus')).toHaveCount(1);
+});

@@ -26,7 +26,7 @@ function moved(
 ): () => void {
   const onClose = vi.fn();
   const motion = new LayerMotion();
-  motion.configure({ variant, size: 600, onClose });
+  motion.configure({ variant, size: 600, onClose, onTop: () => true });
   if (motion.handlers.onMoveShouldSetPanResponder(event, g)) {
     motion.handlers.onPanResponderMove(event, g);
     motion.handlers.onPanResponderRelease(event, g);
@@ -50,12 +50,19 @@ describe('SheetModal', () => {
 
   it('keeps a pull toward closing from the list under it, from 2 px, only at its top', () => {
     const motion = new LayerMotion();
-    motion.configure({ variant: 'sheet', size: 600, onClose: vi.fn() });
+    motion.configure({ variant: 'sheet', size: 600, onClose: vi.fn(), onTop: () => true });
     expect(motion.pulling(0, 2)).toBe(false);
     expect(motion.pulling(0, 3)).toBe(true);
     expect(motion.pulling(10, 3)).toBe(false);
     motion.report(false);
     expect(motion.pulling(0, 30)).toBe(false);
+  });
+
+  it('leaves a pull to the layer over it', () => {
+    const motion = new LayerMotion();
+    motion.configure({ variant: 'sheet', size: 600, onClose: vi.fn(), onTop: () => false });
+    expect(motion.handlers.onMoveShouldSetPanResponderCapture(event, gesture(0, 200))).toBe(false);
+    expect(motion.handlers.onStartShouldSetPanResponder()).toBe(false);
   });
 
   it('names the dim behind it Dismiss, not after the layer', () => {

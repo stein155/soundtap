@@ -312,6 +312,21 @@ const af: Messages = {
   undo: 'Ontdoen',
   presetStored: 'Gestoor op #{slot}',
   presetChanged: '#{slot} is intussen verander en is daarom nie oorskryf nie',
+  copyPresets: 'Kopieer na ander luidsprekers',
+  copyPresetsTitle: 'Kopieer voorinstellings',
+  copyPresetsNote:
+    'Jou gunsteling en wekkers word nie gekopieer nie. ’n Voorinstelling wat hier leeg is, bly op die ander luidspreker soos dit is.',
+  copyPresetsSame: 'Het reeds hierdie voorinstellings',
+  copyPresetsChanges: 'Word verander: {slots}',
+  copyPresetsAlarm: 'Die wekker van {time} speel dan {name}',
+  copyPresetsSpotify:
+    'Spotify-voorinstellings speel eers daar wanneer hierdie luidspreker ook aan Spotify gekoppel is',
+  copyPresetsLeft: 'Kan nie gekopieer word nie: {slots}',
+  copyPresetsGo: 'Kopieer',
+  copyPresetsDone: 'Gekopieer: {slots}',
+  copyPresetsFailed: 'Nie gekopieer nie: {slots}',
+  copyPresetsUndone: 'Teruggesit: {slots}',
+  copyPresetsUndoFailed: 'Nie teruggesit nie: {slots}',
   noOtherSpeakers: 'Geen ander SoundTap-luidsprekers op hierdie netwerk gevind nie.',
   actionRefused: '{name} het dit geweier',
   pressToConfirm:

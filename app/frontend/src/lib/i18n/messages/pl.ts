@@ -313,6 +313,21 @@ const pl: Messages = {
   undo: 'Cofnij',
   presetStored: 'Zapisano pod #{slot}',
   presetChanged: '#{slot} zmieniono w międzyczasie, więc go nie nadpisano',
+  copyPresets: 'Kopiuj na inne głośniki',
+  copyPresetsTitle: 'Kopiuj ustawienia wstępne',
+  copyPresetsNote:
+    'Ulubiona stacja i budziki nie są kopiowane. Jeśli ustawienie wstępne jest tutaj puste, na drugim głośniku pozostanie bez zmian.',
+  copyPresetsSame: 'Ma już te ustawienia wstępne',
+  copyPresetsChanges: 'Zmienią się: {slots}',
+  copyPresetsAlarm: 'Budzik na {time} odtworzy wtedy {name}',
+  copyPresetsSpotify:
+    'Ustawienia wstępne Spotify zagrają tam dopiero, gdy ten głośnik też będzie połączony ze Spotify',
+  copyPresetsLeft: 'Nie można skopiować: {slots}',
+  copyPresetsGo: 'Kopiuj',
+  copyPresetsDone: 'Skopiowano: {slots}',
+  copyPresetsFailed: 'Nie skopiowano: {slots}',
+  copyPresetsUndone: 'Przywrócono: {slots}',
+  copyPresetsUndoFailed: 'Nie przywrócono: {slots}',
   noOtherSpeakers: 'Nie znaleziono w tej sieci innych głośników SoundTap.',
   actionRefused: 'Głośnik {name} odrzucił żądanie',
   pressToConfirm:

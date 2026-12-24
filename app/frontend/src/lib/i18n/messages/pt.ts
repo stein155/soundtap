@@ -314,6 +314,21 @@ const pt: Messages = {
   undo: 'Desfazer',
   presetStored: 'Salvo na predefinição {slot}',
   presetChanged: 'A predefinição {slot} foi alterada nesse meio-tempo, então continua como está',
+  copyPresets: 'Copiar para outros alto-falantes',
+  copyPresetsTitle: 'Copiar predefinições',
+  copyPresetsNote:
+    'Seu favorito e seus alarmes não são copiados. Se uma predefinição estiver vazia aqui, a do outro alto-falante continua como está.',
+  copyPresetsSame: 'Já tem estas predefinições',
+  copyPresetsChanges: 'Vão mudar: {slots}',
+  copyPresetsAlarm: 'O alarme das {time} vai tocar {name}',
+  copyPresetsSpotify:
+    'As predefinições do Spotify só tocam lá quando este alto-falante também estiver conectado ao Spotify',
+  copyPresetsLeft: 'Não podem ser copiadas: {slots}',
+  copyPresetsGo: 'Copiar',
+  copyPresetsDone: 'Copiadas: {slots}',
+  copyPresetsFailed: 'Não copiadas: {slots}',
+  copyPresetsUndone: 'Restauradas: {slots}',
+  copyPresetsUndoFailed: 'Não restauradas: {slots}',
   noOtherSpeakers: 'Nenhum outro alto-falante SoundTap encontrado nesta rede.',
   actionRefused: '{name} recusou a ação',
   pressToConfirm:

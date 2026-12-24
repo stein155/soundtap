@@ -311,6 +311,21 @@ const fi: Messages = {
   undo: 'Kumoa',
   presetStored: 'Tallennettu esiasetukseen {slot}',
   presetChanged: 'Esiasetusta {slot} muutettiin välillä, joten se jää ennalleen',
+  copyPresets: 'Kopioi muihin kaiuttimiin',
+  copyPresetsTitle: 'Kopioi esiasetukset',
+  copyPresetsNote:
+    'Suosikkia ja herätyksiä ei kopioida. Jos esiasetus on täällä tyhjä, se jää toisessa kaiuttimessa ennalleen.',
+  copyPresetsSame: 'Esiasetukset ovat jo samat',
+  copyPresetsChanges: 'Muuttuvat: {slots}',
+  copyPresetsAlarm: 'Kello {time} herätys toistaa sen jälkeen: {name}',
+  copyPresetsSpotify:
+    'Spotify-esiasetukset toimivat siellä vasta, kun myös tämä kaiutin on yhdistetty Spotifyhin',
+  copyPresetsLeft: 'Ei voi kopioida: {slots}',
+  copyPresetsGo: 'Kopioi',
+  copyPresetsDone: 'Kopioitu: {slots}',
+  copyPresetsFailed: 'Ei kopioitu: {slots}',
+  copyPresetsUndone: 'Palautettu: {slots}',
+  copyPresetsUndoFailed: 'Ei palautettu: {slots}',
   noOtherSpeakers: 'Tästä verkosta ei löytynyt muita SoundTap-kaiuttimia.',
   actionRefused: '{name} hylkäsi pyynnön',
   pressToConfirm:

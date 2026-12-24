@@ -311,6 +311,21 @@ const tr: Messages = {
   undo: 'Geri al',
   presetStored: '{slot}. ön ayara kaydedildi',
   presetChanged: '{slot}. ön ayar bu arada değiştirildi, bu yüzden olduğu gibi kalıyor',
+  copyPresets: 'Diğer hoparlörlere kopyala',
+  copyPresetsTitle: 'Ön ayarları kopyala',
+  copyPresetsNote:
+    'Favoriniz ve alarmlarınız kopyalanmaz. Burada boş olan bir ön ayar, diğer hoparlörde olduğu gibi kalır.',
+  copyPresetsSame: 'Bu ön ayarlar zaten var',
+  copyPresetsChanges: 'Değişecek: {slots}',
+  copyPresetsAlarm: '{time} alarmı bundan sonra şunu çalar: {name}',
+  copyPresetsSpotify:
+    'Spotify ön ayarları orada ancak bu hoparlör de Spotify’a bağlandığında çalar',
+  copyPresetsLeft: 'Kopyalanamaz: {slots}',
+  copyPresetsGo: 'Kopyala',
+  copyPresetsDone: 'Kopyalandı: {slots}',
+  copyPresetsFailed: 'Kopyalanmadı: {slots}',
+  copyPresetsUndone: 'Geri alındı: {slots}',
+  copyPresetsUndoFailed: 'Geri alınmadı: {slots}',
   noOtherSpeakers: 'Bu ağda başka SoundTap hoparlörü bulunamadı.',
   actionRefused: '{name} bunu reddetti',
   pressToConfirm:

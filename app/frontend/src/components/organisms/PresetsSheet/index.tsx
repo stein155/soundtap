@@ -4,13 +4,17 @@
 import { useState, type ReactElement } from 'react';
 import { Animated, Text, View } from 'react-native';
 import { useBreathe } from '../../../ui/motion';
+import { CopyPresets } from './CopyPresets';
 import { Favorites, type FavoriteActions } from './Favorites';
 import { SheetModal } from '../../molecules/SheetModal';
 import { useI18n } from '../../../lib/i18n';
 import { activePresetIndex, rowState } from '../../../lib/station';
+import type { Room } from '../../../hooks/useRooms';
 import type { Player, Preset } from '../../../lib/types';
 import { p } from './look';
 import { EmptyPreset, PageHead, PresetRow, SectionBar, SheetList } from './parts';
+
+const NO_ROOMS: readonly Room[] = [];
 
 interface Props {
   readonly open: boolean;
@@ -26,6 +30,8 @@ interface Props {
   readonly onSave: (slot: number) => void;
   readonly onStore: (slot: number) => void;
   readonly favorites: FavoriteActions;
+  // The other speakers, which these presets can be copied to.
+  readonly others?: readonly Room[];
 }
 
 // The six places while they load: the slot's number, a grey tile and two grey lines, as on
@@ -91,6 +97,7 @@ export function PresetsSheet({
   onSave,
   onStore,
   favorites,
+  others = NO_ROOMS,
 }: Props): ReactElement {
   const { t } = useI18n();
   const [emptyTapped, setEmptyTapped] = useState(false);
@@ -142,6 +149,7 @@ export function PresetsSheet({
                 );
               }}
             />
+            {!saving && !loading && <CopyPresets presets={presets} rooms={others} />}
             <Favorites
               {...favorites}
               speaker={speaker}

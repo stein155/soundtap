@@ -3,19 +3,9 @@
 
 import { getPresets, storePreset, storeSpotifyPreset } from '../../lib/api';
 import { playingEntry } from '../../lib/favorites';
+import { playsOf, storing } from '../../lib/presets';
 import type { Preset } from '../../lib/types';
 import type { PlaybackContext } from './context';
-
-// How a preset goes back on its slot: a Spotify list as Spotify, a TuneIn station by its id.
-// null for a kind the page cannot store.
-function putBack(slot: number, prev: Preset, speaker: string): (() => Promise<unknown>) | null {
-  if (prev.source === 'SPOTIFY') {
-    return async () => storeSpotifyPreset(slot, { ...prev, uri: prev.location }, speaker);
-  }
-  const { tuneInId } = prev;
-  if (!tuneInId) return null;
-  return async () => storePreset(slot, { tuneInId, name: prev.name, logo: prev.logo }, speaker);
-}
 
 export interface PresetStores {
   storeSpotify: (
@@ -50,15 +40,12 @@ export function presetStores({
   // holds something else by the time Undo is tapped, someone changed it and it stays.
   const restore = (slot: number, prev: Preset | null, now: string | null) => {
     if (!prev) return undefined;
-    const put = putBack(slot, prev, speaker);
+    const put = storing(slot, prev, speaker);
     if (!put) return undefined;
     const undo = async () => {
       const cur = (await getPresets(speaker))?.[slot - 1] ?? null;
-      if (now === null ? cur !== null : (cur?.tuneInId ?? cur?.location) !== now) {
-        notify?.(t('presetChanged', { slot }));
-      } else {
-        await put().catch(leadFailed);
-      }
+      if (playsOf(cur) === now) await put().catch(leadFailed);
+      else notify?.(t('presetChanged', { slot }));
       await live.refreshPresets();
     };
     return () => {

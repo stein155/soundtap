@@ -218,6 +218,16 @@ export const settingsIcons = {
       </>
     ),
   },
+  // Two sheets, one over the other: the presets on another speaker too.
+  copy: {
+    svg: line('2'),
+    body: (
+      <>
+        <rect x="9" y="9" width="12" height="12" rx="2" />
+        <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+      </>
+    ),
+  },
   // Two speakers of different heights: play together (now playing's Group).
   group: {
     svg: line('2'),

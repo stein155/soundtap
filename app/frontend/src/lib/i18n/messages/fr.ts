@@ -312,6 +312,21 @@ const fr: Messages = {
   undo: 'Annuler',
   presetStored: 'Enregistré sur la présélection {slot}',
   presetChanged: 'La présélection {slot} a été modifiée entre-temps ; elle reste telle quelle',
+  copyPresets: 'Copier vers d’autres enceintes',
+  copyPresetsTitle: 'Copier les présélections',
+  copyPresetsNote:
+    'Votre favori et vos réveils ne sont pas copiés. Si une présélection est vide ici, celle de l’autre enceinte reste telle quelle.',
+  copyPresetsSame: 'A déjà ces présélections',
+  copyPresetsChanges: 'Seront modifiées : {slots}',
+  copyPresetsAlarm: 'Le réveil de {time} lancera alors {name}',
+  copyPresetsSpotify:
+    'Les présélections Spotify n’y fonctionnent qu’une fois cette enceinte connectée elle aussi à Spotify',
+  copyPresetsLeft: 'Impossible à copier : {slots}',
+  copyPresetsGo: 'Copier',
+  copyPresetsDone: 'Copiées : {slots}',
+  copyPresetsFailed: 'Non copiées : {slots}',
+  copyPresetsUndone: 'Rétablies : {slots}',
+  copyPresetsUndoFailed: 'Non rétablies : {slots}',
   noOtherSpeakers: 'Aucune autre enceinte SoundTap trouvée sur ce réseau.',
   actionRefused: '{name} a refusé',
   pressToConfirm:
