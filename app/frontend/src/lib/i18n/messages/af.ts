@@ -428,7 +428,7 @@ const af: Messages = {
   connectionLost: '{name} is nie bereikbaar nie. Verbind weer…',
   grpVolume: 'Groepvolume',
   page_alarm: 'Wekker',
-  alarmPreset: 'Voorinstelling',
+  presetNumber: 'Voorinstelling {slot}',
   alarmIntro: 'Die wekker sit in die luidspreker self. Dit gaan af selfs wanneer jou foon af is.',
   alarms: 'Wekkers',
   alarmAdd: 'Voeg wekker by',

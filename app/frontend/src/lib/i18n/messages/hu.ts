@@ -435,7 +435,7 @@ const hu: Messages = {
   connectionLost: '{name} nem érhető el. Újracsatlakozás…',
   grpVolume: 'Csoport hangereje',
   page_alarm: 'Ébresztő',
-  alarmPreset: 'Programhely',
+  presetNumber: '{slot}. programhely',
   alarmIntro:
     'Az ébresztő magában a hangszóróban van. Akkor is megszólal, ha a telefonja ki van kapcsolva.',
   alarms: 'Ébresztők',

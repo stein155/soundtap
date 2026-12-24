@@ -46,7 +46,7 @@ function useChoices({
           {
             key: String(i + 1),
             name: preset.name,
-            sub: `${t('alarmPreset')} ${i + 1}`,
+            sub: t('presetNumber', { slot: i + 1 }),
             logo: logoURL(preset, speaker),
             on: preset === plays,
             pick: () => onChange(onPreset(alarm, i + 1)),

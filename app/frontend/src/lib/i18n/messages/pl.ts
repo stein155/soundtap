@@ -428,7 +428,7 @@ const pl: Messages = {
   connectionLost: 'Brak połączenia z głośnikiem {name}. Ponowne łączenie…',
   grpVolume: 'Głośność grupy',
   page_alarm: 'Budzik',
-  alarmPreset: 'Ustawienie wstępne',
+  presetNumber: 'Ustawienie wstępne {slot}',
   alarmIntro:
     'Budzik jest zapisany w samym głośniku. Zadzwoni nawet wtedy, gdy telefon jest wyłączony.',
   alarms: 'Budziki',

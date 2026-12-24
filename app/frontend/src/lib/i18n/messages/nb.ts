@@ -425,7 +425,7 @@ const nb: Messages = {
   connectionLost: 'Får ikke kontakt med {name}. Kobler til på nytt …',
   grpVolume: 'Gruppevolum',
   page_alarm: 'Alarm',
-  alarmPreset: 'Forhåndsinnstilling',
+  presetNumber: 'Forhåndsinnstilling {slot}',
   alarmIntro: 'Alarmen ligger i selve høyttaleren. Den går av selv om telefonen er slått av.',
   alarms: 'Alarmer',
   alarmAdd: 'Legg til alarm',

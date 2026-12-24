@@ -430,7 +430,7 @@ const es: Messages = {
   connectionLost: 'No se puede conectar con {name}. Reconectando…',
   grpVolume: 'Volumen del grupo',
   page_alarm: 'Alarma',
-  alarmPreset: 'Preselección',
+  presetNumber: 'Preselección {slot}',
   alarmIntro: 'La alarma se guarda en el propio altavoz. Suena aunque tu teléfono esté apagado.',
   alarms: 'Alarmas',
   alarmAdd: 'Añadir alarma',

@@ -438,7 +438,7 @@ const de: Messages = {
   connectionLost: '{name} ist nicht erreichbar. Verbindung wird wiederhergestellt…',
   grpVolume: 'Gruppenlautstärke',
   page_alarm: 'Wecker',
-  alarmPreset: 'Preset',
+  presetNumber: 'Preset {slot}',
   alarmIntro:
     'Der Wecker ist im Lautsprecher selbst gespeichert. Er klingelt auch, wenn Ihr Smartphone aus ist.',
   alarms: 'Wecker',

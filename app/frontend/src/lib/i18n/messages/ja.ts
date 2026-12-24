@@ -429,7 +429,7 @@ const ja: Messages = {
   connectionLost: '{name}に接続できません。再接続しています…',
   grpVolume: 'グループ音量',
   page_alarm: 'アラーム',
-  alarmPreset: 'プリセット',
+  presetNumber: 'プリセット{slot}',
   alarmIntro:
     'アラームはスピーカー本体に保存されます。スマートフォンの電源が切れていても鳴ります。',
   alarms: 'アラーム',

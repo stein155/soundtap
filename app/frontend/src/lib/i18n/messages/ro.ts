@@ -431,7 +431,7 @@ const ro: Messages = {
   connectionLost: '{name} nu poate fi contactat. Se reconectează…',
   grpVolume: 'Volum grup',
   page_alarm: 'Alarmă',
-  alarmPreset: 'Presetare',
+  presetNumber: 'Presetarea {slot}',
   alarmIntro: 'Alarma se află chiar în difuzor. Sună chiar și când telefonul dvs. este oprit.',
   alarms: 'Alarme',
   alarmAdd: 'Adaugă alarmă',

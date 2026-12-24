@@ -424,7 +424,7 @@ const cs: Messages = {
   connectionLost: 'Reproduktor {name} není dostupný. Obnovování spojení…',
   grpVolume: 'Hlasitost skupiny',
   page_alarm: 'Budík',
-  alarmPreset: 'Předvolba',
+  presetNumber: 'Předvolba {slot}',
   alarmIntro: 'Budík je uložen přímo v reproduktoru. Spustí se, i když je váš telefon vypnutý.',
   alarms: 'Budíky',
   alarmAdd: 'Přidat budík',

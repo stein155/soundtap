@@ -430,7 +430,7 @@ const it: Messages = {
   connectionLost: 'Impossibile raggiungere {name}. Riconnessione…',
   grpVolume: 'Volume di gruppo',
   page_alarm: 'Sveglia',
-  alarmPreset: 'Preset',
+  presetNumber: 'Preset {slot}',
   alarmIntro: 'La sveglia è salvata nel diffusore stesso. Suona anche se il telefono è spento.',
   alarms: 'Sveglie',
   alarmAdd: 'Aggiungi sveglia',

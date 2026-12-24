@@ -416,7 +416,7 @@ const ko: Messages = {
   connectionLost: '{name}에 연결할 수 없습니다. 다시 연결하는 중…',
   grpVolume: '그룹 볼륨',
   page_alarm: '알람',
-  alarmPreset: '사전 설정',
+  presetNumber: '사전 설정 {slot}',
   alarmIntro: '알람은 스피커 자체에 저장됩니다. 휴대폰이 꺼져 있어도 울립니다.',
   alarms: '알람',
   alarmAdd: '알람 추가',

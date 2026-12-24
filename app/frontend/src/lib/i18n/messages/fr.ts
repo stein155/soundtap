@@ -434,7 +434,7 @@ const fr: Messages = {
   connectionLost: '{name} est injoignable. Reconnexion…',
   grpVolume: 'Volume du groupe',
   page_alarm: 'Réveil',
-  alarmPreset: 'Présélection',
+  presetNumber: 'Présélection {slot}',
   alarmIntro:
     'Le réveil est enregistré dans l’enceinte elle-même. Il sonne même si votre téléphone est éteint.',
   alarms: 'Réveils',

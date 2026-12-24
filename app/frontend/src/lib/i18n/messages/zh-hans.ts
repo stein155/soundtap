@@ -391,7 +391,7 @@ const zhHans: Messages = {
   connectionLost: '无法连接 {name}。正在重新连接…',
   grpVolume: '组音量',
   page_alarm: '闹钟',
-  alarmPreset: '预设',
+  presetNumber: '预设 {slot}',
   alarmIntro: '闹钟保存在扬声器中。即使手机关机，它也会响。',
   alarms: '闹钟',
   alarmAdd: '添加闹钟',

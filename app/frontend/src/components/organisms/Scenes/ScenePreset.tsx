@@ -28,7 +28,7 @@ function wordsOf(preset: Preset | null | 'loading', slot: number, t: TranslateFn
   if (preset !== null && preset !== 'loading')
     return { now: preset.name, label: t('sceneSlot', { slot, name: preset.name }) };
   const now = t(preset === null ? 'presetOpen' : 'loading');
-  return { now, label: `${t('alarmPreset')} ${slot}, ${now}` };
+  return { now, label: `${t('presetNumber', { slot })}, ${now}` };
 }
 
 // One preset: its number and what it plays now, or in black the scene that is to go on it.

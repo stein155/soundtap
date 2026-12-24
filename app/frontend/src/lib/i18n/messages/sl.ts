@@ -428,7 +428,7 @@ const sl: Messages = {
   connectionLost: 'Zvočnika {name} ni mogoče doseči. Ponovno povezovanje …',
   grpVolume: 'Glasnost skupine',
   page_alarm: 'Budilka',
-  alarmPreset: 'Prednastavitev',
+  presetNumber: 'Prednastavitev {slot}',
   alarmIntro:
     'Budilka je shranjena v samem zvočniku. Sproži se tudi, ko je vaš telefon izklopljen.',
   alarms: 'Budilke',

@@ -426,7 +426,7 @@ const sv: Messages = {
   connectionLost: 'Kan inte nå {name}. Ansluter igen …',
   grpVolume: 'Gruppvolym',
   page_alarm: 'Alarm',
-  alarmPreset: 'Förval',
+  presetNumber: 'Förval {slot}',
   alarmIntro: 'Alarmet finns i själva högtalaren. Det går igång även när din telefon är avstängd.',
   alarms: 'Alarm',
   alarmAdd: 'Lägg till alarm',

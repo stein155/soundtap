@@ -433,7 +433,7 @@ const pt: Messages = {
   connectionLost: 'Não foi possível acessar {name}. Reconectando…',
   grpVolume: 'Volume do grupo',
   page_alarm: 'Alarme',
-  alarmPreset: 'Predefinição',
+  presetNumber: 'Predefinição {slot}',
   alarmIntro:
     'O alarme fica salvo no próprio alto-falante. Ele toca mesmo com o celular desligado.',
   alarms: 'Alarmes',

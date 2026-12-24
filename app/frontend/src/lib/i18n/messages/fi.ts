@@ -430,7 +430,7 @@ const fi: Messages = {
   connectionLost: 'Kaiuttimeen {name} ei saada yhteyttä. Yhdistetään uudelleen…',
   grpVolume: 'Ryhmän äänenvoimakkuus',
   page_alarm: 'Herätys',
-  alarmPreset: 'Esiasetus',
+  presetNumber: 'Esiasetus {slot}',
   alarmIntro:
     'Herätys on tallennettu itse kaiuttimeen. Se soi, vaikka puhelimesi olisi pois päältä.',
   alarms: 'Herätykset',

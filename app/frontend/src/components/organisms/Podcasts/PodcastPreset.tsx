@@ -158,7 +158,7 @@ function Page({
   const show = { ...held, art: held.art || art };
   // The slot as it was found: once stored, the page would name the show itself.
   const [before] = useState(presets[slot - 1]);
-  const title = `${t('alarmPreset')} ${slot}`;
+  const title = t('presetNumber', { slot });
   return (
     <Sheet onBack={close} headline={title} label={title}>
       <ShowHead show={show} episodes={episodes} />

@@ -65,7 +65,7 @@ function useChoices(
   const other = found && !onPreset(found) ? [found] : [];
   return {
     stored: items.map(({ slot, plays }, i) =>
-      choice(String(slot), plays, `${t('alarmPreset')} ${slot}`, i === chosen)
+      choice(String(slot), plays, t('presetNumber', { slot }), i === chosen)
     ),
     other: other.map((one) => choice('found', one, serviceName(one, t), same(one, item))),
     chosen: chosen < 0 && other.some((one) => same(one, item)) ? items.length : chosen,

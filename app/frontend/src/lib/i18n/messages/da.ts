@@ -424,7 +424,7 @@ const da: Messages = {
   connectionLost: 'Kan ikke nå {name}. Opretter forbindelse igen…',
   grpVolume: 'Gruppens lydstyrke',
   page_alarm: 'Vækkeur',
-  alarmPreset: 'Forvalg',
+  presetNumber: 'Forvalg {slot}',
   alarmIntro:
     'Vækkeuret ligger i selve højttaleren. Det går i gang, selv når din telefon er slukket.',
   alarms: 'Vækkeure',

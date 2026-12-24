@@ -421,7 +421,7 @@ const en = {
   connectionLost: '{name} is not responding. Reconnecting…',
   grpVolume: 'Group volume',
   page_alarm: 'Alarm',
-  alarmPreset: 'Preset',
+  presetNumber: 'Preset {slot}',
   alarmIntro: 'The alarm lives in the speaker itself. It goes off even when your phone is off.',
   alarms: 'Alarms',
   alarmAdd: 'Add alarm',

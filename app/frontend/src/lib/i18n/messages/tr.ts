@@ -426,7 +426,7 @@ const tr: Messages = {
   connectionLost: '{name} cihazına ulaşılamıyor. Yeniden bağlanılıyor…',
   grpVolume: 'Grup ses düzeyi',
   page_alarm: 'Alarm',
-  alarmPreset: 'Ön ayar',
+  presetNumber: '{slot}. ön ayar',
   alarmIntro: 'Alarm hoparlörün kendisinde durur. Telefonunuz kapalıyken bile çalar.',
   alarms: 'Alarmlar',
   alarmAdd: 'Alarm ekle',

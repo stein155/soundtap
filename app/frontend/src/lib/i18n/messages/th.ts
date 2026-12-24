@@ -393,7 +393,7 @@ const th: Messages = {
   connectionLost: 'ติดต่อ {name} ไม่ได้ กำลังเชื่อมต่อใหม่…',
   grpVolume: 'ระดับเสียงกลุ่ม',
   page_alarm: 'นาฬิกาปลุก',
-  alarmPreset: 'พรีเซ็ต',
+  presetNumber: 'พรีเซ็ต {slot}',
   alarmIntro: 'นาฬิกาปลุกอยู่ในตัวลำโพงเอง จึงดังแม้โทรศัพท์ของคุณจะปิดอยู่',
   alarms: 'นาฬิกาปลุก',
   alarmAdd: 'เพิ่มนาฬิกาปลุก',

@@ -393,7 +393,7 @@ const zhHant: Messages = {
   connectionLost: '無法連上 {name}。正在重新連線…',
   grpVolume: '群組音量',
   page_alarm: '鬧鐘',
-  alarmPreset: '預設',
+  presetNumber: '預設 {slot}',
   alarmIntro: '鬧鐘儲存在揚聲器中。即使手機關機，它也會響。',
   alarms: '鬧鐘',
   alarmAdd: '新增鬧鐘',
