@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -200,6 +201,8 @@ func TestSetupAPWifiJoinNeedsNoHold(t *testing.T) {
 		apPhone  = "192.168.42.23:51000"
 		lanLocal = "192.168.1.30:80"
 		lanHost  = "192.168.1.40:51000"
+		apLocal6 = "[::ffff:192.168.42.1]:80"
+		apPhone6 = "[::ffff:192.168.42.23]:51000"
 	)
 
 	apUp := map[string][]net.Addr{
@@ -221,6 +224,10 @@ func TestSetupAPWifiJoinNeedsNoHold(t *testing.T) {
 		"usb0":  {ipNet(t, "192.168.42.7/24")},
 	}
 	apGone := map[string][]net.Addr{"wlan0": {ipNet(t, "192.168.1.30/24")}}
+	stationToo := map[string][]net.Addr{
+		"wlan0": {ipNet(t, "192.168.1.30/24")},
+		"wlan1": {ipNet(t, "192.168.42.1/24")},
+	}
 
 	const noMarker, setup = "-", wifi.SetupAPForSetup
 
@@ -241,11 +248,21 @@ func TestSetupAPWifiJoinNeedsNoHold(t *testing.T) {
 		{"AP address gone", "POST", "/api/wifi", apLocal, apPhone, setup, apGone, true},
 		{"home host routed to the AP address", "POST", "/api/wifi", apLocal, lanHost, setup, apUp, true},
 		{"setup subnet also on the LAN", "POST", "/api/wifi", apLocal, apPhone, setup, clash, true},
+		{"setup AP join, IPv4-mapped", "POST", "/api/wifi", apLocal6, apPhone6, setup, apUp, false},
+		{"setup AP join beside a joined station", "POST", "/api/wifi", apLocal, apPhone, setup, stationToo, true},
+		{"interfaces unreadable", "POST", "/api/wifi", apLocal, apPhone, setup, nil, true},
+		{"marker not exactly setup", "POST", "/api/wifi", apLocal, apPhone, setup + "\n", apUp, true},
 	} {
 		srv := testServer()
 		srv.sysRoot, srv.log = t.TempDir(), slog.New(slog.DiscardHandler)
 		addrs := testCase.addrs
-		srv.ifaceAddrs = func() (map[string][]net.Addr, error) { return addrs, nil }
+		srv.ifaceAddrs = func() (map[string][]net.Addr, error) {
+			if addrs == nil {
+				return nil, errors.New("no interfaces")
+			}
+
+			return addrs, nil
+		}
 
 		if testCase.marker != noMarker {
 			marker := sysPath(srv.sysRoot, setupAPMarkerFile)

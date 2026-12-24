@@ -440,7 +440,7 @@ func (s *Server) serveUI(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/" && r.URL.RawQuery == "" {
 		marker := os.Getenv("SOUNDTAP_SETUP_AP_MARKER")
 		if marker == "" {
-			marker = "/run/soundtap/setup-ap"
+			marker = setupAPMarkerFile
 		}
 
 		if fileExists(marker) && !reachedOverLAN(r) {

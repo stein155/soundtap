@@ -56,7 +56,7 @@ func needsPress(r *http.Request) bool {
 		// could otherwise unpair the owner's phone again and again, and pairing again needs
 		// the speaker. Turning crash reports on opens a view of the logs and traces to the
 		// home network, which the support bundle keeps behind the press.
-		case "/api/factory-reset", "/api/restore", "/api/reboot", "/api/wifi", "/api/setup",
+		case "/api/factory-reset", "/api/restore", "/api/reboot", wifiPath, "/api/setup",
 			"/api/bluetooth/clear", bluetoothForgetPath, crashReportsOnPath, pairPath:
 			return true
 		case firmwareUploadPath:
@@ -82,6 +82,9 @@ func pressesInHandler(r *http.Request) bool {
 // bluetoothForgetPath forgets one paired Bluetooth device.
 const bluetoothForgetPath = "/api/bluetooth/forget"
 
+// wifiPath joins the speaker to a Wi-Fi network.
+const wifiPath = "/api/wifi"
+
 // setupAPMarkerFile is the setup AP's marker, a system path (sysPath): the Wi-Fi manager
 // keeps it while the AP is up, with wifi.SetupAPForSetup in it when the AP is up for setup
 // rather than only for the saved network's next try.
@@ -104,11 +107,12 @@ func setupAPNet() netip.Prefix {
 // The AP that only waits for the saved network's retry keeps the hold: it opens by itself
 // during an outage, with nobody at the speaker. So does a speaker on the LAN beside its AP
 // (setupAPOnlyLink). The proof is the connection's own addresses, not a header the phone
-// sends: it arrived on the AP's address from the AP's subnet, and only the AP's own link
-// reaches that address with such a source. When the AP goes down its marker and its address
-// go with it, and so does the exemption.
+// sends: it arrived on the AP's address from the AP's subnet. The speaker's replies to that
+// subnet go out of the AP's interface, so a host elsewhere that sends from such an address
+// never completes the connection. When the AP goes down its marker and its address go with
+// it, and so does the exemption.
 func (s *Server) setupAPJoin(r *http.Request) bool {
-	if r.Method != http.MethodPost || r.URL.Path != "/api/wifi" || !fromSetupAPSubnet(r) {
+	if r.Method != http.MethodPost || r.URL.Path != wifiPath || !fromSetupAPSubnet(r) {
 		return false
 	}
 
@@ -178,6 +182,8 @@ func (s *Server) setupAPOnlyLink() bool {
 				return false // the AP's subnet on another link too
 			case (name == "eth0" || name == "wlan0") && prefix.Addr().IsGlobalUnicast():
 				return false // on the LAN as well
+			default:
+				// Another link's address outside the AP's subnet: loopback, link-local.
 			}
 		}
 	}

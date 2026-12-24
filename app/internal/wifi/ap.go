@@ -147,10 +147,6 @@ func (m *Manager) setupSSID() string {
 // marker goes into the AP's marker: SetupAPForSetup when the AP is up for setup, "" when it
 // only waits for the saved network's next try (apUntilRetry, which passes setupMarker).
 func (m *Manager) openAP(ctx context.Context, reason, marker string) error {
-	if marker == SetupAPForSetup {
-		m.setupMarker = marker
-	}
-
 	ssid := m.setupSSID()
 	m.log.Info("starting the setup AP", "reason", reason, "iface", m.cfg.AP, "ssid", ssid, "ip", APAddress)
 
@@ -167,11 +163,17 @@ func (m *Manager) openAP(ctx context.Context, reason, marker string) error {
 	}
 
 	err = m.startPortal(ctx, stopAP, marker)
-	if err == nil {
-		m.watchAP(ctx, started)
+	if err != nil {
+		return err
 	}
 
-	return err
+	if marker == SetupAPForSetup {
+		m.setupMarker = marker
+	}
+
+	m.watchAP(ctx, started)
+
+	return nil
 }
 
 // stationForAP stops the station and keeps wlan0 managed and up for the scan the setup

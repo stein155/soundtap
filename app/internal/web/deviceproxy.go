@@ -63,7 +63,7 @@ const pressSlack = 10 * time.Second
 // run under their own handler deadlines.
 func proxyTimeout(route string) time.Duration {
 	switch {
-	case route == "/api/wifi":
+	case route == wifiPath:
 		return ConfirmWindow + wifiJoinDeadline + pressSlack
 	case route == "/api/bluetooth/clear", route == bluetoothForgetPath:
 		return ConfirmWindow + bluetoothClearDeadline + pressSlack
