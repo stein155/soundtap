@@ -18,6 +18,12 @@ import type { Player } from '../../../lib/types';
 const released = (date: string | undefined): number | undefined =>
   date?.length === 10 ? Date.parse(`${date}T00:00`) : undefined;
 
+// Whether the speaker plays this episode. It has no URI there (no preset can hold it), so it
+// goes by its name, and by its show's where both name one: two shows have episodes named alike.
+const plays = (episode: SpotifyEpisode, station: Player['station']): boolean =>
+  episode.name === station?.track &&
+  (!episode.show?.name || !station.artist || episode.show.name === station.artist);
+
 // A Spotify podcast's episodes, in the same lines as SoundTap's own podcasts. An episode
 // plays on its own, as a song found does; Spotify plays no podcast on after it. withShow:
 // the list mixes shows, so each row names its own.
@@ -60,8 +66,7 @@ export function Episodes({
               { name: episode.name, artist: episode.show?.name ?? '', artwork: episode.artwork }
             );
           }}
-          // An episode has no URI on the speaker (no preset can hold it): it goes by its name.
-          state={episode.name === player.station?.track ? rowState(player.status) : 'idle'}
+          state={plays(episode, player.station) ? rowState(player.status) : 'idle'}
         />
       ))}
     </SheetGroup>

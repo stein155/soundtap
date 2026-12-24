@@ -285,6 +285,21 @@ describe('SpotifyLibrary', () => {
     );
   });
 
+  it('marks only the playing show’s episode when two shows name one alike', () => {
+    const other = { ...EPISODE, uri: 'spotify:episode:other', show: { uri: 'x', name: 'Other' } };
+    const found = { ...FOUND, episodes: [EPISODE, other] };
+    const l = library({ trail: [], page: null, search: search({ query: 'lex', found }) });
+    const { rerender } = render(<SpotifyLibrary library={l} player={IDLE} {...inSearch} />);
+    const rows = () => screen.getAllByRole('button', { name: /^#507/u });
+    const plain = rows().map((row) => row.childElementCount);
+    const playing: Player = {
+      status: 'playing',
+      station: { name: EPISODE.name, art: '', tuneInId: '', track: EPISODE.name, artist: LEX.name },
+    };
+    rerender(<SpotifyLibrary library={l} player={playing} {...inSearch} />);
+    expect(rows().map((row) => row.childElementCount)).toEqual([(plain[0] ?? 0) + 1, plain[1]]);
+  });
+
   it('leaves the podcasts out of a pick for an alarm', () => {
     const found = { ...FOUND, shows: [LEX], episodes: [EPISODE] };
     const l = library({
