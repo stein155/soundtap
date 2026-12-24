@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/update"
 	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
 
@@ -497,6 +498,12 @@ func (s *Server) stockStart(ctx context.Context, peer *stockSpeaker) {
 		}
 		reg.mu.Unlock()
 	})
+	if errors.Is(err, update.ErrStockDevice) {
+		fail("model", "the newest release does not install on this model yet", err)
+
+		return
+	}
+
 	if err != nil {
 		fail("release", "cannot verify published release", err)
 

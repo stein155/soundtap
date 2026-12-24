@@ -120,6 +120,19 @@ func TestTrialState(t *testing.T) {
 			t.Errorf("active %v: /api/health warns of the trial: %v", step.active, warns)
 		}
 	}
+
+	// A bootloader that does not count starts: no promise that the speaker goes back.
+	trial.active, trial.left, trial.canGoBack = true, time.Hour, web.ErrNoWayBack
+
+	const stays = `{"active":true,"secondsLeft":3600,"noWayBack":true}`
+	if got := strings.TrimSpace(do(t, handler, "GET", "/api/trial", "").Body.String()); got != stays {
+		t.Errorf("GET /api/trial = %s, want %s", got, stays)
+	}
+
+	health := do(t, handler, "GET", "/api/health", "").Body.String()
+	if !strings.Contains(health, "SoundTap is on trial") || strings.Contains(health, "had before in") {
+		t.Errorf("/api/health promises a way back that is not there: %s", health)
+	}
 }
 
 // Every answer of the three actions: the status and code a client acts on, whether the hold

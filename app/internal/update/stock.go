@@ -144,8 +144,8 @@ type stockRelease struct {
 	Images []stockImage `xml:"IMAGE"`
 }
 
-// errStockDevice: the newest release does not install on this model yet (ADR 0145).
-var errStockDevice = errors.New("the newest release does not list this speaker's model")
+// ErrStockDevice is a newest release that does not install on this model yet (ADR 0145).
+var ErrStockDevice = errors.New("the newest release does not list this speaker's model")
 
 type stockDevice struct {
 	ID       string         `xml:"ID,attr"`
@@ -199,7 +199,7 @@ func (m *Manager) checkedFeed(ctx context.Context, tag string, size int64, devic
 	}
 
 	if !listed {
-		return "", fmt.Errorf("%w (%s)", errStockDevice, device)
+		return "", fmt.Errorf("%w (%s)", ErrStockDevice, device)
 	}
 
 	return url, nil

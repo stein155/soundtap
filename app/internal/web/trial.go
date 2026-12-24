@@ -80,20 +80,25 @@ func (s *Server) GoBack(failed func()) error {
 type trialState struct {
 	Active      bool  `json:"active"`
 	SecondsLeft int64 `json:"secondsLeft"`
+	// NoWayBack: U-Boot does not count this speaker's starts, so nothing goes back by itself.
+	NoWayBack bool `json:"noWayBack,omitempty"`
 }
 
 // trialNow is the trial as it stands.
 func (s *Server) trialNow() trialState {
 	if s.trial == nil {
-		return trialState{Active: false, SecondsLeft: 0}
+		return trialState{Active: false, SecondsLeft: 0, NoWayBack: false}
 	}
 
 	active, left := s.trial.State()
 	if !active {
-		return trialState{Active: false, SecondsLeft: 0}
+		return trialState{Active: false, SecondsLeft: 0, NoWayBack: false}
 	}
 
-	return trialState{Active: true, SecondsLeft: max(int64(left/time.Second), 0)}
+	return trialState{
+		Active: true, SecondsLeft: max(int64(left/time.Second), 0),
+		NoWayBack: errors.Is(s.trial.CanGoBack(), ErrNoWayBack),
+	}
 }
 
 func (s *Server) getTrial(w http.ResponseWriter, _ *http.Request) {
@@ -220,6 +225,11 @@ func (s *Server) trialWarning() string {
 	trial := s.trialNow()
 	if !trial.Active {
 		return ""
+	}
+
+	if trial.NoWayBack {
+		return "SoundTap is on trial on this untested model and waits for its owner's approval (POST /api/trial); " +
+			ErrNoWayBack.Error()
 	}
 
 	return fmt.Sprintf("SoundTap is on trial on this untested model: without its owner's approval (POST /api/trial) "+

@@ -219,8 +219,8 @@
                         },
                         "reason": {
                           "type": "string",
-                          "enum": ["release", "changed", "busy", "refused"],
-                          "description": "Once failed: the release could not be verified, the speaker changed or stopped answering, Bose already installs, or Bose refused."
+                          "enum": ["release", "model", "changed", "busy", "refused"],
+                          "description": "Once failed: the release could not be verified, the newest release does not install on this model yet, the speaker changed or stopped answering, Bose already installs, or Bose refused."
                         }
                       },
                       "required": ["xml"]
@@ -5382,6 +5382,10 @@
           "secondsLeft": {
             "type": "integer",
             "description": "Seconds until the speaker goes back by itself. 0 when not active."
+          },
+          "noWayBack": {
+            "type": "boolean",
+            "description": "True when this speaker cannot go back by itself: its bootloader does not count starts, so secondsLeft leads nowhere and POST /api/trial/back answers 501. Absent otherwise."
           }
         },
         "required": ["active", "secondsLeft"]

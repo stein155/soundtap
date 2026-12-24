@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/update"
 )
 
 // Add speaker lists exactly the models the installers install from the ordinary package:
@@ -157,5 +160,27 @@ func TestStockUntestedNeedsItsOwnConfirmation(t *testing.T) {
 
 		<-asked
 		stockSettled(t, &server)
+	}
+}
+
+// A newest release from before ADR 0145 gets its own reason: nothing is wrong with the
+// release, it only does not install on this model yet.
+func TestStockReleaseWithoutTheModel(t *testing.T) {
+	t.Parallel()
+
+	peer := stockSpeaker{ID: stockBoard, Name: "", Model: stockST20, Module: "sm2", IP: "127.0.0.1", Untested: true}
+
+	var server Server
+
+	server.log = slog.New(slog.DiscardHandler)
+	server.stock.found = map[string]stockSpeaker{stockBoard: peer}
+	server.stock.scanned = time.Now()
+	server.stock.feed = func(_ context.Context, device string, _ func(int)) (string, error) {
+		return "", fmt.Errorf("%w (%s)", update.ErrStockDevice, device)
+	}
+
+	rec := stockRequest(t.Context(), &server, http.MethodPost, `{"confirm":true,"untested":true}`)
+	if rec.Code != http.StatusOK || !strings.Contains(stockSettled(t, &server), `"reason":"model"`) {
+		t.Errorf("%d %s, then %s", rec.Code, rec.Body, stockSettled(t, &server))
 	}
 }

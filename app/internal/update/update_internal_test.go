@@ -303,8 +303,8 @@ func TestOpenCore(t *testing.T) {
 
 	// A feed from before a model was in it: Bose's updater would find nothing there.
 	_, err = mgr.StockFeed(t.Context(), "0x093B", nil)
-	if !errors.Is(err, errStockDevice) {
-		t.Fatalf("a feed without the speaker's device: %v, want errStockDevice", err)
+	if !errors.Is(err, ErrStockDevice) {
+		t.Fatalf("a feed without the speaker's device: %v, want ErrStockDevice", err)
 	}
 
 	hub[feedPath] = strings.Replace(validFeed, "<DEVICE>", `<DEVICE ID="0x093B">`, 1)

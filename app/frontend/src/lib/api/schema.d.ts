@@ -176,10 +176,10 @@ export interface paths {
                             /** @description While verifying: how much of the release is checked. */
                             percent?: number;
                             /**
-                             * @description Once failed: the release could not be verified, the speaker changed or stopped answering, Bose already installs, or Bose refused.
+                             * @description Once failed: the release could not be verified, the newest release does not install on this model yet, the speaker changed or stopped answering, Bose already installs, or Bose refused.
                              * @enum {string}
                              */
-                            reason?: "release" | "changed" | "busy" | "refused";
+                            reason?: "release" | "model" | "changed" | "busy" | "refused";
                         } | {
                             done: boolean;
                             answered?: boolean;
@@ -5812,6 +5812,8 @@ export interface components {
             active: boolean;
             /** @description Seconds until the speaker goes back by itself. 0 when not active. */
             secondsLeft: number;
+            /** @description True when this speaker cannot go back by itself: its bootloader does not count starts, so secondsLeft leads nowhere and POST /api/trial/back answers 501. Absent otherwise. */
+            noWayBack?: boolean;
         };
         Info: {
             /** @description The speaker's identity: its factory serial, else deviceId. */
