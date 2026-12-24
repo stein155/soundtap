@@ -20,6 +20,8 @@ collected.
   phone and is removed with the app.
 - **Shows artwork** that the speaker or the music service names, loaded straight from that
   service (for example TuneIn's or Spotify's image servers).
+- **Searches podcasts**, when you type in the podcast search: what you type and your country go
+  to Apple's public podcast search (`itunes.apple.com`), without an account.
 - **Installs SoundTap on a stock speaker**, when you choose to: it then reads the list of
   releases from GitHub (`api.github.com`, `raw.githubusercontent.com`) and downloads the
   update file from there.
@@ -36,6 +38,7 @@ app which speaker a widget is for, and they ask only when you tap one or leave t
 - **Remembers the speaker it last used**, together with the language, the rooms as it last saw
   them and whether you dismissed a tip. These stay on the computer.
 - **Shows artwork** the same way as the Android app, loaded straight from the music service.
+- **Searches podcasts** the same way as the Android app.
 - **Adds a stock speaker** through one of your SoundTap speakers, when you choose Add speaker:
   that speaker runs the install and downloads the update itself. The desktop app does not
   contact GitHub.

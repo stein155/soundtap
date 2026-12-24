@@ -268,6 +268,7 @@ for updates. These are the external contacts:
 | What | Where |
 | --- | --- |
 | Radio search and streams | TuneIn and the station you play |
+| Podcasts | the servers of the shows you follow or play. The search in the app goes from your phone or computer straight to Apple's public podcast search |
 | Spotify | Spotify |
 | Album artwork | Apple's public iTunes search |
 | Clock | the NTP servers your router names through DHCP, then Cloudflare's and Google's public time services (`time.cloudflare.com`, `time.google.com`), which allow any device without registration. Servers of your own in `/mnt/nv/ntp-servers` replace those two |

@@ -7,6 +7,7 @@ ST20 means the SoundTouch 20 Series I and II.
 | --- | --- | --- | --- | --- | --- |
 | Web app and JSON API | Yes | Yes | Yes | Yes | |
 | Internet radio (TuneIn, Radio Browser, your own links) | Yes | Yes | Yes | Yes | |
+| Podcasts | Yes | Yes | Yes | Yes | Any show with a public feed: follow it, go on where you were on any speaker, put it on a preset. Not Spotify's own |
 | Spotify Connect | Yes | Yes | Yes | Yes | Needs Spotify Premium |
 | AirPlay 2 | Yes | Yes | Yes | Yes | |
 | Apple Home | Yes | Yes | Yes | Yes | As an AirPlay speaker, with volume |
@@ -14,10 +15,10 @@ ST20 means the SoundTouch 20 Series I and II.
 | Multiroom (Snapcast) | Yes | Yes | Yes | Yes | ST300: the TV input can be shared with a group |
 | Stereo pair | Yes | Yes | Yes | Yes | Any two speakers, also of different models |
 | UPnP/DLNA renderer and media-server browsing | Yes | Yes | Yes | Yes | |
-| Presets | Yes | Yes | Yes | Yes | Radio, Spotify and media-server items. TuneIn and Spotify presets can be copied to your other speakers |
+| Presets | Yes | Yes | Yes | Yes | Radio, podcasts, Spotify and media-server items. TuneIn, podcast and Spotify presets can be copied to your other speakers |
 | Recently played | Yes | Yes | Yes | Yes | Up to 50 entries |
 | MQTT | Yes | Yes | Yes | Yes | |
-| Alarms and sleep timer | Yes | Yes | Yes | Yes | Up to 32 alarms per speaker, each with its own days, sound (a preset, TuneIn or Spotify) and volume |
+| Alarms and sleep timer | Yes | Yes | Yes | Yes | Up to 32 alarms per speaker, each with its own days, sound (a preset, TuneIn, Spotify or a podcast) and volume |
 | Front-panel keypad | Yes | Yes | No | No | WLA: two buttons. ST300: the bar has no buttons; its remote's keys arrive over the processor link |
 | Status lamps | Yes | Yes | Yes | Yes | ST300: network status goes to the bar's processor, which drives its lamp |
 | Display with standby clock | No | Yes | No | No | |
