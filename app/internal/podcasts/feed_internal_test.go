@@ -137,7 +137,7 @@ func TestParseFeedStopsAtWhatNoFeedHas(t *testing.T) {
 		// The decoder nests < and > inside a directive, and CDATA means nothing there.
 		"a tag after a directive": whole + "<!DOCTYPE x <y> <![CDATA[ > >" + attributes,
 		// <!--> opens a comment that the > does not close.
-		"a tag after <!-->": whole + "<!--> <x ' --> <item b='>'" + attributes,
+		"a tag after <!-->": whole + "<!--> <x ' --> <item b='>'" + attributes[len("<item"):],
 	} {
 		src := &counter{src: strings.NewReader(feed), read: 0}
 		got, _ := parseFeed(src)
