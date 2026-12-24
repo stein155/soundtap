@@ -217,8 +217,12 @@ func onPreset(a WakeAlarm) bool { return a.Item == nil } //nolint:gocritic // hu
 
 // SetFirstAlarm is how an app from before the list saves its one alarm: over the first alarm on
 // a preset, whose days and volume it does not know and leaves, or as a new one for every day.
+// That is the one Alarm shows, so the list keeps the order it is stored in, not the times'.
 func SetFirstAlarm(next *Settings, alarm Alarm) {
-	alarms := next.WakeAlarms()
+	alarms := cloneAlarms(next.Alarms)
+	if alarms == nil {
+		alarms = next.WakeAlarms()
+	}
 
 	index := slices.IndexFunc(alarms, onPreset)
 	if index < 0 {
