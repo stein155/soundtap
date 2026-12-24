@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.47] - 2026-12-24
+
 ### Added
 
 - Scenes: start your music on the speakers you choose, each at its own volume, with one tap on Home. Tap *New*, give it a name, pick a radio station, something from Spotify or a podcast, and tick the speakers. You can also put a scene on a preset; the speaker's own preset key then starts it, with no phone around. All your speakers keep your scenes. If a speaker does not respond, the rest plays and you see which one is missing. Hold a scene to change or delete it. A speaker that listened along with one of the scene's speakers, and is not in the scene itself, plays on when it was a radio station. It goes silent when it was Spotify, AirPlay, Bluetooth, AUX, the TV, a podcast or a media server, or when it cannot start the station again.
