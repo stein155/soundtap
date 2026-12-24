@@ -4,9 +4,26 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Phase } from './flow';
-import { firstSpeaker, progress, screenOf, stoppable } from './phase';
+import { firstSpeaker, progress, screenOf, setupNetwork, stoppable } from './phase';
 
 const speaker = { name: 'Kitchen', type: 'SoundTouch 10', deviceID: '0123456789AB' };
+
+describe('the setup network', () => {
+  // As device_identity names it in the speaker's init (os/tests/wifi/test_init_wifi.py).
+  it.each([
+    ['SoundTouch 10', 'SoundTap ST10 6789AB'],
+    ['SoundTouch 20', 'SoundTap ST20 6789AB'],
+    ['SoundTouch 30', 'SoundTap ST30 6789AB'],
+    ['SoundTouch 300', 'SoundTap ST300 6789AB'],
+    ['SoundTouch Wireless Link Adapter', 'SoundTap WLA 6789AB'],
+  ])('of a %s is %s', (type, network) => {
+    expect(setupNetwork({ ...speaker, type })).toBe(network);
+  });
+
+  it('has no name without a MAC', () => {
+    expect(setupNetwork({ ...speaker, deviceID: '' })).toBeNull();
+  });
+});
 
 describe('the install phase', () => {
   it('keeps one screen while only the figure moves on', () => {

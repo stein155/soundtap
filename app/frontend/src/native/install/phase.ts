@@ -69,12 +69,14 @@ export function stoppable(phase: Phase | null): boolean {
 }
 
 // The network a speaker opens once SoundTap is on it without Wi-Fi: SoundTap, its model and
-// the end of its MAC, as soundtapd names it (identity.Defaults). Null when the search did not
+// the end of its MAC, as the speaker's init names it (device_identity in model.sh). Null when the search did not
 // tell the MAC.
 export function setupNetwork(speaker: StockSpeaker | null): string | null {
   const mac = speaker?.deviceID.toUpperCase() ?? '';
   if (!/^[0-9A-F]{12}$/u.test(mac)) return null;
-  return `SoundTap ${modelKey(speaker?.type).toUpperCase()} ${mac.slice(-6)}`;
+  const type = speaker?.type ?? '';
+  const label = /(?:SoundTouch |^ST)30$/u.test(type) ? 'ST30' : modelKey(type).toUpperCase();
+  return `SoundTap ${label} ${mac.slice(-6)}`;
 }
 
 // Which speaker the wizard is for: one the search found (its address, and what Bose's

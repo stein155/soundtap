@@ -13,6 +13,8 @@ describe('modelKey', () => {
     ['ST300', 'st300'],
     ['SoundTouch 20', 'st20'],
     ['ST20', 'st20'],
+    ['SoundTouch 30', 'st20'],
+    ['ST30', 'st20'],
     ['SoundTouch 10', 'st10'],
     ['ST10', 'st10'],
     [undefined, 'st10'],

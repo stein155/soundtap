@@ -41,6 +41,18 @@ def wifi(model: str, sys_net: tuple[str, ...] = (), conf: str | None = None) -> 
                 init.log.read_text() if init.log.exists() else "")
 
 
+def default_name(model: str, variant: str) -> str:
+    """Return the name init gives a speaker nobody named, which is its setup network's too."""
+    with tempfile.TemporaryDirectory() as d:
+        init = InitScript(d)
+        for port in ("wlan0", "eth0", "bcolink0"):
+            (init.sys / "class/net" / port).mkdir(parents=True)
+        init.stub("devmem", 'case "$1" in 0x44E10634) echo 0x67452301 ;; *) echo 0xab89 ;; esac')
+        return init.run(f"MODEL={model} CMD_VARIANT={variant}\n"
+                        "device_identity >/dev/null\n"
+                        'echo "$SOUNDTAP_DEFAULT_NAME"').stdout.strip()
+
+
 class InitWifi(unittest.TestCase):
     """The init script's Wi-Fi mode per model."""
 
@@ -53,6 +65,13 @@ class InitWifi(unittest.TestCase):
                     self.assertEqual((mode, calls, marker), ("scm/scm-ap2", [], True))
                     self.assertIn("wifi: soundtapd brings it up", log)
                     self.assertIn("netwatch", log)
+
+    def test_the_default_name_says_what_the_label_says(self) -> None:
+        """A speaker is named after its label and its MAC, as the app tells the owner to look for."""
+        for model, variant, label in (("st10", "rhino", "ST10"), ("st10", "spotty3", "ST20"),
+                                      ("st10", "mojo3", "ST30"), ("wla", "binky", "WLA")):
+            with self.subTest(variant=variant):
+                self.assertEqual(default_name(model, variant), f"SoundTap {label} 6789AB")
 
     def test_st20_with_own_bco_joins_like_an_st10(self) -> None:
         """An ST20 whose BCO runs our app leaves Wi-Fi to soundtapd, as on an ST10."""

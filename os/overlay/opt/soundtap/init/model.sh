@@ -152,7 +152,7 @@ soc_mac() {
 		$((hi >> 24 & 255)) $((lo & 255)) $((lo >> 8 & 255))
 }
 device_identity() {
-	local identity_suffix
+	local identity_label
 	BCO_OWN=0
 	if [ "${MODEL:-st10}" = st20 ]; then
 		st20_bco_link
@@ -170,9 +170,15 @@ device_identity() {
 		[ -n "${identity_mac}" ] || identity_mac=$(cat /sys/class/net/eth0/address 2>/dev/null | tr -d ':')  # no wlan0 yet: fall back to eth0
 	fi
 	if [ -n "${identity_mac}" ]; then
-		identity_suffix=${identity_mac#??????}
 		SOUNDTAP_DEVICE_ID=$(printf '%s' "${identity_mac}" | tr '[:lower:]' '[:upper:]')
-		SOUNDTAP_DEFAULT_NAME="SoundTap-$(printf '%s' "${MODEL:-st10}" | tr '[:lower:]' '[:upper:]')-${identity_suffix}"
+		# The name of its setup network too, so what the app and the manual tell the owner to
+		# join: the model on the label, not the one it runs as.
+		case "${CMD_VARIANT:-${PROC_VARIANT:-}}" in
+			spotty3) identity_label=ST20 ;;
+			mojo|mojo3) identity_label=ST30 ;;
+			*) identity_label=$(printf '%s' "${MODEL:-st10}" | tr '[:lower:]' '[:upper:]') ;;
+		esac
+		SOUNDTAP_DEFAULT_NAME="SoundTap ${identity_label} ${SOUNDTAP_DEVICE_ID#??????}"
 		export SOUNDTAP_DEVICE_ID SOUNDTAP_DEFAULT_NAME
 	fi
 }
