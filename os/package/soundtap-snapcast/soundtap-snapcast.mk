@@ -11,6 +11,9 @@ SOUNDTAP_SNAPCAST_VERSION = 0.35.0
 SOUNDTAP_SNAPCAST_SITE = $(call github,badaix,snapcast,v$(SOUNDTAP_SNAPCAST_VERSION))
 SOUNDTAP_SNAPCAST_LICENSE = GPL-3.0-or-later, MIT (bundled headers)
 SOUNDTAP_SNAPCAST_LICENSE_FILES = LICENSE common/aixlog.hpp common/json.hpp common/popl.hpp
+# NVD's name for it, so the Build's CVE check asks about the version that listens on the LAN.
+SOUNDTAP_SNAPCAST_CPE_ID_VENDOR = badaix
+SOUNDTAP_SNAPCAST_CPE_ID_PRODUCT = snapcast
 SOUNDTAP_SNAPCAST_DEPENDENCIES = \
 	alsa-lib \
 	avahi \
