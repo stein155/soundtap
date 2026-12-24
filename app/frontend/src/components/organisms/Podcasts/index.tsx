@@ -86,7 +86,8 @@ function Bar({
   readonly onBack: () => void;
 }): ReactElement {
   const { t } = useI18n();
-  if (search === null) return <TopBar {...bar} onBack={onBack} icon="podcast" title={t('podTitle')} />;
+  if (search === null)
+    return <TopBar {...bar} onBack={onBack} icon="podcast" title={t('podTitle')} />;
   return (
     <TopBar
       {...bar}
