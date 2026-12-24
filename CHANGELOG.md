@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.48] - 2026-12-25
+
 ### Added
 
 - Spotify podcasts, in the Spotify part of the app. A search now also finds podcasts and episodes, the podcasts you follow on Spotify show up under the artists you follow, and a podcast opens with its episodes, newest first. Tap an episode to play it on the speaker; it plays on its own, as Spotify does. These are not in the Podcasts menu item, which keeps your own podcasts, and they cannot go on a preset, in an alarm or in a scene.
