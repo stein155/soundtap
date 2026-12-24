@@ -159,7 +159,8 @@ func TestSnapserverStateLinkIsNotKept(t *testing.T) {
 		t.Error("a link in place of server.json was read without a word")
 	}
 
-	if kept, readErr := os.ReadFile(filepath.Join(keep, snapserverState)); readErr == nil {
+	kept, readErr := os.ReadFile(filepath.Join(keep, snapserverState))
+	if readErr == nil {
 		t.Errorf("the link's target was kept on flash: %q", kept)
 	}
 }
@@ -186,7 +187,8 @@ func TestSnapserverStateIsNotSeededThroughALink(t *testing.T) {
 
 	seedSnapserverState(run, keep, slog.New(slog.DiscardHandler))
 
-	if _, statErr := os.Lstat(planted); statErr == nil {
+	_, statErr := os.Lstat(planted)
+	if statErr == nil {
 		t.Error("seeding wrote the file the link named")
 	}
 
