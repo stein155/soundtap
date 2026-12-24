@@ -117,6 +117,52 @@ func TestParseFeedKeepsWhatCameBeforeACut(t *testing.T) {
 	}
 }
 
+// A feed shaped as no feed is, elements nested millions deep or one tag of millions of
+// attributes, is not read on: the decoder holds all of them at once, many times their size,
+// and 9 MiB of them took more memory than a speaker has.
+func TestParseFeedStopsAtWhatNoFeedHas(t *testing.T) {
+	t.Parallel()
+
+	deep := strings.Repeat("<a>", longFeedBytes/len("<a>"))
+	whole := feedHead + item(2) + item(1)
+
+	for name, feed := range map[string]string{
+		"nested before the show": strings.Replace(feedHead, "<channel>", deep, 1),
+		"nested in the show":     whole + deep,
+		"nested in an episode":   whole + "<item><title>" + deep,
+		"attributes":             whole + "<item" + strings.Repeat(" a", longFeedBytes/2) + ">",
+		"quoted attributes":      whole + "<item" + strings.Repeat(` a=">"`, longFeedBytes/6) + ">",
+		"a long name":            whole + "<" + strings.Repeat("a", longFeedBytes) + ">",
+	} {
+		src := &counter{src: strings.NewReader(feed), read: 0}
+		got, _ := parseFeed(src)
+
+		if want := map[bool]int{true: 0, false: 2}[name == "nested before the show"]; len(got.Episodes) != want {
+			t.Errorf("%s: %d episodes, want %d", name, len(got.Episodes), want)
+		}
+
+		if src.read > 1<<20 {
+			t.Errorf("%s: read %d bytes", name, src.read)
+		}
+	}
+}
+
+// Notes, comments and a long signed address are what feeds do have.
+func TestParseFeedReadsLongNotesAndComments(t *testing.T) {
+	t.Parallel()
+
+	notes := strings.Repeat(`<p class="x">"Quoted" & <b>bold</b> > less</p>`, 20000)
+	signed := "https://media.example.org/1.mp3?sig=" + strings.Repeat("a", maxURL-100)
+	long := "<item><title>Long</title><guid>long</guid><description><![CDATA[" + notes + "]]></description>" +
+		`<enclosure url="` + signed + `" type="audio/mpeg"/></item>`
+	feed := feedHead + "<!-- \"<'>\" -->" + item(3) + long + "<?pi \"x>\" ?>" + item(1) + "</channel></rss>"
+
+	got := parse(t, feed)
+	if len(got.Episodes) != 3 || got.Episodes[1].ID != "long" || got.Episodes[1].URL != signed {
+		t.Fatalf("episodes %+v", got.Episodes)
+	}
+}
+
 func TestParseFeedLeavesOutWhatCannotPlay(t *testing.T) {
 	t.Parallel()
 
