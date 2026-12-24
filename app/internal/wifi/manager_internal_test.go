@@ -797,6 +797,10 @@ func TestNetworkNotThereIsTriedSooner(t *testing.T) {
 	if got := strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed"))); got != "not_found" {
 		t.Fatalf("join failed = %q", got)
 	}
+	// It opened by itself, with nobody at the speaker: a Wi-Fi change from it keeps the hold.
+	if got := bench.read(filepath.Join(bench.p.State, "setup-ap")); got != "" {
+		t.Fatalf("setup AP marker = %q, want it empty: it only waits for the retry", got)
+	}
 	// The router comes back: the next try joins and takes the AP down.
 	bench.sys.mu.Lock()
 	bench.sys.where["home"] = "ok"
@@ -866,6 +870,11 @@ func TestNoWifiConfOpensTheSetupAPForGood(t *testing.T) {
 	bench := newRig(t, "rhino")
 	bench.start()
 	bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") && bench.exists("network-ready") })
+
+	bench.eventually("the marker that it is up for setup", func() bool {
+		return bench.read(filepath.Join(bench.p.State, "setup-ap")) == SetupAPForSetup
+	})
+
 	time.Sleep(3 * bench.m.cfg.Timing.LongPause)
 
 	if bench.sys.called("wpa_supplicant") {
@@ -953,6 +962,10 @@ func TestOpenSetupKeepsTheSavedNetworkAndGoesBack(t *testing.T) {
 	if bench.read(bench.conf) != before {
 		t.Fatal("asking for the setup AP changed wifi.conf")
 	}
+
+	bench.eventually("the marker that it is up for setup", func() bool {
+		return bench.read(filepath.Join(bench.p.State, "setup-ap")) == SetupAPForSetup
+	})
 
 	bench.eventually("the way back after the idle pause", func() bool { return bench.joinCount() == 2 })
 }

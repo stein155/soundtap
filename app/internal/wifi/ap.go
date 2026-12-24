@@ -39,6 +39,13 @@ const (
 	scanAttempts   = 3
 )
 
+// SetupAPForSetup is what the setup AP's marker says while the AP is up for setup: no
+// network is saved, or someone asked for it (the setup chord, or POST /api/setup after its
+// hold). A phone on it then joins the speaker to a network without the hold (ADR 0144). The
+// AP that only waits for the saved network's next try (apUntilRetry) opened by itself, with
+// nobody at the speaker, and leaves the marker empty.
+const SetupAPForSetup = "setup"
+
 // freqLine finds the frequencies in iw's scan output.
 var freqLine = regexp.MustCompile(`(?m)^\s*freq:\s*([0-9.]+)`)
 

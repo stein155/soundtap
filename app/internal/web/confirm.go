@@ -77,6 +77,11 @@ func pressesInHandler(r *http.Request) bool {
 // bluetoothForgetPath forgets one paired Bluetooth device.
 const bluetoothForgetPath = "/api/bluetooth/forget"
 
+// setupAPMarkerFile is the setup AP's marker, a system path (sysPath): the Wi-Fi manager
+// keeps it while the AP is up, with wifi.SetupAPForSetup in it when the AP is up for setup
+// rather than only for the saved network's next try.
+const setupAPMarkerFile = "/run/soundtap/setup-ap"
+
 // onDevice holds a dangerous request until someone holds a key on the speaker. An install
 // upload waits for it whether or not it carries a .sig (ADR 0048). A route that asks for
 // the press itself (pressesInHandler) passes through.

@@ -6,9 +6,15 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/stein155/soundtap/app/internal/wifi"
 )
 
 // Dangerous routes need a press on the speaker; the rest, peer routes included, do not.
@@ -179,4 +185,120 @@ func TestASignedUploadWaitsForThePress(t *testing.T) {
 			)
 		}
 	}
+}
+
+// A phone on the setup AP joins the speaker to a Wi-Fi network without the hold while the AP
+// is up for setup (no network saved, or someone asked for it) and is the speaker's only link.
+// Everything else keeps the hold: the same join from the home network, another press route
+// from the AP, the AP that only waits for the saved network's retry, an AP that is down, a
+// speaker also on the LAN by cable, and a setup subnet that another interface also holds.
+func TestSetupAPWifiJoinNeedsNoHold(t *testing.T) {
+	t.Parallel()
+
+	const (
+		apLocal  = "192.168.42.1:80"
+		apPhone  = "192.168.42.23:51000"
+		lanLocal = "192.168.1.30:80"
+		lanHost  = "192.168.1.40:51000"
+	)
+
+	apUp := map[string][]net.Addr{
+		"lo":    {ipNet(t, "127.0.0.1/8")},
+		"wlan0": {ipNet(t, "fe80::1/64")},
+		"wlan1": {ipNet(t, "192.168.42.1/24"), ipNet(t, "fe80::2/64")},
+		"eth0":  {ipNet(t, "fe80::3/64")}, // a cable without a lease
+	}
+	cabled := map[string][]net.Addr{
+		"wlan1": {ipNet(t, "192.168.42.1/24")},
+		"eth0":  {ipNet(t, "192.168.1.30/24")},
+	}
+	cabledV6 := map[string][]net.Addr{
+		"wlan1": {ipNet(t, "192.168.42.1/24")},
+		"eth0":  {ipNet(t, "2001:db8::30/64")},
+	}
+	clash := map[string][]net.Addr{
+		"wlan1": {ipNet(t, "192.168.42.1/24")},
+		"usb0":  {ipNet(t, "192.168.42.7/24")},
+	}
+	apGone := map[string][]net.Addr{"wlan0": {ipNet(t, "192.168.1.30/24")}}
+
+	const noMarker, setup = "-", wifi.SetupAPForSetup
+
+	for _, testCase := range []struct {
+		name, method, path, local, remote, marker string
+		addrs                                     map[string][]net.Addr
+		wantHold                                  bool
+	}{
+		{"setup AP join", "POST", "/api/wifi", apLocal, apPhone, setup, apUp, false},
+		{"home network join", "POST", "/api/wifi", lanLocal, lanHost, setup, cabled, true},
+		{"setup AP join beside a cable", "POST", "/api/wifi", apLocal, apPhone, setup, cabled, true},
+		{"setup AP join beside an IPv6 cable", "POST", "/api/wifi", apLocal, apPhone, setup, cabledV6, true},
+		{"setup AP reset", "POST", "/api/factory-reset", apLocal, apPhone, setup, apUp, true},
+		{"setup AP reboot", "POST", "/api/reboot", apLocal, apPhone, setup, apUp, true},
+		{"setup AP pairing", "POST", "/api/pair", apLocal, apPhone, setup, apUp, true},
+		{"retry AP join", "POST", "/api/wifi", apLocal, apPhone, "", apUp, true},
+		{"AP marker gone", "POST", "/api/wifi", apLocal, apPhone, noMarker, apUp, true},
+		{"AP address gone", "POST", "/api/wifi", apLocal, apPhone, setup, apGone, true},
+		{"home host routed to the AP address", "POST", "/api/wifi", apLocal, lanHost, setup, apUp, true},
+		{"setup subnet also on the LAN", "POST", "/api/wifi", apLocal, apPhone, setup, clash, true},
+	} {
+		srv := testServer()
+		srv.sysRoot, srv.log = t.TempDir(), slog.New(slog.DiscardHandler)
+		addrs := testCase.addrs
+		srv.ifaceAddrs = func() (map[string][]net.Addr, error) { return addrs, nil }
+
+		if testCase.marker != noMarker {
+			marker := sysPath(srv.sysRoot, setupAPMarkerFile)
+
+			err := os.MkdirAll(filepath.Dir(marker), 0o755)
+			if err == nil {
+				err = os.WriteFile(marker, []byte(testCase.marker), 0o644)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		asked := 0
+
+		srv.ReconfigureForTest(func(o *Options) {
+			o.Panel.Confirm = func(context.Context, string, string) error {
+				asked++
+
+				return ErrNotConfirmed
+			}
+		})
+
+		ran := false
+		handler := srv.onDevice(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { ran = true }))
+
+		local, err := net.ResolveTCPAddr("tcp", testCase.local)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		ctx := context.WithValue(context.Background(), http.LocalAddrContextKey, local)
+		r := httptest.NewRequestWithContext(ctx, testCase.method, testCase.path, nil)
+		r.RemoteAddr = testCase.remote
+
+		handler.ServeHTTP(httptest.NewRecorder(), r)
+
+		if held := asked == 1 && !ran; held != testCase.wantHold || held == ran {
+			t.Errorf("%s: asked %d, ran %v; want hold %v", testCase.name, asked, ran, testCase.wantHold)
+		}
+	}
+}
+
+func ipNet(t *testing.T, cidr string) *net.IPNet {
+	t.Helper()
+
+	ip, ipnet, err := net.ParseCIDR(cidr)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ipnet.IP = ip
+
+	return ipnet
 }

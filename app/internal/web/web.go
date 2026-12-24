@@ -74,6 +74,9 @@ type Server struct {
 	replays replayCache
 	// deviceConfirm waits for a key press before a dangerous route runs.
 	deviceConfirm DeviceConfirm
+	// ifaceAddrs lists each network interface's addresses (setupAPJoin); nil is the
+	// speaker's own.
+	ifaceAddrs func() (map[string][]net.Addr, error)
 	// confirmState says where that wait stands (GET /api/version).
 	confirmState func() string
 	// startCalibration starts a soundbar's ADAPTiQ; nil on every other speaker.
