@@ -42,6 +42,9 @@ const (
 	// maxDepth is deeper than a feed nests its elements, notes in HTML included. The decoder
 	// keeps every element that is still open: 9 MiB of opening tags took 300 MiB.
 	maxDepth = 100
+	// maxNamespaces is more than a feed declares on one element. The decoder keeps each until
+	// the element closes, and a hundred elements could hold half a million.
+	maxNamespaces = 64
 
 	userAgent = "SoundTap/1.0"
 )
@@ -51,6 +54,9 @@ var ErrNoFeed = errors.New("no podcast at this address")
 
 // errDepth: elements nested deeper than maxDepth.
 var errDepth = errors.New("elements nested too deep")
+
+// errNamespaces: an element declaring more than maxNamespaces.
+var errNamespaces = errors.New("more namespaces than a feed declares")
 
 // errAddress: a feed or an episode at an address a speaker does not fetch from.
 var errAddress = errors.New("not a public web address")
@@ -416,11 +422,15 @@ func (p *feedParser) token() (xml.Token, error) {
 		return nil, fmt.Errorf("feed: %w", err)
 	}
 
-	switch token.(type) {
+	switch element := token.(type) {
 	case xml.StartElement:
 		p.depth++
 		if p.depth > maxDepth {
 			return nil, fmt.Errorf("feed: %w", errDepth)
+		}
+
+		if namespaces(&element) > maxNamespaces {
+			return nil, fmt.Errorf("feed: %w", errNamespaces)
 		}
 	case xml.EndElement:
 		p.depth--
@@ -428,6 +438,19 @@ func (p *feedParser) token() (xml.Token, error) {
 	}
 
 	return token, nil
+}
+
+// namespaces counts the namespaces start declares.
+func namespaces(start *xml.StartElement) int {
+	count := 0
+
+	for _, a := range start.Attr {
+		if a.Name.Space == "xmlns" || a.Name.Space == "" && a.Name.Local == "xmlns" {
+			count++
+		}
+	}
+
+	return count
 }
 
 func attr(start xml.StartElement, name string) string {
