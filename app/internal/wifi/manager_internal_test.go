@@ -1284,6 +1284,42 @@ func TestARestartedDaemonKeepsTheNetwork(t *testing.T) {
 	}
 }
 
+// A Wi-Fi restart after a restarted soundtapd kept the station closes the kept control
+// session. Left open, each one held a socket, its reader and a client socket file in
+// /run/soundtap, and stayed attached to wpa_supplicant's events until soundtapd ended.
+func TestARestartAfterAKeptStationClosesItsSession(t *testing.T) {
+	t.Parallel()
+
+	bench := newRig(t, "rhino")
+	bench.save("home", "homepass1")
+	bench.sys.where["home"] = "ok"
+	bench.start()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+	bench.stop()
+
+	next := New(bench.m.cfg)
+	ctx, cancel := context.WithCancel(context.Background())
+
+	done := make(chan struct{})
+	go func() { defer close(done); next.Run(ctx) }()
+
+	defer func() { cancel(); <-done }()
+
+	bench.eventually("the new daemon attached", func() bool {
+		return bench.sys.supServer().Attached() >= 1 && countPrefix(bench.sys.supServer().Commands(), "STATUS") > 0
+	})
+
+	next.Restart()
+	bench.eventually("the join after the restart", func() bool { return bench.joinCount() == 2 })
+
+	sessions := func() []string {
+		m, _ := filepath.Glob(filepath.Join(bench.p.CtrlClient, "wpa_ctrl_*"))
+
+		return m
+	}
+	bench.eventually("one control session left open", func() bool { return len(sessions()) == 1 })
+}
+
 func TestNoAPModeKeepsTheStationTrying(t *testing.T) {
 	t.Parallel()
 
