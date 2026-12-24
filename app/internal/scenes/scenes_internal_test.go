@@ -177,6 +177,30 @@ func TestMergeSkipsWhatNoSpeakerOfOursWrites(t *testing.T) {
 	}
 }
 
+// A record stamped further ahead than any clock is not taken: every change after it would
+// count up past what the speakers take, and be lost, on every speaker that took it.
+func TestMergeSkipsWhatIsStampedFarAhead(t *testing.T) {
+	t.Parallel()
+
+	store := opened(t, 0)
+
+	_, err := store.Merge([]Record{{ID: "gone", Rev: maxRev, Scene: nil}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	added(t, store, "Morning")
+
+	if got := names(store); !slices.Equal(got, []string{"Morning"}) {
+		t.Fatalf("scenes = %v, want the one just made", got)
+	}
+
+	reopened := Open(store.path)
+	if got := names(reopened); !slices.Equal(got, []string{"Morning"}) {
+		t.Fatalf("after a restart scenes = %v", got)
+	}
+}
+
 func TestTwoChangesAtOnceSettleTheSameWayEverywhere(t *testing.T) {
 	t.Parallel()
 
