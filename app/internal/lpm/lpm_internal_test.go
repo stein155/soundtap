@@ -283,6 +283,14 @@ func TestLPMVolumeAndSpeakers(t *testing.T) {
 		t.Fatalf("volume %d muted %v", level, muted)
 	}
 
+	// Past the scale stays past it, whatever the size of an int.
+	past := make([]byte, lpmFrameLen)
+	binary.BigEndian.PutUint32(past[4:], 0xffffff9c)
+
+	if level, _ := lpmVolumeOf(past); level != lpmVolumeMax+1 {
+		t.Fatalf("a level past the scale read as %d", level)
+	}
+
 	frame[6], frame[7] = 4, 2 // the ST300's bass module while it played
 
 	frame[0x2a], frame[0x2b], frame[0x4e], frame[0x4f] = 1, 1, 1, 1 // both rears in a state stock calls down
