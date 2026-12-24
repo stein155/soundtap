@@ -102,5 +102,10 @@
   "route.androidText": "Installeer met die gratis SoundTap-toepassing van Google Play en beheer jou luidspreker.",
   "route.windowsText": "Installeer met die gratis SoundTap-toepassing van die Microsoft Store en beheer jou luidspreker.",
   "off.intro": "Gebruik dit wanneer die luidspreker nie internet het nie, of wanneer die ander roetes nie gewerk het nie. ’n Foon met ’n blaaier is genoeg.",
-  "off.trouble": "Die luidspreker is reeds op jou Wi-Fi"
+  "off.trouble": "Die luidspreker is reeds op jou Wi-Fi",
+  "speaker.untested": "Nog nie getoets nie",
+  "speaker.untestedText": "SoundTap kan hierop geïnstalleer word, maar niemand het dit nog daarop probeer nie.",
+  "br.untestedAgree": "SoundTap is nog nie op hierdie model getoets nie. Ná die installasie maak ek die luidspreker se bladsy of die SoundTap-toepassing oop en antwoord of die klank en die netwerk werk. Sonder ’n antwoord binne 24 uur, of ’n uur lank sonder netwerk, gaan die luidspreker vanself terug na Bose se sagteware.",
+  "judge.untestedLater": "{model}: die nuutste SoundTap-weergawe kan nog nie op hierdie model geïnstalleer word nie. ’n Latere een sal wel.",
+  "next.untested": "<b>Beantwoord dan een vraag op die luidspreker se bladsy of in die SoundTap-toepassing: werk die klank en die netwerk?</b> SoundTap is nog nie op hierdie model getoets nie. Sonder ’n antwoord binne 24 uur, of ’n uur lank sonder netwerk, gaan die luidspreker vanself terug na Bose se sagteware."
 }

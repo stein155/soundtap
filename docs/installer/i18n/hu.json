@@ -102,5 +102,10 @@
   "route.androidText": "A Google Playről letölthető ingyenes SoundTap alkalmazással telepítheti a SoundTapot és vezérelheti a hangszórót.",
   "route.windowsText": "A Microsoft Store-ból letölthető ingyenes SoundTap alkalmazással telepítheti a SoundTapot és vezérelheti a hangszórót.",
   "off.intro": "Akkor használja, ha a hangszórónak nincs internetkapcsolata, vagy a többi módszer nem működött. Elég hozzá egy telefon böngészővel.",
-  "off.trouble": "A hangszóró már a Wi-Fi-hálózatán van"
+  "off.trouble": "A hangszóró már a Wi-Fi-hálózatán van",
+  "speaker.untested": "Még nem tesztelt",
+  "speaker.untestedText": "A SoundTap ezekre telepíthető, de még senki sem próbálta ki egyiken sem.",
+  "br.untestedAgree": "A SoundTapot ezen a modellen még nem tesztelték. A telepítés után megnyitom a hangszóró oldalát vagy a SoundTap alkalmazást, és megválaszolom, hogy működik-e a hang és a hálózat. Ha 24 órán belül nincs válasz, vagy egy óráig nincs hálózat, a hangszóró magától visszatér a Bose szoftverére.",
+  "judge.untestedLater": "{model}: a legújabb SoundTap-kiadás erre a modellre még nem telepíthető. Egy későbbi már az lesz.",
+  "next.untested": "<b>Ezután válaszoljon egy kérdésre a hangszóró oldalán vagy a SoundTap alkalmazásban: működik a hang és a hálózat?</b> A SoundTapot ezen a modellen még nem tesztelték. Ha 24 órán belül nincs válasz, vagy egy óráig nincs hálózat, a hangszóró magától visszatér a Bose szoftverére."
 }

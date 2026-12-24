@@ -12,12 +12,17 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/release"))
+import feed_check  # noqa: E402
+from mock_update_server import MODELS, UNTESTED_MODELS, build_index  # noqa: E402
+
 INSTALLER = ROOT / "docs/installer"
 TABLE_TEXT = (INSTALLER / "versions.json").read_text()
 TABLE = json.loads(TABLE_TEXT)
@@ -31,20 +36,22 @@ def matches(rule: Mapping[str, object], type_: str, module: str) -> bool:
 
 
 PREVIEW = TABLE.get("preview", [])
+UNTESTED = TABLE.get("untested", [])
 
 
 def reference(type_: str, module: str, _software: str = "") -> tuple[str, dict[str, object] | None]:
     """Return the reference (status, rule) for a speaker.
 
-    Unsupported rules first, then the preview ones, then the supported ones, else unknown. A preview is "preview": installable once its owner confirms it. The
-    Bose software version never counts.
+    Unsupported rules first, then the preview ones, the untested ones and the supported ones, else
+    unknown. A preview is "preview" and an untested model "untested": installable once its owner
+    confirms it. The Bose software version never counts.
     """
     for rule in TABLE["unsupported"]:
         if matches(rule, type_, module):
             return "no", rule
-    for rule in PREVIEW + TABLE["supported"]:
+    for rule in PREVIEW + UNTESTED + TABLE["supported"]:
         if matches(rule, type_, module):
-            return ("preview" if rule.get("preview") else "ok"), rule
+            return next((mark for mark in ("preview", "untested") if rule.get(mark)), "ok"), rule
     return "no", None
 
 
@@ -60,7 +67,7 @@ def cases() -> list[tuple[str, str, str]]:
     verdict.
     """
     out = []
-    for rule in PREVIEW + TABLE["supported"]:
+    for rule in PREVIEW + UNTESTED + TABLE["supported"]:
         t, m = device_type(rule), rule.get("moduleType", "")
         out.extend((t, m, version) for version in (
             "27.0.6.46330.5043500 epdbuild.trunk.hepdswbld04.2022-08-04T11:20:29",
@@ -83,27 +90,50 @@ class TableTest(unittest.TestCase):
         The file's layout is install.sh's input format (it reads one rule per line),
         so the layout itself is checked as text.
         """
-        for rule in TABLE["supported"] + PREVIEW + TABLE["unsupported"]:
+        for rule in TABLE["supported"] + PREVIEW + UNTESTED + TABLE["unsupported"]:
             self.assertTrue(rule.get("model"), rule)
             self.assertTrue(rule.get("type") or rule.get("typeContains"), rule)
             line = json.dumps(rule, separators=(", ", ": "))
             self.assertIn(line, TABLE_TEXT, "install.sh reads one rule per line")
-        for rule in TABLE["supported"] + PREVIEW + TABLE["unsupported"]:
+        for rule in TABLE["supported"] + PREVIEW + UNTESTED + TABLE["unsupported"]:
             self.assertNotIn("minimum", rule, "no installer checks the Bose software version")
         for rule in PREVIEW:
             self.assertIs(rule.get("preview"), expr2=True, msg='install.sh tells previews apart by "preview": true')
             self.assertNotIn("supported", rule)
+            self.assertNotIn("untested", rule)
+        for rule in UNTESTED:
+            self.assertIs(rule.get("untested"), expr2=True, msg='install.sh tells untested rules apart by "untested": true')
+            self.assertNotIn("supported", rule)
+            self.assertNotIn("preview", rule)
         for rule in TABLE["supported"]:
             self.assertIs(rule.get("supported"), expr2=True,
                           msg='install.sh tells supported rules apart by "supported": true')
             self.assertNotIn("preview", rule)
+            self.assertNotIn("untested", rule)
         for rule in TABLE["unsupported"]:
-            self.assertNotIn("supported", rule)
-            self.assertNotIn("preview", rule)
+            for mark in ("supported", "preview", "untested"):
+                self.assertNotIn(mark, rule)
 
-    def test_series_iii_is_a_preview(self) -> None:
-        """An SM2 SoundTouch 20 (Series III) is a preview; the SCM one and the ST10 are supported."""
-        self.assertEqual(reference("SoundTouch 20", "sm2")[0], "preview")
+    def test_the_untested_models_are_the_boards_marked_so(self) -> None:
+        """The untested rules are os/models.json's untested boards, and no other list has one of them."""
+        variants = json.loads((ROOT / "os/models.json").read_text())["variants"].values()
+        boards = {(v["product"], v["module_type"]) for v in variants if v.get("untested")}
+        self.assertEqual(boards, {("SoundTouch 20", "sm2"), ("SoundTouch 30", "sm2"), ("SoundTouch 30", "scm")})
+        self.assertEqual(len(UNTESTED), len(boards))
+        for type_, module in boards:
+            self.assertEqual(reference(type_, module)[0], "untested", (type_, module))
+
+    def test_an_untested_rule_names_its_device_and_the_last_release_without_it(self) -> None:
+        """The feed lists every untested model by the rule's device, from the release after the rule's."""
+        for rule in UNTESTED:
+            with self.subTest(rule["model"]):
+                self.assertEqual(dict(UNTESTED_MODELS).get(rule["device"]), rule["type"])
+                self.assertEqual(rule["after"], feed_check.LAST_WITHOUT_UNTESTED)
+        self.assertEqual({rule["device"] for rule in UNTESTED}, set(dict(UNTESTED_MODELS)))
+
+    def test_series_iii_is_untested(self) -> None:
+        """An SM2 SoundTouch 20 (Series III) is untested; the SCM one and the ST10 are supported."""
+        self.assertEqual(reference("SoundTouch 20", "sm2")[0], "untested")
         self.assertEqual(reference("SoundTouch 20", "scm")[0], "ok")
         self.assertEqual(reference("SoundTouch 10", "sm2")[0], "ok")
 
@@ -119,7 +149,7 @@ class TableTest(unittest.TestCase):
                 self.assertEqual(reference(type_, "sm2", version)[0], "no", type_)
         self.assertEqual(reference("Lifestyle", "scm", "27.0.6")[0], "preview")
         self.assertEqual(reference("Lifestyle", "", "27.0.6")[0], "no")
-        for rule in PREVIEW + TABLE["supported"]:
+        for rule in PREVIEW + UNTESTED + TABLE["supported"]:
             if "Lifestyle" in (rule.get("type") or rule.get("typeContains") or ""):
                 self.assertEqual(rule.get("moduleType"), "scm", rule)
                 self.assertNotRegex(rule["model"], r"600|650|module", rule)
@@ -160,6 +190,9 @@ class InstallersAgreeTest(unittest.TestCase):
                     self.assertIn(rule["model"], note, f"{name}: {case}")
             if want == "preview":
                 self.assertIn("preview", note.lower(), f"{name}: {case}")
+                self.assertIn(rule["model"], note, f"{name}: {case}")
+            if want == "untested":
+                self.assertIn("SoundTap has not been tested on this model yet", note, f"{name}: {case}")
                 self.assertIn(rule["model"], note, f"{name}: {case}")
             self.assertNotIn("update Bose", note, f"{name}: {case}")
 
@@ -235,11 +268,12 @@ PREVIEW_FEED = FEED + "-preview"
 
 # The installers' list of found speakers (n|ip|name|type|status), and the feed each gets.
 LISTED = ("1|192.168.1.10|Kitchen|SoundTouch 10|ok\n"
-          "2|192.168.1.11|Bedroom|SoundTouch 20|preview\n"
+          "2|192.168.1.11|Bedroom|SoundTouch Portable|preview\n"
           "3|192.168.1.110|Den|SoundTouch 30|no\n"
-          "4|192.168.1.1|Hall|SoundTouch 300|ok\n")
+          "4|192.168.1.1|Hall|SoundTouch 300|ok\n"
+          "5|192.168.1.12|Attic|SoundTouch 20|untested\n")
 WANT_FEEDS = {"192.168.1.10": FEED, "192.168.1.11": PREVIEW_FEED, "192.168.1.110": FEED,
-              "192.168.1.1": FEED}
+              "192.168.1.1": FEED, "192.168.1.12": FEED}
 
 
 RELEASE_BASE = "https://github.com/stein155/soundtap/releases/download/"
@@ -275,12 +309,104 @@ def pages(releases: list[dict[str, object]]) -> list[list[dict[str, object]]]:
     return [releases[i:i + 100] for i in range(0, len(releases), 100)]
 
 
+def feed(devices: list[tuple[str, str]]) -> str:
+    """Return the feed a release offers these devices, as the release steps write it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        package = Path(tmp) / "SoundTap.stu"
+        package.write_bytes(b"package")
+        return build_index(package, devices, "99.0.0.1.1", "https://github.com", "o/r/releases/download/v1").decode()
+
+
+# What the newest release's ordinary feed answers, and whether an untested speaker is offered then
+# (None: the feed cannot be read), with a word of what the owner reads.
+RELEASE_FEEDS = [
+    (feed(MODELS), "untested", "has not been tested"),
+    (feed([d for d in MODELS if d not in UNTESTED_MODELS]), "no", "does not install on this model yet"),
+    ("<html>sign in to this network</html>", "no", "could not read"),
+    (None, "no", "could not read"),
+]
+
+
+class ReleaseTakesItTest(unittest.TestCase):
+    """An untested speaker is offered only when the newest release's feed lists its device.
+
+    The site is published from main and may be ahead of the release: a package from before
+    ADR 0144 refuses these boards.
+    """
+
+    def test_install_sh(self) -> None:
+        """install.sh leaves an untested speaker out, and says why, while the release does not have it."""
+        script = r"""
+. docs/installer/install.sh
+curl() { [ -n "$FEED_FILE" ] || return 22; cat "$FEED_FILE"; }
+table=$(cat docs/installer/versions.json)
+while IFS='|' read -r t m; do
+	classify "$table" "$t" "$m"
+	check_release https://example.test/soundtouch
+	printf '%s|%s\n' "$status" "$note"
+done
+"""
+        speakers = [(rule["type"], rule.get("moduleType", "scm")) for rule in UNTESTED]
+        lines = "".join(f"{t}|{m}\n" for t, m in [*speakers, ("SoundTouch 10", "sm2")])
+        for shell in ("sh", "dash"):
+            if not shutil.which(shell):
+                continue
+            for text, status, words in RELEASE_FEEDS:
+                with self.subTest(shell=shell, words=words), tempfile.TemporaryDirectory() as tmp:
+                    file = Path(tmp) / "feed"
+                    file.write_text(text or "")
+                    out = subprocess.run([shutil.which(shell), "-c", script], cwd=ROOT, input=lines, text=True,
+                                         capture_output=True, check=True,
+                                         env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1",
+                                              "FEED_FILE": str(file) if text else ""})
+                    *untested, tested = out.stdout.splitlines()
+                    self.assertEqual(len(untested), len(UNTESTED), out.stdout)
+                    for line, rule in zip(untested, UNTESTED, strict=True):
+                        self.assertTrue(line.startswith(f"{status}|  ({rule['model']}: "), line)
+                        self.assertIn(words, line)
+                    self.assertEqual(tested, "ok|", "a tested model does not depend on it")
+
+    @unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")
+    def test_install_ps1(self) -> None:
+        """install.ps1 does the same."""
+        source = (INSTALLER / "install.ps1").read_text().replace("\n& {\n", "\n. {\n", 1)
+        program = source + r"""
+function Invoke-WebRequest {
+    param([switch]$UseBasicParsing, $TimeoutSec, $Uri)
+    if (-not $env:FEED_FILE) { throw 'no answer' }
+    [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new([IO.File]::ReadAllBytes($env:FEED_FILE)) }
+}
+$table = Get-Content -Raw docs/installer/versions.json | ConvertFrom-Json
+foreach ($line in [Console]::In.ReadToEnd().Split("`n")) {
+    if (-not $line) { continue }
+    $t, $m = $line.Split('|')
+    $r = Confirm-Release (Get-Verdict $table $t $m) 'https://example.test/soundtouch'
+    Write-Output "$($r.Status)|$($r.Note)"
+}
+"""
+        lines = "".join(f"{rule['type']}|{rule.get('moduleType', 'scm')}\n" for rule in UNTESTED) + "SoundTouch 10|sm2\n"
+        for text, status, words in RELEASE_FEEDS:
+            with self.subTest(words=words), tempfile.TemporaryDirectory() as tmp:
+                file = Path(tmp) / "feed"
+                file.write_text(text or "")
+                out = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", program], cwd=ROOT,
+                                     input=lines, text=True, capture_output=True, check=False,
+                                     env={**os.environ, "SOUNDTAP_INSTALLER_FUNCTIONS": "1",
+                                          "FEED_FILE": str(file) if text else ""})
+                self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+                *untested, tested = out.stdout.splitlines()
+                for line, rule in zip(untested, UNTESTED, strict=True):
+                    self.assertTrue(line.startswith(f"{status}|  ({rule['model']}: "), line)
+                    self.assertIn(words, line)
+                self.assertEqual(tested, "ok|")
+
+
 class FeedTest(unittest.TestCase):
     """Each installer sends a preview speaker to the preview feed and every other to the supported one.
 
     ADR 0133: a preview installs only from the preview package, so a speaker whose verdict
-    is preview, picked and confirmed, is sent to the preview feed; every other one to the
-    supported feed.
+    is preview, picked and confirmed, is sent to the preview feed; every other one, an untested
+    one too (ADR 0144), to the ordinary feed.
     """
 
     def test_every_installer_names_both_feeds(self) -> None:
@@ -294,7 +420,7 @@ class FeedTest(unittest.TestCase):
         """install.sh picks the preview feed for a preview speaker only."""
         script = r"""
 . docs/installer/install.sh
-for ip in 192.168.1.10 192.168.1.11 192.168.1.110 192.168.1.1; do
+for ip in 192.168.1.10 192.168.1.11 192.168.1.110 192.168.1.1 192.168.1.12; do
 	printf '%s|%s\n' "$ip" "$(feed_for "$ip" "$LIST")"
 done
 """

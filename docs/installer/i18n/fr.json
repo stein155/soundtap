@@ -102,5 +102,10 @@
   "route.androidText": "Installez SoundTap avec l’application gratuite de Google Play. Elle permet aussi de contrôler votre enceinte.",
   "route.windowsText": "Installez SoundTap avec l’application gratuite du Microsoft Store. Elle permet aussi de contrôler votre enceinte.",
   "off.intro": "Utilisez cette méthode si l’enceinte n’est pas connectée à Internet, ou si les autres méthodes n’ont pas fonctionné. Un téléphone avec un navigateur suffit.",
-  "off.trouble": "L’enceinte est déjà connectée à votre Wi-Fi"
+  "off.trouble": "L’enceinte est déjà connectée à votre Wi-Fi",
+  "speaker.untested": "Pas encore testé",
+  "speaker.untestedText": "SoundTap s’installe sur ces modèles, mais personne ne l’y a encore essayé.",
+  "br.untestedAgree": "SoundTap n’a pas encore été testé sur ce modèle. Après l’installation, j’ouvre la page de l’enceinte ou l’application SoundTap et je réponds à la question : le son et le réseau fonctionnent-ils ? Sans réponse dans les 24 heures, ou sans réseau pendant une heure, l’enceinte revient d’elle-même au logiciel Bose.",
+  "judge.untestedLater": "{model} : la dernière version de SoundTap ne s’installe pas encore sur ce modèle. Une version ultérieure le pourra.",
+  "next.untested": "<b>Répondez ensuite à une question sur la page de l’enceinte ou dans l’application SoundTap : le son et le réseau fonctionnent-ils ?</b> SoundTap n’a pas encore été testé sur ce modèle. Sans réponse dans les 24 heures, ou sans réseau pendant une heure, l’enceinte revient d’elle-même au logiciel Bose."
 }

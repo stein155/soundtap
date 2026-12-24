@@ -102,5 +102,10 @@
   "route.androidText": "Bezplatná aplikace SoundTap z Google Play umožňuje instalaci i ovládání reproduktoru.",
   "route.windowsText": "Bezplatná aplikace SoundTap z Microsoft Store umožňuje instalaci i ovládání reproduktoru.",
   "off.intro": "Tento postup použijte, když reproduktor nemá internet nebo když ostatní postupy nefungovaly. Stačí telefon s prohlížečem.",
-  "off.trouble": "Reproduktor už je ve vaší síti Wi-Fi"
+  "off.trouble": "Reproduktor už je ve vaší síti Wi-Fi",
+  "speaker.untested": "Zatím netestováno",
+  "speaker.untestedText": "SoundTap na ně lze nainstalovat, ale zatím to na žádném nikdo nevyzkoušel.",
+  "br.untestedAgree": "SoundTap na tomto modelu zatím nebyl otestován. Po instalaci otevřu stránku reproduktoru nebo aplikaci SoundTap a odpovím, zda funguje zvuk a síť. Bez odpovědi do 24 hodin nebo po hodině bez sítě se reproduktor sám vrátí k softwaru Bose.",
+  "judge.untestedLater": "{model}: nejnovější vydání SoundTap se na tento model ještě nedá nainstalovat. Některé z dalších už ano.",
+  "next.untested": "<b>Pak na stránce reproduktoru nebo v aplikaci SoundTap odpovězte na jednu otázku: funguje zvuk a síť?</b> SoundTap na tomto modelu zatím nebyl otestován. Bez odpovědi do 24 hodin nebo po hodině bez sítě se reproduktor sám vrátí k softwaru Bose."
 }

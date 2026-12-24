@@ -8,9 +8,11 @@ stubbed curl or HTTP client; no LAN access.
 """
 import http.server
 import os
+import pty
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -19,6 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 INSTALLER = ROOT / "docs/installer"
+sys.path.insert(0, str(ROOT / "tools/release"))
+from mock_update_server import MODELS, UNTESTED_MODELS, build_index  # noqa: E402
 
 # What SoundTap's /api/info answers, at the address the speaker moved to.
 MOVED_TO = "192.168.7.42"
@@ -279,6 +283,107 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
                 self.assertIn("install request sent again", done.stdout)
                 self.assertIn("did not start, also not after asking twice", done.stdout)
                 self.assertEqual(len(speaker.starts), 1)
+
+
+    def test_an_untested_speaker_ends_with_the_owners_question(self) -> None:
+        """Done on an untested model points at the question and its limits; it does not wait for the answer (ADR 0144)."""
+        for shell in self.shells():
+            for status in ("untested", "ok"):
+                speaker = FakeSpeaker([query("INSTALLING", 20)], soundtap=True)
+                self.addCleanup(speaker.close)
+                with self.subTest(shell=shell, status=status):
+                    done = self.run_script(shell, speaker, "printf '1|127.0.0.1|Test|SoundTouch 30|" + status +
+                                           """\\n' >"$tmp/list"; follow_install 127.0.0.1""")
+                    self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                    self.assertIn("done, it runs SoundTap", done.stdout)
+                    for words in ("answer whether its sound and network work", "within 24 hours",
+                                  "without a network for an hour", "goes back to Bose's software by itself"):
+                        (self.assertIn if status == "untested" else self.assertNotIn)(words, done.stdout)
+
+
+# A curl for a whole run of install.sh: GitHub's release list, the release's feed, the model table
+# and one speaker at 10.9.8.7, which runs SoundTap once it was asked to install. Its directory
+# holds info (what the speaker says it is), feed and, afterwards, start (what it was asked).
+RUN_CURL = r"""#!/bin/sh
+data= release=https://github.com/o/r/releases/download/v9.0.0
+while [ $# -gt 1 ]; do [ "$1" = --data ] && data=$2; shift; done
+case "$1" in
+https://api.github.com/*page=1)
+	echo '[{"tag_name": "v9.0.0", "draft": false, "body": "", "assets":' \
+		"[{\"browser_download_url\": \"$release/soundtouch\"}, {\"browser_download_url\": \"$release/soundtouch-preview\"}]}]" ;;
+"$release/soundtouch") cat "$DIR/feed" ;;
+*/versions.json) cat docs/installer/versions.json ;;
+http://10.9.8.7:8090/info) cat "$DIR/info" ;;
+http://10.9.8.7:8090/clockTime) echo "<clockTime utcTime=\"$(date +%s)\"/>" ;;
+http://10.9.8.7:8090/swUpdateStart) printf '%s' "$data" >"$DIR/start"; printf '<status/>\n200' ;;
+http://10.9.8.7/api/version) [ -e "$DIR/start" ] && echo '{"api":1}' ;;
+*) exit 7 ;;
+esac
+"""
+
+
+class InstallShRunTest(unittest.TestCase):
+    """install.sh from start to end in a terminal, with every address it asks answered by a stub."""
+
+    def run_it(self, type_: str, module: str, answers: list[str], devices: list[tuple[str, str]]) -> tuple[int, str, str]:
+        """Type answers at the prompts; return the exit status, what was shown and what the speaker was asked."""
+        with tempfile.TemporaryDirectory() as tmp:
+            stubs = Path(tmp) / "bin"
+            stubs.mkdir()
+            for name, text in (("curl", RUN_CURL), ("ip", "#!/bin/sh\necho '2: eth0 inet 10.9.8.2/24'\n"),
+                               ("xdg-open", "#!/bin/sh\n"), ("open", "#!/bin/sh\n")):
+                (stubs / name).write_text(text)
+                (stubs / name).chmod(0o755)
+            package = Path(tmp) / "SoundTap.stu"
+            package.write_bytes(b"package")
+            (Path(tmp) / "feed").write_bytes(build_index(package, devices, "99.0.0.1.1", "https://github.com", "o/r"))
+            (Path(tmp) / "info").write_text(f'<info deviceID="AABBCCDDEEFF"><name>Attic</name><type>{type_}</type>'
+                                            f"<moduleType>{module}</moduleType></info>")
+            pid, terminal = pty.fork()
+            if pid == 0:  # The installer's own process: its terminal is the test's.
+                os.chdir(ROOT)
+                os.execvpe("sh", ["sh", "docs/installer/install.sh"],  # noqa: S606
+                           {**os.environ, "PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}", "DIR": tmp, "SOUNDTAP_TICK": "1"})
+            os.write(terminal, "".join(f"{a}\n" for a in answers).encode())
+            shown = b""
+            while True:
+                try:
+                    more = os.read(terminal, 65536)
+                except OSError:  # Linux: the other side closed.
+                    break
+                if not more:
+                    break
+                shown += more
+            os.close(terminal)
+            start = Path(tmp) / "start"
+            return (os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), shown.decode().replace("\r\n", "\n"),
+                    start.read_text() if start.exists() else "")
+
+    def test_an_untested_speaker_is_picked_confirmed_and_sent_to_the_ordinary_feed(self) -> None:
+        """Its number, the word untested and a yes: then the ordinary feed, and the question at the end."""
+        for type_, module in (("SoundTouch 20", "sm2"), ("SoundTouch 30", "sm2"), ("SoundTouch 30", "scm")):
+            with self.subTest(type=type_, module=module):
+                code, shown, start = self.run_it(type_, module, ["1", "untested", "y"], MODELS)
+                self.assertEqual(code, 0, shown)
+                self.assertEqual(start, '<swUpdateStart indexUrl="https://github.com/o/r/releases/download/v9.0.0/soundtouch"/>')
+                self.assertIn("SoundTap has not been tested on this model yet", shown)
+                self.assertLess(shown.index("Without an answer within 24 hours"), shown.index("Type untested"))
+                self.assertIn("done, it runs SoundTap", shown)
+                self.assertIn("answer whether its sound and network work", shown)
+
+    def test_without_the_word_nothing_is_asked_of_an_untested_speaker(self) -> None:
+        """Enter picks no untested speaker, and any answer but the word stops."""
+        for answers in ([""], ["1", "y"], ["1", "preview"], ["1", "untested", "n"]):
+            with self.subTest(answers=answers):
+                code, shown, start = self.run_it("SoundTouch 30", "scm", answers, MODELS)
+                self.assertEqual((code, start), (1, ""), shown)
+
+    def test_a_release_that_does_not_have_the_model_yet_is_not_offered(self) -> None:
+        """Between this page and the next release the speaker is left alone, with the reason."""
+        code, shown, start = self.run_it("SoundTouch 20", "sm2", [], [d for d in MODELS if d not in UNTESTED_MODELS])
+        self.assertEqual((code, start), (1, ""), shown)
+        self.assertIn("the newest SoundTap release does not install on this model yet", shown)
+        self.assertIn("None of these speakers can get SoundTap", shown)
 
 
 @unittest.skipUnless(shutil.which("pwsh"), "install.ps1 runs under PowerShell")

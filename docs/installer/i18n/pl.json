@@ -102,5 +102,10 @@
   "route.androidText": "Zainstaluj SoundTap za pomocą bezpłatnej aplikacji z Google Play. Możesz nią też sterować głośnikiem.",
   "route.windowsText": "Zainstaluj SoundTap za pomocą bezpłatnej aplikacji z Microsoft Store. Możesz nią też sterować głośnikiem.",
   "off.intro": "Skorzystaj z tego, gdy głośnik nie ma internetu albo gdy inne sposoby nie zadziałały. Wystarczy telefon z przeglądarką.",
-  "off.trouble": "Głośnik jest już w Twojej sieci Wi-Fi"
+  "off.trouble": "Głośnik jest już w Twojej sieci Wi-Fi",
+  "speaker.untested": "Jeszcze nietestowane",
+  "speaker.untestedText": "SoundTap da się na nich zainstalować, ale nikt go jeszcze na żadnym nie wypróbował.",
+  "br.untestedAgree": "SoundTap nie był jeszcze testowany na tym modelu. Po instalacji otworzę stronę głośnika lub aplikację SoundTap i odpowiem, czy działają dźwięk i sieć. Bez odpowiedzi w ciągu 24 godzin lub po godzinie bez sieci głośnik sam wróci do oprogramowania Bose.",
+  "judge.untestedLater": "{model}: najnowszego wydania SoundTap nie można jeszcze zainstalować na tym modelu. Późniejsze będzie można.",
+  "next.untested": "<b>Potem odpowiedz na jedno pytanie na stronie głośnika lub w aplikacji SoundTap: czy działają dźwięk i sieć?</b> SoundTap nie był jeszcze testowany na tym modelu. Bez odpowiedzi w ciągu 24 godzin lub po godzinie bez sieci głośnik sam wróci do oprogramowania Bose."
 }

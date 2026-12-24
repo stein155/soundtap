@@ -48,29 +48,51 @@ function Test-Rule($rule, [string]$type, [string]$moduleType) {
     $true
 }
 
-# Get-Verdict: Status ok, preview (installable after the extra confirmation) or no
-# (not supported), and Note, what the list says about the speaker. The Bose software version
-# does not count. Unsupported rules count first, then preview rules, then supported ones: a
-# SoundTouch 20 that reports the Series III's module is the Series III preview.
+# Get-Verdict: Status ok, preview or untested (both installable after the extra confirmation) or
+# no (not supported), Note, what the list says about the speaker, and for an untested model its
+# Name and its Device id in the feed. The Bose software version does not count. Unsupported rules
+# count first, then preview rules, then untested ones, then supported ones: a SoundTouch 20 that
+# reports the Series III's module is the untested Series III.
 function Get-Verdict($table, [string]$type, [string]$moduleType) {
     foreach ($rule in @($table.unsupported)) {
         if (Test-Rule $rule $type $moduleType) {
             return [pscustomobject]@{ Status = 'no'; Note = "  ($($rule.model): not supported; skipped)" }
         }
     }
-    $rules = @(@($table.preview) | Where-Object { $_ }) + @($table.supported)
+    $rules = @((@($table.preview) + @($table.untested) + @($table.supported)) | Where-Object { $_ })
     foreach ($rule in $rules) {
         if (-not (Test-Rule $rule $type $moduleType)) { continue }
         if ($rule.preview) {
             return [pscustomobject]@{ Status = 'preview'; Note = "  ($($rule.model): preview, not validated)" }
+        }
+        if ($rule.untested) {
+            return [pscustomobject]@{ Status = 'untested'; Note = "  ($($rule.model): SoundTap has not been tested on this model yet)"; Name = $rule.model; Device = $rule.device }
         }
         return [pscustomobject]@{ Status = 'ok'; Note = '' }
     }
     [pscustomobject]@{ Status = 'no'; Note = '  (not supported; skipped)' }
 }
 
+# Confirm-Release: an untested model installs only from a release that takes it, and this site may
+# be ahead of the newest one: its feed has to list the model's device. Where it does not, or cannot
+# be read, the verdict becomes no and says why, so the speaker is not offered and nothing is asked
+# of it. The feed is fetched once.
+$feedText = @{}
+function Confirm-Release($verdict, [string]$url) {
+    if ($verdict.Status -ne 'untested') { return $verdict }
+    if (-not $feedText[$url]) {
+        try { $feedText[$url] = Get-Body (Invoke-WebRequest -UseBasicParsing -TimeoutSec 15 -Uri $url) } catch { }
+    }
+    $text = [string]$feedText[$url]
+    if ($text.Contains("<DEVICE ID=`"$($verdict.Device)`"")) { return $verdict }
+    $why = if ($text.Contains('<DEVICE ID=')) { 'the newest SoundTap release does not install on this model yet, a later one will; skipped' }
+    else { "could not read SoundTap's update feed to see whether it has this model; skipped, try again later" }
+    [pscustomobject]@{ Status = 'no'; Note = "  ($($verdict.Name): $why)" }
+}
+
 # Get-Feed: the feed to send a listed speaker to. The preview feed only for one whose verdict is
-# preview, which the owner picked and confirmed; every other speaker gets the supported feed.
+# preview, which the owner picked and confirmed; every other speaker, an untested one too, gets
+# the ordinary feed.
 function Get-Feed($speaker) {
     if ($speaker.Model -eq 'preview') { $previewFeed } else { $feed }
 }
@@ -143,9 +165,17 @@ function Send-Start($ip) {
     }
 }
 $confirmed = @{}
+# The picked speakers of an untested model: they end with the owner's question (ADR 0144), which
+# nothing here waits for.
+$onTrial = @{}
+function Write-Trial {
+    Write-Host "    SoundTap has not been tested on this model yet, so it asks you one thing: open the speaker's page"
+    Write-Host '    or the SoundTap app and answer whether its sound and network work. Without an answer within 24 hours,'
+    Write-Host "    or without a network for an hour, the speaker goes back to Bose's software by itself."
+}
 # Wait-Install: follows each picked speaker through Bose's own status, :8090/swUpdateQuery, until
 # it runs SoundTap or the install is seen not to have started; needs $ids, $prefixes, $http,
-# $confirmed, $speakerFeed and $waitMinutes of the main script.
+# $confirmed, $onTrial, $speakerFeed and $waitMinutes of the main script.
 function Wait-Install($picked) {
     $start = Get-Date
     $end = $start.AddMinutes($waitMinutes)
@@ -170,6 +200,7 @@ function Wait-Install($picked) {
             if ($at) {
                 if ($at -ne $ip) { Write-Host "${ip}: the speaker came back at a new address, $at." }
                 Write-Host "${at}: done, it runs SoundTap. Opening http://$at/ to set it up."
+                if ($onTrial[$ip]) { Write-Trial }
                 try { Start-Process "http://$at$webPort/" } catch { }
                 continue
             }
@@ -321,7 +352,7 @@ foreach ($ip in ($tasks.Keys | Sort-Object { [version]$_ })) {
     if (-not $info) { continue }
     if ($info.deviceID -and $seen[$info.deviceID]) { continue }  # one speaker, several addresses
     $seen[$info.deviceID] = $true
-    $verdict = Get-Verdict $table $info.type $info.moduleType
+    $verdict = Confirm-Release (Get-Verdict $table $info.type $info.moduleType) $feed
     $found += [pscustomobject]@{ N = $found.Count + 1; Ip = $ip; Id = ($info.deviceID -replace '[^0-9A-Za-z]', ''); Name = $info.name; Type = $info.type; Model = $verdict.Status; Note = $verdict.Note }
 }
 if (-not $found) {
@@ -335,15 +366,16 @@ foreach ($s in $found) {
 
 $ok = @($found | Where-Object { $_.Model -eq 'ok' })
 $previews = @($found | Where-Object { $_.Model -eq 'preview' })
-if (-not $ok -and -not $previews) { Write-Host 'None of these speakers can get SoundTap (see above).'; return }
+$untested = @($found | Where-Object { $_.Model -eq 'untested' })
+if (-not $ok -and -not $previews -and -not $untested) { Write-Host 'None of these speakers can get SoundTap (see above).'; return }
 Write-Host ''
-# A preview speaker is never in "all of them": it is picked by its number, then confirmed.
-$pickedPreview = $false
-if ($ok.Count -eq 1 -and -not $previews) {
+# A preview or untested speaker is never in "all of them": it is picked by its number, then confirmed.
+$pickedPreview = $false; $pickedUntested = $false
+if ($ok.Count -eq 1 -and -not $previews -and -not $untested) {
     $picked = @($ok[0].Ip)
     if ((Read-Host "Install SoundTap on $($ok[0].Name)? (y/n)") -notmatch '^[yYjJ]') { Write-Host 'Stopped; nothing was changed.'; return }
 } else {
-    $prompt = if ($ok) { 'Which speakers? Press Enter for all supported ones, or type their numbers (like: 1 3)' } else { 'Only previews here. Type the numbers of the speakers to install (like: 1 3), or press Enter to stop' }
+    $prompt = if ($ok) { 'Which speakers? Press Enter for all tested models, or type their numbers (like: 1 3)' } else { 'No tested models here. Type the numbers of the speakers to install (like: 1 3), or press Enter to stop' }
     $choice = Read-Host $prompt
     $numbers = if ($choice.Trim()) { $choice -split '\s+' | Where-Object { $_ } } else { $ok.N }
     $picked = @()
@@ -351,6 +383,7 @@ if ($ok.Count -eq 1 -and -not $previews) {
         $s = $found | Where-Object { "$($_.N)" -eq "$k" }
         if (-not $s) { Write-Host "There is no speaker $k."; return }
         if ($s.Model -eq 'preview') { $pickedPreview = $true }
+        elseif ($s.Model -eq 'untested') { $pickedUntested = $true; $onTrial[$s.Ip] = $true }
         elseif ($s.Model -ne 'ok') { Write-Host "Speaker $k cannot get SoundTap (see above); skipped."; continue }
         $picked += $s.Ip
     }
@@ -362,6 +395,15 @@ if ($pickedPreview) {
     Write-Host 'its buttons or lamps may be wrong, and it may have no way back to Bose. Read first:'
     Write-Host '  https://stein155.github.io/soundtap/owners/compatibility/'
     if ((Read-Host 'Type preview to install on it anyway') -cne 'preview') { Write-Host 'Stopped; nothing was changed.'; return }
+}
+if ($pickedUntested) {
+    Write-Host ''
+    Write-Host 'SoundTap has not been tested on this model yet. Its sound, buttons, lamps or display may be wrong.'
+    Write-Host "After installing, open the speaker's page or the SoundTap app and answer whether sound and network"
+    Write-Host 'work. Without an answer within 24 hours, or without a network for an hour, the speaker goes back to'
+    Write-Host "Bose's software by itself. Read first:"
+    Write-Host '  https://stein155.github.io/soundtap/owners/compatibility/'
+    if ((Read-Host 'Type untested to install on it anyway') -cne 'untested') { Write-Host 'Stopped; nothing was changed.'; return }
 }
 
 Write-Host ''

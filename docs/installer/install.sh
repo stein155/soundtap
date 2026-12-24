@@ -107,24 +107,32 @@ rule_matches() {
 	[ -z "${_m}" ] || [ "$3" = "${_m}" ]
 }
 
-# classify <versions.json> <type> <moduleType>: sets status to ok, preview (installable after
-# the extra confirmation) or no (not supported), and note to what the list
-# says about the speaker. The Bose software version does not count. Unsupported rules count
-# first, then preview rules, then supported ones: a SoundTouch 20 that reports the Series III's
-# module is the Series III preview.
+# classify <versions.json> <type> <moduleType>: sets status to ok, preview or untested (both
+# installable after the extra confirmation) or no (not supported), note to what the list says
+# about the speaker, and device to an untested model's id in the feed. The Bose software version
+# does not count. Unsupported rules count first, then preview rules, then untested ones, then
+# supported ones: a SoundTouch 20 that reports the Series III's module is the untested Series III.
 classify() {
-	status=no note='  (not supported; skipped)'
-	for _pass in unsupported preview supported; do
+	status=no note='  (not supported; skipped)' device=''
+	for _pass in unsupported preview untested supported; do
 		while IFS= read -r _rule; do
-			case "${_rule}" in *'"preview": true'*) _kind=preview ;; *'"supported": true'*) _kind=supported ;; *) _kind=unsupported ;; esac
+			case "${_rule}" in
+			*'"preview": true'*) _kind=preview ;;
+			*'"untested": true'*) _kind=untested ;;
+			*'"supported": true'*) _kind=supported ;;
+			*) _kind=unsupported ;;
+			esac
 			{ [ "${_kind}" = "${_pass}" ] && rule_matches "${_rule}" "$2" "$3"; } || continue
 			_name=$(rule_field model "${_rule}")
 			[ "${_kind}" != unsupported ] || { note="  (${_name}: not supported; skipped)"; return 0; }
-			if [ "${_kind}" = preview ]; then
-				status=preview note="  (${_name}: preview, not validated)"
-			else
-				status=ok note=''
-			fi
+			case "${_kind}" in
+			preview) status=preview note="  (${_name}: preview, not validated)" ;;
+			untested)
+				status=untested note="  (${_name}: SoundTap has not been tested on this model yet)"
+				device=$(rule_field device "${_rule}")
+				;;
+			*) status=ok note='' ;;
+			esac
 			return 0
 		done <<EOF
 $(printf '%s\n' "$1" | grep '{"model"' || true)
@@ -132,11 +140,32 @@ EOF
 	done
 }
 
+# check_release <feed>: an untested model installs only from a release that takes it, and this
+# site may be ahead of the newest one: its feed has to list the model's device. Where it does not,
+# or cannot be read, status becomes no and note says why, so the speaker is not offered and
+# nothing is asked of it. The feed is fetched once.
+check_release() {
+	[ "${status}" = untested ] || return 0
+	[ -n "${feed_xml:-}" ] || feed_xml=$(curl -fsSL -m 15 "$1" 2>/dev/null | tr -d '\r\n')
+	case "${feed_xml}" in
+	*"<DEVICE ID=\"${device}\""*) ;;
+	*'<DEVICE ID='*)
+		status=no note="  (${_name}: the newest SoundTap release does not install on this model yet, a later one will; skipped)"
+		;;
+	*)
+		status=no note="  (${_name}: could not read SoundTap's update feed to see whether it has this model; skipped, try again later)"
+		;;
+	esac
+}
+
+# status_of <ip> <list>: what the list (n|ip|name|type|status) says of that speaker.
+status_of() { awk -F'|' -v ip="$1" '$2 == ip { print $5; exit }' "$2" 2>/dev/null; }
+
 # feed_for <ip> <list>: the feed to send that speaker to. The preview feed only for a speaker
-# the list (n|ip|name|type|status) marks preview, which the owner picked and confirmed; every
-# other speaker gets the feed of the supported models.
+# the list marks preview, which the owner picked and confirmed; every other speaker, an untested
+# one too, gets the ordinary feed.
 feed_for() {
-	if [ "$(awk -F'|' -v ip="$1" '$2 == ip { print $5; exit }' "$2" || true)" = preview ]; then
+	if [ "$(status_of "$1" "$2" || true)" = preview ]; then
 		printf '%s\n' "${PREVIEW_FEED}"
 	else
 		printf '%s\n' "${FEED}"
@@ -149,6 +178,14 @@ is_soundtap() { curl -s -m 4 "http://$1${SOUNDTAP_WEB_PORT:+:${SOUNDTAP_WEB_PORT
 
 # stock <ip> <path>: the address of Bose's own web API on the speaker.
 stock() { printf 'http://%s:%s%s' "$1" "${SOUNDTAP_STOCK_PORT:-8090}" "$2"; }
+
+# say_trial: what the owner of an untested model does once it runs SoundTap (ADR 0144). The
+# answer is the owner's, so nothing here waits for it.
+say_trial() {
+	say "    SoundTap has not been tested on this model yet, so it asks you one thing: open the speaker's page"
+	say "    or the SoundTap app and answer whether its sound and network work. Without an answer within 24 hours,"
+	say "    or without a network for an hour, the speaker goes back to Bose's software by itself."
+}
 
 # start_install <ip> <feed>: asks Bose's software on the speaker to install from the feed. Sets
 # start_ok to 1 when it answered with a 2xx status and no error, and start_why to what it
@@ -297,6 +334,7 @@ follow_install() {
 			if [ -n "${at}" ]; then
 				[ "${at}" = "${ip}" ] || say "${ip}: the speaker came back at a new address, ${at}."
 				say "${at}: done, it runs SoundTap. Opening http://${at}/ to set it up."
+				[ "$(status_of "${ip}" "${tmp}/list" || true)" != untested ] || say_trial
 				open_page "http://${at}${SOUNDTAP_WEB_PORT:+:${SOUNDTAP_WEB_PORT}}/"
 				continue
 			fi
@@ -431,6 +469,7 @@ for f in "${tmp}"/*; do
 	printf '%s' "${id}" | tr -cd '0-9A-Za-z' >"${tmp}/id.${ip}"
 	name=$(tag name "${xml}"); type=$(tag type "${xml}")
 	classify "${table}" "${type}" "$(tag moduleType "${xml}" || true)"
+	check_release "${FEED}"
 	n=$((n + 1))
 	printf '%s|%s|%s|%s|%s\n' "${n}" "${ip}" "${name}" "${type}" "${status}" >>"${tmp}/list"
 	printf '  %d) %s — %s at %s%s\n' "${n}" "${name:-unnamed}" "${type:-unknown model}" "${ip}" "${note}"
@@ -443,19 +482,20 @@ done
 
 ok=$(grep -c '|ok$' "${tmp}/list")
 previews=$(grep -c '|preview$' "${tmp}/list")
-[ $((ok + previews)) -gt 0 ] || { say "None of these speakers can get SoundTap (see above)."; exit 1; }
+untested=$(grep -c '|untested$' "${tmp}/list")
+[ $((ok + previews + untested)) -gt 0 ] || { say "None of these speakers can get SoundTap (see above)."; exit 1; }
 say ""
-# A preview speaker is never in "all of them": it is picked by its number, then confirmed.
-picked='' picked_preview=0
-if [ "${ok}" -eq 1 ] && [ "${previews}" -eq 0 ]; then
+# A preview or untested speaker is never in "all of them": it is picked by its number, then confirmed.
+picked='' picked_preview=0 picked_untested=0
+if [ "${ok}" -eq 1 ] && [ $((previews + untested)) -eq 0 ]; then
 	picked=$(grep '|ok$' "${tmp}/list" | cut -d'|' -f2)
 	ask "Install SoundTap on $(grep '|ok$' "${tmp}/list" | cut -d'|' -f3 || true)? (y/n) "
 	case "${reply}" in [yYjJ]*) ;; *) say "Stopped; nothing was changed."; exit 1 ;; esac
 else
 	if [ "${ok}" -gt 0 ]; then
-		ask "Which speakers? Press Enter for all supported ones, or type their numbers (like: 1 3): "
+		ask "Which speakers? Press Enter for all tested models, or type their numbers (like: 1 3): "
 	else
-		ask "Only previews here. Type the numbers of the speakers to install (like: 1 3), or press Enter to stop: "
+		ask "No tested models here. Type the numbers of the speakers to install (like: 1 3), or press Enter to stop: "
 	fi
 	choice=${reply}
 	[ -n "${choice}" ] || choice=$(grep '|ok$' "${tmp}/list" | cut -d'|' -f1)
@@ -464,6 +504,7 @@ else
 		case "$(printf '%s' "${line}" | cut -d'|' -f5)" in
 		ok) ;;
 		preview) picked_preview=1 ;;
+		untested) picked_untested=1 ;;
 		*) say "Speaker ${k} cannot get SoundTap (see above); skipped."; continue ;;
 		esac
 		picked="${picked} $(printf '%s' "${line}" | cut -d'|' -f2)"
@@ -477,6 +518,16 @@ if [ "${picked_preview}" = 1 ]; then
 	say "  https://stein155.github.io/soundtap/owners/compatibility/"
 	ask "Type preview to install on it anyway: "
 	[ "${reply}" = preview ] || { say "Stopped; nothing was changed."; exit 1; }
+fi
+if [ "${picked_untested}" = 1 ]; then
+	say ""
+	say "SoundTap has not been tested on this model yet. Its sound, buttons, lamps or display may be wrong."
+	say "After installing, open the speaker's page or the SoundTap app and answer whether sound and network"
+	say "work. Without an answer within 24 hours, or without a network for an hour, the speaker goes back to"
+	say "Bose's software by itself. Read first:"
+	say "  https://stein155.github.io/soundtap/owners/compatibility/"
+	ask "Type untested to install on it anyway: "
+	[ "${reply}" = untested ] || { say "Stopped; nothing was changed."; exit 1; }
 fi
 
 say ""

@@ -102,5 +102,10 @@
   "route.androidText": "Installer med den gratis SoundTap-app fra Google Play, og styr din højttaler.",
   "route.windowsText": "Installer med den gratis SoundTap-app fra Microsoft Store, og styr din højttaler.",
   "off.intro": "Brug denne metode, når højttaleren ikke har internet, eller når de andre metoder ikke virkede. En telefon med en browser er nok.",
-  "off.trouble": "Højttaleren er allerede på dit Wi-Fi"
+  "off.trouble": "Højttaleren er allerede på dit Wi-Fi",
+  "speaker.untested": "Endnu ikke testet",
+  "speaker.untestedText": "SoundTap kan installeres på dem, men ingen har prøvet det på en endnu.",
+  "br.untestedAgree": "SoundTap er endnu ikke testet på denne model. Efter installationen åbner jeg højttalerens side eller SoundTap-appen og svarer på, om lyd og netværk virker. Uden et svar inden for 24 timer, eller uden netværk i en time, går højttaleren af sig selv tilbage til Boses software.",
+  "judge.untestedLater": "{model}: den nyeste udgave af SoundTap kan endnu ikke installeres på denne model. Det kan en senere.",
+  "next.untested": "<b>Svar derefter på ét spørgsmål på højttalerens side eller i SoundTap-appen: virker lyd og netværk?</b> SoundTap er endnu ikke testet på denne model. Uden et svar inden for 24 timer, eller uden netværk i en time, går højttaleren af sig selv tilbage til Boses software."
 }

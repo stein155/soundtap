@@ -181,7 +181,7 @@
   .check.boxed, .refused { scroll-margin-bottom: 110px; }
   .check.boxed { margin: 12px 16px 0; padding: 14px; border-radius: var(--radius); background: var(--warn-bg); box-shadow: inset 0 0 0 1px var(--warn-line); color: var(--warn-ink); }
 
-  /* Step 1: a tile per supported model, rows for the previews and another model. */
+  /* Step 1: a tile per supported model, rows for the untested models, the previews and another model. */
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 16px; }
   .tile {
     position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 10px 14px;
@@ -417,6 +417,15 @@
     <div class="tiles" id="picks" role="radiogroup" aria-labelledby="tested-title">
       <!-- Filled from versions.json: the supported models. -->
     </div>
+    <div class="picks-list" id="untestedPicks" role="radiogroup" aria-labelledby="untested-title" hidden>
+      <p class="picks-title" id="untested-title" data-i18n="speaker.untested">Not tested yet</p>
+      <p class="muted" data-i18n="speaker.untestedText">SoundTap installs on these, but nobody has tried it on one yet.</p>
+      <!-- Filled from versions.json: the untested models. -->
+    </div>
+    <label class="check boxed" id="untestedCheck" hidden>
+      <input type="checkbox" id="untestedAgree">
+      <span data-i18n="br.untestedAgree">SoundTap has not been tested on this model yet. After installing, I open the speaker's page or the SoundTap app and answer whether sound and network work. Without an answer within 24 hours, or without a network for an hour, the speaker goes back to Bose's software by itself.</span>
+    </label>
     <div class="picks-list" id="previewPicks" role="radiogroup" aria-labelledby="previews-title" hidden>
       <p class="picks-title" id="previews-title" data-i18n="speaker.previews">Preview, not validated</p>
       <p class="muted" data-i18n="speaker.previewsText">Worked out from Bose's own software.</p>
@@ -432,7 +441,7 @@
     <input type="hidden" id="model" value="">
     <div class="refused" id="pickNote" role="status" hidden>
       <p class="line" id="pickLine"></p>
-      <p class="muted" data-i18n="s1.otherHelp" data-href="https://github.com/stein155/soundtap/issues/new?template=device.yml">Have another model? <a href="https://github.com/stein155/soundtap/issues/new?template=device.yml">Help bring SoundTap to it</a>: it starts with reading a few details from the speaker, which changes nothing.</p>
+      <p class="muted" id="pickHelp" data-i18n="s1.otherHelp" data-href="https://github.com/stein155/soundtap/issues/new?template=device.yml">Have another model? <a href="https://github.com/stein155/soundtap/issues/new?template=device.yml">Help bring SoundTap to it</a>: it starts with reading a few details from the speaker, which changes nothing.</p>
     </div>
     <div class="actions sticky nav-only">
       <button type="button" class="primary" id="speakerNext" data-go="prepare" disabled data-i18n="nav.next">Next</button>
@@ -601,6 +610,7 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       <li id="nextSt10" data-i18n="next.st10">A SoundTouch 10 sweeps its lights from side to side while it starts.</li>
       <li data-i18n="next.wifi">Afterwards the speaker joins the Wi-Fi Bose's software was on. If it does not, it opens its own setup network, named after the speaker (for example <i>SoundTap ST10 A1B2C3</i>): join it, and the setup page lets you pick your Wi-Fi. A SoundTouch 20 needs a 2.4 GHz network.</li>
       <li data-i18n="next.open" data-href="http://soundtap.local">Then open <a href="http://soundtap.local">http://soundtap.local</a> on any phone, tablet or computer on the same network. Updates later come from the speaker's own page.</li>
+      <li id="nextUntested" data-i18n="next.untested" hidden><b>Then answer one question on the speaker's page or in the SoundTap app: do sound and network work?</b> SoundTap has not been tested on this model yet. Without an answer within 24 hours, or without a network for an hour, the speaker goes back to Bose's software by itself.</li>
       <li data-i18n="next.stuck" data-href="../owners/install/#when-something-goes-wrong">Not back after ten minutes? Keep it powered and see <a href="../owners/install/#when-something-goes-wrong">When something goes wrong</a>.</li>
     </ul>
     <div class="actions">
@@ -665,7 +675,8 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
 
   // versions.json beside this page names the models SoundTap installs on: the one table
   // install.sh and install.ps1 read too. The model is the hidden #model field: s<i> a
-  // supported rule, p<i> a preview rule, u<i> an unsupported one, "other" none of them.
+  // supported rule, t<i> an untested one, p<i> a preview rule, u<i> an unsupported one,
+  // "other" none of them.
   let table = null;
   const tableLoaded = Promise.all([
     fetch('versions.json', { cache: 'no-store' })
@@ -674,35 +685,53 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
   ]).then(([tab]) => {
     if (!Array.isArray(tab.supported) || !Array.isArray(tab.unsupported)) throw new Error('no table');
     if (!Array.isArray(tab.preview)) tab.preview = [];
+    if (!Array.isArray(tab.untested)) tab.untested = [];
     table = tab;
   }).catch(() => {});
 
-  // What the table says about a rule (null: a model it does not name): ok, preview (allowed
-  // once its own box is ticked) or no (not supported), as install.sh and install.ps1 say it.
+  // The newest release's version, once the page has looked it up. This page may be ahead of it:
+  // an untested model's rule names the last release that does not install on the model.
+  let newestRelease = '';
+  function releaseTakes(rule) {
+    const parts = (v) => {
+      const m = /^(\d+)\.(\d+)\.(\d+)(?:-alpha\.(\d+))?$/.exec(v || '');
+      return m && [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? Infinity : Number(m[4])];
+    };
+    const last = parts(rule.after), now = parts(newestRelease);
+    if (!last || !now) return true; // Not known: install.sh and install.ps1 look in the release's own feed.
+    const i = now.findIndex((n, k) => n !== last[k]);
+    return i >= 0 && now[i] > last[i];
+  }
+
+  // What the table says about a rule (null: a model it does not name): ok, preview or untested
+  // (allowed once its own box is ticked) or no (not supported, or not by a release that is out),
+  // as install.sh and install.ps1 say it.
   function judge(rule) {
-    if (!rule || !(rule.supported || rule.preview)) {
+    if (!rule || !(rule.supported || rule.preview || rule.untested)) {
       return { status: 'no', text: rule ? t('judge.noModel', { model: rule.model }) : t('judge.no') };
     }
     if (rule.preview) return { status: 'preview', text: t('judge.preview', { model: rule.model }) };
-    return { status: 'ok', text: '' };
+    if (rule.untested && !releaseTakes(rule)) return { status: 'no', text: t('judge.untestedLater', { model: rule.model }) };
+    return { status: rule.untested ? 'untested' : 'ok', text: '' };
   }
   function chosenRule() {
     const kind = model.value.charAt(0), i = Number(model.value.slice(1));
     if (!table) return null;
-    return (kind === 's' ? table.supported[i] : kind === 'p' ? table.preview[i]
+    return (kind === 's' ? table.supported[i] : kind === 't' ? table.untested[i] : kind === 'p' ? table.preview[i]
       : kind === 'u' ? table.unsupported[i] : null) || null;
   }
-  // The SoundTouch 20 (Series I or II), not its Series III preview: its setup network has its
+  // The SoundTouch 20 (Series I or II), not the untested Series III: its setup network has its
   // own address.
   const isSt20 = (rule = chosenRule()) => !!rule && !!rule.supported && rule.type === 'SoundTouch 20';
 
-  // A preview model goes on only with its own confirmation ticked. The box confirms one model:
-  // whatever changes the model clears it, so it never carries over to another preview.
+  // A preview or untested model goes on only with its own confirmation ticked. The box confirms
+  // one model: whatever changes the model clears it, so it never carries over to another one.
   let confirmedModel = '';
   function refresh() {
     if (model.value !== confirmedModel) {
       confirmedModel = model.value;
       $('previewAgree').checked = false;
+      $('untestedAgree').checked = false;
     }
   }
   model.addEventListener('change', refresh);
@@ -845,8 +874,8 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
     const TICK = '<span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
       'stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>';
 
-    // Step 1: the supported models as tiles, the previews and "another model" as rows, all
-    // from versions.json.
+    // Step 1: the supported models as tiles, the untested ones, the previews and "another
+    // model" as rows, all from versions.json.
     const ORDER = ['st10', 'st20', 'st300', 'wla'];
     function kindOf(rule) {
       if (!rule) return '';
@@ -866,9 +895,9 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
         personalize();
         refresh();
         gate();
-        // What the choice asks for next (the preview box, or why it stops here) sits under
-        // the lists: bring it into view.
-        const ask = !$('previewCheck').hidden ? $('previewCheck') : !$('pickNote').hidden ? $('pickNote') : null;
+        // What the choice asks for next (its box, or why it stops here) sits under the lists:
+        // bring it into view.
+        const ask = [$('untestedCheck'), $('previewCheck'), $('pickNote')].find((el) => !el.hidden);
         const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (ask) ask.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
       });
@@ -891,6 +920,8 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       table.supported.map((rule, i) => [rule, i])
         .sort((a, b) => ORDER.indexOf(kindOf(a[0])) - ORDER.indexOf(kindOf(b[0])))
         .forEach(([rule, i]) => $('picks').append(pickCard('s' + i, rule.model, 'tile', kindOf(rule))));
+      table.untested.forEach((rule, i) => $('untestedPicks').append(pickCard('t' + i, rule.model, 'pick-row')));
+      $('untestedPicks').hidden = !table.untested.length;
       table.preview.forEach((rule, i) => $('previewPicks').append(pickCard('p' + i, rule.model, 'pick-row')));
       $('previewPicks').hidden = !table.preview.length;
       $('otherPicks').append(pickCard('other', t('model.other'), 'pick-row other'));
@@ -899,21 +930,26 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
     // What the chosen model changes: the version it needs, how it enters setup mode, what
     // it shows while it starts. An unsupported model goes no further than step 1.
     function personalize() {
-      const value = $('model').value, rule = chosenRule(), kind = kindOf(rule);
-      const supported = !!(rule && (rule.supported || rule.preview));
-      const refused = !!value && !supported;
+      const value = $('model').value, rule = chosenRule();
+      // A Series III has the name of a SoundTouch 20 without its network chip: only a supported
+      // model gets the drawing and the steps of its kind.
+      const kind = rule && rule.supported ? kindOf(rule) : '';
+      const refused = !!value && judge(rule).status === 'no';
       $('pickNote').hidden = !refused;
+      $('pickHelp').hidden = !!(rule && rule.untested);
+      $('untestedCheck').hidden = refused || !(rule && rule.untested);
+      $('nextUntested').hidden = !(rule && rule.untested);
       $('previewCheck').hidden = !(rule && rule.preview);
       if (refused) $('pickLine').textContent = judge(rule).text;
       $('prepareModel').textContent = rule ? rule.model : '';
-      draw($('prepareArt'), rule && !rule.preview ? kind : '');
+      draw($('prepareArt'), kind);
       $('prepSt20').hidden = kind !== 'st20';
       $('prepSt300').hidden = kind !== 'st300';
       $('backSt300').hidden = !!kind && kind !== 'st300';
       show($('setupHow'), kind === 'st10' || kind === 'st20' ? 'setup.st1020' : kind ? 'setup.manual' : 'setup.any');
       $('nextSt20').hidden = !!kind && kind !== 'st20';
       $('nextSt10').hidden = !!kind && kind !== 'st10';
-      // Only the chosen model's upload page; both for a preview or no model.
+      // Only the chosen model's upload page; both for a preview, an untested one or no model.
       const known = !!rule && !!rule.supported;
       $('uploadSt20').hidden = known && !isSt20(rule);
       $('uploadOthers').hidden = known && isSt20(rule);
@@ -931,7 +967,9 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
     const agreed = () => $('agree').checked;
     function modelChosen() {
       const rule = chosenRule();
-      return !!(rule && (rule.supported || (rule.preview && $('previewAgree').checked)));
+      const status = judge(rule).status;
+      return status === 'ok' || (status === 'preview' && $('previewAgree').checked) ||
+        (status === 'untested' && $('untestedAgree').checked);
     }
     // A screen past the agreement or the model shows only once they are given: anything
     // else lands on the screen that asks for them.
@@ -999,6 +1037,7 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
     $('backDone').addEventListener('click', () => go(previous && previous !== 'back' ? previous : 'welcome'));
     $('agree').addEventListener('change', gate);
     $('previewAgree').addEventListener('change', gate);
+    $('untestedAgree').addEventListener('change', gate);
 
     // Step 4, the first route: the command for this computer, with the other systems one tap
     // away. On a phone the computer route is not the first choice.
@@ -1068,9 +1107,15 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
           alpha = alpha || found;
         }
         release = release || alpha;
+        newestRelease = release ? release.version : '';
       })
       .catch(() => { release = false; })
-      .then(showRelease);
+      .then(() => {
+        showRelease();
+        personalize();
+        // An untested model this release does not take: back to the step that says so.
+        if (allowed(current) !== current) open(current);
+      });
 
     function showRelease() {
       const box = $('release');
