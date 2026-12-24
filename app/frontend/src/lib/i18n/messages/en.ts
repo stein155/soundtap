@@ -512,6 +512,9 @@ const en = {
   openPlayer: 'Open player: {name}',
   tuneinError: 'TuneIn isn’t reachable. Try again.',
   // Podcasts.
+  // The podcasts' page, and the service an episode is from.
+  podTitle: 'Podcasts',
+  podSource: 'Podcast',
   podSearch: 'Search for a podcast',
   podContinue: 'Continue listening',
   podYours: 'Your podcasts',

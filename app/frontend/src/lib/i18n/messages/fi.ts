@@ -522,6 +522,8 @@ const fi: Messages = {
   openPlayer: 'Avaa soitin: {name}',
   tuneinError: 'TuneIn ei vastaa. Yritä uudelleen.',
   // Podcasts.
+  podTitle: 'Podcastit',
+  podSource: 'Podcast',
   podSearch: 'Hae podcastia',
   podContinue: 'Jatka kuuntelua',
   podYours: 'Podcastisi',

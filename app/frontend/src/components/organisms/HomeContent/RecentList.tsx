@@ -58,7 +58,7 @@ function RecentRow({ item, first, speaker, onPlay, onMore }: RowProps): ReactEle
             {name}
           </Text>
           <Text numberOfLines={1} style={rl.line}>
-            {recentLine(item, lang)}
+            {recentLine(item, lang, t)}
           </Text>
         </View>
       </Tap>

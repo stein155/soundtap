@@ -484,6 +484,8 @@ const zhHant: Messages = {
   openPlayer: '開啟播放器：{name}',
   tuneinError: '無法連上 TuneIn — 請再試一次',
   // Podcasts.
+  podTitle: 'Podcast',
+  podSource: 'Podcast',
   podSearch: '搜尋 Podcast',
   podContinue: '繼續收聽',
   podYours: '您的 Podcast',

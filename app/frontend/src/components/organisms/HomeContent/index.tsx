@@ -168,7 +168,7 @@ function RecentCard({
   return (
     <Card
       name={name}
-      sub={serviceName(item)}
+      sub={serviceName(item, t)}
       src={logoURL({ logo: item.art, tuneInId: item.tuneInId }, speaker)}
       onPress={onPlay}
       onLongPress={onMore}

@@ -86,7 +86,7 @@ function Bar({
   readonly onBack: () => void;
 }): ReactElement {
   const { t } = useI18n();
-  if (search === null) return <TopBar {...bar} onBack={onBack} icon="podcast" title="Podcasts" />;
+  if (search === null) return <TopBar {...bar} onBack={onBack} icon="podcast" title={t('podTitle')} />;
   return (
     <TopBar
       {...bar}
@@ -120,7 +120,7 @@ export function Podcasts({
   onHold,
   onPick,
 }: Props): ReactElement {
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   const household = usePodcasts(speaker, beatOf(player), onPick === undefined);
   const search = usePodcastSearch(searchCountry(lang));
   const field = useField();
@@ -137,7 +137,7 @@ export function Podcasts({
   const open = onPick ?? setShow;
   return (
     <Sheet
-      label="Podcasts"
+      label={t('podTitle')}
       scrollKey={`podcasts|${show?.feed ?? String(inSearch)}`}
       bar={
         <Bar

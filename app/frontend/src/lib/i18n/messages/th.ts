@@ -484,6 +484,8 @@ const th: Messages = {
   openPlayer: 'เปิดเครื่องเล่น: {name}',
   tuneinError: 'ติดต่อ TuneIn ไม่ได้ — ลองอีกครั้ง',
   // Podcasts.
+  podTitle: 'พอดแคสต์',
+  podSource: 'พอดแคสต์',
   podSearch: 'ค้นหาพอดแคสต์',
   podContinue: 'ฟังต่อ',
   podYours: 'พอดแคสต์ของคุณ',

@@ -527,6 +527,8 @@ const hu: Messages = {
   openPlayer: 'Lejátszó megnyitása: {name}',
   tuneinError: 'A TuneIn nem érhető el – próbálja újra',
   // Podcasts.
+  podTitle: 'Podcastok',
+  podSource: 'Podcast',
   podSearch: 'Podcast keresése',
   podContinue: 'Hallgatás folytatása',
   podYours: 'Az Ön podcastjai',

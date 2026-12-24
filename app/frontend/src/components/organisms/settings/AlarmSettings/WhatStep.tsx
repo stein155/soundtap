@@ -57,7 +57,7 @@ function useChoices({
   const fromFound = (item: AlarmItem): Choice => ({
     key: 'found',
     name: item.name,
-    sub: serviceName(item),
+    sub: serviceName(item, t),
     logo: logoURL(
       { logo: item.art, tuneInId: item.source === 'TUNEIN' ? item.location : null },
       speaker

@@ -516,6 +516,8 @@ const nb: Messages = {
   openPlayer: 'Åpne spiller: {name}',
   tuneinError: 'Fikk ikke kontakt med TuneIn. Prøv igjen.',
   // Podcasts.
+  podTitle: 'Podkaster',
+  podSource: 'Podkast',
   podSearch: 'Søk etter en podkast',
   podContinue: 'Fortsett å lytte',
   podYours: 'Dine podkaster',

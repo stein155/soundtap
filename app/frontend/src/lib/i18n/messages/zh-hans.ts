@@ -482,6 +482,8 @@ const zhHans: Messages = {
   openPlayer: '打开播放器：{name}',
   tuneinError: '无法连接 TuneIn — 请重试',
   // Podcasts.
+  podTitle: '播客',
+  podSource: '播客',
   podSearch: '搜索播客',
   podContinue: '继续收听',
   podYours: '您的播客',

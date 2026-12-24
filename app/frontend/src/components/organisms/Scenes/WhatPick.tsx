@@ -67,7 +67,7 @@ function useChoices(
     stored: items.map(({ slot, plays }, i) =>
       choice(String(slot), plays, `${t('alarmPreset')} ${slot}`, i === chosen)
     ),
-    other: other.map((one) => choice('found', one, serviceName(one), same(one, item))),
+    other: other.map((one) => choice('found', one, serviceName(one, t), same(one, item))),
     chosen: chosen < 0 && other.some((one) => same(one, item)) ? items.length : chosen,
   };
 }

@@ -507,6 +507,8 @@ const ko: Messages = {
   openPlayer: '플레이어 열기: {name}',
   tuneinError: 'TuneIn에 연결할 수 없습니다. 다시 시도하십시오',
   // Podcasts.
+  podTitle: '팟캐스트',
+  podSource: '팟캐스트',
   podSearch: '팟캐스트 검색',
   podContinue: '이어서 듣기',
   podYours: '내 팟캐스트',

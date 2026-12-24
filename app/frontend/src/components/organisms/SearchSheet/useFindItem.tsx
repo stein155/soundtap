@@ -4,7 +4,7 @@
 import { useState, type ReactElement } from 'react';
 import { usePodcastsHere } from '../../../hooks/usePodcastsHere';
 import { useSpotifyReady } from '../../../hooks/useSpotifyReady';
-import { useI18n } from '../../../lib/i18n';
+import { useI18n, type TranslateFn } from '../../../lib/i18n';
 import { podcastEntry } from '../../../lib/podcasts';
 import type { AlarmItem, Player } from '../../../lib/types';
 import { SetItem } from '../../molecules/SetItem';
@@ -12,12 +12,13 @@ import { SheetModal } from '../../molecules/SheetModal';
 import { Podcasts } from '../Podcasts';
 import { SearchPick, type Service } from './SearchPick';
 
+// Brand names, not translated; a podcast is named in the page's language.
 const SERVICE: Partial<Record<string, string>> = {
   SPOTIFY: 'Spotify',
   TUNEIN: 'TuneIn',
-  PODCAST: 'Podcast',
 };
-export const serviceName = ({ source }: AlarmItem): string => SERVICE[source] ?? source;
+export const serviceName = ({ source }: AlarmItem, t: TranslateFn): string =>
+  source === 'PODCAST' ? t('podSource') : (SERVICE[source] ?? source);
 
 const NOTHING: Player = { status: 'idle', station: null };
 
@@ -42,7 +43,7 @@ export function useFindItem(
     <>
       <SetItem icon="search" label="TuneIn" onPress={find('tunein')} />
       {spotify && <SetItem icon="search" label="Spotify" onPress={find('spotify')} />}
-      {podcasts && <SetItem icon="podcast" label="Podcasts" onPress={find('podcasts')} />}
+      {podcasts && <SetItem icon="podcast" label={t('podTitle')} onPress={find('podcasts')} />}
     </>
   );
   const page = (

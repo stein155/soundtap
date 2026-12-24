@@ -522,6 +522,8 @@ const ro: Messages = {
   openPlayer: 'Deschideți playerul: {name}',
   tuneinError: 'TuneIn nu poate fi contactat – încercați din nou',
   // Podcasts.
+  podTitle: 'Podcasturi',
+  podSource: 'Podcast',
   podSearch: 'Caută un podcast',
   podContinue: 'Continuă ascultarea',
   podYours: 'Podcasturile tale',

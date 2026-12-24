@@ -517,6 +517,8 @@ const tr: Messages = {
   openPlayer: 'Oynatıcıyı aç: {name}',
   tuneinError: 'TuneIn’e ulaşılamadı – tekrar deneyin',
   // Podcasts.
+  podTitle: 'Podcast’ler',
+  podSource: 'Podcast',
   podSearch: 'Podcast ara',
   podContinue: 'Dinlemeye devam et',
   podYours: 'Podcast’leriniz',

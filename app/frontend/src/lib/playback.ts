@@ -137,18 +137,21 @@ export function describePlayback(
   };
 }
 
-// Brand names, not translated. Any other station source is internet radio.
+// Brand names, not translated. Any other station source is internet radio, but a podcast,
+// which is named in the page's language.
 const SERVICE_NAME: Record<string, string> = {
   SPOTIFY: 'Spotify',
   AIRPLAY: 'AirPlay',
   UPNP: 'UPnP',
-  PODCAST: 'Podcast',
 };
+const radioSource = (source: string): boolean =>
+  source !== 'PODCAST' && SERVICE_NAME[source] === undefined;
 
 // Which source a view is from, for the heading of the now-playing screen: the service
 // of a station, the input, or "Standby".
 export function sourceName(view: PlaybackView, t: TranslateFn): string {
-  if (view.artwork.kind === 'station') return SERVICE_NAME[view.source] ?? 'TuneIn';
+  if (view.artwork.kind === 'station')
+    return view.source === 'PODCAST' ? t('podSource') : (SERVICE_NAME[view.source] ?? 'TuneIn');
   if (view.artwork.kind === 'bluetooth') return t(SOURCE_LABEL.bluetooth);
   return view.artwork.kind === 'speaker' ? t('standby') : view.title;
 }
@@ -158,7 +161,7 @@ export function sourceName(view: PlaybackView, t: TranslateFn): string {
 // song says live, and paused radio says paused: its song is no longer current.
 export function sourceLine(view: PlaybackView, t: TranslateFn): string {
   if (view.artwork.kind === 'speaker') return '';
-  const radio = view.artwork.kind === 'station' && !SERVICE_NAME[view.source];
+  const radio = view.artwork.kind === 'station' && radioSource(view.source);
   const paused = view.artwork.kind === 'station' && !view.live;
   const tail = radio && paused ? t('paused') : view.detail || quietTail(radio, paused, t);
   return [tail, sourceName(view, t)].filter(Boolean).join(' · ');
@@ -166,7 +169,7 @@ export function sourceLine(view: PlaybackView, t: TranslateFn): string {
 
 // The same line on the now playing page, whose top bar already names the source.
 export function detailLine(view: PlaybackView, t: TranslateFn): string {
-  const pausedRadio = view.artwork.kind === 'station' && !SERVICE_NAME[view.source] && !view.live;
+  const pausedRadio = view.artwork.kind === 'station' && radioSource(view.source) && !view.live;
   return view.detail && !pausedRadio ? view.detail : sourceLine(view, t);
 }
 

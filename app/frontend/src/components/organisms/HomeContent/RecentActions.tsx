@@ -47,7 +47,7 @@ export function RecentActions({
             <ActionsHead
               src={logoURL({ logo: shown.art, tuneInId: shown.tuneInId }, speaker)}
               name={name}
-              sub={recentLine(shown, lang)}
+              sub={recentLine(shown, lang, t)}
               onClose={close}
             />
             <View style={rl.actions}>

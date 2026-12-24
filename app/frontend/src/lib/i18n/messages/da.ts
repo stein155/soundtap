@@ -516,6 +516,8 @@ const da: Messages = {
   openPlayer: 'Åbn afspiller: {name}',
   tuneinError: 'Kunne ikke nå TuneIn. Prøv igen.',
   // Podcasts.
+  podTitle: 'Podcasts',
+  podSource: 'Podcast',
   podSearch: 'Søg efter en podcast',
   podContinue: 'Lyt videre',
   podYours: 'Dine podcasts',

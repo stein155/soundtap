@@ -523,6 +523,8 @@ const es: Messages = {
   openPlayer: 'Abrir reproductor: {name}',
   tuneinError: 'No se puede acceder a TuneIn. Inténtalo de nuevo.',
   // Podcasts.
+  podTitle: 'Podcasts',
+  podSource: 'Podcast',
   podSearch: 'Buscar un podcast',
   podContinue: 'Seguir escuchando',
   podYours: 'Tus podcasts',

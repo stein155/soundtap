@@ -56,7 +56,7 @@ function WhatRow({
         <Text numberOfLines={1} style={e.name}>
           {item ? item.name : t('alarmWhatTitle')}
         </Text>
-        {item && <Text style={e.sub}>{serviceName(item)}</Text>}
+        {item && <Text style={e.sub}>{serviceName(item, t)}</Text>}
       </View>
       <View aria-hidden>
         <Icon.chevron

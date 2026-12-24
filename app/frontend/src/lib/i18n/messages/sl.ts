@@ -520,6 +520,8 @@ const sl: Messages = {
   openPlayer: 'Odpri predvajalnik: {name}',
   tuneinError: 'TuneIn ni dosegljiv – poskusite znova',
   // Podcasts.
+  podTitle: 'Podcasti',
+  podSource: 'Podcast',
   podSearch: 'Poiščite podcast',
   podContinue: 'Nadaljujte s poslušanjem',
   podYours: 'Vaši podcasti',

@@ -20,6 +20,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A scene stamped far in the future, by a speaker with a wrong clock or by another device on your network, no longer stops your speakers from keeping the scenes you make after it.
 - A scene you made or changed reaches your other speakers again when one of them hangs. Before, one speaker that took the request and never answered stopped all scene updates until the speaker that sent them restarted.
 - Podcast names and episode titles keep their curly quotes, dashes and euro signs. Before, shows that publish their feed in a Windows encoding lost them.
+- The *Podcasts* page and the word *Podcast* under an episode, a recent item, a preset, an alarm or a scene are now in your language. They were in English in every language.
 
 ## [v0.1.0-alpha.47] - 2026-12-24
 

@@ -137,14 +137,14 @@ export function Unread({
   const { t } = useI18n();
   if (state === 'old')
     return (
-      <SheetEmpty icon="podcast" title="Podcasts">
+      <SheetEmpty icon="podcast" title={t('podTitle')}>
         {t('podNeedsUpdate')}
       </SheetEmpty>
     );
   return (
     <SheetEmpty
       icon="wifiOff"
-      title="Podcasts"
+      title={t('podTitle')}
       action={
         <Button variant="stockholm" onPress={onRetry}>
           {t('reconnect')}

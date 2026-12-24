@@ -528,6 +528,8 @@ const fr: Messages = {
   openPlayer: 'Ouvrir le lecteur : {name}',
   tuneinError: 'TuneIn est injoignable. Réessayez.',
   // Podcasts.
+  podTitle: 'Podcasts',
+  podSource: 'Podcast',
   podSearch: 'Rechercher un podcast',
   podContinue: 'Reprendre l’écoute',
   podYours: 'Vos podcasts',

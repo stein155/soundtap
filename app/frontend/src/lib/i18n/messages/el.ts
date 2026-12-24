@@ -531,6 +531,8 @@ const el: Messages = {
   openPlayer: 'Άνοιγμα αναπαραγωγής: {name}',
   tuneinError: 'Δεν είναι δυνατή η σύνδεση με το TuneIn – δοκιμάστε ξανά',
   // Podcasts.
+  podTitle: 'Podcast',
+  podSource: 'Podcast',
   podSearch: 'Αναζήτηση podcast',
   podContinue: 'Συνέχεια ακρόασης',
   podYours: 'Τα podcast σας',

@@ -521,6 +521,8 @@ const ja: Messages = {
   openPlayer: 'プレーヤーを開く：{name}',
   tuneinError: 'TuneInに接続できません。もう一度お試しください',
   // Podcasts.
+  podTitle: 'ポッドキャスト',
+  podSource: 'ポッドキャスト',
   podSearch: 'ポッドキャストを検索',
   podContinue: '続きを聴く',
   podYours: 'あなたのポッドキャスト',

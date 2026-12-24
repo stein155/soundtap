@@ -516,6 +516,8 @@ const ru: Messages = {
   openPlayer: 'Открыть плеер: {name}',
   tuneinError: 'Нет связи с TuneIn — повторите попытку',
   // Podcasts.
+  podTitle: 'Подкасты',
+  podSource: 'Подкаст',
   podSearch: 'Найти подкаст',
   podContinue: 'Продолжить прослушивание',
   podYours: 'Ваши подкасты',

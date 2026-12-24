@@ -517,6 +517,8 @@ const sv: Messages = {
   openPlayer: 'Öppna spelare: {name}',
   tuneinError: 'Kunde inte nå TuneIn. Försök igen.',
   // Podcasts.
+  podTitle: 'Podcaster',
+  podSource: 'Podcast',
   podSearch: 'Sök efter en podcast',
   podContinue: 'Fortsätt lyssna',
   podYours: 'Dina podcaster',

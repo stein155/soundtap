@@ -532,6 +532,8 @@ const de: Messages = {
   openPlayer: 'Player öffnen: {name}',
   tuneinError: 'TuneIn ist nicht erreichbar. Versuchen Sie es erneut.',
   // Podcasts.
+  podTitle: 'Podcasts',
+  podSource: 'Podcast',
   podSearch: 'Podcast suchen',
   podContinue: 'Weiterhören',
   podYours: 'Ihre Podcasts',

@@ -520,6 +520,8 @@ const pl: Messages = {
   openPlayer: 'Otwórz odtwarzacz: {name}',
   tuneinError: 'Nie można połączyć z TuneIn — spróbuj ponownie',
   // Podcasts.
+  podTitle: 'Podcasty',
+  podSource: 'Podcast',
   podSearch: 'Szukaj podcastu',
   podContinue: 'Słuchaj dalej',
   podYours: 'Twoje podcasty',

@@ -515,6 +515,8 @@ const cs: Messages = {
   openPlayer: 'Otevřít přehrávač: {name}',
   tuneinError: 'Nepodařilo se spojit s TuneIn – zkuste to znovu',
   // Podcasts.
+  podTitle: 'Podcasty',
+  podSource: 'Podcast',
   podSearch: 'Hledat podcast',
   podContinue: 'Pokračovat v poslechu',
   podYours: 'Vaše podcasty',

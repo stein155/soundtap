@@ -254,6 +254,8 @@ describe('translation quality', () => {
     'minutes', // fr
     'compilations', // fr
     'tone',
+    'podcast', // da, de, fr, nl and more
+    'podcasts',
     'preset', // de, it, nl: the word Bose's app uses
     'update  name', // "Update · {name}" in de and nl
     'volume n', // "volume {n}" in af, fr, it, nl, pt

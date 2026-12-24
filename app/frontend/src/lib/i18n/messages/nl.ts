@@ -519,6 +519,8 @@ const nl: Messages = {
   openPlayer: 'Speler openen: {name}',
   tuneinError: 'TuneIn is niet bereikbaar. Probeer het opnieuw.',
   // Podcasts.
+  podTitle: 'Podcasts',
+  podSource: 'Podcast',
   podSearch: 'Zoek een podcast',
   podContinue: 'Verder luisteren',
   podYours: 'Jouw podcasts',
