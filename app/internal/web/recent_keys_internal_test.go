@@ -9,7 +9,8 @@ import (
 )
 
 // A station left by a key goes on the recent list however the key came: the speaker's
-// preset button, POWER, AUX, or a preset played through the API. Before, only the web
+// preset button, POWER, AUX, a preset played through the API or Bluetooth picked in the
+// app, which records the station alone, not an AUX passed on the way. Before, only the web
 // API's own changes recorded it, so a station changed on the speaker never showed up.
 func TestKeysPutTheStationTheyLeaveOnTheRecentList(t *testing.T) {
 	t.Parallel()
@@ -26,6 +27,17 @@ func TestKeysPutTheStationTheyLeaveOnTheRecentList(t *testing.T) {
 
 			if rec := radioDo(t, srv.Handler(), http.MethodPost, "/api/play/2", ""); rec.Code != http.StatusOK {
 				t.Fatalf("play = %d %s", rec.Code, rec.Body)
+			}
+		}},
+		{"bluetooth picked in the app", func(t *testing.T, srv *Server, _ *countingBackend) {
+			t.Helper()
+
+			srv.userSources, srv.btPresent = []string{"AUX", "BLUETOOTH"}, func() bool { return true }
+
+			rec := radioDo(t, srv.Handler(), http.MethodPost, "/api/user-source", `{"source":"BLUETOOTH"}`,
+				"Content-Type", "application/json")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("pick = %d %s", rec.Code, rec.Body)
 			}
 		}},
 	} {

@@ -91,10 +91,14 @@ func (s *Server) setUserSource(w http.ResponseWriter, r *http.Request) {
 	if s.pickInput != nil {
 		err = s.pickInput(body.Source)
 	} else {
-		err = s.backend.Key(ctx, "AUX_INPUT")
-		if err == nil && body.Source == sourceBluetooth {
-			err = s.backend.Key(ctx, "SOURCE_TOGGLE")
+		// One key: AUX first and then a toggle put the AUX passed on the way on the
+		// recent list.
+		key := "AUX_INPUT"
+		if body.Source == sourceBluetooth {
+			key = sourceBluetooth
 		}
+
+		err = s.backend.Key(ctx, key)
 	}
 
 	if err != nil {

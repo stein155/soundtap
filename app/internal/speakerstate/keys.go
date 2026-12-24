@@ -127,10 +127,6 @@ func (s *Speaker) pressKey(key string, origin speaker.Origin, guard func(*Status
 
 		s.unlock()
 
-		if leave != nil {
-			leave(before)
-		}
-
 		if volChanged != nil {
 			volChanged()
 		}
@@ -141,6 +137,10 @@ func (s *Speaker) pressKey(key string, origin speaker.Origin, guard func(*Status
 
 		if standby != nil {
 			standby()
+		}
+
+		if leave != nil {
+			leave(before) // last: it writes the recent list to flash, which must not hold the key back
 		}
 	}()
 
