@@ -72,8 +72,8 @@ if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
 	# As binky, because that is the model this dry run knows: it checks the boot chain
 	# order and the mainline recipes, and those are the Wireless Link's. The ST10 takes the
 	# same sm2 chain, which TestTriModelDispatch above covers.
-	# The runs share nothing (each has its own flash files and listening port) and
-	# take minutes each, so they run side by side.
+	# The runs share nothing (each has its own flash files and listening port), so they
+	# run side by side.
 	dryrun() { python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders "$@" >/dev/null; }
 	dryrun --variant binky "${DIST}" &
 	binky=$!

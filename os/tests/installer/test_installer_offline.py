@@ -210,6 +210,11 @@ class Coordinator:
                 return None
             head += part
         size = struct.unpack(">I", head)[0]
+        # The installer writes the length and the body apart, so its kernel holds the body until
+        # the length is acknowledged: 40 ms for every chunk, three minutes for a whole package.
+        # Linux acknowledges at once when told to, which it forgets again; macOS has no such option.
+        if hasattr(socket, "TCP_QUICKACK"):
+            conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_QUICKACK, 1)
         body = b""
         while len(body) < size:
             part = conn.recv(size - len(body))
