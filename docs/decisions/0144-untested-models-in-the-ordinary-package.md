@@ -70,6 +70,10 @@ Alternatives that lost:
 - ADR 0133's preview package and feed stay for the Portable, the SA-5 and the adapters. The feeds
   move the device ids 0x0924, 0x093B and 0x093C to `updates/soundtouch`, with the first release
   whose installer takes them and not before: an older package refuses these boards.
+- The installer page and scripts are published from `main` and can be ahead of the newest
+  release. The scripts and the speaker's own list start an untested model only when that
+  release's feed lists its device id, and the page compares the release with `after` in
+  `versions.json`. `feed_check.py` holds a feed to the split of the release it names.
 - `untested` comes off a board only with its hardware record, as `preview` does.
 - Do not mark a board `untested` that the simulator test does not cover, and do not infer from a
   pass that the board works.

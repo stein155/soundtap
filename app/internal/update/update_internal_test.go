@@ -296,14 +296,27 @@ func TestOpenCore(t *testing.T) {
 
 	hub[feedPath] = validFeed
 
-	feed, err := mgr.StockFeed(t.Context(), nil)
+	feed, err := mgr.StockFeed(t.Context(), "", nil)
 	if err != nil || feed != "https://github.com/"+Repo+"/releases/download/os-v0.2.0/soundtouch" {
 		t.Fatalf("feed %q: %v", feed, err)
 	}
 
+	// A feed from before a model was in it: Bose's updater would find nothing there.
+	_, err = mgr.StockFeed(t.Context(), "0x093B", nil)
+	if !errors.Is(err, errStockDevice) {
+		t.Fatalf("a feed without the speaker's device: %v, want errStockDevice", err)
+	}
+
+	hub[feedPath] = strings.Replace(validFeed, "<DEVICE>", `<DEVICE ID="0x093B">`, 1)
+
+	_, err = mgr.StockFeed(t.Context(), "0x093B", nil)
+	if err != nil {
+		t.Fatalf("a feed with the speaker's device: %v", err)
+	}
+
 	hub[feedPath] = strings.ReplaceAll(validFeed, "https://github.com", "https://example.org")
 
-	_, err = mgr.StockFeed(t.Context(), nil)
+	_, err = mgr.StockFeed(t.Context(), "", nil)
 	if !errors.Is(err, errStockFeed) {
 		t.Fatal("stock feed accepted a different origin")
 	}
@@ -311,7 +324,7 @@ func TestOpenCore(t *testing.T) {
 	hub[feedPath] = validFeed
 	hub[asset] = "changed"
 
-	_, err = mgr.StockFeed(t.Context(), nil)
+	_, err = mgr.StockFeed(t.Context(), "", nil)
 	if err == nil {
 		t.Fatal("stock feed accepted a different package")
 	}
@@ -563,7 +576,7 @@ func TestStockFeedUsesGitHubDigest(t *testing.T) {
 
 		downloads.Store(0)
 
-		return mgr.StockFeed(ctx, progress)
+		return mgr.StockFeed(ctx, "", progress)
 	}
 
 	stall.Store(true)

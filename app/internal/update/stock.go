@@ -21,8 +21,10 @@ import (
 // digest, as GitHub computed it on upload, matches the production signature. A release
 // GitHub keeps no digest for is downloaded and hashed here instead, without keeping a
 // second image in RAM; that takes minutes on a busy speaker (an ST20 playing took 9.5).
-// progress gets the share hashed so far in percent when the size is known.
-func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (string, error) {
+// progress gets the share hashed so far in percent when the size is known. device is the id
+// Bose's index knows the speaker by, for a model not every release installs on: a feed that
+// does not list it is refused, since Bose's updater would find nothing there. "" asks nothing.
+func (m *Manager) StockFeed(ctx context.Context, device string, progress func(percent int)) (string, error) {
 	rel, err := m.LatestCore(ctx, "0.0.0")
 	if err == nil && rel == nil {
 		rel, err = m.LatestCore(ctx, "0.0.0-alpha.1")
@@ -56,7 +58,7 @@ func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (st
 			progress(whole)
 		}
 
-		return m.checkedFeed(ctx, rel.TagName, asset.Size)
+		return m.checkedFeed(ctx, rel.TagName, asset.Size, device)
 	}
 
 	body, total, err := m.get(ctx, m.coreDownload, base)
@@ -77,7 +79,7 @@ func (m *Manager) StockFeed(ctx context.Context, progress func(percent int)) (st
 		return "", fmt.Errorf("%w: %w", errStockDigest, err)
 	}
 
-	return m.checkedFeed(ctx, rel.TagName, size)
+	return m.checkedFeed(ctx, rel.TagName, size, device)
 }
 
 // githubDigest holds the signed statement to the sha256 digest GitHub lists for the
@@ -142,8 +144,17 @@ type stockRelease struct {
 	Images []stockImage `xml:"IMAGE"`
 }
 
-// Require every device in the normal feed to name just the package we hashed.
-func (m *Manager) checkedFeed(ctx context.Context, tag string, size int64) (string, error) {
+// errStockDevice: the newest release does not install on this model yet (ADR 0144).
+var errStockDevice = errors.New("the newest release does not list this speaker's model")
+
+type stockDevice struct {
+	ID       string         `xml:"ID,attr"`
+	Releases []stockRelease `xml:"HARDWARE>RELEASE"`
+}
+
+// Require every device in the normal feed to name just the package we hashed, and device,
+// unless "", to be one of them.
+func (m *Manager) checkedFeed(ctx context.Context, tag string, size int64, device string) (string, error) {
 	const limit = 64 << 10
 
 	path := Repo + "/releases/download/" + tag
@@ -156,23 +167,39 @@ func (m *Manager) checkedFeed(ctx context.Context, tag string, size int64) (stri
 	defer func() { _ = body.Close() }()
 
 	var index struct {
-		XMLName xml.Name       `xml:"INDEX"`
-		Entries []stockRelease `xml:"DEVICE>HARDWARE>RELEASE"`
+		XMLName xml.Name      `xml:"INDEX"`
+		Devices []stockDevice `xml:"DEVICE"`
 	}
 
 	data, err := io.ReadAll(io.LimitReader(body, limit))
-	if err != nil || xml.Unmarshal(data, &index) != nil || len(index.Entries) == 0 {
+	if err != nil || xml.Unmarshal(data, &index) != nil {
 		return "", errStockFeed
 	}
 
 	name, _ := coreAsset(tag)
 
 	expected := stockImage{Name: name, Size: size}
-	for _, entry := range index.Entries {
-		if entry.Host != "https://github.com" || entry.Path != path ||
-			len(entry.Images) != 1 || entry.Images[0] != expected {
-			return "", errStockFeed
+	entries, listed := 0, device == ""
+
+	for _, dev := range index.Devices {
+		listed = listed || strings.EqualFold(dev.ID, device)
+
+		for _, entry := range dev.Releases {
+			entries++
+
+			if entry.Host != "https://github.com" || entry.Path != path ||
+				len(entry.Images) != 1 || entry.Images[0] != expected {
+				return "", errStockFeed
+			}
 		}
+	}
+
+	if entries == 0 {
+		return "", errStockFeed
+	}
+
+	if !listed {
+		return "", fmt.Errorf("%w (%s)", errStockDevice, device)
 	}
 
 	return url, nil

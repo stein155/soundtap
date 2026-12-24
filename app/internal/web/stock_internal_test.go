@@ -94,7 +94,7 @@ func TestStockInstall(t *testing.T) {
 
 	hashing := make(chan struct{}, 3)
 
-	server.stock.feed = func(ctx context.Context, progress func(int)) (string, error) {
+	server.stock.feed = func(ctx context.Context, _ string, progress func(int)) (string, error) {
 		progress(40)
 
 		hashing <- struct{}{}

@@ -65,7 +65,7 @@ type stockRegistry struct {
 	scanned  time.Time
 	scanning bool
 	job      stockJob
-	feed     func(context.Context, func(int)) (string, error)
+	feed     func(ctx context.Context, device string, progress func(int)) (string, error)
 }
 
 func (reg *stockRegistry) set(peer *stockSpeaker, stage, reason string) {
@@ -153,6 +153,21 @@ type stockSpeaker struct {
 func (peer *stockSpeaker) untested() bool {
 	return peer.Model == "SoundTouch 30" ||
 		(peer.Model == "SoundTouch 20" && strings.EqualFold(peer.Module, "sm2"))
+}
+
+// feedDevice is the id Bose's update index knows an untested speaker by: a release from before
+// ADR 0144 does not list it. "" for every other model, which each release lists.
+func (peer *stockSpeaker) feedDevice() string {
+	switch {
+	case !peer.untested():
+		return ""
+	case peer.Model == "SoundTouch 20":
+		return "0x093B"
+	case strings.EqualFold(peer.Module, "sm2"):
+		return "0x093C"
+	default:
+		return "0x0924"
+	}
 }
 
 // The supported and untested lanes of docs/installer/versions.json, which
@@ -472,7 +487,7 @@ func (s *Server) stockStart(ctx context.Context, peer *stockSpeaker) {
 		feed = s.update.StockFeed
 	}
 
-	url, err := feed(ctx, func(percent int) {
+	url, err := feed(ctx, peer.feedDevice(), func(percent int) {
 		reg.mu.Lock()
 		if reg.job.peer == *peer && reg.job.stage == stageVerifying {
 			reg.job.percent = percent

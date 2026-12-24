@@ -103,13 +103,18 @@ func TestStockUntestedNeedsItsOwnConfirmation(t *testing.T) {
 	for _, line := range []struct {
 		peer     stockSpeaker
 		untested bool
+		device   string // the id in Bose's index the release's feed has to list
 	}{
-		{speaker("SoundTouch 20", "sm2"), true},
-		{speaker("SoundTouch 30", "sm2"), true},
-		{speaker("SoundTouch 30", "scm"), true},
-		{speaker("SoundTouch 20", "scm"), false},
+		{speaker("SoundTouch 20", "sm2"), true, "0x093B"},
+		{speaker("SoundTouch 30", "sm2"), true, "0x093C"},
+		{speaker("SoundTouch 30", "scm"), true, "0x0924"},
+		{speaker("SoundTouch 20", "scm"), false, ""},
 	} {
 		model := line.peer.Model + " on " + line.peer.Module
+
+		if device := line.peer.feedDevice(); device != line.device {
+			t.Errorf("%s: feed device %q, want %q", model, device, line.device)
+		}
 
 		listed, err := json.Marshal(line.peer)
 		if err != nil || strings.Contains(string(listed), `"untested":true`) != line.untested ||
@@ -123,7 +128,7 @@ func TestStockUntestedNeedsItsOwnConfirmation(t *testing.T) {
 		server.log = slog.New(slog.DiscardHandler)
 		server.stock.found = map[string]stockSpeaker{stockBoard: line.peer}
 		server.stock.scanned = time.Now()
-		server.stock.feed = func(context.Context, func(int)) (string, error) {
+		server.stock.feed = func(context.Context, string, func(int)) (string, error) {
 			asked <- struct{}{}
 
 			return "", io.EOF // The start ends here: nothing is asked of a speaker.
