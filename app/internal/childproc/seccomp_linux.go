@@ -130,13 +130,11 @@ const (
 	retAllow = unix.SECCOMP_RET_ALLOW
 	retEPERM = unix.SECCOMP_RET_ERRNO | uint32(unix.EPERM)
 
-	opLoad    = unix.BPF_LD | unix.BPF_W | unix.BPF_ABS
-	opJumpEq  = unix.BPF_JMP | unix.BPF_JEQ | unix.BPF_K
-	opJumpGE  = unix.BPF_JMP | unix.BPF_JGE | unix.BPF_K
-	opReturn  = unix.BPF_RET | unix.BPF_K
-	skipOne   = 1
-	perID     = 3 // load, compare, refuse
-	listBlock = 4 // load, compare, refuse, allow
+	opLoad   = unix.BPF_LD | unix.BPF_W | unix.BPF_ABS
+	opJumpEq = unix.BPF_JMP | unix.BPF_JEQ | unix.BPF_K
+	opJumpGE = unix.BPF_JMP | unix.BPF_JGE | unix.BPF_K
+	opReturn = unix.BPF_RET | unix.BPF_K
+	skipOne  = 1
 )
 
 func load(offset uint32) unix.SockFilter { return unix.SockFilter{Code: opLoad, K: offset} }
@@ -165,23 +163,10 @@ func denyRootProgram(table idTable) []unix.SockFilter {
 	}
 
 	for _, call := range table.calls {
-		switch call.rule {
-		case refuseCall:
-			prog = append(prog, ifNot(call.nr, skipOne), ret(retEPERM))
-		case refuseZero:
-			prog = append(prog, ifNot(call.nr, perID*call.ids+skipOne))
-
-			for n := range call.ids {
-				prog = append(prog, load(arg(n)), ifNot(0, skipOne), ret(retEPERM))
-			}
-
-			prog = append(prog, ret(retAllow))
-		case refuseList:
-			prog = append(prog, ifNot(call.nr, listBlock),
-				load(arg(0)), ifNot(0, skipOne), ret(retAllow), ret(retEPERM))
-		default: // a rule this filter does not know: refuse the call
-			prog = append(prog, ifNot(call.nr, skipOne), ret(retEPERM))
-		}
+		block := call.block()
+		//nolint:gosec // G115: a block is at most ten instructions
+		prog = append(prog, ifNot(call.nr, uint8(len(block))))
+		prog = append(prog, block...)
 	}
 
 	return append(prog, ret(retAllow))
@@ -208,6 +193,26 @@ func AttemptRoot() []RootAttempt {
 		{"setfsgid(0)", unix.Setfsgid(0)},
 		{"setgroups([0])", syscall.Setgroups([]int{0})},
 	}
+}
+
+// block is what the filter does once it has found the call's number: a verdict on every path.
+func (c idCall) block() []unix.SockFilter {
+	if c.rule == refuseZero {
+		var block []unix.SockFilter
+
+		for n := range c.ids {
+			block = append(block, load(arg(n)), ifNot(0, skipOne), ret(retEPERM))
+		}
+
+		return append(block, ret(retAllow))
+	}
+
+	if c.rule == refuseList {
+		return []unix.SockFilter{load(arg(0)), ifNot(0, skipOne), ret(retAllow), ret(retEPERM)}
+	}
+
+	// refuseCall, and any rule this filter does not know.
+	return []unix.SockFilter{ret(retEPERM)}
 }
 
 var (
