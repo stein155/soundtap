@@ -37,22 +37,39 @@ async function finish(target: AppTarget, ...at: typeof done) {
   expect(onClose).toHaveBeenCalled();
 }
 
+// What SoundTap says of itself at the address the wizard ended on.
+const soundTap = (info: string | null) => {
+  const fetched = vi.fn(async () =>
+    info === null ? Promise.reject(new TypeError('no answer')) : Promise.resolve(new Response(info))
+  );
+  vi.stubGlobal('fetch', fetched);
+  return fetched;
+};
+const expected = async (speaker: { ip: string; deviceID: string }) =>
+  waitFor(() => expect(expectTrial).toHaveBeenCalledWith(speaker));
+
 it('expects the question of a speaker that was found', async () => {
+  soundTap(null);
   await finish({ ip: '192.0.2.30', speaker: attic }, 'http://192.0.2.30', attic);
-  expect(expectTrial).toHaveBeenCalledWith({ ip: '192.0.2.30', deviceID: 'A0F6FD000030' });
+  await expected({ ip: '192.0.2.30', deviceID: 'A0F6FD000030' });
 });
 
-it('expects it after setup mode too, by the id Bose’s software told', async () => {
+it('expects it after setup mode too, by the id SoundTap goes by in the household', async () => {
+  // Its serial, where Bose's software told the MAC: the speaker is listed by the serial.
+  const fetched = soundTap('{"deviceId": "A0F6FD000030", "id": "070000P00000000AE"}');
   await finish('unseen', SETUP, attic);
-  expect(expectTrial).toHaveBeenCalledWith({ ip: '192.168.42.1', deviceID: 'A0F6FD000030' });
+  await expected({ ip: '192.168.42.1', deviceID: '070000P00000000AE' });
+  expect(fetched).toHaveBeenCalledWith(`${SETUP}/api/info`, expect.anything());
+});
+
+it('goes by the id Bose’s software told when SoundTap tells none', async () => {
+  soundTap(null);
+  await finish('unseen', SETUP, attic);
+  await expected({ ip: '192.168.42.1', deviceID: 'A0F6FD000030' });
 });
 
 it('asks SoundTap for the id when Bose’s software told nothing', async () => {
-  const fetched = vi.fn(async () => new Response('{"id": "A0F6FD000030", "name": "Attic"}'));
-  vi.stubGlobal('fetch', fetched);
+  soundTap('{"id": "A0F6FD000030", "name": "Attic"}');
   await finish('unseen', SETUP, null);
-  await waitFor(() =>
-    expect(expectTrial).toHaveBeenCalledWith({ ip: '192.168.42.1', deviceID: 'A0F6FD000030' })
-  );
-  expect(fetched).toHaveBeenCalledWith(`${SETUP}/api/info`, expect.anything());
+  await expected({ ip: '192.168.42.1', deviceID: 'A0F6FD000030' });
 });

@@ -9,9 +9,10 @@ import type { AppTarget } from './appTarget';
 
 // The question of an untested model opens by itself once the speaker is in the household. One
 // that went through setup mode can answer on its own network here, at an address it does not keep:
-// its id finds it there, which SoundTap tells when Bose's software did not.
+// its id finds it there. SoundTap tells that id: it is the speaker's serial where it can read one,
+// and only else the MAC Bose's software told.
 async function expectAt(origin: string, speaker: StockSpeaker | null): Promise<void> {
-  const deviceID = speaker?.deviceID || (await soundTapId(origin));
+  const deviceID = (await soundTapId(origin)) || (speaker?.deviceID ?? '');
   expectTrial({ ip: new URL(origin).hostname, deviceID });
 }
 
