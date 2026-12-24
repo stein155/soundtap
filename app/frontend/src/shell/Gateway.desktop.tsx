@@ -145,6 +145,29 @@ function useGateway(searching: boolean) {
       stopped = true;
     };
   }, [active, searching, round]);
+  // Nothing found: a laptop often starts before its Wi-Fi does, and the page then stayed on
+  // "Search again" with the speaker back within seconds. While the window shows, the speaker
+  // used last is asked again now and then, and a network that comes back searches again.
+  const again = useEffectEvent(restart);
+  useEffect(() => {
+    if (!failed || !searching) return undefined;
+    let stopped = false;
+    const ask = () => {
+      const kept = readPref(GATEWAY_PREF);
+      if (!kept || document.visibilityState !== 'visible') return;
+      void answers(kept).then((ok) => {
+        if (ok && !stopped) found(kept);
+      });
+    };
+    const online = () => again();
+    const timer = setInterval(ask, CHECK_MS);
+    window.addEventListener('online', online);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener('online', online);
+    };
+  }, [failed, searching]);
   return { active, failed, stale, connect, forget, again: restart, first: round === 0 };
 }
 

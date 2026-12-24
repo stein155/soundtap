@@ -65,6 +65,40 @@ describe('the desktop app starts', () => {
   });
 });
 
+// Started before the network was there (a laptop that wakes up), the search finds nothing.
+describe('the desktop app that found no speaker', () => {
+  const lateAnswer = () => {
+    const fetchMock = vi.fn(async () => Promise.resolve(new Response('{"api":1}')));
+    vi.stubGlobal('fetch', fetchMock.mockResolvedValueOnce(new Response('', { status: 503 })));
+    invoke.mockResolvedValueOnce([]);
+    localStorage.setItem('soundtap.gateway', KEPT);
+  };
+
+  it('searches again by itself when the network comes back', async () => {
+    lateAnswer();
+    start();
+    await screen.findByText('Search again');
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(await screen.findByText('home')).toBeInTheDocument();
+  });
+
+  it('asks the speaker used last again now and then', async () => {
+    vi.useFakeTimers();
+    try {
+      lateAnswer();
+      start();
+      await act(async () => vi.advanceTimersByTimeAsync(100));
+      expect(screen.getByText('Search again')).toBeInTheDocument();
+      await act(async () => vi.advanceTimersByTimeAsync(15_000));
+      expect(screen.getByText('home')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 // Once in use, the app asks its speaker whether it is still there only while the window is
 // visible: a hidden window asks nothing, and showing it asks at once.
 describe('the desktop app in use', () => {
