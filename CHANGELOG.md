@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.46] - 2026-12-24
+
 ### Fixed
 
 - Recently played now also lists a station you switched away from on the speaker itself: with a preset button, the power button, the AUX or Bluetooth button or the remote, and when the app picks AUX or Bluetooth on a speaker other than the SoundTouch 300. Before, only a change made in the app or web page put it there.
