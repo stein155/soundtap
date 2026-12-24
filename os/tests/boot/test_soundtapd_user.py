@@ -131,6 +131,22 @@ class MigrateNVOwner(unittest.TestCase):
             log = init.log.read_text() if init.log.exists() else ""
             return [c.replace(d, "") for c in owner_calls(init)], log
 
+    def test_a_link_in_librespots_tree_is_not_followed(self) -> None:
+        """A link librespot left in place of its system directory is replaced, and root's chmod stays off its target."""
+        with tempfile.TemporaryDirectory() as d:
+            init = InitScript(d)
+            for cmd in ("chown", "chgrp", "chmod"):
+                init.stub(cmd)
+            (init.run_dir / "persistent-storage").touch()
+            target = Path(d) / "elsewhere"
+            target.mkdir()
+            (init.nv / "spotify").mkdir(parents=True)
+            (init.nv / "spotify" / "system").symlink_to(target)
+            init.run("SOUNDTAPD_USER=soundtapd\nmigrate_nv_owner")
+            system = init.nv / "spotify" / "system"
+            self.assertFalse(system.is_symlink(), "root's chmod 0700 follows the link")
+            self.assertTrue(system.is_dir())
+
     def test_first_boot_hands_everything_over(self) -> None:
         """The first boot hands soundtapd its state, but not root's clock file or init's boot logs."""
         calls, log = self.migrate("root")  # none of the test's files is root's: an old build's

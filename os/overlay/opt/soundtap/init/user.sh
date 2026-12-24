@@ -111,6 +111,11 @@ migrate_nv_owner() {
 	for f in "${NV_DIR}"/wifi.conf "${NV_DIR}"/wifi.conf.good "${NV_DIR}"/wifi.conf.known "${NV_DIR}"/.wifi.conf*.tmp-*; do
 		[ ! -e "${f}" ] || [ -L "${f}" ] || chown "${SOUNDTAPD_USER}:${SOUNDTAPD_USER}" "${f}" || log "ERROR: ${f} not soundtapd's"
 	done
+	# The tree is librespot's, which takes its input from the internet: a link it left in place of
+	# one of its directories would have the chmod below, as root, land on what the link names.
+	for f in "${NV_DIR}/spotify/cache" "${NV_DIR}/spotify/system"; do
+		[ ! -L "${f}" ] || rm -f "${f}"
+	done
 	mkdir -p "${NV_DIR}/spotify/cache" "${NV_DIR}/spotify/system"
 	find "${NV_DIR}/spotify" ! -user spotify -exec chown -h spotify:audio {} + 2>>"${LOG}" || log "ERROR: ${NV_DIR}/spotify not librespot's"
 	chmod 0700 "${NV_DIR}/spotify" "${NV_DIR}/spotify/system"
