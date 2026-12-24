@@ -41,15 +41,17 @@ export function PressPrompt(): ReactElement | null {
 
 // The request answers only when its work is done, an install minutes after the press, so
 // the speaker is asked meanwhile. Only a state that follows "waiting" is this request's:
-// what an earlier one left behind says nothing. A pending request shows once the speaker
-// says it waits.
+// what an earlier one left behind says nothing. A pending request, a Wi-Fi join, shows once
+// the speaker says a Wi-Fi join waits: another client's request waiting then is not this
+// one's, and a hold for it would confirm theirs.
 function usePressState({ id, speaker, phase }: PressWait): void {
   const seen = useRef(false);
   useEffect(() => {
     if (phase !== 'waiting' && phase !== 'pending') return undefined;
     const timer = setInterval(() => {
       void getVersion(speaker).then((v) => {
-        if (v?.confirm === 'waiting') {
+        const ours = phase === 'waiting' || v?.confirmAction === 'POST /api/wifi';
+        if (v?.confirm === 'waiting' && ours) {
           seen.current = true;
           showPress(id);
         } else if (seen.current && v?.confirm) settlePress(id, v.confirm);

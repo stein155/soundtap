@@ -60,6 +60,7 @@ const (
 // confirmWaiter is the one request that waits for the hold.
 type confirmWaiter struct {
 	gen   uint64     // which request this is; a hold confirms only the one it began under
+	what  string     // its method and path, for the page (state)
 	start time.Time  // when it began waiting; a key already down is held confirmHold from here
 	done  chan error // buffered: nil when held, web.ErrConfirmSuperseded when replaced
 }
@@ -173,7 +174,7 @@ func (c *deviceConfirm) confirm(ctx context.Context, what, token string) error {
 	}
 
 	c.gen++
-	waiter := &confirmWaiter{gen: c.gen, start: time.Now(), done: make(chan error, 1)}
+	waiter := &confirmWaiter{gen: c.gen, start: time.Now(), done: make(chan error, 1), what: what}
 	c.wait = waiter
 	c.prompt = confirmPrompt(what)
 
@@ -317,16 +318,17 @@ func (c *deviceConfirm) held(gen uint64) bool {
 
 // state is where the confirmation lane stands, for GET /api/version: a request waits, or
 // how the latest wait ended, and "" before any or when its caller went away. The page
-// asks while its own request is open: that one answers only when the work is done.
-func (c *deviceConfirm) state() string {
+// asks while its own request is open: that one answers only when the work is done. The
+// second result is the waiting request's method and path, so a page tells its wait from another.
+func (c *deviceConfirm) state() (string, string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	if c.wait != nil {
-		return confirmWaiting
+		return confirmWaiting, c.wait.what
 	}
 
-	return c.last
+	return c.last, ""
 }
 
 // remind asks again, after a press too short to confirm.

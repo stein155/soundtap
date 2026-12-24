@@ -78,7 +78,7 @@ type Server struct {
 	// speaker's own.
 	ifaceAddrs func() (map[string][]net.Addr, error)
 	// confirmState says where that wait stands (GET /api/version).
-	confirmState func() string
+	confirmState func() (string, string)
 	// startCalibration starts a soundbar's ADAPTiQ; nil on every other speaker.
 	startCalibration func() error
 	// peerGone, when set, replaces the package probe for this server only: a test's

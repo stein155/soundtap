@@ -17,20 +17,20 @@ func TestConfirmState(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		conf := testConfirmer(t)
 
-		if got := conf.state(); got != "" {
-			t.Fatalf("before any request: %q", got)
+		if got, action := conf.state(); got != "" || action != "" {
+			t.Fatalf("before any request: %q %q", got, action)
 		}
 
 		done := wait(conf, "POST /api/reboot")
 
-		if got := conf.state(); got != "waiting" {
-			t.Fatalf("while a request waits: %q", got)
+		if got, action := conf.state(); got != "waiting" || action != "POST /api/reboot" {
+			t.Fatalf("while a request waits: %q %q", got, action)
 		}
 
 		conf.held(conf.waiting())
 
-		if got := conf.state(); got != "confirmed" {
-			t.Fatalf("after the hold: %q", got)
+		if got, action := conf.state(); got != "confirmed" || action != "" {
+			t.Fatalf("after the hold: %q %q", got, action)
 		}
 
 		err := <-done
@@ -43,7 +43,7 @@ func TestConfirmState(t *testing.T) {
 		time.Sleep(conf.window)
 		synctest.Wait()
 
-		if got := conf.state(); got != "expired" {
+		if got, _ := conf.state(); got != "expired" {
 			t.Fatalf("after the window: %q", got)
 		}
 

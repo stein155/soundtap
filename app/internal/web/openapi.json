@@ -5344,6 +5344,10 @@
             ],
             "description": "Where the wait for a key held on the speaker stands: a request waits, or how the latest wait ended. Absent before any, and after a request whose caller went away."
           },
+          "confirmAction": {
+            "type": "string",
+            "description": "While confirm is waiting: the method and path of the request that waits, such as POST /api/wifi. Lets a page tell its own wait from another client's (ADR 0144)."
+          },
           "updateProgress": {
             "type": "integer",
             "minimum": 0,

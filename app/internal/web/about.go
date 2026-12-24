@@ -72,8 +72,13 @@ func (s *Server) versionData() map[string]any {
 	}
 
 	if s.confirmState != nil {
-		if state := s.confirmState(); state != "" {
+		state, action := s.confirmState()
+		if state != "" {
 			data["confirm"] = state
+		}
+
+		if action != "" {
+			data["confirmAction"] = action
 		}
 	}
 

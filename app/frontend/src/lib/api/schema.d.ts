@@ -5162,6 +5162,8 @@ export interface components {
              * @enum {string}
              */
             confirm?: "waiting" | "confirmed" | "expired";
+            /** @description While confirm is waiting: the method and path of the request that waits, such as POST /api/wifi. Lets a page tell its own wait from another client's (ADR 0144). */
+            confirmAction?: string;
             /** @description How far an update under way is, in percent: a package written to the spare slot (POST /api/core-update, or an upload to POST /api/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte. */
             updateProgress?: number;
         };
