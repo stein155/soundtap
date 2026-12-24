@@ -3,7 +3,7 @@
 
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
 import { getTrial } from '../lib/api';
-import { failureText } from '../lib/failure';
+import { codeOf, failureText } from '../lib/failure';
 import type { TranslateFn } from '../lib/i18n';
 import { speakerArg } from './rooms/household';
 import type { Room } from './useRooms';
@@ -133,9 +133,6 @@ export function useGoingBack(room: Room | null): boolean {
   const now = useShownTrial();
   return now?.left !== undefined && room !== null && now.speaker === speakerArg(room);
 }
-
-export const codeOf = (err: unknown): unknown =>
-  typeof err === 'object' && err !== null && 'code' in err ? err.code : undefined;
 
 // Whether the speaker says that there is no question (any more): it was answered on another
 // phone, or its time ran out.

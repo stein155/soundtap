@@ -13,7 +13,7 @@ import {
   type PresetsWritten,
   type Slots,
 } from '../lib/presets';
-import { spotifyStatus, statusView } from '../lib/spotify';
+import { spotifyLinked, spotifyStatus } from '../lib/spotify';
 import type { Preset, WakeAlarm } from '../lib/types';
 import { refreshResource } from './speaker/store';
 import { useNotify } from './useNotify';
@@ -84,10 +84,7 @@ async function readHeld(speaker: string): Promise<Held | null> {
   const [presets, settings, spotify] = await Promise.all([
     getPresets(speaker),
     getSettings(speaker),
-    spotifyStatus(speaker).then(
-      (s) => ['ready', 'connecting'].includes(statusView(s)),
-      () => false
-    ),
+    spotifyStatus(speaker).then(spotifyLinked, () => false),
   ]);
   return presets && settings ? { presets, alarms: alarmsOf(settings).list, spotify } : null;
 }

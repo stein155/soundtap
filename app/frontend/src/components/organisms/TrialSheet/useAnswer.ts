@@ -4,7 +4,6 @@
 import { useRef, useState } from 'react';
 import {
   alreadyAnswered,
-  codeOf,
   readTrial,
   shownTrial,
   trialKept,
@@ -13,7 +12,7 @@ import {
 } from '../../../hooks/trials';
 import type { Notify } from '../../../hooks/useErrorReporter';
 import { endTrial, keepTrial, playTrialSound } from '../../../lib/api';
-import { failureText, refused } from '../../../lib/failure';
+import { codeOf, failureText, refused } from '../../../lib/failure';
 import { useI18n, type I18nKey, type TranslateFn } from '../../../lib/i18n';
 
 type Asked = 'sound' | 'works' | 'back';

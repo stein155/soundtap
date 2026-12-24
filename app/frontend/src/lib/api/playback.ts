@@ -223,11 +223,6 @@ export async function trackPosition(speaker?: string): Promise<TrackPosition> {
   return getJSON<TrackPosition>('/api/position', speaker);
 }
 
-// Moves the playing track: Spotify, or a track a UPnP controller sent.
-export async function seekTrack(positionMs: number, speaker?: string): Promise<unknown> {
-  return send('/api/seek', 'POST', { positionMs }, speaker);
-}
-
 // Next and previous as the speaker's own keys send them: a media server's folder moves on.
 export async function skipKey(dir: 'previous' | 'next', speaker?: string): Promise<unknown> {
   const key = dir === 'next' ? 'NEXT_TRACK' : 'PREV_TRACK';

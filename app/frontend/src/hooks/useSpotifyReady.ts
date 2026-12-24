@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useState } from 'react';
-import { spotifyStatus, statusView } from '../lib/spotify';
+import { spotifyLinked, spotifyStatus } from '../lib/spotify';
 
 // Whether the speaker can play from Spotify itself: only then an alarm or a scene on it can.
 export function useSpotifyReady(speaker: string): boolean {
@@ -10,7 +10,7 @@ export function useSpotifyReady(speaker: string): boolean {
   useEffect(() => {
     let live = true;
     void spotifyStatus(speaker).then(
-      (status) => live && setReady(['ready', 'connecting'].includes(statusView(status))),
+      (status) => live && setReady(spotifyLinked(status)),
       () => live && setReady(false)
     );
     return () => {

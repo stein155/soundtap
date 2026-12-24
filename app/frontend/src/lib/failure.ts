@@ -33,6 +33,10 @@ export const statusOf = (err: unknown): number | undefined =>
     ? err.status
     : undefined;
 
+// The code an error carries as the speaker sent it, if any.
+export const codeOf = (err: unknown): unknown =>
+  typeof err === 'object' && err !== null && 'code' in err ? err.code : undefined;
+
 // Whether the speaker itself said no (a 4xx): not an outage, a timeout or a gateway that
 // could not reach it.
 export function refused(err: unknown): boolean {
@@ -49,8 +53,8 @@ const reasonOf = (code: string): I18nKey | undefined => REASON_OF.get(code);
 // English message never reaches the page: a code from a newer speaker, or none from an
 // older one, leaves the fallback on its own.
 export function failureText(err: unknown, fallback: string, t: TranslateFn): string {
-  const fields: { code?: unknown } = typeof err === 'object' && err !== null ? err : {};
-  const key = typeof fields.code === 'string' ? reasonOf(fields.code) : undefined;
+  const code = codeOf(err);
+  const key = typeof code === 'string' ? reasonOf(code) : undefined;
   return key ? `${fallback} (${t(key)})` : fallback;
 }
 

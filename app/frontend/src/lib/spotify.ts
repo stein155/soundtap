@@ -223,6 +223,12 @@ export function statusView(s: SpotifyStatus | null): SpotifyView {
   return 'pair';
 }
 
+// Whether an account is linked on the speaker, so that what is stored from Spotify (a preset,
+// an alarm, a scene) plays when its time comes. A session still coming up counts: the link is
+// there and the speaker finishes it by itself. Browsing now needs 'ready' itself.
+export const spotifyLinked = (s: SpotifyStatus | null): boolean =>
+  ['ready', 'connecting'].includes(statusView(s));
+
 export const artistNames = (artists: SpotifyRef[]): string => artists.map((a) => a.name).join(', ');
 
 // The artists of a list of tracks, each once, in order of appearance.

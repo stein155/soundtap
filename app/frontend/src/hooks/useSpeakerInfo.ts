@@ -38,6 +38,7 @@ export function useSpeakerInfo(speaker: string): SpeakerInfo {
   useEffect(() => {
     let live = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    // Ready, not spotifyLinked: the card offers to browse, which a session coming up cannot yet.
     spotifyStatus()
       .then((s) => live && setSpotifyReady(statusView(s) === 'ready'))
       .catch((e: unknown) => {
