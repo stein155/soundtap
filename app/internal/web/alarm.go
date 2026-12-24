@@ -203,9 +203,7 @@ func (s *Server) checkAlarm(ctx context.Context, now time.Time) bool {
 		return false
 	}
 
-	s.snapshotRecent(ctx)
-
-	err = s.backend.PlayPreset(ctx, slot)
+	err = s.backend.PlayPreset(ctx, slot) // the key records what it replaces (OnLeave)
 	if err != nil {
 		unclaim()
 		s.log.Warn("alarm: play failed", "slot", slot, "err", err)

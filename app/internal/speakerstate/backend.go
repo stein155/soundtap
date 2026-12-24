@@ -52,10 +52,15 @@ func (s *Speaker) NowPlaying(ctx context.Context) (*speaker.NowPlaying, error) {
 	s.lock()
 	defer s.unlock()
 
+	return s.nowPlayingLocked(), nil
+}
+
+// nowPlayingLocked is NowPlaying under a lock the caller holds.
+func (s *Speaker) nowPlayingLocked() *speaker.NowPlaying {
 	if s.source == sourceStandby {
 		return &speaker.NowPlaying{
 			Source: sourceStandby, PlayStatus: s.playStatus,
-		}, nil
+		}
 	}
 
 	station := s.station
@@ -86,7 +91,7 @@ func (s *Speaker) NowPlaying(ctx context.Context) (*speaker.NowPlaying, error) {
 		FailReason: reason,
 		Unheard:    s.unheard,
 		CanSkip:    s.source == sourceBT && s.phonePlayer,
-	}, nil
+	}
 }
 
 func (s *Speaker) Presets(ctx context.Context) ([]speaker.Preset, error) {

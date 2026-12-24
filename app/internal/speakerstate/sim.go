@@ -136,6 +136,8 @@ type Speaker struct {
 	onSpotifyPreset func(uri string)
 	// onBluetoothSelect runs when Bluetooth becomes the source, on its own goroutine.
 	onBluetoothSelect func()
+	// onLeave hears what played when a key moved the speaker off it (OnLeave).
+	onLeave func(left *speaker.NowPlaying)
 	// btPaired says whether any phone is paired; it runs under the lock. nil = none.
 	btPaired func() bool
 	// auxName is what the person called the AUX input; nil or "" keeps "AUX".

@@ -115,11 +115,21 @@ func (s *Speaker) pressKey(key string, origin speaker.Origin, guard func(*Status
 
 	s.origin = origin
 
-	volBefore, wasStandby := s.outputLocked(), s.source == sourceStandby
+	volBefore, wasStandby, before := s.outputLocked(), s.source == sourceStandby, s.nowPlayingLocked()
 	defer func() {
 		volChanged := s.volumeHookLocked(volBefore)
 		standby := s.standbyHookLocked(wasStandby)
+
+		leave := s.onLeave
+		if s.source == before.Source && s.location == before.Location {
+			leave = nil // still on what played: a pause, a volume step, the same preset again
+		}
+
 		s.unlock()
+
+		if leave != nil {
+			leave(before)
+		}
 
 		if volChanged != nil {
 			volChanged()

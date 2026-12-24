@@ -21,6 +21,16 @@ func (s *Speaker) OnSpotifyPreset(fn func(uri string)) {
 	s.unlock()
 }
 
+// OnLeave registers a hook fired outside the lock when a key moves the speaker off what
+// played: another source, another item or standby. It gets what played before the key,
+// for the recent list. Keys come from the speaker's buttons, its remote, a follower, the
+// soundbar's processor, the adapter's host and the API's preset and source picks.
+func (s *Speaker) OnLeave(fn func(left *speaker.NowPlaying)) {
+	s.lock()
+	s.onLeave = fn
+	s.unlock()
+}
+
 // AuxName registers where the name of the AUX input is read, each time it plays.
 func (s *Speaker) AuxName(fn func() string) {
 	s.lock()

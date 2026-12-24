@@ -256,8 +256,8 @@ func (s *Server) playPreset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.snapshotRecent(ctx)
-
+	// The station it replaces goes on the recent list by the preset key itself
+	// (speakerstate.Speaker.OnLeave), as when the key is pressed on the speaker.
 	err = s.backend.PlayPreset(ctx, slot)
 	if err != nil {
 		s.fail(w, "play failed", err)

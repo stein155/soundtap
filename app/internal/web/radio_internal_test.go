@@ -102,6 +102,7 @@ func radioServerWith(t *testing.T, wrap func(*countingBackend) Backend) (*Server
 	srv := New(opts)
 	srv.UseTestPeers()
 	srv.WatchStandby(spk)
+	spk.OnLeave(srv.RecordLeft)
 	// Standby fsyncs the recent list first, which a busy CI disk can hold for seconds.
 	srv.offSlack = time.Minute
 

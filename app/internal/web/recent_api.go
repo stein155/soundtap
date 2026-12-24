@@ -49,7 +49,18 @@ func (s *Server) snapshotRecent(ctx context.Context) {
 	}
 
 	playing, err := s.backend.NowPlaying(ctx)
-	if err != nil || !heardAgain(playing) {
+	if err != nil {
+		return
+	}
+
+	s.RecordLeft(playing)
+}
+
+// RecordLeft puts what played on the recent list, if it was heard and can be started
+// again. The speaker's state calls it when a key moved it off what played
+// (speakerstate.Speaker.OnLeave).
+func (s *Server) RecordLeft(playing *speaker.NowPlaying) {
+	if s.recentStore == nil || !heardAgain(playing) {
 		return
 	}
 
@@ -64,7 +75,7 @@ func (s *Server) snapshotRecent(ctx context.Context) {
 		loc = playing.Location
 	}
 
-	err = s.recentStore.Record(recent.Entry{
+	err := s.recentStore.Record(recent.Entry{
 		Source:    playing.Source,
 		Name:      name,
 		Location:  loc,
