@@ -76,6 +76,8 @@ Alternatives that lost:
 - Two changes to one scene at the same moment on two phones: the last one stays, whole.
 - The order of two changes made on different speakers follows their clocks. A change always
   counts as newer than what that speaker held, so a wrong clock cannot lock a scene.
+- A speaker does not take a change stamped more than a day ahead of its own clock, and drops
+  one it took before its clock was set: every later change would have to count up from it.
 - A speaker on an older SoundTap takes part, but keeps no scenes. Its page shows none.
 - After a rollback the older SoundTap keeps the preset and cannot play it.
 
