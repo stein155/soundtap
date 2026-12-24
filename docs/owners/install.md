@@ -339,10 +339,12 @@ there:
 You need Bose's update file for your model, the one you saved
 [before you started](#save-boses-update-file).
 
-1. Open the speaker's *Settings → Updates* page.
-2. Choose Bose's `Update.stu` on its own (it has no `.sig` file).
-3. Confirm the return to Bose, then hold a button on the speaker (not volume; on a SoundTouch 300
-   a key on its remote) for two seconds when it asks.
+1. Open the speaker's *Settings → Connection and maintenance → Updates* page (the Android app
+   sends you to the speaker's web page for a file).
+2. Under *Other ways*, open *Back to Bose* and choose Bose's `Update.stu` on its own (it has no
+   `.sig` file).
+3. Confirm with *Yes, go back to Bose firmware*, then hold a button on the speaker (not volume;
+   on a SoundTouch 300 a key on its remote) for two seconds when it asks.
 4. Leave it powered while it writes and restarts. It comes back with Bose's software.
 
 What to know first:
@@ -383,7 +385,8 @@ with exactly what you did.
 
 ## Updating
 
-SoundTap updates as one system from the speaker's *Settings → Updates* page:
+SoundTap updates as one system from the speaker's *Settings → Connection and maintenance →
+Updates* page:
 
 - **SoundTap** (`SoundTap-X.Y.Z.stu`): the whole system. It is written into the *other*
   half of the speaker's storage while the current one keeps running. The new version has to
@@ -400,7 +403,8 @@ can close that page and go on using the app, your other speakers too; a notice a
 shows how far the update is, and a tap on it opens the page again. If the install fails, the
 speaker does not restart and keeps running what it had.
 
-To install a file you downloaded, or to go back to an older version, upload it instead.
+To install a file you downloaded, or to go back to an older version, upload it instead, under
+*Other ways* → *Upload a file* (the Android app sends you to the speaker's web page for this).
 Every upload waits for you to hold a button on the speaker, with or without its signature.
 Every release file comes with a signature (`.sig`): select both together, and the speaker checks
 it; a `.sig` that does not match the file or the SoundTap release key is refused. A file
