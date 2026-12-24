@@ -373,8 +373,9 @@ read-only hardware evidence for that model exists.
 
 - A separate model, not an ST10, although it shares the module type and STU module names.
 - Line out and AUX in, Bluetooth on the WL1835's UART side (uart2), the two buttons as
-  gpio-keys-polled and the two lamps rest on [`docs/hardware/wla/`](docs/hardware/wla/). No AIC3256 or amp GPIO
-  control.
+  gpio-keys-polled and the two lamps rest on [`docs/hardware/wla/`](docs/hardware/wla/). No AIC3256 on a control
+  bus: init releases the DAC/ADC and DSP resets and raises `ampstby` as stock does, and soundtapd
+  drives only `mute_out` (Bose gpio72), as its mute.
 - No USB-stick recovery (dropped 2026-12-01); stock WLA has no USB-stick gesture either. It goes
   back to Bose with `soundtap-recovery` over ROM USB or Bose's file on the Updates page.
 
@@ -400,10 +401,11 @@ read-only hardware evidence for that model exists.
 
 #### Previews from the stock packages ([ADR 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md))
 
-`mojo` (ST30 Series I/II), `spotty3`/`mojo3` (Series III), `taigan` (Portable), `burns` (SA-5),
-`bardeen` (Lifestyle 600/650 module) and `lisa`/`lisa2` (the SoundTouch adapter) boot as previews. No hardware evidence exists for any
-of them: every row of their checklist is open, and safety on one is never inferred from the
-board it resembles.
+`mojo` (ST30 Series I/II), `spotty3`/`mojo3` (Series III), `taigan` (Portable), `burns` (SA-5)
+and `lisa`/`lisa2` (the SoundTouch adapter) boot as previews. The code also carries `bardeen`
+(Lifestyle 600/650 module), which is not a preview: the installers and the STU installer refuse
+it. No hardware evidence exists for any of them: every row of their checklist is open, and
+safety on one is never inferred from the board it resembles.
 
 - Portable: gauge writes are SHIP only, on stock's three conditions (pack fault, critical
   discharge on battery, DC above 13 V); never ManufacturerAccess, BatteryMode or PEC. Never charge a pack that faults or does not answer.
