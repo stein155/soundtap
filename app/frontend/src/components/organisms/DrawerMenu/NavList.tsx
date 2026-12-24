@@ -121,17 +121,15 @@ const runNow = (action: () => void): void => {
   action();
 };
 
-// Written the same in every language.
-const PODCASTS = 'Podcasts';
-
 function PodcastsRow(row: {
   readonly variant: NavVariant;
   readonly active: boolean;
   readonly onPress: () => void;
 }): ReactElement {
+  const { t } = useI18n();
   return (
     <Row {...row} icon={<Icon.podcast {...mark()} />}>
-      {PODCASTS}
+      {t('podTitle')}
     </Row>
   );
 }

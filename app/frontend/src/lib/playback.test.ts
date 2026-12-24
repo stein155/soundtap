@@ -44,7 +44,7 @@ describe('sourceName', () => {
   });
 });
 
-describe('a podcast', () => {
+describe('a podcast in another language', () => {
   beforeAll(async () => loadLanguage('ru'));
 
   it('is named in the page’s language, and is no radio', () => {
@@ -52,6 +52,7 @@ describe('a podcast', () => {
     const episode = view({ source: 'PODCAST', live: false, detail: 'De Ochtend' });
     expect(sourceName(episode, ru)).toBe('Подкаст');
     expect(sourceLine(episode, ru)).toBe('De Ochtend · Подкаст');
+    expect(detailLine(view({ source: 'PODCAST' }), ru)).toBe('Подкаст');
   });
 });
 

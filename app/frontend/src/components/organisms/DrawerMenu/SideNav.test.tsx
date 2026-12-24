@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, expect, it, vi } from 'vitest';
+import { loadLanguage } from '../../../lib/i18n';
 import { fireEvent, renderWithI18n } from '../../../test/render';
 import { SideNav } from './SideNav';
 
@@ -36,5 +37,14 @@ describe('SideNav', () => {
     expect(view.getByText('Add speaker')).toBeTruthy();
     fireEvent.click(view.getByRole('button', { name: 'Settings' }));
     expect(on.onSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the podcasts in the page’s language', async () => {
+    await loadLanguage('ru');
+    const on = targets();
+    const view = renderWithI18n(<SideNav mode="sidebar" {...on} />, { lang: 'ru' });
+    fireEvent.click(view.getByText('Подкасты'));
+    expect(on.onPodcasts).toHaveBeenCalledTimes(1);
+    expect(view.queryByText('Podcasts')).toBeNull();
   });
 });
