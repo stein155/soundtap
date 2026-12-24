@@ -60,25 +60,31 @@ INDEX_PAGE = (b"<!doctype html><title>SoundTouch Software Update</title>"
               b"<input type=file name=stu><button>Upload</button></form>")
 
 
-# Every model SoundTap supports, as Bose's own index names them (downloads.bose.com
-# .../index.xml, archived 2023): one index holds a DEVICE per product and every product
-# points its swUpdateUrl at that same file. updates/soundtouch lists these.
+# The untested models (ADR 0144): the ordinary package installs on them, from the release after
+# feed_check.py's LAST_WITHOUT_UNTESTED on. The ST20 Series III (0x093B, sm2) is another device
+# than the Series I/II.
+UNTESTED_MODELS = [
+    ("0x0924", "SoundTouch 30"),            # Series I/II, scm
+    ("0x093B", "SoundTouch 20"),            # Series III, sm2
+    ("0x093C", "SoundTouch 30"),            # Series III, sm2
+]
+
+# Every model the ordinary package installs on, as Bose's own index names them
+# (downloads.bose.com .../index.xml, archived 2023): one index holds a DEVICE per product and
+# every product points its swUpdateUrl at that same file. A release's soundtouch lists these.
 MODELS = [
     ("0x0939", "SoundTouch 10"),
     ("0x0923", "SoundTouch 20"),
     ("0x0949", "SoundTouch 300"),
     ("0x094A", "SoundTouch Wireless Link adapter"),
+    *UNTESTED_MODELS,
 ]
 
-# The preview models (ADR 0133), with the ids and names of the same Bose index:
-# updates/soundtouch-preview lists these, offering the preview package, the only one they
-# install from. The ST20 Series III (0x093B, sm2) is here, not above. Not listed: the
-# Lifestyle ids on the sm2 (0x093F, 0x0947), which the installers refuse, the Lifestyle
-# 600/650 module (0x0948) and 0x094B.
+# The preview models (ADR 0133), with the ids and names of the same Bose index: a release's
+# soundtouch-preview lists these, offering the preview package, the only one they install
+# from. Not listed: the Lifestyle ids on the sm2 (0x093F, 0x0947), which the installers
+# refuse, the Lifestyle 600/650 module (0x0948) and 0x094B.
 PREVIEW_MODELS = [
-    ("0x0924", "SoundTouch 30"),            # Series I/II, scm
-    ("0x093B", "SoundTouch 20"),            # Series III, sm2
-    ("0x093C", "SoundTouch 30"),            # Series III, sm2
     ("0x0925", "SoundTouch Portable"),
     ("0x093A", "SoundTouch SA-5"),
     # The SoundTouch adapter on the scm
@@ -189,7 +195,7 @@ def main(argv: list[str]) -> None:
     ap.add_argument("--version", default="99.0.0.1.1",
                     help=f"VERSION in the index; the device runs {STOCK_REVISION}")
     ap.add_argument("--all-models", action="store_true",
-                    help="offer the package to every supported model, not just --device-id")
+                    help="offer the package to every model of the ordinary feed, not just --device-id")
     # A static feed: write the index for every model and exit. --host and
     # --urlpath say where the package is published, e.g. https://github.com and
     # <owner>/<repo>/releases/download/<tag>.

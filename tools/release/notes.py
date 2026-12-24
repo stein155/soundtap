@@ -8,13 +8,18 @@
                  [--preview SoundTap-0.1.0-preview.stu <sha256>]
 
 The notes say what the release is, how to install it, its checksum, and what changed since
-the previous release, grouped from the commit subjects.
+the previous release, grouped from the commit subjects. The untested models (ADR 0144) are named
+from docs/installer/versions.json, and never as tested ones.
 """
 import argparse
+import json
 import re
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
+
+VERSIONS = Path(__file__).resolve().parents[2] / "docs/installer/versions.json"
 
 GROUPS = [
     ("Fixes", re.compile(r"^(fix|fixes|fixed)\b|\bfix(es)?\b", re.IGNORECASE)),
@@ -43,6 +48,11 @@ def group(subject: str) -> str:
         if rx.search(subject):
             return name
     return OTHER
+
+
+def untested_models() -> list[str]:
+    """Return the models the package installs on that nobody has run SoundTap on (ADR 0144)."""
+    return [rule["model"] for rule in json.loads(VERSIONS.read_text()).get("untested", [])]
 
 
 def changes(previous: str, paths: list[str]) -> list[str]:
@@ -92,6 +102,16 @@ def render(release: Release, previous: str, subjects: list[str]) -> str:
             if by.get(name):
                 lines += [f"**{name}**", "", *[f"- {s}" for s in by[name]], ""]
         lines.append(f"Compared with {previous}.")
+    untested = untested_models()
+    if untested:
+        lines += ["", "### Models not tested yet", "",
+                  f"**{asset}** also installs on these models, but nobody has run SoundTap on one yet, and "
+                  "this release was not tested on them:", "",
+                  *[f"- {model}" for model in untested], "",
+                  "The installers ask for an extra confirmation. After the installation, open the speaker's page "
+                  "or the SoundTap app and answer whether sound and network work: SoundTap stays once you say "
+                  "that they do. Without an answer within 24 hours, or without a network for an hour, the "
+                  "speaker goes back to the software it ran before."]
     if preview:
         lines += ["", "### Preview package", "",
                   f"**{preview[0]}** is the same release for the preview models (ADR 0133): models "

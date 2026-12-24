@@ -22,7 +22,7 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/release"))
 import feed_check  # noqa: E402
-from mock_update_server import MODELS, PREVIEW_MODELS, build_index  # noqa: E402
+from mock_update_server import MODELS, PREVIEW_MODELS, UNTESTED_MODELS, build_index  # noqa: E402
 
 REPO = "stein155/soundtap"
 VERSION = "0.4.0"
@@ -276,7 +276,9 @@ class FeedCheckTest(unittest.TestCase):
             (self.assets / name).write_bytes(PACKAGE)
             self.sign(self.active, version=version)
             (self.assets / f"{NAME}.sig").rename(self.assets / f"{name}.sig")
-            self.write_index(urlpath=urlpath, package=self.assets / name)
+            # The untested models were previews in these releases (LAST_WITHOUT_UNTESTED).
+            self.write_index(urlpath=urlpath, package=self.assets / name,
+                             devices=[d for d in MODELS if d not in UNTESTED_MODELS])
             self.assertEqual(self.check(), (url, version))
             files = {
                 f"https://api.github.com/repos/{REPO}/releases/tags/{prefix}{version}":
@@ -295,7 +297,8 @@ class FeedCheckTest(unittest.TestCase):
                     self.check()
         mixed = self.assets / "SoundTap-Core-0.1.0-alpha.23.stu"
         shutil.copy(self.assets / "SoundTap-0.1.0-alpha.23.stu", mixed)
-        self.write_index(urlpath=f"{REPO}/releases/download/v0.1.0-alpha.23", package=mixed)
+        self.write_index(urlpath=f"{REPO}/releases/download/v0.1.0-alpha.23", package=mixed,
+                         devices=[d for d in MODELS if d not in UNTESTED_MODELS])
         self.refused("not SoundTap-0.1.0-alpha.23.stu")
 
     def test_nothing_is_fetched_from_a_url_that_is_not_a_release(self) -> None:
@@ -363,10 +366,9 @@ class FeedCheckTest(unittest.TestCase):
     def test_no_model_is_in_both_feeds(self) -> None:
         """No model is in both feeds, and each feed lists all its models."""
         self.assertFalse({i for i, _ in MODELS} & {i for i, _ in PREVIEW_MODELS})
-        # The ST20 Series III (0x093B) comes from the preview feed only.
-        self.assertIn("0x093B", {i for i, _ in PREVIEW_MODELS})
-        series_iii = [d for d in PREVIEW_MODELS if d[0] == "0x093B"]
-        self.write_index(devices=MODELS + series_iii)
+        portable = [d for d in PREVIEW_MODELS if d[0] == "0x0925"]
+        self.assertEqual(len(portable), 1)
+        self.write_index(devices=MODELS + portable)
         self.refused("each model is in one feed only")
         self.preview_feed(devices=PREVIEW_MODELS + MODELS[:1])
         with self.assertRaises(feed_check.FeedError) as e:
@@ -376,6 +378,44 @@ class FeedCheckTest(unittest.TestCase):
         with self.assertRaises(feed_check.FeedError) as e:
             self.check_preview()
         self.assertIn("not the preview", str(e.exception))
+
+    def test_the_untested_models_are_in_the_ordinary_feed_only(self) -> None:
+        """ADR 0144: the Series III and the SoundTouch 30 come from the ordinary feed, all three or it is refused."""
+        self.assertEqual({i for i, _ in UNTESTED_MODELS}, {"0x0924", "0x093B", "0x093C"})
+        self.assertLessEqual(set(UNTESTED_MODELS), set(MODELS))
+        for left_out in UNTESTED_MODELS:
+            with self.subTest(left_out=left_out):
+                self.write_index(devices=[d for d in MODELS if d != left_out])
+                self.refused("not the supported")
+        self.preview_feed(devices=PREVIEW_MODELS + UNTESTED_MODELS[:1])
+        with self.assertRaises(feed_check.FeedError) as e:
+            self.check_preview()
+        self.assertIn("each model is in one feed only", str(e.exception))
+
+    def test_the_split_goes_by_the_release_the_feed_names(self) -> None:
+        """Up to LAST_WITHOUT_UNTESTED the package refuses the untested models: only the preview feed has them.
+
+        A feed that names such a release with the devices of today sends an untested speaker to a
+        package that refuses it, and the other way round a newer release has to list them.
+        """
+        old_main = [d for d in MODELS if d not in UNTESTED_MODELS]
+        old_preview = UNTESTED_MODELS + PREVIEW_MODELS
+        last = feed_check.LAST_WITHOUT_UNTESTED
+        core, _, alpha = last.partition("-alpha.")
+        after = f"{core}-alpha.{int(alpha) + 1}"
+        for version, main, preview in ((last, old_main, old_preview), ("0.1.0-alpha.9", old_main, old_preview),
+                                       (after, MODELS, PREVIEW_MODELS), (core, MODELS, PREVIEW_MODELS)):
+            urlpath = f"{REPO}/releases/download/v{version}"
+            for right, wrong, is_preview, suffix in ((main, MODELS if main is old_main else old_main, False, ""),
+                                                     (preview, PREVIEW_MODELS if preview is old_preview else old_preview, True, "-preview")):
+                package = self.assets / f"SoundTap-{version}{suffix}.stu"
+                package.write_bytes(PACKAGE)
+                with self.subTest(version=version, preview=is_preview):
+                    self.write_index(urlpath=urlpath, package=package, devices=right)
+                    self.assertEqual(feed_check.read_index(self.index, REPO, preview=is_preview)[1], version)
+                    self.write_index(urlpath=urlpath, package=package, devices=wrong)
+                    with self.assertRaises(feed_check.FeedError):
+                        feed_check.read_index(self.index, REPO, preview=is_preview)
 
     def test_the_preview_feed_leaves_out_what_the_installers_refuse(self) -> None:
         """The models the installers refuse are in no feed.

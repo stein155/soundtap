@@ -166,7 +166,7 @@ again. The check proves which UI the images come from, not that they look right.
    the ten minutes soundtapd caches the release list).
 8. The update feeds go with the release; there is nothing to do. A speaker still on Bose's
    software installs from a feed, an index that names the release asset: `soundtouch` for the
-   supported models, `soundtouch-preview` for a preview model (which the installers send a speaker
+   supported and the untested models, `soundtouch-preview` for a preview model (which the installers send a speaker
    to only after its owner confirmed the preview). Step 7 writes both from the signed bytes of
    the release, checks them with `tools/release/feed_check.py` against those bytes and their
    `.sig`, and attaches them to the draft as assets, so they become public together with the
@@ -365,14 +365,15 @@ Whoever controls that index chooses the software every speaker started from the 
 gets, so the feed is the one input that reaches a speaker without our signature.
 
 **The feed belongs to its release.** Every release carries two assets next to its package:
-`soundtouch` (the supported models) and `soundtouch-preview` (the preview models, which the
+`soundtouch` (the supported models and the untested ones, [ADR
+0144](docs/decisions/0144-untested-models-in-the-ordinary-package.md)) and `soundtouch-preview` (the preview models, which the
 installers send a speaker to only after its owner confirmed the preview, [ADR
 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md)). `sign-release.sh --publish`
 writes them from the signed bytes of the release, checks them with
 `tools/release/feed_check.py` against those bytes and their `.sig`, and uploads them while the
 release is still a draft, so they go public with it and nothing is committed to `main` (a token
 that could commit there would let any workflow with `contents: write` rewrite the feed). The
-feed check holds each index to one release: every supported model gets the same image, its URL is
+feed check holds each index to one release: every supported and untested model gets the same image, its URL is
 `https://github.com/stein155/soundtap/releases/download/vX.Y.Z/SoundTap-X.Y.Z.stu`
 (`X.Y.Z` may be an alpha's `X.Y.Z-alpha.N`, a published prerelease), its length and CRC are that
 asset's, and the asset's `.sig` states production `kind=core` `X.Y.Z` over its SHA-256 and verifies
@@ -386,6 +387,33 @@ feeds. A stable release beats any alpha, even an older one: alphas count only wh
 release exists at all, and then only one that has the feeds. Versions go by number (alpha.10 is
 newer than alpha.9), and a draft or a release whose notes have a `Withdrawn:` line never counts.
 The SoundTap app on a speaker never reads a feed; it updates through signed releases.
+
+**The untested models and the release before them.** Packages up to 0.1.0-alpha.45 refuse the
+SoundTouch 20 Series III and the SoundTouch 30 before they open NAND, and those releases list the
+three devices in their preview feed. So the change goes by the release, never by what `main` says:
+
+- `feed_check.py` holds a feed to the split of the release it names: up to
+  `LAST_WITHOUT_UNTESTED` the three are previews, after it they belong in `soundtouch`. The two
+  fallback files keep naming an old release and stay valid as they are; do not move the
+  devices in them by hand.
+- The first release after it needs no extra step: Step 7 writes its feeds with the new split.
+- The installer page and scripts are published from `main`, so between the merge and that release
+  they are ahead of it. In that window the scripts read the `soundtouch` feed they would send the
+  speaker to, find that it does not list the model's `device` (`docs/installer/versions.json`),
+  and leave the speaker out: the newest release does not install on this model yet. The page
+  compares the newest release with the rule's `after` and stops at the choice of model with the same
+  words. The scripts do the same whenever they fall back to the files on `main`. The preview
+  package of the older release is not offered for these models any more.
+- A speaker in the window that is given the old package by hand (port 17008) is refused by its
+  installer with nothing written.
+- If a release goes out from a commit without this change after 0.1.0-alpha.45, raise
+  `LAST_WITHOUT_UNTESTED` and the three `after` fields to it in the merge; a test holds them
+  together.
+
+A speaker of these models that got SoundTap from a preview package needs nothing: soundtapd has
+always updated from the ordinary package, whose installer module it does not run (ADR 0133). After
+that update it asks its owner the same question, and without an answer it goes back to the release
+it ran before.
 
 **The fallback.** `updates/soundtouch` and `updates/soundtouch-preview` on `main` are what an
 installer falls back to when the release list cannot be read, or when no release carries the feed
@@ -727,6 +755,10 @@ also carry its RF configuration evidence (`rf_config`) and pass `rf-config`; the
 the BCO checks (`bco-network`, `bco-stock-payloads`); the ST300 report the soundbar processor
 link (`soundbar-link`), the TV input (`tv-input`) and the bass module (`bass-module`). A report
 records what was tested; it never authorises a hardware action.
+
+An untested model ([ADR 0144](docs/decisions/0144-untested-models-in-the-ordinary-package.md)) and a preview have no
+report, and `release_approval.py` knows no such model: a release goes out without one, and its
+notes say that these models were not tested. An owner's approval on the speaker is not a report.
 
 A candidate is a production image without SSH ([ADR 0119](docs/decisions/0119-no-ssh-in-production.md)),
 tested in closed speakers: nobody captures a serial console. Each report's serial log

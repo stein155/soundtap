@@ -4,8 +4,10 @@
 """Tests for the release notes tools/release/notes.py writes."""
 
 import importlib.util
+import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location(
     "notes", Path(__file__).parents[3] / "tools/release/notes.py")
@@ -55,6 +57,19 @@ class ReleaseNotes(unittest.TestCase):
         self.assertIn("**SoundTap-0.1.0-preview.stu.sig**", text)
         self.assertIn(f"`{'cd' * 32}  SoundTap-0.1.0-preview.stu`", text)
         self.assertNotIn("Preview package", notes.render(notes.Release("0.1.0", "a", "00"), "", []))
+
+    def test_the_untested_models_are_named_and_not_as_tested(self) -> None:
+        """ADR 0144: the notes name every untested model, say it was not tested and what the owner answers."""
+        text = notes.render(notes.Release("1.0.0", "SoundTap-1.0.0.stu", "ab" * 32,
+                                          preview=("SoundTap-1.0.0-preview.stu", "cd" * 32)), "", [])
+        section = text.split("### Models not tested yet")[1].split("###")[0]
+        table = json.loads((Path(__file__).parents[3] / "docs/installer/versions.json").read_text())
+        self.assertEqual([line[2:] for line in section.splitlines() if line.startswith("- ")],
+                         [rule["model"] for rule in table["untested"]])
+        for words in ("nobody has run SoundTap on one yet", "was not tested on them", "24 hours", "a network for an hour"):
+            self.assertIn(words, section)
+        with mock.patch.object(notes, "untested_models", list):
+            self.assertNotIn("not tested yet", notes.render(notes.Release("1.0.0", "a", "00"), "", []))
 
 
 if __name__ == "__main__":

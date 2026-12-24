@@ -9,7 +9,7 @@ Bose's updater checks only the length and the CRC32 the index states (ADR 0048: 
 install is unchanged). Whoever changes the index chooses the software. This check holds the
 index to one release:
 
-- every DEVICE of the supported models offers the same image;
+- every DEVICE of the supported and the untested models (ADR 0144) offers the same image;
 - its URL is `https://github.com/<Repo>/releases/download/vX.Y.Z/SoundTap-X.Y.Z.stu`, or
   `os-vX.Y.Z/SoundTap-Core-X.Y.Z.stu` up to 0.1.0-alpha.22, with `Repo` from `internal/update`;
 - LENGTH and CRC are those of the asset;
@@ -24,8 +24,10 @@ With --preview it checks the preview feed, `updates/soundtouch-preview` (ADR 013
 way: its devices are the preview models, and its image is that release's preview package,
 `SoundTap-X.Y.Z-preview.stu` (`SoundTap-Core-X.Y.Z-preview.stu` up to 0.1.0-alpha.22), the
 only one a Preview board installs from, with a .sig of its own. Neither feed may list a device
-of the other: the installer in the main package refuses a Preview board, and a supported model
-has no business in the preview feed.
+of the other: the installer in the main package refuses a Preview board, and a supported or
+untested model has no business in the preview feed. Up to LAST_WITHOUT_UNTESTED the untested
+models were previews, and the feeds of those releases, the two files on main among them, are
+held to that.
 
     feed_check.py <index> [--preview] [--assets DIR]
 
@@ -51,10 +53,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/release"))
-from mock_update_server import MODELS, PREVIEW_MODELS  # noqa: E402
+from mock_update_server import MODELS, PREVIEW_MODELS, UNTESTED_MODELS  # noqa: E402
 
 HOST = "https://github.com"
 VERSION = r"\d{1,9}\.\d{1,9}\.\d{1,9}(?:-alpha\.[1-9]\d{0,8})?"  # release.Version
+# The last release whose package refuses the untested models (ADR 0144). Raise it, with "after" in
+# docs/installer/versions.json, when a release goes out without them before this lands.
+LAST_WITHOUT_UNTESTED = "0.1.0-alpha.45"
 SIG_MAX = 1024  # release.SigMax
 # An ed25519 public key in DER: this fixed prefix and the 32 raw bytes.
 DER_PREFIX = bytes.fromhex("302a300506032b6570032100")
@@ -91,6 +96,21 @@ def release_keys(root: Path = ROOT) -> list[str]:
     return keys
 
 
+def version_key(version: str) -> tuple[float, ...]:
+    """Return what sorts VERSION strings: X.Y.Z-alpha.N comes before X.Y.Z."""
+    core, _, alpha = version.partition("-alpha.")
+    return (*map(int, core.split(".")), int(alpha) if alpha else float("inf"))
+
+
+def feed_devices(version: str) -> tuple[set[str], set[str]]:
+    """Return the device ids release version lists in its ordinary feed and in its preview feed."""
+    ordinary, previews = {i for i, _ in MODELS}, {i for i, _ in PREVIEW_MODELS}
+    if version_key(version) <= version_key(LAST_WITHOUT_UNTESTED):
+        untested = {i for i, _ in UNTESTED_MODELS}
+        return ordinary - untested, previews | untested
+    return ordinary, previews
+
+
 def read_index(path: str | Path, repo: str, *, preview: bool = False) -> tuple[str, str, str, int, int]:
     """Return the one image the index offers: (url, version, filename, length, crc).
 
@@ -115,7 +135,16 @@ def read_index(path: str | Path, repo: str, *, preview: bool = False) -> tuple[s
         rel, img = releases[0], images[0]
         offers.add((rel.get("HTTPHOST"), rel.get("URLPATH"), img.get("FILENAME"),
                     img.get("LENGTH"), img.get("CRC")))
-    supported, previews = {i for i, _ in MODELS}, {i for i, _ in PREVIEW_MODELS}
+    if len(offers) != 1:
+        msg = "the devices do not all offer the same image"
+        raise FeedError(msg)
+    host, urlpath, name, length, crc = offers.pop()
+    m = re.fullmatch(rf"{re.escape(repo)}/releases/download/(os-)?v({VERSION})", urlpath or "")
+    if host != HOST or not m:
+        msg = f"the index points at {host}/{urlpath}, not a release of {repo} on {HOST}"
+        raise FeedError(msg)
+    version = m.group(2)
+    supported, previews = feed_devices(version)
     if supported & previews:
         msg = f"devices {sorted(supported & previews)} are both supported and previews"
         raise FeedError(msg)
@@ -127,17 +156,8 @@ def read_index(path: str | Path, repo: str, *, preview: bool = False) -> tuple[s
         )
         raise FeedError(msg)
     if ids != want_ids:
-        msg = f"the index lists devices {sorted(ids)}, not the {kind} {sorted(want_ids)}"
+        msg = f"the index of {version} lists devices {sorted(ids)}, not the {kind} {sorted(want_ids)}"
         raise FeedError(msg)
-    if len(offers) != 1:
-        msg = "the devices do not all offer the same image"
-        raise FeedError(msg)
-    host, urlpath, name, length, crc = offers.pop()
-    m = re.fullmatch(rf"{re.escape(repo)}/releases/download/(os-)?v({VERSION})", urlpath or "")
-    if host != HOST or not m:
-        msg = f"the index points at {host}/{urlpath}, not a release of {repo} on {HOST}"
-        raise FeedError(msg)
-    version = m.group(2)
     # Old os-v feeds require the original filename for compatibility.
     want_name = f"SoundTap-{'Core-' if m.group(1) else ''}{version}{'-preview' if preview else ''}.stu"
     if name != want_name:

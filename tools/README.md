@@ -56,7 +56,7 @@ The order is in [`RELEASING.md`](../RELEASING.md).
 | `release_approval.py`, `hardware_evidence.py`, `release_gate.py` | Refuse to sign without passing hardware reports for every model against the exact asset. |
 | `hardware_report.py` | Write one model's hardware report and its redacted evidence from the tester's results, the candidate and the speaker's support archive, checked as `release_approval.py` checks it. |
 | `sign-release.sh`, `sign.sh` | Signs a draft and publishes it; `sign.yml` runs them in the `release` environment, the one place the release key is ([RELEASING.md](../RELEASING.md#the-release-environment)). |
-| `feed_check.py`, `mock_update_server.py` | The first-install feeds (the supported models, and the preview models with `--preview`), and a stand-in for Bose's updater in tests. |
+| `feed_check.py`, `mock_update_server.py` | The first-install feeds (the supported and untested models, and the preview models with `--preview`), and a stand-in for Bose's updater in tests. |
 
 The developer recovery tools (NAND backup, the ROM-USB loader and restore) have their own component, [`recovery/`](../recovery/README.md).
 
