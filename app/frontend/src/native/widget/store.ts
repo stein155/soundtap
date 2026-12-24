@@ -8,7 +8,7 @@ import type { WidgetView } from './view';
 // last seen doing. A tap often starts the app's code from nothing, with only this to draw from.
 const choiceKey = (widgetId: number) => `soundtap.widget.${widgetId}`;
 // The number goes up when WidgetView changes shape: an older one is then not read.
-const viewKey = (speaker: string) => `soundtap.widget-view.1.${speaker}`;
+const viewKey = (speaker: string) => `soundtap.widget-view.2.${speaker}`;
 
 // The speaker a widget is for, by its id; '' for a widget nobody chose one for (usualSpeaker,
 // view.ts).

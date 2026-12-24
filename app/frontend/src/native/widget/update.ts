@@ -108,7 +108,10 @@ async function act(
   const mine = takeTurn(speaker);
   const before = (await lastSeen(speaker)) ?? emptyView(t);
   await drawAll(speaker, now(before, t), t);
-  await addressOf(speaker)
+  // The speaker the widget shows takes the tap. For a widget nobody chose one for, the usual
+  // speaker can be another one by now: the one last used in the app was away when the widget
+  // was drawn, and another stood in.
+  await Promise.resolve(before.id || addressOf(speaker))
     .then(async (address) => ask(before, address))
     .catch(() => undefined);
   if (mine()) await settle(speaker, { t, mine, times: AGAIN_TIMES });

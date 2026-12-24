@@ -26,6 +26,8 @@ interface WidgetPreset {
 
 // What a widget shows of its speaker, as plain values: it is kept on the phone (store.ts).
 export interface WidgetView {
+  // The speaker all of this is of, by its id; '' before one was asked.
+  id: string;
   speakerName: string;
   model: string;
   // The six presets; null for an empty one.
@@ -53,6 +55,7 @@ export interface WidgetView {
 const NO_PRESETS: null[] = [null, null, null, null, null, null];
 
 export const emptyView = (t: TranslateFn): WidgetView => ({
+  id: '',
   speakerName: '',
   model: '',
   presets: NO_PRESETS,
@@ -141,11 +144,13 @@ export async function askSpeaker(
     model: device?.model ?? before.model,
   };
   if (presets === null || now === null) {
-    return { ...before, ...known, active: -1, state: 'idle', playing: false, offline: true };
+    const id = before.id || address;
+    return { ...before, ...known, id, active: -1, state: 'idle', playing: false, offline: true };
   }
   return {
     ...playing(now, presets, t, address),
     ...known,
+    id: address,
     presets: presets.map((p) => onPreset(p, address)),
     offline: false,
   };

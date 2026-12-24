@@ -82,6 +82,7 @@ let now: Record<string, unknown> = {};
 let away = false;
 let unlisted = false;
 let drawing = false;
+let attic = false;
 
 // A logo. Node's Response hands out Node's Blob, which jsdom's FileReader refuses as not its
 // own; covers.ts takes that for a picture that did not come, keeps none and asks again. On the
@@ -105,9 +106,9 @@ function answer(url: string, method: string): Response {
   }
   if (path === '/api/devices') {
     if (unlisted) return new Response('', { status: 503 });
-    return Response.json({
-      devices: [{ id: 'a', name: 'Kitchen', model: 'SoundTouch 20', self: true }],
-    });
+    const kitchen = { id: 'a', name: 'Kitchen', model: 'SoundTouch 20', self: true };
+    const other = { id: 'b', name: 'Attic', model: 'SoundTouch 10', self: false };
+    return Response.json({ devices: attic ? [other, kitchen] : [kitchen] });
   }
   return Response.json(path.endsWith('/presets') ? PRESETS : now);
 }
@@ -142,6 +143,7 @@ beforeEach(() => {
   now = { source: 'STANDBY', standby: true };
   away = false;
   unlisted = false;
+  attic = false;
   localStorage.clear();
   localStorage.setItem('soundtap.gateway', 'http://kitchen');
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
@@ -250,6 +252,19 @@ describe('a widget on the home screen', () => {
     away = true;
     await send({ widgetAction: 'WIDGET_UPDATE' });
     expect(said(last(1))).not.toContain('Radio Paradise');
+  });
+
+  it('sends a tap to the speaker whose presets it shows', async () => {
+    // The speaker last used in the app is away: the first by name stands in.
+    localStorage.setItem('soundtap.device', 'b');
+    await send({ widgetAction: 'WIDGET_ADDED' });
+    expect(said(last(1))).toEqual(expect.arrayContaining(['FIP', 'Kitchen']));
+    // Back, and the widget has not asked again yet.
+    attic = true;
+    await send({ clickAction: 'PRESET', clickActionData: { index: 3 } });
+    expect(asked.filter((a) => a.startsWith('POST'))).toEqual(['POST /api/devices/a/api/play/4']);
+    // What came of it is asked of the speaker the widget is for now.
+    expect(said(last(1))).toContain('Attic · TuneIn');
   });
 
   it('asks to open the app before that has found a speaker', async () => {
