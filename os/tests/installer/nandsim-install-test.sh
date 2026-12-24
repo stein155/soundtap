@@ -104,6 +104,8 @@ if [ -c /dev/kvm ] && docker run --rm --device /dev/kvm "${RUNNER_IMAGE}" true >
 fi
 
 echo "== build soundtapd (production HTTP install path) and derive what the install must leave"
+# The next step's image comes in while this one builds; a pull that fails is tried again there.
+docker pull -q "${GO_IMAGE}" >/dev/null 2>&1 &
 # In a copy, as `make web` does: no node_modules or root-owned dist in the checkout, and a
 # test run beside this one keeps the embed directory it compiled against.
 docker run --rm --user "${HOST_UID}:${HOST_GID}" -e HOME=/tmp -v "${REPO}/app":/src:ro -v "${WORK}":/out -w /tmp "${NODE_IMAGE}" \
