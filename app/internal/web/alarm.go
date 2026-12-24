@@ -278,6 +278,14 @@ func (s *Server) alarmSource(ctx context.Context, alarm *settings.WakeAlarm) (fu
 		return nil, nil //nolint:nilnil // no presets is not a failure: the tone wakes
 	}
 
+	// An alarm wakes this speaker and no other, at its own volume: of a scene it takes the
+	// music.
+	if scene, held := s.presetScene(slot, presets); held {
+		return func(ctx context.Context) error {
+			return s.backend.PlayItem(ctx, &scene.Item)
+		}, nil
+	}
+
 	return func(ctx context.Context) error {
 		return s.backend.PlayPreset(ctx, slot)
 	}, nil

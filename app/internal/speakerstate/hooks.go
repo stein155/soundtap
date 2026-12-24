@@ -21,6 +21,14 @@ func (s *Speaker) OnSpotifyPreset(fn func(uri string)) {
 	s.unlock()
 }
 
+// OnScenePreset registers the hook that starts a scene when the preset key it is on is
+// pressed. It runs on its own goroutine: a scene is started on every speaker it names.
+func (s *Speaker) OnScenePreset(fn func(id string)) {
+	s.lock()
+	s.onScenePreset = fn
+	s.unlock()
+}
+
 // OnLeave registers a hook fired outside the lock when a key moves the speaker off what
 // played: another source, another item or standby. It gets what played before the key,
 // for the recent list. Keys come from the speaker's buttons, its remote, a follower, the

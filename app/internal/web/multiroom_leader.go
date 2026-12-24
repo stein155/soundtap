@@ -566,6 +566,22 @@ func (s *Server) forgetListens() {
 	clear(s.listenFrom)
 }
 
+// forgetListen drops the ask of the follower that r comes from: it says itself that it left.
+// Counting the ask on for listenHold kept a speaker whose last follower had just left from
+// following another. A page that takes a speaker out of the group is not that follower, and
+// drops nothing.
+func (s *Server) forgetListen(r *http.Request) {
+	from, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return
+	}
+
+	s.listenMu.Lock()
+	defer s.listenMu.Unlock()
+
+	delete(s.listenFrom, from.Addr().WithZone("").Unmap())
+}
+
 // checkLeader runs one WatchLeader tick and returns the failure count for the next; see
 // multiroom.Group.CheckLeader.
 func (s *Server) checkLeader(ctx context.Context, fails int) int {

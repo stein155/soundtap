@@ -1,0 +1,32 @@
+[
+  {
+    "id": "019b4d2f1c0000a1b2c3",
+    "rev": 1766563200000,
+    "scene": {
+      "id": "019b4d2f1c0000a1b2c3",
+      "name": "Party",
+      "item": {
+        "source": "SPOTIFY",
+        "name": "Sunday",
+        "location": "spotify:playlist:0000000000000000000000",
+        "art": "https://example.com/sunday.jpg"
+      },
+      "rooms": [
+        {
+          "id": "0123456789AB",
+          "name": "Kitchen",
+          "volume": 24
+        },
+        {
+          "id": "0123456789AC",
+          "name": "Living room",
+          "volume": 30
+        }
+      ]
+    }
+  },
+  {
+    "id": "019b4d2f1c0100d4e5f6",
+    "rev": 1766563300000
+  }
+]

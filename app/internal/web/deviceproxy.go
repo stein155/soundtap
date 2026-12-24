@@ -83,6 +83,8 @@ func proxyTimeout(route string) time.Duration {
 		return stockSearchDeadline + proxyMargin
 	case route == "/api/wifi/scan":
 		return wifiScanDeadline + proxyMargin
+	case sceneStartRoute(route):
+		return sceneDeadline + proxyMargin
 	case route == "/api/debug":
 		return ConfirmWindow + pressSlack
 	case strings.HasPrefix(route, "/api/spotify/"):

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/scenes"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
@@ -295,5 +296,39 @@ func TestAlarmAPIDismissesTheRingingAlarm(t *testing.T) {
 		if run.Err() == nil {
 			t.Fatalf("%s of the ringing alarm did not dismiss it", method)
 		}
+	}
+}
+
+// Of a scene on a preset an alarm takes the music, for this speaker alone.
+func TestAlarmOnASceneWakesThisSpeakerOnly(t *testing.T) {
+	t.Parallel()
+
+	srv, spk := wakeServer(t, wake("a", 1))
+	ctx := context.Background()
+
+	kept, err := srv.scenes.Add(&scenes.Scene{
+		ID: "", Name: "Party",
+		Item:  speaker.Item{Source: "TUNEIN", Name: "538", Location: "s6712", Art: ""},
+		Rooms: []scenes.Room{{ID: "ELSEWHERE", Name: "Attic", Volume: 90}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = spk.StorePreset(ctx, 2, sourceScene, sceneType, kept.ID, kept.Name, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !srv.checkAlarm(ctx, december(21)) {
+		t.Fatal("the alarm did not go off")
+	}
+
+	if np, _ := spk.NowPlaying(ctx); np.StationID != "s6712" {
+		t.Fatalf("plays %+v", np)
+	}
+
+	if level, _ := spk.Volume(ctx); level >= 90 {
+		t.Fatalf("at the scene's volume for another speaker: %d", level)
 	}
 }

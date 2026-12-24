@@ -43,7 +43,7 @@ func (s *Server) paired() bool {
 
 	c := s.settings.Get().Channel
 
-	return c == "left" || c == "right"
+	return c == channelLeft || c == channelRight
 }
 
 // keyAllowed reports whether key may travel between the halves of this group.

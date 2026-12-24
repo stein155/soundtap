@@ -1158,7 +1158,7 @@ export interface paths {
         get?: never;
         /**
          * Store a preset
-         * @description Puts a station, a Spotify playlist or a podcast on a preset button. A podcast has source PODCAST and as location what a press starts, new: (the newest not heard yet), resume: (where it was left) or latest: (always the newest), followed by its feed's address.
+         * @description Puts a station, a Spotify playlist, a podcast or a scene on a preset button. A podcast has source PODCAST and as location what a press starts, new: (the newest not heard yet), resume: (where it was left) or latest: (always the newest), followed by its feed's address. A scene has source SCENE and its id as location, and lends the preset its name and picture.
          */
         put: {
             parameters: {
@@ -4602,6 +4602,241 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/{device}/scenes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the scenes
+         * @description The scenes of the household, in the order they were made. Every speaker holds all of them.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            scenes: components["schemas"]["Scene"][];
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Add a scene
+         * @description The speaker passes it on to the others. At most 32.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Radio in the kitchen",
+                     *       "item": {
+                     *         "source": "TUNEIN",
+                     *         "name": "NPO Radio 2",
+                     *         "location": "s9483",
+                     *         "art": ""
+                     *       },
+                     *       "rooms": [
+                     *         {
+                     *           "id": "P12345678",
+                     *           "name": "Kitchen",
+                     *           "volume": 10
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SceneInput"];
+                };
+            };
+            responses: {
+                /** @description The scene as stored, with its id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Scene"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/scenes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a scene
+         * @description The presets that hold it take over its new name and picture.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description The scene's id, as GET /api/devices/{device}/scenes gives it. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Radio in the kitchen",
+                     *       "item": {
+                     *         "source": "TUNEIN",
+                     *         "name": "NPO Radio 2",
+                     *         "location": "s9483",
+                     *         "art": ""
+                     *       },
+                     *       "rooms": [
+                     *         {
+                     *           "id": "P12345678",
+                     *           "name": "Kitchen",
+                     *           "volume": 10
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SceneInput"];
+                };
+            };
+            responses: {
+                /** @description The scene as stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Scene"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        /**
+         * Delete a scene
+         * @description It goes from every speaker, and from the presets that hold it.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description The scene's id, as GET /api/devices/{device}/scenes gives it. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/scenes/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a scene
+         * @description Groups the scene's speakers, sets their volumes and plays. A speaker that does not answer is named in the answer, and the others play. Speakers that take no part play on. Takes up to 25 seconds; a newer start ends one still running, which then answers 409.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description The scene's id, as GET /api/devices/{device}/scenes gives it. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What became of each speaker of the scene */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            rooms: components["schemas"]["SceneStart"][];
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{device}/mqtt/status": {
         parameters: {
             query?: never;
@@ -6738,7 +6973,7 @@ export interface components {
             /** @description The zone its time is read in while the speaker's clock has none. */
             timezone?: string;
         };
-        /** @description What an alarm plays that is on no preset. */
+        /** @description What an alarm or a scene plays that is on no preset. */
         AlarmItem: {
             /** @description TUNEIN, SPOTIFY or PODCAST. */
             source: string;
@@ -6746,6 +6981,37 @@ export interface components {
             /** @description A TuneIn guide id, a stream URL, a Spotify URI, or for a podcast new:, resume: or latest: and its feed's address. */
             location: string;
             art: string;
+        };
+        /** @description What plays, on which speakers and how loud, started together. */
+        Scene: {
+            id: string;
+            /** @description At most 64 characters. */
+            name: string;
+            item: components["schemas"]["AlarmItem"];
+            rooms: components["schemas"]["SceneRoom"][];
+        };
+        /** @description A scene as a client writes it, whole. An id in it is ignored. */
+        SceneInput: {
+            /** @description At most 64 characters. */
+            name: string;
+            item: components["schemas"]["AlarmItem"];
+            rooms: components["schemas"]["SceneRoom"][];
+        };
+        SceneRoom: {
+            /** @description The speaker's id, as GET /api/devices gives it. */
+            id: string;
+            /** @description What it was called when the scene was saved. */
+            name: string;
+            volume: number;
+        };
+        SceneStart: {
+            id: string;
+            name: string;
+            /**
+             * @description offline: it did not answer. failed: it did, and does not play along.
+             * @enum {string}
+             */
+            state: "playing" | "offline" | "failed";
         };
         Settings: {
             language: string;

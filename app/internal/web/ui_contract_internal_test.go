@@ -71,6 +71,7 @@ func TestDeadlinesEndBeforeTheWebUIGivesUp(t *testing.T) {
 		"slowReadDeadline":       slowReadDeadline,
 		"writeDeadline":          writeDeadline,
 		"spotifyDeadline":        spotifyDeadline,
+		"sceneDeadline":          sceneDeadline,
 		"bluetoothClearDeadline": bluetoothClearDeadline,
 		"wifiScanDeadline":       wifiScanDeadline,
 		"wifiJoinDeadline":       wifiJoinDeadline,
@@ -80,6 +81,7 @@ func TestDeadlinesEndBeforeTheWebUIGivesUp(t *testing.T) {
 		"SLOW_READ_TIMEOUT_MS":       "lib/api/http.ts",
 		"WRITE_TIMEOUT_MS":           "lib/api/http.ts",
 		"SPOTIFY_TIMEOUT_MS":         "lib/spotify.ts",
+		"SCENE_TIMEOUT_MS":           "lib/api/scenes.ts",
 		"BLUETOOTH_CLEAR_TIMEOUT_MS": "lib/api/settings.ts",
 		"WIFI_SCAN_TIMEOUT_MS":       "lib/api/settings.ts",
 		"WIFI_JOIN_TIMEOUT_MS":       "lib/api/settings.ts",
@@ -256,6 +258,7 @@ func TestProxyOutlastsThePeerAndEndsBeforeTheUI(t *testing.T) {
 		{"/api/search", slowReadDeadline, "SLOW_READ_TIMEOUT_MS", "lib/api/http.ts"},
 		{"/api/play/1", writeDeadline, "WRITE_TIMEOUT_MS", "lib/api/http.ts"},
 		{"/api/spotify/play", spotifyDeadline, "SPOTIFY_TIMEOUT_MS", "lib/spotify.ts"},
+		{"/api/scenes/s1/start", sceneDeadline, "SCENE_TIMEOUT_MS", "lib/api/scenes.ts"},
 		{"/api/wifi/scan", wifiScanDeadline, "WIFI_SCAN_TIMEOUT_MS", "lib/api/settings.ts"},
 		{"/api/stock", stockSearchDeadline, "SEARCH_TIMEOUT_MS", "components/organisms/AddSpeaker/useAddSpeaker.ts"},
 	} {

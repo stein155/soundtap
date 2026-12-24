@@ -474,6 +474,12 @@ every standby, whatever caused it. A stereo pair keeps its follower and synchron
 volume regardless of those preferences ([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)).
 Every standby also cancels the sleep timer.
 
+A scene is what plays, on which speakers and how loud, started in one go (`/api/scenes`,
+[ADR 0149](../decisions/0149-scenes-on-every-speaker.md)). Every speaker keeps all of them in
+`scenes.json` and exchanges changes with the others (`POST /api/scenes/sync`), the newest change
+per scene winning. The speaker that is asked, by the page or by a preset key, starts it: it asks
+each speaker what it does, picks who leads, and uses the same requests a page would.
+
 ### Diagnostics
 
 `GET /api/debug` is the support bundle: redacted plain text, or with `?download=1` the zip

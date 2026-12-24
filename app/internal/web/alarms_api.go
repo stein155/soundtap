@@ -15,6 +15,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/favorites"
 	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/settings"
+	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
 // alarmIDBytes is how much randomness an alarm's id holds.
@@ -171,15 +172,20 @@ func checkWakeAlarm(alarm *settings.WakeAlarm) error {
 		return err //nolint:wrapcheck // its text is the 400's message
 	}
 
-	if item := alarm.Item; item != nil {
-		if item.Source == podcasts.Source {
-			return podcastEntry(item.Name, item.Art, item.Location)
-		}
-
-		return checkFavorite(favorites.Entry{
-			Source: item.Source, Name: item.Name, Location: item.Location, Art: item.Art,
-		})
+	if alarm.Item == nil {
+		return nil
 	}
 
-	return nil
+	return checkItem(alarm.Item)
+}
+
+// checkItem checks what an alarm or a scene plays: what a favorite holds, or a podcast.
+func checkItem(item *speaker.Item) error {
+	if item.Source == podcasts.Source {
+		return podcastEntry(item.Name, item.Art, item.Location)
+	}
+
+	return checkFavorite(favorites.Entry{
+		Source: item.Source, Name: item.Name, Location: item.Location, Art: item.Art,
+	})
 }

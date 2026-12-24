@@ -141,6 +141,9 @@ type Speaker struct {
 	// onSpotifyPreset starts a stored Spotify URI when its preset key is pressed.
 	// librespot claims the SPOTIFY source itself once playback starts.
 	onSpotifyPreset func(uri string)
+	// onScenePreset starts the scene on a preset. This speaker may take no part in it, so the
+	// key itself changes nothing here.
+	onScenePreset func(id string)
 	// onBluetoothSelect runs when Bluetooth becomes the source, on its own goroutine.
 	onBluetoothSelect func()
 	// onLeave hears what played when a key moved the speaker off it (OnLeave).
@@ -552,8 +555,8 @@ func (s *Speaker) boundWakeVolumeLocked(incomingSource string) {
 func (s *Speaker) wakeIntoPresetLocked() func() {
 	for slot := 1; slot <= speaker.PresetSlots; slot++ {
 		preset, ok := s.presets[slot]
-		if !ok {
-			continue
+		if !ok || preset.Source == speaker.SourceScene {
+			continue // waking one speaker does not start a scene on others
 		}
 
 		if fn := s.onSpotifyPreset; preset.Source == sourceSpotify && fn != nil {

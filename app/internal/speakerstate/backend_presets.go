@@ -103,6 +103,16 @@ func (s *Speaker) SetPresetArt(ctx context.Context, slot int, location, art stri
 	return true, nil
 }
 
+// stationID is the TuneIn id or stream address a preset plays, "" for what is no station. A
+// scene's id reads like a TuneIn one.
+func (p *Preset) stationID() string {
+	if p.Source == speaker.SourceScene {
+		return ""
+	}
+
+	return stationIDFromLocation(p.Location)
+}
+
 // savePreset persists a preset change (nil removes the slot) and only then applies it
 // in memory.
 func (s *Speaker) savePreset(slot int, preset *Preset) error {
@@ -122,7 +132,7 @@ func (s *Speaker) savePresetLocked(slot int, preset *Preset) error {
 		var stored *speaker.Preset
 		if preset != nil {
 			stored = &speaker.Preset{
-				Slot: slot, StationID: stationIDFromLocation(preset.Location), Source: preset.Source, Type: preset.Type,
+				Slot: slot, StationID: preset.stationID(), Source: preset.Source, Type: preset.Type,
 				Location: preset.Location, Name: preset.Name, Logo: preset.Art,
 			}
 		}
@@ -333,7 +343,14 @@ func (s *Speaker) PlayPreset(ctx context.Context, slot int) error {
 		return err
 	}
 
-	s.Wake(ctx)
+	s.lock()
+	scene := s.presets[slot].Source == speaker.SourceScene
+	s.unlock()
+
+	// A scene wakes the speakers it is for.
+	if !scene {
+		s.Wake(ctx)
+	}
 
 	return s.Key(ctx, "PRESET_"+strconv.Itoa(slot))
 }

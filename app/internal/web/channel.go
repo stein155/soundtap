@@ -11,7 +11,13 @@ import (
 // channels are what a speaker can play of a stereo source (audio.Channel): both, one of
 // them as half of a stereo pair, or both mixed to mono.
 // channels are the values the channel setting takes; the first is the default.
-func channels() []string { return []string{"stereo", "left", "right", "mono"} }
+func channels() []string { return []string{"stereo", channelLeft, channelRight, "mono"} }
+
+// The sides of a stereo pair.
+const (
+	channelLeft  = "left"
+	channelRight = "right"
+)
 
 func (s *Server) getChannel(w http.ResponseWriter, _ *http.Request) {
 	c := s.settings.Get().Channel

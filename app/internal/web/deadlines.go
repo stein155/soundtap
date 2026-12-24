@@ -18,6 +18,9 @@ const (
 	writeDeadline = 12 * time.Second
 	// The UI allows SPOTIFY_TIMEOUT_MS.
 	spotifyDeadline = 15 * time.Second
+	// Starting a scene: looking who is there, starting the music and bringing the others in.
+	// The UI allows SCENE_TIMEOUT_MS.
+	sceneDeadline = 25 * time.Second
 	// The UI allows BLUETOOTH_CLEAR_TIMEOUT_MS.
 	bluetoothClearDeadline = 30 * time.Second
 	// A site survey runs for many seconds. The UI allows WIFI_SCAN_TIMEOUT_MS.

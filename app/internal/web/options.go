@@ -19,6 +19,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/nowplaying"
 	"github.com/stein155/soundtap/app/internal/recent"
+	"github.com/stein155/soundtap/app/internal/scenes"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/tunein"
 	"github.com/stein155/soundtap/app/internal/update"
@@ -133,6 +134,7 @@ func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd p
 	srv.favoritesStore = favorites.Open(filepath.Join(opts.Home, "favorites.json"))
 	srv.podcastSync = newPodcastSync()
 	srv.podcasts = newPodcasts(srv, filepath.Join(opts.Home, "podcasts.json"))
+	srv.scenes, srv.scenesNews = scenes.Open(filepath.Join(opts.Home, "scenes.json")), make(chan struct{}, 1)
 	srv.pairs = openPairedClients(filepath.Join(opts.Home, pairedClientsFile))
 	srv.startedAt = time.Now()
 	srv.ui = newGzipAssets(sub, http.FileServer(http.FS(sub)))

@@ -58,6 +58,7 @@ func factoryReset(
 		filepath.Join(home, "recent.json"), // listening history is the owner's
 		filepath.Join(home, "favorites.json"),
 		filepath.Join(home, "podcasts.json"),
+		filepath.Join(home, "scenes.json"),
 		filepath.Join(home, stockPendingName), // stock's presets must not come back after a reset
 		filepath.Join(home, ".sessions"),
 		filepath.Join(home, ".sessions.tmp"),
@@ -174,7 +175,7 @@ func removeResetPaths(paths []string, log *slog.Logger) {
 // data as the stores themselves.
 func removeResetQuarantine(home string, log *slog.Logger) {
 	for _, name := range []string{
-		"presets.json.settings", "presets.json", "recent.json", "favorites.json", "podcasts.json",
+		"presets.json.settings", "presets.json", "recent.json", "favorites.json", "podcasts.json", "scenes.json",
 	} {
 		err := atomicjson.RemoveQuarantine(filepath.Join(home, name))
 		if err != nil {

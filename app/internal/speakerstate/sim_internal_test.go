@@ -660,6 +660,43 @@ func TestPowerKeyWakesIntoFirstPreset(t *testing.T) {
 	}
 }
 
+// A scene's key hands it to the hook and changes nothing here: this speaker may take no
+// part in it. Waking up starts none, and its id is no station's.
+func TestSceneOnAPreset(t *testing.T) {
+	t.Parallel()
+
+	spk := New()
+	started := make(chan string, 1)
+
+	spk.OnScenePreset(func(id string) { started <- id })
+
+	_ = spk.StorePreset(bg(), 1, "SCENE", "scene", "019b4d2f1c0000a1b2c3", "Party", "")
+	_ = spk.StorePreset(bg(), 2, "TUNEIN", "stationurl", "/v1/playback/station/s99", "Twee", "")
+
+	if presets, _ := spk.Presets(bg()); presets[0].StationID != "" || presets[1].StationID != "s99" {
+		t.Fatalf("stations %+v", presets)
+	}
+
+	err := spk.PlayPreset(bg(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if id := <-started; id != "019b4d2f1c0000a1b2c3" {
+		t.Fatalf("started %q", id)
+	}
+
+	if np := now(t, spk); np.Source != "STANDBY" {
+		t.Fatalf("the key moved this speaker to %+v", np)
+	}
+
+	spk.ApplyKey("POWER")
+
+	if np := now(t, spk); np.StationID != "s99" {
+		t.Fatalf("woke into %+v, want the station", np)
+	}
+}
+
 // While following, a key the leader takes does not act here; one it refuses does.
 func TestFollowerKeysGoToTheLeader(t *testing.T) {
 	t.Parallel()

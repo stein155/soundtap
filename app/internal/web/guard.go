@@ -158,6 +158,8 @@ func bodyLimit(path string) int64 {
 		return backupMaxBytes
 	case podcastMergePath:
 		return podcastStateMax
+	case scenesSyncPath:
+		return scenesMaxBytes
 	case "/api/speaker/notify":
 		return notifyAudioMax // may carry an uploaded audio clip; JSON URL requests stay well under
 	}

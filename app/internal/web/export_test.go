@@ -118,6 +118,11 @@ func (s *Server) ReconfigureForTest(fn func(*Options)) {
 	s.configure(&o)
 }
 
+// SyncScenesForTest is one round of the exchange of scenes; told is what it remembers.
+func (s *Server) SyncScenesForTest(ctx context.Context, told map[string]uint64) {
+	s.syncScenes(ctx, told)
+}
+
 // Attached is every group of hooks handed over after New.
 type Attached = attached
 

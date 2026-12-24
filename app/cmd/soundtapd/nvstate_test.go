@@ -32,6 +32,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/player"
 	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/recent"
+	"github.com/stein155/soundtap/app/internal/scenes"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/store"
@@ -62,6 +63,7 @@ func nvFileReasons() map[string]string {
 		"soundtap/presets.json":               "",
 		"soundtap/favorites.json":             "",
 		"soundtap/podcasts.json":              "",
+		"soundtap/scenes.json":                "",
 		"soundtap/recent.json":                "",
 		"soundtap/tunein-streams.json":        "",
 		"soundtap/multiroom-server":           "", // loaded in app/internal/web/nvstate_test.go
@@ -208,6 +210,24 @@ func nvPodcastsFixture() podcasts.State {
 	}
 }
 
+// nvScenesFixture is the scenes file of the fixtures: a scene, and one that was deleted.
+func nvScenesFixture() []scenes.Record {
+	return []scenes.Record{
+		{ID: "019b4d2f1c0000a1b2c3", Rev: 1766563200000, Scene: &scenes.Scene{
+			ID: "019b4d2f1c0000a1b2c3", Name: "Party",
+			Item: speaker.Item{
+				Source: "SPOTIFY", Name: "Sunday", Location: "spotify:playlist:0000000000000000000000",
+				Art: "https://example.com/sunday.jpg",
+			},
+			Rooms: []scenes.Room{
+				{ID: "0123456789AB", Name: "Kitchen", Volume: 24},
+				{ID: "0123456789AC", Name: "Living room", Volume: 30},
+			},
+		}},
+		{ID: "019b4d2f1c0100d4e5f6", Rev: 1766563300000, Scene: nil},
+	}
+}
+
 // nvRecentFixture is the recent file of the fixtures, newest first, as the store keeps it.
 func nvRecentFixture() []recent.Entry {
 	return []recent.Entry{
@@ -294,6 +314,9 @@ func writeNV(t *testing.T, nvDir string) {
 
 	_, mergeErr := podcasts.Open(filepath.Join(home, "podcasts.json")).Merge(nvPodcastsFixture())
 	must(t, mergeErr)
+
+	_, err = scenes.Open(filepath.Join(home, "scenes.json")).Merge(nvScenesFixture())
+	must(t, err)
 
 	rec := recent.Open(filepath.Join(home, "recent.json"))
 	for _, n := range slices.Backward(nvRecentFixture()) {
@@ -580,6 +603,9 @@ func loadNV(t *testing.T, nvDir string, wantSettings *settings.Settings) {
 
 	pods := podcasts.Open(filepath.Join(home, "podcasts.json"))
 	check("podcasts", []any{pods.State(), pods.LoadErr()}, []any{nvPodcastsFixture(), nil})
+
+	kept := scenes.Open(filepath.Join(home, "scenes.json"))
+	check("scenes", []any{kept.Records(), kept.LoadErr()}, []any{nvScenesFixture(), nil})
 
 	rec := recent.Open(filepath.Join(home, "recent.json"))
 	check("recent", []any{rec.All(), rec.LoadErr()}, []any{nvRecentFixture(), nil})

@@ -557,3 +557,17 @@ func TestHomeTileVolumeSlider(t *testing.T) {
 		}
 	}
 }
+
+// Skipping from station to station passes over a scene, which would start on other speakers.
+func TestPlayablePresetsAreNoScenes(t *testing.T) {
+	t.Parallel()
+
+	got := playablePresets([]speaker.Preset{
+		{Slot: 1, Source: sourceTuneIn, StationID: "s1"},
+		{Slot: 2, Source: speaker.SourceScene, Location: "019b4d2f1c0000a1b2c3"},
+		{Slot: 3, Source: sourceTuneIn, StationID: "s3"},
+	})
+	if !slices.Equal(got, []int{1, 3}) {
+		t.Fatalf("got %v", got)
+	}
+}

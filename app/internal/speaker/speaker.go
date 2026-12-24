@@ -17,6 +17,10 @@ import (
 // radio. ST20 can render this file path on its OLED; browsers cannot.
 const InternetRadioIcon = "file:///opt/Bose/Internet-Radio.png"
 
+// SourceScene is the source of a preset that starts a scene (ADR 0149); its location is the
+// scene's id. It never plays itself: the scene starts something of another source.
+const SourceScene = "SCENE"
+
 // Info is the speaker's identity as /api/info, multiroom peers and the MQTT bridge
 // report it.
 type Info struct {

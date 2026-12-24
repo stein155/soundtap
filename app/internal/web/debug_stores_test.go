@@ -20,8 +20,8 @@ func TestDebugBundleReportsEachStore(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	// favorites.json and settings.json as directories: EISDIR, so both are read-only.
-	for _, name := range []string{"favorites.json", "settings.json"} {
+	// These as directories: EISDIR, so they are read-only.
+	for _, name := range []string{"favorites.json", "scenes.json", "settings.json"} {
 		err := os.Mkdir(filepath.Join(dir, name), 0o700)
 		if err != nil {
 			t.Fatal(err)
@@ -43,6 +43,7 @@ func TestDebugBundleReportsEachStore(t *testing.T) {
 	for name, want := range map[string]string{
 		"settings":  `settings\s+: state file unreadable; writes refused`,
 		"favorites": `favorites\s+: state file unreadable; writes refused`,
+		"scenes":    `scenes\s+: state file unreadable; writes refused`,
 		"recent":    `recent\s+: corrupt state file moved aside to .*recent\.json\.corrupt`,
 		"presets":   `presets\s+: ok\n`,
 	} {

@@ -339,8 +339,13 @@ func (s *Speaker) presetKeyLocked(key string) func() {
 // playLocked starts preset; slot is the key it is on, 0 for none. The caller holds the lock.
 func (s *Speaker) playLocked(preset *Preset, slot int) func() {
 	s.emptyPresetUntil = time.Time{} // clear any pending empty-slot feedback
+
 	if preset.Source == podcasts.Source {
 		return s.askPodcastLocked(preset, slot)
+	}
+
+	if preset.Source == speaker.SourceScene {
+		return s.sceneLocked(preset.Location)
 	}
 
 	if preset.Source != sourceSpotify {
@@ -368,6 +373,19 @@ func (s *Speaker) playLocked(preset *Preset, slot int) func() {
 
 		safego.Go("speakerstate.spotifyPreset", func() { callback(uri) })
 	}
+}
+
+// sceneLocked hands a scene to its hook, and has the lamp acknowledge the key: it takes the
+// scene a moment to reach this speaker, if it does at all. The caller holds the lock.
+func (s *Speaker) sceneLocked(sceneID string) func() {
+	callback := s.onScenePreset
+	if callback == nil {
+		return nil
+	}
+
+	s.transportAckUntil = time.Now().Add(TransportAckWindow)
+
+	return func() { safego.Go("speakerstate.scenePreset", func() { callback(sceneID) }) }
 }
 
 // presetSlot parses a "PRESET_<n>" key into its slot number.

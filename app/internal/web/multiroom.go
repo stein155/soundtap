@@ -125,6 +125,10 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if !*body.Member {
+		s.forgetListen(r)
+	}
+
 	writeJSON(w, http.StatusOK, map[string]bool{memberKey: *body.Member})
 }
 

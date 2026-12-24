@@ -120,3 +120,4 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0146](0146-untested-models-in-the-ordinary-package.md) | Untested models install from the ordinary package, on trial until their owner approves | accepted |
 | [0147](0147-several-alarms-each-with-its-own-sound.md) | A speaker keeps a list of alarms, each with its own days, sound and volume | accepted |
 | [0148](0148-podcasts-by-feed-on-every-speaker.md) | Podcasts come from their own feeds, and every speaker keeps the household's | accepted |
+| [0149](0149-scenes-on-every-speaker.md) | Every speaker keeps the household's scenes and can start one by itself | accepted |

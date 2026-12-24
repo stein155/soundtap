@@ -16,6 +16,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/recent"
+	"github.com/stein155/soundtap/app/internal/scenes"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/store"
@@ -73,6 +74,9 @@ func schemaContract() map[string]reflect.Type {
 		"Display":           reflect.TypeFor[settings.Display](),
 		"Alarm":             reflect.TypeFor[settings.Alarm](),
 		"WakeAlarm":         reflect.TypeFor[settings.WakeAlarm](),
+		"Scene":             reflect.TypeFor[scenes.Scene](),
+		"SceneRoom":         reflect.TypeFor[scenes.Room](),
+		"SceneStart":        reflect.TypeFor[sceneStart](),
 		"AlarmItem":         reflect.TypeFor[speaker.Item](),
 		"MultiroomClient":   reflect.TypeFor[multiroom.Client](),
 		"FirmwareReport":    reflect.TypeFor[firmware.Report](),

@@ -457,12 +457,13 @@ func presetOf(presets []speaker.Preset, playing *speaker.NowPlaying, selected in
 	return match
 }
 
-// playablePresets are the slots that hold a station, in order.
+// playablePresets are the slots that hold a station, in order. A scene is none: skipping from
+// station to station must not start one on other speakers.
 func playablePresets(presets []speaker.Preset) []int {
 	slots := make([]int, 0, len(presets))
 
 	for _, p := range presets {
-		if p.Location != "" || p.StationID != "" {
+		if p.Source != speaker.SourceScene && (p.Location != "" || p.StationID != "") {
 			slots = append(slots, p.Slot)
 		}
 	}

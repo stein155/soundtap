@@ -98,11 +98,12 @@ func multiroomOptions() web.MultiroomOptions {
 }
 
 // wireWeb connects the web server to the speaker's changes.
-func wireWeb(webSrv *web.Server, state *speakerstate.Speaker) {
+func wireWeb(ctx context.Context, webSrv *web.Server, state *speakerstate.Speaker) {
 	state.OnPlayChange(webSrv.Nudge)
 	// A key that moves the speaker off what played (a preset, POWER, AUX or Bluetooth, on
 	// the speaker, its remote or through the API) puts that on the recent list.
 	state.OnLeave(webSrv.RecordLeft)
+	state.OnScenePreset(func(id string) { webSrv.PlayScene(ctx, id) })
 	// Every way into standby -- the POWER key, auto-off, MQTT, POST /api/source STANDBY,
 	// a source session ending -- cancels the sleep timer and, when groups are not kept,
 	// releases the followers. Not only the web API's own off switches.

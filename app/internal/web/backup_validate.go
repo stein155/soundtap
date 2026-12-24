@@ -14,6 +14,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/favorites"
 	"github.com/stein155/soundtap/app/internal/podcasts"
+	"github.com/stein155/soundtap/app/internal/scenes"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/store"
@@ -30,6 +31,7 @@ var (
 	errTooManySourceNames = errors.New("more source names than the speaker has sources")
 	errBadSourceName      = errors.New("bad source or account")
 	errTooManyFavorites   = errors.New("more favorites than a speaker keeps")
+	errTooManyScenes      = errors.New("more scenes than a speaker keeps")
 	errTooManyPresets     = errors.New("more presets than the speaker has slots")
 	errOutside            = errors.New("is outside")
 	errSlotTaken          = errors.New("two presets claim slot")
@@ -80,6 +82,11 @@ func (b *backup) validate() error {
 		if err != nil {
 			return fmt.Errorf("podcasts: %w", err)
 		}
+	}
+
+	err = validateScenes(b.Scenes)
+	if err != nil {
+		return err
 	}
 
 	return validatePresets(b.Presets)
@@ -202,6 +209,26 @@ func validateFavorites(favs []favorites.Entry) error {
 	return nil
 }
 
+func validateScenes(list []scenes.Scene) error {
+	if len(list) > scenes.MaxStored {
+		return errTooManyScenes
+	}
+
+	for index := range list {
+		scene := &list[index]
+		if !leaderIDOK.MatchString(scene.ID) {
+			return errNoSuchScene
+		}
+
+		err := checkScene(scene)
+		if err != nil {
+			return fmt.Errorf("scene %q: %w", scene.Name, err)
+		}
+	}
+
+	return nil
+}
+
 func validatePresets(presets []store.Preset) error {
 	if len(presets) > speaker.PresetSlots {
 		return errTooManyPresets
@@ -239,8 +266,7 @@ func validatePresets(presets []store.Preset) error {
 func checkBackupPresetSource(preset *store.Preset) error {
 	switch preset.Source {
 	case sourceUPnP:
-		u, err := url.Parse(preset.Location)
-		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		if !validMediaURL(preset.Location) {
 			return fmt.Errorf("preset %d %w", preset.Slot, errNoUPnPLocation)
 		}
 	case podcasts.Source:
@@ -252,6 +278,11 @@ func checkBackupPresetSource(preset *store.Preset) error {
 		if !validSpotifyPreset(preset.Location) {
 			return fmt.Errorf("preset %d %w", preset.Slot, errNoSpotifyURI)
 		}
+	case sourceScene:
+		// The scene itself may be on the other speakers only.
+		if !leaderIDOK.MatchString(preset.Location) {
+			return fmt.Errorf("preset %d %w", preset.Slot, errNoSuchScene)
+		}
 	case "", sourceTuneIn:
 		// No DNS here: a stream URL is checked again when it plays.
 		if !validStationID(preset.StationID) && !validOwnStream(preset.StationID) {
@@ -262,4 +293,11 @@ func checkBackupPresetSource(preset *store.Preset) error {
 	}
 
 	return nil
+}
+
+// validMediaURL accepts the address of a media server's file.
+func validMediaURL(location string) bool {
+	u, err := url.Parse(location)
+
+	return err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https")
 }

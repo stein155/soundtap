@@ -114,7 +114,7 @@ func (s *Speaker) Presets(ctx context.Context) ([]speaker.Preset, error) {
 		out = append(out, speaker.Preset{
 			Slot:      slot,
 			Name:      preset.Name,
-			StationID: stationIDFromLocation(preset.Location),
+			StationID: preset.stationID(),
 			Source:    preset.Source,
 			Type:      preset.Type,
 			Location:  preset.Location,

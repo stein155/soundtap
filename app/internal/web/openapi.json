@@ -1125,7 +1125,7 @@
       "put": {
         "tags": ["Presets and favorites"],
         "summary": "Store a preset",
-        "description": "Puts a station, a Spotify playlist or a podcast on a preset button. A podcast has source PODCAST and as location what a press starts, new: (the newest not heard yet), resume: (where it was left) or latest: (always the newest), followed by its feed's address.",
+        "description": "Puts a station, a Spotify playlist, a podcast or a scene on a preset button. A podcast has source PODCAST and as location what a press starts, new: (the newest not heard yet), resume: (where it was left) or latest: (always the newest), followed by its feed's address. A scene has source SCENE and its id as location, and lends the preset its name and picture.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -4246,6 +4246,227 @@
         "description": "The one that rings is dismissed."
       }
     },
+    "/api/devices/{device}/scenes": {
+      "get": {
+        "tags": ["Presets and favorites"],
+        "summary": "Get the scenes",
+        "description": "The scenes of the household, in the order they were made. Every speaker holds all of them.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "scenes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Scene"
+                      }
+                    }
+                  },
+                  "required": ["scenes"]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Presets and favorites"],
+        "summary": "Add a scene",
+        "description": "The speaker passes it on to the others. At most 32.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneInput"
+              },
+              "example": {
+                "name": "Radio in the kitchen",
+                "item": {
+                  "source": "TUNEIN",
+                  "name": "NPO Radio 2",
+                  "location": "s9483",
+                  "art": ""
+                },
+                "rooms": [
+                  {
+                    "id": "P12345678",
+                    "name": "Kitchen",
+                    "volume": 10
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The scene as stored, with its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scene"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/scenes/{id}": {
+      "put": {
+        "tags": ["Presets and favorites"],
+        "summary": "Replace a scene",
+        "description": "The presets that hold it take over its new name and picture.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The scene's id, as GET /api/devices/{device}/scenes gives it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SceneInput"
+              },
+              "example": {
+                "name": "Radio in the kitchen",
+                "item": {
+                  "source": "TUNEIN",
+                  "name": "NPO Radio 2",
+                  "location": "s9483",
+                  "art": ""
+                },
+                "rooms": [
+                  {
+                    "id": "P12345678",
+                    "name": "Kitchen",
+                    "volume": 10
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The scene as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scene"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Presets and favorites"],
+        "summary": "Delete a scene",
+        "description": "It goes from every speaker, and from the presets that hold it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The scene's id, as GET /api/devices/{device}/scenes gives it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/scenes/{id}/start": {
+      "post": {
+        "tags": ["Presets and favorites"],
+        "summary": "Start a scene",
+        "description": "Groups the scene's speakers, sets their volumes and plays. A speaker that does not answer is named in the answer, and the others play. Speakers that take no part play on. Takes up to 25 seconds; a newer start ends one still running, which then answers 409.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The scene's id, as GET /api/devices/{device}/scenes gives it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What became of each speaker of the scene",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rooms": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SceneStart"
+                      }
+                    }
+                  },
+                  "required": ["rooms"]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/devices/{device}/mqtt/status": {
       "get": {
         "tags": ["Settings"],
@@ -6895,7 +7116,7 @@
       },
       "AlarmItem": {
         "type": "object",
-        "description": "What an alarm plays that is on no preset.",
+        "description": "What an alarm or a scene plays that is on no preset.",
         "properties": {
           "source": {
             "type": "string",
@@ -6913,6 +7134,89 @@
           }
         },
         "required": ["source", "name", "location", "art"]
+      },
+      "Scene": {
+        "type": "object",
+        "description": "What plays, on which speakers and how loud, started together.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "At most 64 characters."
+          },
+          "item": {
+            "$ref": "#/components/schemas/AlarmItem"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneRoom"
+            }
+          }
+        },
+        "required": ["id", "name", "item", "rooms"]
+      },
+      "SceneInput": {
+        "type": "object",
+        "description": "A scene as a client writes it, whole. An id in it is ignored.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "At most 64 characters."
+          },
+          "item": {
+            "$ref": "#/components/schemas/AlarmItem"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneRoom"
+            }
+          }
+        },
+        "required": ["name", "item", "rooms"]
+      },
+      "SceneRoom": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The speaker's id, as GET /api/devices gives it."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it was called when the scene was saved."
+          },
+          "volume": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": ["id", "name", "volume"]
+      },
+      "SceneStart": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "playing",
+              "offline",
+              "failed"
+            ],
+            "description": "offline: it did not answer. failed: it did, and does not play along."
+          }
+        },
+        "required": ["id", "name", "state"]
       },
       "Settings": {
         "type": "object",
@@ -7390,9 +7694,10 @@
     }
   },
   "x-soundtap-internal": {
-    "description": "Routes the server registers that are not part of the stable API (ADR 0108): loopback hooks for the co-located player and receivers, the UI itself, the proxy that carries every /api/devices/{device}/ route, and the old name of the update route. They may change or vanish in any release.",
+    "description": "Routes the server registers that are not part of the stable API (ADR 0108): loopback hooks for the co-located player and receivers, the exchange of the scenes between speakers, the UI itself, the proxy that carries every /api/devices/{device}/ route, and the old name of the update route. They may change or vanish in any release.",
     "routes": [
       "GET /api/multiroom/listen-capabilities",
+      "POST /api/scenes/sync",
       "POST /api/source",
       "POST /api/nowplaying",
       "POST /api/position",

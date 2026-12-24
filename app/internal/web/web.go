@@ -33,6 +33,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/recent"
 	"github.com/stein155/soundtap/app/internal/release"
 	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/scenes"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/sleeptimer"
 	"github.com/stein155/soundtap/app/internal/speaker"
@@ -222,20 +223,26 @@ type Server struct {
 	// capabilities is what this speaker can do, handed over by soundtapd at startup.
 	capabilities   []string
 	notifyClient   *http.Client
-	notifyBase     string                // base URL the firmware fetches uploaded notification clips from
-	audioMu        sync.Mutex            // guards audioClips and builtinClips
-	audioClips     map[string]*audioClip // short-lived uploaded notification audio, keyed by URL name
-	clipUpload     sync.Mutex            // one clip upload read into memory at a time
-	builtinClips   map[string]*audioClip // permanent clips (no TTL); e.g. the preset-store tone
-	recentStore    *recent.Store         // recently-played list; nil = feature disabled
-	airplayArt     http.Handler          // the cover AirPlay plays; nil = none kept
-	recentArtTried sync.Map              // recent station locations whose logo was looked up
-	presetArtTried sync.Map              // preset station ids whose logo was looked up
-	favoritesStore *favorites.Store      // saved favorites
-	podcasts       *podcasts.Service     // the household's podcasts
-	podcastSync    *podcastSync          // tells the other speakers what changed of them
-	pairs          *pairedClients        // API clients paired with a press (POST /api/pair)
-	presetsLoadErr func() error          // what opening presets.json found; nil = not wired
+	notifyBase     string                  // base URL the firmware fetches uploaded notification clips from
+	audioMu        sync.Mutex              // guards audioClips and builtinClips
+	audioClips     map[string]*audioClip   // short-lived uploaded notification audio, keyed by URL name
+	clipUpload     sync.Mutex              // one clip upload read into memory at a time
+	builtinClips   map[string]*audioClip   // permanent clips (no TTL); e.g. the preset-store tone
+	recentStore    *recent.Store           // recently-played list; nil = feature disabled
+	airplayArt     http.Handler            // the cover AirPlay plays; nil = none kept
+	recentArtTried sync.Map                // recent station locations whose logo was looked up
+	presetArtTried sync.Map                // preset station ids whose logo was looked up
+	favoritesStore *favorites.Store        // saved favorites
+	podcasts       *podcasts.Service       // the household's podcasts
+	podcastSync    *podcastSync            // tells the other speakers what changed of them
+	scenes         *scenes.Store           // the household's scenes (scenes_api.go)
+	scenesNews     chan struct{}           // a change of the scenes the other speakers have yet to hear
+	sceneTurn      sync.Mutex              // one scene starts at a time; guards sceneRestarts
+	sceneRestarts  []*sceneRestart         // speakers a scene let go, on their way to play on
+	sceneMu        sync.Mutex              // guards sceneStop
+	sceneStop      context.CancelCauseFunc // ends the newest start of a scene
+	pairs          *pairedClients          // API clients paired with a press (POST /api/pair)
+	presetsLoadErr func() error            // what opening presets.json found; nil = not wired
 
 	// sleep is the in-memory sleep timer (sleep.go); sleepUnit is one of its minutes,
 	// zero meaning time.Minute, so tests can run one without waiting for it.
@@ -300,6 +307,7 @@ func (s *Server) Run(ctx context.Context) {
 	safego.Go("web.household", func() { s.household.Run(ctx) })
 	safego.Go("web.podcasts", func() { s.podcasts.Run(ctx) })
 	safego.Go("web.podcastSync", func() { s.syncPodcasts(ctx) })
+	safego.Go("web.scenes", func() { s.runScenes(ctx, scenesEvery) })
 	s.hub.run(ctx)
 }
 

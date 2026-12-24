@@ -273,7 +273,7 @@ func runDaemon(
 		Changed:   changes,
 		MQTT:      mqttBridge,
 	})
-	wireWeb(webSrv, speakerState)
+	wireWeb(ctx, webSrv, speakerState)
 	wireTransport(ctx, speakerState, webSrv, spot, disp, airplay.remote, folder, log)
 	startBootScreen(ctx, disp, amp, wifiConf, log)
 	trial := startFirmwareLane(ctx, webSrv, upd, gate, opt.home, log)
