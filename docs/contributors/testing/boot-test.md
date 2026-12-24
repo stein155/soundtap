@@ -42,7 +42,8 @@ user mode, as it runs on Bose's software: its boot entries must equal the ones s
 gate. If they differ that is a failure, and the installer's are the ones the test then boots.
 
 `--must-fail old-recipe` puts the recipe of before 2026-12-24 back on every chip, `--must-fail kernel`
-damages the kernel. Both exit 0 only when the test finds the fault on every chip.
+damages the kernel. Both exit 0 only when the test finds the fault on every chip. The Build runs the
+first after the test itself, so a test that passes everything does not go unnoticed.
 
 ## What is not the speaker's own
 

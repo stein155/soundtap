@@ -78,6 +78,8 @@ for step in ${steps}; do
 		# The script replaces the chips of an earlier package itself.
 		NANDSIM_EXPORT=output/boot-nand sh os/tests/installer/nandsim-install-test.sh "${stu}"
 		sh os/tests/boot/slot-boot-test.sh "${stu}" output/boot-nand
+		# And the test itself: it has to find the fault it was written for, on every chip.
+		sh os/tests/boot/slot-boot-test.sh "${stu}" output/boot-nand --must-fail old-recipe
 		;;
 	*) ;;
 	esac

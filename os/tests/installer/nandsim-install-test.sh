@@ -252,11 +252,19 @@ rand() { dd if=/dev/urandom of="$2" bs=1k count="$1" 2>/dev/null; }
 # soundtapd refuses an upload while something else holds the install lock, and closes the
 # connection on what is still coming, so the answer may not arrive. Its boot confirm does that for
 # a moment, a minute after the start: never in a guest with KVM, now and then in one without.
-refused_as_busy() { [ ! -s "$1" ] || grep -q "firmware operation is in progress" "$1"; }
+# An install that did start and then dropped its answer is a failure, not a refusal: by then
+# soundtapd has logged a write of a slot, which slot_writes counts.
+slot_writes() { grep -cE 'msg=flash cmd=(ubiformat|flash_erase|nandwrite) ' /tmp/soundtapd.log || true; }
+refused_as_busy() {
+  grep -q "firmware operation is in progress" "$1" && return 0
+  [ ! -s "$1" ] || return 1
+  [ "$(slot_writes)" = "$writes" ] || fail "soundtapd wrote to NAND and then gave no answer"
+}
 
 post() {
   size=$(wc -c <"$1")
   for try in 1 2 3 4 5; do
+    writes=$(slot_writes)
     # The install waits for a key press unless it carries the one-time token.
     tok=$(cat /run/soundtap/confirm-token 2>/dev/null || true)
     { printf 'POST /api/firmware?install=1 HTTP/1.1\r\nHost: localhost\r\nX-SoundTap-Device-Token: %s\r\nX-SoundTap-Confirm: install\r\nContent-Type: application/octet-stream\r\nContent-Length: %s\r\nConnection: close\r\n\r\n' "$tok" "$size"; cat "$1"; } \
@@ -314,6 +322,7 @@ power_cut() {
   size=$(wc -c <"$FIRST")
   cut_upload() {
     rm -f /tmp/cut.end
+    writes=$(slot_writes)
     tok=$(cat /run/soundtap/confirm-token 2>/dev/null || true) # good for one request
     hdr="POST /api/firmware?install=1 HTTP/1.1\r\nHost: localhost\r\nX-SoundTap-Device-Token: $tok\r\nX-SoundTap-Confirm: install\r\nContent-Type: application/octet-stream\r\nContent-Length: $size\r\nConnection: close\r\n\r\n"
     setsid sh -c "{ printf '$hdr'; head -c $cut $FIRST; sleep 3600; } | { nc 127.0.0.1 8080 >/tmp/cut.http; : >/tmp/cut.end; }" &
