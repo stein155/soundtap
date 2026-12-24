@@ -35,6 +35,8 @@ type Link struct {
 	// removeFile removes a file (os.Remove): test seams.
 	clockSynced func() bool
 	removeFile  func(string) error
+	// alarmClockWait is how long an alarm that rang waits for NTP (lpmAlarmClockWait).
+	alarmClockWait time.Duration
 	// quietUntil is until when MixerLevel keeps the mixer silent after a resume, in Unix ns.
 	quietUntil atomic.Int64
 	version    string // the app version the module reports to the processor
@@ -98,7 +100,8 @@ type Alarms interface {
 	// when replay could not.
 	ResumeAlarm(ctx context.Context, run json.RawMessage, replay func() bool)
 	// MissedAlarms lets the alarms go off whose time came since, while the bar rebooted.
-	MissedAlarms(ctx context.Context, since time.Time)
+	// rang is the run of the alarm that rang then, nil for none: it is not one of them.
+	MissedAlarms(ctx context.Context, since time.Time, rang json.RawMessage)
 }
 
 // New is the link of a module whose state lives in home (/mnt/nv/soundtap on a speaker):
@@ -114,7 +117,9 @@ func New(home, version string) *Link {
 		resumePath:  filepath.Join(home, "lpm-resume"),
 		clockSynced: clocksync.Synced,
 		removeFile:  os.Remove,
-		version:     version,
+
+		alarmClockWait: lpmAlarmClockWait,
+		version:        version,
 
 		persistentPath: "/run/soundtap/persistent-storage",
 		ramLog:         "/tmp/soundtap.log",

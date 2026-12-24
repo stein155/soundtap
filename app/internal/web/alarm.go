@@ -253,11 +253,9 @@ func (s *Server) startAlarm(run context.Context, alarm *settings.WakeAlarm) (boo
 
 	safego.Go("alarm.fallback", func() { s.alarmFallback(actx, wait) })
 
-	if level.from < level.to {
-		s.alarmMu.Lock()
-		s.alarmFading = level
-		s.alarmMu.Unlock()
+	s.alarmPlays(ctx, level)
 
+	if level.from < level.to {
 		safego.Go("alarm.fade", func() { s.alarmFade(actx, level) })
 	}
 
@@ -388,7 +386,7 @@ func (s *Server) newAlarmRun(parent context.Context, alarmID string) context.Con
 	}
 
 	s.alarmStop, s.alarmRinging = cancel, alarmID
-	s.alarmStarted, s.alarmFading = s.wallClock(), alarmLevel{}
+	s.alarmStarted, s.alarmSource, s.alarmFading = s.wallClock(), "", alarmLevel{}
 	s.alarmMu.Unlock()
 
 	return ctx

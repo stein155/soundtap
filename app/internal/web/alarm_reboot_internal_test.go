@@ -116,6 +116,10 @@ func TestAlarmGoesOnAfterTheBarReboot(t *testing.T) {
 
 	eventually(t, "the alarm's volume", func() bool { return volumeOf(ctx, spk) == 9 })
 
+	if srv.checkAlarm(ctx, december(21)) {
+		t.Fatal("the alarm went off once more for the minute it rang for")
+	}
+
 	if n := spk.notifications(); len(n) != 0 {
 		t.Fatalf("the tone sounded over an alarm that plays: %v", n)
 	}
@@ -150,41 +154,26 @@ func TestAlarmDismissedAfterTheBarRebootGivesTheVolumeBack(t *testing.T) {
 
 // What the alarm played does not come back after the bar reboot: the tone wakes, at once
 // when it could not be started and after the usual wait when it started and stays silent.
-// An alarm from hours ago that still counted as ringing gets no tone: it woke long since.
 func TestAlarmToneWhenItsSourceIsGoneAfterTheBarReboot(t *testing.T) {
 	t.Parallel()
 
 	tone := "http://127.0.0.1:1/api/speaker/audio/" + AlarmClip
 
 	for name, test := range map[string]struct {
-		started  bool
-		wait     time.Duration
-		since    time.Duration
-		wantTone bool
+		started bool
+		wait    time.Duration
 	}{
-		"not started":    {started: false, wait: time.Hour, since: time.Minute, wantTone: true},
-		"started silent": {started: true, wait: 5 * time.Millisecond, since: time.Minute, wantTone: true},
-		"hours ago":      {started: false, wait: time.Hour, since: 3 * time.Hour, wantTone: false},
+		"not started":    {started: false, wait: time.Hour},
+		"started silent": {started: true, wait: 5 * time.Millisecond},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			run := rangBeforeTheReboot(t)
 			srv, spk := afterTheReboot(t)
-			srv.clock = func() time.Time { return december(21).Add(test.since) }
 			srv.waits.alarmFallback = test.wait
 
 			srv.ResumeAlarm(context.Background(), run, func() bool { return test.started })
-
-			if !test.wantTone {
-				time.Sleep(100 * time.Millisecond)
-
-				if n := spk.notifications(); len(n) != 0 {
-					t.Fatalf("the tone sounded hours after the alarm: %v", n)
-				}
-
-				return
-			}
 
 			eventually(t, "the fallback tone", func() bool {
 				n := spk.notifications()
@@ -196,6 +185,78 @@ func TestAlarmToneWhenItsSourceIsGoneAfterTheBarReboot(t *testing.T) {
 				t.Fatal("the tone sounds on a speaker in standby")
 			}
 		})
+	}
+}
+
+// The tone is the alarm's while the speaker still plays the source the alarm started, and
+// for an hour: an owner who went on to something else, or an alarm from hours ago that
+// still counted as ringing, gets no beeps when that stays away after the bar reboot. A
+// clock that is not set yet, a little behind, does not take the tone away.
+func TestAlarmToneOnlyForItsOwnSourceAndNotLongAfter(t *testing.T) {
+	t.Parallel()
+
+	srv, spk := wakeServer(t, softAlarm())
+	srv.clock = func() time.Time { return december(21) }
+	srv.waits.alarmFadeStep = time.Hour
+
+	ctx := context.Background()
+	if !srv.checkAlarm(ctx, december(21)) {
+		t.Fatal("the alarm did not go off")
+	}
+
+	var own, elsewhere alarmRun
+
+	err := json.Unmarshal(srv.AlarmRun(ctx), &own)
+	if err == nil {
+		err = spk.Select(ctx, "AIRPLAY", "", "", "", "", "")
+	}
+
+	if err == nil {
+		err = json.Unmarshal(srv.AlarmRun(ctx), &elsewhere)
+	}
+
+	if err != nil || !own.Plays || elsewhere.Plays {
+		t.Fatalf("plays its own source: %v, after AirPlay: %v (%v)", own.Plays, elsewhere.Plays, err)
+	}
+
+	for name, test := range map[string]struct {
+		run   *alarmRun
+		since time.Duration
+		want  bool
+	}{
+		"a minute ago":       {run: &own, since: time.Minute, want: true},
+		"clock not set yet":  {run: &own, since: -10 * time.Minute, want: true},
+		"hours ago":          {run: &own, since: 3 * time.Hour, want: false},
+		"owner on elsewhere": {run: &elsewhere, since: time.Minute, want: false},
+	} {
+		if got := test.run.tone(december(21).Add(test.since)); got != test.want {
+			t.Errorf("%s: tone %v, want %v", name, got, test.want)
+		}
+	}
+}
+
+// An alarm that went off since the boot is the newer one: the run from before the reboot
+// leaves it alone, and starts nothing over it.
+func TestAlarmFromBeforeTheBarRebootLeavesANewerOne(t *testing.T) {
+	t.Parallel()
+
+	run := rangBeforeTheReboot(t)
+	srv, spk := afterTheReboot(t)
+	ctx := context.Background()
+	newer := srv.newAlarmRun(ctx, "b")
+
+	srv.ResumeAlarm(ctx, run, func() bool {
+		t.Error("what the older alarm played was started over the newer one")
+
+		return false
+	})
+
+	srv.alarmMu.Lock()
+	ringing := srv.alarmRinging
+	srv.alarmMu.Unlock()
+
+	if newer.Err() != nil || ringing != "b" || volumeOf(ctx, spk) != alarmFadeStart {
+		t.Fatalf("the newer alarm: ended %v, ringing %q, volume %d", newer.Err(), ringing, volumeOf(ctx, spk))
 	}
 }
 
@@ -222,7 +283,8 @@ func TestAlarmRunThatDoesNotRead(t *testing.T) {
 }
 
 // An alarm whose minute came while the bar rebooted goes off when the speaker is back. One
-// from before the reboot does not, nor the one that rang when it started.
+// from before the reboot does not, nor the one that rang when it started, whether or not
+// it went on after it.
 func TestAlarmMissedDuringTheBarRebootGoesOffLate(t *testing.T) {
 	t.Parallel()
 
@@ -246,11 +308,11 @@ func TestAlarmMissedDuringTheBarRebootGoesOffLate(t *testing.T) {
 			srv.clock = func() time.Time { return back }
 			ctx := context.Background()
 
-			if test.rang {
-				srv.ResumeAlarm(ctx, run, func() bool { return true })
+			if !test.rang {
+				run = nil
 			}
 
-			srv.MissedAlarms(ctx, test.since)
+			srv.MissedAlarms(ctx, test.since, run)
 
 			if got := spk.plays(); len(got) != test.want {
 				t.Fatalf("plays %v, want %d", got, test.want)

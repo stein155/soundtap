@@ -26,6 +26,25 @@ import (
 // hours later: by then the owner is up, and beeps at alarmToneVolume would wake nobody.
 const alarmToneWithin = time.Hour
 
+// alarmPlays notes of the run that just started what a bar reboot has to know: the source it
+// plays, and the soft start it is on if any.
+func (s *Server) alarmPlays(ctx context.Context, level alarmLevel) {
+	source := ""
+
+	playing, err := s.backend.NowPlaying(ctx)
+	if err == nil {
+		source = playing.Source
+	}
+
+	if level.from >= level.to {
+		level = alarmLevel{}
+	}
+
+	s.alarmMu.Lock()
+	s.alarmSource, s.alarmFading = source, level
+	s.alarmMu.Unlock()
+}
+
 // alarmRun is a ringing alarm as it crosses a bar reboot, in lpm-resume's "alarm".
 type alarmRun struct {
 	ID      string    `json:"id"`
@@ -38,6 +57,9 @@ type alarmRun struct {
 	From   int  `json:"from"`
 	Level  int  `json:"level"`
 	Volume int  `json:"volume"`
+	// Plays says the speaker still played the source the alarm started. Without it the owner
+	// went on to something else, and what plays then is no business of the alarm's tone.
+	Plays bool `json:"plays,omitempty"`
 	// To and Step are the soft start still to go; To is 0 without one.
 	To   int           `json:"to,omitempty"`
 	Step time.Duration `json:"step,omitempty"`
@@ -59,10 +81,16 @@ func (s *Server) AlarmRun(ctx context.Context) json.RawMessage {
 		return nil
 	}
 
+	playing, err := s.backend.NowPlaying(ctx)
+	if err != nil {
+		return nil
+	}
+
 	run, err := json.Marshal(alarmRun{
 		ID: s.alarmRinging, Fired: s.alarmFired[s.alarmRinging], Started: s.alarmStarted,
 		Raised: s.alarmRaised, From: s.alarmRaisedFrom, Level: s.alarmLevel, Volume: volume,
-		To: s.alarmFading.to, Step: s.alarmFading.step,
+		Plays: s.alarmSource != "" && playing.Source == s.alarmSource,
+		To:    s.alarmFading.to, Step: s.alarmFading.step,
 	})
 	if err != nil {
 		return nil
@@ -76,19 +104,26 @@ func (s *Server) AlarmRun(ctx context.Context) json.RawMessage {
 // up. Then replay starts what the alarm played and says whether it did, and the run is as
 // it was: the tone waits for what plays, or sounds at once when replay could not start it,
 // the soft start climbs on from its level, and dismissing gives the owner's volume back.
-// A run that does not read is only replayed.
+// The tone is for an alarm that still played its own source, not long ago (alarmRun.tone).
+// A run that does not read is only replayed, and an alarm that went off since the boot is
+// left alone: it is the newer one.
 func (s *Server) ResumeAlarm(ctx context.Context, saved json.RawMessage, replay func() bool) {
-	var run alarmRun
-
-	err := json.Unmarshal(saved, &run)
-	if err != nil || run.ID == "" {
-		s.log.Warn("alarm: the run from before the bar reboot does not read", "err", err)
+	run, ok := s.alarmRang(saved)
+	if !ok {
 		replay()
 
 		return
 	}
 
-	err = s.setUnmuted(speaker.WithOrigin(ctx, "alarm", ""), run.Volume)
+	s.alarmMu.Lock()
+	ringing := s.alarmStop != nil
+	s.alarmMu.Unlock()
+
+	if ringing {
+		return
+	}
+
+	err := s.setUnmuted(speaker.WithOrigin(ctx, "alarm", ""), run.Volume)
 	if err != nil {
 		s.log.Warn("alarm: could not set the volume after the bar reboot", "err", err)
 	}
@@ -99,15 +134,6 @@ func (s *Server) ResumeAlarm(ctx context.Context, saved json.RawMessage, replay 
 	s.alarmMu.Lock()
 	s.alarmRaised, s.alarmRaisedFrom, s.alarmLevel = run.Raised, run.From, run.Level
 	s.alarmStarted, s.alarmFading = run.Started, fading
-
-	if run.Fired != "" {
-		if s.alarmFired == nil {
-			s.alarmFired = map[string]string{}
-		}
-
-		s.alarmFired[run.ID] = run.Fired
-	}
-
 	s.alarmMu.Unlock()
 
 	// The tone waits for what plays, and not at all when nothing was started.
@@ -120,7 +146,7 @@ func (s *Server) ResumeAlarm(ctx context.Context, saved json.RawMessage, replay 
 	s.log.Info("alarm: goes on after the bar reboot", "id", run.ID, "volume", run.Volume, "to", run.To)
 	s.hub.nudge()
 
-	if since := s.wallClock().Sub(run.Started); since >= 0 && since < alarmToneWithin {
+	if run.tone(s.wallClock()) {
 		safego.Go("alarm.fallback", func() { s.alarmFallback(actx, wait) })
 	}
 
@@ -129,11 +155,48 @@ func (s *Server) ResumeAlarm(ctx context.Context, saved json.RawMessage, replay 
 	}
 }
 
+// tone says whether the run still wakes with the tone at now, when what it played stays
+// away: it played its own source, and went off less than alarmToneWithin ago. A clock that
+// NTP has not set yet is the one kept at the last boot, a little behind: that counts as not
+// long ago.
+func (r *alarmRun) tone(now time.Time) bool {
+	return r.Plays && now.Sub(r.Started) < alarmToneWithin
+}
+
+// alarmRang reads saved, the run AlarmRun wrote, and keeps its claim on the minute it went
+// off for, so that minute does not ring twice. It says whether the run reads.
+func (s *Server) alarmRang(saved json.RawMessage) (alarmRun, bool) {
+	var run alarmRun
+
+	err := json.Unmarshal(saved, &run)
+	if err != nil || run.ID == "" {
+		s.log.Warn("alarm: the run from before the bar reboot does not read", "err", err)
+
+		return run, false
+	}
+
+	if run.Fired != "" {
+		s.alarmMu.Lock()
+		if s.alarmFired == nil {
+			s.alarmFired = map[string]string{}
+		}
+
+		s.alarmFired[run.ID] = run.Fired
+		s.alarmMu.Unlock()
+	}
+
+	return run, true
+}
+
 // MissedAlarms lets the alarms go off whose minute came since, while the bar rebooted and
 // until NTP had set the clock again: checkAlarm only looks at the minute it is called in.
 // The minute of since counts too; an alarm that went off in it before the reboot was either
-// one for once, which is off, or rang, and ResumeAlarm kept its claim.
-func (s *Server) MissedAlarms(ctx context.Context, since time.Time) {
+// one for once, which is off, or is rang, whose claim is kept here whether or not it went on.
+func (s *Server) MissedAlarms(ctx context.Context, since time.Time, rang json.RawMessage) {
+	if len(rang) > 0 {
+		s.alarmRang(rang)
+	}
+
 	now := s.wallClock()
 	if since.Before(now.Add(-alarmToneWithin)) {
 		since = now.Add(-alarmToneWithin)

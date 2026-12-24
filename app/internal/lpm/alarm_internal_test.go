@@ -39,6 +39,7 @@ type alarmClock struct {
 	resumed  []string
 	replayed []bool
 	since    []time.Time
+	rang     []string
 }
 
 func (a *alarmClock) AlarmRun(context.Context) json.RawMessage { return a.run }
@@ -52,15 +53,19 @@ func (a *alarmClock) ResumeAlarm(_ context.Context, run json.RawMessage, replay 
 	a.resumed, a.replayed = append(a.resumed, compact(run)), append(a.replayed, played)
 }
 
-func (a *alarmClock) MissedAlarms(_ context.Context, since time.Time) {
+func (a *alarmClock) MissedAlarms(_ context.Context, since time.Time, rang json.RawMessage) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	a.since = append(a.since, since)
+
+	if rang != nil {
+		a.rang = append(a.rang, compact(rang))
+	}
 }
 
 func newAlarmClock(run string) *alarmClock {
-	clock := &alarmClock{mu: sync.Mutex{}, run: nil, resumed: nil, replayed: nil, since: nil}
+	clock := &alarmClock{mu: sync.Mutex{}, run: nil, resumed: nil, replayed: nil, since: nil, rang: nil}
 	if run != "" {
 		clock.run = json.RawMessage(run)
 	}
@@ -185,28 +190,66 @@ func TestResumeOfAnAlarmWithoutItsSource(t *testing.T) {
 }
 
 // After the refusal reboot the alarm clock hears since when alarms may have been missed,
-// with or without an alarm that rang, and whatever plays by then; not for an intent that is
-// old.
+// and which alarm rang then, with or without one, and whatever plays by then, so also when
+// the alarm did not go on; not for an intent that is old.
 func TestResumeAsksForMissedAlarms(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
 		name   string
 		change func(*resumeIntent)
+		plays  bool
 		want   bool
+		rang   int
 	}{
-		{"alarm rang", nil, true},
-		{"no alarm", func(i *resumeIntent) { i.Alarm = nil }, true},
-		{"volume changed", func(i *resumeIntent) { i.Alarm, i.Volume = nil, 6 }, true},
-		{"old", func(i *resumeIntent) { i.At = i.At.Add(-lpmResumeWithin - time.Second) }, false},
+		{"alarm rang", nil, false, true, 1},
+		{"alarm rang, owner plays", nil, true, true, 1},
+		{"no alarm", func(i *resumeIntent) { i.Alarm = nil }, false, true, 0},
+		{"volume changed", func(i *resumeIntent) { i.Alarm, i.Volume = nil, 6 }, false, true, 0},
+		{"old", func(i *resumeIntent) { i.At = i.At.Add(-lpmResumeWithin - time.Second) }, false, false, 0},
 	} {
-		sess, _, clock := alarmSession(t, test.change)
+		sess, spk, clock := alarmSession(t, test.change)
 		intent, _ := loadIntent(t, sess.l)
+
+		if test.plays {
+			err := spk.Select(t.Context(), "UPNP", "", "http://nas.example/song.flac", "Song", "", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
 
 		sess.resume(t.Context())
 
 		if got := len(clock.since) == 1 && clock.since[0].Equal(intent.At); got != test.want {
 			t.Errorf("%s: asked since %v, want %v since %v", test.name, clock.since, test.want, intent.At)
 		}
+
+		if len(clock.rang) != test.rang || (test.rang > 0 && clock.rang[0] != testAlarmRun) {
+			t.Errorf("%s: the alarm that rang: %v, want %d", test.name, clock.rang, test.rang)
+		}
+	}
+}
+
+// A speaker without internet never gets a clock, and that is when the alarm's station stays
+// silent: the alarm goes on without the clock after a wait of its own, and nothing is asked
+// about missed alarms, which need one. Without an alarm nothing plays on a clock that is
+// not set (TestResumeWaitsForTheClock).
+func TestResumeOfAnAlarmWithoutTheClock(t *testing.T) {
+	t.Parallel()
+
+	sess, spk, clock := alarmSession(t, func(i *resumeIntent) {
+		i.At = i.At.Add(-time.Hour) // the clock kept at the last boot says anything
+	})
+	sess.l.clockSynced = func() bool { return false }
+	sess.l.alarmClockWait = 10 * time.Millisecond
+
+	sess.resume(t.Context())
+
+	if len(clock.replayed) != 1 || !clock.replayed[0] || !resumed(t, spk, 0) {
+		t.Fatalf("the alarm clock heard %v: %+v", clock.replayed, spk.StatusSnapshot())
+	}
+
+	if len(clock.since) != 0 {
+		t.Fatalf("asked for missed alarms on a clock that is not set: %v", clock.since)
 	}
 }

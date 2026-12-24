@@ -421,6 +421,10 @@ const (
 	// ponytail: a fixed window, not the processor's confirmation; the first second or so of
 	// the station is lost, which buffering mostly covers.
 	lpmResumeQuiet = lpmWakeHold + time.Second
+	// lpmAlarmClockWait is how long an alarm that rang waits for NTP before it goes on
+	// without: a speaker without internet never gets a clock, and that is when the alarm's
+	// station is silent too and its tone has to wake.
+	lpmAlarmClockWait = time.Minute
 )
 
 // resumeIntent is what played when the refusal path rebooted the bar, and the processor's
@@ -594,7 +598,8 @@ func (s *session) resume(ctx context.Context) {
 	s.log.Info("lpm resume intent from before the bar reboot", "at", intent.At.UTC().Format(time.RFC3339),
 		"answers", intent.Answers, "slot", intent.Slot, "source", intent.Source, "volume", intent.Volume)
 
-	if !s.waitForClock(ctx) {
+	synced, goOn := s.awaitClock(ctx, &intent)
+	if !goOn {
 		return
 	}
 
@@ -605,21 +610,54 @@ func (s *session) resume(ctx context.Context) {
 		return
 	}
 
+	if !synced {
+		// No clock to measure the intent's age with: it counts as written at this boot.
+		late := time.Since(mark.Sent)
+		intent.At, mark.Sent = intent.At.Add(late), mark.Sent.Add(late)
+	}
+
 	s.play(ctx, &intent, &mark)
 
 	// An alarm due while the bar rebooted goes off now, whatever became of what played.
-	if s.l.Alarms != nil && resumeStale(&intent, &mark, time.Now()) == "" {
-		s.l.Alarms.MissedAlarms(ctx, intent.At)
+	if synced && s.l.Alarms != nil && resumeStale(&intent, &mark, time.Now()) == "" {
+		s.l.Alarms.MissedAlarms(ctx, intent.At, intent.Alarm)
 	}
 }
 
-// waitForClock waits until NTP has set the clock, at most lpmResumeWithin, as an intent
-// that is older by then plays no more. It says whether the clock is set.
-func (s *session) waitForClock(ctx context.Context) bool {
-	for wait := time.Now(); !s.l.clockSynced(); {
-		if time.Since(wait) >= lpmResumeWithin {
-			s.log.Info("lpm not resuming after the bar reboot", "why", "the clock was not set")
+// awaitClock waits for NTP to set the clock for as long as the intent may: lpmResumeWithin,
+// or alarmClockWait when an alarm rang. It says whether the clock is set, and whether to go
+// on: without a clock only an alarm does. Its intent may then be older than it looks, from a
+// bar that stayed without power; an alarm that rings then is the lesser harm.
+func (s *session) awaitClock(ctx context.Context, intent *resumeIntent) (bool, bool) {
+	alarm, within := len(intent.Alarm) > 0 && s.l.Alarms != nil, lpmResumeWithin
+	if alarm {
+		within = s.l.alarmClockWait
+	}
 
+	if s.waitForClock(ctx, within) {
+		return true, true
+	}
+
+	if ctx.Err() != nil {
+		return false, false
+	}
+
+	if alarm {
+		s.log.Warn("lpm the clock was not set; the alarm goes on without it")
+
+		return false, true
+	}
+
+	s.log.Info("lpm not resuming after the bar reboot", "why", "the clock was not set")
+
+	return false, false
+}
+
+// waitForClock waits until NTP has set the clock, at most within. It says whether the clock
+// is set.
+func (s *session) waitForClock(ctx context.Context, within time.Duration) bool {
+	for wait := time.Now(); !s.l.clockSynced(); {
+		if time.Since(wait) >= within {
 			return false
 		}
 
