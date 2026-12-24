@@ -103,7 +103,8 @@ describe('the desktop app that found no speaker', () => {
     try {
       lateAnswer();
       start();
-      await act(async () => vi.advanceTimersByTimeAsync(15_100));
+      await act(async () => vi.advanceTimersByTimeAsync(100));
+      await act(async () => vi.advanceTimersByTimeAsync(15_000));
       const shown = screen.getByText('home');
       await act(async () => {
         window.dispatchEvent(new Event('online'));
