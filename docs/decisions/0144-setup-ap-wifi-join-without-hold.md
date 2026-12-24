@@ -15,8 +15,9 @@ On stock, the SoundTouch app on a phone joined to that AP sends the home network
 and the speaker takes it with no button pressed. Anyone in range can do the same while the AP is
 up. The Wi-Fi manager opens the AP in three cases:
 
-- **No network saved** (`apOnly`): after a reset, or before the first setup. The AP stays up
-  until a network is saved. Stock opens its setup AP here too.
+- **No network saved** (`apOnly`): after a reset, or before the first setup. A `wifi.conf` that
+  cannot be read counts the same. The AP stays up until a network is saved. Stock opens its
+  setup AP here too.
 - **Someone asked for it** (`OpenSetup`): the setup chord on the speaker, or `POST /api/setup`,
   which waits for the hold itself. Someone was at the speaker a moment ago. Stock's setup chord
   does the same.
@@ -39,7 +40,8 @@ run together: opening the AP stops the station and clears its addresses.
   it for the AP that follows a failed join until a join works: a password mistyped while
   setting up is corrected from the phone without the hold. It leaves the marker empty when
   the AP only waits for the next try of a network that worked since. A soundtapd that restarts
-  forgets that state, so its next retry AP needs the hold.
+  forgets that state, so its next retry AP needs the hold. Closing a setup AP with the chord
+  before any join keeps the state until a join works; someone was at the speaker then.
 - `wlan1` holds 192.168.42.1, and no other interface has an address in 192.168.42.0/24.
   Otherwise a network numbered like the AP could reach the AP's address with a source in its
   subnet.
@@ -56,9 +58,9 @@ with them. The next pass removes the marker before it stops hostapd.
 
 - **Every setup AP, the outage AP of a network that worked included.** Then whenever the
   router is down, anyone in range could join the AP that opens by itself and point the speaker
-  at their own network, with nobody at the speaker. Whether stock opens its AP after a failed join at all was not
-  measured; with the hold kept there, SoundTap allows no more than stock either way. Bringing
-  a speaker back after a password change needs a hold, as before.
+  at their own network, with nobody at the speaker. Whether stock opens its AP after a failed
+  join at all was not measured; with the hold kept there, SoundTap allows no more than stock
+  either way. Bringing a speaker back after a password change needs a hold, as before.
 - **A header or token from the setup page.** The phone sets every header itself, and the setup
   page is served to everyone on the open AP.
 - **The client's address alone.** Someone on a wired LAN numbered 192.168.42.0/24 could send
@@ -80,7 +82,10 @@ with them. The next pass removes the marker before it stops hostapd.
   larger than stock's.
 - The page cannot tell which case it is in, so a Wi-Fi join's "hold a button" prompt shows only
   once the speaker says it waits for the hold (`/api/version`'s `confirm`), up to a second
-  after the request; the other press routes show it at once, as before.
+  after the request; the other press routes show it at once, as before. The page reads the
+  speaker's state, not its own request's: if another client waits for the hold at the same
+  moment, an exempt join can show the prompt and "Confirmed" for up to a poll; a join whose
+  request fails while the page cannot read the state shows no prompt.
 - The [threat model](0113-threat-model.md) entry for a stranger in Wi-Fi range now names this
   window.
 
