@@ -29,6 +29,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - `soundtap-recovery`: on a busy computer, a USB recovery run no longer stops when the speaker's next stage appears and the system takes a few seconds to let the tool open it. The loader now waits up to 10 seconds for that instead of 2, and its log says how long it waited.
 - A support bundle no longer shows the network name of a phone running the SoundTap app, which is often its owner's name, such as "iPhone-van-Jan". Before, the speaker's discovery log listed it.
 - On an iPhone or iPad set to one of the app's languages, the question whether the SoundTap app may use your local network now gives its reason in that language. Before, the reason was always in English.
+- The SoundTap app on Android now remembers a speaker it has just found, the first time or after you move to another speaker. Before, it could have forgotten that speaker by its next start and searched the network again.
 
 ## [v0.1.0-alpha.45] - 2026-12-23
 
