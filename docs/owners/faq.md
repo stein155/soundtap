@@ -273,7 +273,8 @@ browser that you read before sending.
 
 Yes. There is an [Android app on Google Play](https://play.google.com/store/apps/details?id=app.soundtap)
 and a desktop app for macOS, Windows and Linux (on Windows also in the
-[Microsoft Store](https://apps.microsoft.com/detail/9p9xnv4phv3n)); there is no iOS app yet.
+[Microsoft Store](https://apps.microsoft.com/detail/9p9xnv4phv3n)). SoundTap 1.0 has no app for
+iPhone or iPad: an iOS app with widgets is in the works, but it is not in the App Store yet.
 You need neither: the speaker's web page is the same app. Open it on any phone, tablet or
 computer and add it to the home screen. It installs like an app, has light and dark mode, and
 needs no app store, no account and no updates of its own: every speaker serves the current
@@ -284,11 +285,6 @@ what plays, and a small one with only what plays. Hold an empty spot on the home
 Widgets and then SoundTap, and pick the speaker it is for. A widget looks again about every half
 hour, after each tap on it and when you leave the app, so in between it can lag behind what
 someone else started; the button beside the speaker's name looks at once.
-
-The app on an iPhone or iPad has the same two widgets, from iOS 17: hold an empty spot on the
-home screen, tap Edit, then Add Widget, and choose SoundTap. Hold a widget and choose Edit Widget
-to pick its speaker. iOS does not let a widget look by the clock: it looks after each tap on it
-and when you leave the app, and half an hour later it shows the speaker instead of what played.
 
 ### Does Spotify work?
 
