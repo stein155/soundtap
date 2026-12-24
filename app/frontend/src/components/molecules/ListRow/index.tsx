@@ -140,6 +140,12 @@ const s = StyleSheet.create({
   chevron: { ...asDiv, flexShrink: 0 },
 });
 
+// What a row that plays or is about to says to a screen reader; else its own words do.
+function saying(state: RowState, title: string, t: ReturnType<typeof useI18n>['t']) {
+  if (state === 'playing') return t('playingWhat', { name: title });
+  return state === 'starting' ? `${t('connecting')} ${title}` : undefined;
+}
+
 // How long a press is held before it is a hold, as the presets.
 const HOLD_MS = 550;
 
@@ -207,6 +213,8 @@ export function ListRow({
   const more = isTV() && onHold !== undefined;
   const row = (
     <Tap
+      label={saying(state, title, t)}
+      busy={state === 'starting'}
       onPress={onPress}
       onLongPress={onHold}
       delayLongPress={HOLD_MS}

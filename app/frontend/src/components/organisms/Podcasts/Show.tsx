@@ -43,6 +43,7 @@ export function ShowHead({
   return (
     <Hero
       cover={art || undefined}
+      letters={initials(name)}
       title={name}
       sub={usual === null ? undefined : t('podUsual', { n: usual })}
     >
@@ -61,7 +62,8 @@ function Head({
   readonly show: ShowRef;
   readonly episodes: readonly Episode[];
   readonly household: Household;
-  readonly onPlay: () => void;
+  // Left out while there is nothing to play: the feed is still read, or is gone.
+  readonly onPlay: (() => void) | undefined;
 }): ReactElement {
   const { t } = useI18n();
   const { busy, error, run } = useRun();
@@ -70,7 +72,13 @@ function Head({
     <>
       <ShowHead show={show} episodes={episodes}>
         <HeroActions>
-          <Button variant="primary" small style={playStyle} onPress={onPlay}>
+          <Button
+            variant="primary"
+            small
+            style={playStyle}
+            disabled={onPlay === undefined}
+            onPress={onPlay}
+          >
             <Icon.play width="12" height="12" aria-hidden="true" />
             {t('play')}
           </Button>
@@ -126,7 +134,7 @@ export function PodcastShowPage({
         show={show}
         episodes={episodes}
         household={household}
-        onPlay={() => playing.play(show)}
+        onPlay={value && (() => playing.play(show))}
       />
       {state === 'loading' && <ListLoading />}
       {/* The speaker has podcasts, so a 404 here is a feed with no podcast in it. */}

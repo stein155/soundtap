@@ -18,6 +18,14 @@ const s = StyleSheet.create({
     boxShadow: '0 12px 28px -14px rgba(0, 0, 0, 0.5)',
   },
   coverImage: { width: '100%', height: '100%', borderRadius: radius },
+  // No picture yet: the name's letters hold its place, so the words beside it do not jump.
+  empty: {
+    ...asDiv,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.surface3,
+  },
+  letters: { ...inheritFont, ...weight(700), fontSize: 28, color: color.ink2 },
   heroText: { ...asDiv, flexShrink: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' },
   title: {
     ...inheritFont,
@@ -39,7 +47,9 @@ const s = StyleSheet.create({
   // app would grow it downwards.
   play: {
     flexGrow: 0,
+    flexShrink: 1,
     flexBasis: 'auto',
+    maxWidth: '100%',
     marginTop: 12,
     minHeight: 44,
     paddingVertical: 0,
@@ -56,9 +66,12 @@ export function Hero({
   cover,
   title,
   sub,
+  letters,
   children,
 }: {
   readonly cover?: string | undefined;
+  // What stands where the cover comes while there is none; without it that place is left out.
+  readonly letters?: string | undefined;
   readonly title: string;
   readonly sub?: string | undefined;
   readonly children?: ReactNode;
@@ -70,6 +83,11 @@ export function Hero({
           <Picture uri={cover} fit="cover" style={s.coverImage} />
         </View>
       ) : null}
+      {!cover && letters !== undefined && (
+        <View aria-hidden style={[s.cover, s.empty]}>
+          <Text style={s.letters}>{letters}</Text>
+        </View>
+      )}
       <View style={s.heroText}>
         <Text role="heading" aria-level={3} style={s.title}>
           {title}
