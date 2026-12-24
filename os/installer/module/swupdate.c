@@ -214,12 +214,8 @@ int swu_listen_and_accept(struct swu_link *link, int port)
         setsockopt(srv, SOL_SOCKET, SO_RCVTIMEO, &left, sizeof left);
         socklen_t peerlen = sizeof peer;
         fd = accept(srv, (struct sockaddr *)&peer, &peerlen);
-        if (fd < 0 && errno == EINTR) continue;
-        if (fd < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
-            swu_log("no call from the speaker itself within %ld s (%d refused)",
-                    (long)timeout.tv_sec, refused);
-            return -1;
-        }
+        /* A wait that ran out goes round too: the deadline above says so, in one place. */
+        if (fd < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) continue;
         if (fd < 0) {
             swu_log("accept failed errno=%d", errno);
             return -1;

@@ -19,6 +19,14 @@ nv_dir() {
 	rm -f "$1" 2>/dev/null || true  # a directory or read-only flash: mkdir says what went wrong
 	mkdir "$1"
 }
+# nv_writable <dir>: whether a file can be made in it. A FIFO at the probe's name would hold the
+# write, so whatever is there goes first. `true`, not `:`: a failed redirection on a special
+# built-in ends a non-interactive shell, and read-only flash is the case this has to survive.
+nv_writable() {
+	rm -rf "$1/.writable.$$" 2>/dev/null || true  # read-only flash: the write below says so
+	true >"$1/.writable.$$" 2>/dev/null || return 1
+	rm -f "$1/.writable.$$"
+}
 
 # Persistent UBI is shared by both A/B rootfs slots. Find it by label: partition numbers
 # are layout details, and stock misspells "Persistent" on some images. Never format it
@@ -43,9 +51,7 @@ mount_persistent() {
 	rm -f /run/soundtap/persistent-storage
 	if grep -q ' /mnt/nv ubifs ' /proc/mounts 2>/dev/null &&  # no /proc/mounts means not mounted
 		nv_dir "${NV_DIR}/soundtap" 2>/dev/null &&  # read-only flash: tmpfs fallback below
-		{ rm -rf "/mnt/nv/soundtap/.writable.$$" 2>/dev/null || true; } &&  # a FIFO there would hold the probe
-		true >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null; then  # read-only flash: tmpfs fallback below
-		rm -f "/mnt/nv/soundtap/.writable.$$"
+		nv_writable "${NV_DIR}/soundtap"; then
 		PERSISTENT_CLOCK=1
 		: >/run/soundtap/persistent-storage
 		log "persistent storage mounted read-write (mtd10)"

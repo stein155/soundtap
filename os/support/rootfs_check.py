@@ -94,13 +94,14 @@ def validate_writability_probes(root: Path) -> None:
     """Check init probes /mnt/nv with `true >`, not `: >`.
 
     `:` is a POSIX special built-in, so a failed redirection on it exits a
-    non-interactive shell outright -- even inside an `if` condition. The two
-    /mnt/nv probes exist precisely to survive a read-only mount, so writing them
-    as `: >file` killed init at boot instead of taking the else branch. They must
-    use `true`, an ordinary built-in, whose redirection failure only sets $?.
+    non-interactive shell outright -- even inside an `if` condition. The
+    /mnt/nv probe (nv_writable's .writable file) exists precisely to survive a
+    read-only mount, so writing it as `: >file` killed init at boot instead of
+    taking the else branch. It must use `true`, an ordinary built-in, whose
+    redirection failure only sets $?.
     """
     for line_no, line in enumerate(init_text(root).splitlines(), 1):
-        if re.search(r"(^|[\s!])[:] *>", line) and "/mnt/nv" in line:
+        if re.search(r"(^|[\s!])[:] *>", line) and ".writable" in line:
             fail(f"init line {line_no} probes /mnt/nv with `: >`; use `true >`")
 
 

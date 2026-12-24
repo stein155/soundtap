@@ -65,7 +65,7 @@ def fixture(root: str | Path) -> Path:
           b'AUDIO_DEV="alsa:${SNAPCLIENT_SOUNDCARD}"\nAUDIO_TAP=/run/soundtap/snapcast.pcm\n'
           b'SOUNDTAP_MULTIROOM="${SOUNDTAP_MULTIROOM:-0}"\n'
           b'[ -f /mnt/nv/soundtap/multiroom-enabled ] && SOUNDTAP_MULTIROOM=1\n'
-          b'unset AUDIO_PHYSICAL_RATE\ntrue >"/mnt/nv/soundtap/.writable.$$" 2>/dev/null\n'
+          b'unset AUDIO_PHYSICAL_RATE\ntrue >"$1/.writable.$$" 2>/dev/null\n'
           b"persistent storage unavailable or read-only; using volatile /mnt/nv\n"
           b"snapserver disabled: settings directory is not writable\n"
           b"net/ipv6/icmp/echo_ignore_multicast=1 net/ipv6/icmp/echo_ignore_anycast=1\n"
@@ -492,8 +492,8 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             root = fixture(tmp)
             init = root / "etc/init.d/soundtap"
             init.write_bytes(init.read_bytes().replace(
-                b'true >"/mnt/nv/soundtap/.writable.$$"',
-                b': >"/mnt/nv/soundtap/.writable.$$"'))
+                b'true >"$1/.writable.$$"',
+                b': >"$1/.writable.$$"'))
             with self.assertRaisesRegex(SystemExit, "probes /mnt/nv with"):
                 check.validate(root)
 
@@ -708,8 +708,8 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
         # `true`, not `:`. A failed redirection on a special built-in exits a
         # non-interactive shell, so `: >` on a read-only /mnt/nv killed init
         # rather than taking the fallback branch this test is about.
-        self.assertIn('true >"/mnt/nv/soundtap/.writable.$$"', init)
-        self.assertNotIn(': >"/mnt/nv/soundtap/.writable.$$"', init)
+        self.assertIn('true >"$1/.writable.$$"', init)
+        self.assertNotIn(': >"$1/.writable.$$"', init)
         self.assertIn("persistent storage unavailable or read-only; using volatile /mnt/nv", init)
         self.assertIn(": >/run/soundtap/persistent-storage", init)
         self.assertIn('[ -e "${RUN_DIR}/persistent-storage" ] || exit 0', init)
