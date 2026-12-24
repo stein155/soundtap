@@ -238,14 +238,14 @@ fake_open(libusb_device *device, libusb_device_handle **handle)
 
 /* What rndis_open asks of a handle it got: the ROM's one configuration is active and its interfaces are free. */
 static int
-fake_set_auto_detach_kernel_driver(libusb_device_handle *handle, int enable)
+fake_set_auto_detach_kernel_driver(const libusb_device_handle *handle, int enable)
 {
 	assert(handle == (libusb_device_handle *)(void *)&fake_open_token && enable == 1);
 	return LIBUSB_SUCCESS;
 }
 
 static int
-fake_get_configuration(libusb_device_handle *handle, int *config)
+fake_get_configuration(const libusb_device_handle *handle, int *config)
 {
 	assert(handle == (libusb_device_handle *)(void *)&fake_open_token);
 	*config = 1;
@@ -255,7 +255,7 @@ fake_get_configuration(libusb_device_handle *handle, int *config)
 static unsigned fake_claims;
 
 static int
-fake_claim_interface(libusb_device_handle *handle, int interface_number)
+fake_claim_interface(const libusb_device_handle *handle, int interface_number)
 {
 	assert(handle == (libusb_device_handle *)(void *)&fake_open_token && interface_number == (int)fake_claims);
 	fake_claims++;
