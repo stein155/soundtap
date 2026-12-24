@@ -7,3 +7,9 @@
 export function absolute(url: string): string {
   return url;
 }
+
+// The page is as new as the speaker that serves it, which answers to its own id: nothing to
+// work around (origin.native.ts).
+export async function gatewayIs(_id: string): Promise<boolean> {
+  return Promise.resolve(false);
+}

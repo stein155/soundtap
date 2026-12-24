@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { absolute } from './origin';
+import { absolute, gatewayIs } from './origin';
 import { PREF, readPref, removePref, writePref } from './storage';
 
 // The speaker this page drives, by its id: the serving speaker passes a request on to it
@@ -206,15 +206,30 @@ export async function whilePress<T>(
 export const noConnection = (err: unknown): boolean =>
   err instanceof TypeError || (err instanceof Error && err.message.startsWith('fetch failed: '));
 
+// The app's gateway refused a request under an id: when that id is its own (origin.native.ts),
+// absolute leaves it out from here on and the request is to be sent again. The answer is read
+// for that, and handed on as it was. A page has no gateway and is never asked again.
+async function unknownToItself(url: string, answer: Response): Promise<Response | null> {
+  const speaker = pressSpeaker(url);
+  if (answer.status !== 404 || speaker === '' || absolute(url) === url) return answer;
+  const body = await answer.text().catch(() => '');
+  if (body.includes('"unknown device"') && (await gatewayIs(speaker))) return null;
+  return new Response(body, { status: 404 });
+}
+
 export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase();
   const write = method !== 'GET' && method !== 'HEAD';
   const id = requestID();
-  const once = async (): Promise<Response> => {
+  const ask = async (): Promise<Response> => {
     if (!write) return fetch(absolute(url), init);
     const headers = new Headers(init.headers);
     headers.set(REQUEST_HEADER, id);
     return fetch(absolute(url), { ...init, headers });
+  };
+  const once = async (): Promise<Response> => {
+    // Refused before it reached a speaker: asking again repeats nothing.
+    return (await unknownToItself(url, await ask())) ?? ask();
   };
   const go = async () => {
     try {

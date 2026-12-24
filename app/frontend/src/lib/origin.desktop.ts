@@ -3,4 +3,4 @@
 
 // The desktop app has no page origin either: it reaches its gateway speaker as the phone
 // app does (origin.native.ts).
-export { absolute, setGateway } from './origin.native';
+export { absolute, gatewayIs, setGateway } from './origin.native';
