@@ -525,7 +525,8 @@ func duration(text string) time.Duration {
 		maxParts = 3
 	)
 
-	total := 0
+	// 64 bits: a million hours of seconds does not fit the speaker's 32-bit int.
+	var total int64
 
 	parts := strings.Split(text, ":")
 	if len(parts) > maxParts {
@@ -540,7 +541,7 @@ func duration(text string) time.Duration {
 			return 0
 		}
 
-		total = total*perStep + n
+		total = total*perStep + int64(n)
 	}
 
 	return time.Duration(total) * time.Second

@@ -255,6 +255,8 @@ func TestDurationAndDate(t *testing.T) {
 	for text, want := range map[string]time.Duration{
 		"1325": 1325 * time.Second, "22:05": 1325 * time.Second, "1:02:03": 3723 * time.Second,
 		"90.5": 90 * time.Second, "": 0, "soon": 0, "-3": 0, "1:2:3:4": 0,
+		// As 32-bit code, which the speaker runs, this came out negative.
+		"1000000:00:00": 1e6 * time.Hour,
 	} {
 		if got := duration(text); got != want {
 			t.Errorf("duration %q = %v, want %v", text, got, want)
