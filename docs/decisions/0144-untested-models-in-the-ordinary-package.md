@@ -38,18 +38,21 @@ trial (`flash.OnTrial`) is confirmed only when ADR 0010's checks pass and its ow
 app or the web UI, that sound and network work.
 
 - The approval is kept on the speaker and holds for later updates, which confirm as on any other
-  model: it is about the speaker, not about the version.
+  model: it is about the speaker, not about the version. A factory reset keeps it and no settings
+  backup carries it.
 - Approving needs no key held on the speaker ([ADR 0055](0055-household-token-and-windows.md)):
   nobody has tested the keys of these boards, and on every other model the same confirmation
   comes by itself after a minute.
 - The owner can say that it does not work. That is a restart into other software, so it waits for
   a key held on the speaker as `POST /api/reboot` does. The speaker then goes back at once. With
   keys that do not work the limits below remain, and the power cuts.
-- It goes back by itself when nobody answered within 24 hours of the start, and when it had no
-  network address in the first hour. Without an address nobody can answer.
+- It goes back by itself when nobody answered within 24 hours of power-on, and when it had no
+  network address in the first hour after it. Without an address nobody can answer. A restart of
+  soundtapd does not start the clock again.
 - Going back is U-Boot's own fallback, the one the simulator tests: soundtapd sets the count in
   the environment to the limit and restarts, and U-Boot starts the slot that booted before. After
   a first install that is Bose's software.
+  Where U-Boot does not count starts, nothing goes back by itself, and `/api/trial/back` says so.
 - Power cuts count as before: the fifth start after four without approval goes back too.
 - Until the approval no update installs (`boot_unconfirmed`), so the other slot stays whole.
 

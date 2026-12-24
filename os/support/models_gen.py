@@ -47,6 +47,17 @@ def check_detect(name: str, variant: dict, *, stock_only: bool) -> None:
         raise ValueError(msg)
 
 
+def check_marks(name: str, variant: dict) -> None:
+    """Check the marks of a board nobody ran: preview (ADR 0133) or untested (ADR 0144)."""
+    for flag in ("preview", "untested"):
+        if not isinstance(variant.get(flag, False), bool):
+            msg = f"variant {name}: {flag} {variant[flag]!r} is not true or false"
+            raise TypeError(msg)
+    if variant.get("preview") and variant.get("untested"):
+        msg = f"variant {name}: preview and untested are two different marks"
+        raise ValueError(msg)
+
+
 def stock_name(name: str, variant: dict) -> str:
     """Return what Bose's software calls the board: its own name, or the table's stock_name."""
     return variant.get("stock_name", name)
@@ -78,13 +89,7 @@ def load(path: str | Path = TABLE) -> Table:
         if set(variant) - {"stock_only", "preview", "untested", "stock_name"} != VARIANT_KEYS:
             msg = f"variant {name}: keys {sorted(variant)}, want {sorted(VARIANT_KEYS)}"
             raise ValueError(msg)
-        for flag in ("preview", "untested"):
-            if not isinstance(variant.get(flag, False), bool):
-                msg = f"variant {name}: {flag} {variant[flag]!r} is not true or false"
-                raise TypeError(msg)
-        if variant.get("preview") and variant.get("untested"):
-            msg = f"variant {name}: preview and untested are two different marks"
-            raise ValueError(msg)
+        check_marks(name, variant)
         if variant["model"] not in models:
             msg = f"variant {name}: unknown model {variant['model']}"
             raise ValueError(msg)

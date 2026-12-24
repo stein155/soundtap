@@ -36,7 +36,7 @@ That check prevents misrouting; it is not authentication. Signed updates are
 ### Dangerous actions need a key held on the speaker
 
 - **Which requests.** `needsPress` names them: `POST /api/factory-reset`, `/api/restore`,
-  `/api/reboot`, `/api/wifi`, `/api/setup`, `/api/bluetooth/clear`, `/api/bluetooth/forget`,
+  `/api/reboot`, `/api/trial/back` ([ADR 0144](0144-untested-models-in-the-ordinary-package.md)), `/api/wifi`, `/api/setup`, `/api/bluetooth/clear`, `/api/bluetooth/forget`,
   `POST /api/firmware?install=1`, `POST /api/crash-report/enable` (once on, the home network reads crash traces;
   [ADR 0126](0126-opt-in-crash-reports-without-a-server.md)), `POST /api/pair` and
   `DELETE /api/pair/{id}` (below), and `GET /api/debug`. The install uploads wait for every package, signed or not: a release's
@@ -44,9 +44,10 @@ That check prevents misrouting; it is not authentication. Signed updates are
   ([ADR 0048](0048-signed-updates.md)). `POST /api/update`, where the speaker fetches a
   signed release itself, never waits
   ([ADR 0118](0118-update-button-without-press.md)). Uploading a firmware file without
-  installing it does not wait. `POST /api/bluetooth/forget` checks its body and that the
-  address is paired before it waits, so a bad or stale address is refused at once rather than
-  after the walk to the speaker; every other route waits before it reads its body.
+  installing it does not wait. `POST /api/bluetooth/forget` and `POST /api/trial/back` check
+  their body and whether there is anything to do before they wait, so a bad or stale request is
+  refused at once rather than after the walk to the speaker; every other route waits before it
+  reads its body.
   `POST /api/wifi` from a phone on the setup AP, while that AP is up for setup and is the
   speaker's only link, does not wait ([ADR 0144](0144-setup-ap-wifi-join-without-hold.md)).
 - **The gesture.** One key on the speaker's own panel, other than volume, held for two seconds

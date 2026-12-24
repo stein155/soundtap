@@ -42,7 +42,7 @@ func TestGeneratedTableIsModelsJSON(t *testing.T) {
 		StockName   string  `json:"stock_name"`
 		StockOnly   bool    `json:"stock_only"`
 		Preview     bool    `json:"preview"`
-		Untested     bool    `json:"untested"`
+		Untested    bool    `json:"untested"`
 	}
 
 	var table struct {
@@ -81,13 +81,13 @@ func TestGeneratedTableIsModelsJSON(t *testing.T) {
 	}
 
 	for _, variant := range modeltable.Variants {
-		j := table.Variants[variant.Name]
+		row := table.Variants[variant.Name]
 
 		want := modeltable.Variant{
-			Name: variant.Name, Model: j.Model, Product: j.Product, ModuleType: j.ModuleType,
-			DTB: str(j.DTB), Kernel: str(j.Kernel), CodecScript: str(j.CodecScript),
-			StockName: cmp.Or(j.StockName, variant.Name), StockOnly: j.StockOnly, Preview: j.Preview,
-			Untested: j.Untested,
+			Name: variant.Name, Model: row.Model, Product: row.Product, ModuleType: row.ModuleType,
+			DTB: str(row.DTB), Kernel: str(row.Kernel), CodecScript: str(row.CodecScript),
+			StockName: cmp.Or(row.StockName, variant.Name), StockOnly: row.StockOnly, Preview: row.Preview,
+			Untested: row.Untested,
 		}
 		if variant != want {
 			t.Errorf("variant %s: table_gen.go %+v, os/models.json %+v", variant.Name, variant, want)

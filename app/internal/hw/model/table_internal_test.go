@@ -140,7 +140,7 @@ func TestModelTable(t *testing.T) {
 func TestMarksIgnoreCaseAndSpace(t *testing.T) {
 	t.Parallel()
 
-	for _, tt := range []struct {
+	for _, want := range []struct {
 		variant           string
 		preview, untested bool
 	}{
@@ -148,10 +148,10 @@ func TestMarksIgnoreCaseAndSpace(t *testing.T) {
 		{" MOJO3\n", false, true},
 		{" RHINO\n", false, false},
 	} {
-		profile, err := forVariants([]string{tt.variant})
-		if err != nil || profile.Preview != tt.preview || profile.Untested != tt.untested {
-			t.Errorf("forVariants(%q) preview = %v, untested = %v, err %v; want %v and %v",
-				tt.variant, profile.Preview, profile.Untested, err, tt.preview, tt.untested)
+		profile, err := forVariants([]string{want.variant})
+		if err != nil || profile.Preview != want.preview || profile.Untested != want.untested {
+			t.Errorf("forVariants(%q) preview = %v, untested = %v, err %v; expected %v and %v",
+				want.variant, profile.Preview, profile.Untested, err, want.preview, want.untested)
 		}
 	}
 }
