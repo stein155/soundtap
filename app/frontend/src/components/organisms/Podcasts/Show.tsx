@@ -70,7 +70,7 @@ function Buttons({
           disabled={busy || household.value === undefined}
           busy={busy}
           onPress={() => {
-            run(() => household.follow(show, !followed));
+            run(async () => household.follow(show, !followed));
           }}
         >
           {t(followed ? 'podUnfollow' : 'podFollow')}
