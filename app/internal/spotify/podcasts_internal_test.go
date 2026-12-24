@@ -194,6 +194,21 @@ func TestFollowedShowsFromTheCollection(t *testing.T) {
 	}
 }
 
+// A collection page may name something that is no show; its whole URI was kept as a show's
+// id and asked of Spotify.
+func TestFollowedShowsPageKeepsOnlyShows(t *testing.T) {
+	t.Parallel()
+
+	page := str(pageItem, str(itemURI, "spotify:episode:"+lexShow)) +
+		str(pageItem, str(itemURI, "spotify:show:not-an-id")) +
+		str(pageItem, str(itemURI, "spotify:show:"+lexShow), num(itemAddedAt, 7))
+
+	shows, _, err := readShowsPage([]byte(page))
+	if err != nil || len(shows) != 1 || shows[0] != (followedShow{id: lexShow, addedAt: 7}) {
+		t.Fatalf("shows = %+v, %v", shows, err)
+	}
+}
+
 func TestFollowedShowsLatestFirstAcrossPages(t *testing.T) {
 	t.Parallel()
 
