@@ -124,6 +124,7 @@ func TestParseFeedStopsAtWhatNoFeedHas(t *testing.T) {
 	t.Parallel()
 
 	deep := strings.Repeat("<a>", longFeedBytes/len("<a>"))
+	attributes := "<item" + strings.Repeat(" c", longFeedBytes/2) + ">"
 	whole := feedHead + item(2) + item(1)
 
 	for name, feed := range map[string]string{
@@ -133,6 +134,10 @@ func TestParseFeedStopsAtWhatNoFeedHas(t *testing.T) {
 		"attributes":             whole + "<item" + strings.Repeat(" a", longFeedBytes/2) + ">",
 		"quoted attributes":      whole + "<item" + strings.Repeat(` a=">"`, longFeedBytes/6) + ">",
 		"a long name":            whole + "<" + strings.Repeat("a", longFeedBytes) + ">",
+		// The decoder nests < and > inside a directive, and CDATA means nothing there.
+		"a tag after a directive": whole + "<!DOCTYPE x <y> <![CDATA[ > >" + attributes,
+		// <!--> opens a comment that the > does not close.
+		"a tag after <!-->": whole + "<!--> <x ' --> <item b='>'" + attributes,
 	} {
 		src := &counter{src: strings.NewReader(feed), read: 0}
 		got, _ := parseFeed(src)
@@ -155,10 +160,15 @@ func TestParseFeedReadsLongNotesAndComments(t *testing.T) {
 	signed := "https://media.example.org/1.mp3?sig=" + strings.Repeat("a", maxURL-100)
 	long := "<item><title>Long</title><guid>long</guid><description><![CDATA[" + notes + "]]></description>" +
 		`<enclosure url="` + signed + `" type="audio/mpeg"/></item>`
-	feed := feedHead + "<!-- \"<'>\" -->" + item(3) + long + "<?pi \"x>\" ?>" + item(1) + "</channel></rss>"
+	// HTML outside CDATA leaves line breaks and pictures open.
+	raw := "<item><title>Raw</title><guid>raw</guid><description>" + strings.Repeat("a<br>b<img src=x><hr>", 100) +
+		`</description><enclosure url="https://media.example.org/raw.mp3" type="audio/mpeg"/></item>`
+	feed := feedHead + "<!-- \"<'>\" --><!DOCTYPE rss [<!ENTITY x '>'> <!-- > -->]>" + item(4) + long +
+		"<?pi \"x>\" ?>" + raw + item(1) + "</channel></rss>"
 
 	got := parse(t, feed)
-	if len(got.Episodes) != 3 || got.Episodes[1].ID != "long" || got.Episodes[1].URL != signed {
+	if len(got.Episodes) != 4 || got.Episodes[1].ID != "long" || got.Episodes[1].URL != signed ||
+		got.Episodes[2].ID != "raw" {
 		t.Fatalf("episodes %+v", got.Episodes)
 	}
 }
