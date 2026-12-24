@@ -75,7 +75,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 
 .DEFAULT_GOAL := all
 
-.PHONY: all lint-license-hashes help os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
+.PHONY: all lint-license-hashes help demo os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
 	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-deadcode lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
 	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
 
@@ -92,6 +92,7 @@ help:
 		'  make os-cves     Known CVEs of the OS packages in that SBOM (needs network)' \
 		'  make repro-check Build twice from a clean tree and compare the images (hours)' \
 		'  make web         Build the frontend that soundtapd embeds (output/web/dist)' \
+		'  make demo        The web UI with speakers in the page, for the website (output/demo)' \
 		'  make screenshots Remake the README screenshots from that frontend (docs/assets)' \
 		'  make dev         soundtapd on a simulated speaker plus the UI with hot reload, no speaker' \
 		'                   (MODEL=st10|st20|st300|wla; CONTRIBUTING.md, Develop without a speaker)' \
@@ -166,6 +167,12 @@ web:
 		cp -a /work/app/frontend /tmp/frontend && cd /tmp/frontend && rm -rf node_modules && \
 		npm ci --ignore-scripts --no-audit --no-fund && \
 		SOUNDTAP_WEB_OUT_DIR=/work/output/web/dist npm run build'
+
+# The website's demo (docs/tools/build-demo.mjs): the same web UI with its speakers in the page.
+# The site's build (mkdocs, docs/tools/root_pages.py) takes it from output/demo to /demo/.
+demo: web
+	$(DOCKER) run --rm --network none --user "$$(id -u):$$(id -g)" --volume "$(ROOT):/work" \
+		"$(NODE_IMAGE)" node /work/docs/tools/build-demo.mjs /work/output/web/dist /work/output/demo
 
 # The README screenshots and art in docs/assets, remade at every release (RELEASING.md,
 # Steps): the web UI this tree builds, served with a fake speaker and photographed in a

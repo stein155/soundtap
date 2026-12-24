@@ -16,6 +16,7 @@ on:
       - app/frontend/src/shell/Gateway.native.tsx
       - app/frontend/src/shell/gatewayParts.tsx
       - docs/tools/demo-server.mjs
+      - docs/tools/demo-speaker.mjs
       - tools/ci/android-discovery.mjs
       - .github/workflows/android-discovery.yml
   pull_request:
@@ -28,6 +29,7 @@ on:
       - app/frontend/src/shell/Gateway.native.tsx
       - app/frontend/src/shell/gatewayParts.tsx
       - docs/tools/demo-server.mjs
+      - docs/tools/demo-speaker.mjs
       - tools/ci/android-discovery.mjs
       - .github/workflows/android-discovery.yml
 

@@ -25,6 +25,12 @@ const menu = async (p, name) => {
 };
 const settle = (p) => p.waitForTimeout(800);
 
+// The speaker used last, so every shot shows the same one.
+const onWoonkamer = (page) =>
+  page.addInitScript(() =>
+    localStorage.setItem("soundtap.device", "woonkamer"),
+  );
+
 async function shoot(name, scheme, steps) {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -33,10 +39,7 @@ async function shoot(name, scheme, steps) {
     locale: "en-US",
   });
   const page = await ctx.newPage();
-  // The speaker used last, so every shot shows the same one.
-  await page.addInitScript(() =>
-    localStorage.setItem("soundtap.device", "woonkamer"),
-  );
+  await onWoonkamer(page);
   // Every shot starts from the speakers as the demo server starts: no group left by the last.
   await page.request.post("http://127.0.0.1:8080/api/demo/reset");
   await page.goto("http://127.0.0.1:8080/");
@@ -91,10 +94,14 @@ async function device(name, { width, height, inset = 0 }, steps) {
     locale: "en-US",
   });
   const page = await ctx.newPage();
+  await onWoonkamer(page);
   await page.request.post("http://127.0.0.1:8080/api/demo/reset");
-  await page.request.put("http://127.0.0.1:8080/api/settings", {
-    data: { name: "Living room" },
-  });
+  await page.request.put(
+    "http://127.0.0.1:8080/api/devices/woonkamer/settings",
+    {
+      data: { name: "Living room" },
+    },
+  );
   if (inset > 0) {
     const cdp = await ctx.newCDPSession(page);
     await cdp.send("Emulation.setSafeAreaInsetsOverride", {

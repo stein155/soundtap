@@ -14,7 +14,11 @@ cp /e2e/*.mjs .
 [ ! -d /e2e/screenshots ] || cp -R /e2e/screenshots .
 node /tools/demo-server.mjs /dist 8080 &
 server=$!
-trap 'kill "$server"' EXIT
+# The website's demo, made from the same build: site-demo.spec.mjs opens it on :8081.
+node /tools/build-demo.mjs /dist /tmp/w/site/demo
+node /tools/demo-server.mjs /tmp/w/site 8081 &
+site=$!
+trap 'kill "$server" "$site"' EXIT
 # The server is up when it serves the page.
 i=0
 until node -e "fetch('http://127.0.0.1:8080/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"; do
