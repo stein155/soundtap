@@ -213,6 +213,10 @@ type Manager struct {
 	// failed; triedOthers says that pass ran since the last join or setup AP, so it runs once.
 	others      []network
 	triedOthers bool
+	// setupMarker is SetupAPForSetup from the time an AP was up for setup until a join
+	// works: the AP that follows a failed join is then for setup too, so a password mistyped
+	// while setting up is corrected from the phone without the hold.
+	setupMarker string
 	// noIface says the missing interface was reported, so that it is cleared when it is back.
 	noIface bool
 	// afterSavedRead runs in addTheRest between its read of the saved networks and loading
@@ -716,7 +720,7 @@ func (m *Manager) othersInRange(ctx context.Context, sess *session, confPath str
 func (m *Manager) apUntilRetry(ctx context.Context, reason string, pause time.Duration) bool {
 	m.triedOthers = false // the next try may find another saved network in range again
 
-	err := m.openAP(ctx, reason, "")
+	err := m.openAP(ctx, reason, m.setupMarker)
 	if err != nil {
 		if ctx.Err() != nil {
 			return false

@@ -718,7 +718,7 @@ func (m *Manager) joined(ctx context.Context, sess *session, confPath string, co
 	}
 
 	remove(m.state("wifi-join-failed"))
-	m.tries, m.triedOthers = 0, false
+	m.tries, m.triedOthers, m.setupMarker = 0, false, ""
 	m.problem("")
 	m.log.Info("dhcp ok", "iface", m.cfg.STA, "after_s", res.took)
 	m.logDomain(ctx)

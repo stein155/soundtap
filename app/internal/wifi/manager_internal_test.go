@@ -771,6 +771,52 @@ func TestWrongPasswordWithoutALastGoodOpensTheSetupAP(t *testing.T) {
 	bench.eventually("the retry", func() bool { return countPrefix(bench.sys.Calls(), "wpa_supplicant ") >= 2 })
 }
 
+// A password mistyped while setting up a new speaker opens the AP for setup again: nothing has
+// joined since the setup AP, so the phone corrects it without the hold. Once a join works, the
+// AP after a later failure only waits for the retry, and a Wi-Fi change from it keeps the hold.
+func TestTheSetupAPStaysForSetupUntilAJoinWorks(t *testing.T) {
+	t.Parallel()
+
+	bench := newRig(t, "rhino")
+	bench.sys.where["home"] = "ok"
+	bench.sys.keys["home"] = "homepass1"
+	bench.start()
+
+	marker := func() string { return bench.read(filepath.Join(bench.p.State, "setup-ap")) }
+	failed := func() string {
+		return strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed")))
+	}
+
+	bench.eventually("the setup AP", func() bool { return marker() == SetupAPForSetup })
+	bench.save("home", "typo-pass")
+	bench.m.Restart()
+	bench.eventually("the AP for setup after the typo", func() bool {
+		return failed() == "wrong_password" && bench.exists("network-ready") && marker() == SetupAPForSetup
+	})
+	bench.save("home", "homepass1")
+	bench.m.Restart()
+	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+	bench.sys.setAir("home", "", "", "")
+	bench.m.Restart()
+
+	// Read while that AP is up: the retry comes after Timing.ShortPause and clears it.
+	got := ""
+
+	bench.eventually("the AP after the network went", func() bool {
+		if !bench.exists("setup-ap") {
+			return false
+		}
+
+		got = marker()
+
+		return failed() == "not_found" && bench.exists("network-ready") && bench.exists("setup-ap")
+	})
+
+	if got != "" {
+		t.Fatalf("setup AP marker = %q after a join worked, want it empty", got)
+	}
+}
+
 func TestNetworkNotThereIsTriedSooner(t *testing.T) {
 	t.Parallel()
 

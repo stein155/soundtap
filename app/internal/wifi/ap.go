@@ -41,8 +41,9 @@ const (
 
 // SetupAPForSetup is what the setup AP's marker says while the AP is up for setup: no
 // network is saved, or someone asked for it (the setup chord, or POST /api/setup after its
-// hold). A phone on it then joins the speaker to a network without the hold (ADR 0144). The
-// AP that only waits for the saved network's next try (apUntilRetry) opened by itself, with
+// hold), and after a failed join until a join works (Manager.setupMarker). A phone on it then
+// joins the speaker to a network without the hold (ADR 0144). The AP that only waits for the
+// saved network's next try after a network that worked (apUntilRetry) opened by itself, with
 // nobody at the speaker, and leaves the marker empty.
 const SetupAPForSetup = "setup"
 
@@ -144,8 +145,12 @@ func (m *Manager) setupSSID() string {
 // shows; the wl18xx cannot reliably scan off-channel once hostapd owns a second interface,
 // so the scan is taken first and cached. Every step that fails undoes what came before it.
 // marker goes into the AP's marker: SetupAPForSetup when the AP is up for setup, "" when it
-// only waits for the saved network's next try.
+// only waits for the saved network's next try (apUntilRetry, which passes setupMarker).
 func (m *Manager) openAP(ctx context.Context, reason, marker string) error {
+	if marker == SetupAPForSetup {
+		m.setupMarker = marker
+	}
+
 	ssid := m.setupSSID()
 	m.log.Info("starting the setup AP", "reason", reason, "iface", m.cfg.AP, "ssid", ssid, "ip", APAddress)
 
