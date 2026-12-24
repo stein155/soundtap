@@ -5,9 +5,11 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -195,5 +197,22 @@ func TestSnapserverStateIsNotSeededThroughALink(t *testing.T) {
 
 	if data, _ := os.ReadFile(filepath.Join(run, snapserverState)); !bytes.Equal(data, kept) {
 		t.Errorf("seeded %q, want the kept copy", data)
+	}
+}
+
+// A FIFO under the name must not hold the keeper: it is refused, not read.
+func TestSnapserverStateFIFOIsNotRead(t *testing.T) {
+	t.Parallel()
+
+	run, keep := t.TempDir(), t.TempDir()
+
+	err := syscall.Mkfifo(filepath.Join(run, snapserverState), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = keepSnapserverOnce(run, keep, nil)
+	if !errors.Is(err, errSnapserverStateNotAFile) {
+		t.Fatalf("keepSnapserverOnce = %v, want errSnapserverStateNotAFile", err)
 	}
 }

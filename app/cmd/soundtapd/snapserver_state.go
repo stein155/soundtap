@@ -86,7 +86,7 @@ func seedSnapserverState(run, keep string, log *slog.Logger) {
 	}
 
 	// O_EXCL makes the file or fails: it never opens a link put there in between.
-	file, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, snapserverFileMode) //nolint:gosec // dst is a fixed path under /run
+	file, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, snapserverFileMode)
 	if err != nil {
 		log.Warn("seed snapserver state", "err", err)
 
@@ -182,7 +182,7 @@ var errSnapserverStateNotAFile = errors.New("snapserver state is not a regular f
 // soundtapd copy any file it may read to flash, and seed it back to snapserver after the
 // next boot; a FIFO would hold the keeper for good.
 func readSnapserverState(path string) ([]byte, error) {
-	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0) //nolint:gosec // a fixed path under /run
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
 	if errors.Is(err, syscall.ELOOP) {
 		return nil, errSnapserverStateNotAFile
 	} else if err != nil {
@@ -198,7 +198,7 @@ func readSnapserverState(path string) ([]byte, error) {
 
 	data, err := io.ReadAll(io.LimitReader(file, snapserverStateMax+1))
 	if err != nil {
-		return nil, fmt.Errorf("read snapserver state: %w", err)
+		return nil, err //nolint:wrapcheck // the caller names what was read
 	}
 
 	if len(data) > snapserverStateMax {
