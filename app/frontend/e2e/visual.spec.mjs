@@ -38,6 +38,20 @@ const settings = async (p, ...path) => {
   }, Promise.resolve());
 };
 
+// Answers a request of the page itself, for what the demo speaker never says.
+const answer = (p, path, body, status = 200) =>
+  p.route(`**${path}*`, (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ status, json: body }) : route.fallback()
+  );
+
+const CRASH = {
+  id: 'panic-1',
+  kind: 'panic',
+  title: 'soundtapd panic: index out of range [6] with length 6',
+  body: 'soundtapd stopped and was started again.\n\n- SoundTap 0.1.0\n- Model: ST10\n- Uptime: 3h12m\n\npanic: runtime error: index out of range [6] with length 6',
+  url: 'https://github.com/stein155/soundtap/issues/new',
+};
+
 // What each screen takes to reach from the home page.
 const SCENES = {
   home: () => Promise.resolve(),
@@ -67,6 +81,23 @@ const SCENES = {
   },
   recent: (p) => tap(p, 'Recently played'),
   'media-servers': (p) => menu(p, /^Media servers/u),
+  'add-speaker-none': async (p) => {
+    await answer(p, '/api/install/scan', []);
+    await menu(p, /^Add speaker/u);
+    await p.waitForTimeout(500);
+    await p.getByRole('button', { name: 'Scan' }).last().click();
+    await p.getByText('No SoundTouch speakers found').waitFor();
+  },
+  // Half of a stereo pair whose partner is gone.
+  'speaker-pair-alone': async (p) => {
+    await p.route('**/api/channel*', (route) =>
+      route.fulfill({
+        json: { channel: route.request().url().includes('speaker=') ? 'stereo' : 'left' },
+      })
+    );
+    await tap(p, /^Speaker: /u);
+    await p.getByText('Stereo partner not found').first().waitFor();
+  },
   settings: (p) => settings(p),
   'settings-speaker': (p) => settings(p, /^Woonkamer/u),
   'settings-sound': (p) => settings(p, /^Woonkamer/u, /^Sound/u),
@@ -78,6 +109,34 @@ const SCENES = {
   'settings-wifi-find': async (p) => {
     await settings(p, /^Woonkamer/u, /^Wi-Fi/u, 'Find a network');
     await p.getByText('HomeNet').first().waitFor();
+  },
+  'settings-wifi-none': async (p) => {
+    await p.route('**/api/wifi/scan*', (route) => route.fulfill({ json: { networks: [] } }));
+    await settings(p, /^Woonkamer/u, /^Wi-Fi/u, 'Find a network');
+    await p.getByText('No Networks Found').waitFor();
+  },
+  'settings-offline': async (p) => {
+    await answer(p, '/api/settings', {}, 503);
+    await settings(p, /^Slaapkamer/u);
+    await p.getByText('Not responding').waitFor();
+  },
+  'settings-crash': async (p) => {
+    await answer(p, '/api/crash-report', { enabled: true, crash: CRASH });
+    await p.route('**/api/settings*', async (route) => {
+      const real = await route.fetch();
+      await route.fulfill({ json: { ...(await real.json()), crashReports: true } });
+    });
+    await settings(p, /^Woonkamer/u, 'Report this crash');
+  },
+  'settings-bluetooth-forget': async (p) => {
+    await answer(p, '/api/bluetooth', {
+      adapter: true,
+      alias: 'Woonkamer',
+      powered: true,
+      discoverable: false,
+      devices: [{ address: 'A', name: 'iPhone', connected: true }],
+    });
+    await settings(p, /^Woonkamer/u, /^Bluetooth/u, /^Paired devices/u, /iPhone/u);
   },
   'settings-wifi-join': async (p) => {
     await settings(p, /^Woonkamer/u, /^Wi-Fi/u, 'Find a network');

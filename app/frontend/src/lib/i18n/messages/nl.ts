@@ -12,14 +12,11 @@ const nl: Messages = {
   bluetoothForgetFailed: '{name} kon niet worden vergeten',
   whatsNew: 'Wat is er nieuw',
   offline: 'Antwoordt niet',
-  offlineHelpPower:
-    'Controleer of de speaker stroom heeft en of deze telefoon of computer op hetzelfde wifi-netwerk zit.',
-  offlineHelpReplug:
-    'Haal de stekker eruit, wacht tien seconden en steek hem er weer in. Na ongeveer een minuut is de speaker terug.',
-  offlineHelpAmber:
-    'Knippert het wifi-lampje oranje (SoundTouch 10)? Dan staat de speaker in instelmodus. Maak verbinding met zijn instelnetwerk om de wifi opnieuw in te stellen.',
-  offlineHelpBlink:
-    'Een knipperend wit lampje betekent dat de speaker nog verbinding maakt. Geef hem een minuut.',
+  offlineTry: 'Probeer dit',
+  offlinePowerTitle: 'Controleer stroom en wifi',
+  offlinePower: 'Staat hij aan, en zit deze telefoon op hetzelfde wifi-netwerk?',
+  offlinePlugTitle: 'Haal de stekker eruit',
+  offlinePlug: 'Steek hem er na tien seconden weer in. Na ongeveer een minuut is de speaker terug.',
   display: 'Scherm',
   standbyClock: 'Klok in stand-by',
   clockFormat: 'Tijd tonen als',
@@ -204,6 +201,8 @@ const nl: Messages = {
   wifiSetupHint:
     'Kies het netwerk dat deze speaker moet gebruiken. Tijdens het overschakelen kunnen de speaker en deze app even de verbinding verliezen.',
   wifiNoNetworks: 'Geen netwerken gevonden',
+  wifiNoNetworksHint:
+    'Zet de speaker dichter bij de router, of vul de naam van je netwerk zelf in.',
   wifiScanFailed: 'Zoeken naar netwerken is mislukt. Probeer het opnieuw of voer de naam zelf in.',
   wifiPassword: 'Wachtwoord invoeren',
   wifiConnect: 'Verbinden',
@@ -475,6 +474,8 @@ const nl: Messages = {
   stereoPairEndWarn: 'Beide speakers spelen daarna weer los, in volledige stereo.',
   stereoPairWith: 'Gekoppeld met {name}. Deze speaker speelt {side}.',
   stereoPairAlone: 'Deze speaker speelt alleen {side}, maar zijn partner is niet te vinden.',
+  stereoPairOnly: 'Speelt alleen {side}',
+  stereoPairGone: 'Stereopartner niet gevonden',
   stereoPairFailed: 'Koppelen mislukt',
   stereo_left: 'links',
   stereo_right: 'rechts',
@@ -534,13 +535,11 @@ const nl: Messages = {
   crashReportFound: 'Deze speaker is gecrasht. Als je dat meldt, kan de fout worden opgelost.',
   crashReportAction: 'Deze crash melden',
   crashReportDismiss: 'Negeren',
+  crashReportTitle: 'Crash melden',
   crashReportPreview:
-    'Dit is precies wat er in het rapport staat. Het verlaat deze pagina pas als je het op GitHub opent, en wordt pas verstuurd als je het daar zelf verstuurt.',
-  crashReportTitleLabel: 'Titel',
+    'Deze speaker is gecrasht. Dit rapport gaat pas weg als je het zelf op GitHub verstuurt.',
   crashReportBodyLabel: 'Rapport',
-  crashReportOpen: 'Rapport openen op GitHub',
-  crashReportAttach:
-    'Voeg daarna het supportpakket ({path}) toe aan de melding: daarin staan de volledige logboeken.',
+  crashReportOpen: 'Openen op GitHub',
   updateBadge: 'Update',
   updatesNewBadge: 'Nieuw',
   stereoSideLeft: 'Links',
@@ -601,17 +600,17 @@ const nl: Messages = {
   addPickOther: 'Andere speaker kiezen',
   addSetupTitle: 'Zet de speaker in instelmodus',
   addSetupText: 'Voor een speaker die nog niet op je wifi zit, zoals een nieuwe of een geresette.',
-  addSetupHold: 'Houd Preset 2 en Volume − 5 seconden vast.',
-  addSetupLight: 'Het lampje knippert oranje.',
+  addSetupHold: 'Houd Preset 2 en Volume − 10 seconden vast.',
+  addSetupLight: 'Het lampje wordt oranje en blijft branden.',
+  addSetupSee: 'Lampje brandt oranje',
   addSetupSt300:
     'De SoundTouch 300 heeft hiervoor geen toets. Zet hem aan: vindt hij geen bekend wifi, dan maakt hij binnen ± 2 minuten zijn eigen netwerk.',
-  addSetupLink: 'Houd beide knoppen 10 seconden vast. Het lampje knippert oranje.',
+  addSetupLink: 'Houd beide knoppen 10 seconden vast. Het lampje wordt oranje en blijft branden.',
   addSetupJoin:
     'Verbind je telefoon met het netwerk van de speaker, SoundTap …, en kies daar je wifi.',
-  addSetupBack: 'Kom hier terug.',
+  addSetupBack: 'Kom terug naar deze pagina.',
   addSetupWaiting: 'Zoeken naar de nieuwe speaker…',
-  addNotFoundHint:
-    'Zit hij nog niet op je wifi? Zet hem in instelmodus: houd Preset 2 en Volume − 5 seconden vast, tot het lampje oranje knippert (Wireless Link: beide knoppen; een SoundTouch 300 doet dit vanzelf als hij geen bekend wifi vindt).',
+  addNoneWeb: 'Zorg dat je SoundTouch aanstaat en verbonden is met je wifi-netwerk.',
   addSetupBoseApp: 'Heeft hij nog Bose-software en geen wifi? Installeer dan via de instelmodus.',
   addSetupBoseGo: 'Installeren via instelmodus',
   stationFailed: 'Lukt niet',

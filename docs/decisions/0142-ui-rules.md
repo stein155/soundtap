@@ -40,7 +40,8 @@ Every screen, on the web and in the apps, follows these rules:
     the bottom.
 11. **An empty list** says so large and in the middle: an icon on a round grey disc, a heading
     (the query that found nothing, where there was one), one sentence, and what to do about it
-    when there is something to do.
+    when there is something to do. Where it is all the page holds, it stands in the middle of
+    the page and its button in the white bar at the bottom.
 12. **Loading.** A list that loads shows grey rows in the shape of the rows to come. A spinner
     is for an action under way (installing, connecting, updating).
 13. **Navigation**: the menu, the pages under it and the sheets from the bottom. The menu is a
@@ -49,6 +50,9 @@ Every screen, on the web and in the apps, follows these rules:
 14. **A wide window.** On a desktop or tablet window of the web UI, a sheet is a column of
     560 px in the middle, with the app still around it, not a phone's screen stretched to the
     app's width. Now playing keeps the app's width: it is a picture, not a list.
+15. **Asking first.** An action that needs a yes asks in a dialog in the middle of the screen:
+    the question, one sentence on what follows, the action and Cancel. Only an action that
+    erases something has its button in red, outlined.
 
 Alternatives that lost: leaving each screen as drawn (the drift above); a design of SoundTap's
 own instead of Stockholm's (owners know Stockholm from the stock app, and the installer already

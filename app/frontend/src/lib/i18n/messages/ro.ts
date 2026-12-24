@@ -12,14 +12,11 @@ const ro: Messages = {
   bluetoothForgetFailed: '{name} nu a putut fi uitat',
   whatsNew: 'Noutăți',
   offline: 'Neconectat',
-  offlineHelpPower:
-    'Verificați dacă difuzorul este alimentat și dacă acest telefon sau computer este în aceeași rețea Wi-Fi.',
-  offlineHelpReplug:
-    'Scoateți difuzorul din priză, așteptați zece secunde și conectați-l din nou. Revine în aproximativ un minut.',
-  offlineHelpAmber:
-    'O lumină Wi-Fi portocalie (SoundTouch 10) înseamnă că nu are Wi-Fi. Dacă apare rețeaua sa de configurare, conectați-vă la ea pentru a configura din nou Wi-Fi-ul.',
-  offlineHelpBlink:
-    'O lumină albă care clipește înseamnă că încă se conectează. Așteptați un minut.',
+  offlineTry: 'Încercați aceasta',
+  offlinePowerTitle: 'Verificați alimentarea și Wi-Fi-ul',
+  offlinePower: 'Este pornit, iar acest telefon este în aceeași rețea Wi-Fi?',
+  offlinePlugTitle: 'Scoateți-l din priză',
+  offlinePlug: 'Conectați-l din nou după zece secunde. Difuzorul revine în aproximativ un minut.',
   display: 'Ecran',
   standbyClock: 'Ceas în standby',
   clockFormat: 'Afișarea orei',
@@ -205,6 +202,8 @@ const ro: Messages = {
   wifiSetupHint:
     'Alegeți rețeaua pe care să o folosească acest difuzor. În timpul schimbării, difuzorul – și această aplicație – se pot deconecta pentru scurt timp, apoi se reconectează în noua rețea.',
   wifiNoNetworks: 'Nu a fost găsită nicio rețea',
+  wifiNoNetworksHint:
+    'Mutați difuzorul mai aproape de router sau introduceți chiar dvs. numele rețelei.',
   wifiScanFailed:
     'Rețelele nu au putut fi căutate. Încercați din nou sau introduceți numele chiar dvs.',
   wifiPassword: 'Introduceți parola',
@@ -481,6 +480,8 @@ const ro: Messages = {
   stereoPairWith: 'Asociat cu {name}. Acest difuzor redă {side}.',
   stereoPairAlone:
     'Acest difuzor redă doar {side}, dar celălalt difuzor din pereche nu poate fi găsit.',
+  stereoPairOnly: 'Redă doar {side}',
+  stereoPairGone: 'Perechea stereo nu a fost găsită',
   stereoPairFailed: 'Asocierea a eșuat',
   stereo_left: 'canalul stâng',
   stereo_right: 'canalul drept',
@@ -539,13 +540,11 @@ const ro: Messages = {
   crashReportFound: 'Acest difuzor s-a blocat. Dacă raportați, ajutați la rezolvarea problemei.',
   crashReportAction: 'Raportați această blocare',
   crashReportDismiss: 'Ignorați',
+  crashReportTitle: 'Raportați o blocare',
   crashReportPreview:
-    'Exact asta scrie în raport. Părăsește această pagină doar când îl deschideți pe GitHub și este trimis doar când îl trimiteți acolo.',
-  crashReportTitleLabel: 'Titlu',
+    'Acest difuzor s-a blocat. Raportul este trimis doar când îl trimiteți dvs. pe GitHub.',
   crashReportBodyLabel: 'Raport',
-  crashReportOpen: 'Deschideți raportul pe GitHub',
-  crashReportAttach:
-    'Apoi atașați pachetul de asistență ({path}) la raport: conține jurnalele complete.',
+  crashReportOpen: 'Deschideți pe GitHub',
   updateBadge: 'Actualizare',
   updatesNewBadge: 'Nou',
   stereoSideLeft: 'Stânga',
@@ -602,17 +601,18 @@ const ro: Messages = {
   addSetupTitle: 'Treceți difuzorul în modul de configurare',
   addSetupText:
     'Pentru un difuzor care nu este încă în rețeaua Wi-Fi, de exemplu unul nou sau resetat.',
-  addSetupHold: 'Țineți apăsat Preset 2 și Volum − timp de 5 secunde.',
-  addSetupLight: 'Lumina clipește portocaliu.',
+  addSetupHold: 'Țineți apăsat Preset 2 și Volum − timp de 10 secunde.',
+  addSetupLight: 'Lumina devine portocalie și rămâne aprinsă.',
+  addSetupSee: 'Lumina este portocalie',
   addSetupSt300:
     'SoundTouch 300 nu are un buton pentru asta. Porniți-l: dacă nu găsește o rețea Wi-Fi cunoscută, își creează propria rețea în aproximativ 2 minute.',
-  addSetupLink: 'Țineți apăsate ambele butoane timp de 10 secunde. Lumina clipește portocaliu.',
+  addSetupLink:
+    'Țineți apăsate ambele butoane timp de 10 secunde. Lumina devine portocalie și rămâne aprinsă.',
   addSetupJoin:
     'Conectați telefonul la rețeaua difuzorului, „SoundTap …”, și alegeți acolo rețeaua Wi-Fi.',
   addSetupBack: 'Reveniți aici.',
   addSetupWaiting: 'Se caută noul difuzor…',
-  addNotFoundHint:
-    'Nu este încă în rețeaua Wi-Fi? Treceți-l în modul de configurare: țineți apăsat Preset 2 și Volum − timp de 5 secunde, până când lumina clipește portocaliu (Wireless Link: ambele butoane; un SoundTouch 300 face asta singur când nu găsește o rețea Wi-Fi cunoscută).',
+  addNoneWeb: 'Asigurați-vă că SoundTouch este pornit și conectat la rețeaua dvs. Wi-Fi.',
   addSetupBoseApp:
     'Are încă software Bose și nu are Wi-Fi? Atunci instalați prin modul de configurare.',
   addSetupBoseGo: 'Instalați prin modul de configurare',

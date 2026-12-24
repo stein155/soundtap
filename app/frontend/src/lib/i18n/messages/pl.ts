@@ -12,13 +12,11 @@ const pl: Messages = {
   bluetoothForgetFailed: 'Nie udało się zapomnieć urządzenia {name}',
   whatsNew: 'Co nowego',
   offline: 'Niedostępny',
-  offlineHelpPower:
-    'Sprawdź, czy głośnik ma zasilanie i czy ten telefon lub komputer jest w tej samej sieci Wi-Fi.',
-  offlineHelpReplug:
-    'Odłącz głośnik od zasilania, odczekaj dziesięć sekund i podłącz go ponownie. Wróci po około minucie.',
-  offlineHelpAmber:
-    'Pomarańczowa lampka Wi-Fi (SoundTouch 10) oznacza, że głośnik nie ma Wi-Fi. Jeśli pojawi się jego sieć konfiguracyjna, połącz się z nią, aby ponownie skonfigurować Wi-Fi.',
-  offlineHelpBlink: 'Migająca biała lampka oznacza, że głośnik wciąż się łączy. Daj mu minutę.',
+  offlineTry: 'Spróbuj tego',
+  offlinePowerTitle: 'Sprawdź zasilanie i Wi-Fi',
+  offlinePower: 'Czy jest włączony i czy ten telefon jest w tej samej sieci Wi-Fi?',
+  offlinePlugTitle: 'Odłącz go od zasilania',
+  offlinePlug: 'Po dziesięciu sekundach podłącz go ponownie. Głośnik wróci po około minucie.',
   display: 'Wyświetlacz',
   standbyClock: 'Zegar w trybie gotowości',
   clockFormat: 'Format godziny',
@@ -204,6 +202,7 @@ const pl: Messages = {
   wifiSetupHint:
     'Wybierz sieć, z której ma korzystać ten głośnik. Podczas przełączania głośnik — i ta aplikacja — mogą się na chwilę rozłączyć, a potem połączyć ponownie w nowej sieci.',
   wifiNoNetworks: 'Nie znaleziono żadnej sieci',
+  wifiNoNetworksHint: 'Przesuń głośnik bliżej routera lub wpisz nazwę swojej sieci samodzielnie.',
   wifiScanFailed: 'Nie można wyszukać sieci. Spróbuj ponownie albo wpisz nazwę samodzielnie.',
   wifiPassword: 'Wprowadź hasło',
   wifiConnect: 'Połącz',
@@ -479,6 +478,8 @@ const pl: Messages = {
   stereoPairWith: 'Połączono w parę z {name}. Ten głośnik odtwarza {side}.',
   stereoPairAlone:
     'Ten głośnik odtwarza tylko {side}, ale nie można znaleźć drugiego głośnika z pary.',
+  stereoPairOnly: 'Odtwarza tylko {side}',
+  stereoPairGone: 'Nie znaleziono drugiego głośnika z pary',
   stereoPairFailed: 'Nie udało się połączyć w parę',
   stereo_left: 'lewy kanał',
   stereo_right: 'prawy kanał',
@@ -537,13 +538,11 @@ const pl: Messages = {
   crashReportFound: 'W tym głośniku wystąpiła awaria. Zgłoś ją, aby pomóc w jej naprawie.',
   crashReportAction: 'Zgłoś tę awarię',
   crashReportDismiss: 'Zamknij',
+  crashReportTitle: 'Zgłoś awarię',
   crashReportPreview:
-    'Tak dokładnie wygląda raport. Opuści tę stronę dopiero wtedy, gdy otworzysz go na GitHubie, a zostanie wysłany dopiero wtedy, gdy go tam zatwierdzisz.',
-  crashReportTitleLabel: 'Tytuł',
+    'Ten głośnik uległ awarii. Raport zostanie wysłany dopiero wtedy, gdy samodzielnie prześlesz go na GitHubie.',
   crashReportBodyLabel: 'Raport',
-  crashReportOpen: 'Otwórz raport na GitHubie',
-  crashReportAttach:
-    'Następnie dołącz do zgłoszenia pakiet diagnostyczny ({path}): zawiera pełne dzienniki.',
+  crashReportOpen: 'Otwórz na GitHubie',
   updateBadge: 'Aktualizacja',
   updatesNewBadge: 'Nowa',
   stereoSideLeft: 'Lewy',
@@ -599,16 +598,17 @@ const pl: Messages = {
   addSetupTitle: 'Przełącz głośnik w tryb konfiguracji',
   addSetupText:
     'Dla głośnika, który nie jest jeszcze w Twojej sieci Wi-Fi, np. nowego lub zresetowanego.',
-  addSetupHold: 'Przytrzymaj Preset 2 i Głośność − przez 5 sekund.',
-  addSetupLight: 'Lampka miga na pomarańczowo.',
+  addSetupHold: 'Przytrzymaj Preset 2 i Głośność − przez 10 sekund.',
+  addSetupLight: 'Lampka zaświeci się na pomarańczowo i pozostanie włączona.',
+  addSetupSee: 'Lampka świeci na pomarańczowo',
   addSetupSt300:
     'SoundTouch 300 nie ma do tego przycisku. Włącz go: jeśli nie znajdzie znanej sieci Wi-Fi, w ciągu około 2 minut utworzy własną sieć.',
-  addSetupLink: 'Przytrzymaj oba przyciski przez 10 sekund. Lampka miga na pomarańczowo.',
+  addSetupLink:
+    'Przytrzymaj oba przyciski przez 10 sekund. Lampka zaświeci się na pomarańczowo i pozostanie włączona.',
   addSetupJoin: 'Połącz telefon z siecią głośnika „SoundTap …” i wybierz tam swoją sieć Wi-Fi.',
   addSetupBack: 'Wróć tutaj.',
   addSetupWaiting: 'Szukanie nowego głośnika…',
-  addNotFoundHint:
-    'Nie jest jeszcze w Twojej sieci Wi-Fi? Przełącz go w tryb konfiguracji: przytrzymaj Preset 2 i Głośność − przez 5 sekund, aż lampka zacznie migać na pomarańczowo (Wireless Link: oba przyciski; SoundTouch 300 robi to sam, gdy nie znajdzie znanej sieci Wi-Fi).',
+  addNoneWeb: 'Upewnij się, że SoundTouch jest włączony i połączony z Twoją siecią Wi-Fi.',
   addSetupBoseApp:
     'Nadal ma oprogramowanie Bose i nie ma Wi-Fi? Zainstaluj wtedy przez tryb konfiguracji.',
   addSetupBoseGo: 'Zainstaluj przez tryb konfiguracji',

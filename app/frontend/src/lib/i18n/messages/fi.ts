@@ -12,14 +12,11 @@ const fi: Messages = {
   bluetoothForgetFailed: 'Laitetta {name} ei voitu unohtaa',
   whatsNew: 'Uutta',
   offline: 'Ei yhteyttä',
-  offlineHelpPower:
-    'Tarkista, että kaiuttimessa on virta ja että tämä puhelin tai tietokone on samassa Wi-Fi-verkossa.',
-  offlineHelpReplug:
-    'Irrota kaiutin virrasta, odota kymmenen sekuntia ja kytke se takaisin. Se palaa noin minuutissa.',
-  offlineHelpAmber:
-    'Oranssi Wi-Fi-valo (SoundTouch 10) tarkoittaa, ettei kaiuttimella ole Wi-Fi-yhteyttä. Jos sen asetusverkko näkyy, liity siihen ja määritä Wi-Fi uudelleen.',
-  offlineHelpBlink:
-    'Vilkkuva valkoinen valo tarkoittaa, että kaiutin yhdistää vielä. Odota minuutti.',
+  offlineTry: 'Kokeile tätä',
+  offlinePowerTitle: 'Tarkista virta ja Wi-Fi',
+  offlinePower: 'Onko se päällä, ja onko tämä puhelin samassa Wi-Fi-verkossa?',
+  offlinePlugTitle: 'Irrota virtajohto',
+  offlinePlug: 'Kytke se takaisin kymmenen sekunnin kuluttua. Kaiutin palaa noin minuutissa.',
   display: 'Näyttö',
   standbyClock: 'Kello valmiustilassa',
   clockFormat: 'Näytä aika muodossa',
@@ -204,6 +201,7 @@ const fi: Messages = {
   wifiSetupHint:
     'Valitse verkko, jota kaiuttimen tulee käyttää. Vaihdon aikana kaiutin – ja tämä sovellus – voi hetkeksi katketa ja yhdistyä sitten uudelleen uuteen verkkoon.',
   wifiNoNetworks: 'Verkkoja ei löytynyt',
+  wifiNoNetworksHint: 'Siirrä kaiutin lähemmäs reititintä tai kirjoita verkkosi nimi itse.',
   wifiScanFailed: 'Verkkojen haku epäonnistui. Yritä uudelleen tai kirjoita nimi itse.',
   wifiPassword: 'Anna salasana',
   wifiConnect: 'Yhdistä',
@@ -479,6 +477,8 @@ const fi: Messages = {
   stereoPairEndWarn: 'Molemmat kaiuttimet soittavat sen jälkeen taas erikseen täydessä stereossa.',
   stereoPairWith: 'Pari kaiuttimen {name} kanssa. Tämä kaiutin soittaa {side}.',
   stereoPairAlone: 'Tämä kaiutin soittaa vain {side}, mutta sen paria ei löydy.',
+  stereoPairOnly: 'Soittaa vain {side}',
+  stereoPairGone: 'Stereoparia ei löydy',
   stereoPairFailed: 'Parin muodostus epäonnistui',
   stereo_left: 'vasenta kanavaa',
   stereo_right: 'oikeaa kanavaa',
@@ -538,13 +538,11 @@ const fi: Messages = {
   crashReportFound: 'Tämä kaiutin on kaatunut. Raportoimalla autat korjaamaan vian.',
   crashReportAction: 'Raportoi tämä kaatuminen',
   crashReportDismiss: 'Ohita',
+  crashReportTitle: 'Raportoi kaatuminen',
   crashReportPreview:
-    'Tämä on täsmälleen raportin sisältö. Se lähtee tältä sivulta vasta, kun avaat sen GitHubissa, ja lähetetään vasta, kun lähetät sen siellä.',
-  crashReportTitleLabel: 'Otsikko',
+    'Tämä kaiutin on kaatunut. Raportti lähetetään vasta, kun lähetät sen itse GitHubissa.',
   crashReportBodyLabel: 'Raportti',
-  crashReportOpen: 'Avaa raportti GitHubissa',
-  crashReportAttach:
-    'Liitä sen jälkeen tukipaketti ({path}) raporttiin: siinä ovat täydelliset lokit.',
+  crashReportOpen: 'Avaa GitHubissa',
   updateBadge: 'Päivitys',
   updatesNewBadge: 'Uusi',
   stereoSideLeft: 'Vasen',
@@ -601,17 +599,18 @@ const fi: Messages = {
   addSetupTitle: 'Aseta kaiutin asetustilaan',
   addSetupText:
     'Kaiuttimelle, joka ei ole vielä Wi-Fi-verkossasi, esimerkiksi uudelle tai nollatulle.',
-  addSetupHold: 'Pidä painettuna Preset 2 ja Äänenvoimakkuus − 5 sekunnin ajan.',
-  addSetupLight: 'Valo vilkkuu oranssina.',
+  addSetupHold: 'Pidä painettuna Preset 2 ja Äänenvoimakkuus − 10 sekunnin ajan.',
+  addSetupLight: 'Valo muuttuu oranssiksi ja jää palamaan.',
+  addSetupSee: 'Valo palaa oranssina',
   addSetupSt300:
     'SoundTouch 300:ssa ei ole tähän painiketta. Kytke se päälle: jos se ei löydä tuttua Wi-Fi-verkkoa, se luo oman verkkonsa noin 2 minuutissa.',
-  addSetupLink: 'Pidä molempia painikkeita painettuna 10 sekunnin ajan. Valo vilkkuu oranssina.',
+  addSetupLink:
+    'Pidä molempia painikkeita painettuna 10 sekunnin ajan. Valo muuttuu oranssiksi ja jää palamaan.',
   addSetupJoin:
     'Yhdistä puhelimesi kaiuttimen verkkoon, SoundTap …, ja valitse siellä Wi-Fi-verkkosi.',
   addSetupBack: 'Palaa sitten tänne.',
   addSetupWaiting: 'Etsitään uutta kaiutinta…',
-  addNotFoundHint:
-    'Eikö se ole vielä Wi-Fi-verkossasi? Aseta se asetustilaan: pidä Preset 2 ja Äänenvoimakkuus − painettuna 5 sekunnin ajan, kunnes valo vilkkuu oranssina (Wireless Link: molemmat painikkeet; SoundTouch 300 tekee tämän itse, kun se ei löydä tuttua Wi-Fi-verkkoa).',
+  addNoneWeb: 'Varmista, että SoundTouch on päällä ja yhdistetty Wi-Fi-verkkoosi.',
   addSetupBoseApp:
     'Onko siinä vielä Bosen ohjelmisto eikä Wi-Fi-yhteyttä? Asenna silloin asetustilan kautta.',
   addSetupBoseGo: 'Asenna asetustilan kautta',

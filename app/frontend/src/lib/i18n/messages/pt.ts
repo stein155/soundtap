@@ -12,14 +12,12 @@ const pt: Messages = {
   bluetoothForgetFailed: 'Não foi possível esquecer {name}',
   whatsNew: 'Novidades',
   offline: 'Off-line',
-  offlineHelpPower:
-    'Verifique se o alto-falante está ligado à energia e se este celular ou computador está na mesma rede Wi-Fi.',
-  offlineHelpReplug:
-    'Tire o alto-falante da tomada, aguarde dez segundos e ligue-o de novo. Ele volta em cerca de um minuto.',
-  offlineHelpAmber:
-    'Uma luz Wi-Fi âmbar (SoundTouch 10) significa que ele está sem Wi-Fi. Se a rede de configuração dele aparecer, conecte-se a ela para configurar o Wi-Fi novamente.',
-  offlineHelpBlink:
-    'Uma luz branca piscando significa que ele ainda está se conectando. Aguarde um minuto.',
+  offlineTry: 'Tente isto',
+  offlinePowerTitle: 'Verifique a energia e o Wi-Fi',
+  offlinePower: 'Ele está ligado, e este celular está na mesma rede Wi-Fi?',
+  offlinePlugTitle: 'Tire-o da tomada',
+  offlinePlug:
+    'Ligue-o de novo depois de dez segundos. O alto-falante volta em cerca de um minuto.',
   display: 'Visor',
   standbyClock: 'Relógio em espera',
   clockFormat: 'Formato do relógio',
@@ -206,6 +204,8 @@ const pt: Messages = {
   wifiSetupHint:
     'Escolha a rede que este alto-falante deve usar. Durante a troca, o alto-falante, e este app, podem se desconectar por um instante e depois se reconectar à nova rede.',
   wifiNoNetworks: 'Nenhuma rede encontrada',
+  wifiNoNetworksHint:
+    'Aproxime o alto-falante do roteador ou digite você mesmo o nome da sua rede.',
   wifiScanFailed: 'Não foi possível procurar redes. Tente novamente ou digite o nome você mesmo.',
   wifiPassword: 'Digite a senha',
   wifiConnect: 'Conectar',
@@ -480,6 +480,8 @@ const pt: Messages = {
   stereoPairWith: 'Emparelhado com {name}. Este alto-falante toca {side}.',
   stereoPairAlone:
     'Este alto-falante toca apenas {side}, mas o outro alto-falante do par não foi encontrado.',
+  stereoPairOnly: 'Toca apenas {side}',
+  stereoPairGone: 'Par estéreo não encontrado',
   stereoPairFailed: 'Falha ao emparelhar',
   stereo_left: 'o canal esquerdo',
   stereo_right: 'o canal direito',
@@ -538,13 +540,11 @@ const pt: Messages = {
   crashReportFound: 'Este alto-falante travou. Relatar isso ajuda a corrigir o problema.',
   crashReportAction: 'Relatar esta falha',
   crashReportDismiss: 'Dispensar',
+  crashReportTitle: 'Relatar uma falha',
   crashReportPreview:
-    'Isto é exatamente o que o relatório diz. Ele só sai desta página quando você o abre no GitHub, e só é enviado quando você o envia por lá.',
-  crashReportTitleLabel: 'Título',
+    'Este alto-falante falhou. O relatório só é enviado quando você mesmo o envia no GitHub.',
   crashReportBodyLabel: 'Relatório',
-  crashReportOpen: 'Abrir o relatório no GitHub',
-  crashReportAttach:
-    'Depois anexe o pacote de suporte ({path}) ao relatório: ele contém os registros completos.',
+  crashReportOpen: 'Abrir no GitHub',
   updateBadge: 'Atualização',
   updatesNewBadge: 'Nova',
   stereoSideLeft: 'Esquerda',
@@ -599,16 +599,17 @@ const pt: Messages = {
   addPickOther: 'Escolher outro alto-falante',
   addSetupTitle: 'Coloque o alto-falante no modo de configuração',
   addSetupText: 'Para um alto-falante que ainda não está no seu Wi-Fi, como um novo ou redefinido.',
-  addSetupHold: 'Mantenha pressionados Preset 2 e Volume − por 5 segundos.',
-  addSetupLight: 'A luz pisca em âmbar.',
+  addSetupHold: 'Mantenha pressionados Preset 2 e Volume − por 10 segundos.',
+  addSetupLight: 'A luz fica âmbar e permanece acesa.',
+  addSetupSee: 'Luz âmbar acesa',
   addSetupSt300:
     'O SoundTouch 300 não tem um botão para isso. Ligue-o: se não encontrar um Wi-Fi conhecido, ele cria a própria rede em cerca de 2 minutos.',
-  addSetupLink: 'Mantenha os dois botões pressionados por 10 segundos. A luz pisca em âmbar.',
+  addSetupLink:
+    'Mantenha os dois botões pressionados por 10 segundos. A luz fica âmbar e permanece acesa.',
   addSetupJoin: 'Conecte seu celular à rede do alto-falante, “SoundTap …”, e escolha seu Wi-Fi lá.',
   addSetupBack: 'Depois volte aqui.',
   addSetupWaiting: 'Procurando o novo alto-falante…',
-  addNotFoundHint:
-    'Ainda não está no seu Wi-Fi? Coloque-o no modo de configuração: mantenha pressionados Preset 2 e Volume − por 5 segundos, até a luz piscar em âmbar (Wireless Link: os dois botões; um SoundTouch 300 faz isso sozinho quando não encontra um Wi-Fi conhecido).',
+  addNoneWeb: 'Verifique se o seu SoundTouch está ligado e conectado à sua rede Wi-Fi.',
   addSetupBoseApp:
     'Ele ainda tem o software da Bose e está sem Wi-Fi? Então instale pelo modo de configuração.',
   addSetupBoseGo: 'Instalar pelo modo de configuração',

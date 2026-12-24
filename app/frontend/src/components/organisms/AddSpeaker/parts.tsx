@@ -251,7 +251,8 @@ export function SetupSteps({ t }: { readonly t: InstallT }): ReactElement {
           labels={{
             preset: t('apKeyPreset'),
             volume: t('apKeyVolume'),
-            light: t('apSeeLight'),
+            // SoundTap's own setup mode: its light stays on, where Bose's blinks.
+            light: tt('addSetupSee'),
             display: t('apSeeDisplay'),
           }}
         />

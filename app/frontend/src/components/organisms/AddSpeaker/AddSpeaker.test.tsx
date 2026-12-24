@@ -116,15 +116,18 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
   expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ deviceID: 'A0F6FD000001' }));
 });
 
-// A web page does nothing with setup mode: it only names the keys. (The app's own way through
+// A web page says nothing of setup mode. (The app's own way through
 // setup mode is not tested here: this test environment is the web page.)
-it('says when it finds nothing, with the keys for setup mode', async () => {
+it('says when it finds nothing, without a word on setup mode', async () => {
   const user = userEvent.setup();
   vi.mocked(getJSON).mockResolvedValueOnce({ id: self.id }).mockResolvedValueOnce([]);
   const view = renderWithI18n(<AddSpeaker rooms={[self]} onOpen={vi.fn()} />);
   await user.click(view.getByText('Scan'));
   expect(await view.findByText('No SoundTouch speakers found')).toBeVisible();
-  expect(view.getByText(/hold Preset 2 and Volume − for 5 seconds/u)).toBeVisible();
+  expect(
+    view.getByText('Make sure your SoundTouch is on and connected to your Wi-Fi network.')
+  ).toBeVisible();
+  expect(view.queryByText(/Preset 2|setup mode/u)).toBeNull();
   expect(view.queryByText(/Living room/u)).toBeNull();
   expect(view.queryByText('My speaker is not listed')).toBeNull();
   expect(view.queryByText(/SoundTap app/u)).toBeNull();

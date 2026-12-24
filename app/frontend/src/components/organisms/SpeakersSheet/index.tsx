@@ -5,12 +5,12 @@ import { useState, type ReactElement } from 'react';
 import { Text, View } from 'react-native';
 import { EqualizerBars } from '../../atoms/EqualizerBars';
 import { Icon } from '../../atoms/Icon';
-import { PairAlone } from '../SpeakerCard/PairAlone';
 import { SetMenu } from '../../molecules/SetMenu';
 import { SheetHead } from '../../molecules/SheetHead';
 import { SheetModal } from '../../molecules/SheetModal';
 import { useI18n } from '../../../lib/i18n';
 import { describePlayback } from '../../../lib/playback';
+import { pairPartner } from '../../../hooks/stereoPair';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import type { SelectedRoom } from '../../../hooks/useSelectedRoom';
 import type { Playback } from '../../../hooks/usePlayback';
@@ -20,6 +20,7 @@ import { Tap } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
 import { sp } from './look';
 import { SpeakerActions } from './Actions';
+import { PairAlone } from './PairAlone';
 import { Disc, SheetBody } from './parts';
 
 const moreGlyph = { display: 'block', color: color.ink3 } as const;
@@ -29,7 +30,8 @@ interface Props {
   readonly onClose: () => void;
   readonly selected: SelectedRoom;
   readonly playback: Pick<Playback, 'roomPower' | 'setSource'>;
-  readonly onSettings: (room: Room) => void;
+  // Its settings, or its Stereo pair page.
+  readonly onSettings: (room: Room, section?: 'stereo') => void;
   // Now playing's Group sheet, for the selected speaker.
   readonly onGroup: () => void;
 }
@@ -39,16 +41,20 @@ interface Props {
 // its ··· holds the rest.
 function SpeakerRow({
   room,
+  paired,
   on,
   first,
   onSelect,
   onMore,
+  onPair,
 }: {
   readonly room: Room;
+  readonly paired: boolean;
   readonly on: boolean;
   readonly first: boolean;
   readonly onSelect: () => void;
   readonly onMore: () => void;
+  readonly onPair: () => void;
 }): ReactElement {
   const { t } = useI18n();
   const view = describePlayback(room.now, t, speakerArg(room));
@@ -56,39 +62,42 @@ function SpeakerRow({
   let status = room.online ? view.status : t('offline');
   if (update) status = updatingLine(update, t);
   return (
-    <View style={[sp.item, !first && sp.between, on && sp.chosen, !room.online && sp.off]}>
-      <Tap
-        role="radio"
-        checked={on}
-        disabled={!room.online}
-        onPress={onSelect}
-        // On a TV the remote starts on the speaker this page controls.
-        preferredFocus={on}
-        style={[sp.pick, !room.online && sp.offPick]}
-      >
-        <Disc model={room.model} />
-        <View style={sp.text}>
-          <Text style={sp.name}>{room.name}</Text>
-          <View style={sp.now}>
-            {room.online && view.live && !update && <EqualizerBars size={9} />}
-            <Text numberOfLines={1} style={sp.nowText}>
-              {status}
-            </Text>
-          </View>
-        </View>
-      </Tap>
-      {/* A speaker that does not answer can be neither grouped nor switched. */}
-      {room.online && (
+    <View style={[sp.block, !first && sp.between, on && sp.chosen, !room.online && sp.off]}>
+      <View style={sp.item}>
         <Tap
-          label={t('moreFor', { name: room.name })}
-          popup="dialog"
-          onPress={onMore}
-          style={sp.more}
-          pressedStyle={sp.morePressed}
+          role="radio"
+          checked={on}
+          disabled={!room.online}
+          onPress={onSelect}
+          // On a TV the remote starts on the speaker this page controls.
+          preferredFocus={on}
+          style={[sp.pick, !room.online && sp.offPick]}
         >
-          <Icon.more width={20} height={20} style={moreGlyph} />
+          <Disc model={room.model} />
+          <View style={sp.text}>
+            <Text style={sp.name}>{room.name}</Text>
+            <View style={sp.now}>
+              {room.online && view.live && !update && <EqualizerBars size={9} />}
+              <Text numberOfLines={1} style={sp.nowText}>
+                {status}
+              </Text>
+            </View>
+          </View>
         </Tap>
-      )}
+        {/* A speaker that does not answer can be neither grouped nor switched. */}
+        {room.online && (
+          <Tap
+            label={t('moreFor', { name: room.name })}
+            popup="dialog"
+            onPress={onMore}
+            style={sp.more}
+            pressedStyle={sp.morePressed}
+          >
+            <Icon.more width={20} height={20} style={moreGlyph} />
+          </Tap>
+        )}
+      </View>
+      <PairAlone room={room} paired={paired} onOpen={onPair} />
     </View>
   );
 }
@@ -121,6 +130,7 @@ export function SpeakersSheet({
                   <SpeakerRow
                     key={room.id}
                     room={room}
+                    paired={pairPartner(room, rooms) !== null}
                     first={i === 0}
                     on={room.id === lead?.id}
                     onSelect={() => {
@@ -128,11 +138,14 @@ export function SpeakersSheet({
                       close();
                     }}
                     onMore={() => setMenuFor(room.id)}
+                    onPair={() => {
+                      close();
+                      onSettings(room, 'stereo');
+                    }}
                   />
                 ))}
               </View>
             </SetMenu>
-            {lead && <PairAlone room={lead} grouped={false} />}
           </SheetBody>
           <SpeakerActions
             room={menuRoom}

@@ -12,14 +12,12 @@ const de: Messages = {
   bluetoothForgetFailed: '{name} konnte nicht entfernt werden',
   whatsNew: 'Was ist neu',
   offline: 'Offline',
-  offlineHelpPower:
-    'Prüfen Sie, ob der Lautsprecher Strom hat und ob dieses Smartphone oder dieser Computer im selben WLAN ist.',
-  offlineHelpReplug:
-    'Ziehen Sie den Stecker, warten Sie zehn Sekunden und stecken Sie ihn wieder ein. Nach etwa einer Minute ist der Lautsprecher wieder da.',
-  offlineHelpAmber:
-    'Eine orangefarbene WLAN-Anzeige (SoundTouch 10) bedeutet, dass der Lautsprecher kein WLAN hat. Wenn sein Einrichtungsnetzwerk erscheint, verbinden Sie sich damit, um das WLAN neu einzurichten.',
-  offlineHelpBlink:
-    'Eine weiß blinkende Anzeige bedeutet, dass der Lautsprecher noch eine Verbindung herstellt. Warten Sie eine Minute.',
+  offlineTry: 'Versuchen Sie dies',
+  offlinePowerTitle: 'Strom und WLAN prüfen',
+  offlinePower: 'Ist er eingeschaltet, und ist dieses Smartphone im selben WLAN?',
+  offlinePlugTitle: 'Stecker ziehen',
+  offlinePlug:
+    'Stecken Sie ihn nach zehn Sekunden wieder ein. Nach etwa einer Minute ist der Lautsprecher wieder da.',
   display: 'Display',
   standbyClock: 'Uhr im Standby',
   clockFormat: 'Uhrzeit anzeigen als',
@@ -209,6 +207,8 @@ const de: Messages = {
   wifiSetupHint:
     'Wählen Sie das Netzwerk, das dieser Lautsprecher nutzen soll. Beim Wechsel können der Lautsprecher und diese App kurz die Verbindung verlieren.',
   wifiNoNetworks: 'Keine Netzwerke gefunden',
+  wifiNoNetworksHint:
+    'Stellen Sie den Lautsprecher näher an den Router oder geben Sie den Namen Ihres Netzwerks selbst ein.',
   wifiScanFailed:
     'Die Netzwerksuche ist fehlgeschlagen. Versuchen Sie es erneut oder geben Sie den Namen selbst ein.',
   wifiPassword: 'Passwort eingeben',
@@ -488,6 +488,8 @@ const de: Messages = {
   stereoPairEndWarn: 'Beide Lautsprecher spielen danach wieder einzeln in vollem Stereo.',
   stereoPairWith: 'Gekoppelt mit {name}. Dieser Lautsprecher spielt {side}.',
   stereoPairAlone: 'Dieser Lautsprecher spielt nur {side}, aber sein Partner ist nicht zu finden.',
+  stereoPairOnly: 'Spielt nur {side}',
+  stereoPairGone: 'Stereopartner nicht gefunden',
   stereoPairFailed: 'Koppeln fehlgeschlagen',
   stereo_left: 'links',
   stereo_right: 'rechts',
@@ -550,13 +552,11 @@ const de: Messages = {
     'Dieser Lautsprecher ist abgestürzt. Wenn Sie es melden, kann der Fehler behoben werden.',
   crashReportAction: 'Diesen Absturz melden',
   crashReportDismiss: 'Ignorieren',
+  crashReportTitle: 'Absturz melden',
   crashReportPreview:
-    'Genau das steht im Bericht. Er verlässt diese Seite erst, wenn Sie ihn auf GitHub öffnen, und wird erst gesendet, wenn Sie ihn dort absenden.',
-  crashReportTitleLabel: 'Titel',
+    'Dieser Lautsprecher ist abgestürzt. Der Bericht wird erst gesendet, wenn Sie ihn selbst auf GitHub absenden.',
   crashReportBodyLabel: 'Bericht',
-  crashReportOpen: 'Bericht auf GitHub öffnen',
-  crashReportAttach:
-    'Hängen Sie danach das Supportpaket ({path}) an die Meldung an: Es enthält die vollständigen Protokolle.',
+  crashReportOpen: 'Auf GitHub öffnen',
   updateBadge: 'Update',
   updatesNewBadge: 'Neu',
   stereoSideLeft: 'Links',
@@ -615,17 +615,19 @@ const de: Messages = {
   addSetupTitle: 'Lautsprecher in den Einrichtungsmodus versetzen',
   addSetupText:
     'Für einen Lautsprecher, der noch nicht in Ihrem WLAN ist, zum Beispiel einen neuen oder zurückgesetzten.',
-  addSetupHold: 'Halten Sie Preset 2 und Lautstärke − 5 Sekunden lang gedrückt.',
-  addSetupLight: 'Die Anzeige blinkt orange.',
+  addSetupHold: 'Halten Sie Preset 2 und Lautstärke − 10 Sekunden lang gedrückt.',
+  addSetupLight: 'Die Anzeige wird orange und leuchtet dauerhaft.',
+  addSetupSee: 'Anzeige leuchtet orange',
   addSetupSt300:
     'Der SoundTouch 300 hat dafür keine Taste. Schalten Sie ihn ein: Findet er kein bekanntes WLAN, öffnet er innerhalb von etwa 2 Minuten ein eigenes Netzwerk.',
-  addSetupLink: 'Halten Sie beide Tasten 10 Sekunden lang gedrückt. Die Anzeige blinkt orange.',
+  addSetupLink:
+    'Halten Sie beide Tasten 10 Sekunden lang gedrückt. Die Anzeige wird orange und leuchtet dauerhaft.',
   addSetupJoin:
     'Verbinden Sie Ihr Smartphone mit dem Netzwerk des Lautsprechers, SoundTap …, und wählen Sie dort Ihr WLAN.',
   addSetupBack: 'Kehren Sie dann hierher zurück.',
   addSetupWaiting: 'Der neue Lautsprecher wird gesucht…',
-  addNotFoundHint:
-    'Noch nicht in Ihrem WLAN? Versetzen Sie ihn in den Einrichtungsmodus: Halten Sie Preset 2 und Lautstärke − 5 Sekunden lang gedrückt, bis die Anzeige orange blinkt (Wireless Link: beide Tasten; ein SoundTouch 300 tut das von selbst, wenn er kein bekanntes WLAN findet).',
+  addNoneWeb:
+    'Stellen Sie sicher, dass Ihr SoundTouch eingeschaltet und mit Ihrem WLAN verbunden ist.',
   addSetupBoseApp:
     'Hat er noch Bose-Software und kein WLAN? Dann installieren Sie über den Einrichtungsmodus.',
   addSetupBoseGo: 'Über den Einrichtungsmodus installieren',

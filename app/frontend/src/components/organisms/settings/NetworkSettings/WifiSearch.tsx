@@ -2,19 +2,26 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useState, type ReactElement } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Button } from '../../../atoms/Button';
 import { Icon } from '../../../atoms/Icon';
 import { Hint } from '../../../atoms/Hint';
 import { SubPage } from '../../../molecules/Accordion';
 import { SetItem } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
+import { SheetEmpty } from '../../../molecules/SheetEmpty';
 import { useI18n } from '../../../../lib/i18n';
 import type { WifiNetwork } from '../../../../lib/types';
 import { JoinSheet, type SheetTarget } from './JoinSheet';
 import { SignalGlyph } from './SignalGlyph';
 import { Glyph, PickRow, RowText, Trail } from './parts';
-import { color } from '../../../../ui/tokens';
+import { asDiv, color } from '../../../../ui/tokens';
 import { Searching } from './Searching';
 import { useWifiSurvey } from './useWifiSurvey';
+
+// The two buttons under "nothing found", as wide as the page's other buttons (the empty
+// state keeps 24 for itself).
+const s = StyleSheet.create({ ways: { ...asDiv, gap: 10, marginHorizontal: -24 } });
 
 // One network nearby: its signal, its name, a lock when it has a password.
 function NetworkRow({
@@ -56,25 +63,48 @@ function NetworkRow({
 function Nearby({
   survey,
   onPick,
+  onOther,
 }: {
   readonly survey: ReturnType<typeof useWifiSurvey>;
   readonly onPick: (network: WifiNetwork) => void;
+  readonly onOther: () => void;
 }) {
   const { t } = useI18n();
   const networks = survey.networks ?? [];
   if (survey.scanning && networks.length === 0) return <Searching>{t('wifiSearching')}</Searching>;
+  // Nothing found, as any search says it, with both ways on.
+  if (networks.length === 0 && !survey.failed)
+    return (
+      <SheetEmpty
+        icon="wifi"
+        title={t('wifiNoNetworks')}
+        action={
+          <View style={s.ways}>
+            <Button variant="stockholm" onPress={survey.refresh}>
+              {t('wifiSearchAgain')}
+            </Button>
+            <Button variant="ghost" onPress={onOther}>
+              {t('wifiOther')}
+            </Button>
+          </View>
+        }
+      >
+        {t('wifiNoNetworksHint')}
+      </SheetEmpty>
+    );
   return (
     <>
       {survey.failed && <Hint>{t('wifiScanFailed')}</Hint>}
-      {networks.length > 0 ? (
+      {networks.length > 0 && (
         <SetMenu title={t('wifiNearby')}>
           {networks.map((n) => (
             <NetworkRow key={n.ssid} network={n} onPick={() => onPick(n)} />
           ))}
         </SetMenu>
-      ) : (
-        !survey.failed && <Hint>{t('wifiNoNetworks')}</Hint>
       )}
+      <SetMenu>
+        <SetItem icon="plus" label={t('wifiOther')} onPress={onOther} />
+      </SetMenu>
     </>
   );
 }
@@ -110,10 +140,11 @@ export function WifiSearch({
         disabled: survey.scanning,
       }}
     >
-      <Nearby survey={visible} onPick={(network) => setTarget({ network })} />
-      <SetMenu>
-        <SetItem icon="plus" label={t('wifiOther')} onPress={() => setTarget({ other: true })} />
-      </SetMenu>
+      <Nearby
+        survey={visible}
+        onPick={(network) => setTarget({ network })}
+        onOther={() => setTarget({ other: true })}
+      />
       <JoinSheet target={target} speaker={speaker} onClose={() => setTarget(null)} />
     </SubPage>
   );

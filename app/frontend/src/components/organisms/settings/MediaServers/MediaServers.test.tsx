@@ -122,7 +122,8 @@ describe('MediaServers', () => {
     const { getByRole, queryByRole, findByText } = renderWithI18n(
       <MediaServers speaker="" speakerName="Kitchen" />
     );
-    expect(getByRole('status').textContent).toBe('Searching for media servers…');
+    expect(getByRole('heading', { name: 'Searching for media servers…' })).toBeTruthy();
+    expect(getByRole('status').textContent).toBe('Loading…');
     expect(queryByRole('button', { name: 'Search again' })).toBeNull();
     await act(async () => answer([]));
     expect(await findByText('No media servers found')).toBeTruthy();

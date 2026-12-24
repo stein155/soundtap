@@ -125,7 +125,7 @@ export function PlayerLayers({
         onClose={() => hide('speakers')}
         selected={selected}
         playback={playback}
-        onSettings={(room) => showSettings(room.id)}
+        onSettings={(room, section) => showSettings(room.id, section)}
         onGroup={() => show('group')}
       />
       <GroupSheet

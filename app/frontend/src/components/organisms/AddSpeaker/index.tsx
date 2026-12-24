@@ -21,8 +21,7 @@ import { a } from './look';
 import { Confirm, Failed, FoundList, Head, SetupSteps, Start, named } from './parts';
 import { useAddSpeaker, type Found, type Step } from './useAddSpeaker';
 
-// The app installs through setup mode itself. A web page leaves setup mode to the speaker
-// and only says how to get one onto the Wi-Fi.
+// The app installs through setup mode itself; a web page installs only over the Wi-Fi.
 const appInstalls = Platform.OS !== 'web';
 
 interface Ctx {
@@ -46,17 +45,14 @@ interface Shown {
 
 type Views = { [K in Step['kind']]: (step: Extract<Step, { kind: K }>, c: Ctx) => Shown };
 
-// A speaker that is not listed: the app's way through setup mode, or on a web page a hint
-// under what was found.
+// A speaker that is not listed: the app's way through setup mode. A web page says nothing of
+// setup mode: it reaches only what is on the Wi-Fi.
 const notListed = (c: Ctx) =>
   appInstalls ? (
     <Button variant="ghost" onPress={c.setup}>
       {c.t('addNotListed')}
     </Button>
   ) : undefined;
-
-const hint = (c: Ctx) =>
-  appInstalls ? null : <Text style={a.note}>{c.t('addNotFoundHint')}</Text>;
 
 // The bar already names the page.
 const intro = (c: Ctx) => <Text style={a.intro}>{c.t('addIntro')}</Text>;
@@ -92,25 +88,23 @@ const views: Views = {
             c.confirm(p);
           }}
         />
-        {hint(c)}
       </>
     ),
     actions: notListed(c),
   }),
   none: (_, c) => ({
     body: (
-      <SheetEmpty
-        icon="speakerAdd"
-        title={c.t('addNoneTitle')}
-        action={
-          <View style={{ gap: 8, alignSelf: 'stretch' }}>
-            <Button onPress={c.find}>{c.t('addSearchAgain')}</Button>
-            {notListed(c)}
-          </View>
-        }
-      >
-        {appInstalls ? c.t('addNoneText') : c.t('addNotFoundHint')}
+      <SheetEmpty page model="SoundTouch 20" title={c.t('addNoneTitle')}>
+        {c.t(appInstalls ? 'addNoneText' : 'addNoneWeb')}
       </SheetEmpty>
+    ),
+    actions: (
+      <>
+        <Button variant="stockholm" onPress={c.find}>
+          {c.t('addSearchAgain')}
+        </Button>
+        {notListed(c)}
+      </>
     ),
   }),
   confirm: (step, c) => ({

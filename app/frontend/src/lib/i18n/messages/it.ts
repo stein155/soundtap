@@ -12,14 +12,11 @@ const it: Messages = {
   bluetoothForgetFailed: 'Impossibile dimenticare {name}',
   whatsNew: 'Novità',
   offline: 'Offline',
-  offlineHelpPower:
-    'Controlla che il diffusore sia alimentato e che questo telefono o computer sia sulla stessa rete Wi-Fi.',
-  offlineHelpReplug:
-    'Scollega il diffusore, attendi dieci secondi e ricollegalo. Torna disponibile in circa un minuto.',
-  offlineHelpAmber:
-    'Una spia Wi-Fi arancione (SoundTouch 10) indica che non è connesso al Wi-Fi. Se compare la sua rete di configurazione, collegati a quella per configurare di nuovo il Wi-Fi.',
-  offlineHelpBlink:
-    'Una spia bianca lampeggiante indica che si sta ancora collegando. Attendi un minuto.',
+  offlineTry: 'Prova così',
+  offlinePowerTitle: 'Controlla alimentazione e Wi-Fi',
+  offlinePower: 'È acceso, e questo telefono è sulla stessa rete Wi-Fi?',
+  offlinePlugTitle: 'Stacca la spina',
+  offlinePlug: 'Ricollegalo dopo dieci secondi. Il diffusore torna disponibile in circa un minuto.',
   display: 'Display',
   standbyClock: 'Orologio in standby',
   clockFormat: 'Formato dell’ora',
@@ -208,6 +205,7 @@ const it: Messages = {
   wifiSetupHint:
     'Scegli la rete che questo diffusore deve usare. Durante il passaggio il diffusore, e questa app, potrebbero disconnettersi brevemente e poi riconnettersi sulla nuova rete.',
   wifiNoNetworks: 'Nessuna rete trovata',
+  wifiNoNetworksHint: 'Avvicina il diffusore al router oppure inserisci tu il nome della tua rete.',
   wifiScanFailed: 'Impossibile cercare le reti. Riprova o inserisci tu il nome.',
   wifiPassword: 'Inserisci la password',
   wifiConnect: 'Connetti',
@@ -481,6 +479,8 @@ const it: Messages = {
   stereoPairWith: 'Abbinato a {name}. Questo diffusore riproduce {side}.',
   stereoPairAlone:
     'Questo diffusore riproduce solo {side}, ma l’altro diffusore della coppia non si trova.',
+  stereoPairOnly: 'Riproduce solo {side}',
+  stereoPairGone: 'L’altro diffusore della coppia non si trova',
   stereoPairFailed: 'Abbinamento non riuscito',
   stereo_left: 'il canale sinistro',
   stereo_right: 'il canale destro',
@@ -541,13 +541,11 @@ const it: Messages = {
     'Questo diffusore ha avuto un arresto anomalo. Segnalarlo aiuta a risolvere il problema.',
   crashReportAction: 'Segnala questo arresto anomalo',
   crashReportDismiss: 'Ignora',
+  crashReportTitle: 'Segnala un arresto anomalo',
   crashReportPreview:
-    'Questo è esattamente il contenuto della segnalazione. Lascia questa pagina solo quando la apri su GitHub e viene inviata solo quando la invii da lì.',
-  crashReportTitleLabel: 'Titolo',
+    'Questo diffusore si è arrestato in modo anomalo. La segnalazione viene inviata solo quando la invii tu su GitHub.',
   crashReportBodyLabel: 'Segnalazione',
-  crashReportOpen: 'Apri la segnalazione su GitHub',
-  crashReportAttach:
-    'Poi allega il pacchetto di supporto ({path}) alla segnalazione: contiene i registri completi.',
+  crashReportOpen: 'Apri su GitHub',
   updateBadge: 'Aggiornamento',
   updatesNewBadge: 'Nuovo',
   stereoSideLeft: 'Sinistra',
@@ -604,17 +602,18 @@ const it: Messages = {
   addSetupTitle: 'Metti il diffusore in modalità di configurazione',
   addSetupText:
     'Per un diffusore che non è ancora sulla tua rete Wi-Fi, ad esempio nuovo o ripristinato.',
-  addSetupHold: 'Tieni premuti Preset 2 e Volume − per 5 secondi.',
-  addSetupLight: 'La spia lampeggia in arancione.',
+  addSetupHold: 'Tieni premuti Preset 2 e Volume − per 10 secondi.',
+  addSetupLight: 'La spia diventa arancione e resta accesa.',
+  addSetupSee: 'Spia arancione fissa',
   addSetupSt300:
     'Il SoundTouch 300 non ha un tasto per questo. Accendilo: se non trova nessuna rete Wi-Fi conosciuta, crea una propria rete entro circa 2 minuti.',
-  addSetupLink: 'Tieni premuti entrambi i tasti per 10 secondi. La spia lampeggia in arancione.',
+  addSetupLink:
+    'Tieni premuti entrambi i tasti per 10 secondi. La spia diventa arancione e resta accesa.',
   addSetupJoin:
     'Collega il telefono alla rete del diffusore, SoundTap …, e lì scegli la tua rete Wi-Fi.',
   addSetupBack: 'Poi torna qui.',
   addSetupWaiting: 'Ricerca del nuovo diffusore…',
-  addNotFoundHint:
-    'Non è ancora sulla tua rete Wi-Fi? Mettilo in modalità di configurazione: tieni premuti Preset 2 e Volume − per 5 secondi, finché la spia lampeggia in arancione (Wireless Link: entrambi i tasti; un SoundTouch 300 lo fa da solo quando non trova nessuna rete Wi-Fi conosciuta).',
+  addNoneWeb: 'Assicurati che il tuo SoundTouch sia acceso e collegato alla tua rete Wi-Fi.',
   addSetupBoseApp:
     'Ha ancora il software Bose e niente Wi-Fi? Allora installa tramite la modalità di configurazione.',
   addSetupBoseGo: 'Installa tramite modalità di configurazione',

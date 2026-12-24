@@ -12,14 +12,12 @@ const es: Messages = {
   bluetoothForgetFailed: 'No se pudo olvidar {name}',
   whatsNew: 'Novedades',
   offline: 'Sin conexión',
-  offlineHelpPower:
-    'Comprueba que el altavoz tiene corriente y que este teléfono u ordenador está en la misma red Wi-Fi.',
-  offlineHelpReplug:
-    'Desenchufa el altavoz, espera diez segundos y vuelve a enchufarlo. Volverá a estar disponible en un minuto aproximadamente.',
-  offlineHelpAmber:
-    'Una luz Wi-Fi ámbar (SoundTouch 10) significa que no tiene Wi-Fi. Si aparece su red de configuración, conéctate a ella para configurar el Wi-Fi de nuevo.',
-  offlineHelpBlink:
-    'Una luz blanca parpadeante significa que todavía se está conectando. Espera un minuto.',
+  offlineTry: 'Prueba esto',
+  offlinePowerTitle: 'Comprueba la corriente y el Wi-Fi',
+  offlinePower: '¿Está encendido, y está este teléfono en la misma red Wi-Fi?',
+  offlinePlugTitle: 'Desenchúfalo',
+  offlinePlug:
+    'Vuelve a enchufarlo a los diez segundos. El altavoz volverá en un minuto aproximadamente.',
   display: 'Pantalla',
   standbyClock: 'Reloj en espera',
   clockFormat: 'Formato de hora',
@@ -205,6 +203,7 @@ const es: Messages = {
   wifiSetupHint:
     'Elige la red que debe usar este altavoz. Durante el cambio, el altavoz —y esta app— pueden desconectarse un momento y luego reconectarse en la nueva red.',
   wifiNoNetworks: 'No se encontraron redes',
+  wifiNoNetworksHint: 'Acerca el altavoz al router o escribe tú el nombre de tu red.',
   wifiScanFailed: 'No se pudieron buscar redes. Inténtalo de nuevo o escribe el nombre tú mismo.',
   wifiPassword: 'Introducir contraseña',
   wifiConnect: 'Conectar',
@@ -478,6 +477,8 @@ const es: Messages = {
   stereoPairEndWarn: 'Ambos altavoces volverán a sonar por separado en estéreo completo.',
   stereoPairWith: 'Emparejado con {name}. Este altavoz reproduce {side}.',
   stereoPairAlone: 'Este altavoz solo reproduce {side}, pero no se encuentra su pareja.',
+  stereoPairOnly: 'Solo reproduce {side}',
+  stereoPairGone: 'No se encuentra su pareja estéreo',
   stereoPairFailed: 'No se pudo emparejar',
   stereo_left: 'el canal izquierdo',
   stereo_right: 'el canal derecho',
@@ -536,13 +537,11 @@ const es: Messages = {
   crashReportFound: 'Este altavoz ha fallado. Si lo notificas, ayudas a que se corrija.',
   crashReportAction: 'Notificar este fallo',
   crashReportDismiss: 'Descartar',
+  crashReportTitle: 'Notificar un fallo',
   crashReportPreview:
-    'Esto es exactamente lo que dice el informe. Solo sale de esta página cuando lo abres en GitHub, y solo se envía cuando lo mandas desde allí.',
-  crashReportTitleLabel: 'Título',
+    'Este altavoz ha fallado. El informe solo se envía cuando lo mandas tú desde GitHub.',
   crashReportBodyLabel: 'Informe',
-  crashReportOpen: 'Abrir el informe en GitHub',
-  crashReportAttach:
-    'Después adjunta el paquete de soporte ({path}) a la incidencia: contiene los registros completos.',
+  crashReportOpen: 'Abrir en GitHub',
   updateBadge: 'Actualización',
   updatesNewBadge: 'Nueva',
   stereoSideLeft: 'Izquierda',
@@ -597,16 +596,17 @@ const es: Messages = {
   addPickOther: 'Elegir otro altavoz',
   addSetupTitle: 'Pon el altavoz en modo de configuración',
   addSetupText: 'Para un altavoz que aún no está en tu red Wi-Fi, como uno nuevo o restablecido.',
-  addSetupHold: 'Mantén pulsados Preset 2 y Volumen − durante 5 segundos.',
-  addSetupLight: 'La luz parpadea en ámbar.',
+  addSetupHold: 'Mantén pulsados Preset 2 y Volumen − durante 10 segundos.',
+  addSetupLight: 'La luz se pone en ámbar y se queda encendida.',
+  addSetupSee: 'Luz ámbar fija',
   addSetupSt300:
     'El SoundTouch 300 no tiene botón para esto. Enciéndelo: si no encuentra ninguna red Wi-Fi conocida, crea su propia red en unos 2 minutos.',
-  addSetupLink: 'Mantén pulsados ambos botones durante 10 segundos. La luz parpadea en ámbar.',
+  addSetupLink:
+    'Mantén pulsados ambos botones durante 10 segundos. La luz se pone en ámbar y se queda encendida.',
   addSetupJoin: 'Conecta tu teléfono a la red del altavoz, SoundTap …, y elige allí tu red Wi-Fi.',
   addSetupBack: 'Luego vuelve aquí.',
   addSetupWaiting: 'Buscando el altavoz nuevo…',
-  addNotFoundHint:
-    '¿Aún no está en tu red Wi-Fi? Ponlo en modo de configuración: mantén pulsados Preset 2 y Volumen − durante 5 segundos, hasta que la luz parpadee en ámbar (Wireless Link: ambos botones; un SoundTouch 300 lo hace solo cuando no encuentra ninguna red Wi-Fi conocida).',
+  addNoneWeb: 'Asegúrate de que tu SoundTouch está encendido y conectado a tu red Wi-Fi.',
   addSetupBoseApp:
     '¿Todavía tiene software de Bose y no tiene Wi-Fi? Entonces instala mediante el modo de configuración.',
   addSetupBoseGo: 'Instalar mediante el modo de configuración',

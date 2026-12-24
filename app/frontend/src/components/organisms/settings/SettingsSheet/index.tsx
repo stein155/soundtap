@@ -14,6 +14,7 @@ import { Sheet } from '../../../molecules/Sheet';
 import { useDiscardConfirm } from '../../../molecules/ConfirmSheet';
 import { Integration, Integrations, SettingsOverview, type Receiver } from '../SettingsOverview';
 import { SpeakerSettings } from '../SpeakerSettings';
+import type { Section } from '../SpeakerSettings/groups';
 import { Mqtt } from '../Mqtt';
 import { useI18n, type I18nKey, type TranslateFn } from '../../../../lib/i18n';
 import type { Room } from '../../../../hooks/useRooms';
@@ -26,6 +27,8 @@ interface Props {
   readonly onExit: () => void;
   // Open at this speaker's page instead of the overview.
   readonly speakerId?: string | null;
+  // And there at this page of the speaker's.
+  readonly section?: Section | null;
   // Whether the page on screen holds unsaved edits, for whatever closes the sheet.
   readonly onDirty?: (dirty: boolean) => void;
   // The app's own top bar over the overview, when Settings is a main page: the menu and the
@@ -53,6 +56,7 @@ const PARENT: Partial<Record<Page, Page>> = {
 interface Location {
   speakerId: string | null;
   page: Page | null;
+  section?: Section | null;
 }
 const OVERVIEW: Location = { speakerId: null, page: null };
 
@@ -106,6 +110,7 @@ function Pages({
   rooms,
   room,
   page,
+  section,
   covered,
   go,
   onRenamed,
@@ -113,6 +118,7 @@ function Pages({
 }: Pick<Props, 'rooms' | 'onRenamed'> & {
   readonly room: Room | null;
   readonly page: Page | null;
+  readonly section: Section | null;
   readonly covered: boolean;
   readonly go: (to: Location) => void;
   readonly onDirty: (dirty: boolean) => void;
@@ -140,6 +146,7 @@ function Pages({
           <SpeakerSettings
             room={speaker}
             rooms={rooms}
+            section={section}
             onRenamed={onRenamed}
             onDirty={onDirty}
             onReady={() => {
@@ -162,11 +169,12 @@ export function SettingsSheet({
   onRenamed,
   onExit,
   speakerId = null,
+  section = null,
   onDirty: tellDirty,
   bar,
 }: Props): ReactElement {
   const { t } = useI18n();
-  const [at, setAt] = useState<Location>({ speakerId, page: null });
+  const [at, setAt] = useState<Location>({ speakerId, page: null, section });
   // A row's own page (language, Wi-Fi, ...), drawn over the list it came from.
   const [sub, setSub] = useState<SubPage | null>(null);
   const [layer, setLayer] = useState<PortalLayer | null>(null);
@@ -212,6 +220,7 @@ export function SettingsSheet({
           rooms={rooms}
           room={room}
           page={at.page}
+          section={at.section ?? null}
           covered={sub !== null}
           go={setAt}
           onRenamed={onRenamed}

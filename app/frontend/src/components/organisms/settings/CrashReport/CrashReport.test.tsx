@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import * as api from '../../../../lib/api';
 import type { CrashReport } from '../../../../lib/types';
@@ -42,7 +42,7 @@ describe('CrashNotice', () => {
   it('shows the exact report before it leaves, and records it once opened', async () => {
     vi.mocked(api.getCrashReport).mockResolvedValue(crash);
     vi.mocked(api.recordCrashReport).mockResolvedValue(undefined);
-    const { findByRole, getByRole, getByTestId, queryByRole, container } = renderWithI18n(
+    const { findByRole, getByRole, getByTestId, queryByRole } = renderWithI18n(
       <CrashNotice speaker="kitchen" enabled />
     );
     fireEvent.click(await findByRole('button', { name: 'Report this crash' }));
@@ -50,10 +50,9 @@ describe('CrashNotice', () => {
     // Word for word what the link carries, and no link opened yet.
     expect(getByTestId('crash-title').textContent).toBe(crash.title);
     expect(getByTestId('crash-body').textContent).toBe(crash.body);
-    expect(container.textContent).toContain('Connection and maintenance › Help and support');
     expect(api.recordCrashReport).not.toHaveBeenCalled();
 
-    const open = getByRole('link', { name: 'Open the report on GitHub' });
+    const open = getByRole('link', { name: 'Open on GitHub' });
     expect(open.getAttribute('href')).toBe(crash.url);
     expect(open.getAttribute('target')).toBe('_blank');
     expect(open.getAttribute('rel')).toContain('noopener');
@@ -61,18 +60,18 @@ describe('CrashNotice', () => {
     fireEvent.click(open);
 
     expect(api.recordCrashReport).toHaveBeenCalledWith(crash.id, 'reported', 'kitchen');
-    expect(queryByRole('link', { name: 'Open the report on GitHub' })).toBeNull();
-    expect(container.textContent).toBe('');
+    await waitFor(() => expect(queryByRole('link', { name: 'Open on GitHub' })).toBeNull());
+    expect(queryByRole('button', { name: 'Report this crash' })).toBeNull();
   });
 
-  it('goes back from the preview without recording anything', async () => {
+  it('closes the report without recording anything', async () => {
     vi.mocked(api.getCrashReport).mockResolvedValue(crash);
     const { findByRole, getByRole, queryByTestId } = renderWithI18n(
       <CrashNotice speaker="kitchen" enabled />
     );
     fireEvent.click(await findByRole('button', { name: 'Report this crash' }));
-    fireEvent.click(getByRole('button', { name: 'Cancel' }));
-    expect(queryByTestId('crash-body')).toBeNull();
+    fireEvent.click(getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(queryByTestId('crash-body')).toBeNull());
     expect(getByRole('button', { name: 'Report this crash' })).toBeTruthy();
     expect(api.recordCrashReport).not.toHaveBeenCalled();
   });
@@ -85,6 +84,16 @@ describe('CrashNotice', () => {
     expect(api.recordCrashReport).toHaveBeenCalledWith(crash.id, 'dismissed', '');
     // A failed save only means the speaker offers it again next time.
     await waitFor(() => expect(container.textContent).toBe(''));
+  });
+
+  it('dismisses the crash from its report too', async () => {
+    vi.mocked(api.getCrashReport).mockResolvedValue(crash);
+    vi.mocked(api.recordCrashReport).mockResolvedValue(undefined);
+    const { findByRole } = renderWithI18n(<CrashNotice speaker="kitchen" enabled />);
+    fireEvent.click(await findByRole('button', { name: 'Report this crash' }));
+    const sheet = await findByRole('dialog', { name: 'Report a crash' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Dismiss' }));
+    expect(api.recordCrashReport).toHaveBeenCalledWith(crash.id, 'dismissed', 'kitchen');
   });
 
   it('looks once reports are switched on', async () => {

@@ -8,7 +8,7 @@ import { Tap } from '../../../ui/Tap';
 import { asDiv, asInlineFlex, color, inheritFont, radius, weight } from '../../../ui/tokens';
 
 export type ButtonVariant =
-  'primary' | 'stockholm' | 'ghost' | 'danger' | 'destructive' | 'delete' | 'inline' | 'dashed';
+  'primary' | 'stockholm' | 'ghost' | 'danger' | 'delete' | 'inline' | 'dashed';
 
 // An outlined button's edge, drawn inset so nothing moves when it thickens on a press.
 const edge = (width: number, colour: string): string => `inset 0 0 0 ${width}px ${colour}`;
@@ -48,8 +48,6 @@ const s = StyleSheet.create({
     boxShadow: edge(1.5, color.danger),
   },
   dangerPressed: { boxShadow: edge(3, color.danger) },
-  // The confirm of an action that erases (Forget): solid, in the danger colour.
-  destructive: { backgroundColor: color.danger },
   delete: { marginTop: 14 },
   inline: { flexShrink: 0, minHeight: 32, paddingVertical: 7, paddingHorizontal: 12 },
   dashed: { marginTop: 10 },
@@ -71,7 +69,6 @@ const looks = {
   primary: { style: [s.grow, s.solid], pressed: s.solidPressed, text: color.onAccent },
   stockholm: { style: [s.full, s.solid], pressed: s.solidPressed, text: color.onAccent },
   danger: { style: [s.grow, s.danger], pressed: s.dangerPressed, text: color.danger },
-  destructive: { style: [s.full, s.destructive], pressed: s.solidPressed, text: '#ffffff' },
   ghost: { style: [s.ink], pressed: s.inkPressed, text: color.ink },
   delete: { style: [s.full, s.delete, s.danger], pressed: s.dangerPressed, text: color.danger },
   inline: { style: [s.ink, s.inline], pressed: s.inkPressed, text: color.ink },

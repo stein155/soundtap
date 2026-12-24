@@ -36,7 +36,7 @@ answers the first crash not yet reported or dismissed, in this order:
 The answer carries the issue's title and body and a link to
 `https://github.com/stein155/soundtap/issues/new?title=…&body=…`. The web UI shows a notice on
 the speaker's settings page; *Report this crash* shows the title and body word for word first,
-and only *Open the report on GitHub* lets them leave, as a link the owner opens in their own
+and only *Open on GitHub* lets them leave, as a link the owner opens in their own
 browser and submits there, signed in to GitHub as themselves. The speaker contacts nothing.
 
 **What the report says.** What happened (a sentence), the app version, the system's version and

@@ -116,6 +116,13 @@ function useReads(speaker: string) {
       window.clearInterval(id);
     };
   }, [speaker, visible]);
+  // Asks a speaker that was away again, now rather than at the next round.
+  const retry = async () => {
+    if (!(await refreshResource('settings', speaker))) return;
+    setReached((r) => (r.speaker === speaker ? { speaker, state: 'answered' } : r));
+    for (const kind of ['presets', 'bluetooth', 'version', 'crash'] as const)
+      void refreshResource(kind, speaker);
+  };
   const state = reached.speaker === speaker ? reached.state : 'loading';
   // undefined while loading; null when the speaker did not answer.
   const settings = settingsAs(state, stored);
@@ -124,6 +131,7 @@ function useReads(speaker: string) {
     presets: presets ?? [],
     bluetooth: bluetooth ?? null,
     version: version ?? null,
+    retry,
   };
 }
 
@@ -151,13 +159,15 @@ export interface SpeakerSettings {
   commit: <K extends keyof SpeakerForm>(field: K, value: SpeakerForm[K]) => Promise<boolean>;
   dirty: boolean;
   save: () => Promise<boolean>;
+  // Reads a speaker that did not answer again.
+  retry: () => Promise<void>;
 }
 
 // One speaker's settings page: what it reports, and a local form for the fields Save
 // commits. Only changed fields are sent, so saving a new name never re-sends a display
 // setting the speaker would validate again.
 export function useSpeakerSettings(speaker: string, fallbackName: string): SpeakerSettings {
-  const { settings, presets, bluetooth, version } = useReads(speaker);
+  const { settings, presets, bluetooth, version, retry } = useReads(speaker);
   const [saved, setSaved] = useState<SpeakerForm | null>(null);
   const [form, setForm] = useState<SpeakerForm | null>(null);
   // Only a fallback for a speaker that reports no name. Discovery refreshes it every few
@@ -258,5 +268,6 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
     commit,
     dirty: FIELDS.some(changed),
     save,
+    retry,
   };
 }

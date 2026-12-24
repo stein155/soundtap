@@ -12,14 +12,12 @@ const af: Messages = {
   bluetoothForgetFailed: 'Kon {name} nie vergeet nie',
   whatsNew: 'Wat is nuut',
   offline: 'Vanlyn',
-  offlineHelpPower:
-    'Kyk of die luidspreker krag het en of hierdie foon of rekenaar op dieselfde Wi-Fi is.',
-  offlineHelpReplug:
-    'Trek die luidspreker se prop uit, wag tien sekondes en prop dit weer in. Dit is binne ongeveer ’n minuut terug.',
-  offlineHelpAmber:
-    '’n Oranje Wi-Fi-liggie (SoundTouch 10) beteken die luidspreker het geen Wi-Fi nie. As sy opstelnetwerk verskyn, koppel daaraan om Wi-Fi weer op te stel.',
-  offlineHelpBlink:
-    '’n Flikkerende wit liggie beteken die luidspreker koppel nog. Gee dit ’n minuut.',
+  offlineTry: 'Probeer dit',
+  offlinePowerTitle: 'Gaan krag en Wi-Fi na',
+  offlinePower: 'Is dit aan, en is hierdie foon op dieselfde Wi-Fi-netwerk?',
+  offlinePlugTitle: 'Trek die prop uit',
+  offlinePlug:
+    'Prop dit ná tien sekondes weer in. Die luidspreker is binne ongeveer ’n minuut terug.',
   display: 'Skerm',
   standbyClock: 'Horlosie in bystand',
   clockFormat: 'Wys die tyd as',
@@ -206,6 +204,8 @@ const af: Messages = {
   wifiSetupHint:
     'Kies die netwerk wat hierdie luidspreker moet gebruik. Terwyl dit oorskakel, kan die luidspreker en hierdie toep die verbinding vir ’n oomblik verloor.',
   wifiNoNetworks: 'Geen netwerke gevind nie',
+  wifiNoNetworksHint:
+    'Sit die luidspreker nader aan die router, of tik self jou netwerk se naam in.',
   wifiScanFailed: 'Kon nie na netwerke soek nie. Probeer weer, of voer die naam self in.',
   wifiPassword: 'Voer wagwoord in',
   wifiConnect: 'Verbind',
@@ -479,6 +479,8 @@ const af: Messages = {
   stereoPairEndWarn: 'Albei luidsprekers speel daarna weer alleen, in volle stereo.',
   stereoPairWith: 'Gekoppel met {name}. Hierdie luidspreker speel {side}.',
   stereoPairAlone: 'Hierdie luidspreker speel net {side}, maar sy maat kan nie gevind word nie.',
+  stereoPairOnly: 'Speel net {side}',
+  stereoPairGone: 'Stereomaat nie gevind nie',
   stereoPairFailed: 'Koppeling het misluk',
   stereo_left: 'links',
   stereo_right: 'regs',
@@ -539,13 +541,11 @@ const af: Messages = {
     'Hierdie luidspreker het ineengestort. As jy dit rapporteer, kan die fout reggemaak word.',
   crashReportAction: 'Rapporteer hierdie ineenstorting',
   crashReportDismiss: 'Ignoreer',
+  crashReportTitle: 'Rapporteer ineenstorting',
   crashReportPreview:
-    'Dit is presies wat die verslag sê. Dit verlaat hierdie bladsy eers wanneer jy dit op GitHub oopmaak, en word eers gestuur wanneer jy dit daar indien.',
-  crashReportTitleLabel: 'Titel',
+    'Hierdie luidspreker het ineengestort. Hierdie verslag word eers gestuur wanneer jy dit self op GitHub indien.',
   crashReportBodyLabel: 'Verslag',
-  crashReportOpen: 'Maak die verslag op GitHub oop',
-  crashReportAttach:
-    'Heg daarna die ondersteuningspakket ({path}) by die verslag aan: dit bevat die volledige logs.',
+  crashReportOpen: 'Maak op GitHub oop',
   updateBadge: 'Opdatering',
   updatesNewBadge: 'Nuut',
   stereoSideLeft: 'Links',
@@ -603,17 +603,17 @@ const af: Messages = {
   addSetupTitle: 'Sit die luidspreker in opstelmodus',
   addSetupText:
     'Vir ’n luidspreker wat nog nie op jou Wi-Fi is nie, soos ’n nuwe of teruggestelde een.',
-  addSetupHold: 'Hou Preset 2 en Volume − 5 sekondes lank in.',
-  addSetupLight: 'Die liggie flikker oranje.',
+  addSetupHold: 'Hou Preset 2 en Volume − 10 sekondes lank in.',
+  addSetupLight: 'Die liggie word oranje en bly aan.',
+  addSetupSee: 'Liggie brand oranje',
   addSetupSt300:
     'Die SoundTouch 300 het nie ’n knoppie hiervoor nie. Skakel dit aan: as dit geen bekende Wi-Fi vind nie, maak dit binne sowat 2 minute sy eie netwerk.',
-  addSetupLink: 'Hou albei knoppies 10 sekondes lank in. Die liggie flikker oranje.',
+  addSetupLink: 'Hou albei knoppies 10 sekondes lank in. Die liggie word oranje en bly aan.',
   addSetupJoin:
     'Koppel jou foon aan die luidspreker se netwerk, SoundTap …, en kies jou Wi-Fi daar.',
   addSetupBack: 'Kom dan hierheen terug.',
   addSetupWaiting: 'Soek tans na die nuwe luidspreker…',
-  addNotFoundHint:
-    'Nog nie op jou Wi-Fi nie? Sit dit in opstelmodus: hou Preset 2 en Volume − 5 sekondes lank in, tot die liggie oranje flikker (Wireless Link: albei knoppies; ’n SoundTouch 300 doen dit vanself as dit geen bekende Wi-Fi vind nie).',
+  addNoneWeb: 'Maak seker jou SoundTouch is aan en aan jou Wi-Fi-netwerk gekoppel.',
   addSetupBoseApp:
     'Het dit nog Bose-sagteware en geen Wi-Fi nie? Installeer dan deur die opstelmodus.',
   addSetupBoseGo: 'Installeer deur opstelmodus',

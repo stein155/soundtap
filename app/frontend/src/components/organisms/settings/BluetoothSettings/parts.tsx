@@ -38,6 +38,7 @@ const s = StyleSheet.create({
     borderRadius: 7,
     backgroundColor: color.surface2,
   },
+  round: { borderRadius: 999 },
   dot: { width: 8, height: 8, flexShrink: 0, borderRadius: 999 },
 });
 
@@ -60,14 +61,17 @@ export function Forget({ children }: { readonly children: ReactNode }): ReactEle
 export function Tile({
   icon,
   size,
+  round = false,
 }: {
   readonly icon: IconName;
   readonly size: number;
+  // On a disc instead: what a page is about, at its top.
+  readonly round?: boolean;
 }): ReactElement {
   const Glyph = Icon[icon];
   const glyph = Math.round(size / 2);
   return (
-    <View aria-hidden style={[s.tile, { width: size, height: size }]}>
+    <View aria-hidden style={[s.tile, round && s.round, { width: size, height: size }]}>
       <Glyph
         width={glyph}
         height={glyph}

@@ -465,7 +465,7 @@ and hold a button on the speaker to confirm; it is off until you do. When the sp
 previous start ended in a kernel crash, or a music service kept failing and was put to rest), its
 settings page shows a notice. *Report this crash* shows you the report word for word: what
 happened, the SoundTap versions, the model, how long it had been running and the error itself,
-with the same placeholders as the support bundle. *Open the report on GitHub* opens it as a new
+with the same placeholders as the support bundle. *Open on GitHub* opens it as a new
 issue in your browser, where you submit it yourself; attach the support bundle there, since the
 report holds only the start of the error. There is no SoundTap server: the speaker sends nothing.
 A crash you reported or dismissed is not offered again

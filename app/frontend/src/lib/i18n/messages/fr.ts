@@ -12,14 +12,11 @@ const fr: Messages = {
   bluetoothForgetFailed: 'Impossible d’oublier {name}',
   whatsNew: 'Nouveautés',
   offline: 'Hors ligne',
-  offlineHelpPower:
-    'Vérifiez que l’enceinte est alimentée et que ce téléphone ou cet ordinateur est connecté au même Wi-Fi.',
-  offlineHelpReplug:
-    'Débranchez l’enceinte, attendez dix secondes et rebranchez-la. Elle revient en une minute environ.',
-  offlineHelpAmber:
-    'Un voyant Wi-Fi orange (SoundTouch 10) signifie qu’elle n’a pas de Wi-Fi. Si son réseau de configuration apparaît, connectez-vous-y pour reconfigurer le Wi-Fi.',
-  offlineHelpBlink:
-    'Un voyant blanc clignotant signifie qu’elle se connecte encore. Patientez une minute.',
+  offlineTry: 'Essayez ceci',
+  offlinePowerTitle: 'Vérifiez l’alimentation et le Wi-Fi',
+  offlinePower: 'Est-elle allumée, et ce téléphone est-il sur le même réseau Wi-Fi ?',
+  offlinePlugTitle: 'Débranchez-la',
+  offlinePlug: 'Rebranchez-la après dix secondes. L’enceinte revient en une minute environ.',
   display: 'Écran',
   standbyClock: 'Horloge en veille',
   clockFormat: 'Affichage de l’heure',
@@ -206,6 +203,8 @@ const fr: Messages = {
   wifiSetupHint:
     'Choisissez le réseau que cette enceinte doit utiliser. Pendant le changement, l’enceinte et cette app peuvent se déconnecter un instant, puis se reconnecter au nouveau réseau.',
   wifiNoNetworks: 'Aucun réseau détecté',
+  wifiNoNetworksHint:
+    'Rapprochez l’enceinte du routeur, ou saisissez vous-même le nom de votre réseau.',
   wifiScanFailed: 'La recherche de réseaux a échoué. Réessayez ou saisissez le nom vous-même.',
   wifiPassword: 'Saisir le mot de passe',
   wifiConnect: 'Se connecter',
@@ -483,6 +482,8 @@ const fr: Messages = {
   stereoPairEndWarn: 'Les deux enceintes rejouent ensuite séparément, en stéréo complète.',
   stereoPairWith: 'Associée à {name}. Cette enceinte diffuse {side}.',
   stereoPairAlone: 'Cette enceinte ne diffuse que {side}, mais sa partenaire est introuvable.',
+  stereoPairOnly: 'Ne diffuse que {side}',
+  stereoPairGone: 'Partenaire stéréo introuvable',
   stereoPairFailed: 'Échec de l’association',
   stereo_left: 'le canal gauche',
   stereo_right: 'le canal droit',
@@ -542,13 +543,11 @@ const fr: Messages = {
   crashReportFound: 'Cette enceinte a planté. Le signaler aide à corriger le problème.',
   crashReportAction: 'Signaler ce plantage',
   crashReportDismiss: 'Ignorer',
+  crashReportTitle: 'Signaler un plantage',
   crashReportPreview:
-    'Voici exactement ce que dit le rapport. Il ne quitte cette page que lorsque vous l’ouvrez sur GitHub, et n’est envoyé que lorsque vous l’y soumettez.',
-  crashReportTitleLabel: 'Titre',
+    'Cette enceinte a planté. Ce rapport n’est envoyé que lorsque vous le soumettez vous-même sur GitHub.',
   crashReportBodyLabel: 'Rapport',
-  crashReportOpen: 'Ouvrir le rapport sur GitHub',
-  crashReportAttach:
-    'Joignez ensuite le dossier d’assistance ({path}) au signalement : il contient les journaux complets.',
+  crashReportOpen: 'Ouvrir sur GitHub',
   updateBadge: 'Mise à jour',
   updatesNewBadge: 'Nouveau',
   stereoSideLeft: 'Gauche',
@@ -607,18 +606,18 @@ const fr: Messages = {
   addSetupTitle: 'Mettez l’enceinte en mode configuration',
   addSetupText:
     'Pour une enceinte qui n’est pas encore sur votre Wi-Fi, par exemple neuve ou réinitialisée.',
-  addSetupHold: 'Maintenez Preset 2 et Volume − enfoncés pendant 5 secondes.',
-  addSetupLight: 'Le voyant clignote en orange.',
+  addSetupHold: 'Maintenez Preset 2 et Volume − enfoncés pendant 10 secondes.',
+  addSetupLight: 'Le voyant devient orange et reste allumé.',
+  addSetupSee: 'Voyant orange fixe',
   addSetupSt300:
     'La SoundTouch 300 n’a pas de bouton pour cela. Allumez-la : si elle ne trouve aucun Wi-Fi connu, elle crée son propre réseau en 2 minutes environ.',
   addSetupLink:
-    'Maintenez les deux boutons enfoncés pendant 10 secondes. Le voyant clignote en orange.',
+    'Maintenez les deux boutons enfoncés pendant 10 secondes. Le voyant devient orange et reste allumé.',
   addSetupJoin:
     'Connectez votre téléphone au réseau de l’enceinte, SoundTap …, puis choisissez-y votre Wi-Fi.',
   addSetupBack: 'Revenez ensuite ici.',
   addSetupWaiting: 'Recherche de la nouvelle enceinte…',
-  addNotFoundHint:
-    'Pas encore sur votre Wi-Fi ? Mettez-la en mode configuration : maintenez Preset 2 et Volume − enfoncés pendant 5 secondes, jusqu’à ce que le voyant clignote en orange (Wireless Link : les deux boutons ; une SoundTouch 300 le fait d’elle-même si elle ne trouve aucun Wi-Fi connu).',
+  addNoneWeb: 'Vérifiez que votre SoundTouch est allumée et connectée à votre réseau Wi-Fi.',
   addSetupBoseApp:
     'Elle a encore le logiciel Bose et pas de Wi-Fi ? Installez alors via le mode configuration.',
   addSetupBoseGo: 'Installer via le mode configuration',

@@ -12,13 +12,11 @@ const ja: Messages = {
   bluetoothForgetFailed: '{name}を削除できませんでした',
   whatsNew: '新機能',
   offline: 'オフライン',
-  offlineHelpPower:
-    'スピーカーに電源が入っていること、このスマートフォンまたはパソコンが同じWi-Fiに接続していることを確認してください。',
-  offlineHelpReplug:
-    'スピーカーの電源プラグを抜き、10秒待ってから差し直してください。約1分で復帰します。',
-  offlineHelpAmber:
-    'Wi-Fiランプがオレンジ色（SoundTouch 10）の場合は、Wi-Fiに接続されていません。セットアップ用ネットワークが表示されたら、接続してWi-Fiを設定し直してください。',
-  offlineHelpBlink: '白いランプが点滅している場合は、まだ接続中です。1分ほどお待ちください。',
+  offlineTry: 'お試しください',
+  offlinePowerTitle: '電源とWi-Fiを確認',
+  offlinePower: '電源が入っていて、このスマートフォンが同じWi-Fiネットワークに接続していますか？',
+  offlinePlugTitle: '電源プラグを抜く',
+  offlinePlug: '10秒後に差し直してください。スピーカーは約1分で復帰します。',
   display: 'ディスプレイ',
   standbyClock: 'スタンバイ時の時計',
   clockFormat: '時刻の表示形式',
@@ -206,6 +204,8 @@ const ja: Messages = {
   wifiSetupHint:
     'このスピーカーが使用するネットワークを選んでください。切り替え中は、スピーカーとこのアプリが一時的に切断され、新しいネットワークで再接続されることがあります。',
   wifiNoNetworks: 'ネットワークが見つかりません',
+  wifiNoNetworksHint:
+    'スピーカーをルーターに近づけるか、ネットワーク名をご自分で入力してください。',
   wifiScanFailed:
     'ネットワークを検索できませんでした。もう一度試すか、名前を直接入力してください。',
   wifiPassword: 'パスワードの入力',
@@ -482,6 +482,8 @@ const ja: Messages = {
   stereoPairEndWarn: '2台のスピーカーは、それぞれ単独でのステレオ再生に戻ります。',
   stereoPairWith: '{name}とペアになっています。このスピーカーは{side}を再生します。',
   stereoPairAlone: 'このスピーカーは{side}のみを再生していますが、ペアの相手が見つかりません。',
+  stereoPairOnly: '{side}のみを再生',
+  stereoPairGone: 'ステレオペアの相手が見つかりません',
   stereoPairFailed: 'ペアにできませんでした',
   stereo_left: '左',
   stereo_right: '右',
@@ -542,13 +544,11 @@ const ja: Messages = {
     'このスピーカーでクラッシュが発生しました。報告していただくと修正に役立ちます。',
   crashReportAction: 'このクラッシュを報告',
   crashReportDismiss: '閉じる',
+  crashReportTitle: 'クラッシュを報告',
   crashReportPreview:
-    'レポートの内容は、ここに表示されているとおりです。GitHubで開くまでこのページの外には出ず、GitHubで送信するまで送られることはありません。',
-  crashReportTitleLabel: 'タイトル',
+    'このスピーカーはクラッシュしました。このレポートは、ご自分でGitHubで送信するまで送られません。',
   crashReportBodyLabel: 'レポート',
-  crashReportOpen: 'GitHubでレポートを開く',
-  crashReportAttach:
-    'その後、サポート用データ（{path}）をIssueに添付してください。完全なログが含まれています。',
+  crashReportOpen: 'GitHubで開く',
   updateBadge: '更新',
   updatesNewBadge: '新着',
   stereoSideLeft: '左',
@@ -604,17 +604,19 @@ const ja: Messages = {
   addPickOther: '別のスピーカーを選択',
   addSetupTitle: 'スピーカーをセットアップモードにする',
   addSetupText: '新品やリセットしたスピーカーなど、まだWi-Fiに接続していないスピーカー向けです。',
-  addSetupHold: 'Preset 2と音量−を5秒間長押しします。',
-  addSetupLight: 'ランプがオレンジ色に点滅します。',
+  addSetupHold: 'Preset 2と音量−を10秒間長押しします。',
+  addSetupLight: 'ランプがオレンジ色に変わり、点灯したままになります。',
+  addSetupSee: 'ランプがオレンジ色に点灯',
   addSetupSt300:
     'SoundTouch 300にはこのためのボタンがありません。電源を入れてください。登録済みのWi-Fiが見つからない場合、約2分以内に独自のネットワークを作ります。',
-  addSetupLink: '両方のボタンを10秒間長押しします。ランプがオレンジ色に点滅します。',
+  addSetupLink:
+    '両方のボタンを10秒間長押しします。ランプがオレンジ色に変わり、点灯したままになります。',
   addSetupJoin:
     'スマートフォンをスピーカーのネットワーク（SoundTap …）に接続し、そこでご自宅のWi-Fiを選択します。',
   addSetupBack: 'その後、ここに戻ってください。',
   addSetupWaiting: '新しいスピーカーを探しています…',
-  addNotFoundHint:
-    'まだWi-Fiに接続していませんか？セットアップモードにしてください。ランプがオレンジ色に点滅するまで、Preset 2と音量−を5秒間長押しします（Wireless Link：両方のボタン。SoundTouch 300は登録済みのWi-Fiが見つからないと自動的にこのモードになります）。',
+  addNoneWeb:
+    'SoundTouchの電源が入っていて、Wi-Fiネットワークに接続していることを確認してください。',
   addSetupBoseApp:
     'Boseのソフトウェアのままで、Wi-Fiに接続していませんか？その場合はセットアップモードからインストールしてください。',
   addSetupBoseGo: 'セットアップモードでインストール',

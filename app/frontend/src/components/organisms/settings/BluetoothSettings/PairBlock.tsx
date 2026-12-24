@@ -128,7 +128,7 @@ export function PairBlock({
   const [before, after] = t('bluetoothVisibleAs').split('{name}');
   return (
     <View role="region" aria-label={t('bluetoothPairPhone')} style={s.block}>
-      <Tile icon="bluetooth" size={56} />
+      <Tile icon="bluetooth" size={56} round />
       <Text role="heading" aria-level={2} style={s.title}>
         {t('bluetoothPairPhone')}
       </Text>

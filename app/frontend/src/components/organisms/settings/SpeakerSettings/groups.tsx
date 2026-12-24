@@ -228,7 +228,8 @@ export function SpeakerGroup({
           <BluetoothSettings speaker={speaker} initial={page.bluetooth} />
         </Accordion>
       )}
-      {rooms.length > 1 && (
+      {/* With no other speaker there is no pair to make, but half of one may be left. */}
+      {(rooms.length > 1 || section('stereo').open) && (
         <Accordion {...section('stereo')} icon="stereo" title={t('stereoPair')}>
           <StereoPair room={room} rooms={rooms} onChanged={onRenamed} />
         </Accordion>

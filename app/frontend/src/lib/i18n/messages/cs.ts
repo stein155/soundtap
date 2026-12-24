@@ -12,14 +12,11 @@ const cs: Messages = {
   bluetoothForgetFailed: 'Zařízení {name} se nepodařilo zapomenout',
   whatsNew: 'Co je nového',
   offline: 'Offline',
-  offlineHelpPower:
-    'Zkontrolujte, že je reproduktor napájený a že je tento telefon nebo počítač ve stejné síti Wi-Fi.',
-  offlineHelpReplug:
-    'Odpojte reproduktor ze zásuvky, počkejte deset sekund a znovu ho zapojte. Asi za minutu bude zpět.',
-  offlineHelpAmber:
-    'Oranžová kontrolka Wi-Fi (SoundTouch 10) znamená, že reproduktor není připojen k Wi-Fi. Pokud se objeví jeho síť pro nastavení, připojte se k ní a nastavte Wi-Fi znovu.',
-  offlineHelpBlink:
-    'Blikající bílá kontrolka znamená, že se reproduktor ještě připojuje. Počkejte asi minutu.',
+  offlineTry: 'Zkuste toto',
+  offlinePowerTitle: 'Zkontrolujte napájení a Wi-Fi',
+  offlinePower: 'Je zapnutý a je tento telefon ve stejné síti Wi-Fi?',
+  offlinePlugTitle: 'Odpojte ho ze zásuvky',
+  offlinePlug: 'Po deseti sekundách ho znovu zapojte. Asi za minutu bude reproduktor zpět.',
   display: 'Displej',
   standbyClock: 'Hodiny v pohotovostním režimu',
   clockFormat: 'Formát času',
@@ -204,6 +201,7 @@ const cs: Messages = {
   wifiSetupHint:
     'Vyberte síť, kterou má reproduktor používat. Při přepínání se reproduktor i tato aplikace mohou nakrátko odpojit a pak se znovu připojit k nové síti.',
   wifiNoNetworks: 'Nebyly nalezeny žádné sítě',
+  wifiNoNetworksHint: 'Přesuňte reproduktor blíž k routeru nebo zadejte název své sítě sami.',
   wifiScanFailed: 'Sítě se nepodařilo vyhledat. Zkuste to znovu nebo zadejte název ručně.',
   wifiPassword: 'Zadejte heslo',
   wifiConnect: 'Připojit',
@@ -475,6 +473,8 @@ const cs: Messages = {
   stereoPairWith: 'Spárováno s {name}. Tento reproduktor hraje {side}.',
   stereoPairAlone:
     'Tento reproduktor hraje jen {side}, ale druhý reproduktor z páru se nedaří najít.',
+  stereoPairOnly: 'Hraje jen {side}',
+  stereoPairGone: 'Druhý reproduktor z páru nenalezen',
   stereoPairFailed: 'Párování se nezdařilo',
   stereo_left: 'levý kanál',
   stereo_right: 'pravý kanál',
@@ -533,13 +533,11 @@ const cs: Messages = {
   crashReportFound: 'Software tohoto reproduktoru spadl. Nahlášením pomůžete chybu opravit.',
   crashReportAction: 'Nahlásit tento pád',
   crashReportDismiss: 'Zavřít',
+  crashReportTitle: 'Nahlásit pád',
   crashReportPreview:
-    'Takto přesně hlášení vypadá. Z této stránky odejde, teprve když ho otevřete na GitHubu, a odešle se, teprve když ho tam odešlete.',
-  crashReportTitleLabel: 'Název',
+    'Tento reproduktor spadl. Hlášení se odešle, teprve když ho sami odešlete na GitHubu.',
   crashReportBodyLabel: 'Hlášení',
-  crashReportOpen: 'Otevřít hlášení na GitHubu',
-  crashReportAttach:
-    'Pak k hlášení přiložte balíček pro podporu ({path}): obsahuje úplné protokoly.',
+  crashReportOpen: 'Otevřít na GitHubu',
   updateBadge: 'Aktualizace',
   updatesNewBadge: 'Nové',
   stereoSideLeft: 'Levý',
@@ -595,16 +593,17 @@ const cs: Messages = {
   addSetupTitle: 'Přepněte reproduktor do režimu nastavení',
   addSetupText:
     'Pro reproduktor, který ještě není ve vaší síti Wi-Fi, například nový nebo resetovaný.',
-  addSetupHold: 'Podržte Preset 2 a Hlasitost − po dobu 5 sekund.',
-  addSetupLight: 'Kontrolka bliká oranžově.',
+  addSetupHold: 'Podržte Preset 2 a Hlasitost − po dobu 10 sekund.',
+  addSetupLight: 'Kontrolka se rozsvítí oranžově a zůstane svítit.',
+  addSetupSee: 'Kontrolka svítí oranžově',
   addSetupSt300:
     'SoundTouch 300 na to nemá tlačítko. Zapněte ho: pokud nenajde žádnou známou síť Wi-Fi, vytvoří asi do 2 minut vlastní síť.',
-  addSetupLink: 'Podržte obě tlačítka po dobu 10 sekund. Kontrolka bliká oranžově.',
+  addSetupLink:
+    'Podržte obě tlačítka po dobu 10 sekund. Kontrolka se rozsvítí oranžově a zůstane svítit.',
   addSetupJoin: 'Připojte telefon k síti reproduktoru, SoundTap …, a tam vyberte svou síť Wi-Fi.',
   addSetupBack: 'Pak se vraťte sem.',
   addSetupWaiting: 'Hledání nového reproduktoru…',
-  addNotFoundHint:
-    'Ještě není ve vaší síti Wi-Fi? Přepněte ho do režimu nastavení: podržte Preset 2 a Hlasitost − po dobu 5 sekund, dokud kontrolka nezačne blikat oranžově (Wireless Link: obě tlačítka; SoundTouch 300 to udělá sám, když nenajde žádnou známou síť Wi-Fi).',
+  addNoneWeb: 'Ujistěte se, že je SoundTouch zapnutý a připojený k vaší síti Wi-Fi.',
   addSetupBoseApp: 'Má ještě software Bose a nemá Wi-Fi? Pak instalujte přes režim nastavení.',
   addSetupBoseGo: 'Instalovat přes režim nastavení',
   stationFailed: 'Nefunguje',

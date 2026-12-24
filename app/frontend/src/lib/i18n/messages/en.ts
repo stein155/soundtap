@@ -14,13 +14,11 @@ const en = {
   bluetoothForgetFailed: 'Couldn’t forget {name}',
   whatsNew: 'What’s new',
   offline: 'Not responding',
-  offlineHelpPower:
-    'Check that the speaker has power and that this phone or computer is on the same Wi-Fi.',
-  offlineHelpReplug:
-    'Unplug the speaker, wait ten seconds and plug it back in. It is back in about a minute.',
-  offlineHelpAmber:
-    'Does the Wi-Fi light blink orange (SoundTouch 10)? Then the speaker is in setup mode. Join its setup network to set Wi-Fi again.',
-  offlineHelpBlink: 'A blinking white light means it is still connecting. Give it a minute.',
+  offlineTry: 'Try this',
+  offlinePowerTitle: 'Check power and Wi-Fi',
+  offlinePower: 'Is it on, and is this phone on the same Wi-Fi network?',
+  offlinePlugTitle: 'Unplug it',
+  offlinePlug: 'Plug it back in after ten seconds. The speaker is back in about a minute.',
   display: 'Display',
   standbyClock: 'Clock in standby',
   clockFormat: 'Show the time as',
@@ -205,6 +203,8 @@ const en = {
   wifiSetupHint:
     'Pick the network this speaker should use. While it switches, the speaker and this app may lose the connection for a moment.',
   wifiNoNetworks: 'No Networks Found',
+  wifiNoNetworksHint:
+    'Move the speaker closer to the router, or enter the name of your network yourself.',
   wifiScanFailed: 'Couldn’t search for networks. Try again, or enter the name yourself.',
   wifiPassword: 'Enter Password',
   wifiConnect: 'Connect',
@@ -469,6 +469,8 @@ const en = {
   stereoPairEndWarn: 'Both speakers go back to playing full stereo on their own.',
   stereoPairWith: 'Paired with {name}. This speaker plays {side}.',
   stereoPairAlone: 'This speaker plays only {side}, but its partner cannot be found.',
+  stereoPairOnly: 'Plays only {side}',
+  stereoPairGone: 'Stereo partner not found',
   stereoPairFailed: 'Pairing failed',
   stereo_left: 'left',
   stereo_right: 'right',
@@ -529,13 +531,11 @@ const en = {
   crashReportFound: 'This speaker has crashed. Reporting it helps get it fixed.',
   crashReportAction: 'Report this crash',
   crashReportDismiss: 'Dismiss',
+  crashReportTitle: 'Report a crash',
   crashReportPreview:
-    'This is exactly what the report says. It leaves this page only when you open it on GitHub, and is sent only when you submit it there.',
-  crashReportTitleLabel: 'Title',
+    'This speaker has crashed. This report is sent only when you submit it on GitHub yourself.',
   crashReportBodyLabel: 'Report',
-  crashReportOpen: 'Open the report on GitHub',
-  crashReportAttach:
-    'Then attach the support bundle ({path}) to the issue: it holds the full logs.',
+  crashReportOpen: 'Open on GitHub',
   updateBadge: 'Update',
   updatesNewBadge: 'New',
   stereoSideLeft: 'Left',
@@ -595,17 +595,17 @@ const en = {
   addPickOther: 'Choose another speaker',
   addSetupTitle: 'Put the speaker in setup mode',
   addSetupText: 'For a speaker that is not on your Wi-Fi yet, such as a new or reset one.',
-  addSetupHold: 'Hold Preset 2 and Volume − for 5 seconds.',
-  addSetupLight: 'The light blinks orange.',
+  addSetupHold: 'Hold Preset 2 and Volume − for 10 seconds.',
+  addSetupLight: 'The light turns orange and stays on.',
+  addSetupSee: 'Light is solid orange',
   addSetupSt300:
     'The SoundTouch 300 has no key for this. Turn it on: if it finds no known Wi-Fi, it makes its own network within about 2 minutes.',
-  addSetupLink: 'Hold both buttons for 10 seconds. The light blinks orange.',
+  addSetupLink: 'Hold both buttons for 10 seconds. The light turns orange and stays on.',
   addSetupJoin:
     'Connect your phone to the speaker’s network, SoundTap …, and choose your Wi-Fi there.',
   addSetupBack: 'Come back here.',
   addSetupWaiting: 'Looking for the new speaker…',
-  addNotFoundHint:
-    'Not on your Wi-Fi yet? Put it in setup mode: hold Preset 2 and Volume − for 5 seconds, until the light blinks orange (Wireless Link: both buttons; a SoundTouch 300 does this by itself when it finds no known Wi-Fi).',
+  addNoneWeb: 'Make sure your SoundTouch is on and connected to your Wi-Fi network.',
   addSetupBoseApp:
     'Does it still have Bose software and no Wi-Fi? Then install through its setup mode.',
   addSetupBoseGo: 'Install through setup mode',

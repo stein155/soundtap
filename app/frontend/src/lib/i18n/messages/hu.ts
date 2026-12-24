@@ -12,13 +12,12 @@ const hu: Messages = {
   bluetoothForgetFailed: '{name} elfelejtése nem sikerült',
   whatsNew: 'Újdonságok',
   offline: 'Nincs kapcsolat',
-  offlineHelpPower:
-    'Ellenőrizze, hogy a hangszóró kap-e áramot, és hogy ez a telefon vagy számítógép ugyanazon a Wi-Fi-n van-e.',
-  offlineHelpReplug:
-    'Húzza ki a hangszórót, várjon tíz másodpercet, majd dugja vissza. Körülbelül egy perc múlva újra elérhető.',
-  offlineHelpAmber:
-    'A borostyánsárga Wi-Fi-jelzőfény (SoundTouch 10) azt jelenti, hogy nincs Wi-Fi-kapcsolata. Ha megjelenik a beállítóhálózata, csatlakozzon hozzá, és állítsa be újra a Wi-Fi-t.',
-  offlineHelpBlink: 'A villogó fehér fény azt jelenti, hogy még csatlakozik. Várjon egy percet.',
+  offlineTry: 'Próbálja ezt',
+  offlinePowerTitle: 'Ellenőrizze az áramot és a Wi-Fi-t',
+  offlinePower: 'Be van kapcsolva, és ez a telefon ugyanazon a Wi-Fi-hálózaton van?',
+  offlinePlugTitle: 'Húzza ki a konnektorból',
+  offlinePlug:
+    'Tíz másodperc múlva dugja vissza. A hangszóró körülbelül egy perc múlva újra elérhető.',
   display: 'Kijelző',
   standbyClock: 'Óra készenléti módban',
   clockFormat: 'Idő megjelenítése',
@@ -205,6 +204,8 @@ const hu: Messages = {
   wifiSetupHint:
     'Válassza ki, melyik hálózatot használja a hangszóró. Váltás közben a hangszóró – és ez az alkalmazás – rövid időre lekapcsolódhat, majd az új hálózaton újra csatlakozik.',
   wifiNoNetworks: 'Nem található hálózat',
+  wifiNoNetworksHint:
+    'Vigye közelebb a hangszórót a routerhez, vagy írja be saját maga a hálózata nevét.',
   wifiScanFailed:
     'A hálózatok keresése nem sikerült. Próbálja újra, vagy írja be a nevet saját maga.',
   wifiPassword: 'Adja meg a jelszót',
@@ -482,6 +483,8 @@ const hu: Messages = {
   stereoPairEndWarn: 'Mindkét hangszóró újra önállóan, teljes sztereóban szól.',
   stereoPairWith: 'Párosítva ezzel: {name}. Ez a hangszóró a {side} oldalt játssza.',
   stereoPairAlone: 'Ez a hangszóró csak a {side} oldalt játssza, de a párja nem található.',
+  stereoPairOnly: 'Csak a {side} oldalt játssza',
+  stereoPairGone: 'A sztereó pár másik fele nem található',
   stereoPairFailed: 'A párosítás nem sikerült',
   stereo_left: 'bal',
   stereo_right: 'jobb',
@@ -540,13 +543,11 @@ const hu: Messages = {
   crashReportFound: 'Ez a hangszóró összeomlott. Ha jelenti, segít kijavítani.',
   crashReportAction: 'Összeomlás jelentése',
   crashReportDismiss: 'Elvetés',
+  crashReportTitle: 'Összeomlás jelentése',
   crashReportPreview:
-    'Pontosan ez áll a jelentésben. Csak akkor hagyja el ezt az oldalt, amikor megnyitja a GitHubon, és csak akkor megy el, amikor ott beküldi.',
-  crashReportTitleLabel: 'Cím',
+    'Ez a hangszóró összeomlott. A jelentés csak akkor megy el, amikor Ön beküldi a GitHubon.',
   crashReportBodyLabel: 'Jelentés',
-  crashReportOpen: 'Jelentés megnyitása a GitHubon',
-  crashReportAttach:
-    'Ezután csatolja a támogatási csomagot ({path}) a bejelentéshez: ebben vannak a teljes naplók.',
+  crashReportOpen: 'Megnyitás a GitHubon',
   updateBadge: 'Frissítés',
   updatesNewBadge: 'Új',
   stereoSideLeft: 'Bal',
@@ -603,18 +604,19 @@ const hu: Messages = {
   addSetupTitle: 'Kapcsolja a hangszórót beállítási módba',
   addSetupText:
     'Olyan hangszóróhoz, amely még nincs a Wi-Fi-hálózatán, például új vagy visszaállított hangszóróhoz.',
-  addSetupHold: 'Tartsa lenyomva a Preset 2 és a Hangerő − gombot 5 másodpercig.',
-  addSetupLight: 'A jelzőfény borostyánsárgán villog.',
+  addSetupHold: 'Tartsa lenyomva a Preset 2 és a Hangerő − gombot 10 másodpercig.',
+  addSetupLight: 'A jelzőfény borostyánsárgára vált, és égve marad.',
+  addSetupSee: 'A jelzőfény borostyánsárgán világít',
   addSetupSt300:
     'A SoundTouch 300-on nincs erre gomb. Kapcsolja be: ha nem talál ismert Wi-Fi-hálózatot, körülbelül 2 percen belül saját hálózatot hoz létre.',
   addSetupLink:
-    'Tartsa lenyomva mindkét gombot 10 másodpercig. A jelzőfény borostyánsárgán villog.',
+    'Tartsa lenyomva mindkét gombot 10 másodpercig. A jelzőfény borostyánsárgára vált, és égve marad.',
   addSetupJoin:
     'Csatlakoztassa a telefonját a hangszóró hálózatához, SoundTap …, és ott válassza ki a Wi-Fi-hálózatát.',
   addSetupBack: 'Ezután térjen vissza ide.',
   addSetupWaiting: 'Az új hangszóró keresése…',
-  addNotFoundHint:
-    'Még nincs a Wi-Fi-hálózatán? Kapcsolja beállítási módba: tartsa lenyomva a Preset 2 és a Hangerő − gombot 5 másodpercig, amíg a jelzőfény borostyánsárgán nem villog (Wireless Link: mindkét gomb; a SoundTouch 300 ezt magától teszi, ha nem talál ismert Wi-Fi-hálózatot).',
+  addNoneWeb:
+    'Győződjön meg arról, hogy a SoundTouch be van kapcsolva, és csatlakozik a Wi-Fi-hálózatához.',
   addSetupBoseApp:
     'Még Bose szoftver van rajta, és nincs Wi-Fi-je? Akkor telepítsen a beállítási módon keresztül.',
   addSetupBoseGo: 'Telepítés beállítási módban',

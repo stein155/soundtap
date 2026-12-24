@@ -12,13 +12,11 @@ const ko: Messages = {
   bluetoothForgetFailed: '{name}을(를) 삭제할 수 없습니다',
   whatsNew: '새로운 기능',
   offline: '오프라인',
-  offlineHelpPower:
-    '스피커에 전원이 연결되어 있고 이 휴대폰이나 컴퓨터가 같은 Wi-Fi에 연결되어 있는지 확인하십시오.',
-  offlineHelpReplug:
-    '스피커 전원 플러그를 뽑고 10초 후 다시 꽂으십시오. 약 1분 후에 다시 연결됩니다.',
-  offlineHelpAmber:
-    'Wi-Fi 표시등이 주황색이면(SoundTouch 10) Wi-Fi에 연결되어 있지 않은 것입니다. 설정 네트워크가 보이면 연결해 Wi-Fi를 다시 설정하십시오.',
-  offlineHelpBlink: '흰색 표시등이 깜박이면 아직 연결 중입니다. 1분 정도 기다리십시오.',
+  offlineTry: '다음을 시도해 보십시오',
+  offlinePowerTitle: '전원과 Wi-Fi 확인',
+  offlinePower: '스피커가 켜져 있고 이 휴대폰이 같은 Wi-Fi 네트워크에 연결되어 있습니까?',
+  offlinePlugTitle: '전원 플러그 뽑기',
+  offlinePlug: '10초 후 다시 꽂으십시오. 약 1분 후에 스피커가 다시 연결됩니다.',
   display: '디스플레이',
   standbyClock: '대기 모드 시계',
   clockFormat: '시간 표시 형식',
@@ -201,6 +199,7 @@ const ko: Messages = {
   wifiSetupHint:
     '이 스피커가 사용할 네트워크를 선택하십시오. 전환하는 동안 스피커와 이 앱의 연결이 잠시 끊겼다가 새 네트워크에서 다시 연결될 수 있습니다.',
   wifiNoNetworks: '검색된 네트워크 없음',
+  wifiNoNetworksHint: '스피커를 라우터에 더 가까이 옮기거나 네트워크 이름을 직접 입력하십시오.',
   wifiScanFailed: '네트워크를 검색할 수 없습니다. 다시 시도하거나 이름을 직접 입력하십시오.',
   wifiPassword: '암호 입력',
   wifiConnect: '연결',
@@ -468,6 +467,8 @@ const ko: Messages = {
   stereoPairEndWarn: '두 스피커가 다시 각각 풀 스테레오로 재생됩니다.',
   stereoPairWith: '{name}와(과) 페어링됨. 이 스피커는 {side}을(를) 재생합니다.',
   stereoPairAlone: '이 스피커는 {side}만 재생하지만 짝을 찾을 수 없습니다.',
+  stereoPairOnly: '{side}만 재생',
+  stereoPairGone: '스테레오 짝을 찾을 수 없음',
   stereoPairFailed: '페어링 실패',
   stereo_left: '왼쪽',
   stereo_right: '오른쪽',
@@ -526,13 +527,11 @@ const ko: Messages = {
   crashReportFound: '이 스피커에서 충돌이 발생했습니다. 보고하면 문제 해결에 도움이 됩니다.',
   crashReportAction: '이 충돌 보고하기',
   crashReportDismiss: '닫기',
+  crashReportTitle: '충돌 보고하기',
   crashReportPreview:
-    '보고서 내용은 여기 표시된 그대로입니다. GitHub에서 열 때만 이 페이지 밖으로 나가고, 그곳에서 제출할 때만 전송됩니다.',
-  crashReportTitleLabel: '제목',
+    '이 스피커에 충돌이 발생했습니다. 이 보고서는 GitHub에서 직접 제출할 때만 전송됩니다.',
   crashReportBodyLabel: '보고서',
-  crashReportOpen: 'GitHub에서 보고서 열기',
-  crashReportAttach:
-    '그런 다음 지원 자료({path})를 이슈에 첨부하십시오. 전체 로그가 들어 있습니다.',
+  crashReportOpen: 'GitHub에서 열기',
   updateBadge: '업데이트',
   updatesNewBadge: '신규',
   stereoSideLeft: '왼쪽',
@@ -588,17 +587,18 @@ const ko: Messages = {
   addPickOther: '다른 스피커 선택',
   addSetupTitle: '스피커를 설정 모드로 전환하십시오',
   addSetupText: '새 스피커나 초기화한 스피커처럼 아직 Wi-Fi에 연결되지 않은 스피커용입니다.',
-  addSetupHold: 'Preset 2와 볼륨 − 버튼을 5초 동안 누르고 있으십시오.',
-  addSetupLight: '표시등이 주황색으로 깜박입니다.',
+  addSetupHold: 'Preset 2와 볼륨 − 버튼을 10초 동안 누르고 있으십시오.',
+  addSetupLight: '표시등이 주황색으로 바뀌고 계속 켜져 있습니다.',
+  addSetupSee: '표시등이 주황색으로 켜짐',
   addSetupSt300:
     'SoundTouch 300에는 이를 위한 버튼이 없습니다. 전원을 켜십시오. 알고 있는 Wi-Fi를 찾지 못하면 약 2분 안에 자체 네트워크를 만듭니다.',
-  addSetupLink: '두 버튼을 10초 동안 누르고 있으십시오. 표시등이 주황색으로 깜박입니다.',
+  addSetupLink:
+    '두 버튼을 10초 동안 누르고 있으십시오. 표시등이 주황색으로 바뀌고 계속 켜져 있습니다.',
   addSetupJoin:
     '휴대폰을 스피커의 네트워크 “SoundTap …”에 연결한 다음 거기서 Wi-Fi를 선택하십시오.',
   addSetupBack: '그런 다음 여기로 돌아오십시오.',
   addSetupWaiting: '새 스피커를 찾는 중…',
-  addNotFoundHint:
-    '아직 Wi-Fi에 연결되지 않았습니까? 설정 모드로 전환하십시오. 표시등이 주황색으로 깜박일 때까지 Preset 2와 볼륨 − 버튼을 5초 동안 누르고 있으십시오(Wireless Link: 두 버튼 모두, SoundTouch 300은 알고 있는 Wi-Fi를 찾지 못하면 스스로 전환됩니다).',
+  addNoneWeb: 'SoundTouch가 켜져 있고 Wi-Fi 네트워크에 연결되어 있는지 확인하십시오.',
   addSetupBoseApp:
     '아직 Bose 소프트웨어이고 Wi-Fi에 연결되지 않았습니까? 그러면 설정 모드를 통해 설치하십시오.',
   addSetupBoseGo: '설정 모드로 설치',

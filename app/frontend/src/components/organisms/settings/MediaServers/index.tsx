@@ -2,12 +2,12 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../../atoms/Button';
-import { Spinner } from '../../../atoms/Spinner';
 import { Frame } from '../../../molecules/SaveBar';
 import { SetItem } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
+import { SheetEmpty } from '../../../molecules/SheetEmpty';
+import { ListLoading } from '../../../molecules/SheetLoading';
 import { SheetModal } from '../../../molecules/SheetModal';
 import { useI18n } from '../../../../lib/i18n';
 import {
@@ -17,39 +17,7 @@ import {
   searchUPnPServers,
 } from '../../../../lib/api';
 import type { UPnPServer } from '../../../../lib/types';
-import { paragraph } from '../../../../ui/roles';
-import { asDiv, color, gutter, inheritFont, leading, weight } from '../../../../ui/tokens';
-import { Tile } from '../BluetoothSettings/parts';
 import { FolderPage } from './Folder';
-
-const s = StyleSheet.create({
-  searching: {
-    ...asDiv,
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: gutter,
-  },
-  searchingText: { ...inheritFont, fontSize: 14, color: color.ink },
-  empty: {
-    ...asDiv,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
-    paddingVertical: 20,
-    paddingHorizontal: gutter,
-  },
-  emptyText: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
-  emptyTitle: { ...inheritFont, fontSize: 15, ...weight(700), color: color.ink },
-  emptyBody: {
-    ...inheritFont,
-    marginTop: 4,
-    fontSize: 13,
-    lineHeight: leading(13, 1.5),
-    color: color.ink3,
-  },
-});
 
 // The servers on the network: read once, and searched for again on request.
 function useServers(speaker: string) {
@@ -93,29 +61,6 @@ function useRootFolders(speaker: string, servers: UPnPServer[] | null | undefine
   return folders;
 }
 
-// Nothing to open: the speaker found no server, or did not answer. Only a search that
-// found nothing says what to check.
-function NoServers({ title, hint }: { readonly title: string; readonly hint: boolean }) {
-  const { t } = useI18n();
-  return (
-    <SetMenu>
-      <View style={s.empty}>
-        <Tile icon="server" size={48} />
-        <View style={s.emptyText}>
-          <Text role="heading" aria-level={2} style={s.emptyTitle}>
-            {title}
-          </Text>
-          {hint && (
-            <Text {...paragraph} style={s.emptyBody}>
-              {t('msNoneHint')}
-            </Text>
-          )}
-        </View>
-      </View>
-    </SetMenu>
-  );
-}
-
 // What the search found: still looking, nothing (or no answer), or the servers to open.
 // The line under a server is the only thing the speaker can say about it: the folders at
 // its top (useRootFolders).
@@ -133,15 +78,18 @@ function ServerList({
   const { t } = useI18n();
   if (servers === undefined)
     return (
-      <SetMenu>
-        <View role="status" style={s.searching}>
-          <Spinner />
-          <Text style={s.searchingText}>{t('msSearching')}</Text>
-        </View>
+      <SetMenu title={t('msSearching')}>
+        <ListLoading rows={3} bleed={false} />
       </SetMenu>
     );
-  if (servers === null) return <NoServers title={unreachable} hint={false} />;
-  if (servers.length === 0) return <NoServers title={t('msNone')} hint />;
+  // Only a search that found nothing says what to check.
+  if (servers === null) return <SheetEmpty page icon="server" title={unreachable} />;
+  if (servers.length === 0)
+    return (
+      <SheetEmpty page icon="server" title={t('msNone')}>
+        {t('msNoneHint')}
+      </SheetEmpty>
+    );
   return (
     <SetMenu title={t('msFound')}>
       {servers.map((server) => (
@@ -186,7 +134,11 @@ export function MediaServers({
           speaker that did not answer is asked again the same way. Not while it searches. */}
       {servers !== undefined && (
         <Frame>
-          <Button wide variant="ghost" onPress={search}>
+          <Button
+            wide
+            variant={servers !== null && servers.length > 0 ? 'ghost' : 'stockholm'}
+            onPress={search}
+          >
             {t('msSearch')}
           </Button>
         </Frame>

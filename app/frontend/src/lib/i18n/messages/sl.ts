@@ -12,13 +12,12 @@ const sl: Messages = {
   bluetoothForgetFailed: 'Naprave {name} ni bilo mogoče pozabiti',
   whatsNew: 'Novosti',
   offline: 'Brez povezave',
-  offlineHelpPower:
-    'Preverite, ali je zvočnik priključen na elektriko in ali je ta telefon oziroma računalnik v istem omrežju Wi-Fi.',
-  offlineHelpReplug:
-    'Izklopite zvočnik iz vtičnice, počakajte deset sekund in ga znova priključite. Čez približno minuto bo spet na voljo.',
-  offlineHelpAmber:
-    'Oranžna lučka Wi-Fi (SoundTouch 10) pomeni, da zvočnik ni povezan v Wi-Fi. Če se pojavi njegovo nastavitveno omrežje, se povežite z njim in znova nastavite Wi-Fi.',
-  offlineHelpBlink: 'Utripajoča bela lučka pomeni, da se zvočnik še povezuje. Počakajte minuto.',
+  offlineTry: 'Poskusite to',
+  offlinePowerTitle: 'Preverite napajanje in Wi-Fi',
+  offlinePower: 'Ali je vklopljen in ali je ta telefon v istem omrežju Wi-Fi?',
+  offlinePlugTitle: 'Izklopite ga iz vtičnice',
+  offlinePlug:
+    'Po desetih sekundah ga znova priključite. Zvočnik bo spet na voljo čez približno minuto.',
   display: 'Zaslon',
   standbyClock: 'Ura v pripravljenosti',
   clockFormat: 'Oblika ure',
@@ -203,6 +202,8 @@ const sl: Messages = {
   wifiSetupHint:
     'Izberite omrežje, ki naj ga uporablja ta zvočnik. Med preklopom lahko zvočnik – in ta aplikacija – za trenutek izgubi povezavo, nato pa se znova poveže v novem omrežju.',
   wifiNoNetworks: 'Ni najdenih omrežij',
+  wifiNoNetworksHint:
+    'Prestavite zvočnik bliže usmerjevalniku ali sami vnesite ime svojega omrežja.',
   wifiScanFailed: 'Iskanje omrežij ni uspelo. Poskusite znova ali vnesite ime sami.',
   wifiPassword: 'Vnesite geslo',
   wifiConnect: 'Poveži',
@@ -477,6 +478,8 @@ const sl: Messages = {
   stereoPairEndWarn: 'Oba zvočnika spet igrata vsak zase v polnem stereu.',
   stereoPairWith: 'V paru z zvočnikom {name}. Ta zvočnik predvaja {side}.',
   stereoPairAlone: 'Ta zvočnik predvaja samo {side}, a drugega zvočnika v paru ni mogoče najti.',
+  stereoPairOnly: 'Predvaja samo {side}',
+  stereoPairGone: 'Drugega zvočnika v stereo paru ni mogoče najti',
   stereoPairFailed: 'Para ni bilo mogoče ustvariti',
   stereo_left: 'levo',
   stereo_right: 'desno',
@@ -535,12 +538,11 @@ const sl: Messages = {
   crashReportFound: 'Ta zvočnik se je sesul. Če to sporočite, pomagate napako odpraviti.',
   crashReportAction: 'Sporoči to sesutje',
   crashReportDismiss: 'Opusti',
+  crashReportTitle: 'Sporoči sesutje',
   crashReportPreview:
-    'Točno to piše v poročilu. To stran zapusti šele, ko ga odprete na GitHubu, in se pošlje šele, ko ga tam oddate.',
-  crashReportTitleLabel: 'Naslov',
+    'Ta zvočnik se je sesul. Poročilo se pošlje šele, ko ga sami oddate na GitHubu.',
   crashReportBodyLabel: 'Poročilo',
-  crashReportOpen: 'Odpri poročilo na GitHubu',
-  crashReportAttach: 'Nato poročilu priložite paket za podporo ({path}): vsebuje celotne dnevnike.',
+  crashReportOpen: 'Odpri na GitHubu',
   updateBadge: 'Posodobitev',
   updatesNewBadge: 'Novo',
   stereoSideLeft: 'Levo',
@@ -597,17 +599,17 @@ const sl: Messages = {
   addPickOther: 'Izberi drug zvočnik',
   addSetupTitle: 'Preklopite zvočnik v način nastavitve',
   addSetupText: 'Za zvočnik, ki še ni v vašem omrežju Wi-Fi, na primer nov ali ponastavljen.',
-  addSetupHold: 'Držite Preset 2 in Glasnost − 5 sekund.',
-  addSetupLight: 'Lučka utripa oranžno.',
+  addSetupHold: 'Držite Preset 2 in Glasnost − 10 sekund.',
+  addSetupLight: 'Lučka zasveti oranžno in ostane prižgana.',
+  addSetupSee: 'Lučka sveti oranžno',
   addSetupSt300:
     'SoundTouch 300 za to nima tipke. Vklopite ga: če ne najde znanega omrežja Wi-Fi, v približno 2 minutah ustvari svoje omrežje.',
-  addSetupLink: 'Držite obe tipki 10 sekund. Lučka utripa oranžno.',
+  addSetupLink: 'Držite obe tipki 10 sekund. Lučka zasveti oranžno in ostane prižgana.',
   addSetupJoin:
     'Povežite telefon z omrežjem zvočnika „SoundTap …“ in tam izberite svoje omrežje Wi-Fi.',
   addSetupBack: 'Nato se vrnite sem.',
   addSetupWaiting: 'Iskanje novega zvočnika …',
-  addNotFoundHint:
-    'Še ni v vašem omrežju Wi-Fi? Preklopite ga v način nastavitve: držite Preset 2 in Glasnost − 5 sekund, dokler lučka ne utripa oranžno (Wireless Link: obe tipki; SoundTouch 300 to naredi sam, ko ne najde znanega omrežja Wi-Fi).',
+  addNoneWeb: 'Preverite, ali je SoundTouch vklopljen in povezan v vaše omrežje Wi-Fi.',
   addSetupBoseApp:
     'Ima še programsko opremo Bose in nima Wi-Fi? Potem namestite prek načina nastavitve.',
   addSetupBoseGo: 'Namesti prek načina nastavitve',

@@ -88,7 +88,9 @@ function SettingsPage({
     <>
       <SettingsSheet
         rooms={selected.rooms}
-        speakerId={layers.settingsFor}
+        key={layers.settingsFor.visit}
+        speakerId={layers.settingsFor.speakerId}
+        section={layers.settingsFor.section}
         onRenamed={onRenamed}
         onExit={exit}
         onDirty={setDirty}

@@ -49,4 +49,29 @@ describe('SpeakerSettings', () => {
     expect(screen.getAllByText('Kitchen').length).toBeGreaterThan(0);
     expect(screen.queryByText('Attic')).toBeNull();
   });
+
+  it('names a speaker that does not answer, and asks it again on Try again', async () => {
+    vi.mocked(api.getSettings).mockRejectedValue(new Error('offline'));
+    show();
+    expect(await screen.findByRole('heading', { name: 'Kitchen' })).toBeInTheDocument();
+    expect(screen.getByText('Not responding')).toBeInTheDocument();
+    expect(screen.getByText('Check power and Wi-Fi')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.getByText('Not responding')).toBeInTheDocument();
+
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ name: 'Kitchen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: /^Alarm/u })).toBeInTheDocument();
+    expect(screen.queryByText('Not responding')).toBeNull();
+  });
+
+  it('opens at the stereo pair page, also for half a pair with no other speaker left', async () => {
+    vi.mocked(api.getChannel).mockResolvedValue('left');
+    const only = room({ name: 'Kitchen' });
+    renderWithI18n(
+      <SpeakerSettings room={only} rooms={[only]} section="stereo" onRenamed={vi.fn()} />
+    );
+    expect(await screen.findByRole('button', { name: 'Unpair' })).toBeInTheDocument();
+    expect(screen.getByText(/plays only left/u)).toBeInTheDocument();
+  });
 });

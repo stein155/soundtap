@@ -7,6 +7,20 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- A speaker that does not answer now shows its name and drawing on its settings page, with two things to try and a *Try again* button that asks it at once.
+- Half of a stereo pair whose partner is gone now says so at that speaker in the speakers sheet. A tap opens its *Stereo pair* page, where you can unpair it, also when it is your only speaker left.
+- The report of a crash now opens over the settings page, with *Open on GitHub* and *Dismiss* always in sight.
+- Forgetting a paired Bluetooth device asks in the same dialog as other actions that erase something.
+- *Media servers* shows grey rows while it searches, and says it in the middle of the page when it finds none.
+- When a speaker finds no Wi-Fi networks, it now suggests what to do and offers *Search again* and *Other network* together.
+- *Add speaker* on the web page no longer explains Bose's setup mode when it finds no speaker, since only the SoundTap app can use it.
+
+### Fixed
+
+- *Add speaker* in the SoundTap app now says to hold the buttons for ten seconds to open setup mode, and that the light then stays on in orange. Before, it said five seconds, which is too short on a speaker that runs SoundTap.
+
 ## [v0.1.0-alpha.46] - 2026-12-24
 
 ### Fixed

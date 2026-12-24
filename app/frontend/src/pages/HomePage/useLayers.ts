@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import type { SearchMode } from '../../components/organisms/SearchSheet';
 import type { FavoriteEntry } from '../../lib/types';
+import type { Section } from '../../components/organisms/settings/SpeakerSettings/groups';
 
 type Layer = 'drawer' | 'presets' | 'settings' | 'speakers' | 'group' | 'nowPlaying' | 'volume';
 const NONE: Record<Layer, boolean> = {
@@ -22,13 +23,21 @@ interface Saving {
   store: (slot: number) => void;
 }
 
+// Where settings opens: at a speaker, at a page of that speaker's, or at the overview.
+// visit counts the openings at a speaker, each a fresh start.
+interface SettingsPlace {
+  speakerId: string | null;
+  section: Section | null;
+  visit: number;
+}
+
 // What is open on the home page: the layers over it, and the source page under them.
 export interface Layers {
   open: Record<Layer, boolean>;
   show: (layer: Layer) => void;
   hide: (layer: Layer) => void;
-  settingsFor: string | null;
-  showSettings: (speakerId: string | null) => void;
+  settingsFor: SettingsPlace;
+  showSettings: (speakerId: string | null, section?: Section) => void;
   search: SearchMode | null;
   setSearch: (mode: SearchMode | null) => void;
   allRecent: boolean;
@@ -54,15 +63,23 @@ export function useLayers(): Layers {
   const show = (layer: Layer) => setOpen((o) => ({ ...o, [layer]: true }));
   const hide = (layer: Layer) => setOpen((o) => ({ ...o, [layer]: false }));
   // The speaker settings opens at: none from the menu, one from its card's gear.
-  const [settingsFor, setSettingsFor] = useState<string | null>(null);
+  const [settingsFor, setSettingsFor] = useState<SettingsPlace>({
+    speakerId: null,
+    section: null,
+    visit: 0,
+  });
   const [search, setSearch] = useState<SearchMode | null>(null);
   // The whole recently played list, a main page like the sources.
   const [allRecent, setAllRecent] = useState(false);
   const [mediaServers, setMediaServers] = useState(false);
   const [addSpeaker, setAddSpeaker] = useState(false);
   // Settings is a main page too: the other layers close, the bars stay below it.
-  const showSettings = (speakerId: string | null) => {
-    setSettingsFor(speakerId);
+  const showSettings = (speakerId: string | null, section: Section | null = null) => {
+    setSettingsFor(({ visit }) => ({
+      speakerId,
+      section,
+      visit: speakerId === null ? visit : visit + 1,
+    }));
     setOpen({ ...NONE, settings: true });
     setSearch(null);
     setAllRecent(false);

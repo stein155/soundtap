@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, expect, it } from 'vitest';
-import { pairCandidates, pairPartner } from '.';
-import type { Room } from '../../../../hooks/useRooms';
+import { pairCandidates, pairPartner } from './stereoPair';
+import type { Room } from './useRooms';
 
 const room = (id: string, linkedTo: string | null = null): Room => ({
   id,

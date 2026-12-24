@@ -34,8 +34,10 @@ export const sp = StyleSheet.create({
     backgroundColor: color.surface,
     cursor: 'pointer',
   },
-  // A speaker in the speakers sheet: the row that selects it, and its ··· at the end.
-  item: { ...asDiv, flexDirection: 'row', alignItems: 'center', backgroundColor: color.surface },
+  // A speaker in the speakers sheet: the row that selects it with its ··· at the end, and
+  // under that what is wrong with it.
+  block: { ...asDiv, backgroundColor: color.surface },
+  item: { ...asDiv, flexDirection: 'row', alignItems: 'center' },
   pick: {
     ...asDiv,
     flexDirection: 'row',

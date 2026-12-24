@@ -12,14 +12,11 @@ const da: Messages = {
   bluetoothForgetFailed: '{name} kunne ikke glemmes',
   whatsNew: 'Nyheder',
   offline: 'Offline',
-  offlineHelpPower:
-    'Tjek, at højttaleren har strøm, og at denne telefon eller computer er på samme Wi-Fi.',
-  offlineHelpReplug:
-    'Tag stikket ud, vent ti sekunder, og sæt det i igen. Højttaleren er tilbage efter cirka et minut.',
-  offlineHelpAmber:
-    'Et ravgult Wi-Fi-lys (SoundTouch 10) betyder, at højttaleren ikke har Wi-Fi. Hvis dens opsætningsnetværk dukker op, så opret forbindelse til det for at opsætte Wi-Fi igen.',
-  offlineHelpBlink:
-    'Et blinkende hvidt lys betyder, at højttaleren stadig opretter forbindelse. Giv den et minut.',
+  offlineTry: 'Prøv dette',
+  offlinePowerTitle: 'Tjek strøm og Wi-Fi',
+  offlinePower: 'Er den tændt, og er denne telefon på samme Wi-Fi-netværk?',
+  offlinePlugTitle: 'Tag stikket ud',
+  offlinePlug: 'Sæt det i igen efter ti sekunder. Højttaleren er tilbage efter cirka et minut.',
   display: 'Display',
   standbyClock: 'Ur i standby',
   clockFormat: 'Vis tiden som',
@@ -204,6 +201,8 @@ const da: Messages = {
   wifiSetupHint:
     'Vælg det netværk, højttaleren skal bruge. Under skiftet kan højttaleren og denne app kortvarigt miste forbindelsen.',
   wifiNoNetworks: 'Ingen netværk fundet',
+  wifiNoNetworksHint:
+    'Flyt højttaleren tættere på routeren, eller indtast selv navnet på dit netværk.',
   wifiScanFailed: 'Kunne ikke søge efter netværk. Prøv igen, eller indtast navnet selv.',
   wifiPassword: 'Indtast adgangskode',
   wifiConnect: 'Tilslut',
@@ -475,6 +474,8 @@ const da: Messages = {
   stereoPairEndWarn: 'Begge højttalere spiller derefter hver for sig i fuld stereo igen.',
   stereoPairWith: 'Parret med {name}. Denne højttaler spiller {side}.',
   stereoPairAlone: 'Denne højttaler spiller kun {side}, men dens partner kan ikke findes.',
+  stereoPairOnly: 'Spiller kun {side}',
+  stereoPairGone: 'Stereopartner ikke fundet',
   stereoPairFailed: 'Parring mislykkedes',
   stereo_left: 'venstre',
   stereo_right: 'højre',
@@ -535,13 +536,11 @@ const da: Messages = {
     'Denne højttaler er gået ned. Hvis du rapporterer det, kan fejlen blive rettet.',
   crashReportAction: 'Rapporter dette nedbrud',
   crashReportDismiss: 'Luk',
+  crashReportTitle: 'Rapporter nedbrud',
   crashReportPreview:
-    'Det her er præcis, hvad rapporten siger. Den forlader først denne side, når du åbner den på GitHub, og sendes først, når du indsender den der.',
-  crashReportTitleLabel: 'Titel',
+    'Denne højttaler er gået ned. Rapporten sendes først, når du selv indsender den på GitHub.',
   crashReportBodyLabel: 'Rapport',
-  crashReportOpen: 'Åbn rapporten på GitHub',
-  crashReportAttach:
-    'Vedhæft derefter supportpakken ({path}) til sagen: den indeholder de fulde logfiler.',
+  crashReportOpen: 'Åbn på GitHub',
   updateBadge: 'Opdatering',
   updatesNewBadge: 'Ny',
   stereoSideLeft: 'Venstre',
@@ -597,16 +596,17 @@ const da: Messages = {
   addPickOther: 'Vælg en anden højttaler',
   addSetupTitle: 'Sæt højttaleren i opsætningstilstand',
   addSetupText: 'Til en højttaler, der endnu ikke er på dit Wi-Fi, f.eks. en ny eller nulstillet.',
-  addSetupHold: 'Hold Preset 2 og Lydstyrke − nede i 5 sekunder.',
-  addSetupLight: 'Lyset blinker ravgult.',
+  addSetupHold: 'Hold Preset 2 og Lydstyrke − nede i 10 sekunder.',
+  addSetupLight: 'Lyset bliver ravgult og bliver ved med at lyse.',
+  addSetupSee: 'Lyset er ravgult',
   addSetupSt300:
     'SoundTouch 300 har ingen knap til dette. Tænd den: finder den intet kendt Wi-Fi, opretter den sit eget netværk inden for ca. 2 minutter.',
-  addSetupLink: 'Hold begge knapper nede i 10 sekunder. Lyset blinker ravgult.',
+  addSetupLink:
+    'Hold begge knapper nede i 10 sekunder. Lyset bliver ravgult og bliver ved med at lyse.',
   addSetupJoin: 'Forbind din telefon til højttalerens netværk, SoundTap …, og vælg dit Wi-Fi der.',
   addSetupBack: 'Kom så tilbage hertil.',
   addSetupWaiting: 'Leder efter den nye højttaler…',
-  addNotFoundHint:
-    'Er den ikke på dit Wi-Fi endnu? Sæt den i opsætningstilstand: hold Preset 2 og Lydstyrke − nede i 5 sekunder, til lyset blinker ravgult (Wireless Link: begge knapper; en SoundTouch 300 gør det selv, når den ikke finder noget kendt Wi-Fi).',
+  addNoneWeb: 'Sørg for, at din SoundTouch er tændt og forbundet til dit Wi-Fi-netværk.',
   addSetupBoseApp:
     'Har den stadig Bose-software og intet Wi-Fi? Så installer via opsætningstilstand.',
   addSetupBoseGo: 'Installer via opsætningstilstand',

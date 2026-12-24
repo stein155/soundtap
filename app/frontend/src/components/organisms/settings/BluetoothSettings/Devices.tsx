@@ -3,14 +3,11 @@
 
 import { useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button } from '../../../atoms/Button';
-import { Grip } from '../../../atoms/Grip';
 import { Icon } from '../../../atoms/Icon';
+import { ConfirmSheet } from '../../../molecules/ConfirmSheet';
 import { SetMenu } from '../../../molecules/SetMenu';
-import { SheetModal } from '../../../molecules/SheetModal';
 import { useI18n } from '../../../../lib/i18n';
 import type { BluetoothDevice } from '../../../../lib/api';
-import { paragraph } from '../../../../ui/roles';
 import { Tap } from '../../../../ui/Tap';
 import {
   asDiv,
@@ -18,7 +15,6 @@ import {
   gutter,
   inheritFont,
   leading,
-  safeBottom,
   weight,
   wrapAnywhere,
 } from '../../../../ui/tokens';
@@ -65,27 +61,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sheet: { ...asDiv, paddingHorizontal: 16, paddingBottom: safeBottom(28) },
-  ask: { ...asDiv, alignItems: 'center', paddingTop: 18, paddingBottom: 20 },
-  askTitle: {
-    ...inheritFont,
-    marginTop: 14,
-    fontSize: 17,
-    ...weight(700),
-    textAlign: 'center',
-    color: color.ink,
-  },
-  askBody: {
-    ...inheritFont,
-    maxWidth: 260,
-    marginTop: 6,
-    fontSize: 13,
-    lineHeight: leading(13, 1.5),
-    textAlign: 'center',
-    color: color.ink3,
-  },
-  actions: { ...asDiv, gap: 10 },
-  full: { width: '100%' },
 });
 
 const nameOf = (d: BluetoothDevice) => d.name || d.address;
@@ -123,8 +98,8 @@ function DeviceRow({
   );
 }
 
-// Asks before a device is forgotten, in a sheet from the bottom: it has to pair again after.
-function ForgetSheet({
+// Asks before a device is forgotten: it has to pair again after.
+function ForgetDevice({
   device,
   onForget,
   onClose,
@@ -134,41 +109,21 @@ function ForgetSheet({
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useI18n();
-  // The device stays named while the sheet slides away after a choice.
+  // The device stays named while the dialog leaves after a choice.
   const [shown, setShown] = useState(device);
   if (device && device !== shown) setShown(device);
-  const title = shown ? t('bluetoothForgetAsk', { name: nameOf(shown) }) : '';
   return (
-    <SheetModal open={device !== null} onClose={onClose} label={title} frame="form">
-      {(close) => (
-        <View style={s.sheet}>
-          <Grip />
-          <View style={s.ask}>
-            <Tile icon="bluetooth" size={48} />
-            <Text role="heading" aria-level={2} style={s.askTitle}>
-              {title}
-            </Text>
-            <Text {...paragraph} style={s.askBody}>
-              {t('bluetoothForgetBody')}
-            </Text>
-          </View>
-          <View style={s.actions}>
-            <Button
-              variant="destructive"
-              onPress={() => {
-                close();
-                if (shown) onForget(shown);
-              }}
-            >
-              {t('wifiForget')}
-            </Button>
-            <Button variant="ghost" style={s.full} onPress={close}>
-              {t('cancel')}
-            </Button>
-          </View>
-        </View>
-      )}
-    </SheetModal>
+    <ConfirmSheet
+      open={device !== null}
+      title={shown ? t('bluetoothForgetAsk', { name: nameOf(shown) }) : ''}
+      body={t('bluetoothForgetBody')}
+      confirmLabel={t('wifiForget')}
+      destructive
+      onConfirm={() => {
+        if (shown) onForget(shown);
+      }}
+      onClose={onClose}
+    />
   );
 }
 
@@ -211,7 +166,7 @@ export function PairedDevices({
         {open &&
           devices.map((d) => <DeviceRow key={d.address} device={d} onMore={() => setAsking(d)} />)}
       </SetMenu>
-      <ForgetSheet device={asking} onForget={onForget} onClose={() => setAsking(null)} />
+      <ForgetDevice device={asking} onForget={onForget} onClose={() => setAsking(null)} />
     </>
   );
 }

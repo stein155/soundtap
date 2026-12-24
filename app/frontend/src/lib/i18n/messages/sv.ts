@@ -12,14 +12,11 @@ const sv: Messages = {
   bluetoothForgetFailed: 'Det gick inte att glömma {name}',
   whatsNew: 'Nyheter',
   offline: 'Offline',
-  offlineHelpPower:
-    'Kontrollera att högtalaren har ström och att den här telefonen eller datorn är på samma Wi-Fi.',
-  offlineHelpReplug:
-    'Dra ur högtalarens kontakt, vänta tio sekunder och sätt i den igen. Högtalaren är tillbaka efter ungefär en minut.',
-  offlineHelpAmber:
-    'Ett orange Wi-Fi-ljus (SoundTouch 10) betyder att högtalaren saknar Wi-Fi. Om dess installationsnätverk syns, anslut till det för att ställa in Wi-Fi igen.',
-  offlineHelpBlink:
-    'Ett blinkande vitt ljus betyder att högtalaren fortfarande ansluter. Ge den en minut.',
+  offlineTry: 'Prova detta',
+  offlinePowerTitle: 'Kontrollera ström och Wi-Fi',
+  offlinePower: 'Är den på, och är den här telefonen på samma Wi-Fi-nätverk?',
+  offlinePlugTitle: 'Dra ur kontakten',
+  offlinePlug: 'Sätt i den igen efter tio sekunder. Högtalaren är tillbaka efter ungefär en minut.',
   display: 'Skärm',
   standbyClock: 'Klocka i viloläge',
   clockFormat: 'Visa tiden som',
@@ -204,6 +201,8 @@ const sv: Messages = {
   wifiSetupHint:
     'Välj nätverket högtalaren ska använda. Under bytet kan högtalaren och den här appen tappa anslutningen en kort stund.',
   wifiNoNetworks: 'Inga nätverk hittades',
+  wifiNoNetworksHint:
+    'Flytta högtalaren närmare routern, eller skriv in namnet på ditt nätverk själv.',
   wifiScanFailed: 'Det gick inte att söka efter nätverk. Försök igen eller ange namnet själv.',
   wifiPassword: 'Ange lösenord',
   wifiConnect: 'Anslut',
@@ -475,6 +474,8 @@ const sv: Messages = {
   stereoPairEndWarn: 'Båda högtalarna spelar sedan var för sig i full stereo igen.',
   stereoPairWith: 'Ihopparad med {name}. Den här högtalaren spelar {side}.',
   stereoPairAlone: 'Den här högtalaren spelar bara {side}, men dess partner hittas inte.',
+  stereoPairOnly: 'Spelar bara {side}',
+  stereoPairGone: 'Stereopartnern hittades inte',
   stereoPairFailed: 'Det gick inte att para ihop',
   stereo_left: 'vänster',
   stereo_right: 'höger',
@@ -534,13 +535,11 @@ const sv: Messages = {
   crashReportFound: 'Den här högtalaren har kraschat. Om du rapporterar det kan felet åtgärdas.',
   crashReportAction: 'Rapportera den här kraschen',
   crashReportDismiss: 'Stäng',
+  crashReportTitle: 'Rapportera en krasch',
   crashReportPreview:
-    'Det här är exakt vad rapporten säger. Den lämnar den här sidan först när du öppnar den på GitHub och skickas först när du skickar in den där.',
-  crashReportTitleLabel: 'Titel',
+    'Den här högtalaren har kraschat. Rapporten skickas först när du själv skickar in den på GitHub.',
   crashReportBodyLabel: 'Rapport',
-  crashReportOpen: 'Öppna rapporten på GitHub',
-  crashReportAttach:
-    'Bifoga sedan supportpaketet ({path}) i ärendet: det innehåller de fullständiga loggarna.',
+  crashReportOpen: 'Öppna på GitHub',
   updateBadge: 'Uppdatering',
   updatesNewBadge: 'Ny',
   stereoSideLeft: 'Vänster',
@@ -598,16 +597,16 @@ const sv: Messages = {
   addSetupTitle: 'Sätt högtalaren i installationsläge',
   addSetupText:
     'För en högtalare som inte är på ditt Wi-Fi än, till exempel en ny eller återställd.',
-  addSetupHold: 'Håll in Preset 2 och Volym − i 5 sekunder.',
-  addSetupLight: 'Lampan blinkar orange.',
+  addSetupHold: 'Håll in Preset 2 och Volym − i 10 sekunder.',
+  addSetupLight: 'Lampan blir orange och fortsätter lysa.',
+  addSetupSee: 'Lampan lyser orange',
   addSetupSt300:
     'SoundTouch 300 har ingen knapp för det här. Slå på den: hittar den inget känt Wi-Fi skapar den sitt eget nätverk inom ungefär 2 minuter.',
-  addSetupLink: 'Håll in båda knapparna i 10 sekunder. Lampan blinkar orange.',
+  addSetupLink: 'Håll in båda knapparna i 10 sekunder. Lampan blir orange och fortsätter lysa.',
   addSetupJoin: 'Anslut telefonen till högtalarens nätverk, ”SoundTap …”, och välj ditt Wi-Fi där.',
   addSetupBack: 'Kom sedan tillbaka hit.',
   addSetupWaiting: 'Letar efter den nya högtalaren …',
-  addNotFoundHint:
-    'Är den inte på ditt Wi-Fi än? Sätt den i installationsläge: håll in Preset 2 och Volym − i 5 sekunder, tills lampan blinkar orange (Wireless Link: båda knapparna; en SoundTouch 300 gör det själv när den inte hittar något känt Wi-Fi).',
+  addNoneWeb: 'Se till att din SoundTouch är på och ansluten till ditt Wi-Fi-nätverk.',
   addSetupBoseApp:
     'Har den fortfarande Bose-programvara och inget Wi-Fi? Installera då via installationsläget.',
   addSetupBoseGo: 'Installera via installationsläge',
