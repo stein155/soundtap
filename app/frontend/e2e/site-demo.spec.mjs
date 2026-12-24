@@ -37,7 +37,7 @@ test('the demo plays a preset and asks no server for it', async ({ page }) => {
 
 test('the demo keeps the volume it is given and stops', async ({ page }) => {
   await page.goto(`${DEMO}?lang=nl&rooms=Woonkamer,Keuken,Slaapkamer,TV`);
-  await page.getByRole('button', { name: 'Volume Woonkamer' }).click();
+  await page.getByRole('button', { name: 'Volume van Woonkamer' }).click();
   const slider = page.getByRole('slider', { name: 'Volume' }).first();
   await expect(slider).toHaveAttribute('aria-valuenow', '28');
   await slider.focus();

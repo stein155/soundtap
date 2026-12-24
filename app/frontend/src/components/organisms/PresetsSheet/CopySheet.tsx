@@ -105,7 +105,7 @@ function ResultRow({
       <Lines name={room.name} lines={writtenLines(undone ?? written, t, !!undone)} live />
       {!undone && written.done.length > 0 && (
         <Tap
-          label={`${t('undo')} ${room.name}`}
+          label={t('undoOn', { name: room.name })}
           onPress={onUndo}
           busy={undoing}
           style={p.undo}

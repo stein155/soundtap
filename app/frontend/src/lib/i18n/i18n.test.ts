@@ -67,6 +67,32 @@ describe('interpolation', () => {
   });
 });
 
+describe('a label with a name in it', () => {
+  beforeAll(async () => loadLanguage('tr'));
+
+  // Turkish puts the name first where English puts it last: the name has its own place in
+  // each sentence, and is not glued behind a word.
+  it.each([
+    ['volumeOf', 'Mutfak ses düzeyi'],
+    ['playWhat', 'Çal: Mutfak'],
+    ['connectingWhat', 'Bağlanılıyor: Mutfak'],
+    ['undoOn', 'Mutfak: geri al'],
+    ['removeWhat', 'Kaldır: Mutfak'],
+    ['wifiForgetNamed', 'Mutfak ağını unut'],
+  ] as const)('%s', (key, text) => {
+    expect(makeT('tr')(key, { name: 'Mutfak' })).toBe(text);
+    const without = LANGS.map((l) => l.code).filter(
+      (lang) => !(messages(lang)[key] ?? '').includes('{name}')
+    );
+    expect(without).toEqual([]);
+  });
+
+  it('has a place for a preset’s state and for a volume’s number', () => {
+    expect(makeT('tr')('presetState', { slot: 2, state: 'Boş' })).toBe('2. ön ayar, Boş');
+    expect(makeT('tr')('volumeNumber', { n: 20 })).toBe('Ses düzeyi 20');
+  });
+});
+
 describe('dictionaries', () => {
   it('has the number in every language’s numbered preset', () => {
     const without = LANGS.map((l) => l.code).filter(
@@ -264,6 +290,7 @@ describe('translation quality', () => {
     'podcast', // da, de, fr, nl and more
     'podcasts',
     'preset slot', // "Preset {slot}" in de, it, nl: the word Bose's app uses
+    'preset slot state', // the same, with what is on it
     'update  name', // "Update · {name}" in de and nl
     'volume n', // "volume {n}" in af, fr, it, nl, pt
   ]);

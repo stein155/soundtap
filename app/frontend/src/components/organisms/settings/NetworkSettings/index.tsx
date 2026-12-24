@@ -170,7 +170,7 @@ function SavedNetworks({
             <RowText>{n.ssid}</RowText>
             <TextButton
               style={{ alignSelf: 'center' }}
-              label={`${t('wifiForget')} ${n.ssid}`}
+              label={t('wifiForgetNamed', { name: n.ssid })}
               onPress={() => {
                 void forget(n.id);
               }}

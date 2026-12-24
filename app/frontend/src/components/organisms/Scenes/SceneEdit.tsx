@@ -103,7 +103,7 @@ function RoomRow({
           <VolumeSlider
             showValue
             look="member"
-            label={`${name} ${t('volume')}`}
+            label={t('volumeOf', { name })}
             value={volume}
             onChange={(next) => onChange({ on, volume: next })}
           />

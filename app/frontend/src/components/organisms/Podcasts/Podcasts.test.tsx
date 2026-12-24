@@ -120,7 +120,7 @@ describe('Podcasts', () => {
   });
 
   it.each([
-    ['starting', `Connecting… ${today.title}`],
+    ['starting', `Connecting: ${today.title}`],
     ['playing', `Playing ${today.title}`],
   ] as const)('keeps the button of an episode that is %s, and opens it', async (status, name) => {
     const on = open({ player: on1(status) });

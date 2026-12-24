@@ -70,7 +70,7 @@ export function CardVolumes({ group, volume, onMute }: Props): ReactElement {
           </Text>
           <VolumeSlider
             look="panel"
-            label={`${t('volume')} ${member.name}`}
+            label={t('volumeOf', { name: member.name })}
             value={member.volume}
             onChange={(v) => volume.setRoomVolume(member, v)}
             onMute={() => onMute(member)}

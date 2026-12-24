@@ -98,7 +98,9 @@ export function EditAlarm({ onDelete, onBack, ...props }: Props): ReactElement {
         <SetItem
           icon="volume"
           label={t('alarmLoud')}
-          desc={ownVolume(alarm) ? t('alarmOwnVolume') : `${t('volume')} ${alarm.volume ?? 0}`}
+          desc={
+            ownVolume(alarm) ? t('alarmOwnVolume') : t('volumeNumber', { n: alarm.volume ?? 0 })
+          }
           onPress={() => setPart('loud')}
         />
       </SetMenu>

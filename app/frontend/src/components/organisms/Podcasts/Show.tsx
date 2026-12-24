@@ -109,7 +109,7 @@ function Head({
 // What the row of the episode that plays or is about to says to a screen reader.
 function saying(state: RowState, title: string, t: ReturnType<typeof useI18n>['t']) {
   if (state === 'playing') return t('playingWhat', { name: title });
-  return state === 'starting' ? `${t('connecting')} ${title}` : undefined;
+  return state === 'starting' ? t('connectingWhat', { name: title }) : undefined;
 }
 
 // A show: play it as its preset would, follow it, or play one of its newest episodes.

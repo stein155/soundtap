@@ -63,7 +63,7 @@ interface Props {
 export function VolumePanel({ open, onClose, name, group, volume, onMute }: Props): ReactElement {
   const { t } = useI18n();
   return (
-    <SheetModal open={open} onClose={onClose} label={`${t('volume')} ${name}`} frame="volume">
+    <SheetModal open={open} onClose={onClose} label={t('volumeOf', { name })} frame="volume">
       {(close) => (
         <>
           <Grip />

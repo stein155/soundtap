@@ -53,7 +53,7 @@ function Member({
         <View style={sp.vol}>
           <VolumeSlider
             look="member"
-            label={`${room.name} ${t('volume')}`}
+            label={t('volumeOf', { name: room.name })}
             value={room.volume}
             onChange={onVolume}
             showValue

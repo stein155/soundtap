@@ -31,8 +31,8 @@ function End({
 }): ReactElement {
   const { t } = useI18n();
   const label = {
-    idle: `${t('play')} ${title}`,
-    starting: `${t('connecting')} ${title}`,
+    idle: t('playWhat', { name: title }),
+    starting: t('connectingWhat', { name: title }),
     playing: t('playingWhat', { name: title }),
   }[state];
   return (

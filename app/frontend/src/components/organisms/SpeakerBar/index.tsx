@@ -236,7 +236,7 @@ export function SpeakerBar({
       </Tap>
       {onVolume && (
         <Tap
-          label={`${t('volume')} ${name}`}
+          label={t('volumeOf', { name })}
           onPress={onVolume}
           disabled={!!update}
           style={[s.vol, !!update && s.waiting]}

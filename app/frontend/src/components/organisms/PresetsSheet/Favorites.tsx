@@ -139,7 +139,7 @@ export function Favorites({
           <HoldKey label={t('moreFor', { name: t('favorite') })} onPress={hold} style={p.remove} />
           {item && !saving && (
             <Tap
-              label={`${t('remove')} ${item.name}`}
+              label={t('removeWhat', { name: item.name })}
               onPress={() => onRemove(item)}
               style={p.remove}
             >
