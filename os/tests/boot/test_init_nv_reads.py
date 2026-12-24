@@ -100,7 +100,7 @@ class NVReads(unittest.TestCase):
         self.assertEqual(trace.stat().st_size, 32768)
 
     def test_a_link_at_the_trimmed_trace_takes_no_trim(self) -> None:
-        """soundtapd can make the trace long and link its .tmp name: the trim writes no target."""
+        """The trace soundtapd made long, with a link at its .tmp name: the trim writes no target."""
         self.init.stub("init.d-soundtap")
         target = self.root / "roots-file"
         target.write_text("root's\n")
