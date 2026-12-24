@@ -384,6 +384,10 @@ func TestProxiedRoutesKeepTheirLimits(t *testing.T) {
 	}
 	// The update under its new name, as /api/devices/{id}/api/update sends it, waits as long
 	// as under its old one: the peer downloads and writes the package before it answers.
+	if proxyTimeout(coreUpdatePath) <= uploadReadTimeout {
+		t.Fatal("a proxied update gives up before the peer can download the release")
+	}
+
 	if got, want := proxyTimeout(routePath("/api/devices/SN1/api/update")), proxyTimeout(coreUpdatePath); got != want {
 		t.Fatalf("proxied /api/update waits %v, /api/core-update %v", got, want)
 	}

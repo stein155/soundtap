@@ -71,8 +71,8 @@ func proxyTimeout(route string) time.Duration {
 	case route == restorePath, route == "/api/factory-reset":
 		return ConfirmWindow + restoreDeadline + pressSlack
 	case needsPress(&http.Request{Method: http.MethodPost, URL: &url.URL{Path: route}}):
-		// Neither an upload (the press is for ?install=1, not in route) nor a fetched update
-		// needs the press: both get their own time below.
+		// Never an upload, whose press depends on ?install=1, which route does not carry, nor a
+		// fetched update, which needs none: both get their own time below.
 		return ConfirmWindow + pressSlack
 	case route == firmwareUploadPath, route == "/api/speaker/notify":
 		return uploadReadTimeout
