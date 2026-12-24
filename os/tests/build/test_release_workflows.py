@@ -1011,7 +1011,7 @@ def job_of(text: str, name: str) -> str:
 def jobs_of(text: str) -> dict[str, str]:
     """Every job of a workflow by name, in the file's order: each from its key to the next job's."""
     jobs = re.split(r"\n  (?=[a-z-]+:\n)", text.split("\njobs:\n", 1)[1])
-    return {job.split(":", 1)[0]: job for job in jobs}
+    return {job.split(":", 1)[0].strip(): job for job in jobs}
 
 
 def sign_steps() -> list[dict]:

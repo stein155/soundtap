@@ -285,7 +285,8 @@ speaker's name in your router's list of devices, or open `http://soundtap.local`
 SoundTap has [not been tested on these models yet](compatibility.md#not-tested-yet), so it stays on
 trial until you approve it. Get the speaker on your network within the hour (below). Then play
 something, open the speaker's page or the SoundTap app, and answer whether sound and network work.
-Until you have answered it installs no update.
+Until you have answered it installs no update; the compatibility page says what happens without an
+answer or without a network.
 
 ### Put the speaker on your Wi-Fi
 

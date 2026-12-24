@@ -9,7 +9,7 @@ line here is a file of a fake sysfs.
 import tempfile
 import unittest
 
-from boot.init_script import LIB, InitScript
+from boot.init_script import LIB, InitScript, init_text
 
 BASE = 576  # gpio2's chip base on a 6.12 kernel; the script takes it as an argument
 AMP = BASE + 11
@@ -45,16 +45,17 @@ class Series3AmpStart(unittest.TestCase):
     def test_only_the_series_iii_runs_it(self) -> None:
         """select_audio_output calls it once on the exact variants spotty3 and mojo3, and on no other."""
         # select_audio_output finds gpio2 under the real /sys and makes its pipes under the real /run.
+        self.assertEqual(init_text().count('series3_amp_start "'), 1)
         audio = (LIB / "audio.sh").read_text()
         for real, fake in (("/sys/class/gpio/gpiochip", self.gpio / "gpiochip"), ("/run/soundtap", self.init.run_dir)):
-            self.assertIn(real, audio)
+            self.assertIn(real, audio, f"audio.sh no longer names {real}")
             audio = audio.replace(real, str(fake))
         chip = self.init.sys / f"devices/481ac000.gpio/gpiochip{BASE}"
         chip.mkdir(parents=True)
         (self.gpio / f"gpiochip{BASE}").symlink_to(chip)
         for name in ("CMD_VARIANT", "PROC_VARIANT"):
             for variant in ("", "rhino", "spotty", "mojo", "burns", "lisa2", "spotty33", "Mojo3", "mojo3 x", "spotty3", "mojo3"):
-                r = self.init.run(f"{audio}\nseries3_amp_start() {{ echo ran \"$@\"; }}\n"
+                r = self.init.run(f'{audio}\nseries3_amp_start() {{ echo ran "$@"; }}\n'
                                   "sa5_amp_start() { :; }\nbus_writers() { :; }\n"
                                   f"MODEL=st10 NOCODEC=0\nunset CMD_VARIANT PROC_VARIANT\n{name}='{variant}'\n"
                                   "set_audio_defaults\nselect_audio_output")
