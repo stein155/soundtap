@@ -41,7 +41,7 @@ func (s *Server) alarmPlays(ctx context.Context, level alarmLevel) {
 	}
 
 	s.alarmMu.Lock()
-	s.alarmSource, s.alarmFading = source, level
+	s.alarmPlaying, s.alarmFading = source, level
 	s.alarmMu.Unlock()
 }
 
@@ -89,7 +89,7 @@ func (s *Server) AlarmRun(ctx context.Context) json.RawMessage {
 	run, err := json.Marshal(alarmRun{
 		ID: s.alarmRinging, Fired: s.alarmFired[s.alarmRinging], Started: s.alarmStarted,
 		Raised: s.alarmRaised, From: s.alarmRaisedFrom, Level: s.alarmLevel, Volume: volume,
-		Plays: s.alarmSource != "" && playing.Source == s.alarmSource,
+		Plays: s.alarmPlaying != "" && playing.Source == s.alarmPlaying,
 		To:    s.alarmFading.to, Step: s.alarmFading.step,
 	})
 	if err != nil {

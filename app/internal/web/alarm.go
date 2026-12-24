@@ -386,7 +386,7 @@ func (s *Server) newAlarmRun(parent context.Context, alarmID string) context.Con
 	}
 
 	s.alarmStop, s.alarmRinging = cancel, alarmID
-	s.alarmStarted, s.alarmSource, s.alarmFading = s.wallClock(), "", alarmLevel{}
+	s.alarmStarted, s.alarmPlaying, s.alarmFading = s.wallClock(), "", alarmLevel{}
 	s.alarmMu.Unlock()
 
 	return ctx
