@@ -46,12 +46,13 @@ class EntryTree:
         """Lay out the tree in tmp."""
         self.tree = Path(tmp)
         (self.tree / "os/tests/installer").mkdir(parents=True)
+        (self.tree / "os/tests/boot").mkdir()
         (self.tree / "tools/ci").mkdir(parents=True)
         (self.tree / "os/VERSION").write_text("0.3.1\n")
         for name in ("run-ci.sh", "run-build.sh"):
             shutil.copy(ROOT / "tools/ci" / name, self.tree / "tools/ci" / name)
         for name in ("os/tests/installer/nandsim-install-test.sh", "os/tests/installer/rootfs-run-test.sh",
-                     "tools/ci/buildroot-reuse.sh"):
+                     "os/tests/boot/slot-boot-test.sh", "tools/ci/buildroot-reuse.sh"):
             (self.tree / name).write_text(STUB_SCRIPT)
         self.make = self.tree / "make"
         self.make.write_text(STUB_MAKE)
@@ -178,6 +179,21 @@ class RunBuildTest(unittest.TestCase):
             self.assertEqual(t.calls("scripts.calls"), [
                 "nandsim-install-test.sh dist/SoundTap-0.3.1.stu SCENARIOS=",
                 "nandsim-install-test.sh dist/SoundTap-0.3.1.stu SCENARIOS=wla/8/none"])
+
+    def test_boot_installs_and_then_boots_what_the_install_left(self) -> None:
+        """The boot step installs on the untested boards and boots the result; a failed install boots nothing."""
+        with tempfile.TemporaryDirectory() as tmp:
+            t = EntryTree(tmp)
+            result = t.run("run-build.sh", "boot")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            install = "nandsim-install-test.sh dist/SoundTap-0.3.1.stu"
+            self.assertEqual([c.split(" SCENARIOS")[0] for c in t.calls("scripts.calls")], [
+                install, "slot-boot-test.sh dist/SoundTap-0.3.1.stu output/boot-nand"])
+            (t.tree / "scripts.calls").unlink()
+            gate = t.tree / "os/tests/installer/nandsim-install-test.sh"
+            gate.write_text(STUB_SCRIPT + "exit 1\n")
+            self.assertNotEqual(t.run("run-build.sh", "boot").returncode, 0)
+            self.assertEqual([c.split(" SCENARIOS")[0] for c in t.calls("scripts.calls")], [install])
 
     def test_unknown_steps_are_refused(self) -> None:
         """An unknown step is refused before anything runs."""

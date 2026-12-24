@@ -25,7 +25,7 @@ OS image, package and install gate. Without arguments the script runs every
 step side by side, each into `output/ci/<step>.log` (the web build goes to a scratch directory,
 not the Go embed directory), so a run takes as long as its slowest step, not the sum.
 `make lint` is separate from `make test` and includes `cargo test` alongside formatting and static analysis.
-`tools/ci/run-build.sh` builds the image and the package and runs the install gate, in Build, in
+`tools/ci/run-build.sh` builds the image and the package and runs the install gate and the [boot test](boot-test.md), in Build, in
 the OS build of a pull request and on a build host ([ADR 0011](../../decisions/0011-one-buildroot-pipeline.md)).
 
 | Part of the product | What is tested | Where the tests live | Command |

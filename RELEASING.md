@@ -31,7 +31,7 @@ The release publishes only a commit on which CI (`build-stu.yml`) passed on `mai
 A release goes out only when the maintainer says so, every time. Before that it travels one route:
 
 1. **CI on `main`.** Every push to `main` runs CI (`build-stu.yml`) and, unless it changes
-   only docs or a release's hardware reports, Build (`build.yml`): the checks, the image and the install gate on every model.
+   only docs or a release's hardware reports, Build (`build.yml`): the checks, the image, the install gate on every model and the boot test of the untested boards.
    No speaker is touched ([ADR 0117](docs/decisions/0117-no-automated-speaker-install.md)). A
    red run on `main` is a bug to fix before anything moves on.
 2. **Soak.** The production candidate (step 1 of [Steps](#steps)) runs for **24 hours** on the maintainer's
@@ -114,7 +114,10 @@ again. The check proves which UI the images come from, not that they look right.
    also builds the preview package `SoundTap-X.Y.Z-preview.stu`: the same payloads with
    the preview build of the installer, the only package a preview model installs from
    ([ADR 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md)). The result is the run's `candidate` artifact,
-   together with the commit it was built from and its profile. Release refuses an alpha
+   together with the commit it was built from and its profile. The run is green only when the
+   install gate and the [boot test](docs/contributors/testing/boot-test.md) of the untested boards
+   ([ADR 0144](docs/decisions/0144-untested-models-in-the-ordinary-package.md)) pass on that candidate, and Release
+   takes no other. Release refuses an alpha
    candidate ([ADR 0011](docs/decisions/0011-one-buildroot-pipeline.md)); pushes to
    `main` build alpha. Each hosted run starts with a fresh Buildroot output tree. It restores only source
    downloads and compiler-cache entries; it does not restore a configured Buildroot tree,
@@ -239,7 +242,7 @@ approval of the `rollout` environment instead of a second dispatch:
    The run summary states the hardware reports: **skipped for an alpha** (ADR 0140), whose bench
    speakers are the rollout approval.
 2. **Build**: the push of the release commit builds it as production (`build.yml`), next to CI,
-   with the install gate and the CVE check in the same run. This run waits for that Build to be
+   with the install gate, the boot test and the CVE check in the same run. This run waits for that Build to be
    green and takes its candidate, so a release is built once, and a second dispatch (after a
    failed step) builds nothing. When the commit has no production Build at all (a push of only
    docs, or a release commit that was not the last of its push), the run dispatches one of `main`,

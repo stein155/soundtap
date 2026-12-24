@@ -48,7 +48,12 @@
 #                            environment: real NAND in a five-year-old speaker has
 #                            bad blocks, and an installer that cannot write around
 #                            them works only on a clean chip.
-#                 cut        literal word "cut": add the power-cut case
+#                 cut        literal word "cut": add the power-cut case, before the good install
+#   NANDSIM_EXPORT  directory that gets the NAND of each scenario as the install left it,
+#               <model>-<slot>-<badblocks>.nand: 256 MiB without OOB, then a block of text that
+#               names the scenario, the bad blocks and the package. The boot test starts our U-Boot on it
+#               (os/tests/boot/slot-boot-test.sh), so the default scenarios are then those of
+#               the untested boards (ADR 0144)
 #   MODEL, SLOT, BADBLOCKS   one scenario in the old spelling (BADBLOCKS comma-separated)
 #   NODE_IMAGE  image that builds the web UI (default node:24)
 #   NANDSIM_IMAGE_CACHE  directory that keeps the guest image as a docker save tarball between
@@ -130,13 +135,28 @@ docker run --rm --user "${HOST_UID}:${HOST_GID}" -e HOME=/tmp -e GOPATH=/tmp/go 
 
 # The model table's cells, unless the caller named its own.
 CELLS=
+UNTESTED_CELLS=
 # shellcheck source=/dev/null # written by os/support/gate_cells.py above
 . "${WORK}/models.env"
+EXPORTS=
+if [ -n "${NANDSIM_EXPORT:-}" ]; then
+  SCENARIOS=${SCENARIOS:-${UNTESTED_CELLS}}
+  mkdir -p "${NANDSIM_EXPORT}" "${WORK}/export"
+  # A disk per scenario: the chip, and one eraseblock for the text at its end.
+  for sc in ${SCENARIOS}; do
+    name=$(printf %s "${sc}" | tr / -)
+    rm -f "${NANDSIM_EXPORT:?}/${name:?}.nand"
+    truncate -s $((0x10020000)) "${WORK}/export/${name}.nand"
+    EXPORTS="${EXPORTS} ${name}"
+  done
+fi
 SCENARIOS=${SCENARIOS:-${CELLS}}
+PACKAGE_SHA=$(sha256sum "${WORK}/update${n}.stu")
 echo "== assemble the guest (scenarios: ${SCENARIOS})"
 {
   grep '^M_' "${WORK}/models.env"
   echo "PKGS=\"${PKGS}\""
+  echo "PACKAGE_SHA=${PACKAGE_SHA%% *}"
   echo "SCENARIOS=\"${SCENARIOS}\""
   cat "${WORK}/expect.env"
 } >"${WORK}/guest.env"
@@ -157,7 +177,7 @@ ip link set lo up
 # One guest per scenario: the host names it on the kernel command line.
 for a in $(cat /proc/cmdline); do case $a in sc=*) SCENARIOS=${a#sc=} ;; esac; done
 modprobe ubi
-for m in zstd lzo deflate; do modprobe "$m" 2>/dev/null || true; done
+for m in zstd lzo deflate virtio_blk; do modprobe "$m" 2>/dev/null || true; done
 modprobe ubifs
 
 SC=boot
@@ -299,6 +319,26 @@ power_cut() {
   assert_slot_unbootable "after the power cut"
   # What a speaker does after power returns: soundtapd starts again.
   start_daemon
+}
+
+# The chip as the install left it, for the boot test: every partition's data at its own
+# offset, a bad block as 0xff, and the scenario behind it. Read back, since a short copy
+# would only show as a boot that fails.
+export_nand() {
+  at=0
+  for m in 0 1 2 3 4 5 6 7 8 9 10 11 12; do
+    nanddump --omitoob --bb=padbad "/dev/mtd$m" 2>/dev/null | dd of=/dev/vda bs=131072 seek="$at" iflag=fullblock conv=notrunc 2>/dev/null
+    size=$(cat "/sys/class/mtd/mtd$m/size")
+    want=$(nanddump --omitoob --bb=padbad "/dev/mtd$m" 2>/dev/null | sha256sum)
+    [ "$(dd if=/dev/vda bs=131072 skip="$at" count=$((size / 131072)) 2>/dev/null | sha256sum)" = "$want" ] ||
+      fail "the export of mtd$m differs from the chip"
+    at=$((at + size / 131072))
+  done
+  printf 'scenario=%s\nvariant=%s\nmodule=%s\nrunning=%s\ninstalled=%s\nbadblocks=%s\npackage=%s\n' \
+    "$SC" "$VARIANT" "$MTYPE" "$RUNNING" "$TARGET" "${BBARG#badblocks=}" "$PACKAGE_SHA" |
+    dd of=/dev/vda bs=131072 seek=2048 conv=notrunc,sync 2>/dev/null
+  sync
+  echo "exported the NAND of $SC"
 }
 
 scenario() {
@@ -481,6 +521,7 @@ scenario() {
   sed 1,5d /tmp/snap.base >/tmp/snap.base.rest
   sed 1,5d /tmp/snap.now >/tmp/snap.now.rest
   cmp -s /tmp/snap.base.rest /tmp/snap.now.rest || { diff /tmp/snap.base.rest /tmp/snap.now.rest >&2 || true; fail "a partition that must not move changed"; }
+  [ ! -b /dev/vda ] || export_nand
   echo "scenario $SC passed in $(( $(date +%s) - t0 )) s"
 }
 
@@ -525,7 +566,7 @@ if [ "$GUEST_ARCH" = amd64 ]; then cp -L /lib64/ld-linux-x86-64.so.2 "$root/lib6
 # ubifs asks the crypto layer for its compressors by name at mount time, which
 # --show-depends cannot see: without zstd and lzo it loads and then refuses
 # every volume with "cannot initialize compressor".
-for m in nandsim ubi ubifs zstd lzo deflate crc32c_generic; do
+for m in nandsim ubi ubifs zstd lzo deflate crc32c_generic virtio_blk; do
   modprobe --show-depends -S "$KVER" "$m" 2>/dev/null || true
 done \
   | awk '/^insmod/ {print $2}' | sort -u >/work/modlist
@@ -556,16 +597,19 @@ echo "qemu accelerator: $accel"
 # Each guest is one vCPU and the scenarios share nothing, so they run at the same time:
 # without KVM a scenario costs 12 minutes, and in turn they took half the job.
 boot() {
+  sc=$1
+  disk=/work/export/$(printf %s "$sc" | tr / -).nand
+  if [ -f "$disk" ]; then set -- -drive "file=$disk,format=raw,if=virtio"; else set --; fi
   if [ "$GUEST_ARCH" = amd64 ]; then
     timeout "$GUEST_TIMEOUT" qemu-system-x86_64 -accel "$accel" -nographic -no-reboot -nic none -audiodev none,id=noaudio -m 1024 \
       -kernel /work/vmlinuz -initrd /work/initramfs.gz \
-      -append "console=ttyS0 panic=1 quiet sc=$1"
+      -append "console=ttyS0 panic=1 quiet sc=$sc" "$@"
   else
     cpu=cortex-a72
     [ "$accel" = kvm ] && cpu=host
     timeout "$GUEST_TIMEOUT" qemu-system-aarch64 -M virt -accel "$accel" -cpu "$cpu" -nographic -no-reboot -nic none -audiodev none,id=noaudio -m 1024 \
       -kernel /work/vmlinuz -initrd /work/initramfs.gz \
-      -append "console=ttyAMA0 panic=1 quiet sc=$1"
+      -append "console=ttyAMA0 panic=1 quiet sc=$sc" "$@"
   fi
 }
 for sc in $SCENARIOS; do
@@ -652,4 +696,6 @@ docker run --rm --name "${GUEST}" ${KVM} -e QEMU_AUDIO_DRV=none -e GUEST_ARCH="$
 for sc in ${SCENARIOS}; do
   grep -qF "[${sc}] GUEST-RESULT=0" "${WORK}/guest.log" || { echo "NANDSIM INSTALL TEST FAILED in ${sc}" >&2; exit 1; }
 done
+# Only now, so the directory never holds the NAND of an install that failed.
+for name in ${EXPORTS}; do mv "${WORK}/export/${name}.nand" "${NANDSIM_EXPORT}/${name}.nand"; done
 echo "NANDSIM INSTALL TEST PASSED"

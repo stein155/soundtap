@@ -9,7 +9,7 @@ environment code the installer must match live in `os/support/`, not here.
 | Tool | What it does |
 | --- | --- |
 | `run-ci.sh` | The checks of every pull request, by step: `make lint`, `make test`, `make vuln`. |
-| `run-build.sh` | Builds the system and packages the STU (`os stu` by default); `run gate` adds the install gate. |
+| `run-build.sh` | Builds the system and packages the STU (`os stu` by default); `run gate boot` adds the install gate and the [boot test](../docs/contributors/testing/boot-test.md). |
 | `buildroot-reuse.sh` | Decides how much of a previous Buildroot tree a build may keep. |
 | `fake_speaker.py` | A fake speaker that the `hil/` scripts are tested against. |
 | `go_licenses.py`, `npm_licenses.py`, `license_hashes.py` | Licence checks for Go modules, npm packages and local packages ([ADR 0124](../docs/decisions/0124-third-party-code.md)). |

@@ -11,6 +11,7 @@ are in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - [Reverse-engineering evidence](evidence.md)
 - [Test map](testing/README.md)
 - [Install gate](testing/install-gate.md)
+- [Boot test](testing/boot-test.md)
 
 Per-model hardware facts, the release hardware test and the recovery tools are under
 [hardware](../hardware/README.md). Releasing is in [RELEASING.md](../../RELEASING.md).

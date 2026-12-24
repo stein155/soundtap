@@ -209,7 +209,7 @@ jobs:
   # the candidate streams over the real HTTP path into a simulated NAND (nandsim in QEMU
   # guests) with the model's geometry. The full cells (both slots, a clean and a worn chip,
   # the power cut) run once per module family (sm2, scm), and every model of os/models.json
-  # gets a cell of its own, as do three previews: os/support/gate_cells.py. A truncated copy is refused, the U-Boot
+  # gets a cell of its own: os/support/gate_cells.py. A truncated copy is refused, the U-Boot
   # environment selects the installed slot, the kernel and UBI volume equal the image's,
   # nothing else moved. The hosted x64 runner has /dev/kvm, so the guests, all booted side
   # by side, take under a minute.
@@ -239,3 +239,38 @@ jobs:
         env:
           NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim
         run: tools/ci/run-build.sh gate
+
+  # The boards marked untested in os/models.json (ADR 0144), in a job of its own beside the gate
+  # and the CVE check, so the Build takes no longer: the same install into simulated NAND, and
+  # then our U-Boot, in QEMU, on what it left. It starts the installed kernel, and goes back to
+  # the other slot (docs/contributors/testing/boot-test.md). A failure fails the Build, and a
+  # release takes only a Build that is green (RELEASING.md).
+  boot-test:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate
+          path: dist
+      # The guest image, which install-gate caches under the same key and saves.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/soundtap-nandsim
+          key: nandsim-guest-${{ runner.arch }}-${{ hashFiles('os/tests/installer/nandsim-install-test.sh') }}
+          restore-keys: nandsim-guest-${{ runner.arch }}-
+      # QEMU with the am335x machine, compiled from its pinned source: minutes, so only when
+      # something that goes into it changed. The script names the image after all of that.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/soundtap-slot-boot
+          key: slot-boot-${{ runner.arch }}-${{ hashFiles('os/tests/boot/qemu/**') }}
+      - name: Install on the untested boards and boot them
+        env:
+          NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim
+          SLOT_BOOT_IMAGE_CACHE: ${{ runner.temp }}/soundtap-slot-boot
+        run: tools/ci/run-build.sh boot

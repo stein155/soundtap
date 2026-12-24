@@ -15,6 +15,8 @@
 #   run    install-gate layer 2: the shipped soundtapd from the candidate's own rootfs
 #   gate   install-gate layer 1: the candidate into simulated NAND, in the cells the model
 #          table gives (os/support/gate_cells.py); SCENARIOS, when set, names the cells instead
+#   boot   the boards marked untested in the model table (ADR 0144): the same install into
+#          simulated NAND, and then our U-Boot, in QEMU, on what it left (output/boot-nand)
 #
 # --reuse keeps what tools/ci/buildroot-reuse.sh allows of a previous Buildroot tree:
 # a build host's warm tree, minutes instead of an hour. CI never passes it: a hosted runner
@@ -31,8 +33,8 @@ steps=${*:-os stu}
 
 for step in ${steps}; do
 	case ${step} in
-	os | stu | run | gate) ;;
-	*) echo "unknown step ${step}; steps: os stu run gate" >&2; exit 2 ;;
+	os | stu | run | gate | boot) ;;
+	*) echo "unknown step ${step}; steps: os stu run gate boot" >&2; exit 2 ;;
 	esac
 done
 
@@ -71,6 +73,11 @@ for step in ${steps}; do
 		;;
 	gate)
 		sh os/tests/installer/nandsim-install-test.sh "${stu}"
+		;;
+	boot)
+		# The script replaces the chips of an earlier package itself.
+		NANDSIM_EXPORT=output/boot-nand sh os/tests/installer/nandsim-install-test.sh "${stu}"
+		sh os/tests/boot/slot-boot-test.sh "${stu}" output/boot-nand
 		;;
 	*) ;;
 	esac

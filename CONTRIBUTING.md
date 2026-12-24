@@ -101,7 +101,7 @@ make stu     # package the universal .stu
 ```
 
 `tools/ci/run-build.sh` does the same in one go: `make os`, `make stu`, the candidate in
-`dist/` and, with `run-build.sh gate`, the install gate. `--reuse` keeps what it can of an
+`dist/` and, with `run-build.sh gate boot`, the install gate and the boot test. `--reuse` keeps what it can of an
 earlier Buildroot tree, minutes instead of an hour. The [Build workflow](.github/workflows/build.yml)
 runs that script on GitHub-hosted runners
 ([ADR 0011](docs/decisions/0011-one-buildroot-pipeline.md)), so a build on your machine and
@@ -144,7 +144,7 @@ gets read-only permissions and no secrets. The steps:
 
 A pull request that touches `os/`, `bco/`, the build or the installer also builds the image
 and the package (`tools/ci/run-build.sh`); the Build workflow on `main` then runs the install
-gate on every model. See the [test map](docs/contributors/testing/README.md).
+gate on every model and the [boot test](docs/contributors/testing/boot-test.md). See the [test map](docs/contributors/testing/README.md).
 
 For documentation-only changes, the focused suite is
 `python3 -m unittest discover -s os/tests/docs` from the repository root.
@@ -478,7 +478,7 @@ Required checks:
 ```sh
 tools/ci/run-ci.sh                       # make lint, make test, make vuln, as CI runs them
 # a change to os/, bco/, the installer or the boot chain also (Linux, Docker):
-tools/ci/run-build.sh os stu run gate    # make os, make stu (runs stu_check.py accept), install gate
+tools/ci/run-build.sh os stu run gate boot   # make os, make stu (runs stu_check.py accept), install gate, boot test
 make image-check
 ```
 

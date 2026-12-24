@@ -1,0 +1,42 @@
+diff --git a/hw/block/nand.c b/hw/block/nand.c
+--- a/hw/block/nand.c
++++ b/hw/block/nand.c
+@@ -19,6 +19,7 @@
+ #ifndef NAND_IO
+ 
+ #include "qemu/osdep.h"
++#include <sys/mman.h>
+ #include "hw/hw.h"
+ #include "hw/qdev-properties.h"
+ #include "hw/qdev-properties-system.h"
+@@ -417,7 +418,29 @@
+     } else {
+         pagesize += 1 << s->page_shift;
+     }
+-    if (pagesize) {
++    if (!s->blk && getenv("AM335X_NAND")) {
++        /*
++         * The chip is a file, page and OOB after each other, mapped rather than
++         * read through the block layer: that takes a round trip to the main loop
++         * per page read. What the guest writes is in the file at once.
++         */
++        int64_t length = (int64_t)s->pages * pagesize;
++        int fd = open(getenv("AM335X_NAND"), O_RDWR);
++        struct stat st;
++
++        if (fd < 0 || fstat(fd, &st) || st.st_size != length) {
++            error_setg(errp, "AM335X_NAND: not a file of %" PRId64 " bytes",
++                       length);
++            return;
++        }
++        s->storage = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED,
++                          fd, 0);
++        close(fd);
++        if (s->storage == MAP_FAILED) {
++            error_setg_errno(errp, errno, "AM335X_NAND: cannot map the file");
++            return;
++        }
++    } else if (pagesize) {
+         s->storage = (uint8_t *) memset(g_malloc(s->pages * pagesize),
+                         0xff, s->pages * pagesize);
+     }

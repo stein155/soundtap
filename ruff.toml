@@ -27,6 +27,7 @@ ignore = [
 [lint.per-file-ignores]
 # The test suite runs the repository's scripts and host tools by design (S603, S607).
 "os/tests/**/*.py" = ["S603", "S607"]
+"os/tests/boot/slot_boot/__main__.py" = ["S603", "S607", "T201"]
 # S310: the URL is the test's own server on 127.0.0.1, which ruff cannot see as a literal.
 "os/tests/build/test_dev_loop.py" = ["S310"]
 # S314: parses the index the mock server under test just generated; defusedxml would be a new dependency.

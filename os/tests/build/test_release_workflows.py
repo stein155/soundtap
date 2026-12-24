@@ -71,7 +71,19 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertNotIn("build-product-spl.sh", workflow)
         self.assertIn("run: tools/ci/run-build.sh os\n", workflow)
         self.assertIn("run: tools/ci/run-build.sh stu run\n", workflow)
-        self.assertIn("run: tools/ci/run-build.sh gate\n", workflow)
+        self.assertIn("run: tools/ci/run-build.sh gate\n", gate)
+
+    def test_the_boot_of_the_untested_boards_holds_up_a_release(self) -> None:
+        """The boot test is a job of the Build beside the gate, with nothing that lets it fail quietly (ADR 0144)."""
+        boot = job_of(workflow, "boot-test")
+        self.assertIn("    needs: package\n", boot)
+        self.assertIn("run: tools/ci/run-build.sh boot\n", boot)
+        for cache in ("NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim", "path: ${{ runner.temp }}/soundtap-nandsim",
+                      "SLOT_BOOT_IMAGE_CACHE: ${{ runner.temp }}/soundtap-slot-boot", "path: ${{ runner.temp }}/soundtap-slot-boot",
+                      "hashFiles('os/tests/boot/qemu/**')"):
+            self.assertIn(cache, boot)
+        self.assertNotIn("continue-on-error", boot)
+        self.assertNotIn(" if:", boot)
 
     def test_every_job_runs_on_a_github_hosted_runner(self) -> None:
         """Every job of every workflow runs on a GitHub-hosted runner (ADR 0011).

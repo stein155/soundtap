@@ -31,6 +31,7 @@ LOCAL = {
     "soundtap-uboot": "built by os/bootloader/build-uboot.sh from Dockerfile.uboot",
     "soundtap-armhf-gcc": "built by os/installer/module/build.sh from its toolchain/Dockerfile",
     "soundtap-nandsim-guest": "committed by nandsim-install-test.sh from its pinned RUNNER_IMAGE",
+    "soundtap-slot-boot": "built by os/tests/boot/slot-boot-test.sh from os/tests/boot/qemu/Dockerfile",
     "soundtap-rootfs-run": "committed by rootfs-run-test.sh from its pinned RUNNER_IMAGE",
     "soundtap-mrp-relay-stall": "built by tools/dev/mrp-relay-stall/check.sh from its Dockerfile",
     "soundtap-nqptp-send-fail": "built by tools/dev/nqptp-send-fail/check.sh from its Dockerfile",

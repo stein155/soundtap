@@ -78,11 +78,7 @@ are the same on every model, so the full cells run once per module family (sm2, 
 family's first model in the table: both slots, a clean and a worn chip, the power cut. Every
 other model gets one cell of its own, on a worn chip in the mirror slot, which installs and
 checks everything a cell checks for its own variant, module type, device tree, kernel and
-chip ID. The SoundTouch 30 Series I/II (`mojo`) and the SoundTouch 20 and 30 Series III
-(`spotty3`, `mojo3`) get that one cell too, by variant (`PREVIEWS` in `gate_cells.py`): they run as
-the ST20 or ST10, but install with a variant and boot settings of their own. That proves the
-install writes the right files and settings for them. It proves nothing about the speaker: they stay
-previews (ADR 0133). Today that is nine cells:
+chip ID. That is six cells:
 
 | Cell | Why | Running slot | Bad blocks | Power cut |
 | --- | --- | --- | --- | --- |
@@ -92,16 +88,22 @@ previews (ADR 0133). Today that is nine cells:
 | `st20/9/some/cut` | scm family, full | PONG | some | yes |
 | `wla/9/some` | its own model | PONG | some | no |
 | `st300/9/some` | its own model | PONG | some | no |
-| `mojo/9/some` | preview, runs as the ST20 | PONG | some | no |
-| `spotty3/9/some` | preview, runs as the ST10 | PONG | some | no |
-| `mojo3/9/some` | preview, runs as the ST10 | PONG | some | no |
+
+The boards marked `untested` in the table
+([ADR 0144](../../decisions/0144-untested-models-in-the-ordinary-package.md)), today the SoundTouch 30
+Series I/II (`mojo`) and the SoundTouch 20 and 30 Series III (`spotty3`, `mojo3`), each get the full
+cells, by variant: `mojo3/8/none` and `mojo3/9/some/cut`, and the same for the other two. They run as
+the ST20 or ST10, but install with a variant and boot settings of their own, and before their first
+owner there is only the simulator. `tools/ci/run-build.sh boot` runs those cells, and then starts our
+U-Boot on the chips they leave: the [boot test](boot-test.md). A pass says nothing about the speaker,
+and the boards stay `untested`.
 
 Every cell also runs the truncated package and the second install over the new chain.
 Run any other cell locally with `SCENARIOS="wla/8/none/cut" os/tests/installer/nandsim-install-test.sh <package.stu>`.
 
 **What CI runs.** Every Build on `main` runs these cells in one `install-gate` job after the
-package job: the guest is built once and one guest per cell boots, all side by side;
-nothing decides per change whether it runs. The hosted x64 runner has `/dev/kvm` (ADR 0011),
+package job, and those of the untested boards in the `boot-test` job beside it: the guest is built
+once and one guest per cell boots, all side by side; nothing decides per change whether it runs. The hosted x64 runner has `/dev/kvm` (ADR 0011),
 and the script uses it when it is there. Without KVM, as on the self-hosted runner the Build
 used before, a cell takes 8 to 13 minutes (measured 2026-10-26). A pull request builds the
 image and the package but runs no layer 1; run the cells of the models a change is about
@@ -289,15 +291,15 @@ soundtapd's confirm). That proves the scripts, not the speaker.
 Keep the authorised manual run and its evidence with the candidate's hardware report.
 Do not schedule these scripts from CI: ADR 0117 forbids unattended speaker installs.
 Layer 3 uses a real mask ROM, BCH8 ECC, U-Boot and RTC; the offline layers cannot approve
-behaviour that depends on them.
+behaviour that depends on them, the [boot test](boot-test.md)'s QEMU models of three of them included.
 
 ## The ten gaps
 
 | # | Gap in the old harness | Status |
 | --- | --- | --- |
 | 1 | ECC: nandsim uses Linux software ECC, the AM335x uses BCH8 in hardware. The test shows Linux can read the slot, not that the ROM or U-Boot can boot it. | **Open, owned by layer 3** (real ROM and BCH8), or by an AM335x ROM/BCH8 model if one is ever built. Not built. |
-| 2 | Bootloaders are never written. | **Closed in layer 1; booting it is layer 3.** Every cell writes the chain and the mainline recipes and checks them, and a second install leaves them byte-identical (item 7). nandsim has no BCH8, so whether ROM boots the result stays a board question. |
-| 3 | The slot switch is checked only through the JSON answer, never the environment. | **Closed by layer 1:** `fw_printenv` after the install, expected entries and nothing else changed. The boot-count value itself lives in the RTC (`SCRATCH2`), which nandsim lacks: its reset after a confirmed boot, and the rollback it triggers, are **layer 3**. |
+| 2 | Bootloaders are never written. | **Closed in layer 1; booting it is layer 3.** Every cell writes the chain and the mainline recipes and checks them, and a second install leaves them byte-identical (item 7). nandsim has no BCH8, so whether ROM boots the result stays a board question. For the untested boards the [boot test](boot-test.md) runs the written U-Boot. |
+| 3 | The slot switch is checked only through the JSON answer, never the environment. | **Closed by layer 1:** `fw_printenv` after the install, expected entries and nothing else changed. The boot-count value itself lives in the RTC (`SCRATCH2`), which nandsim lacks: its reset after a confirmed boot is **layer 3**. The rollback it triggers runs in the [boot test](boot-test.md) for the untested boards, and is layer 3 for the others. |
 | 4 | `BADBLOCKS` exists but CI never sets it. | **Closed by layer 1:** the "some" cells set bad blocks in the target slot, the running slot and beside the environment. A bad block in the one-block environment partition is not covered: the speaker cannot write its environment then either. |
 | 5 | `SLOT=9` never runs in CI. | **Closed by layer 1:** both slots run in every Build. |
 | 6 | Only ST10 geometry. | **Closed by layer 1** for the partition table and chip geometry of ST10, WLA and ST20 (one shared table). Chip ID bytes are modelled for the WLA only; the ST10 and ST20 use the ID the harness has always used because the repo records no READID for them (table above). |
@@ -308,6 +310,8 @@ behaviour that depends on them.
 
 ## Changing the gate
 
+- A board that gets or loses the `untested` mark needs no edit either; the
+  [boot test](boot-test.md) follows the same mark.
 - A new model: add it to `os/models.json`; the gate picks it up. A new module family gets
   the full cells by itself. A chip with a recorded READID is one line in `CHIP_ID`
   (`os/support/gate_cells.py`); record the source of every ID byte in the table above.

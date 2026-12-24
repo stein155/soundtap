@@ -99,14 +99,16 @@ class GateCells(unittest.TestCase):
             own = [c for c in cells if c.split("/")[0] == name]
             self.assertTrue(own, name)
             families.setdefault(variant["module_type"], []).extend(own)
-        for name in gate_cells.PREVIEWS:
+        untested = [name for name, row in table["variants"].items() if row.get("untested")]
+        trials = env.pop("UNTESTED_CELLS").strip('"').split()
+        self.assertEqual(list(dict.fromkeys(c.split("/")[0] for c in trials)), untested)
+        for name in untested:
             variant = table["variants"][name]
-            self.assertTrue(variant["preview"], name)
             row = env.pop(f"M_{name}").strip('"').split()
             self.assertEqual(row, [name, variant["module_type"], variant["dtb"], variant["kernel"],
                                    *gate_cells.DEFAULT_CHIP_ID.split()])
             self.assertIn(name, variants)
-            self.assertEqual([c for c in cells if c.split("/")[0] == name], [f"{name}/9/some"])
+            self.assertEqual([c for c in trials if c.split("/")[0] == name], [f"{name}/8/none", f"{name}/9/some/cut"])
         self.assertEqual(env, {})
         own_types = {table["variants"][m["variant"]]["module_type"] for m in table["models"].values()}
         self.assertEqual(sorted(families), sorted(own_types))
@@ -118,6 +120,16 @@ class GateCells(unittest.TestCase):
             self.assertTrue(any(c.split("/")[2] == "none" for c in own), family)
             self.assertTrue(any(c.split("/")[2] == "some" for c in own), family)
             self.assertEqual(len([c for c in own if c.endswith("/cut")]), 1, family)
+
+    def test_a_board_marked_untested_gets_the_full_cells(self) -> None:
+        """The mark alone decides: a board that gets it is gated and booted, one that loses it is not."""
+        table = json.loads((ROOT / "os/models.json").read_text())
+        for row in table["variants"].values():
+            row.pop("untested", None)
+        name = next(name for name in table["variants"] if name not in table["models"])
+        self.assertIn('UNTESTED_CELLS=""', gate_cells.lines(table))
+        table["variants"][name]["untested"] = True
+        self.assertIn(f'UNTESTED_CELLS="{name}/8/none {name}/9/some/cut"', gate_cells.lines(table))
 
     def test_the_guest_names_no_model(self) -> None:
         """No model is spelled in the gate script: a model added to the table needs no edit there."""
@@ -163,6 +175,9 @@ class GuestSetup(unittest.TestCase):
         gate = build.split("\n  install-gate:\n", 1)[1].split("\n\n", 1)[0]
         limit = int(re.search(r"timeout-minutes: (\d+)", gate).group(1))
         self.assertLessEqual(budget + 15, limit)
+        # The boot test's job runs the same setup when the cache has no image for it.
+        boot = build.split("\n  boot-test:\n", 1)[1]
+        self.assertLessEqual(budget + 15, int(re.search(r"timeout-minutes: (\d+)", boot).group(1)))
         # The base image's own sources (the live archive), not the slow dated snapshot.
         self.assertNotIn("snapshot.ubuntu.com/ubuntu/", setup)
         self.assertNotIn("sources", setup)
