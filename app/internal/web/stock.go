@@ -149,10 +149,13 @@ type stockSpeaker struct {
 	Untested bool `json:"untested,omitempty" xml:"-"`
 }
 
+// stockST20 is what Bose calls every SoundTouch 20: only the module tells a Series III.
+const stockST20 = "SoundTouch 20"
+
 // The untested lane of docs/installer/versions.json: the Series III and the SoundTouch 30.
 func (peer *stockSpeaker) untested() bool {
 	return peer.Model == "SoundTouch 30" ||
-		(peer.Model == "SoundTouch 20" && strings.EqualFold(peer.Module, "sm2"))
+		(peer.Model == stockST20 && strings.EqualFold(peer.Module, "sm2"))
 }
 
 // feedDevice is the id Bose's update index knows an untested speaker by: a release from before
@@ -161,7 +164,7 @@ func (peer *stockSpeaker) feedDevice() string {
 	switch {
 	case !peer.untested():
 		return ""
-	case peer.Model == "SoundTouch 20":
+	case peer.Model == stockST20:
 		return "0x093B"
 	case strings.EqualFold(peer.Module, "sm2"):
 		return "0x093C"
@@ -176,7 +179,7 @@ func (peer *stockSpeaker) feedDevice() string {
 func (peer *stockSpeaker) supported() bool {
 	return peer.untested() ||
 		peer.Model == "SoundTouch 10" ||
-		peer.Model == "SoundTouch 20" ||
+		peer.Model == stockST20 ||
 		peer.Model == "SoundTouch 300" ||
 		strings.Contains(peer.Model, "Wireless Link")
 }
