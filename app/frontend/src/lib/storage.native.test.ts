@@ -16,7 +16,10 @@ const after = async (ms: number, change: () => void): Promise<void> =>
   });
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
-    setItem: async (key: string, value: string) => after(0, () => disk.set(key, value)),
+    setItem: async (key: string, value: string) =>
+      key === 'full'
+        ? Promise.reject(new Error('disk full'))
+        : after(0, () => disk.set(key, value)),
     removeItem: async (key: string) => after(20, () => disk.delete(key)),
     getMany: async (keys: string[]) =>
       Promise.resolve(Object.fromEntries(keys.map((key) => [key, disk.get(key) ?? null]))),
@@ -35,5 +38,17 @@ describe('the app preferences', () => {
     const restarted = await import('./storage.native');
     await restarted.hydratePrefs();
     expect(restarted.readPref('soundtap.gateway')).toBe('http://10.23.42.2');
+  });
+
+  it('keep writing after a write failed', async () => {
+    const before = await import('./storage.native');
+    before.writePref('full', 'x');
+    before.writePref('soundtap.welcomed', '1');
+    vi.resetModules();
+    const restarted = await import('./storage.native');
+    // Reads only after what the app before still had to write.
+    await before.hydratePrefs();
+    await restarted.hydratePrefs();
+    expect(restarted.readPref('soundtap.welcomed')).toBe('1');
   });
 });

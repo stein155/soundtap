@@ -8,10 +8,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // render (native/App.tsx).
 const memory = new Map<string, string>();
 
-// AsyncStorage 3 runs each call on its own thread on Android, so a write made right after a
-// removal of the same key could land first, and the removal then took it off the disk: the app
-// forgot the speaker it had just found (connect in Gateway.native.tsx). One call at a time
-// keeps them in the order they were made.
+// Writes and removals reach AsyncStorage one at a time, in the order they were made: on
+// Android it runs each call on its own thread, where a removal made before a write of the same
+// key can land after it (connect in Gateway.native.tsx does just that). A failed call does not
+// hold up the ones after it.
 let saved: Promise<unknown> = Promise.resolve();
 function save(change: () => Promise<unknown>): void {
   saved = saved.then(change).catch(() => null);
@@ -28,7 +28,9 @@ export const PREF = {
 // so the app opens on it at once instead of searching first.
 const APP_KEYS = ['soundtap.gateway', 'soundtap.welcomed'] as const;
 
+// A widget may read them again in a running app: after what is still being written.
 export async function hydratePrefs(): Promise<void> {
+  await saved;
   const prefs = await AsyncStorage.getMany([...Object.values(PREF), ...APP_KEYS]);
   for (const [key, value] of Object.entries(prefs)) if (value !== null) memory.set(key, value);
 }
