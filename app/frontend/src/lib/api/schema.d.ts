@@ -3047,7 +3047,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+                    /** @description How many entries to skip. A list comes at most 50 at a time; `next` in the answer is the offset to ask for the following page, and is absent on the last one. */
                     offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
@@ -3093,7 +3093,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+                    /** @description How many entries to skip. A list comes at most 50 at a time; `next` in the answer is the offset to ask for the following page, and is absent on the last one. */
                     offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
@@ -3222,7 +3222,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+                    /** @description How many entries to skip. A list comes at most 50 at a time; `next` in the answer is the offset to ask for the following page, and is absent on the last one. */
                     offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
@@ -3309,7 +3309,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+                    /** @description How many entries to skip. A list comes at most 50 at a time; `next` in the answer is the offset to ask for the following page, and is absent on the last one. */
                     offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
@@ -5716,6 +5716,13 @@ export interface paths {
                         "application/json": components["schemas"]["FirmwareReport"];
                     };
                 };
+                /** @description With ?install=1 nobody held a button on the speaker (code not_confirmed), or the package's signature did not verify (code signature_invalid). */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description Another firmware operation is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet, so the slot an install writes is the only one known to start. */
                 409: {
                     headers: {
@@ -7205,7 +7212,7 @@ export interface components {
     parameters: {
         /** @description The speaker's `id`, as `GET /api/devices` lists it. */
         Device: string;
-        /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+        /** @description How many entries to skip. A list comes at most 50 at a time; `next` in the answer is the offset to ask for the following page, and is absent on the last one. */
         Offset: number;
     };
     requestBodies: never;

@@ -5207,6 +5207,9 @@
               }
             }
           },
+          "403": {
+            "description": "With ?install=1 nobody held a button on the speaker (code not_confirmed), or the package's signature did not verify (code signature_invalid)."
+          },
           "409": {
             "description": "Another firmware operation is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet, so the slot an install writes is the only one known to start."
           },
@@ -5965,7 +5968,7 @@
       "Offset": {
         "name": "offset",
         "in": "query",
-        "description": "How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one.",
+        "description": "How many entries to skip. A list comes at most 50 at a time; `next` in the answer is the offset to ask for the following page, and is absent on the last one.",
         "schema": {
           "type": "integer",
           "minimum": 0
