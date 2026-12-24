@@ -106,7 +106,7 @@
   "off.trouble": "Högtalaren är redan ansluten till ditt Wi-Fi",
   "speaker.untested": "Inte testad ännu",
   "speaker.untestedText": "SoundTap går att installera på dem, men ingen har provat det på någon ännu.",
-  "br.untestedAgree": "SoundTap har inte testats på den här modellen ännu. Efter installationen öppnar jag högtalarens sida eller SoundTap-appen och svarar på om ljud och nätverk fungerar. Utan svar inom 24 timmar, eller utan nätverk i en timme, går högtalaren själv tillbaka till Boses programvara.",
+  "br.untestedAgree": "SoundTap har inte testats på den här modellen ännu. Efter installationen öppnar jag högtalarens sida eller SoundTap-appen och svarar på om ljud och nätverk fungerar. Utan svar inom 24 timmar, eller utan nätverk under den första timmen efter att den slagits på, går högtalaren själv tillbaka till Boses programvara.",
   "judge.untestedLater": "{model}: den senaste versionen av SoundTap går inte att installera på den här modellen ännu. Det gör en senare.",
-  "next.untested": "<b>Svara sedan på en fråga på högtalarens sida eller i SoundTap-appen: fungerar ljud och nätverk?</b> SoundTap har inte testats på den här modellen ännu. Utan svar inom 24 timmar, eller utan nätverk i en timme, går högtalaren själv tillbaka till Boses programvara."
+  "next.untested": "<b>Svara sedan på en fråga på högtalarens sida eller i SoundTap-appen: fungerar ljud och nätverk?</b> SoundTap har inte testats på den här modellen ännu. Utan svar inom 24 timmar, eller utan nätverk under den första timmen efter att den slagits på, går högtalaren själv tillbaka till Boses programvara."
 }

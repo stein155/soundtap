@@ -30,8 +30,11 @@ approve it:
   from an older SoundTap does not ask.
 - Say that they do not, confirm it with a button on the speaker, and it goes back to the software it ran
   before: after a first installation that is Bose's.
-- Without an answer within 24 hours, or without a network for an hour, it goes back by itself.
-  That also happens when only your router was off.
+- Without an answer within 24 hours, or without a network in the first hour after switching on, it
+  goes back by itself. Both count from the moment the speaker gets power or restarts, not from
+  standby, and the fifth start without an answer goes back too. The hour also runs out when only
+  your router was off. Once the speaker has been on your network after switching on, a later
+  outage does not send it back.
 - After going back, a SoundTouch 30 Series I or II can be off the network for about 12 minutes while
   Bose's software updates the network chip. Leave it powered, then set up Wi-Fi again in the Bose app.
   Nobody has tried this on a SoundTouch 30 yet; it is what a SoundTouch 20 does.

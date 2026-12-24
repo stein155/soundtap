@@ -106,7 +106,7 @@
   "off.trouble": "Høyttaleren er allerede koblet til Wi-Fi-nettverket ditt",
   "speaker.untested": "Ikke testet ennå",
   "speaker.untestedText": "SoundTap kan installeres på disse, men ingen har prøvd det på en ennå.",
-  "br.untestedAgree": "SoundTap er ikke testet på denne modellen ennå. Etter installasjonen åpner jeg høyttalerens side eller SoundTap-appen og svarer på om lyd og nettverk virker. Uten svar innen 24 timer, eller uten nettverk i en time, går høyttaleren tilbake til Bose-programvaren av seg selv.",
+  "br.untestedAgree": "SoundTap er ikke testet på denne modellen ennå. Etter installasjonen åpner jeg høyttalerens side eller SoundTap-appen og svarer på om lyd og nettverk virker. Uten svar innen 24 timer, eller uten nettverk den første timen etter at den er slått på, går høyttaleren tilbake til Bose-programvaren av seg selv.",
   "judge.untestedLater": "{model}: den nyeste utgaven av SoundTap kan ikke installeres på denne modellen ennå. Det kan en senere.",
-  "next.untested": "<b>Svar deretter på ett spørsmål på høyttalerens side eller i SoundTap-appen: Virker lyd og nettverk?</b> SoundTap er ikke testet på denne modellen ennå. Uten svar innen 24 timer, eller uten nettverk i en time, går høyttaleren tilbake til Bose-programvaren av seg selv."
+  "next.untested": "<b>Svar deretter på ett spørsmål på høyttalerens side eller i SoundTap-appen: Virker lyd og nettverk?</b> SoundTap er ikke testet på denne modellen ennå. Uten svar innen 24 timer, eller uten nettverk den første timen etter at den er slått på, går høyttaleren tilbake til Bose-programvaren av seg selv."
 }

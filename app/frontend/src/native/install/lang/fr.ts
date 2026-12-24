@@ -21,11 +21,11 @@ const fr: Record<InstallKey, string> = {
   confirmCheck: 'Je comprends que SoundTap remplace le logiciel Bose sur cette enceinte.',
   untestedNote: 'Pas encore testé sur ce modèle',
   untestedText:
-    'SoundTap n’a pas encore été testé sur ce modèle. Après l’installation, il vous demande si le son et le réseau fonctionnent. Sans réponse dans les 24 heures, ou après une heure sans réseau, l’enceinte revient automatiquement au logiciel Bose.',
+    'SoundTap n’a pas encore été testé sur ce modèle. Après l’installation, il vous demande si le son et le réseau fonctionnent. Sans réponse dans les 24 heures, ou sans réseau pendant la première heure après l’allumage, l’enceinte revient automatiquement au logiciel Bose.',
   untestedStart: 'Installer quand même',
   untestedSome: 'Pas encore testé sur tous les modèles',
   untestedModels:
-    'S’il s’agit d’une SoundTouch 20 Series III ou d’une SoundTouch 30, SoundTap n’a pas encore été testé sur ce modèle. Après l’installation, il vous demande si le son et le réseau fonctionnent. Sans réponse dans les 24 heures, ou après une heure sans réseau, l’enceinte revient automatiquement au logiciel Bose.',
+    'S’il s’agit d’une SoundTouch 20 Series III ou d’une SoundTouch 30, SoundTap n’a pas encore été testé sur ce modèle. Après l’installation, il vous demande si le son et le réseau fonctionnent. Sans réponse dans les 24 heures, ou sans réseau pendant la première heure après l’allumage, l’enceinte revient automatiquement au logiciel Bose.',
   untestedDone:
     'L’enceinte redémarre. SoundTap vous demande ensuite si le son et le réseau fonctionnent. Sans votre réponse, l’enceinte revient au logiciel Bose.',
   start: 'Installer SoundTap',

@@ -66,7 +66,7 @@ class ReleaseNotes(unittest.TestCase):
         table = json.loads((Path(__file__).parents[3] / "docs/installer/versions.json").read_text())
         self.assertEqual([line[2:] for line in section.splitlines() if line.startswith("- ")],
                          [rule["model"] for rule in table["untested"]])
-        for words in ("nobody has run SoundTap on one yet", "was not tested on them", "24 hours", "a network for an hour"):
+        for words in ("nobody has run SoundTap on one yet", "was not tested on them", "24 hours", "a network in the first hour after switching on"):
             self.assertIn(words, section)
         with mock.patch.object(notes, "untested_models", list):
             self.assertNotIn("not tested yet", notes.render(notes.Release("1.0.0", "a", "00"), "", []))

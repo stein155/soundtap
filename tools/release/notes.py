@@ -110,8 +110,8 @@ def render(release: Release, previous: str, subjects: list[str]) -> str:
                   *[f"- {model}" for model in untested], "",
                   "The installers ask for an extra confirmation. After the installation, open the speaker's page "
                   "or the SoundTap app and answer whether sound and network work: SoundTap stays once you say "
-                  "that they do. Without an answer within 24 hours, or without a network for an hour, the "
-                  "speaker goes back to the software it ran before."]
+                  "that they do. Without an answer within 24 hours, or without a network in the first hour after "
+                  "switching on, the speaker goes back to the software it ran before."]
     if preview:
         lines += ["", "### Preview package", "",
                   f"**{preview[0]}** is the same release for the preview models (ADR 0133): models "

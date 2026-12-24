@@ -21,11 +21,11 @@ const fi: Record<InstallKey, string> = {
   confirmCheck: 'Ymmärrän, että SoundTap korvaa tämän kaiuttimen Bosen ohjelmiston.',
   untestedNote: 'Ei vielä testattu tällä mallilla',
   untestedText:
-    'SoundTapia ei ole vielä testattu tällä mallilla. Asennuksen jälkeen SoundTap kysyy, toimivatko ääni ja verkko. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon.',
+    'SoundTapia ei ole vielä testattu tällä mallilla. Asennuksen jälkeen SoundTap kysyy, toimivatko ääni ja verkko. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on virran kytkemisen jälkeen ensimmäisen tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon.',
   untestedStart: 'Asenna silti',
   untestedSome: 'Ei vielä testattu kaikilla malleilla',
   untestedModels:
-    'Jos tämä on SoundTouch 20 Series III tai SoundTouch 30, SoundTapia ei ole vielä testattu sillä. Asennuksen jälkeen SoundTap kysyy, toimivatko ääni ja verkko. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon.',
+    'Jos tämä on SoundTouch 20 Series III tai SoundTouch 30, SoundTapia ei ole vielä testattu sillä. Asennuksen jälkeen SoundTap kysyy, toimivatko ääni ja verkko. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on virran kytkemisen jälkeen ensimmäisen tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon.',
   untestedDone:
     'Kaiutin käynnistyy uudelleen. Sitten SoundTap kysyy, toimivatko ääni ja verkko. Ilman vastaustasi kaiutin palaa Bosen ohjelmistoon.',
   start: 'Asenna SoundTap',

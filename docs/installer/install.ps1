@@ -171,7 +171,8 @@ $onTrial = @{}
 function Write-Trial {
     Write-Host "    SoundTap has not been tested on this model yet, so it asks you one thing: open the speaker's page"
     Write-Host '    or the SoundTap app and answer whether its sound and network work. Without an answer within 24 hours,'
-    Write-Host "    or without a network for an hour, the speaker goes back to Bose's software by itself."
+    Write-Host '    or without a network in the first hour after switching on, the speaker goes back to'
+    Write-Host "    Bose's software by itself."
 }
 # Wait-Install: follows each picked speaker through Bose's own status, :8090/swUpdateQuery, until
 # it runs SoundTap or the install is seen not to have started; needs $ids, $prefixes, $http,
@@ -400,8 +401,8 @@ if ($pickedUntested) {
     Write-Host ''
     Write-Host 'SoundTap has not been tested on this model yet. Its sound, buttons, lamps or display may be wrong.'
     Write-Host "After installing, open the speaker's page or the SoundTap app and answer whether sound and network"
-    Write-Host 'work. Without an answer within 24 hours, or without a network for an hour, the speaker goes back to'
-    Write-Host "Bose's software by itself. Read first:"
+    Write-Host 'work. Without an answer within 24 hours, or without a network in the first hour after switching on,'
+    Write-Host "the speaker goes back to Bose's software by itself. Read first:"
     Write-Host '  https://stein155.github.io/soundtap/owners/compatibility/'
     if ((Read-Host 'Type untested to install on it anyway') -cne 'untested') { Write-Host 'Stopped; nothing was changed.'; return }
 }

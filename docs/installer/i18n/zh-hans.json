@@ -106,7 +106,7 @@
   "off.trouble": "扬声器已经连上您的 Wi-Fi",
   "speaker.untested": "尚未测试",
   "speaker.untestedText": "SoundTap 可以安装在这些型号上，但还没有人实际试过。",
-  "br.untestedAgree": "SoundTap 尚未在此型号上测试。安装后，我会打开扬声器的页面或 SoundTap 应用，回答声音和网络是否正常。如果 24 小时内没有回答，或一小时内没有网络，扬声器会自动恢复到 Bose 软件。",
+  "br.untestedAgree": "SoundTap 尚未在此型号上测试。安装后，我会打开扬声器的页面或 SoundTap 应用，回答声音和网络是否正常。如果 24 小时内没有回答，或开机后的第一个小时内没有网络，扬声器会自动恢复到 Bose 软件。",
   "judge.untestedLater": "{model}：最新的 SoundTap 版本还不能安装在此型号上，以后的版本可以。",
-  "next.untested": "<b>然后在扬声器的页面或 SoundTap 应用中回答一个问题：声音和网络正常吗？</b>SoundTap 尚未在此型号上测试。如果 24 小时内没有回答，或一小时内没有网络，扬声器会自动恢复到 Bose 软件。"
+  "next.untested": "<b>然后在扬声器的页面或 SoundTap 应用中回答一个问题：声音和网络正常吗？</b>SoundTap 尚未在此型号上测试。如果 24 小时内没有回答，或开机后的第一个小时内没有网络，扬声器会自动恢复到 Bose 软件。"
 }

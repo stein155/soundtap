@@ -21,11 +21,11 @@ const pt: Record<InstallKey, string> = {
   confirmCheck: 'Entendo que o SoundTap substitui o software da Bose neste alto-falante.',
   untestedNote: 'Ainda não testado neste modelo',
   untestedText:
-    'O SoundTap ainda não foi testado neste modelo. Depois da instalação, ele pergunta se o som e a rede funcionam. Sem resposta em 24 horas, ou após uma hora sem rede, o alto-falante volta sozinho para o software da Bose.',
+    'O SoundTap ainda não foi testado neste modelo. Depois da instalação, ele pergunta se o som e a rede funcionam. Sem resposta em 24 horas, ou sem rede na primeira hora após ser ligado, o alto-falante volta sozinho para o software da Bose.',
   untestedStart: 'Instalar mesmo assim',
   untestedSome: 'Ainda não testado em todos os modelos',
   untestedModels:
-    'Se este for um SoundTouch 20 Series III ou um SoundTouch 30, o SoundTap ainda não foi testado nele. Depois da instalação, ele pergunta se o som e a rede funcionam. Sem resposta em 24 horas, ou após uma hora sem rede, o alto-falante volta sozinho para o software da Bose.',
+    'Se este for um SoundTouch 20 Series III ou um SoundTouch 30, o SoundTap ainda não foi testado nele. Depois da instalação, ele pergunta se o som e a rede funcionam. Sem resposta em 24 horas, ou sem rede na primeira hora após ser ligado, o alto-falante volta sozinho para o software da Bose.',
   untestedDone:
     'O alto-falante está reiniciando. Em seguida, o SoundTap pergunta se o som e a rede funcionam. Sem a sua resposta, o alto-falante volta para o software da Bose.',
   start: 'Instalar o SoundTap',

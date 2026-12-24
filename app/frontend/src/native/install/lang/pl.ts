@@ -21,11 +21,11 @@ const pl: Record<InstallKey, string> = {
   confirmCheck: 'Rozumiem, że SoundTap zastąpi oprogramowanie Bose na tym głośniku.',
   untestedNote: 'Jeszcze nie testowano na tym modelu',
   untestedText:
-    'SoundTap nie był jeszcze testowany na tym modelu. Po instalacji zapyta, czy działają dźwięk i sieć. Bez odpowiedzi w ciągu 24 godzin lub po godzinie bez sieci głośnik sam wróci do oprogramowania Bose.',
+    'SoundTap nie był jeszcze testowany na tym modelu. Po instalacji zapyta, czy działają dźwięk i sieć. Bez odpowiedzi w ciągu 24 godzin lub bez sieci w pierwszej godzinie po włączeniu głośnik sam wróci do oprogramowania Bose.',
   untestedStart: 'Zainstaluj mimo to',
   untestedSome: 'Jeszcze nie testowano na każdym modelu',
   untestedModels:
-    'Jeśli to SoundTouch 20 Series III lub SoundTouch 30, SoundTap nie był na nim jeszcze testowany. Po instalacji zapyta, czy działają dźwięk i sieć. Bez odpowiedzi w ciągu 24 godzin lub po godzinie bez sieci głośnik sam wróci do oprogramowania Bose.',
+    'Jeśli to SoundTouch 20 Series III lub SoundTouch 30, SoundTap nie był na nim jeszcze testowany. Po instalacji zapyta, czy działają dźwięk i sieć. Bez odpowiedzi w ciągu 24 godzin lub bez sieci w pierwszej godzinie po włączeniu głośnik sam wróci do oprogramowania Bose.',
   untestedDone:
     'Głośnik uruchamia się ponownie. Potem SoundTap zapyta, czy działają dźwięk i sieć. Bez Twojej odpowiedzi głośnik wróci do oprogramowania Bose.',
   start: 'Zainstaluj SoundTap',

@@ -106,7 +106,7 @@
   "off.trouble": "El altavoz ya está en tu Wi-Fi",
   "speaker.untested": "Aún sin probar",
   "speaker.untestedText": "SoundTap se instala en ellos, pero nadie lo ha probado todavía en ninguno.",
-  "br.untestedAgree": "SoundTap aún no se ha probado en este modelo. Después de instalarlo, abro la página del altavoz o la app SoundTap y respondo si funcionan el sonido y la red. Sin respuesta en 24 horas, o sin red durante una hora, el altavoz vuelve por sí solo al software de Bose.",
+  "br.untestedAgree": "SoundTap aún no se ha probado en este modelo. Después de instalarlo, abro la página del altavoz o la app SoundTap y respondo si funcionan el sonido y la red. Sin respuesta en 24 horas, o sin red durante la primera hora tras encenderlo, el altavoz vuelve por sí solo al software de Bose.",
   "judge.untestedLater": "{model}: la versión más reciente de SoundTap todavía no se instala en este modelo. Una posterior sí lo hará.",
-  "next.untested": "<b>Después responde a una pregunta en la página del altavoz o en la app SoundTap: ¿funcionan el sonido y la red?</b> SoundTap aún no se ha probado en este modelo. Sin respuesta en 24 horas, o sin red durante una hora, el altavoz vuelve por sí solo al software de Bose."
+  "next.untested": "<b>Después responde a una pregunta en la página del altavoz o en la app SoundTap: ¿funcionan el sonido y la red?</b> SoundTap aún no se ha probado en este modelo. Sin respuesta en 24 horas, o sin red durante la primera hora tras encenderlo, el altavoz vuelve por sí solo al software de Bose."
 }

@@ -20,11 +20,11 @@ const zhhant: Record<InstallKey, string> = {
   confirmCheck: '我了解 SoundTap 會取代這台揚聲器上的 Bose 軟體。',
   untestedNote: '尚未在此型號上測試',
   untestedText:
-    'SoundTap 尚未在此型號上測試過。安裝後，SoundTap 會詢問聲音和網路是否正常。如果 24 小時內沒有回答，或一小時沒有網路，揚聲器會自動還原到 Bose 軟體。',
+    'SoundTap 尚未在此型號上測試過。安裝後，SoundTap 會詢問聲音和網路是否正常。如果 24 小時內沒有回答，或開機後的第一個小時內沒有網路，揚聲器會自動還原到 Bose 軟體。',
   untestedStart: '仍要安裝',
   untestedSome: '尚未在所有型號上測試',
   untestedModels:
-    '如果這是 SoundTouch 20 Series III 或 SoundTouch 30，SoundTap 尚未在該型號上測試過。安裝後，SoundTap 會詢問聲音和網路是否正常。如果 24 小時內沒有回答，或一小時沒有網路，揚聲器會自動還原到 Bose 軟體。',
+    '如果這是 SoundTouch 20 Series III 或 SoundTouch 30，SoundTap 尚未在該型號上測試過。安裝後，SoundTap 會詢問聲音和網路是否正常。如果 24 小時內沒有回答，或開機後的第一個小時內沒有網路，揚聲器會自動還原到 Bose 軟體。',
   untestedDone:
     '揚聲器正在重新啟動。接著 SoundTap 會詢問聲音和網路是否正常。如果您不回答，揚聲器會還原到 Bose 軟體。',
   start: '安裝 SoundTap',

@@ -21,11 +21,11 @@ const de: Record<InstallKey, string> = {
   confirmCheck: 'Ich verstehe, dass SoundTap die Bose-Software auf diesem Lautsprecher ersetzt.',
   untestedNote: 'Auf diesem Modell noch nicht getestet',
   untestedText:
-    'SoundTap wurde auf diesem Modell noch nicht getestet. Nach der Installation fragt SoundTap, ob Ton und Netzwerk funktionieren. Ohne Antwort innerhalb von 24 Stunden oder nach einer Stunde ohne Netzwerk kehrt der Lautsprecher von selbst zur Bose-Software zurück.',
+    'SoundTap wurde auf diesem Modell noch nicht getestet. Nach der Installation fragt SoundTap, ob Ton und Netzwerk funktionieren. Ohne Antwort innerhalb von 24 Stunden oder ohne Netzwerk in der ersten Stunde nach dem Einschalten kehrt der Lautsprecher von selbst zur Bose-Software zurück.',
   untestedStart: 'Trotzdem installieren',
   untestedSome: 'Noch nicht auf jedem Modell getestet',
   untestedModels:
-    'Ist das ein SoundTouch 20 Series III oder ein SoundTouch 30? Darauf wurde SoundTap noch nicht getestet. SoundTap fragt dann nach der Installation, ob Ton und Netzwerk funktionieren. Ohne Antwort innerhalb von 24 Stunden oder nach einer Stunde ohne Netzwerk kehrt der Lautsprecher von selbst zur Bose-Software zurück.',
+    'Ist das ein SoundTouch 20 Series III oder ein SoundTouch 30? Darauf wurde SoundTap noch nicht getestet. SoundTap fragt dann nach der Installation, ob Ton und Netzwerk funktionieren. Ohne Antwort innerhalb von 24 Stunden oder ohne Netzwerk in der ersten Stunde nach dem Einschalten kehrt der Lautsprecher von selbst zur Bose-Software zurück.',
   untestedDone:
     'Der Lautsprecher startet neu. Danach fragt SoundTap, ob Ton und Netzwerk funktionieren. Ohne Ihre Antwort kehrt der Lautsprecher zur Bose-Software zurück.',
   start: 'SoundTap installieren',

@@ -184,7 +184,8 @@ stock() { printf 'http://%s:%s%s' "$1" "${SOUNDTAP_STOCK_PORT:-8090}" "$2"; }
 say_trial() {
 	say "    SoundTap has not been tested on this model yet, so it asks you one thing: open the speaker's page"
 	say "    or the SoundTap app and answer whether its sound and network work. Without an answer within 24 hours,"
-	say "    or without a network for an hour, the speaker goes back to Bose's software by itself."
+	say "    or without a network in the first hour after switching on, the speaker goes back to"
+	say "    Bose's software by itself."
 }
 
 # start_install <ip> <feed>: asks Bose's software on the speaker to install from the feed. Sets
@@ -523,8 +524,8 @@ if [ "${picked_untested}" = 1 ]; then
 	say ""
 	say "SoundTap has not been tested on this model yet. Its sound, buttons, lamps or display may be wrong."
 	say "After installing, open the speaker's page or the SoundTap app and answer whether sound and network"
-	say "work. Without an answer within 24 hours, or without a network for an hour, the speaker goes back to"
-	say "Bose's software by itself. Read first:"
+	say "work. Without an answer within 24 hours, or without a network in the first hour after switching on,"
+	say "the speaker goes back to Bose's software by itself. Read first:"
 	say "  https://stein155.github.io/soundtap/owners/compatibility/"
 	ask "Type untested to install on it anyway: "
 	[ "${reply}" = untested ] || { say "Stopped; nothing was changed."; exit 1; }

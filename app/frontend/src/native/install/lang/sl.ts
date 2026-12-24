@@ -21,11 +21,11 @@ const sl: Record<InstallKey, string> = {
   confirmCheck: 'Razumem, da SoundTap nadomesti programsko opremo Bose na tem zvočniku.',
   untestedNote: 'Na tem modelu še ni preizkušeno',
   untestedText:
-    'SoundTap na tem modelu še ni bil preizkušen. Po namestitvi vas vpraša, ali zvok in omrežje delujeta. Brez odgovora v 24 urah ali po eni uri brez omrežja se zvočnik sam vrne na programsko opremo Bose.',
+    'SoundTap na tem modelu še ni bil preizkušen. Po namestitvi vas vpraša, ali zvok in omrežje delujeta. Brez odgovora v 24 urah ali brez omrežja v prvi uri po vklopu se zvočnik sam vrne na programsko opremo Bose.',
   untestedStart: 'Vseeno namesti',
   untestedSome: 'Še ni preizkušeno na vseh modelih',
   untestedModels:
-    'Če je to SoundTouch 20 Series III ali SoundTouch 30, SoundTap na njem še ni bil preizkušen. Po namestitvi vas vpraša, ali zvok in omrežje delujeta. Brez odgovora v 24 urah ali po eni uri brez omrežja se zvočnik sam vrne na programsko opremo Bose.',
+    'Če je to SoundTouch 20 Series III ali SoundTouch 30, SoundTap na njem še ni bil preizkušen. Po namestitvi vas vpraša, ali zvok in omrežje delujeta. Brez odgovora v 24 urah ali brez omrežja v prvi uri po vklopu se zvočnik sam vrne na programsko opremo Bose.',
   untestedDone:
     'Zvočnik se znova zažene. Nato vas SoundTap vpraša, ali zvok in omrežje delujeta. Brez vašega odgovora se zvočnik vrne na programsko opremo Bose.',
   start: 'Namesti SoundTap',

@@ -106,7 +106,7 @@
   "off.trouble": "Difuzorul este deja în rețeaua Wi-Fi",
   "speaker.untested": "Încă netestat",
   "speaker.untestedText": "SoundTap se instalează pe acestea, dar nimeni nu l-a încercat încă pe vreunul.",
-  "br.untestedAgree": "SoundTap nu a fost încă testat pe acest model. După instalare deschid pagina difuzorului sau aplicația SoundTap și răspund dacă sunetul și rețeaua funcționează. Fără un răspuns în 24 de ore sau fără rețea timp de o oră, difuzorul revine singur la software-ul Bose.",
+  "br.untestedAgree": "SoundTap nu a fost încă testat pe acest model. După instalare deschid pagina difuzorului sau aplicația SoundTap și răspund dacă sunetul și rețeaua funcționează. Fără un răspuns în 24 de ore sau fără rețea în prima oră după pornire, difuzorul revine singur la software-ul Bose.",
   "judge.untestedLater": "{model}: cea mai nouă versiune SoundTap nu se instalează încă pe acest model. Una ulterioară se va instala.",
-  "next.untested": "<b>Apoi răspundeți la o întrebare pe pagina difuzorului sau în aplicația SoundTap: funcționează sunetul și rețeaua?</b> SoundTap nu a fost încă testat pe acest model. Fără un răspuns în 24 de ore sau fără rețea timp de o oră, difuzorul revine singur la software-ul Bose."
+  "next.untested": "<b>Apoi răspundeți la o întrebare pe pagina difuzorului sau în aplicația SoundTap: funcționează sunetul și rețeaua?</b> SoundTap nu a fost încă testat pe acest model. Fără un răspuns în 24 de ore sau fără rețea în prima oră după pornire, difuzorul revine singur la software-ul Bose."
 }

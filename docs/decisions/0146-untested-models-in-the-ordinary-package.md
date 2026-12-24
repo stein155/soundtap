@@ -82,8 +82,9 @@ Alternatives that lost:
   has to put its own app back. It does so on a SoundTouch 20 ([ADR 0130](0130-usb-stick-recovery.md)),
   after a return through Bose's package; after U-Boot's fallback, or on a SoundTouch 30, nobody has
   seen it. The owner has to set up Wi-Fi again there. The Series III has no such processor.
-- A speaker without a network for an hour after its first install goes back to Bose's software,
-  also when only the router was off.
+- A speaker that gets no network address in the first hour after a start on trial goes back: after
+  a first install to Bose's software, also when only the router was off. An outage after it had an
+  address in that boot does not send it back.
 
 ## Code
 

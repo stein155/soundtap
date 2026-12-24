@@ -106,7 +106,7 @@
   "off.trouble": "Kaiutin on jo Wi-Fi-verkossasi",
   "speaker.untested": "Ei vielä testattu",
   "speaker.untestedText": "SoundTapin voi asentaa näihin, mutta kukaan ei ole vielä kokeillut sitä.",
-  "br.untestedAgree": "SoundTapia ei ole vielä testattu tällä mallilla. Asennuksen jälkeen avaan kaiuttimen sivun tai SoundTap-sovelluksen ja vastaan, toimivatko ääni ja verkko. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon.",
+  "br.untestedAgree": "SoundTapia ei ole vielä testattu tällä mallilla. Asennuksen jälkeen avaan kaiuttimen sivun tai SoundTap-sovelluksen ja vastaan, toimivatko ääni ja verkko. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on virran kytkemisen jälkeen ensimmäisen tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon.",
   "judge.untestedLater": "{model}: SoundTapin uusinta versiota ei voi vielä asentaa tähän malliin. Myöhemmän voi.",
-  "next.untested": "<b>Vastaa sitten yhteen kysymykseen kaiuttimen sivulla tai SoundTap-sovelluksessa: toimivatko ääni ja verkko?</b> SoundTapia ei ole vielä testattu tällä mallilla. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon."
+  "next.untested": "<b>Vastaa sitten yhteen kysymykseen kaiuttimen sivulla tai SoundTap-sovelluksessa: toimivatko ääni ja verkko?</b> SoundTapia ei ole vielä testattu tällä mallilla. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on virran kytkemisen jälkeen ensimmäisen tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon."
 }

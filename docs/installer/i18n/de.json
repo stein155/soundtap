@@ -106,7 +106,7 @@
   "off.trouble": "Der Lautsprecher ist schon in Ihrem WLAN",
   "speaker.untested": "Noch nicht getestet",
   "speaker.untestedText": "SoundTap lässt sich darauf installieren, aber noch niemand hat es auf einem davon ausprobiert.",
-  "br.untestedAgree": "SoundTap wurde auf diesem Modell noch nicht getestet. Nach der Installation öffne ich die Seite des Lautsprechers oder die SoundTap-App und beantworte, ob Ton und Netzwerk funktionieren. Ohne Antwort innerhalb von 24 Stunden oder nach einer Stunde ohne Netzwerk kehrt der Lautsprecher von selbst zur Bose-Software zurück.",
+  "br.untestedAgree": "SoundTap wurde auf diesem Modell noch nicht getestet. Nach der Installation öffne ich die Seite des Lautsprechers oder die SoundTap-App und beantworte, ob Ton und Netzwerk funktionieren. Ohne Antwort innerhalb von 24 Stunden oder ohne Netzwerk in der ersten Stunde nach dem Einschalten kehrt der Lautsprecher von selbst zur Bose-Software zurück.",
   "judge.untestedLater": "{model}: Die neueste SoundTap-Version lässt sich auf diesem Modell noch nicht installieren. Eine spätere wird es können.",
-  "next.untested": "<b>Beantworten Sie dann auf der Seite des Lautsprechers oder in der SoundTap-App eine Frage: Funktionieren Ton und Netzwerk?</b> SoundTap wurde auf diesem Modell noch nicht getestet. Ohne Antwort innerhalb von 24 Stunden oder nach einer Stunde ohne Netzwerk kehrt der Lautsprecher von selbst zur Bose-Software zurück."
+  "next.untested": "<b>Beantworten Sie dann auf der Seite des Lautsprechers oder in der SoundTap-App eine Frage: Funktionieren Ton und Netzwerk?</b> SoundTap wurde auf diesem Modell noch nicht getestet. Ohne Antwort innerhalb von 24 Stunden oder ohne Netzwerk in der ersten Stunde nach dem Einschalten kehrt der Lautsprecher von selbst zur Bose-Software zurück."
 }

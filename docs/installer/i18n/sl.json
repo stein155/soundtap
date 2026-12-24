@@ -106,7 +106,7 @@
   "off.trouble": "Zvočnik je že v vašem omrežju Wi-Fi",
   "speaker.untested": "Še ni preizkušeno",
   "speaker.untestedText": "SoundTap je mogoče namestiti nanje, vendar ga na njih še nihče ni preizkusil.",
-  "br.untestedAgree": "SoundTap na tem modelu še ni bil preizkušen. Po namestitvi odprem stran zvočnika ali aplikacijo SoundTap in odgovorim, ali zvok in omrežje delujeta. Brez odgovora v 24 urah ali po eni uri brez omrežja se zvočnik sam vrne na programsko opremo Bose.",
+  "br.untestedAgree": "SoundTap na tem modelu še ni bil preizkušen. Po namestitvi odprem stran zvočnika ali aplikacijo SoundTap in odgovorim, ali zvok in omrežje delujeta. Brez odgovora v 24 urah ali brez omrežja v prvi uri po vklopu se zvočnik sam vrne na programsko opremo Bose.",
   "judge.untestedLater": "{model}: najnovejše izdaje SoundTapa na ta model še ni mogoče namestiti. Poznejšo bo mogoče.",
-  "next.untested": "<b>Nato na strani zvočnika ali v aplikaciji SoundTap odgovorite na eno vprašanje: ali zvok in omrežje delujeta?</b> SoundTap na tem modelu še ni bil preizkušen. Brez odgovora v 24 urah ali po eni uri brez omrežja se zvočnik sam vrne na programsko opremo Bose."
+  "next.untested": "<b>Nato na strani zvočnika ali v aplikaciji SoundTap odgovorite na eno vprašanje: ali zvok in omrežje delujeta?</b> SoundTap na tem modelu še ni bil preizkušen. Brez odgovora v 24 urah ali brez omrežja v prvi uri po vklopu se zvočnik sam vrne na programsko opremo Bose."
 }

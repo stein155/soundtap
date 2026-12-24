@@ -77,7 +77,7 @@ class ModelStatus(unittest.TestCase):
         approved = {spec["device"]["variant"] for spec in release_approval.MODELS.values()}
         self.assertFalse(approved & set(untested), "an untested board has no hardware report to approve a release")
         text = (ROOT / "docs/owners/compatibility.md").read_text()
-        self.assertIn("Without an answer within 24 hours, or without a network for an hour", text)
+        self.assertIn("Without an answer within 24 hours, or without a network in the first hour after switching on", text)
 
     def test_blocked_models_are_not_in_the_table(self) -> None:
         """The Lifestyle 600/650 module is named as refused, never listed as installable."""

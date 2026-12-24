@@ -106,7 +106,7 @@
   "off.trouble": "Il diffusore è già connesso al tuo Wi-Fi",
   "speaker.untested": "Non ancora testato",
   "speaker.untestedText": "SoundTap si installa su questi modelli, ma nessuno lo ha ancora provato.",
-  "br.untestedAgree": "SoundTap non è ancora stato testato su questo modello. Dopo l’installazione apro la pagina del diffusore o l’app SoundTap e rispondo se l’audio e la rete funzionano. Senza una risposta entro 24 ore, o senza rete per un’ora, il diffusore torna da solo al software Bose.",
+  "br.untestedAgree": "SoundTap non è ancora stato testato su questo modello. Dopo l’installazione apro la pagina del diffusore o l’app SoundTap e rispondo se l’audio e la rete funzionano. Senza una risposta entro 24 ore, o senza rete nella prima ora dopo l’accensione, il diffusore torna da solo al software Bose.",
   "judge.untestedLater": "{model}: la versione più recente di SoundTap non si installa ancora su questo modello. Una successiva lo farà.",
-  "next.untested": "<b>Poi rispondi a una domanda sulla pagina del diffusore o nell’app SoundTap: l’audio e la rete funzionano?</b> SoundTap non è ancora stato testato su questo modello. Senza una risposta entro 24 ore, o senza rete per un’ora, il diffusore torna da solo al software Bose."
+  "next.untested": "<b>Poi rispondi a una domanda sulla pagina del diffusore o nell’app SoundTap: l’audio e la rete funzionano?</b> SoundTap non è ancora stato testato su questo modello. Senza una risposta entro 24 ore, o senza rete nella prima ora dopo l’accensione, il diffusore torna da solo al software Bose."
 }

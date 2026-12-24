@@ -21,11 +21,11 @@ const tr: Record<InstallKey, string> = {
   confirmCheck: 'SoundTap’in bu hoparlördeki Bose yazılımının yerini aldığını anlıyorum.',
   untestedNote: 'Bu modelde henüz denenmedi',
   untestedText:
-    'SoundTap bu modelde henüz denenmedi. Kurulumdan sonra SoundTap, sesin ve ağın çalışıp çalışmadığını sorar. 24 saat içinde yanıt vermezseniz veya hoparlör bir saat ağsız kalırsa kendiliğinden Bose yazılımına döner.',
+    'SoundTap bu modelde henüz denenmedi. Kurulumdan sonra SoundTap, sesin ve ağın çalışıp çalışmadığını sorar. 24 saat içinde yanıt vermezseniz veya hoparlör açıldıktan sonraki ilk bir saat ağsız kalırsa kendiliğinden Bose yazılımına döner.',
   untestedStart: 'Yine de kur',
   untestedSome: 'Henüz her modelde denenmedi',
   untestedModels:
-    'Bu bir SoundTouch 20 Series III veya SoundTouch 30 ise SoundTap bu modelde henüz denenmedi. Kurulumdan sonra SoundTap, sesin ve ağın çalışıp çalışmadığını sorar. 24 saat içinde yanıt vermezseniz veya hoparlör bir saat ağsız kalırsa kendiliğinden Bose yazılımına döner.',
+    'Bu bir SoundTouch 20 Series III veya SoundTouch 30 ise SoundTap bu modelde henüz denenmedi. Kurulumdan sonra SoundTap, sesin ve ağın çalışıp çalışmadığını sorar. 24 saat içinde yanıt vermezseniz veya hoparlör açıldıktan sonraki ilk bir saat ağsız kalırsa kendiliğinden Bose yazılımına döner.',
   untestedDone:
     'Hoparlör yeniden başlıyor. Ardından SoundTap, sesin ve ağın çalışıp çalışmadığını sorar. Yanıt vermezseniz hoparlör Bose yazılımına döner.',
   start: 'SoundTap’i kur',

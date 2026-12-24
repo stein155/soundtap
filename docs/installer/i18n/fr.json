@@ -106,7 +106,7 @@
   "off.trouble": "L’enceinte est déjà connectée à votre Wi-Fi",
   "speaker.untested": "Pas encore testé",
   "speaker.untestedText": "SoundTap s’installe sur ces modèles, mais personne ne l’y a encore essayé.",
-  "br.untestedAgree": "SoundTap n’a pas encore été testé sur ce modèle. Après l’installation, j’ouvre la page de l’enceinte ou l’application SoundTap et je réponds à la question : le son et le réseau fonctionnent-ils ? Sans réponse dans les 24 heures, ou sans réseau pendant une heure, l’enceinte revient d’elle-même au logiciel Bose.",
+  "br.untestedAgree": "SoundTap n’a pas encore été testé sur ce modèle. Après l’installation, j’ouvre la page de l’enceinte ou l’application SoundTap et je réponds à la question : le son et le réseau fonctionnent-ils ? Sans réponse dans les 24 heures, ou sans réseau pendant la première heure après l’allumage, l’enceinte revient d’elle-même au logiciel Bose.",
   "judge.untestedLater": "{model} : la dernière version de SoundTap ne s’installe pas encore sur ce modèle. Une version ultérieure le pourra.",
-  "next.untested": "<b>Répondez ensuite à une question sur la page de l’enceinte ou dans l’application SoundTap : le son et le réseau fonctionnent-ils ?</b> SoundTap n’a pas encore été testé sur ce modèle. Sans réponse dans les 24 heures, ou sans réseau pendant une heure, l’enceinte revient d’elle-même au logiciel Bose."
+  "next.untested": "<b>Répondez ensuite à une question sur la page de l’enceinte ou dans l’application SoundTap : le son et le réseau fonctionnent-ils ?</b> SoundTap n’a pas encore été testé sur ce modèle. Sans réponse dans les 24 heures, ou sans réseau pendant la première heure après l’allumage, l’enceinte revient d’elle-même au logiciel Bose."
 }

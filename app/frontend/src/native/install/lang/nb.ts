@@ -21,11 +21,11 @@ const nb: Record<InstallKey, string> = {
   confirmCheck: 'Jeg forstår at SoundTap erstatter Boses programvare på denne høyttaleren.',
   untestedNote: 'Ikke testet på denne modellen ennå',
   untestedText:
-    'SoundTap er ikke testet på denne modellen ennå. Etter installasjonen spør SoundTap om lyd og nettverk virker. Uten svar innen 24 timer, eller etter en time uten nettverk, går høyttaleren av seg selv tilbake til Bose-programvaren.',
+    'SoundTap er ikke testet på denne modellen ennå. Etter installasjonen spør SoundTap om lyd og nettverk virker. Uten svar innen 24 timer, eller uten nettverk den første timen etter at den er slått på, går høyttaleren av seg selv tilbake til Bose-programvaren.',
   untestedStart: 'Installer likevel',
   untestedSome: 'Ikke testet på alle modeller ennå',
   untestedModels:
-    'Er dette en SoundTouch 20 Series III eller en SoundTouch 30? SoundTap er ikke testet på den ennå. Etter installasjonen spør SoundTap da om lyd og nettverk virker. Uten svar innen 24 timer, eller etter en time uten nettverk, går høyttaleren av seg selv tilbake til Bose-programvaren.',
+    'Er dette en SoundTouch 20 Series III eller en SoundTouch 30? SoundTap er ikke testet på den ennå. Etter installasjonen spør SoundTap da om lyd og nettverk virker. Uten svar innen 24 timer, eller uten nettverk den første timen etter at den er slått på, går høyttaleren av seg selv tilbake til Bose-programvaren.',
   untestedDone:
     'Høyttaleren starter på nytt. Deretter spør SoundTap om lyd og nettverk virker. Uten svar fra deg går høyttaleren tilbake til Bose-programvaren.',
   start: 'Installer SoundTap',

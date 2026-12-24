@@ -21,11 +21,11 @@ const cs: Record<InstallKey, string> = {
   confirmCheck: 'Rozumím, že SoundTap nahradí software Bose na tomto reproduktoru.',
   untestedNote: 'Na tomto modelu zatím nevyzkoušeno',
   untestedText:
-    'SoundTap na tomto modelu zatím nebyl vyzkoušen. Po instalaci se zeptá, zda funguje zvuk a síť. Bez odpovědi do 24 hodin nebo po hodině bez sítě se reproduktor sám vrátí k softwaru Bose.',
+    'SoundTap na tomto modelu zatím nebyl vyzkoušen. Po instalaci se zeptá, zda funguje zvuk a síť. Bez odpovědi do 24 hodin nebo bez sítě během první hodiny po zapnutí se reproduktor sám vrátí k softwaru Bose.',
   untestedStart: 'Přesto nainstalovat',
   untestedSome: 'Zatím nevyzkoušeno na všech modelech',
   untestedModels:
-    'Pokud je to SoundTouch 20 Series III nebo SoundTouch 30, SoundTap na něm zatím nebyl vyzkoušen. Po instalaci se zeptá, zda funguje zvuk a síť. Bez odpovědi do 24 hodin nebo po hodině bez sítě se reproduktor sám vrátí k softwaru Bose.',
+    'Pokud je to SoundTouch 20 Series III nebo SoundTouch 30, SoundTap na něm zatím nebyl vyzkoušen. Po instalaci se zeptá, zda funguje zvuk a síť. Bez odpovědi do 24 hodin nebo bez sítě během první hodiny po zapnutí se reproduktor sám vrátí k softwaru Bose.',
   untestedDone:
     'Reproduktor se restartuje. SoundTap se pak zeptá, zda funguje zvuk a síť. Bez vaší odpovědi se reproduktor vrátí k softwaru Bose.',
   start: 'Nainstalovat SoundTap',

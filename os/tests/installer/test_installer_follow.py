@@ -297,7 +297,7 @@ printf '1|127.0.0.1|Test|SoundTouch 10|ok\n' >"$tmp/list"
                     self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
                     self.assertIn("done, it runs SoundTap", done.stdout)
                     for words in ("answer whether its sound and network work", "within 24 hours",
-                                  "without a network for an hour", "goes back to Bose's software by itself"):
+                                  "without a network in the first hour after switching on", "Bose's software by itself"):
                         (self.assertIn if status == "untested" else self.assertNotIn)(words, done.stdout)
 
 

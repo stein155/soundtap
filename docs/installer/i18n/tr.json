@@ -106,7 +106,7 @@
   "off.trouble": "Hoparlör zaten Wi-Fi ağınıza bağlı",
   "speaker.untested": "Henüz test edilmedi",
   "speaker.untestedText": "SoundTap bunlara yüklenebilir, ancak henüz kimse denemedi.",
-  "br.untestedAgree": "SoundTap bu modelde henüz test edilmedi. Yüklemeden sonra hoparlörün sayfasını veya SoundTap uygulamasını açıp ses ile ağın çalışıp çalışmadığını yanıtlayacağım. 24 saat içinde yanıt verilmezse veya bir saat boyunca ağ bağlantısı olmazsa hoparlör kendiliğinden Bose yazılımına döner.",
+  "br.untestedAgree": "SoundTap bu modelde henüz test edilmedi. Yüklemeden sonra hoparlörün sayfasını veya SoundTap uygulamasını açıp ses ile ağın çalışıp çalışmadığını yanıtlayacağım. 24 saat içinde yanıt verilmezse veya hoparlör açıldıktan sonraki ilk bir saat içinde ağ bağlantısı olmazsa kendiliğinden Bose yazılımına döner.",
   "judge.untestedLater": "{model}: en yeni SoundTap sürümü bu modele henüz yüklenemiyor. Sonraki bir sürüm yüklenebilecek.",
-  "next.untested": "<b>Ardından hoparlörün sayfasında veya SoundTap uygulamasında tek bir soruyu yanıtlayın: ses ve ağ çalışıyor mu?</b> SoundTap bu modelde henüz test edilmedi. 24 saat içinde yanıt verilmezse veya bir saat boyunca ağ bağlantısı olmazsa hoparlör kendiliğinden Bose yazılımına döner."
+  "next.untested": "<b>Ardından hoparlörün sayfasında veya SoundTap uygulamasında tek bir soruyu yanıtlayın: ses ve ağ çalışıyor mu?</b> SoundTap bu modelde henüz test edilmedi. 24 saat içinde yanıt verilmezse veya hoparlör açıldıktan sonraki ilk bir saat içinde ağ bağlantısı olmazsa kendiliğinden Bose yazılımına döner."
 }
