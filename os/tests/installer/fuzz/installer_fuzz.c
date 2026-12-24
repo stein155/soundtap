@@ -98,8 +98,9 @@ static size_t data_response(unsigned char *out, unsigned sequence, const unsigne
     return (size_t)n;
 }
 
-int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) /* cppcheck-suppress unusedFunction ; libFuzzer calls it */
 {
+    (void)installer_main; /* the installer's main: here only what it reads with is run */
     if (size < 1) return 0;
     int as_package = data[0] & 1;
     int record = 1 + (data[0] >> 1) * (CHUNK / 127);
