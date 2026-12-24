@@ -35,7 +35,7 @@
   </tr>
 </table>
 
-[Try the app in your browser](https://stein155.github.io/soundtap/demo/), on a pretend speaker, or see
+[Try the app in your browser](https://stein155.github.io/soundtap/demo/), with a demo speaker, or see
 [what works on each model](docs/owners/features.md).
 
 ## Click your speaker

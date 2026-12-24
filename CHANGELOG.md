@@ -15,7 +15,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - The speaker's API has a new reference page at **http://soundtap.local/docs**, also under Settings › Integrations › SoundTap API. Pick a speaker by name at the top, read what each request does, and try it from the page. It comes from the speaker itself and needs no internet.
 - SoundTap now installs on the SoundTouch 20 Series III and on every SoundTouch 30, with the same package and the same installers as the other models. Nobody has run it on one of these speakers yet: the installers say so and ask once more before they start. After the installation the speaker's page and the app ask whether sound and network work. Say yes and SoundTap stays. Say no, or give no answer within 24 hours, and the speaker goes back to Bose's software by itself; it also does so when it has no network for an hour. Before, these models were previews with a package of their own.
 - A SoundTouch 20 Series III or SoundTouch 30 that already runs SoundTap asks the same after this update. Without an answer within 24 hours it goes back to the version it ran before.
-- The website has a demo: the SoundTap app on a pretend speaker, on the front page and full screen at https://stein155.github.io/soundtap/demo/. Nothing to download, and it makes no sound.
+- The website has a demo: the SoundTap app with a demo speaker, on the front page and full screen at https://stein155.github.io/soundtap/demo/. Nothing to download, and it makes no sound.
 - On the website and in the README you can now pick your speaker. You see whether it is tested, not tested yet or a preview, and the installer opens with that speaker already chosen.
 
 ### Changed

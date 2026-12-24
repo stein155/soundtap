@@ -54,3 +54,18 @@ test('the demo opens in English rooms by itself', async ({ page }) => {
   await page.goto(DEMO);
   await expect(page.getByRole('button', { name: 'Speaker: Living room' })).toBeVisible();
 });
+
+test('in the landing page’s phone the demo keeps clear of the camera', async ({ page }) => {
+  // An empty page of the demo's own server, for the frame to be in.
+  await page.route('**/frame.html', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: `<iframe src="${DEMO}" width="348" height="756" style="border:0"></iframe>`,
+    })
+  );
+  await page.goto(new URL('frame.html', DEMO).href);
+  const frame = await page.locator('iframe').boundingBox();
+  const presets = page.frameLocator('iframe').getByRole('button', { name: 'Presets', exact: true });
+  const box = await presets.boundingBox();
+  expect(box.y - frame.y).toBeGreaterThanOrEqual(44);
+});

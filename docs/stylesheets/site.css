@@ -1273,6 +1273,7 @@ body:has(.st-home) .st-footer__inner {
 }
 
 .st-try__phone {
+  position: relative;
   box-sizing: border-box;
   width: 372px;
   height: 780px;
@@ -1293,6 +1294,19 @@ body:has(.st-home) .st-footer__inner {
 
 [data-md-color-scheme="slate"] .st-try__app {
   color-scheme: dark;
+}
+
+/* The app leaves room for it (docs/tools/demo-page.mjs). */
+.st-try__camera {
+  position: absolute;
+  top: 23px;
+  left: 50%;
+  width: 92px;
+  height: 26px;
+  border-radius: 13px;
+  background: #000;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .st-try__shot {
@@ -1364,7 +1378,7 @@ body:has(.st-home) .st-footer__inner {
   bottom: 11%;
   left: 50%;
   width: min(680px, 42vw);
-  transform: translateX(-50%);
+  transform: translateX(-39%); /* its display just right of the middle, where the line starts */
   filter: drop-shadow(0 40px 40px rgba(0, 0, 0, 0.55));
 }
 
@@ -1394,6 +1408,7 @@ body:has(.st-home) .st-footer__inner {
 
 .st-slide__text p {
   max-width: min(470px, 34vw);
+  text-wrap: pretty;
   margin-top: 22px !important;
   color: #b4b4b9;
   font-size: 20px;
@@ -1488,17 +1503,15 @@ body:has(.st-home) .st-footer__inner {
   padding: 0 calc(var(--u) * 24);
 }
 
-/* The board they stand on, at the drawings' foot. */
+/* The line they stand on, at the drawings' foot. */
 .st-shelf__row::before {
   content: "";
   position: absolute;
   top: calc(var(--u) * 170);
   right: 0;
   left: 0;
-  height: 16px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, #a9764a, #7d5232);
-  box-shadow: 0 18px 30px rgba(0, 0, 0, 0.45);
+  height: 1px;
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .st-shelf__speaker {
@@ -1529,7 +1542,7 @@ body:has(.st-home) .st-footer__inner {
 }
 
 .st-shelf__speaker span {
-  margin-top: 38px;
+  margin-top: 22px;
   padding-bottom: 6px;
   border-bottom: 2px solid transparent;
 }
@@ -1578,6 +1591,7 @@ body:has(.st-home) .st-footer__inner {
 
 .st-shelf__about p {
   margin: 12px 0 28px !important;
+  text-wrap: pretty;
   color: #d1d1d6;
   font-size: 19px;
   line-height: 1.45;
@@ -1761,7 +1775,8 @@ body:has(.st-home) .st-footer__inner {
     border-radius: 48px;
   }
 
-  .st-try__app {
+  .st-try__app,
+  .st-try__camera {
     display: none;
   }
 
@@ -1780,7 +1795,7 @@ body:has(.st-home) .st-footer__inner {
 
   .st-slide__speaker {
     bottom: 17%;
-    width: 86vw;
+    width: 78vw;
   }
 
   /* One text at a time, the one of the larger half: there is no room for two. */

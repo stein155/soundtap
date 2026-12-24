@@ -8,6 +8,7 @@
 import {
   cpSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -39,6 +40,19 @@ writeFileSync(
     <script type="module" src="./demo-page.js"></script>
     ${html.slice(entry)}`,
 );
+
+// The landing page shows the demo in a drawn phone, for which the browser reports no safe area:
+// the app then reads the one demo-page.mjs sets.
+const INSET = /env\(\s*safe-area-inset-(top|bottom)\s*(?:,[^()]*)?\)/g;
+for (const file of readdirSync(out, { recursive: true })) {
+  if (!/\.(?:css|html|js)$/.test(file)) continue;
+  const code = readFileSync(join(out, file), "utf8");
+  const own = code.replace(
+    INSET,
+    (env, side) => `var(--phone-inset-${side}, ${env})`,
+  );
+  if (own !== code) writeFileSync(join(out, file), own);
+}
 
 // As .js, which every web server names JavaScript.
 for (const name of ["demo-page", "demo-speaker", "demo-podcasts"]) {

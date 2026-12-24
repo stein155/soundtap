@@ -56,7 +56,8 @@
   </div>
 {%- endmacro %}
 {% macro slide_speaker(state) -%}
-  {#- The SoundTouch 20 of docs/assets/shelf, large: dark and silent, or lit with a song on its display. -#}
+  {#- The SoundTouch 20 of docs/assets/shelf, large: dark and silent, or lit with
+      the SoundTap mark its display starts with (screen.BootMark). -#}
   {%- set body = "M8 24q0-3 3-3h78q3 0 3 3l.7 25.5-.7 25.5q0 3-3 3H11q-3 0-3-3L7.3 49.5Z" -%}
   <svg class="st-slide__speaker" viewBox="6 20 88 59" aria-hidden="true">
     <defs>
@@ -72,8 +73,8 @@
     <rect x="44.5" y="65.5" width="11.5" height="2" rx=".6" fill="url(#st-{{ state }}-silver)"/>
     {%- if state == "on" %}
     <rect x="43.9" y="33" width="12.7" height="10" rx=".4" fill="#000"/>
-    <text x="50.25" y="38" font-size="1.6" font-weight="700" fill="#fff" text-anchor="middle">Up Till Dawn</text>
-    <text x="50.25" y="40.7" font-size="1.35" font-weight="500" fill="#d1d1d6" text-anchor="middle">Lucas &amp; Steve</text>
+    <g transform="translate(46.33 33.2) scale(.027)"><g fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"><circle cx="96" cy="176" r="28"/><path d="M124 176V60"/></g><g fill="#fff"><circle cx="152" cy="76" r="8"/><circle cx="168" cy="100" r="8"/><circle cx="176" cy="128" r="8"/><g fill-opacity=".6"><circle cx="172" cy="48" r="8"/><circle cx="196" cy="76" r="8"/><circle cx="210" cy="108" r="8"/><circle cx="214" cy="142" r="8"/></g></g></g>
+    <text x="50.25" y="41.4" font-size="1.7" font-weight="700" fill="#fff" text-anchor="middle">SoundTap</text>
     {%- endif %}
   </svg>
 {%- endmacro %}
@@ -110,6 +111,7 @@
           scrolling, so there a picture of it opens the demo. -#}
       {%- if demo %}
       <iframe class="st-try__app" src="{{ demo_url }}" title="{{ t.try_frame }}" loading="lazy"></iframe>
+      <span class="st-try__camera" aria-hidden="true"></span>
       {%- endif %}
       <a class="st-try__shot{% if not demo %} st-try__shot--only{% endif %}"{% if demo %} href="{{ demo_url }}"{% endif %} aria-label="{{ t.try_open }}">
         <img src="{{ 'assets/screens/now-light.png' | url }}#only-light" alt="" width="390" height="844" loading="lazy">

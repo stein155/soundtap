@@ -30,10 +30,13 @@ try {
   /* No storage: the app then starts afresh by itself. */
 }
 
-// Inside the landing page's phone, scrolling past the end of a list scrolls the page on.
+// Inside the landing page's phone, the app keeps clear of its camera and round corners, and
+// scrolling past the end of a list scrolls the page on.
 if (window.parent !== window) {
   const style = document.createElement("style");
-  style.textContent = "html,body{overscroll-behavior:auto!important}";
+  style.textContent =
+    "html,body{overscroll-behavior:auto!important}" +
+    ":root{--phone-inset-top:44px;--phone-inset-bottom:28px}";
   document.head.append(style);
 }
 
