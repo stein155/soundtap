@@ -27,6 +27,54 @@ INSTALLER = ROOT / "docs/installer"
 TABLE_TEXT = (INSTALLER / "versions.json").read_text()
 TABLE = json.loads(TABLE_TEXT)
 
+# CI's runner step (build-stu.yml) sets this. `make test-python`'s image has neither PowerShell
+# nor Docker, so there the cases that need one skip; on the runner a missing tool is an error.
+ON_RUNNER = os.environ.get("SOUNDTAP_RUNNER_TESTS") == "1"
+if ON_RUNNER and not (shutil.which("pwsh") and shutil.which("docker")):
+    msg = "SOUNDTAP_RUNNER_TESTS=1 and pwsh or docker is missing: install.ps1's cases and the page's would skip"
+    raise RuntimeError(msg)
+
+# Opens the installer page (argv: its directory) in Chromium with the release lookup answered
+# three ways, picks the first supported and the first preview model, and prints what step 4 offers.
+PAGE_DRIVER = """\
+import { chromium } from 'playwright';
+
+const site = process.argv[2];
+const asset = (name) => ({ name, size: 5e7, browser_download_url: 'https://downloads.test/' + name });
+const releases = (preview) => [{ tag_name: 'v9.9.9', published_at: '2026-01-01T00:00:00Z',
+  assets: [asset('SoundTap-9.9.9.stu'), ...(preview ? [asset('SoundTap-9.9.9-preview.stu')] : [])] }];
+const browser = await chromium.launch();
+const seen = {};
+for (const lookup of ['found', 'no preview package', 'failed']) {
+  const page = await browser.newPage();
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname === 'api.github.com') {
+      return lookup === 'failed' ? route.abort() : route.fulfill({ json: releases(lookup === 'found') });
+    }
+    if (url.hostname !== 'installer.test') return route.abort();
+    return route.fulfill({ path: site + url.pathname + (url.pathname.endsWith('/') ? 'index.html' : '') })
+      .catch(() => route.fulfill({ status: 404 }));
+  });
+  await page.goto('http://installer.test/');
+  await page.locator('#agree').check();
+  await page.locator('#startButton').click();
+  await page.locator('#release a').first().waitFor({ state: 'attached' });
+  seen[lookup] = {};
+  for (const pick of ['s0', 'p0']) {
+    await page.locator(`label:has(input[name="pick"][value="${pick}"])`).click();
+    seen[lookup][pick] = await page.evaluate(() => ({
+      link: (document.querySelector('#release a.button') || {}).href || '',
+      sameFile: !document.getElementById('sameFile').hidden,
+      check: document.getElementById('checkCmd').textContent,
+    }));
+  }
+  await page.close();
+}
+await browser.close();
+console.log(JSON.stringify(seen));
+"""
+
 
 def matches(rule: Mapping[str, object], type_: str, module: str) -> bool:
     """Return whether a table rule matches the device type and module type."""
@@ -136,21 +184,43 @@ class TableTest(unittest.TestCase):
         self.assertEqual(readme, set(linked))
         self.assertLessEqual(shelf, set(linked))
 
+    @unittest.skipUnless(ON_RUNNER, "drives the page in the Playwright image: needs Docker and the network, CI's runner step")
     def test_a_preview_model_is_offered_the_preview_package(self) -> None:
         """The upload route gives a preview model the package that installs on it (ADR 0133).
 
         The ordinary package refuses a preview, so the page neither offers it there nor says
-        that one file works on every model.
+        that one file works on every model. The page runs in the Chromium of the Makefile's
+        PLAYWRIGHT_IMAGE, as `make test-e2e` runs the web UI.
         """
-        page = (ROOT / "docs/installer/index.html").read_text()
         self.assertTrue(PREVIEW)
-        self.assertIn("preview: pack('-preview')", page)
-        self.assertIn("preview ? release.preview : release.ordinary", page)
-        # Also when the lookup failed: the file the page then names is the preview's.
-        self.assertIn("'SoundTap-X.Y.Z' + (preview ? '-preview' : '') + '.stu'", page)
-        self.assertIn("p('dl.error', { file }", page)
-        self.assertIn("$('sameFile').hidden = preview;", page)
-        self.assertNotIn("release.stu", page)
+        image = re.search(r"^PLAYWRIGHT_IMAGE := (\S+:v([\d.]+)-\S+)$", (ROOT / "Makefile").read_text(), re.MULTILINE)
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp).chmod(0o755)
+            (Path(tmp) / "drive.mjs").write_text(PAGE_DRIVER)
+            out = subprocess.run(
+                ["docker", "run", "--rm", "--init", "--ipc=host", "--user", f"{os.getuid()}:{os.getgid()}", "--env", "HOME=/tmp",
+                 "--env", "npm_config_update_notifier=false", "--volume", f"{INSTALLER}:/site:ro", "--volume", f"{tmp}:/drive:ro",
+                 image.group(1), "sh", "-euc", "mkdir /tmp/w && cd /tmp/w && "
+                 f"npm i --no-audit --no-fund playwright@{image.group(2)} >/dev/null 2>&1 && cp /drive/drive.mjs . && node drive.mjs /site"],
+                text=True, capture_output=True, check=False, timeout=600)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        seen = json.loads(out.stdout)
+        ordinary, preview = seen["found"]["s0"], seen["found"]["p0"]
+        self.assertEqual(ordinary["link"], "https://downloads.test/SoundTap-9.9.9.stu")
+        self.assertTrue(ordinary["sameFile"])
+        self.assertEqual(preview["link"], "https://downloads.test/SoundTap-9.9.9-preview.stu")
+        self.assertIn("sha256sum SoundTap-9.9.9-preview.stu ", preview["check"])
+        self.assertFalse(preview["sameFile"])
+        # Also when the lookup failed, or the release has no preview package: the file the page then names is the preview's.
+        for lookup in ("no preview package", "failed"):
+            with self.subTest(lookup=lookup):
+                preview = seen[lookup]["p0"]
+                self.assertEqual(preview["link"], "")
+                self.assertIn("sha256sum SoundTap-X.Y.Z-preview.stu ", preview["check"])
+                self.assertFalse(preview["sameFile"])
+        self.assertEqual(seen["no preview package"]["s0"]["link"], ordinary["link"])
+        self.assertEqual(seen["failed"]["s0"]["link"], "")
+        self.assertIn("sha256sum SoundTap-X.Y.Z.stu ", seen["failed"]["s0"]["check"])
 
     def test_the_untested_models_are_the_boards_marked_so(self) -> None:
         """The untested rules are os/models.json's untested boards, and no other list has one of them."""

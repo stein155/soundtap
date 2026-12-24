@@ -24,6 +24,12 @@ INSTALLER = ROOT / "docs/installer"
 sys.path.insert(0, str(ROOT / "tools/release"))
 from mock_update_server import MODELS, UNTESTED_MODELS, build_index  # noqa: E402
 
+# CI's runner step (build-stu.yml) sets this. `make test-python`'s image has no PowerShell, so
+# there install.ps1's cases skip; on the runner a missing pwsh is an error.
+if os.environ.get("SOUNDTAP_RUNNER_TESTS") == "1" and not shutil.which("pwsh"):
+    msg = "SOUNDTAP_RUNNER_TESTS=1 and pwsh is missing: install.ps1's cases would skip"
+    raise RuntimeError(msg)
+
 # What SoundTap's /api/info answers, at the address the speaker moved to.
 MOVED_TO = "192.168.7.42"
 INFO = '{"deviceId":"020000A1B230","id":"SERIAL0000000000A","ip":"192.168.7.42","model":"SoundTouch 20","name":"Kitchen"}'

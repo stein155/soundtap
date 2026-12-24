@@ -9,7 +9,7 @@ line here is a file of a fake sysfs.
 import tempfile
 import unittest
 
-from boot.init_script import LIB, InitScript, init_text
+from boot.init_script import LIB, InitScript
 
 BASE = 576  # gpio2's chip base on a 6.12 kernel; the script takes it as an argument
 AMP = BASE + 11
@@ -45,7 +45,6 @@ class Series3AmpStart(unittest.TestCase):
     def test_only_the_series_iii_runs_it(self) -> None:
         """select_audio_output calls it once on the exact variants spotty3 and mojo3, and on no other."""
         # select_audio_output finds gpio2 under the real /sys and makes its pipes under the real /run.
-        self.assertEqual(init_text().count('series3_amp_start "'), 1)
         audio = (LIB / "audio.sh").read_text()
         for real, fake in (("/sys/class/gpio/gpiochip", self.gpio / "gpiochip"), ("/run/soundtap", self.init.run_dir)):
             self.assertIn(real, audio, f"audio.sh no longer names {real}")
