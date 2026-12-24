@@ -123,7 +123,6 @@ const en = {
   spotifyAppearsOn: 'Appears on',
   spotifyArtists: 'Artists',
   spotifyPlaylists: 'Playlists',
-  spotifyShows: 'Podcasts',
   spotifyRecent: 'Recently played',
   spotifyFollowing: 'Artists you follow',
   spotifyFollowedShows: 'Podcasts you follow',

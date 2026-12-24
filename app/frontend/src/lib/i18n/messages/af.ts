@@ -124,7 +124,6 @@ const af: Messages = {
   spotifyAppearsOn: 'Verskyn op',
   spotifyArtists: 'Kunstenaars',
   spotifyPlaylists: 'Snitlyste',
-  spotifyShows: 'Podcasts',
   spotifyRecent: 'Onlangs gespeel',
   spotifyFollowing: 'Kunstenaars wat jy volg',
   spotifyFollowedShows: 'Podcasts wat jy volg',

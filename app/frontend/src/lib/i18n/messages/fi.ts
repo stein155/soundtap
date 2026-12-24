@@ -124,7 +124,6 @@ const fi: Messages = {
   spotifyAppearsOn: 'Esiintyy julkaisuilla',
   spotifyArtists: 'Esittäjät',
   spotifyPlaylists: 'Soittolistat',
-  spotifyShows: 'Podcastit',
   spotifyRecent: 'Viimeksi soitetut',
   spotifyFollowing: 'Seuraamasi esittäjät',
   spotifyFollowedShows: 'Seuraamasi podcastit',

@@ -128,7 +128,6 @@ const de: Messages = {
   spotifyAppearsOn: 'Enthalten in',
   spotifyArtists: 'Künstler',
   spotifyPlaylists: 'Playlists',
-  spotifyShows: 'Podcasts',
   spotifyRecent: 'Zuletzt wiedergegeben',
   spotifyFollowing: 'Künstler, denen Sie folgen',
   spotifyFollowedShows: 'Podcasts, denen Sie folgen',

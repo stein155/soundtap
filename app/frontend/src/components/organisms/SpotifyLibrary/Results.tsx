@@ -114,7 +114,7 @@ function Found({
       {!picking && (
         <>
           <Ribbon
-            title={t('spotifyShows')}
+            title={t('podTitle')}
             items={found.shows ?? []}
             sub={(show) => show.publisher}
             onOpen={(item) => library.open({ kind: 'show', uri: item.uri, title: item.name })}

@@ -123,7 +123,6 @@ const da: Messages = {
   spotifyAppearsOn: 'Medvirker på',
   spotifyArtists: 'Kunstnere',
   spotifyPlaylists: 'Playlister',
-  spotifyShows: 'Podcasts',
   spotifyRecent: 'Senest afspillet',
   spotifyFollowing: 'Kunstnere, du følger',
   spotifyFollowedShows: 'Podcasts, du følger',

@@ -122,7 +122,6 @@ const sl: Messages = {
   spotifyAppearsOn: 'Nastopa tudi na',
   spotifyArtists: 'Izvajalci',
   spotifyPlaylists: 'Seznami predvajanja',
-  spotifyShows: 'Podcasti',
   spotifyRecent: 'Nedavno predvajano',
   spotifyFollowing: 'Izvajalci, ki jim sledite',
   spotifyFollowedShows: 'Podcasti, ki jim sledite',

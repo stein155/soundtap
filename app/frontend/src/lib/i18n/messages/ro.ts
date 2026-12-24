@@ -124,7 +124,6 @@ const ro: Messages = {
   spotifyAppearsOn: 'Apare pe',
   spotifyArtists: 'Artiști',
   spotifyPlaylists: 'Playlisturi',
-  spotifyShows: 'Podcasturi',
   spotifyRecent: 'Redate recent',
   spotifyFollowing: 'Artiști urmăriți',
   spotifyFollowedShows: 'Podcasturi urmărite',

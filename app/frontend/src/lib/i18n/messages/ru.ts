@@ -123,7 +123,6 @@ const ru: Messages = {
   spotifyAppearsOn: 'Участвует в',
   spotifyArtists: 'Исполнители',
   spotifyPlaylists: 'Плейлисты',
-  spotifyShows: 'Подкасты',
   spotifyRecent: 'Недавно прослушанные',
   spotifyFollowing: 'Ваши подписки',
   spotifyFollowedShows: 'Подкасты в подписках',

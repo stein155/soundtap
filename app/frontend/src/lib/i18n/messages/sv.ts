@@ -123,7 +123,6 @@ const sv: Messages = {
   spotifyAppearsOn: 'Medverkar på',
   spotifyArtists: 'Artister',
   spotifyPlaylists: 'Spellistor',
-  spotifyShows: 'Podcaster',
   spotifyRecent: 'Senast spelade',
   spotifyFollowing: 'Artister du följer',
   spotifyFollowedShows: 'Podcaster du följer',

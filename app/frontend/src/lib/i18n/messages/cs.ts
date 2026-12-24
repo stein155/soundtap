@@ -123,7 +123,6 @@ const cs: Messages = {
   spotifyAppearsOn: 'Objevuje se na',
   spotifyArtists: 'Interpreti',
   spotifyPlaylists: 'Playlisty',
-  spotifyShows: 'Podcasty',
   spotifyRecent: 'Nedávno přehrávané',
   spotifyFollowing: 'Sledovaní interpreti',
   spotifyFollowedShows: 'Sledované podcasty',

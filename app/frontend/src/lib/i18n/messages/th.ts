@@ -115,7 +115,6 @@ const th: Messages = {
   spotifyAppearsOn: 'ปรากฏใน',
   spotifyArtists: 'ศิลปิน',
   spotifyPlaylists: 'เพลย์ลิสต์',
-  spotifyShows: 'พอดแคสต์',
   spotifyRecent: 'รายการที่เล่นล่าสุด',
   spotifyFollowing: 'ศิลปินที่คุณติดตาม',
   spotifyFollowedShows: 'พอดแคสต์ที่คุณติดตาม',

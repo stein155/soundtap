@@ -122,7 +122,6 @@ const nb: Messages = {
   spotifyAppearsOn: 'Med på',
   spotifyArtists: 'Artister',
   spotifyPlaylists: 'Spillelister',
-  spotifyShows: 'Podkaster',
   spotifyRecent: 'Nylig spilt',
   spotifyFollowing: 'Artister du følger',
   spotifyFollowedShows: 'Podkaster du følger',

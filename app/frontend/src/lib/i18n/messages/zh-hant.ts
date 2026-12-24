@@ -115,7 +115,6 @@ const zhHant: Messages = {
   spotifyAppearsOn: '參與作品',
   spotifyArtists: '藝人',
   spotifyPlaylists: '播放清單',
-  spotifyShows: 'Podcast',
   spotifyRecent: '最近播放',
   spotifyFollowing: '您追蹤的藝人',
   spotifyFollowedShows: '您追蹤的 Podcast',

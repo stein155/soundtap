@@ -115,7 +115,6 @@ const zhHans: Messages = {
   spotifyAppearsOn: '参与作品',
   spotifyArtists: '艺人',
   spotifyPlaylists: '播放列表',
-  spotifyShows: '播客',
   spotifyRecent: '最近播放',
   spotifyFollowing: '您关注的艺人',
   spotifyFollowedShows: '您关注的播客',

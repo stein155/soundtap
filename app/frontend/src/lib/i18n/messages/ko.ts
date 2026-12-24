@@ -122,7 +122,6 @@ const ko: Messages = {
   spotifyAppearsOn: '참여 앨범',
   spotifyArtists: '아티스트',
   spotifyPlaylists: '재생 목록',
-  spotifyShows: '팟캐스트',
   spotifyRecent: '최근 재생한 항목',
   spotifyFollowing: '팔로우하는 아티스트',
   spotifyFollowedShows: '팔로우하는 팟캐스트',

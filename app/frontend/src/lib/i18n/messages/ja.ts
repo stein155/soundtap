@@ -125,7 +125,6 @@ const ja: Messages = {
   spotifyAppearsOn: '参加作品',
   spotifyArtists: 'アーティスト',
   spotifyPlaylists: 'プレイリスト',
-  spotifyShows: 'ポッドキャスト',
   spotifyRecent: '最近再生した項目',
   spotifyFollowing: 'フォロー中のアーティスト',
   spotifyFollowedShows: 'フォロー中のポッドキャスト',

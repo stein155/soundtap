@@ -129,7 +129,6 @@ const el: Messages = {
   spotifyAppearsOn: 'Εμφανίζεται σε',
   spotifyArtists: 'Καλλιτέχνες',
   spotifyPlaylists: 'Λίστες αναπαραγωγής',
-  spotifyShows: 'Podcast',
   spotifyRecent: 'Πρόσφατη αναπαραγωγή',
   spotifyFollowing: 'Καλλιτέχνες που ακολουθείτε',
   spotifyFollowedShows: 'Podcast που ακολουθείτε',

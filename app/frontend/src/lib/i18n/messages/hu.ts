@@ -125,7 +125,6 @@ const hu: Messages = {
   spotifyAppearsOn: 'Közreműködik',
   spotifyArtists: 'Előadók',
   spotifyPlaylists: 'Lejátszási listák',
-  spotifyShows: 'Podcastok',
   spotifyRecent: 'Nemrég játszott',
   spotifyFollowing: 'Követett előadók',
   spotifyFollowedShows: 'Követett podcastok',

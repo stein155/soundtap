@@ -121,7 +121,6 @@ const tr: Messages = {
   spotifyAppearsOn: 'Yer aldığı albümler',
   spotifyArtists: 'Sanatçılar',
   spotifyPlaylists: 'Çalma listeleri',
-  spotifyShows: 'Podcast’ler',
   spotifyRecent: 'Son çalınanlar',
   spotifyFollowing: 'Takip ettiğiniz sanatçılar',
   spotifyFollowedShows: 'Takip ettiğiniz podcast’ler',

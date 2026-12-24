@@ -126,7 +126,6 @@ const it: Messages = {
   spotifyAppearsOn: 'Appare in',
   spotifyArtists: 'Artisti',
   spotifyPlaylists: 'Playlist',
-  spotifyShows: 'Podcast',
   spotifyRecent: 'Riprodotti di recente',
   spotifyFollowing: 'Artisti che segui',
   spotifyFollowedShows: 'Podcast che segui',

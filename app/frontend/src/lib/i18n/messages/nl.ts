@@ -123,7 +123,6 @@ const nl: Messages = {
   spotifyAppearsOn: 'Staat ook op',
   spotifyArtists: 'Artiesten',
   spotifyPlaylists: 'Playlists',
-  spotifyShows: 'Podcasts',
   spotifyRecent: 'Recent gespeeld',
   spotifyFollowing: 'Artiesten die je volgt',
   spotifyFollowedShows: 'Podcasts die je volgt',
