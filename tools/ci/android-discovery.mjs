@@ -18,7 +18,7 @@ let stock = false;
 const server = createServer((req, res) => {
   if (req.url === '/ip') return res.end(away ? '192.168.42.5' : '10.23.42.5');
   if (req.url === '/info' && stock && !away) {
-    return res.end('<info deviceID="fake"><name>Study</name><type>ST10</type></info>');
+    return res.end('<info deviceID="fake"><name>Study</name><type>SoundTouch 10</type></info>');
   }
   res.writeHead(404).end();
 }).listen(8800, '127.0.0.1');
