@@ -132,3 +132,68 @@ func TestSnapserverStateHalfWrittenIsNotKept(t *testing.T) {
 		}
 	}
 }
+
+// snapserver's user owns the folder server.json lives in, and it parses what any follower
+// sends. A link it puts there in place of the file must not have soundtapd copy another
+// file to flash, from where the next boot would hand it back to snapserver.
+func TestSnapserverStateLinkIsNotKept(t *testing.T) {
+	t.Parallel()
+
+	run, keep := t.TempDir(), t.TempDir()
+	secret := filepath.Join(t.TempDir(), "settings.json")
+
+	err := os.WriteFile(secret, []byte(`{"mqtt":{"password":"hunter2"}}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = os.Symlink(secret, filepath.Join(run, snapserverState))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = keepSnapserverOnce(run, keep, nil)
+	if err == nil {
+		t.Error("a link in place of server.json was read without a word")
+	}
+
+	if kept, readErr := os.ReadFile(filepath.Join(keep, snapserverState)); readErr == nil {
+		t.Errorf("the link's target was kept on flash: %q", kept)
+	}
+}
+
+// After a soundtapd restart the folder may hold a link to a file that is not there. Seeding
+// through it would write that file as soundtapd, with what snapserver had kept, and open
+// it to everyone.
+func TestSnapserverStateIsNotSeededThroughALink(t *testing.T) {
+	t.Parallel()
+
+	run, keep := t.TempDir(), t.TempDir()
+	planted := filepath.Join(t.TempDir(), "paired-clients.json")
+	kept := []byte(`[{"id":"00000000","sha256":"00"}]`)
+
+	err := os.WriteFile(filepath.Join(keep, snapserverState), kept, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = os.Symlink(planted, filepath.Join(run, snapserverState))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seedSnapserverState(run, keep, slog.New(slog.DiscardHandler))
+
+	if _, statErr := os.Lstat(planted); statErr == nil {
+		t.Error("seeding wrote the file the link named")
+	}
+
+	info, err := os.Lstat(filepath.Join(run, snapserverState))
+	if err != nil || !info.Mode().IsRegular() {
+		t.Fatalf("server.json is not a seeded regular file: %v %v", info, err)
+	}
+
+	if data, _ := os.ReadFile(filepath.Join(run, snapserverState)); !bytes.Equal(data, kept) {
+		t.Errorf("seeded %q, want the kept copy", data)
+	}
+}
