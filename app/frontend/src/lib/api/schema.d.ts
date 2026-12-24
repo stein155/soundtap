@@ -3400,8 +3400,8 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description Where the page of episodes starts; the answer's `next` names the next page. */
-                    offset?: number;
+                    /** @description How many entries to skip. A list comes at most 50 at a time; `next` in the answer is the offset to ask for the following page, and is absent on the last one. */
+                    offset?: components["parameters"]["Offset"];
                 };
                 header?: never;
                 path: {
