@@ -4677,8 +4677,8 @@
       },
       "post": {
         "tags": ["System"],
-        "summary": "Answer the trial of an untested model",
-        "description": "works true keeps SoundTap: the boot is confirmed and the question does not come back on this speaker. works false goes back at once: the speaker restarts into the software it had before.",
+        "summary": "Keep SoundTap on an untested model",
+        "description": "The owner says that sound and network work: the boot is confirmed and the question does not come back on this speaker. works must be true; `POST /api/devices/{device}/trial/back` is the other answer. Needs no key held on the speaker: nobody has tested the keys of these models.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4688,7 +4688,7 @@
                 "properties": {
                   "works": {
                     "type": "boolean",
-                    "description": "Whether the owner hears sound and reaches the speaker over the network."
+                    "description": "Must be true: the owner hears sound and reaches the speaker over the network."
                   }
                 },
                 "required": ["works"]
@@ -4709,7 +4709,70 @@
                   "properties": {
                     "status": {
                       "type": "string",
-                      "enum": ["confirmed", "going_back"]
+                      "enum": ["confirmed"]
+                    }
+                  },
+                  "required": ["status"]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "code conflict: this boot is not on trial, or its trial was answered already.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      }
+    },
+    "/api/devices/{device}/trial/back": {
+      "post": {
+        "tags": ["System"],
+        "summary": "Go back from an untested model",
+        "description": "Sound or network does not work: the speaker restarts into the software it had before, Bose's after a first install. Body must carry confirm: true. Waits for a key held on the speaker (ADR 0055). The fifth start after four without an answer goes back as well.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirm": {
+                    "type": "boolean"
+                  }
+                },
+                "required": ["confirm"]
+              },
+              "example": {
+                "confirm": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["going_back"]
                     }
                   },
                   "required": ["status"]

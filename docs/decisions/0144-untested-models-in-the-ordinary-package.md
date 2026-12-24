@@ -39,7 +39,12 @@ app or the web UI, that sound and network work.
 
 - The approval is kept on the speaker and holds for later updates, which confirm as on any other
   model: it is about the speaker, not about the version.
-- The owner can say that it does not work. The speaker then goes back at once.
+- Approving needs no key held on the speaker ([ADR 0055](0055-household-token-and-windows.md)):
+  nobody has tested the keys of these boards, and on every other model the same confirmation
+  comes by itself after a minute.
+- The owner can say that it does not work. That is a restart into other software, so it waits for
+  a key held on the speaker as `POST /api/reboot` does. The speaker then goes back at once. With
+  keys that do not work the limits below remain, and the power cuts.
 - It goes back by itself when nobody answered within 24 hours of the start, and when it had no
   network address in the first hour. Without an address nobody can answer.
 - Going back is U-Boot's own fallback, the one the simulator tests: soundtapd sets the count in

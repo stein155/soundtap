@@ -5172,8 +5172,8 @@ export interface paths {
         };
         put?: never;
         /**
-         * Answer the trial of an untested model
-         * @description works true keeps SoundTap: the boot is confirmed and the question does not come back on this speaker. works false goes back at once: the speaker restarts into the software it had before.
+         * Keep SoundTap on an untested model
+         * @description The owner says that sound and network work: the boot is confirmed and the question does not come back on this speaker. works must be true; `POST /api/devices/{device}/trial/back` is the other answer. Needs no key held on the speaker: nobody has tested the keys of these models.
          */
         post: {
             parameters: {
@@ -5193,7 +5193,7 @@ export interface paths {
                      *     }
                      */
                     "application/json": {
-                        /** @description Whether the owner hears sound and reaches the speaker over the network. */
+                        /** @description Must be true: the owner hears sound and reaches the speaker over the network. */
                         works: boolean;
                     };
                 };
@@ -5207,7 +5207,73 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @enum {string} */
-                            status: "confirmed" | "going_back";
+                            status: "confirmed";
+                        };
+                    };
+                };
+                /** @description code conflict: this boot is not on trial, or its trial was answered already. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/trial/back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go back from an untested model
+         * @description Sound or network does not work: the speaker restarts into the software it had before, Bose's after a first install. Body must carry confirm: true. Waits for a key held on the speaker (ADR 0055). The fifth start after four without an answer goes back as well.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "confirm": true
+                     *     }
+                     */
+                    "application/json": {
+                        confirm: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            status: "going_back";
                         };
                     };
                 };
