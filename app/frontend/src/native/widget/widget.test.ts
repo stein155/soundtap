@@ -77,17 +77,21 @@ const PRESETS = [
   { slot: 4, name: 'FIP', stationId: 's1', source: 'TUNEIN', logo: 'http://logos/fip.png' },
 ];
 let asked: string[] = [];
+let sent: unknown[] = [];
 let now: Record<string, unknown> = {};
 let away = false;
 let unlisted = false;
+let drawing = false;
 
 // A logo. Node's Response hands out Node's Blob, which jsdom's FileReader refuses as not its
 // own; covers.ts takes that for a picture that did not come, keeps none and asks again. On the
 // phone, fetch and FileReader are React Native's, one pair; here the picture is jsdom's Blob.
-const logo = () =>
-  Object.assign(new Response(null, { headers: { 'Content-Type': 'image/png' } }), {
-    blob: async () => Promise.resolve(new Blob(['png'], { type: 'image/png' })),
+const logo = () => {
+  const type = drawing ? 'image/svg+xml' : 'image/png';
+  return Object.assign(new Response(null, { headers: { 'Content-Type': type } }), {
+    blob: async () => Promise.resolve(new Blob(['png'], { type })),
   });
+};
 
 function answer(url: string, method: string): Response {
   if (url.startsWith('http://logos/')) return logo();
@@ -95,7 +99,8 @@ function answer(url: string, method: string): Response {
   if (away) throw new TypeError('no answer');
   const path = new URL(url).pathname;
   if (method === 'POST') {
-    now = path.endsWith('/stop') ? { source: 'STANDBY', standby: true } : STATION;
+    if (path.endsWith('/stop')) now = { source: 'STANDBY', standby: true };
+    if (path.includes('/play/')) now = STATION;
     return Response.json({});
   }
   if (path === '/api/devices') {
@@ -132,6 +137,8 @@ beforeEach(() => {
   phone.drawn = [];
   phone.widgets = [LARGE, SMALL];
   asked = [];
+  sent = [];
+  drawing = false;
   now = { source: 'STANDBY', standby: true };
   away = false;
   unlisted = false;
@@ -140,6 +147,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     asked.push(`${method} ${input.replace('http://kitchen', '')}`);
+    if (typeof init?.body === 'string') sent.push(JSON.parse(init.body));
     return Promise.resolve().then(() => answer(input, method));
   });
 });
@@ -170,6 +178,52 @@ describe('a widget on the home screen', () => {
     await send({ clickAction: 'BUTTON' }, SMALL);
     expect(asked).toContain('POST /api/devices/a/api/stop');
     expect(said(last(2))).toEqual(['Kitchen', 'Standby']);
+  });
+
+  it('pauses Spotify and resumes it, at Spotify itself', async () => {
+    const song = { source: 'SPOTIFY', station: 'Road trip', track: 'Song' };
+    now = { ...song, playStatus: 'PLAY_STATE' };
+    await send({ widgetAction: 'WIDGET_ADDED' });
+    phone.drawn = [];
+    await send({ clickAction: 'BUTTON' }, SMALL);
+    expect(asked).toContain('POST /api/devices/a/api/spotify/pause');
+    // Said at once, before the speaker has answered.
+    expect(said(drawings(2)[0]).join(' ')).toContain('Paused');
+    now = { ...song, playStatus: 'PAUSE_STATE' };
+    await send({ widgetAction: 'WIDGET_UPDATE' });
+    await send({ clickAction: 'BUTTON' }, SMALL);
+    expect(asked).toContain('POST /api/devices/a/api/spotify/resume');
+    expect(asked.filter((a) => a.endsWith('/stop') || a.endsWith('/key'))).toEqual([]);
+  });
+
+  it('pauses a phone on Bluetooth with the speaker’s own key, and plays it again', async () => {
+    const phoned = { source: 'BLUETOOTH', track: 'Song', canSkip: true };
+    now = { ...phoned, playStatus: 'PLAY_STATE' };
+    await send({ widgetAction: 'WIDGET_ADDED' });
+    await send({ clickAction: 'BUTTON' }, SMALL);
+    expect(asked).toContain('POST /api/devices/a/api/key');
+    expect(sent).toEqual([{ key: 'PAUSE' }]);
+    now = { ...phoned, playStatus: 'PAUSE_STATE' };
+    await send({ widgetAction: 'WIDGET_UPDATE' });
+    await send({ clickAction: 'BUTTON' }, SMALL);
+    expect(sent).toEqual([{ key: 'PAUSE' }, { key: 'PLAY' }]);
+    expect(asked.filter((a) => a.includes('/spotify/'))).toEqual([]);
+  });
+
+  it('asks a speaker again at a tap on retry, and says so meanwhile', async () => {
+    await send({ widgetAction: 'WIDGET_ADDED' });
+    away = true;
+    await send({ widgetAction: 'WIDGET_UPDATE' });
+    expect(said(last(1))).toContain('Not responding');
+    away = false;
+    phone.drawn = [];
+    asked = [];
+    await send({ clickAction: 'REFRESH' });
+    expect(said(drawings(1)[0]).join(' ')).toContain('Connecting…');
+    expect(asked).toContain('GET /api/devices/a/api/now');
+    expect(asked.filter((a) => a.startsWith('POST'))).toEqual([]);
+    expect(said(last(1))).toEqual(expect.arrayContaining(['Kitchen', 'Standby']));
+    expect(said(last(1))).not.toContain('Not responding');
   });
 
   it('keeps the presets of a speaker that does not answer, and says that it does not', async () => {
@@ -222,5 +276,13 @@ describe('a widget on the home screen', () => {
     expect(images.map((e) => e.props['image'])).toEqual([
       expect.stringMatching(/^data:image\/png/u),
     ]);
+  });
+
+  it('leaves the letters where the logo is a drawing, which a widget cannot show', async () => {
+    drawing = true;
+    await send({ widgetAction: 'WIDGET_ADDED' });
+    expect(asked).toContain('GET http://logos/fip.png');
+    expect(elements(last(1)).filter((e) => e.type === 'image')).toEqual([]);
+    expect(said(last(1))).toContain('FIP');
   });
 });

@@ -18,7 +18,7 @@ export type Station = {
 };
 
 // A speaker, at the moment it was asked.
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- as above
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- an interface has no index signature, which Voltra asks for
 export type Drawn = {
   name: string;
   model: string;
@@ -36,7 +36,7 @@ export type Drawn = {
   at: number;
 };
 
-// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- as above
+// eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- an interface has no index signature, which Voltra asks for
 export type Shown = {
   // By their ids; `usual` is the one for a widget nobody chose one for (view.ts).
   speakers?: Record<string, Drawn>;

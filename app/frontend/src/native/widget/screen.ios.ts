@@ -94,10 +94,10 @@ export async function drawModels(): Promise<void> {
   for (const { model, lifted } of wanted) {
     const key = artKey(model, lifted);
     const picture = { key, svg: modelText(model, lifted), width: 28, height: 28 };
-    // eslint-disable-next-line no-await-in-loop -- one after the other, as said above
+    // eslint-disable-next-line no-await-in-loop -- one at a time, so that a drawing made stays made when the app is left halfway
     const { succeeded } = await preloadImages([picture]);
     if (succeeded.length > 0) kept.add(key);
-    // eslint-disable-next-line no-await-in-loop -- as above
+    // eslint-disable-next-line no-await-in-loop -- kept after each drawing, so that it is not made again after the app was left halfway
     await AsyncStorage.setItem(ART_KEY, [...kept].join('|'));
   }
   if (wanted.some((w) => kept.has(artKey(w.model, w.lifted)))) await reloadWidgets([...WIDGETS]);

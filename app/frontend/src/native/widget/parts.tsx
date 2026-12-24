@@ -40,7 +40,7 @@ export interface Look {
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- every colour of the palette is a hex or an rgba() one
 export const ink = (value: string): ColorProp => value as ColorProp;
-// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- as above, and text takes no rgba()
+// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a text colour is always one of the palette's hex colours, never an rgba() one
 export const hex = (value: string): HexColor => value as HexColor;
 
 export const FONT = {
