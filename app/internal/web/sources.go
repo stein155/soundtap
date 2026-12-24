@@ -318,7 +318,14 @@ func (s *Server) bluetoothStatusEvent(source, event string) {
 	s.hub.nudge()
 }
 
+// releaseSource ends source if it still owns the amp. A late stop leaves whoever took over
+// alone, and off the recent list: that is still playing.
 func (s *Server) releaseSource(ctx context.Context, source string) {
+	np, err := s.backend.NowPlaying(ctx)
+	if err == nil && np.Source != source {
+		return
+	}
+
 	s.snapshotRecent(ctx)
 	_ = s.backend.ReleaseSource(ctx, source)
 	s.hub.nudge()

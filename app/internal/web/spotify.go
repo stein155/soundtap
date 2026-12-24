@@ -499,7 +499,7 @@ func (s *Server) spotifyRepeat(w http.ResponseWriter, r *http.Request) {
 	writeOK(w)
 }
 
-func (s *Server) spotifyDisconnect(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) spotifyDisconnect(w http.ResponseWriter, r *http.Request) {
 	if s.spotifyAccount == nil {
 		apiError(w, http.StatusServiceUnavailable, "spotify_not_connected")
 
@@ -513,6 +513,9 @@ func (s *Server) spotifyDisconnect(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 
+	// librespot is killed to forget the login and never says it stopped: release its
+	// source here, or a speaker that played Spotify kept showing it playing until auto-off.
+	s.releaseSource(r.Context(), sourceSpotify)
 	s.log.Info("spotify account forgotten")
 	writeOK(w)
 }
