@@ -89,7 +89,10 @@ func playbackFFmpegArgs(input, audioFilter, format, rate, dev string) []string {
 }
 
 // playbackSeek starts a UPnP file at its offset: -ss before -i seeks in the input,
-// which ffmpeg does over HTTP with a range request.
+// which ffmpeg does over HTTP with a range request. fastseek, added to the flags already
+// there, has it work out where in an MP3 that is. Without it ffmpeg reads an MP3 from its
+// start to find the place, which far into a podcast episode takes longer over Wi-Fi than
+// the wait for the first sound: the episode never played on.
 func playbackSeek(args []string, offset time.Duration) []string {
 	if offset <= 0 {
 		return args
@@ -98,7 +101,7 @@ func playbackSeek(args []string, offset time.Duration) []string {
 	i := slices.Index(args, "-i")
 	ss := strconv.FormatFloat(offset.Seconds(), 'f', 3, 64)
 
-	return slices.Concat(args[:i], []string{"-ss", ss}, args[i:])
+	return slices.Concat(args[:i], []string{"-fflags", "+fastseek", "-ss", ss}, args[i:])
 }
 
 func playbackTuneInArgs(input, audioFilter, format, rate, dev string) []string {
