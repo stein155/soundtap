@@ -3,6 +3,7 @@
 
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadLanguage } from '../../../lib/i18n';
 import * as api from '../../../lib/api/podcasts';
 import type { Player, Podcasts as Household, Preset } from '../../../lib/types';
 import { NotifyContext } from '../../../hooks/useNotify';
@@ -67,7 +68,7 @@ beforeEach(() => {
   });
 });
 
-const open = (over: Partial<Parameters<typeof Podcasts>[0]> = {}) => {
+const open = (over: Partial<Parameters<typeof Podcasts>[0]> = {}, lang = 'en') => {
   const on = { back: vi.fn(), play: vi.fn(), hold: vi.fn(), playing: vi.fn() };
   renderWithI18n(
     <Podcasts
@@ -78,7 +79,8 @@ const open = (over: Partial<Parameters<typeof Podcasts>[0]> = {}) => {
       onPlaying={on.playing}
       onHold={on.hold}
       {...over}
-    />
+    />,
+    { lang }
   );
   return on;
 };
@@ -146,6 +148,15 @@ describe('Podcasts', () => {
     expect(
       await screen.findByText('Update this speaker to listen to podcasts.')
     ).toBeInTheDocument();
+  });
+
+  it('is called podcasts in the page’s language', async () => {
+    await loadLanguage('ru');
+    vi.mocked(api.getPodcasts).mockRejectedValue(Object.assign(new Error('x'), { status: 404 }));
+    open({}, 'ru');
+    expect(await screen.findAllByRole('heading', { name: 'Подкасты' })).not.toHaveLength(0);
+    expect(document.body.textContent).not.toMatch(/Podcasts/u);
+    expect(document.querySelector('[aria-label="Podcasts"]')).toBeNull();
   });
 
   it('keeps the show open on another speaker, or asks for its update', async () => {

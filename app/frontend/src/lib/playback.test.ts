@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { describe, it, expect } from 'vitest';
-import { makeT } from './i18n';
+import { beforeAll, describe, it, expect } from 'vitest';
+import { loadLanguage, makeT } from './i18n';
 import { likedName, normalizeNowPlaying } from './api/playback';
 import { playingEntry } from './favorites';
 import type { NowPlaying } from './types';
@@ -41,6 +41,17 @@ describe('sourceName', () => {
       'Bluetooth'
     );
     expect(sourceName(view({ artwork: { kind: 'speaker' } }), t)).toBe('Standby');
+  });
+});
+
+describe('a podcast', () => {
+  beforeAll(async () => loadLanguage('ru'));
+
+  it('is named in the page’s language, and is no radio', () => {
+    const ru = makeT('ru');
+    const episode = view({ source: 'PODCAST', live: false, detail: 'De Ochtend' });
+    expect(sourceName(episode, ru)).toBe('Подкаст');
+    expect(sourceLine(episode, ru)).toBe('De Ochtend · Подкаст');
   });
 });
 
