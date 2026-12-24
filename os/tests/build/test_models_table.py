@@ -19,8 +19,8 @@ are held to the table here, each by running it wherever that can be done offline
   each model's manufacturing name and variant_raw; and the file names its recovery and default
   bootcmd build from rt_v and rt_m.
 - the image: both post-build scripts run against a fake tree, and /boot is what the table says.
-- the STU builder and checker, the env tool, the ROM-USB tool and the release check: imported,
-  their tables compared.
+- the STU builder and checker, the env tool, the ROM-USB tool, the recovery tool's preview
+  boards and the release check: imported, their tables compared.
 
 Text is read only where nothing runs offline: the device trees' bootargs (data), gadget-console's
 variant list (it mounts proc, sysfs and configfs before it reads anything), the kernel names
@@ -523,6 +523,19 @@ class PackageTable(unittest.TestCase):
                                  (m["variant"], own_variant(name)["product"], m["spl"]))
                 self.assertEqual(tool.IMAGE_PATHS[m["spl"]], TABLE["boot_images"]["spl"][m["spl"]])
                 self.assertEqual(tool.IMAGE_PATHS["uboot"], TABLE["boot_images"]["uboot"][m["uboot"]])
+
+    def test_recovery_preview_boards(self) -> None:
+        """The recovery tool's preview boards are the table's preview and untested rows: model, module and Bose's name."""
+        sys.path.insert(0, str(ROOT / "recovery"))
+        try:
+            plan = importlib.import_module("soundtap_recovery.plan")
+        finally:
+            sys.path.remove(str(ROOT / "recovery"))
+        marked = {name: v for name, v in VARIANTS.items() if v.get("preview") or v.get("untested")}
+        self.assertEqual(sorted(plan.PREVIEW), sorted(marked))
+        for name, v in marked.items():
+            with self.subTest(variant=name):
+                self.assertEqual(plan.PREVIEW[name][:3], (v["model"], v["module_type"], models_gen.stock_name(name, v)))
 
     def test_a_mark_must_be_true_or_false_and_only_one(self) -> None:
         """A preview or untested mark of another type is refused, not read as true, and no board has both."""
