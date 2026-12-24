@@ -19,7 +19,7 @@ Ce oferă SoundTap
 Comenzile obișnuite
 Cele șase presetări și butoanele de pe difuzor, telecomanda, radioul pe internet, Spotify Connect, alarma și temporizatorul de oprire, Bluetooth și AUX (în funcție de model).
 
-Fără cloud, fără cont, fără reclame, fără urmărire. Aplicația comunică doar cu difuzoarele dumneavoastră, în propria rețea.
+Fără cloud, fără cont, fără reclame, fără urmărire.
 
 Acces timpuriu
 SoundTap este în stadiu alfa. Consultați pagina de compatibilitate înainte de instalare.

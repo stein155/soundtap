@@ -19,7 +19,7 @@ Ce que propose SoundTap
 Vos commandes habituelles
 Vos six présélections et les boutons de l’enceinte, la télécommande, la radio Internet, Spotify Connect, le réveil et le minuteur de veille, le Bluetooth et l’entrée AUX (selon le modèle).
 
-Pas de cloud, pas de compte, pas de pub, pas de pistage. L’app ne communique qu’avec vos enceintes, sur votre propre réseau.
+Pas de cloud, pas de compte, pas de pub, pas de pistage.
 
 Accès anticipé
 SoundTap est en version alpha. Consultez la page de compatibilité avant l’installation.

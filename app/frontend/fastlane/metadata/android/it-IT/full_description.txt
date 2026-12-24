@@ -19,7 +19,7 @@ Cosa offre SoundTap
 I comandi di sempre
 I tuoi sei preset e i tasti sul diffusore, il telecomando, la radio via Internet, Spotify Connect, la sveglia e il timer di spegnimento, Bluetooth e AUX (a seconda del modello).
 
-Niente cloud, niente account, niente pubblicità, nessun tracciamento. L’app comunica solo con i tuoi diffusori, sulla tua rete.
+Niente cloud, niente account, niente pubblicità, nessun tracciamento.
 
 Accesso anticipato
 SoundTap è in fase alpha. Consulta la pagina di compatibilità prima dell’installazione.

@@ -19,7 +19,7 @@ Kaj ponuja SoundTap
 Znane funkcije
 Šest prednastavitev in gumbi na zvočniku, daljinski upravljalnik, spletni radio, Spotify Connect, budilka in časovnik izklopa, Bluetooth in AUX (odvisno od modela).
 
-Brez oblaka, brez računa, brez oglasov, brez sledenja. Aplikacija komunicira samo z vašimi zvočniki v vašem lastnem omrežju.
+Brez oblaka, brez računa, brez oglasov, brez sledenja.
 
 Zgodnji dostop
 SoundTap je v različici alfa. Pred namestitvijo preverite stran o združljivosti.

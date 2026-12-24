@@ -19,7 +19,7 @@ Co nabízí SoundTap
 Známé ovládání
 Šest předvoleb a tlačítka na reproduktoru, dálkový ovladač, internetové rádio, Spotify Connect, budík a časovač vypnutí, Bluetooth a AUX (podle modelu).
 
-Žádný cloud, žádný účet, žádné reklamy, žádné sledování. Aplikace komunikuje jen s vašimi reproduktory ve vaší vlastní síti.
+Žádný cloud, žádný účet, žádné reklamy, žádné sledování.
 
 Předběžný přístup
 SoundTap je ve verzi alfa. Před instalací si přečtěte stránku o kompatibilitě.

@@ -19,7 +19,7 @@ Det här erbjuder SoundTap
 Välbekanta funktioner
 Dina sex förval och knapparna på högtalaren, fjärrkontrollen, internetradio, Spotify Connect, alarmet och insomningstimern, Bluetooth och AUX (beroende på modell).
 
-Inget moln, inget konto, ingen reklam, ingen spårning. Appen pratar bara med dina högtalare i ditt eget nätverk.
+Inget moln, inget konto, ingen reklam, ingen spårning.
 
 Tidig version
 SoundTap är i alfafasen. Kontrollera kompatibilitetssidan före installation.

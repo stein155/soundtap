@@ -19,7 +19,7 @@ Mit kínál a SoundTap?
 Ismerős funkciók
 A hat programhely és a hangszóró gombjai, a távirányító, az internetes rádió, a Spotify Connect, az ébresztő és az elalvásidőzítő, a Bluetooth és az AUX (modelltől függően).
 
-Nincs felhő, nincs fiók, nincsenek hirdetések, nincs követés. Az app csak az Ön hangszóróival kommunikál, a saját hálózatán.
+Nincs felhő, nincs fiók, nincsenek hirdetések, nincs követés.
 
 Korai hozzáférés
 A SoundTap alfa állapotban van. Telepítés előtt nézze meg a kompatibilitási oldalt.

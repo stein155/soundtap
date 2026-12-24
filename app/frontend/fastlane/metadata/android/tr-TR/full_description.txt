@@ -19,7 +19,7 @@ SoundTap’in sundukları
 Alıştığınız kontroller
 Altı ön ayarınız ve hoparlörün üzerindeki düğmeler, uzaktan kumanda, internet radyosu, Spotify Connect, alarm ve uyku zamanlayıcısı, Bluetooth ve AUX (modele bağlı olarak).
 
-Bulut yok, hesap yok, reklam yok, izleme yok. Uygulama yalnızca kendi ağınızdaki hoparlörlerinizle iletişim kurar.
+Bulut yok, hesap yok, reklam yok, izleme yok.
 
 Erken erişim
 SoundTap alfa aşamasındadır. Kurulumdan önce uyumluluk sayfasını kontrol edin.

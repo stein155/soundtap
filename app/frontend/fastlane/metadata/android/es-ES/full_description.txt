@@ -19,7 +19,7 @@ Qué ofrece SoundTap
 Controles conocidos
 Tus seis preselecciones y los botones del altavoz, el mando a distancia, la radio por internet, Spotify Connect, la alarma y el temporizador de apagado, Bluetooth y AUX (según el modelo).
 
-Sin nube, sin cuenta, sin anuncios, sin rastreo. La app solo se comunica con tus altavoces en tu propia red.
+Sin nube, sin cuenta, sin anuncios, sin rastreo.
 
 Acceso anticipado
 SoundTap está en fase alfa. Consulta la página de compatibilidad antes de instalarlo.

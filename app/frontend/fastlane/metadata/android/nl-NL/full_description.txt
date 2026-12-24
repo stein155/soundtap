@@ -19,7 +19,7 @@ Wat SoundTap biedt
 Vertrouwde bediening
 Je zes presets en de knoppen op de luidspreker, de afstandsbediening, internetradio, Spotify Connect, de wekker en de slaaptimer, Bluetooth en AUX (afhankelijk van het model).
 
-Geen cloud, geen account, geen advertenties, geen tracking. De app praat alleen met je luidsprekers op je eigen netwerk.
+Geen cloud, geen account, geen advertenties, geen tracking.
 
 Vroege toegang
 SoundTap is in alfa. Bekijk vóór de installatie de compatibiliteitspagina.

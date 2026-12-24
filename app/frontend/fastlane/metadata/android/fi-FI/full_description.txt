@@ -19,7 +19,7 @@ Mitä SoundTap tarjoaa
 Tutut toiminnot
 Kuusi esiasetustasi ja kaiuttimen painikkeet, kaukosäädin, internetradio, Spotify Connect, herätys ja uniajastin, Bluetooth ja AUX (mallin mukaan).
 
-Ei pilveä, ei tiliä, ei mainoksia, ei seurantaa. Sovellus on yhteydessä vain kaiuttimiisi omassa verkossasi.
+Ei pilveä, ei tiliä, ei mainoksia, ei seurantaa.
 
 Ennakkokäyttö
 SoundTap on alfavaiheessa. Tarkista yhteensopivuussivu ennen asennusta.

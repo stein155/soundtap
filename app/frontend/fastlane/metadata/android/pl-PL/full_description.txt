@@ -19,7 +19,7 @@ Co oferuje SoundTap
 Znane funkcje
 Sześć ustawień wstępnych i przyciski na głośniku, pilot, radio internetowe, Spotify Connect, budzik i wyłącznik czasowy, Bluetooth i AUX (zależnie od modelu).
 
-Bez chmury, bez konta, bez reklam, bez śledzenia. Aplikacja komunikuje się tylko z Twoimi głośnikami w Twojej własnej sieci.
+Bez chmury, bez konta, bez reklam, bez śledzenia.
 
 Wczesny dostęp
 SoundTap jest w wersji alfa. Przed instalacją sprawdź stronę zgodności.

@@ -19,7 +19,7 @@ Was SoundTap bietet
 Vertraute Funktionen
 Ihre sechs Presets und die Tasten am Lautsprecher, die Fernbedienung, Internetradio, Spotify Connect, der Wecker und der Sleeptimer, Bluetooth und AUX (je nach Modell).
 
-Keine Cloud, kein Konto, keine Werbung, kein Tracking. Die App spricht nur mit Ihren Lautsprechern in Ihrem eigenen Netzwerk.
+Keine Cloud, kein Konto, keine Werbung, kein Tracking.
 
 Früher Zugang
 SoundTap ist in der Alpha-Phase. Prüfen Sie vor der Installation die Kompatibilitätsseite.

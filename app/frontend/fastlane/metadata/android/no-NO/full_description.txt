@@ -19,7 +19,7 @@ Dette tilbyr SoundTap
 Kjente funksjoner
 De seks forhåndsinnstillingene og knappene på høyttaleren, fjernkontrollen, nettradio, Spotify Connect, alarmen og sovetimeren, Bluetooth og AUX (avhengig av modell).
 
-Ingen sky, ingen konto, ingen reklame, ingen sporing. Appen snakker bare med høyttalerne dine på ditt eget nettverk.
+Ingen sky, ingen konto, ingen reklame, ingen sporing.
 
 Tidlig tilgang
 SoundTap er i alfa. Sjekk kompatibilitetssiden før installasjon.
