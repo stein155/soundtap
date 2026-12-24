@@ -18,6 +18,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Podcasts hosted by Acast now play. Before, the speaker showed *no stream address* for every episode of such a show: Acast refused the speaker's question where the episode's file is, because the question did not say it came from SoundTap.
 - Resuming a podcast episode far in, or skipping 30 seconds ahead or 15 back at that point, now starts within a few seconds. The same goes for moving far into a long MP3 from a media server. Before, the speaker read the whole file up to that place first: the further in, the longer the silence, and past about half an hour into an episode it never played on.
 - The app works again with a SoundTouch 300 that still runs SoundTap 0.1.0-alpha.46 or older. Before, when the app reached your speakers through that speaker, it showed nothing of it, none of its controls worked and you could not update it from the app.
 - App: the install keeps looking for a speaker in setup mode for as long as its page is open. Before, it stopped looking after half an hour, also when the phone had slept in between, while the page went on asking for setup mode.
