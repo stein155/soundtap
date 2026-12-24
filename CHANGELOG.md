@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- Spotify podcasts, in the Spotify part of the app. A search now also finds podcasts and episodes, the podcasts you follow on Spotify show up under the playlists, and a podcast opens with its episodes, newest first. Tap an episode to play it on the speaker; it plays on its own, as Spotify does. These are not in the Podcasts menu item, which keeps your own podcasts, and they cannot go on a preset, in an alarm or in a scene.
+
 ### Fixed
 
 - The installer page's route without internet now offers a preview model the preview package, `SoundTap-X.Y.Z-preview.stu`. Before, it offered the ordinary package and said it works on every model, while that package refuses to install on a preview model.

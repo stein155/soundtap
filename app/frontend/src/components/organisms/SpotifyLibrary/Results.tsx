@@ -23,6 +23,7 @@ import {
 } from '../../../lib/spotify';
 import { rowState } from '../../../lib/station';
 import type { Player } from '../../../lib/types';
+import { Episodes } from './Episodes';
 import { Ribbon } from './Home';
 
 // The songs found. A song plays on its own: there is no list around it to play on in.
@@ -71,15 +72,17 @@ function Songs({
 }
 
 // What a search found. The artists stand first, as one low row: under ten songs nobody saw
-// them.
+// them. A pick for an alarm leaves the podcasts out: an alarm cannot start an episode.
 function Found({
   library,
   found,
   player,
+  picking,
 }: {
   readonly library: Library;
   readonly found: SpotifyFound;
   readonly player: Player;
+  readonly picking: boolean;
 }): ReactElement {
   const { t } = useI18n();
   const hold = (item: SpotifyAlbum | SpotifyPlaylist) =>
@@ -107,6 +110,17 @@ function Found({
         onOpen={(item) => library.open({ kind: 'playlist', uri: item.uri, title: item.name })}
         onHold={library.hold && hold}
       />
+      {!picking && (
+        <>
+          <Ribbon
+            title={t('spotifyShows')}
+            items={found.shows ?? []}
+            sub={(show) => show.publisher}
+            onOpen={(item) => library.open({ kind: 'show', uri: item.uri, title: item.name })}
+          />
+          <Episodes library={library} episodes={found.episodes ?? []} player={player} withShow />
+        </>
+      )}
     </>
   );
 }
@@ -116,14 +130,17 @@ function Found({
 export function Results({
   library,
   player,
+  picking = false,
 }: {
   readonly library: Library;
   readonly player: Player;
+  readonly picking?: boolean;
 }): ReactElement | null {
   const { t } = useI18n();
   const { query, found, searching, failed, empty, retry } = library.search;
   if (searching) return <ListLoading />;
-  if (!failed && !empty) return found && <Found library={library} found={found} player={player} />;
+  if (!failed && !empty)
+    return found && <Found library={library} found={found} player={player} picking={picking} />;
   return (
     <>
       {failed ? (

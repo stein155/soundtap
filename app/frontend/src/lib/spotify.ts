@@ -63,12 +63,39 @@ export interface SpotifyArtist {
   artwork?: string;
 }
 
-// What a search found, up to ten of each.
+// A Spotify podcast. Not one of SoundTap's own podcasts (lib/podcasts): those come from
+// their feeds, these from the speaker's Spotify session.
+export interface SpotifyShow {
+  uri: string;
+  name: string;
+  publisher?: string;
+  artwork?: string;
+  description?: string;
+  total?: number;
+  episodes?: SpotifyEpisode[];
+  next?: number;
+}
+
+export interface SpotifyEpisode {
+  uri: string;
+  name: string;
+  show?: SpotifyRef;
+  artwork?: string;
+  description?: string;
+  releaseDate?: string;
+  durationMs: number;
+  explicit?: boolean;
+}
+
+// What a search found, up to ten of each. A speaker before podcasts leaves shows and
+// episodes out.
 export interface SpotifyFound {
   tracks: SpotifyTrack[];
   artists: SpotifyArtist[];
   albums: SpotifyAlbum[];
   playlists: SpotifyPlaylist[];
+  shows?: SpotifyShow[];
+  episodes?: SpotifyEpisode[];
 }
 
 export interface SpotifyPage<T> {
@@ -155,6 +182,10 @@ export const spotifyAlbum = async (id: string, offset = 0): Promise<SpotifyAlbum
   call<SpotifyAlbum>(`/api/spotify/albums/${encodeURIComponent(id)}?offset=${offset}`);
 export const spotifyPlaylist = async (id: string, offset = 0): Promise<SpotifyPlaylist> =>
   call<SpotifyPlaylist>(`/api/spotify/playlists/${encodeURIComponent(id)}?offset=${offset}`);
+export const spotifyShow = async (id: string, offset = 0): Promise<SpotifyShow> =>
+  call<SpotifyShow>(`/api/spotify/shows/${encodeURIComponent(id)}?offset=${offset}`);
+export const spotifyFollowedShows = async (): Promise<SpotifyShow[]> =>
+  call<SpotifyShow[]>('/api/spotify/me/shows');
 export const spotifyMyPlaylists = async (offset = 0): Promise<SpotifyPage<SpotifyPlaylist>> =>
   call<SpotifyPage<SpotifyPlaylist>>(`/api/spotify/me/playlists?offset=${offset}`);
 export const spotifyLiked = async (offset = 0): Promise<SpotifyPage<SpotifyTrack>> =>

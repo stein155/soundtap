@@ -68,13 +68,16 @@ export interface OpenSearch {
 
 // The library's top level, laid out as Stockholm's: the search bar, a ribbon per part, the
 // songs as a row under them. Stockholm's featured, genre and chart ribbons need Spotify's
-// catalogue, which this session cannot read.
+// catalogue, which this session cannot read. A pick for an alarm leaves the podcasts out: an
+// alarm cannot start an episode.
 export function Home({
   library,
   search,
+  picking = false,
 }: {
   readonly library: Library;
   readonly search: OpenSearch;
+  readonly picking?: boolean;
 }): ReactElement {
   const { t } = useI18n();
   const hold = (item: TileItem) =>
@@ -109,6 +112,12 @@ export function Home({
         items={library.following}
         round
         onOpen={(item) => library.open({ kind: 'artist', uri: item.uri, title: item.name })}
+      />
+      <Ribbon
+        title={t('spotifyFollowedShows')}
+        items={picking ? [] : library.shows}
+        sub={(show) => show.publisher}
+        onOpen={(item) => library.open({ kind: 'show', uri: item.uri, title: item.name })}
       />
       <SetMenu>
         <SetItem

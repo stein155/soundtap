@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { SpotifyError, spotifySearch, type SpotifyFound } from '../../lib/spotify';
 
-// Longer than TuneIn's: every search is four requests to Spotify.
+// Longer than TuneIn's: every search is six requests to Spotify.
 const SEARCH_DEBOUNCE_MS = 500;
 
 // found null: Spotify did not answer that query.
@@ -16,7 +16,13 @@ interface Answer {
 const NOTHING: Answer = { query: '', found: null };
 
 const isEmpty = (found: SpotifyFound): boolean =>
-  found.tracks.length + found.artists.length + found.albums.length + found.playlists.length === 0;
+  found.tracks.length +
+    found.artists.length +
+    found.albums.length +
+    found.playlists.length +
+    (found.shows?.length ?? 0) +
+    (found.episodes?.length ?? 0) ===
+  0;
 
 export interface SpotifySearch {
   query: string;

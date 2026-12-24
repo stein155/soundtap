@@ -10,7 +10,9 @@ import {
   spotifyArtist,
   spotifyLiked,
   spotifyPlaylist,
+  spotifyShow,
   type SpotifyAlbum,
+  type SpotifyEpisode,
   type SpotifyTrack,
 } from '../../lib/spotify';
 import type { ErrorFallback } from './session';
@@ -20,7 +22,8 @@ export type LibraryPage =
   | { kind: 'liked'; title: string }
   | { kind: 'album'; uri: string; title: string }
   | { kind: 'artist'; uri: string; title: string }
-  | { kind: 'playlist'; uri: string; title: string };
+  | { kind: 'playlist'; uri: string; title: string }
+  | { kind: 'show'; uri: string; title: string };
 
 export interface LoadedPage {
   title: string;
@@ -29,6 +32,8 @@ export interface LoadedPage {
   context: string;
   tracks: SpotifyTrack[];
   albums?: SpotifyAlbum[];
+  // A podcast's: it has episodes instead of tracks, and each plays on its own.
+  episodes?: SpotifyEpisode[] | undefined;
   next?: number | undefined;
 }
 
@@ -69,6 +74,18 @@ async function loadPage(page: LibraryPage, offset = 0): Promise<LoadedPage> {
         context: pl.uri,
         tracks: pl.tracks ?? [],
         next: pl.next,
+      };
+    }
+    case 'show': {
+      const show = await spotifyShow(idOf(page.uri), offset);
+      return {
+        title: show.name,
+        sub: show.publisher,
+        artwork: show.artwork,
+        context: show.uri,
+        tracks: [],
+        episodes: show.episodes ?? [],
+        next: show.next,
       };
     }
   }
@@ -156,7 +173,12 @@ export function useLibraryPages(opened: boolean, { setError, showError }: Errors
       const more = await loadPage(target, page.next);
       if (gen !== generationRef.current) return;
       // The cache keeps what was appended, so a revisit shows the whole list.
-      const grown = { ...page, tracks: [...page.tracks, ...more.tracks], next: more.next };
+      const grown = {
+        ...page,
+        tracks: [...page.tracks, ...more.tracks],
+        episodes: page.episodes && [...page.episodes, ...(more.episodes ?? [])],
+        next: more.next,
+      };
       loadedRef.current.set(pageKey(target), grown);
       setPage(grown);
     } catch (e) {

@@ -101,4 +101,14 @@ describe('useSpotifySearch', () => {
     await wait();
     expect(result.current.found?.artists).toHaveLength(1);
   });
+
+  it('counts an answer with only podcasts as found', async () => {
+    const show = { uri: 'spotify:show:1', name: 'A show' };
+    search.mockResolvedValueOnce({ ...NONE, shows: [show], episodes: [] });
+    const { result } = start();
+    act(() => result.current.setQuery('show'));
+    await wait();
+    expect(result.current.empty).toBe(false);
+    expect(result.current.found?.shows).toEqual([show]);
+  });
 });

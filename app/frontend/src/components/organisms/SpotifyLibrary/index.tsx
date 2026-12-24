@@ -24,6 +24,7 @@ import {
 import { rowState } from '../../../lib/station';
 import type { Player } from '../../../lib/types';
 import type { LoadedPage, SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
+import { Episodes } from './Episodes';
 import { Home, Ribbon, type OpenSearch } from './Home';
 import { Results } from './Results';
 import { Hero, Invitation, LinkButton, Sentence, playStyle } from './parts';
@@ -127,7 +128,8 @@ function Releases({
   );
 }
 
-// A playlist, album, artist or Liked Songs: play it all, or one track.
+// A playlist, album, artist or Liked Songs: play it all, or one track. A podcast lists its
+// episodes, each to play on its own: Spotify plays no podcast through.
 function PageView({
   library,
   page,
@@ -145,52 +147,57 @@ function PageView({
   return (
     <>
       <Hero cover={cover} title={page.title} sub={page.sub}>
-        <Button
-          variant="primary"
-          small
-          style={playStyle}
-          onPress={() => {
-            void library.play(undefined, page.context, {
-              uri: page.context,
-              name: page.title,
-              artwork: page.artwork,
-            });
-          }}
-        >
-          {!picking && <Icon.play width="12" height="12" aria-hidden="true" />}
-          {t(picking ? 'alarmPick' : 'spotifyPlayAll')}
-        </Button>
-      </Hero>
-      <SheetGroup title={t('spotifyTracks')}>
-        {page.tracks.map((track, i) => (
-          <ListRow
-            key={track.uri}
-            art={art(track.name, track.artwork)}
+        {page.episodes === undefined && (
+          <Button
+            variant="primary"
             small
-            title={track.name}
-            subtitle={artistNames(track.artists)}
-            onPress={() =>
-              // A track starts its list, which then plays on: the list is what is playing and
-              // what a held preset key stores. Naming the track kept its title up after it
-              // ended.
-              {
-                void library.play(
-                  track.uri,
-                  page.context,
-                  { uri: page.context, name: page.title, artwork: page.artwork },
-                  {
-                    name: track.name,
-                    artist: artistNames(track.artists),
-                    artwork: track.artwork,
-                  }
-                );
+            style={playStyle}
+            onPress={() => {
+              void library.play(undefined, page.context, {
+                uri: page.context,
+                name: page.title,
+                artwork: page.artwork,
+              });
+            }}
+          >
+            {!picking && <Icon.play width="12" height="12" aria-hidden="true" />}
+            {t(picking ? 'alarmPick' : 'spotifyPlayAll')}
+          </Button>
+        )}
+      </Hero>
+      {page.episodes && <Episodes library={library} episodes={page.episodes} player={player} />}
+      {page.episodes === undefined && (
+        <SheetGroup title={t('spotifyTracks')}>
+          {page.tracks.map((track, i) => (
+            <ListRow
+              key={track.uri}
+              art={art(track.name, track.artwork)}
+              small
+              title={track.name}
+              subtitle={artistNames(track.artists)}
+              onPress={() =>
+                // A track starts its list, which then plays on: the list is what is playing and
+                // what a held preset key stores. Naming the track kept its title up after it
+                // ended.
+                {
+                  void library.play(
+                    track.uri,
+                    page.context,
+                    { uri: page.context, name: page.title, artwork: page.artwork },
+                    {
+                      name: track.name,
+                      artist: artistNames(track.artists),
+                      artwork: track.artwork,
+                    }
+                  );
+                }
               }
-            }
-            onHold={holdable(library, track)}
-            state={i === playing ? rowState(player.status) : 'idle'}
-          />
-        ))}
-      </SheetGroup>
+              onHold={holdable(library, track)}
+              state={i === playing ? rowState(player.status) : 'idle'}
+            />
+          ))}
+        </SheetGroup>
+      )}
       <Releases library={library} albums={page.albums ?? []} />
       <PageArtists library={library} page={page} />
       {(page.next ?? 0) === 0 ? null : (
@@ -215,9 +222,9 @@ function LibraryBody({ library, player, searching, search, picking = false }: Pr
   const { t } = useI18n();
   if (library.trail.length === 0)
     return searching ? (
-      <Results library={library} player={player} />
+      <Results library={library} player={player} picking={picking} />
     ) : (
-      <Home library={library} search={search} />
+      <Home library={library} search={search} picking={picking} />
     );
   if (library.page)
     return <PageView library={library} page={library.page} player={player} picking={picking} />;

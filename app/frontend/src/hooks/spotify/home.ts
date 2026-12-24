@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import {
+  spotifyFollowedShows,
   spotifyFollowing,
   spotifyMyPlaylists,
   spotifyRecent,
@@ -10,6 +11,7 @@ import {
   type SpotifyPage,
   type SpotifyPlaylist,
   type SpotifyRecent,
+  type SpotifyShow,
 } from '../../lib/spotify';
 
 // How long after a failed first rootlist page it is read again.
@@ -68,14 +70,17 @@ export interface SpotifyHome {
   homeLoaded: boolean;
   recent: SpotifyRecent[];
   following: SpotifyArtist[];
+  shows: SpotifyShow[];
 }
 
 interface Extras {
   recent: SpotifyRecent[];
   following: SpotifyArtist[];
+  shows: SpotifyShow[];
 }
 
-// The home list: the playlists, and as extras the recent plays and followed artists. A
+// The home list: the playlists, and as extras the recent plays, followed artists and
+// followed podcasts. A
 // failed extra hides its group; the rest of the library still works. The list counts as
 // loaded once the extras have answered too: the recent plays came in above the playlists,
 // and the artists below them, after the page had shown, and pushed it about.
@@ -85,11 +90,13 @@ export function useSpotifyHome(ready: boolean): SpotifyHome {
   useEffect(() => {
     if (!ready) return undefined;
     let alive = true;
-    void Promise.all([spotifyRecent().catch(() => []), spotifyFollowing().catch(() => [])]).then(
-      ([recent, following]) => {
-        if (alive) setExtras({ recent, following });
-      }
-    );
+    void Promise.all([
+      spotifyRecent().catch(() => []),
+      spotifyFollowing().catch(() => []),
+      spotifyFollowedShows().catch(() => []),
+    ]).then(([recent, following, shows]) => {
+      if (alive) setExtras({ recent, following, shows });
+    });
     return () => {
       alive = false;
     };
@@ -99,5 +106,6 @@ export function useSpotifyHome(ready: boolean): SpotifyHome {
     homeLoaded: homeLoaded && extras !== null,
     recent: extras?.recent ?? [],
     following: extras?.following ?? [],
+    shows: extras?.shows ?? [],
   };
 }

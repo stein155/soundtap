@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { SpotifyLibrary } from '.';
 import type { LoadedPage, SpotifyLibrary as Library } from '../../../hooks/useSpotifyLibrary';
-import type { SpotifyFound, SpotifyRecent } from '../../../lib/spotify';
+import type { SpotifyEpisode, SpotifyFound, SpotifyRecent } from '../../../lib/spotify';
 import type { Player } from '../../../lib/types';
 import { must } from '../../../test/must';
 import { renderWithI18n } from '../../../test/render';
@@ -45,6 +45,7 @@ const library = (over: Partial<Library> = {}): Library => ({
   playlists: [],
   recent: [],
   following: [],
+  shows: [],
   trail: [{ kind: 'playlist', uri: page.context, title: page.title }],
   loadingMore: false,
   page,
@@ -242,5 +243,87 @@ describe('SpotifyLibrary', () => {
     render(<SpotifyLibrary library={l} player={IDLE} {...inSearch} />);
     expect(screen.getByText('Nothing found.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  const LEX = { uri: 'spotify:show:2MAi0BvDc6GTFvKFPXnkCL', name: 'Lex Fridman Podcast' };
+  const EPISODE: SpotifyEpisode = {
+    uri: 'spotify:episode:0t3NFoql3jFVlFW5iTWfIN',
+    name: '#507 – Boris Cherny',
+    show: LEX,
+    artwork: '/api/spotify/images/ep',
+    releaseDate: '2025-03-01',
+    durationMs: 9_604_862,
+  };
+
+  it('opens a podcast you follow from the home list', () => {
+    const open = vi.fn();
+    const shows = [{ ...LEX, publisher: 'Lex Fridman' }];
+    render(
+      <SpotifyLibrary library={library({ trail: [], shows, open })} player={IDLE} {...atHome} />
+    );
+    expect(screen.getByText('Podcasts you follow')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Lex Fridman Podcast/u }));
+    expect(open).toHaveBeenCalledWith({ kind: 'show', uri: LEX.uri, title: LEX.name });
+  });
+
+  it('opens a podcast and plays an episode on its own from a search', () => {
+    const open = vi.fn();
+    const found = { ...FOUND, shows: [LEX], episodes: [EPISODE] };
+    const l = library({ trail: [], page: null, open, search: search({ query: 'lex', found }) });
+    render(<SpotifyLibrary library={l} player={IDLE} {...inSearch} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Lex Fridman Podcast/u }));
+    expect(open).toHaveBeenCalledWith({ kind: 'show', uri: LEX.uri, title: LEX.name });
+    // The row names its show: a search mixes them.
+    const row = screen.getByRole('button', { name: /^#507/u });
+    expect(row).toHaveTextContent('Lex Fridman Podcast · Mar 1, 2025 · 160 min');
+    fireEvent.click(row);
+    expect(l.play).toHaveBeenCalledWith(
+      EPISODE.uri,
+      undefined,
+      { uri: EPISODE.uri, name: EPISODE.name, artwork: EPISODE.artwork },
+      { name: EPISODE.name, artist: LEX.name, artwork: EPISODE.artwork }
+    );
+  });
+
+  it('leaves the podcasts out of a pick for an alarm', () => {
+    const found = { ...FOUND, shows: [LEX], episodes: [EPISODE] };
+    const l = library({
+      trail: [],
+      page: null,
+      shows: [LEX],
+      search: search({ query: 'x', found }),
+    });
+    const { rerender } = render(<SpotifyLibrary library={l} player={IDLE} {...inSearch} picking />);
+    expect(screen.queryByText(LEX.name)).toBeNull();
+    expect(screen.queryByText(EPISODE.name)).toBeNull();
+    rerender(<SpotifyLibrary library={l} player={IDLE} {...atHome} picking />);
+    expect(screen.queryByText('Podcasts you follow')).toBeNull();
+  });
+
+  it('lists a podcast’s episodes without a Play for the whole show, with more to load', () => {
+    const show: LoadedPage = {
+      title: LEX.name,
+      sub: 'Lex Fridman',
+      context: LEX.uri,
+      tracks: [],
+      episodes: [EPISODE],
+      next: 50,
+    };
+    const l = library({ trail: [{ kind: 'show', uri: LEX.uri, title: LEX.name }], page: show });
+    render(<SpotifyLibrary library={l} player={IDLE} {...atHome} />);
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    expect(screen.queryByText('Songs')).toBeNull();
+    const row = screen.getByRole('button', { name: /^#507/u });
+    expect(row).toHaveTextContent('Mar 1, 2025 · 160 min');
+    expect(row).not.toHaveTextContent('Lex Fridman Podcast');
+    fireEvent.click(row);
+    expect(l.play).toHaveBeenCalledWith(
+      EPISODE.uri,
+      undefined,
+      expect.objectContaining({ uri: EPISODE.uri }),
+      expect.objectContaining({ artist: LEX.name })
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(l.loadMore).toHaveBeenCalled();
   });
 });

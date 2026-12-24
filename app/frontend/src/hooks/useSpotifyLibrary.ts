@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { SpotifyArtist, SpotifyPlaylist, SpotifyRecent, SpotifyView } from '../lib/spotify';
+import type {
+  SpotifyArtist,
+  SpotifyPlaylist,
+  SpotifyRecent,
+  SpotifyShow,
+  SpotifyView,
+} from '../lib/spotify';
 import { useSpotifyHome } from './spotify/home';
 import { useLibraryPages, type LibraryPage, type LoadedPage } from './spotify/pages';
 import { useSpotifySearch, type SpotifySearch } from './spotify/search';
@@ -38,6 +44,7 @@ export interface SpotifyLibrary {
   homeLoaded: boolean;
   recent: SpotifyRecent[];
   following: SpotifyArtist[];
+  shows: SpotifyShow[];
   trail: LibraryPage[];
   loadingMore: boolean;
   page: LoadedPage | null;
@@ -54,8 +61,9 @@ export interface SpotifyLibrary {
 }
 
 // The selected speaker's own Spotify library (its librespot session, ADR 0014): Liked
-// Songs, playlists, recent plays and followed artists, drilled into tracks, albums and
-// artists, and a search over all of Spotify. `hold` saves what a row holds on a preset.
+// Songs, playlists, recent plays, followed artists and podcasts, drilled into tracks,
+// albums, artists and episodes, and a search over all of Spotify. `hold` saves what a row
+// holds on a preset.
 // `start` plays on that speaker; the library stays where it is and only says why it failed.
 // `opened`: the sheet is open. Closing it resets the library; switching to the TuneIn tab
 // and back does not.

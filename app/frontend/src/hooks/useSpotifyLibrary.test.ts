@@ -13,6 +13,7 @@ vi.mock('../lib/spotify', async (orig) => ({
   spotifyStatus: vi.fn().mockResolvedValue({ available: true, connected: true }),
   spotifyMyPlaylists: vi.fn(),
   spotifyLiked: vi.fn(),
+  spotifyShow: vi.fn(),
 }));
 
 const pl = spotifyPlaylist;
@@ -171,5 +172,29 @@ describe('useSpotifyLibrary page cache', () => {
     act(() => result.current.open({ kind: 'liked', title: 'Liked' }));
     await waitFor(() => expect(result.current.page?.tracks[0]?.name).toBe('new'));
     expect(spotify.spotifyLiked).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useSpotifyLibrary podcast', () => {
+  it('opens a podcast with its episodes and appends the next page', async () => {
+    vi.mocked(spotify.spotifyMyPlaylists).mockResolvedValue({ items: [], total: 0 });
+    const episode = (id: string) => ({ uri: `spotify:episode:${id}`, name: id, durationMs: 1 });
+    vi.mocked(spotify.spotifyShow).mockImplementation(async (_id, offset = 0) => ({
+      uri: 'spotify:show:s1',
+      name: 'A show',
+      publisher: 'Someone',
+      total: 2,
+      ...(offset === 0 ? { episodes: [episode('a')], next: 1 } : { episodes: [episode('b')] }),
+    }));
+    const { result } = renderHook(() => useSpotifyLibrary(true, undefined, vi.fn()));
+    await waitFor(() => expect(result.current.view).toBe('ready'));
+    act(() => result.current.open({ kind: 'show', uri: 'spotify:show:s1', title: 'A show' }));
+    await waitFor(() => expect(result.current.page?.episodes).toHaveLength(1));
+    expect(spotify.spotifyShow).toHaveBeenCalledWith('s1', 0);
+    expect(result.current.page).toMatchObject({ sub: 'Someone', context: 'spotify:show:s1' });
+    await act(async () => result.current.loadMore());
+    expect(spotify.spotifyShow).toHaveBeenLastCalledWith('s1', 1);
+    expect(result.current.page?.episodes?.map((e) => e.name)).toEqual(['a', 'b']);
+    expect(result.current.page?.next).toBeUndefined();
   });
 });

@@ -2530,7 +2530,7 @@ export interface paths {
         put?: never;
         /**
          * Play from Spotify
-         * @description `uri` is a Spotify URI. `context` is the album or playlist to go on with after it.
+         * @description `uri` is a Spotify URI: a song or a podcast episode. `context` is the album or playlist to go on with after a song; an episode plays on its own.
          */
         post: {
             parameters: {
@@ -2996,7 +2996,7 @@ export interface paths {
         };
         /**
          * Search Spotify
-         * @description Up to ten songs, artists, albums and playlists each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.
+         * @description Up to ten songs, artists, albums, playlists, podcasts (`shows`) and podcast episodes (`episodes`) each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.
          */
         get: {
             parameters: {
@@ -3135,6 +3135,49 @@ export interface paths {
         /**
          * List the artists you follow
          * @description Of the account connected to this speaker.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>[];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/me/shows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the podcasts you follow
+         * @description The Spotify podcasts the account connected to this speaker follows, the latest followed first. SoundTap's own podcasts are under `/podcasts`.
          */
         get: {
             parameters: {
@@ -3312,6 +3355,99 @@ export interface paths {
                     /** @description How many entries to skip. A list comes at most 50 at a time; `next` in the answer is the offset to ask for the following page, and is absent on the last one. */
                     offset?: components["parameters"]["Offset"];
                 };
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Spotify id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/shows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a podcast
+         * @description A Spotify podcast (show) with one page of its episodes, newest first. `total` counts every episode; `next` is the offset of the next page, absent on the last.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Where the page of episodes starts; the answer's `next` names the next page. */
+                    offset?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Spotify id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/episodes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a podcast episode
+         * @description One episode of a Spotify podcast, with its description and the show it belongs to. Play it with `POST /spotify/play` and its URI.
+         */
+        get: {
+            parameters: {
+                query?: never;
                 header?: never;
                 path: {
                     /** @description The speaker's `id`, as `GET /api/devices` lists it. */
