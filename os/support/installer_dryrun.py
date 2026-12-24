@@ -8,7 +8,11 @@ installer perform its whole transaction against partition-sized files. What come
 same check the board would make -- every module's CRC, both readbacks, the bootloader ordering
 and the rewritten U-Boot environment -- for the exact artifact that is about to be uploaded.
 
-    python3 os/support/installer_dryrun.py dist/Update-soundtap.stu [--work DIR]
+--variant names a board of os/models.json. The installer sees it as Bose's software shows it:
+under the name Bose gives it, with the module in the device tree. So `--variant spotty3` is a
+SoundTouch 20 Series III, which Bose calls spotty on an sm2 module.
+
+    python3 os/support/installer_dryrun.py dist/Update-soundtap.stu [--variant NAME] [--work DIR]
 """
 import argparse
 import importlib.util
@@ -22,6 +26,9 @@ from pathlib import Path
 from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "os/support"))
+import models_gen  # noqa: E402
+
 SOURCE = ROOT / "os/installer/module"
 GATE = ROOT / "os" / "tests" / "installer" / "test_installer_offline.py"
 
@@ -81,11 +88,17 @@ def load_gate() -> ModuleType:
     return module
 
 
+def load_stu_check() -> ModuleType:
+    """Load os/support/stu_check.py."""
+    spec = importlib.util.spec_from_file_location("stu_check", ROOT / "os/support/stu_check.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def stock_stream(package: Path) -> bytes:
     """Return everything stock hands the installer: the package after module 1's header and payload."""
-    spec = importlib.util.spec_from_file_location("stu_check", ROOT / "os/support/stu_check.py")
-    stu_check = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(stu_check)
+    stu_check = load_stu_check()
     data = package.read_bytes()
     first = stu_check.modules(data)[0]
     return data[stu_check.HDR + first[2] - stu_check.OVERLAP:]
@@ -156,13 +169,17 @@ def build(work: Path, gate: ModuleType, *, bootloaders: bool, preview: bool = Fa
 
 def run(binary: Path, stream: bytes, flash: Path, gate: ModuleType, variant: str = "binky") -> tuple[int, str]:
     """Run the installer against the flash files with stock's side of :17008 replayed, and return its exit code and log."""
+    board = models_gen.load()["variants"][variant]
     coordinator = gate.Coordinator(stream)
     # The installer reads its model from /proc/cmdline, and this host has the wrong one --
     # it refuses unknown hardware before it opens NAND, which is the right thing on a
     # speaker and an immediate "installer failed" here. Same escape hatch the offline gate
-    # uses.
+    # uses. The module it reads from the device tree, so it gets one of those too.
+    compatible = flash.parent / "compatible"
+    compatible.write_bytes(f"bose,{board['module_type']}\0".encode())
     env = dict(os.environ, SOUNDTAP_MTD_DIR=str(flash), SOUNDTAP_CANDIDATE_ROOTFS="9",
-               SOUNDTAP_NO_REBOOT="1", SOUNDTAP_VARIANT=variant)
+               SOUNDTAP_NO_REBOOT="1", SOUNDTAP_VARIANT=models_gen.stock_name(variant, board),
+               SOUNDTAP_DT_COMPATIBLE=str(compatible))
     process = subprocess.Popen([str(binary)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                env=env)
     conn = None
@@ -187,17 +204,32 @@ def run(binary: Path, stream: bytes, flash: Path, gate: ModuleType, variant: str
     return process.returncode, log
 
 
-def check_spotty(flash: Path, log: str) -> list[str]:
-    """Return what the ST20 install got wrong.
+def check_board(flash: Path, log: str, package: Path, variant: str, board: dict) -> list[str]:
+    """Return what the install on variant got wrong; board is its row of os/models.json.
 
-    ST20: the SPL from its own module (the same bytes as every model's) in all four SPL copies and the shared U-Boot, written in the same order
-    as on the other models, and the candidate selected through bootcmd with the ST20's recipes.
+    The SPL in all four copies and the shared U-Boot, written in the same order as on the
+    Wireless Link, the kernel of the board's own model, and the candidate selected through
+    bootcmd with recipes that boot the board's kernel and tree under its own name. On an
+    untested board (ADR 0144) the log has to say that it is one.
     """
     entries, problems = written_env(flash, bootloaders=True)
+    recipes = b"\0".join(entries)
+    trees = {board["dtb"], f"{models_gen.stock_name(variant, board)}_{board['module_type']}.dtb"}
+    problems.extend(f"the environment does not name {want}" for want in (
+        *sorted(f"/boot/{tree}" for tree in trees), f"/boot/{board['kernel']}",
+        f"variant={variant} module_type={board['module_type']}") if want.encode() not in recipes)
+    suffix = models_gen.load()["models"][board["model"]]["module_suffix"]
+    data = package.read_bytes()
+    stu_check = load_stu_check()
+    # A module's size counts the bytes it shares with the next header; the image ends before them.
+    kernel = next(data[start:start + size - stu_check.OVERLAP] for _, start, size, name in stu_check.modules(data)
+                  if name == f"soundtap-kernel.{suffix}")
+    if (flash / "NAND.Kernel-Pong").read_bytes()[64:len(kernel)] != kernel[64:]:
+        problems.append(f"the installed kernel is not soundtap-kernel.{suffix}")
+    if ("untested board" in log) != bool(board.get("untested")):
+        problems.append("the log does not tell an untested board from a tested one")
     if b"bootcmd=run nand_boot2;" not in entries:
         problems.append("bootcmd does not select the candidate slot")
-    if not any(b"spotty_scm.dtb" in e for e in entries):
-        problems.append("the environment does not carry the ST20 recipes")
     if (flash / "NAND.Kernel-Pong").read_bytes()[:4] != UIMAGE_MAGIC:
         problems.append("the installed kernel does not start with a uImage header")
     if (flash / "NAND.File-System-Pong").read_bytes()[:4] != b"UBI#":
@@ -299,10 +331,12 @@ def main() -> None:
     parser.add_argument("--bootloaders", action="store_true",
                         help="also exercise the SPL/U-Boot phase")
     parser.add_argument("--variant", default="binky",
-                        help="the model the installer believes it is running on")
+                        choices=sorted(n for n, v in models_gen.load()["variants"].items() if not v.get("stock_only")),
+                        help="the board of os/models.json the installer runs on; all but binky need --bootloaders")
     parser.add_argument("--preview", action="store_true",
                         help="run the preview package's installer (ADR 0133)")
     args = parser.parse_args()
+    board = models_gen.load()["variants"][args.variant]
 
     gate = load_gate()
     temporary = None
@@ -320,8 +354,9 @@ def main() -> None:
     binary = build(work, gate, bootloaders=args.bootloaders, preview=args.preview)
     code, log = run(binary, stream, flash, gate, args.variant)
     print(log)
-    check = (lambda: check_spotty(flash, log)) if args.variant == "spotty" else \
-        (lambda: check_result(flash, log, bootloaders=args.bootloaders))
+    # The Wireless Link's check compares every recipe with uboot_recipes.py, whose default it is.
+    check = (lambda: check_result(flash, log, bootloaders=args.bootloaders)) if args.variant == "binky" else \
+        (lambda: check_board(flash, log, args.package, args.variant, board))
     problems = check() if code == 0 else ["installer failed"]
     if code != 0 or problems:
         for problem in problems:

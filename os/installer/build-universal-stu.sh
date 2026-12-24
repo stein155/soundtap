@@ -72,13 +72,21 @@ if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
 	# As binky, because that is the model this dry run knows: it checks the boot chain
 	# order and the mainline recipes, and those are the Wireless Link's. The ST10 takes the
 	# same sm2 chain, which TestTriModelDispatch above covers.
-	# The three runs share nothing (each has its own flash files and listening port) and
+	# The runs share nothing (each has its own flash files and listening port) and
 	# take minutes each, so they run side by side.
 	dryrun() { python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders "$@" >/dev/null; }
 	dryrun --variant binky "${DIST}" &
 	binky=$!
 	dryrun --variant spotty "${DIST}" &
 	spotty=$!
+	# The untested boards (ADR 0144) take this package too: the Series III as Bose's software
+	# names them, on the ST10's module, and the SoundTouch 30 on the ST20's.
+	dryrun --variant spotty3 "${DIST}" &
+	spotty3=$!
+	dryrun --variant mojo3 "${DIST}" &
+	mojo3=$!
+	dryrun --variant mojo "${DIST}" &
+	mojo=$!
 	# The preview package's installer on a supported model: it installs there as the main
 	# one does. Its payloads are the main package's (same-payloads above); the Preview
 	# boards themselves are the offline gate's (test_installer_offline.py).
@@ -88,6 +96,12 @@ if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
 	echo "stock-route dry run on binky: installs cleanly"
 	wait "${spotty}"
 	echo "stock-route dry run on spotty: installs cleanly"
+	wait "${spotty3}"
+	echo "stock-route dry run on spotty3 (untested): installs cleanly"
+	wait "${mojo3}"
+	echo "stock-route dry run on mojo3 (untested): installs cleanly"
+	wait "${mojo}"
+	echo "stock-route dry run on mojo (untested): installs cleanly"
 	wait "${preview}"
 	echo "preview package, stock-route dry run on binky: installs cleanly"
 fi
