@@ -415,8 +415,9 @@ it. No hardware evidence exists for any of them (see [their
 checklist](docs/hardware/hardware-test.md#untested-models-and-previews)), and safety on one is never inferred from
 the board it resembles.
 
-- Portable: gauge writes are SHIP only, on stock's three conditions (pack fault, critical
-  discharge on battery, DC above 13 V); never ManufacturerAccess, BatteryMode or PEC. Never charge a pack that faults or does not answer.
+- Portable: gauge writes are SHIP only, on two conditions (critical discharge on battery, DC above
+  13 V; ADR 0133); never ManufacturerAccess, BatteryMode or PEC. Never charge a pack that faults or does not answer,
+  except for stock's own 1.4 s before the first read and when the charger is plugged in, which wakes a pack that shut itself off.
   Read `/mnt/nv/charger_active_level`, never write or remove it.
 - SA-5: write controller registers 0x06 and 0x11 only, and unmute only once ampState reads 1. Never address 0x1e (the STM32
   bootloader), never set the driver's update flag, never toggle stm32reset at runtime.

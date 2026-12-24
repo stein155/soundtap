@@ -30,6 +30,9 @@ approve it:
   before: after a first installation that is Bose's.
 - Without an answer within 24 hours, or without a network for an hour, it goes back by itself.
   That also happens when only your router was off.
+- After going back, a SoundTouch 30 Series I or II can be off the network for about 12 minutes while
+  Bose's software updates the network chip. Leave it powered, then set up Wi-Fi again in the Bose app.
+  Nobody has tried this on a SoundTouch 30 yet; it is what a SoundTouch 20 does.
 
 Tell us how it went, good or bad, with a
 [device report](https://github.com/stein155/soundtap/issues/new?template=device.yml): a model

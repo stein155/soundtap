@@ -26,7 +26,7 @@ once more before they start. `/api/info` and `/api/settings` report `untested`, 
 page says so.
 
 **A simulator test per board holds up the release.** For each untested board the build runs the
-exact package: the install onto simulated NAND, the same install cut off by a power loss, our
+package: the install onto simulated NAND, by the soundtapd of the same build, the same install cut off by a power loss, our
 U-Boot starting the installed kernel, and U-Boot going back to the other slot after four boots
 nobody confirmed. A build in which one of them fails gives no release candidate. The other slot
 holds a stand-in there, since no Bose file is in the repository
@@ -77,6 +77,11 @@ Alternatives that lost:
 - `untested` comes off a board only with its hardware record, as `preview` does.
 - Do not mark a board `untested` that the simulator test does not cover, and do not infer from a
   pass that the board works.
+- The SoundTouch 30 Series I/II has the SoundTouch 20's network processor (BCO), and the first
+  start puts SoundTap's app on it. Going back changes the main processor only: Bose's software then
+  has to put its own app back. It does so on a SoundTouch 20 ([ADR 0130](0130-usb-stick-recovery.md)),
+  after a return through Bose's package; after U-Boot's fallback, or on a SoundTouch 30, nobody has
+  seen it. The owner has to set up Wi-Fi again there. The Series III has no such processor.
 - A speaker without a network for an hour after its first install goes back to Bose's software,
   also when only the router was off.
 
