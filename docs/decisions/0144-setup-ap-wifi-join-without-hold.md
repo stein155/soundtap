@@ -40,8 +40,9 @@ run together: opening the AP stops the station and clears its addresses.
   it for the AP that follows a failed join until a join works: a password mistyped while
   setting up is corrected from the phone without the hold. It leaves the marker empty when
   the AP only waits for the next try of a network that worked since. A soundtapd that restarts
-  forgets that state, so its next retry AP needs the hold. Closing a setup AP with the chord
-  before any join keeps the state until a join works; someone was at the speaker then.
+  forgets that state, so its next retry AP needs the hold. A setup AP that someone asked for
+  and that closes with no network saved from it ends the state too: when the saved network
+  fails later, the AP that opens by itself needs the hold.
 - `wlan1` holds 192.168.42.1, and no other interface has an address in 192.168.42.0/24.
   Otherwise a network numbered like the AP could reach the AP's address with a source in its
   subnet.
@@ -82,10 +83,12 @@ with them. The next pass removes the marker before it stops hostapd.
   larger than stock's.
 - The page cannot tell which case it is in, so a Wi-Fi join's "hold a button" prompt shows only
   once the speaker says it waits for the hold (`/api/version`'s `confirm`), up to a second
-  after the request; the other press routes show it at once, as before. The page reads the
-  speaker's state, not its own request's: if another client waits for the hold at the same
-  moment, an exempt join can show the prompt and "Confirmed" for up to a poll; a join whose
-  request fails while the page cannot read the state shows no prompt.
+  after the request; the other press routes show it at once, as before. Another client's
+  request may wait for the hold meanwhile, a neighbour's app pairing on the AP, and a hold on
+  the owner's prompt would confirm that one: so `/api/version` also names the waiting request
+  (`confirmAction`), and a Wi-Fi join's prompt shows only while a Wi-Fi join waits. While the
+  owner's join goes ahead without the hold, a neighbour's does too, so it is never the one
+  waiting.
 - The [threat model](0113-threat-model.md) entry for a stranger in Wi-Fi range now names this
   window.
 
@@ -95,9 +98,12 @@ with them. The next pass removes the marker before it stops hostapd.
   `setupAPOnlyLink`.
 - `app/internal/wifi/ap.go`: `SetupAPForSetup`, `openAP` and `startPortal`, which write the
   marker; `app/internal/wifi/manager.go`: the three `openAP` callers and `setupMarker`.
+- `app/cmd/soundtapd/confirm.go`: `state`, which names the waiting request for
+  `/api/version`'s `confirmAction`.
 - `app/frontend/src/lib/base.ts`: `whilePress`, whose Wi-Fi join starts `pending`;
   `app/frontend/src/components/molecules/PressPrompt`: shows it once the speaker waits.
 - Tests: `TestSetupAPWifiJoinNeedsNoHold` in `app/internal/web/confirm_internal_test.go`,
-  `TestTheSetupAPStaysForSetupUntilAJoinWorks` and the marker checks in
+  `TestTheSetupAPStaysForSetupUntilAJoinWorks`, `TestAnUnusedSetupAPLeavesTheOutageAPHeld` and
+  the marker checks in
   `app/internal/wifi/manager_internal_test.go`, and the Wi-Fi join cases in
   `PressPrompt.test.tsx`.
