@@ -22,12 +22,13 @@ func scene(name string) Scene {
 	}
 }
 
-// opened is a store on a speaker whose clock stands at noon plus offset.
+// opened is a store on a speaker whose clock NTP set to noon plus offset.
 func opened(t *testing.T, offset time.Duration) *Store {
 	t.Helper()
 
 	store := Open(filepath.Join(t.TempDir(), "scenes.json"))
 	store.now = func() time.Time { return time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC).Add(offset) }
+	store.synced = func() bool { return true }
 
 	return store
 }
@@ -206,7 +207,8 @@ func TestMergeSkipsWhatIsStampedFarAhead(t *testing.T) {
 func TestStampedFarAheadIsDroppedOnceTheClockIsSet(t *testing.T) {
 	t.Parallel()
 
-	store := opened(t, -11*365*24*time.Hour)
+	store := opened(t, -100*24*time.Hour)
+	store.synced = func() bool { return false }
 
 	_, err := store.Merge([]Record{{ID: "gone", Rev: maxRev, Scene: nil}})
 	if err != nil {
@@ -214,6 +216,7 @@ func TestStampedFarAheadIsDroppedOnceTheClockIsSet(t *testing.T) {
 	}
 
 	store.now = func() time.Time { return time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC) }
+	store.synced = func() bool { return true }
 
 	added(t, store, "Morning")
 
@@ -239,6 +242,7 @@ func TestAClockBehindKeepsLaterScenes(t *testing.T) {
 	added(t, store, "Mine")
 
 	store.now = func() time.Time { return time.Date(2026, 9, 18, 12, 0, 0, 0, time.UTC) }
+	store.synced = func() bool { return false }
 
 	_, err := store.Merge([]Record{{ID: later.ID, Rev: rev, Scene: &later}})
 	if err != nil {

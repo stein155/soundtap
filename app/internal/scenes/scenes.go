@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/clocksync"
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
@@ -48,8 +49,6 @@ const (
 	// further ahead came from a wrong clock or no speaker at all, and every change after it
 	// would count up from it, past maxRev, where the speakers drop it.
 	aheadLimit = 24 * time.Hour
-	// clockYear: before it, this speaker's clock is not set yet.
-	clockYear = 2026
 	// fileMode matches the favorites': what the user listens to is theirs.
 	fileMode = 0o600
 	// idRandom is how many random bytes end an id, against two speakers making one in the
@@ -146,6 +145,9 @@ type Store struct {
 	path    string
 	closed  bool
 	now     func() time.Time
+	// synced reports whether NTP has set the clock. Until then it can stand months back, at
+	// the time the build was made.
+	synced func() bool
 	// loadErr is what Open found wrong with the file. When it wraps
 	// atomicjson.ErrUnreadable every write is refused with it.
 	loadErr error
@@ -154,7 +156,7 @@ type Store struct {
 // Open loads the list from path, as favorites.Open does: a malformed file is moved aside and
 // one that cannot be read makes the store read-only.
 func Open(path string) *Store {
-	store := &Store{path: path, now: time.Now}
+	store := &Store{path: path, now: time.Now, synced: clocksync.Synced}
 
 	var records []Record
 
@@ -328,15 +330,13 @@ func (s *Store) putLocked(record Record) error {
 
 // ahead reports whether record is stamped more than aheadLimit past this speaker's
 // clock: no speaker of ours wrote it, and every change after it would count up past maxRev.
-// While the clock is not set nothing is.
+// Until NTP has set the clock nothing is.
 func (s *Store) ahead(record Record) bool {
-	now := s.now()
-
-	return now.Year() >= clockYear && record.Rev > now.Add(aheadLimit).UnixMilli()
+	return s.synced() && record.Rev > s.now().Add(aheadLimit).UnixMilli()
 }
 
 // keptLocked is the list without what is stamped too far ahead, which a speaker may have
-// taken before its clock was set.
+// taken before NTP set its clock.
 func (s *Store) keptLocked() []Record {
 	return slices.DeleteFunc(slices.Clone(s.records), s.ahead)
 }
