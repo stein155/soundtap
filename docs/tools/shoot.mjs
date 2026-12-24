@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-// Screenshots the demo UI (demo-server.mjs on :8080) at phone size, light and dark. Run inside
-// the Playwright image, see in-container.sh. Writes <screen>-<scheme>.png to the directory in
-// argv[2], for compose.mjs.
+// Screenshots the demo UI (demo-server.mjs on :8080) at phone size, light and dark, and the
+// three screens of the hero's devices. Run inside the Playwright image, see in-container.sh.
+// Writes <screen>-<scheme>.png and hero-<device>.png to the directory in argv[2], for
+// compose.mjs.
 import { chromium } from "playwright";
 
 const out = process.argv[2] ?? ".";
@@ -75,4 +76,49 @@ for (const scheme of ["light", "dark"]) {
     await tap(p, /^Sound/);
   });
 }
+
+// The hero's MacBook, iPad and iPhone, light on both heroes. inset leaves the height of the
+// device's own status bar free at the top, which compose.mjs draws.
+async function device(name, { width, height, inset = 0 }, steps) {
+  const ctx = await browser.newContext({
+    viewport: { width, height },
+    deviceScaleFactor: 2,
+    colorScheme: "light",
+    locale: "en-US",
+  });
+  const page = await ctx.newPage();
+  await page.request.post("http://127.0.0.1:8080/api/demo/reset");
+  await page.request.put("http://127.0.0.1:8080/api/settings", {
+    data: { name: "Living room" },
+  });
+  if (inset > 0) {
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+      insets: { top: inset, topMax: inset },
+    });
+  }
+  await page.goto("http://127.0.0.1:8080/");
+  await page.getByRole("button", { name: "Speaker: Living room" }).waitFor();
+  await page.waitForTimeout(1200);
+  await steps(page);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${out}/hero-${name}.png` });
+  await ctx.close();
+}
+
+await device("mac", { width: 1280, height: 800 }, async (p) => {
+  await tap(p, "Spotify");
+  // Room for the window's buttons above the menu, as the desktop app leaves.
+  await p
+    .getByRole("navigation")
+    .first()
+    .evaluate((nav) => {
+      nav.style.paddingTop = "44px";
+    });
+});
+await device("ipad", { width: 1280, height: 960, inset: 28 }, async (p) => {
+  await tap(p, "TuneIn");
+});
+await device("iphone", { width: 390, height: 844, inset: 50 }, nowPlaying);
 await browser.close();

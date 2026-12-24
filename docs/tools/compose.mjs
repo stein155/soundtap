@@ -78,22 +78,135 @@ h2{font-size:56px;letter-spacing:-.03em}
 .sub{color:${t.sub};font-weight:500}
 `;
 
-const hero = (t, mode) => `
-<style>${base(t)}</style>
-<div style="position:relative;width:1600px;height:900px;overflow:hidden">
-  <div style="display:flex;flex-direction:column;align-items:center;padding-top:84px;text-align:center">
+// A speaker standing on the hero's floor: its drawing of docs/assets/models without the disc,
+// cut to the body and, on the dark theme, lifted as the app lifts it (ModelArt/drawings.tsx).
+const LIFTED = {
+  "#2e2f32": "#75767c",
+  "#36373b": "#4e4f55",
+  "#555658": "#a0a1a6",
+  "#47484a": "#7b7c82",
+  "#3c3c3e": "#5c5c60",
+  "#0a0a0a": "#222224",
+  "#8d8d8d": "#a5a5a8",
+  "#e4e4e4": "#ffffff",
+  "#7a7b7e": "#5c5d61",
+  "#8a8a8a": "#4a4b4f",
+};
+const BODIES = {
+  st10: {
+    box: "22 7 56 86",
+    edge: '<rect x="23.4" y="8.4" width="53.2" height="83.2" rx="3.2"',
+  },
+  st20: {
+    box: "6 20 88 59",
+    edge: '<path d="M8 24q0-3 3-3h78q3 0 3 3l.7 25.5-.7 25.5q0 3-3 3H11q-3 0-3-3L7.3 49.5Z"',
+  },
+};
+const standing = (name, { left, width }, mode) => {
+  const svg = readFileSync(`${out}/models/${name}.svg`, "utf8");
+  const defs = svg.match(/<defs>[\s\S]*<\/defs>/)[0];
+  const body = svg.match(/<g transform="[^"]*">([\s\S]*)<\/g>\s*<\/svg>/)[1];
+  const { box, edge } = BODIES[name];
+  let art = defs + body;
+  if (mode === "dark") {
+    art = art.replace(/#[0-9a-f]{6}/g, (c) => LIFTED[c] ?? c);
+    art += `${edge} fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".8"/>`;
+  }
+  const shadow =
+    mode === "dark"
+      ? "drop-shadow(0 26px 24px rgba(0,0,0,.6))"
+      : "drop-shadow(0 22px 20px rgba(20,22,30,.3))";
+  const own = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${art}</svg>`;
+  return `<img src="${svgData(own)}" alt="" style="position:absolute;left:${left}px;bottom:72px;display:block;width:${width}px;filter:${shadow}">`;
+};
+
+// The signal and battery of a device's status bar.
+const status = (width, ink) =>
+  `<svg width="${width}" viewBox="0 0 54 15" fill="${ink}" aria-hidden="true"><path d="M1 10h3v4H1zM6 7.5h3V14H6zM11 4.5h3V14h-3zM16 1h3v13h-3z"/><rect x="28.5" y="2" width="21" height="11" rx="3.5" fill="none" stroke="${ink}" opacity=".5"/><rect x="30.5" y="4" width="17" height="7" rx="1.8"/><rect x="51" y="5.5" width="1.8" height="4" rx=".9" opacity=".5"/></svg>`;
+
+// A device's screen: its content at its own size, scaled into the frame.
+const display = ({ width, height, scale, radius }, content) =>
+  `<div style="width:${width * scale}px;height:${height * scale}px;overflow:hidden;border-radius:${radius}"><div style="position:relative;width:${width}px;height:${height}px;transform:scale(${scale});transform-origin:0 0">${content}</div></div>`;
+
+const macbook = (frame) => {
+  const lights = ["#ff5f57", "#febc2e", "#28c840"]
+    .map(
+      (c) =>
+        `<i style="width:12px;height:12px;border-radius:50%;background:${c}"></i>`,
+    )
+    .join("");
+  const desktop = `<div style="height:850px;background:radial-gradient(120% 90% at 80% 0%,#f0a35c 0%,#b4523c 38%,#4a2440 72%,#1d1730 100%)">
+    <div style="height:26px;display:flex;align-items:center;gap:20px;padding:0 18px;background:rgba(20,14,12,.45);color:#fff;font-size:13px"><b>SoundTap</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span style="margin-left:auto">9:41</span></div>
+    <div style="position:relative;margin:14px auto 0;width:1280px;height:800px;border-radius:12px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5)"><img src="${shot("hero-mac")}" alt="" style="display:block;width:1280px;height:800px"><div style="position:absolute;left:20px;top:21px;display:flex;gap:8px">${lights}</div></div>
+  </div>`;
+  return `<div style="position:absolute;left:448px;top:548px">
+    <div style="width:704px;padding:12px 12px 14px;border-radius:20px 20px 4px 4px;${frame}">${display({ width: 1360, height: 850, scale: 0.5, radius: "9px 9px 2px 2px" }, desktop)}</div>
+    <div style="position:relative;margin-left:-52px;width:808px;height:15px;border-radius:3px 3px 14px 14px;background:linear-gradient(180deg,#d9dade 0%,#a5a6ab 45%,#636469 100%)"><span style="position:absolute;left:50%;top:0;width:112px;height:6px;margin-left:-56px;border-radius:0 0 7px 7px;background:#85868b"></span></div>
+  </div>`;
+};
+
+// A tablet or phone with its status bar over the top of the app's own page.
+const handheld = ({ name, left, top, pad, corner, size, bar }, frame) => {
+  const { height, sides, font: px, icons, ink } = bar;
+  const island =
+    name === "iphone"
+      ? `<span style="position:absolute;left:50%;top:12px;width:112px;height:32px;margin-left:-56px;border-radius:16px;background:#000"></span>`
+      : "";
+  return `<div style="position:absolute;left:${left}px;top:${top}px;padding:${pad}px;border-radius:${corner}px;${frame}">${display(
+    size,
+    `<img src="${shot(`hero-${name}`)}" alt="" style="display:block;width:100%;height:100%">${island}<div style="position:absolute;left:0;right:0;top:0;height:${height}px;padding:0 ${sides}px;display:flex;align-items:center;justify-content:space-between;font-size:${px}px;font-weight:600;color:${ink}"><span>9:41</span>${status(icons, ink)}</div>`,
+  )}</div>`;
+};
+
+const hero = (t, mode) => {
+  const dark = mode === "dark";
+  const frame = `background:#0b0b0c;box-shadow:${dark ? "0 34px 60px -14px rgba(0,0,0,.75),inset 0 0 0 1.5px #77787d" : "0 34px 60px -18px rgba(20,22,30,.42),inset 0 0 0 1.5px #55565b"}`;
+  const floor = dark
+    ? `<div style="position:absolute;inset:380px 0 0;background:radial-gradient(58% 62% at 50% 62%,#3d3e45 0%,#1d1e21 48%,rgba(0,0,0,0) 100%)"></div><div style="position:absolute;inset:1008px 0 0;background:linear-gradient(180deg,rgba(0,0,0,.55),#000 90%)"></div>`
+    : `<div style="position:absolute;inset:1008px 0 0;background:linear-gradient(180deg,#e4e4e6,#f9f9f9)"></div><div style="position:absolute;inset:480px 0 72px;background:linear-gradient(180deg,#f9f9f9,#efeff1)"></div>`;
+  const button =
+    "display:inline-flex;align-items:center;height:54px;padding:0 30px;border-radius:7px;font-size:13px;font-weight:700;letter-spacing:.2px;text-transform:uppercase";
+  const solid = dark
+    ? "background:#fff;color:#111"
+    : "background:#111;color:#fff";
+  const line = dark ? "#fff" : "#111";
+  return `<style>${base(t)}</style>
+<div style="position:relative;width:1600px;height:1080px;overflow:hidden">${floor}
+  <div style="position:relative;display:flex;flex-direction:column;align-items:center;padding-top:64px;text-align:center">
     <p style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700">${logo(34, t.ink)}SoundTap</p>
     <h1 style="margin-top:22px;font-size:80px;line-height:1.02">SoundTouch, the way<br>it should have been.</h1>
-    <p class="sub" style="margin-top:22px;max-width:1000px;font-size:24px;line-height:1.4">Firmware for Bose SoundTouch speakers. AirPlay&nbsp;2, Apple Home and multiroom with anything. No cloud, no account, no extra box.</p>
+    <p class="sub" style="margin-top:22px;max-width:1000px;font-size:24px;line-height:1.4">New software for the Bose speaker you already own. AirPlay&nbsp;2, Apple Home and multiroom with anything. No cloud, no account, no extra box.</p>
+    <div style="display:flex;gap:28px;margin-top:30px"><span style="${button};${solid}">Install SoundTap</span><span style="${button};color:${line};box-shadow:inset 0 0 0 1px ${line}">See what’s new</span></div>
   </div>
-  <div style="position:absolute;left:140px;top:590px">${model("st10", 210, t.disc)}</div>
-  <div style="position:absolute;right:130px;top:600px">${model("st300", 200, t.disc)}</div>
-  <div style="position:absolute;left:0;right:0;top:440px;display:flex;justify-content:center;align-items:flex-start;gap:36px">
-    <div style="margin-top:70px">${screen(`now-${mode}`, 0.62, t)}</div>
-    ${screen(`home-${mode}`, 0.74, t)}
-    <div style="margin-top:70px">${screen(`group-${mode}`, 0.62, t)}</div>
-  </div>
+  ${standing("st10", { left: 42, width: 118 }, mode)}
+  ${standing("st20", { left: 1312, width: 232 }, mode)}
+  ${macbook(frame)}
+  ${handheld(
+    {
+      name: "ipad",
+      left: 196,
+      top: 686,
+      pad: 12,
+      corner: 26,
+      size: { width: 1280, height: 960, scale: 0.3105, radius: "14px" },
+      bar: { height: 28, sides: 26, font: 15, icons: 54, ink: "#111" },
+    },
+    frame,
+  )}
+  ${handheld(
+    {
+      name: "iphone",
+      left: 1078,
+      top: 620,
+      pad: 8,
+      corner: 35,
+      size: { width: 390, height: 844, scale: 0.44, radius: "27px" },
+      bar: { height: 50, sides: 34, font: 16, icons: 58, ink: "#fff" },
+    },
+    frame,
+  )}
 </div>`;
+};
 
 const tile = (
   t,
@@ -229,7 +342,7 @@ const social = (t) => `<style>${base(t)}</style>
 const pages = { "social-preview": [1280, 640, 1, social(THEMES.light)] };
 for (const mode of ["light", "dark"]) {
   const t = THEMES[mode];
-  pages[`hero-${mode}`] = [1600, 900, 2, hero(t, mode)];
+  pages[`hero-${mode}`] = [1600, 1080, 2, hero(t, mode)];
   pages[`features-${mode}`] = [1600, 1240, 2, features(t)];
   pages[mode === "light" ? "screens" : "screens-dark"] = [
     1600,
