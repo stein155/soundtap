@@ -57,7 +57,7 @@ func FuzzParseFeed(f *testing.F) {
 		strings.Replace(whole, `type="audio/mpeg"`, `type="video/mp4"`, 1),
 		feedHead + `<item><title>A &amp; B<br>C</title><itunes:image href="http://127.0.0.1/x.png"/>` +
 			`<enclosure url="https://media.example.org/a.mp3"/><guid>` +
-				strings.Repeat("g", maxID+1) + `</guid></item>`,
+			strings.Repeat("g", maxID+1) + `</guid></item>`,
 		feedHead + "<!DOCTYPE x [<!ENTITY a 'b'>]><item><title>&a;&nbsp;&#x41;</title>",
 		feedHead + strings.Repeat("<a>", maxDepth+1),
 		"<html><body>no feed</body></html>",
