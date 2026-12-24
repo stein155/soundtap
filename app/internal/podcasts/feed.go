@@ -39,12 +39,18 @@ const (
 	maxText = 300
 	maxURL  = 2048
 	maxID   = 200
+	// maxDepth is deeper than a feed nests its elements, notes in HTML included. The decoder
+	// keeps every element that is still open: 9 MiB of opening tags took 300 MiB.
+	maxDepth = 100
 
 	userAgent = "SoundTap/1.0"
 )
 
 // ErrNoFeed: the address answers with something that is no podcast.
 var ErrNoFeed = errors.New("no podcast at this address")
+
+// errDepth: elements nested deeper than maxDepth.
+var errDepth = errors.New("elements nested too deep")
 
 // errAddress: a feed or an episode at an address a speaker does not fetch from.
 var errAddress = errors.New("not a public web address")
@@ -131,12 +137,14 @@ type feedParser struct {
 	// zero the feed lists its oldest episode first.
 	rising int
 	last   int64
+	// depth is how many elements are open.
+	depth int
 }
 
 // parseFeed reads the newest episodes from an RSS feed. A feed cut short, by its size, the
 // time or a mistake in it, still gives the episodes before the cut.
 func parseFeed(body io.Reader) (Feed, error) {
-	dec := xml.NewDecoder(io.LimitReader(body, longFeedBytes))
+	dec := xml.NewDecoder(&tagLimit{src: io.LimitReader(body, longFeedBytes)})
 	dec.Strict = false
 	dec.Entity = xml.HTMLEntity
 	dec.CharsetReader = charsetReader
@@ -162,9 +170,9 @@ func (p *feedParser) read() error {
 	inChannel := false
 
 	for !p.enough() {
-		token, err := p.dec.Token()
+		token, err := p.token()
 		if err != nil {
-			return fmt.Errorf("feed: %w", err)
+			return err
 		}
 
 		start, ok := token.(xml.StartElement)
@@ -335,9 +343,9 @@ func (p *feedParser) newestFirst() {
 // children calls field for every element directly inside the current one.
 func (p *feedParser) children(field func(xml.StartElement) error) error {
 	for {
-		token, err := p.dec.Token()
+		token, err := p.token()
 		if err != nil {
-			return fmt.Errorf("feed: %w", err)
+			return err
 		}
 
 		switch element := token.(type) {
@@ -358,9 +366,9 @@ func (p *feedParser) text() (string, error) {
 	var out strings.Builder
 
 	for depth := 1; depth > 0; {
-		token, err := p.dec.Token()
+		token, err := p.token()
 		if err != nil {
-			return "", fmt.Errorf("feed: %w", err)
+			return "", err
 		}
 
 		switch element := token.(type) {
@@ -379,13 +387,45 @@ func (p *feedParser) text() (string, error) {
 	return strings.TrimSpace(strings.ToValidUTF8(out.String(), "")), nil
 }
 
+// skip reads past the rest of the current element.
 func (p *feedParser) skip() error {
-	err := p.dec.Skip()
-	if err != nil {
-		return fmt.Errorf("feed: %w", err)
+	for depth := 1; depth > 0; {
+		token, err := p.token()
+		if err != nil {
+			return err
+		}
+
+		switch token.(type) {
+		case xml.StartElement:
+			depth++
+		case xml.EndElement:
+			depth--
+		default: // what is inside
+		}
 	}
 
 	return nil
+}
+
+// token is the decoder's next token, until elements are nested deeper than maxDepth.
+func (p *feedParser) token() (xml.Token, error) {
+	token, err := p.dec.Token()
+	if err != nil {
+		return nil, fmt.Errorf("feed: %w", err)
+	}
+
+	switch token.(type) {
+	case xml.StartElement:
+		p.depth++
+		if p.depth > maxDepth {
+			return nil, fmt.Errorf("feed: %w", errDepth)
+		}
+	case xml.EndElement:
+		p.depth--
+	default: // text, a comment
+	}
+
+	return token, nil
 }
 
 func attr(start xml.StartElement, name string) string {
