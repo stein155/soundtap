@@ -8,7 +8,7 @@ import { useI18n } from '../../../../lib/i18n';
 import type { WakeAlarm } from '../../../../lib/types';
 import { LoudStep, STEPS, WhenStep, type StepProps } from './steps';
 import type { Place } from './place';
-import { useRun } from './useRun';
+import { useRun } from '../../../../hooks/useRun';
 import { WhatStep } from './WhatStep';
 
 const PAGES = [WhenStep, WhatStep, LoudStep] as const;

@@ -2,28 +2,17 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { StyleSheet } from 'react-native';
+import { onSceneCard, sceneCards } from '../../../ui/palette';
 import { asDiv, color, easeTransform, inheritFont, leading, weight } from '../../../ui/tokens';
-
-// The cards' colours: dark enough for white text in both themes.
-const CARD_COLOURS = [
-  '#a35a12',
-  '#227a5d',
-  '#c43a75',
-  '#3b3f8f',
-  '#1f6f8b',
-  '#8a2f2f',
-  '#6b3fa0',
-  '#5c6b1e',
-] as const;
 
 // A scene's colour, from its id: it keeps it whatever comes or goes around it.
 export function colourOf(id: string): string {
   let sum = 0;
   for (const letter of id) sum = (sum * 31 + (letter.codePointAt(0) ?? 0)) % 1_000_003;
-  return CARD_COLOURS[sum % CARD_COLOURS.length] ?? CARD_COLOURS[0];
+  return sceneCards[sum % sceneCards.length] ?? sceneCards[0];
 }
 
-const INK = '#fff';
+const INK = onSceneCard;
 export const glyph = {
   width: 28,
   height: 28,

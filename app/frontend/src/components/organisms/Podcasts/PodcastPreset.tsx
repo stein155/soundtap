@@ -104,7 +104,8 @@ interface PageProps {
 }
 
 // Saving, and what went wrong with it. Closed meanwhile, the page has no place left to say
-// that, and the app's notice does.
+// that, and the app's notice does. Not useRun: that one writes to a page that may be gone,
+// and lets go of busy before this page has closed.
 function useSaving(open: boolean, close: () => void) {
   const { t } = useI18n();
   const notify = useNotify();

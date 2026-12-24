@@ -15,7 +15,7 @@ import { useI18n } from '../../../../lib/i18n';
 import type { Preset, WakeAlarm } from '../../../../lib/types';
 import { Tap } from '../../../../ui/Tap';
 import { a } from './look';
-import { useRun } from './useRun';
+import { useRun } from '../../../../hooks/useRun';
 
 interface RowProps {
   readonly alarm: WakeAlarm;

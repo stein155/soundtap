@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useState } from 'react';
-import { failureText } from '../../../../lib/failure';
-import { useI18n } from '../../../../lib/i18n';
+import { failureText } from '../lib/failure';
+import { useI18n } from '../lib/i18n';
 
 // Runs a change on the speaker: busy while it is on its way, and why it was refused.
 export function useRun(): {

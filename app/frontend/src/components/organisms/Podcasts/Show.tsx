@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Text, View } from 'react-native';
 import { Button } from '../../atoms/Button';
 import { Hint } from '../../atoms/Hint';
@@ -9,7 +9,7 @@ import { Art, artLook } from '../../molecules/Art';
 import { SheetGroup } from '../../molecules/SheetGroup';
 import { ListLoading } from '../../molecules/SheetLoading';
 import { usePodcast, type Household } from '../../../hooks/usePodcasts';
-import { failureText } from '../../../lib/failure';
+import { useRun } from '../../../hooks/useRun';
 import { useI18n } from '../../../lib/i18n';
 import type { ShowRef } from '../../../lib/podcastRef';
 import {
@@ -59,20 +59,8 @@ function Buttons({
   readonly onHold: (() => void) | undefined;
 }): ReactElement {
   const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { busy, error, run } = useRun();
   const followed = follows(household.value?.shows ?? [], show.feed);
-  const toggle = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      await household.follow(show, !followed);
-    } catch (err) {
-      setError(failureText(err, t('saveFailed'), t));
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <View style={[pc.white, pc.inset]}>
       <View style={pc.buttons}>
@@ -82,7 +70,7 @@ function Buttons({
           disabled={busy || household.value === undefined}
           busy={busy}
           onPress={() => {
-            void toggle();
+            run(() => household.follow(show, !followed));
           }}
         >
           {t(followed ? 'podUnfollow' : 'podFollow')}

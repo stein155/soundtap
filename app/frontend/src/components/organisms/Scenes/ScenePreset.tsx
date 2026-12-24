@@ -15,7 +15,7 @@ import type { Preset, Scene } from '../../../lib/types';
 import { useAnnounce } from '../../../ui/announce';
 import { Tap } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
-import { useRun } from '../settings/AlarmSettings/useRun';
+import { useRun } from '../../../hooks/useRun';
 import { e } from './pageLook';
 import { Page, type PageProps } from './parts';
 

@@ -15,7 +15,7 @@ import type { WakeAlarm } from '../../../../lib/types';
 import { a } from './look';
 import type { Place } from './place';
 import { LoudStep, WhenStep } from './steps';
-import { useRun } from './useRun';
+import { useRun } from '../../../../hooks/useRun';
 import { WhatStep } from './WhatStep';
 
 const PARTS = {

@@ -18,7 +18,7 @@ import type { AlarmItem, Scene } from '../../../lib/types';
 import { Tap } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
 import { isTV } from '../../../ui/tv';
-import { useRun } from '../settings/AlarmSettings/useRun';
+import { useRun } from '../../../hooks/useRun';
 import { serviceName } from '../SearchSheet/useFindItem';
 import type { Part } from './draft';
 import { e } from './pageLook';
