@@ -260,6 +260,23 @@ describe('prepare', () => {
     expect(sendStu).not.toHaveBeenCalled();
   });
 
+  it('goes on looking for setup mode for as long as the wizard is open', async () => {
+    vi.mocked(uploadOpen).mockResolvedValue(false);
+    const { out, sink: s } = sink();
+    const ready = prepare(s, t, packageOnce());
+    const sent = install(SPEAKER, s, t);
+    // The owner went to fetch the speaker, or the phone slept.
+    await vi.advanceTimersByTimeAsync(31 * 60_000);
+    expect(out.phases.at(-1)).toEqual({ kind: 'ap' });
+    vi.mocked(uploadOpen).mockResolvedValue(true);
+    soundTapAt(SPEAKER);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await ready).toBe(true);
+    await sent;
+    expect(sendStu).toHaveBeenCalledOnce();
+    expect(out.phases.at(-1)).toMatchObject({ kind: 'done' });
+  });
+
   it('says there is no internet instead of asking for setup mode', async () => {
     vi.mocked(fetchStu).mockRejectedValue(new TypeError('Network request failed'));
     const { out, sink: s } = sink();

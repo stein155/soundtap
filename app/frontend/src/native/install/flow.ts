@@ -108,10 +108,12 @@ async function uploadPageNow(ip: string): Promise<string | null> {
   return null;
 }
 
-// Waits for a speaker in setup mode: the owner puts it there and joins its network.
+// Waits for a speaker in setup mode: the owner puts it there and joins its network. For as long
+// as the wizard is open: its page asks for setup mode until then, and a wait that ended (half an
+// hour of looking for the speaker, or a phone that slept) left that page up with nobody looking.
 async function findUploadPage(ip: string, sink: Pick<Sink, 'cancelled'>): Promise<string | null> {
   let at: string | null = null;
-  await until(sink, 30 * 60_000, async () => {
+  await until(sink, Infinity, async () => {
     at = await uploadPageNow(ip);
     return at !== null;
   });
