@@ -113,6 +113,10 @@ One Go program on mainline Linux, with its own bootloader and signed A/B updates
 the [technical design](docs/contributors/design.md); setup, checks and pull requests are in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+Every speaker has an HTTP API, with a reference you can try it from at
+**http://soundtap.local/docs** (also under Settings › Integrations). What you can build on is in
+[API stability](docs/owners/api-stability.md).
+
 ## Thanks and legal
 
 SoundTap stands on [Linux](https://kernel.org), [U-Boot](https://u-boot.org),

@@ -52,8 +52,6 @@ let now: Record<string, unknown> = {};
 
 function answer(url: string, method: string): Response {
   const path = new URL(url).pathname;
-  // A SoundTouch 300 does not know its own id.
-  if (path.startsWith('/api/devices/a/')) return new Response('', { status: 404 });
   if (method === 'POST') {
     now = path.endsWith('/stop') ? { source: 'STANDBY', standby: true } : FIP;
     return Response.json({});
@@ -61,8 +59,8 @@ function answer(url: string, method: string): Response {
   if (path === '/api/devices') {
     return Response.json({
       devices: [
-        { id: 'b', name: 'Attic', model: 'SoundTouch 10', self: false },
-        { id: 'a', name: 'Kitchen', model: 'SoundTouch 20', self: true },
+        { id: 'b', name: 'Attic', model: 'SoundTouch 10', self: true },
+        { id: 'a', name: 'Kitchen', model: 'SoundTouch 20', self: false },
       ],
     });
   }
@@ -103,10 +101,11 @@ const tapped = async (tap: Tap, until: string) => {
 beforeEach(async () => {
   asked = [];
   now = { source: 'STANDBY', standby: true };
-  localStorage.setItem('soundtap.gateway', 'http://kitchen');
+  localStorage.setItem('soundtap.gateway', 'http://attic');
+  localStorage.setItem('soundtap.device', 'a');
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
-    asked.push(`${method} ${input.replace('http://kitchen', '')}`);
+    asked.push(`${method} ${input.replace('http://attic', '')}`);
     return Promise.resolve(answer(input, method));
   });
   registerWidgets();
@@ -114,7 +113,7 @@ beforeEach(async () => {
 });
 
 describe('the widgets on an iPhone', () => {
-  it('are for the speaker the app is on, until another is chosen', () => {
+  it('are for the speaker last used in the app, until another is chosen', () => {
     expect(drawn(Player)).toEqual(['Kitchen', 'Standby']);
     expect(drawn(Player, { speaker: 'b' })).toEqual(['Attic', 'Standby']);
     expect(phone.offered.at(-1)).toEqual([
@@ -132,15 +131,15 @@ describe('the widgets on an iPhone', () => {
   });
 
   it('start a preset on a tap, and stop it again', async () => {
-    await tapped({ on: 'preset', index: 0, speaker: 'a' }, 'POST /api/play/1');
+    await tapped({ on: 'preset', index: 0, speaker: 'a' }, 'POST /api/devices/a/api/play/1');
     await vi.waitFor(() => expect(drawn(Player)).toContain('Kitchen · TuneIn'));
     // The other speaker's drawing is still there.
     expect(drawn(Player, { speaker: 'b' })).toEqual(['Attic', 'Standby']);
-    await tapped({ on: 'button', speaker: 'a' }, 'POST /api/stop');
+    await tapped({ on: 'button', speaker: 'a' }, 'POST /api/devices/a/api/stop');
     await vi.waitFor(() => expect(drawn(Player)).toEqual(['Kitchen', 'Standby']));
   });
 
-  it('ask another speaker through the one the app is on', async () => {
+  it('ask the speaker they are for', async () => {
     await tapped({ on: 'preset', index: 0, speaker: 'b' }, 'POST /api/devices/b/api/play/1');
   });
 

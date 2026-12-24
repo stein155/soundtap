@@ -21,7 +21,7 @@ import {
 export const UPDATE_POLL_MS = 4000;
 export const UPDATE_MAX_POLLS = (11 * 60_000) / UPDATE_POLL_MS;
 
-// The speaker answers POST /api/core-update once the new slot is written and selected, and
+// The speaker answers POST /api/update once the new slot is written and selected, and
 // restarts into it on its own a moment later (ADR 0048). It is away while it restarts and
 // answers again on the new Core.
 const FIRST_POLL_MS = 6000;

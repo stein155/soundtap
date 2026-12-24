@@ -33,6 +33,10 @@ async function shoot(name, scheme, steps) {
     locale: "en-US",
   });
   const page = await ctx.newPage();
+  // The speaker used last, so every shot shows the same one.
+  await page.addInitScript(() =>
+    localStorage.setItem("soundtap.device", "woonkamer"),
+  );
   // Every shot starts from the speakers as the demo server starts: no group left by the last.
   await page.request.post("http://127.0.0.1:8080/api/demo/reset");
   await page.goto("http://127.0.0.1:8080/");

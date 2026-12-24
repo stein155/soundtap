@@ -1,55 +1,175 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>API reference</title>
-<style>
-:root{color-scheme:light dark;--bg:#fff;--fg:#1d2024;--mut:#5f6770;--bd:#d8dce1;--cd:#f5f6f8;--ac:#0b5cad}
-@media(prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e6e8ea;--mut:#9aa3ad;--bd:#33383e;--cd:#1f2226;--ac:#6cb2f5}}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
-main{max-width:56rem;margin:0 auto;padding:1rem}
-h1{font-size:1.5rem}h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid var(--bd)}
-details{border:1px solid var(--bd);border-radius:6px;margin:.4rem 0;background:var(--cd)}
-summary{cursor:pointer;padding:.45rem .7rem;display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap}
-summary span.s{color:var(--mut)}
-.m{font:600 .75rem monospace;min-width:3.6rem;text-transform:uppercase;color:var(--ac)}
-code,pre{font-family:ui-monospace,monospace;font-size:.85rem}
-pre{background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:.5rem;overflow:auto;margin:.3rem 0}
-.b{padding:0 .7rem .6rem}.b h4{margin:.7rem 0 .2rem;font-size:.85rem;color:var(--mut)}
-table{border-collapse:collapse;width:100%}td{border-top:1px solid var(--bd);padding:.2rem .4rem;vertical-align:top}
-p.d{white-space:pre-wrap}
-input{width:100%;box-sizing:border-box;padding:.4rem;margin:.5rem 0;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:4px}
-</style></head><body><main>
-<h1 id="t">API reference</h1><div id="i"></div>
-<input id="q" type="search" placeholder="Filter by path or summary" aria-label="Filter">
-<div id="o">Loading...</div>
-</main><script>
-(async()=>{
-const $=id=>document.getElementById(id),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const spec=await(await fetch('/api/openapi.json')).json();
-document.title=$('t').textContent=spec.info.title+' (v'+spec.info.version+')';
-const rs=o=>o&&o.$ref?rs(o.$ref.slice(2).split('/').reduce((a,k)=>a[k],spec)):o;
-const sc=(s,d)=>{s=rs(s);if(!s)return'';if(s.type==='array')return'['+sc(s.items,d+1)+']';
- if(s.properties&&d<4){const r=s.required||[];return'{ '+Object.entries(s.properties).map(([k,v])=>k+(r.includes(k)?'*':'')+': '+sc(v,d+1)).join(', ')+' }'}
- return(s.type||'any')+(s.format?'('+s.format+')':'')};
-$('i').append(E('p','d',spec.info.description));
-const by={},tags=(spec.tags||[]).map(t=>t.name);
-for(const[p,ms]of Object.entries(spec.paths))for(const[m,o]of Object.entries(ms)){const t=(o.tags||[])[0]||'Other';
- if(!tags.includes(t))tags.push(t);(by[t]=by[t]||[]).push([p,m,o])}
-const list=[];
-for(const name of tags){const h=E('h2',0,name),ops=by[name]||[];$('o').append(h);
- for(const[p,m,o]of ops){const d=E('details'),s=E('summary');
-  s.append(E('span','m',m),E('code',0,p),E('span','s',o.summary));d.append(s);
-  const b=E('div','b');if(o.description)b.append(E('p','d',o.description));
-  const ps=(o.parameters||[]).map(rs);
-  if(ps.length){b.append(E('h4',0,'Parameters'));const tb=E('table');
-   for(const x of ps)tb.insertRow().append(E('td',0,x.name+(x.required?'*':'')),E('td',0,x.in),E('td',0,x.description||''));b.append(tb)}
-  const rb=o.requestBody&&Object.entries(o.requestBody.content)[0];
-  if(rb){b.append(E('h4',0,'Request body ('+rb[0]+')'),E('pre',0,sc(rb[1].schema,0)))}
-  b.append(E('h4',0,'Responses'));const tb=E('table');
-  for(const[c,r0]of Object.entries(o.responses)){const r=rs(r0),ct=r.content&&Object.entries(r.content)[0];
-   tb.insertRow().append(E('td',0,c),E('td',0,r.description||''),E('td',0,ct?ct[0]+' '+sc(ct[1].schema,0):''))}
-  b.append(tb);
-  d.append(b);$('o').append(d);list.push([d,(p+' '+o.summary+' '+m).toLowerCase(),h])}}
-$('q').oninput=e=>{const q=e.target.value.toLowerCase();list.forEach(([d,k])=>d.hidden=!k.includes(q))};
-const l=$('o');for(const n of l.childNodes)if(n.nodeType===3)n.remove();
-})().catch(e=>{document.getElementById('o').textContent='Could not load openapi.json: '+e});
-</script></body></html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-FileCopyrightText: 2026 SoundTap contributors -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SoundTap API</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f9f9f9;
+        --field: #ffffff;
+        --ink: #111111;
+        --ink-2: #5e5e5e;
+        --line: rgba(22, 24, 27, 0.14);
+        --bar: 56px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121212;
+          --field: #1c1c1e;
+          --ink: #ffffff;
+          --ink-2: #a3a3a3;
+          --line: rgba(238, 240, 243, 0.16);
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 15px/1.5 system-ui, sans-serif;
+      }
+      /* The speaker sits at the left: Scalar's test window has its close button at the right. */
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        box-sizing: border-box;
+        height: var(--bar);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 20px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--line);
+      }
+      header a {
+        color: inherit;
+        font-weight: 700;
+        text-decoration: none;
+        margin-right: 12px;
+      }
+      label {
+        color: var(--ink-2);
+      }
+      select {
+        max-width: 45vw;
+        padding: 7px 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--field);
+        color: var(--ink);
+        font: inherit;
+      }
+      #status {
+        padding: 32px 20px;
+        color: var(--ink-2);
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a href="/">SoundTap</a>
+      <label for="speaker" hidden>Speaker</label>
+      <select id="speaker" hidden></select>
+    </header>
+    <div id="status" role="status">Loading the API reference…</div>
+    <div id="reference"></div>
+    <script src="/api/docs/scalar.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const getJSON = async (path) => {
+        const answer = await fetch(path);
+        if (!answer.ok) throw new Error(`${path} answered ${answer.status}`);
+        return answer.json();
+      };
+
+      // The speaker this browser used last in SoundTap (PREF.device in the web UI).
+      const lastUsed = () => {
+        try {
+          return localStorage.getItem('soundtap.device');
+        } catch {
+          return null;
+        }
+      };
+
+      // The reference with one speaker filled in for {device}: in the examples to copy and in
+      // every "Test Request".
+      const forSpeaker = (spec, id) => {
+        const filled = structuredClone(spec);
+        if (id) {
+          filled.components.parameters.Device.example = id;
+          filled.info.description = filled.info.description.replaceAll(
+            '/devices/{device}/',
+            `/devices/${encodeURIComponent(id)}/`
+          );
+        }
+        return filled;
+      };
+
+      const configFor = (spec, id) => ({
+        content: forSpeaker(spec, id),
+        servers: [{ url: location.origin }],
+        // Nothing leaves the home network: no proxy, no usage numbers, no web fonts, no links
+        // to Scalar's own services.
+        proxyUrl: '',
+        telemetry: false,
+        withDefaultFonts: false,
+        hideClientButton: true,
+        agent: { disabled: true },
+        mcp: { disabled: true },
+        showDeveloperTools: 'never',
+        // Colours follow the device, as SoundTap's own.
+        forceDarkModeState: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+        hideDarkModeToggle: true,
+        hideModels: true,
+        defaultHttpClient: { targetKey: 'shell', clientKey: 'curl' },
+        customCss: `
+          :root { --scalar-custom-header-height: 56px; --scalar-font: system-ui, sans-serif; }
+          .light-mode { --scalar-background-1: #f9f9f9; --scalar-background-2: #ffffff;
+            --scalar-background-3: #f0f0f0; --scalar-color-1: #111111; --scalar-color-2: #333333;
+            --scalar-color-3: #5e5e5e; --scalar-color-accent: #111111; }
+          .dark-mode { --scalar-background-1: #121212; --scalar-background-2: #1c1c1e;
+            --scalar-background-3: #2a2a2c; --scalar-color-1: #ffffff; --scalar-color-2: #e6e6e6;
+            --scalar-color-3: #a3a3a3; --scalar-color-accent: #f2f2f2; }`,
+      });
+
+      const start = async () => {
+        if (typeof Scalar === 'undefined') throw new Error('its script did not load');
+        // Without the list the reference still reads; only the choice of speaker is missing.
+        const [spec, list] = await Promise.all([
+          getJSON('/api/openapi.json'),
+          getJSON('/api/devices').catch(() => ({ devices: [] })),
+        ]);
+        const speakers = list.devices
+          .filter((d) => d.online)
+          .sort((a, b) => a.name.localeCompare(b.name));
+        const picker = $('speaker');
+        for (const d of speakers) picker.add(new Option(d.name || d.id, d.id));
+        const last = lastUsed();
+        if (speakers.some((d) => d.id === last)) picker.value = last;
+        for (const el of [picker, picker.labels[0]]) el.hidden = speakers.length === 0;
+
+        const reference = Scalar.createApiReference('#reference', configFor(spec, picker.value));
+        picker.addEventListener('change', () => {
+          reference.updateConfiguration(configFor(spec, picker.value));
+        });
+        $('status').hidden = true;
+      };
+
+      start().catch((err) => {
+        $('status').textContent = `The API reference could not be shown: ${err.message}. `;
+        const raw = document.createElement('a');
+        raw.href = '/api/openapi.json';
+        raw.textContent = 'Open it as OpenAPI JSON';
+        $('status').append(raw);
+      });
+    </script>
+  </body>
+</html>

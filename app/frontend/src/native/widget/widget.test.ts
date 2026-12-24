@@ -79,6 +79,7 @@ const PRESETS = [
 let asked: string[] = [];
 let now: Record<string, unknown> = {};
 let away = false;
+let unlisted = false;
 
 // A logo. Node's Response hands out Node's Blob, which jsdom's FileReader refuses as not its
 // own; covers.ts takes that for a picture that did not come, keeps none and asks again. On the
@@ -98,6 +99,7 @@ function answer(url: string, method: string): Response {
     return Response.json({});
   }
   if (path === '/api/devices') {
+    if (unlisted) return new Response('', { status: 503 });
     return Response.json({
       devices: [{ id: 'a', name: 'Kitchen', model: 'SoundTouch 20', self: true }],
     });
@@ -132,6 +134,8 @@ beforeEach(() => {
   asked = [];
   now = { source: 'STANDBY', standby: true };
   away = false;
+  unlisted = false;
+  localStorage.clear();
   localStorage.setItem('soundtap.gateway', 'http://kitchen');
   vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
@@ -153,7 +157,7 @@ describe('a widget on the home screen', () => {
     await send({ widgetAction: 'WIDGET_ADDED' });
     phone.drawn = [];
     await send({ clickAction: 'PRESET', clickActionData: { index: 3 } });
-    expect(asked).toContain('POST /api/play/4');
+    expect(asked).toContain('POST /api/devices/a/api/play/4');
     expect(said(drawings(1)[0])).toContain('Kitchen · Connecting…');
     expect(said(last(1))).toContain('Kitchen · TuneIn');
     // Both widgets of the speaker say the same.
@@ -164,7 +168,7 @@ describe('a widget on the home screen', () => {
     now = STATION;
     await send({ widgetAction: 'WIDGET_ADDED' });
     await send({ clickAction: 'BUTTON' }, SMALL);
-    expect(asked).toContain('POST /api/stop');
+    expect(asked).toContain('POST /api/devices/a/api/stop');
     expect(said(last(2))).toEqual(['Kitchen', 'Standby']);
   });
 
@@ -175,6 +179,23 @@ describe('a widget on the home screen', () => {
     expect(said(last(1))).toEqual(
       expect.arrayContaining(['Radio Paradise', 'Kitchen', 'Not responding'])
     );
+  });
+
+  it('stays with the speaker last used in the app when the list does not come', async () => {
+    localStorage.setItem('soundtap.device', 'b');
+    unlisted = true;
+    await send({ clickAction: 'PRESET', clickActionData: { index: 0 } });
+    expect(asked).toContain('POST /api/devices/b/api/play/1');
+    expect(asked.filter((a) => /^\S+ \/api\/(?!devices)/u.test(a))).toEqual([]);
+  });
+
+  it('shows none of the presets of the speaker used before', async () => {
+    localStorage.setItem('soundtap.device', 'a');
+    await send({ widgetAction: 'WIDGET_ADDED' });
+    localStorage.setItem('soundtap.device', 'b');
+    away = true;
+    await send({ widgetAction: 'WIDGET_UPDATE' });
+    expect(said(last(1))).not.toContain('Radio Paradise');
   });
 
   it('asks to open the app before that has found a speaker', async () => {

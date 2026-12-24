@@ -33,7 +33,8 @@ Only `soundtap.local` is for people: every speaker competes for it and the winne
 whole household. The own host name exists only because avahi needs a host for the
 `_soundtap._tcp` address records; nothing in the UI or the docs points at it, and renaming a
 speaker does not change it. One particular speaker is reached by its IP address, or through
-`soundtap.local` and the room picker.
+`soundtap.local` and the room picker, which address it by its id
+([ADR 0145](0145-household-address-speakers-by-id.md)).
 
 Everything is published over one bus connection: closing it, or a new name or address, withdraws
 the groups (with goodbyes) and publishes them again, as does avahi's server running again after a

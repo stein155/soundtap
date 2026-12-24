@@ -10,6 +10,11 @@ export { expect };
 export const test = base.extend({
   page: async ({ page, request }, use) => {
     await request.post('/api/demo/reset');
+    // Woonkamer is the speaker used last, unless a test starts without one.
+    await page.addInitScript(() => {
+      if (localStorage.getItem('soundtap.device') === null)
+        localStorage.setItem('soundtap.device', 'woonkamer');
+    });
     await use(page);
   },
 });
@@ -19,7 +24,7 @@ export async function demoState(request) {
   return (await request.get('/api/demo/state')).json();
 }
 
-// The home page, once it has found the speaker serving it.
+// The home page, once it has found the speaker used last.
 export async function openHome(page) {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Speaker: Woonkamer' })).toBeVisible();

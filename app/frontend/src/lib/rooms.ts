@@ -37,6 +37,10 @@ export const SOURCE_DESCRIPTION: Record<Exclude<Source, 'wifi'>, I18nKey> = {
   hdmi: 'srcDesc_hdmi',
 };
 
+// The order speakers are listed in.
+export const byName = (a: { name: string }, b: { name: string }): number =>
+  a.name.localeCompare(b.name);
+
 export function sourcesOf(userSources: string[]): Source[] {
   const out: Source[] = ['wifi'];
   if (userSources.includes('BLUETOOTH')) out.push('bluetooth');

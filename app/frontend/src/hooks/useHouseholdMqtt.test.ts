@@ -82,9 +82,15 @@ describe('useHouseholdMqtt', () => {
     await act(async () => result.current.save());
     expect(vi.mocked(api.saveSettings)).toHaveBeenLastCalledWith(
       { mqtt: expect.objectContaining({ port: 0, tls: true }) },
-      ''
+      'a'
     );
   });
+
+  it('reads the settings from the next speaker when the first does not answer', async () => {
+    vi.mocked(api.getSettings).mockClear().mockResolvedValueOnce(null);
+    renderHook(() => useHouseholdMqtt([room('a', 'Kitchen', false), room('b', 'Bedroom', true)]));
+    await waitFor(() => expect(api.getSettings).toHaveBeenLastCalledWith('b'), { timeout: 8000 });
+  }, 10000);
 
   it('reads the settings again after a failed first read', async () => {
     const rooms = [room('a', 'Kitchen', true)];

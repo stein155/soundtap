@@ -4,16 +4,20 @@
 package web_test
 
 import (
+	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // internalRoutesDoc is the part of openapi.json that lists the internal routes.
@@ -71,6 +75,20 @@ func registeredRoutes(t *testing.T) map[string]bool {
 	return out
 }
 
+// speakerPrefix is where the reference documents a speaker's own routes: through the device
+// proxy, so that no documented call depends on which speaker answers soundtap.local.
+const speakerPrefix = "/api/devices/{device}/"
+
+// servedPath is the route a speaker registers for a documented path.
+func servedPath(documented string) string {
+	if rest, ok := strings.CutPrefix(documented, speakerPrefix); ok {
+		return "/api/" + rest
+	}
+
+	return documented
+}
+
+// specRoutes is every documented "METHOD /path", as the speaker it is for registers it.
 func specRoutes(t *testing.T) map[string]bool {
 	t.Helper()
 
@@ -92,7 +110,7 @@ func specRoutes(t *testing.T) map[string]bool {
 
 	for p, ms := range doc.Paths {
 		for m := range ms {
-			out[strings.ToUpper(m)+" "+p] = true
+			out[strings.ToUpper(m)+" "+servedPath(p)] = true
 		}
 	}
 
@@ -138,6 +156,43 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 
 	for _, p := range problems {
 		t.Error(p)
+	}
+}
+
+// Any speaker may answer soundtap.local. A route documented without a speaker in its path has
+// to mean the same whichever one does; every other one belongs under speakerPrefix.
+func TestOnlyHouseholdRoutesNameNoSpeaker(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile("openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var doc taggedSpec
+
+	err = json.Unmarshal(raw, &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	household := []string{
+		"/api/devices", "/api/docs", "/api/household/events", "/api/logo", "/api/openapi.json",
+		"/api/search", "/api/stock", "/api/stock/{id}", "/api/tunein/",
+	}
+
+	var got []string
+
+	for path := range doc.Paths {
+		if !strings.HasPrefix(path, speakerPrefix) {
+			got = append(got, path)
+		}
+	}
+
+	slices.Sort(got)
+
+	if !slices.Equal(got, household) {
+		t.Errorf("routes without a speaker: %v, want %v", got, household)
 	}
 }
 
@@ -274,5 +329,64 @@ func TestRouterErrorsAreJSON(t *testing.T) {
 			t.Errorf("%s %s: %d %q %q",
 				testCase.method, testCase.path, rec.Code, rec.Header().Get("Content-Type"), rec.Body)
 		}
+	}
+}
+
+// The page at /api/docs is drawn by a script the build packs into the UI bundle. It goes out
+// gzipped as packed, unpacked for a client that takes no gzip, and is not sent again to a
+// browser that has it.
+func TestDocsScriptIsServedAsPacked(t *testing.T) {
+	t.Parallel()
+
+	const script = "window.Scalar = {}"
+
+	var packed bytes.Buffer
+
+	zw := gzip.NewWriter(&packed)
+	_, _ = zw.Write([]byte(script))
+	_ = zw.Close()
+
+	srv, _, _ := newServerSrv(t)
+	srv.SetUIForTest(fstest.MapFS{"docs/scalar.js.gz": {Data: packed.Bytes()}})
+	handler := srv.Handler()
+
+	get := func(headers ...string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/docs/scalar.js", http.NoBody)
+		req.Host = "127.0.0.1:8000"
+
+		for i := 0; i+1 < len(headers); i += 2 {
+			req.Header.Set(headers[i], headers[i+1])
+		}
+
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+
+		return rec
+	}
+
+	zipped := get("Accept-Encoding", "gzip")
+	if zipped.Header().Get("Content-Encoding") != "gzip" || !bytes.Equal(zipped.Body.Bytes(), packed.Bytes()) {
+		t.Errorf("with gzip: %v, %d bytes", zipped.Header(), zipped.Body.Len())
+	}
+
+	if plain := get(); plain.Header().Get("Content-Encoding") != "" || plain.Body.String() != script {
+		t.Errorf("without gzip: %v %q", plain.Header(), plain.Body)
+	}
+
+	etag := zipped.Header().Get("ETag")
+	if again := get("Accept-Encoding", "gzip", "If-None-Match", etag); etag == "" ||
+		again.Code != http.StatusNotModified {
+		t.Errorf("asked again with %s: %d, want 304", etag, again.Code)
+	}
+
+	srv.SetUIForTest(fstest.MapFS{})
+
+	if rec := get(); rec.Code != http.StatusNotFound {
+		t.Errorf("a build without the script: %d, want 404", rec.Code)
+	}
+
+	rec := do(t, handler, "GET", "/docs", "")
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/api/docs" {
+		t.Errorf("/docs: %d to %q, want a redirect to /api/docs", rec.Code, rec.Header().Get("Location"))
 	}
 }

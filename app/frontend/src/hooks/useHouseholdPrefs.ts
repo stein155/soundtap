@@ -35,8 +35,7 @@ export interface HouseholdPrefs {
   saveIntegrations: (next: IntegrationsPrefs) => Promise<boolean>;
 }
 
-// Settings that hold for the whole household: read from the speaker serving the page,
-// written to every speaker that is online, since any of them may lead a group. Until
+// Settings that hold for the whole household: read from one speaker, written to every speaker that is online, since any of them may lead a group. Until
 // they have been read there is nothing to change: a toggle would otherwise write a
 // default over the other preference.
 export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
@@ -60,8 +59,9 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (loaded) return undefined;
-    const source =
-      roomsRef.current.find((r) => r.self && r.online) ?? roomsRef.current.find((r) => r.online);
+    // Each try asks the next speaker: one just unplugged still counts as online for a while.
+    const online = roomsRef.current.filter((r) => r.online);
+    const source = online[attempt % online.length];
     if (!source) return undefined;
     let current = true;
     let retry: ReturnType<typeof setTimeout> | undefined;

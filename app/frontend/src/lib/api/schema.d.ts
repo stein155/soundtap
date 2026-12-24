@@ -4,14 +4,17 @@
  */
 
 export interface paths {
-    "/api/now": {
+    "/api/devices": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Now playing */
+        /**
+         * List all speakers
+         * @description Every SoundTap speaker on the home network, whichever one answers. Take a speaker's `id` from here for the `{device}` in the other routes; it stays the same when the speaker is renamed or gets another address. `self` marks the speaker that answered.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -27,55 +30,10 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["NowPlaying"];
+                        "application/json": {
+                            devices: components["schemas"]["Device"][];
+                        };
                     };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Live state stream
-         * @description Server-sent events: a state snapshot is pushed whenever playback, volume or power changes. A snapshot names the speaker this one follows in leader (its host, as GET /api/multiroom/leader gives it), and leaves leader out when it follows none. Reconnect delay is 3 s. Capped number of concurrent streams (503 when full).
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Server-sent event stream. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/event-stream": string;
-                    };
-                };
-                /** @description Too many event streams. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
                 };
                 default: components["responses"]["Error"];
             };
@@ -96,8 +54,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Live state of the whole household
-         * @description Like /api/events, merged across speakers.
+         * Live state of all speakers
+         * @description Server-sent events: what every speaker plays and how loud, pushed as it changes. Each `state` event carries the speaker's `id` and its `state`, as that speaker's own event stream gives it.
          */
         get: {
             parameters: {
@@ -128,967 +86,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/volume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read volume */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Volume"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        /** Set volume */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description 0 to 100. Only with group true may it lie from -100 to 200: this speaker stops at 0 or 100 and its followers move by the whole step. Any other value is refused with 400 invalid_request. */
-                        volume: number;
-                        /** @description Source reporting its own slider, e.g. SPOTIFY. */
-                        source?: string;
-                        /** @description Move the followers of a group too, and allow a volume from -100 to 200. */
-                        group?: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            volume?: number;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/mute": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mute or unmute
-         * @description The remote's mute: the level stays, GET /api/volume reports it with muted true, and an unmute returns to it.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        muted: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Volume"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/power": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Power on or standby */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        on: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            on?: boolean;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Stop playback */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/play": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Play a TuneIn station */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description A TuneIn guide id, or an http(s) stream URL of the user's own. */
-                        stationId: string;
-                        name?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                            station?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/play/{slot}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Play a preset */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path: {
-                    /** @description Preset slot 1..6. */
-                    slot: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            playing?: number;
-                        };
-                    };
-                };
-                /** @description Preset is empty. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sleep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Sleep timer */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Sleep"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        /** Set sleep timer */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description 0 cancels. */
-                        minutes: number;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Sleep"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/favorites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The saved favorites: the first is the one the list offers */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Favorite"][];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        /** Save the favorite; the list becomes this one alone */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description TUNEIN or SPOTIFY. */
-                        source: string;
-                        name: string;
-                        /** @description A TuneIn guide id, a stream URL or a Spotify URI. */
-                        location: string;
-                        art?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Saved */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        /** Remove one favorite; removing the first, the one the list offers, empties the list */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description The favorite's source, as GET /api/favorites gives it. */
-                        source: string;
-                        /** @description The favorite's location. */
-                        location: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Removed, or was not on the list */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/recent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Recently played */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["RecentEntry"][];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        /** Remove one entry from the recently played list */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description The entry's source, as GET /api/recent gives it. */
-                        source: string;
-                        /** @description The entry's location; empty for one that cannot be replayed. */
-                        location?: string;
-                        /** @description Optional. The entry's name, to pick one of several entries without a location. Only the newest match is removed. */
-                        name?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Removed, or was not on the list */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/user-sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Selectable sources */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>[];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/user-source": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Select a source */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        source: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            source?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/presets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List presets */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Preset"][];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/presets/{slot}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Store a preset */
-        put: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path: {
-                    /** @description Preset slot 1..6. */
-                    slot: number;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["StoredPreset"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["StoredPreset"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        post?: never;
-        /** Clear a preset */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path: {
-                    /** @description Preset slot 1..6. */
-                    slot: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/presets/move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Move a preset */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        from: number;
-                        to: number;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Search TuneIn stations */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Search text. */
-                    q?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>[];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/tunein/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * TuneIn OPML proxy
-         * @description Same-origin mirror of the TuneIn browse API.
-         */
-        get: {
-            parameters: {
-                query: {
-                    /** @description TuneIn OPML path. */
-                    path: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description TuneIn OPML response. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/xml": string;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/logo": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Station logo proxy */
-        get: {
-            parameters: {
-                query: {
-                    /** @description Logo URL. */
-                    url: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Image (max 2 MiB). */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "image/*": string;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/airplay/art": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cover of the AirPlay track
-         * @description The picture that art in /api/now names while AirPlay plays. Kept in one file on the speaker; the address changes with the picture.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description The version in the address /api/now gave; an older one answers 404. */
-                    v?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description JPEG or PNG image (max 2 MiB). */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "image/*": string;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/stock": {
         parameters: {
             query?: never;
@@ -1096,7 +93,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Find supported Bose speakers on the local network */
+        /**
+         * Find speakers that still run Bose software
+         * @description Searches the home network for SoundTouch speakers SoundTap can be installed on. A search takes up to 20 seconds; its result is reused for 15 seconds. 409 while another search runs.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -1138,7 +138,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Bose update status, clock or SoundTap restart confirmation */
+        /**
+         * Follow an install on a Bose speaker
+         * @description How far the install of SoundTap on a found speaker is. With `clock` the speaker's clock, with `restart` whether SoundTap answers on it yet.
+         */
         get: {
             parameters: {
                 query?: {
@@ -1188,16 +191,13 @@ export interface paths {
         };
         put?: never;
         /**
-         * Ask the discovered Bose speaker to install the verified release
+         * Install SoundTap on a Bose speaker
          * @description Answers at once; the speaker verifies the release and asks Bose in the background, and GET shows the stage.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
+                header?: never;
                 path: {
                     id: string;
                 };
@@ -1205,6 +205,11 @@ export interface paths {
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "confirm": true
+                     *     }
+                     */
                     "application/json": {
                         confirm: boolean;
                     };
@@ -1232,17 +237,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/devices": {
+    "/api/search": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Speakers found on the LAN */
+        /**
+         * Search radio stations
+         * @description Searches TuneIn by name. No search text gives an empty list.
+         */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Search text. */
+                    q?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1255,8 +266,668 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
+                        "application/json": Record<string, never>[];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tunein/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse TuneIn
+         * @description Passes a request on to TuneIn's own browse API (opml.radiotime.com): what follows `/api/tunein/` and the query go to TuneIn as they are, for example `/api/tunein/Browse.ashx?c=local&render=json`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description json for JSON instead of TuneIn's XML. */
+                    render?: "json";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description TuneIn OPML response. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/xml": string;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fetch a station logo
+         * @description Fetches a logo from a public web address, so a page can show it from the same address as the API. At most 2 MiB.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description The logo's http(s) address on a public host. */
+                    u: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Image (max 2 MiB). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/*": string;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is playing
+         * @description The source, station or track, artist and cover, and whether it plays, buffers or is paused.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NowPlaying"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live state of one speaker
+         * @description Server-sent events: a state snapshot is pushed whenever playback, volume or power changes. A snapshot names the speaker this one follows in leader (its host, as GET /api/devices/{device}/multiroom/leader gives it), and leaves leader out when it follows none. Reconnect delay is 3 s. Capped number of concurrent streams (503 when full).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Server-sent event stream. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": string;
+                    };
+                };
+                /** @description Too many event streams. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/volume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the volume
+         * @description The level from 0 to 100, and whether the speaker is muted.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Volume"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Set the volume
+         * @description Any level outside 0 to 100 is refused, not rounded. With `group` true the speakers that play along move by the same step, if the owner turned that on.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "volume": 20
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description 0 to 100. Only with group true may it lie from -100 to 200: this speaker stops at 0 or 100 and its followers move by the whole step. Any other value is refused with 400 invalid_request. */
+                        volume: number;
+                        /** @description Source reporting its own slider, e.g. SPOTIFY. */
+                        source?: string;
+                        /** @description Move the followers of a group too, and allow a volume from -100 to 200. */
+                        group?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
                         "application/json": {
-                            devices: components["schemas"]["Device"][];
+                            volume?: number;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mute or unmute
+         * @description The remote's mute: the level stays, GET /api/devices/{device}/volume reports it with muted true, and an unmute returns to it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "muted": true
+                     *     }
+                     */
+                    "application/json": {
+                        muted: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Volume"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/power": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn on or off
+         * @description Off is standby. On resumes the last source the speaker can play by itself, a radio station or AUX.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "on": true
+                     *     }
+                     */
+                    "application/json": {
+                        on: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            on?: boolean;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop playing
+         * @description Puts the speaker in standby, as turning it off does.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Play a radio station */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "stationId": "s6712",
+                     *       "name": "NPO Radio 2"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description A TuneIn guide id, or an http(s) stream URL of the user's own. */
+                        stationId: string;
+                        name?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                            station?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/play/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Play a preset
+         * @description Does what pressing that preset button on the speaker does.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Preset slot 1..6. */
+                    slot: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            playing?: number;
+                        };
+                    };
+                };
+                /** @description Preset is empty. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/sleep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the sleep timer
+         * @description The minutes set and when the speaker turns off.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Sleep"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Set the sleep timer
+         * @description From 1 to 240 minutes; 0 cancels it. A new value replaces the running timer. 409 while the speaker is in standby.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "minutes": 30
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description 0 cancels. */
+                        minutes: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Sleep"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the position in the track
+         * @description Where the track is, how long it is, and whether it can be moved.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            positionMs: number;
+                            durationMs: number;
+                            seekable: boolean;
                         };
                     };
                 };
@@ -1271,7 +942,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/devices/{id}/{rest}": {
+    "/api/devices/{device}/seek": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move to a position in the track
+         * @description Works for Spotify and for a track from a media server. 409 when what plays has no position.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "positionMs": 60000
+                     *     }
+                     */
+                    "application/json": {
+                        positionMs?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/airplay/art": {
         parameters: {
             query?: never;
             header?: never;
@@ -1279,18 +1006,119 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Forward a call to another speaker
-         * @description Proxy: the call is made on the other speaker.
+         * Get the AirPlay cover
+         * @description The picture that art in /api/devices/{device}/now names while AirPlay plays. Kept in one file on the speaker; the address changes with the picture.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The version in the address /api/devices/{device}/now gave; an older one answers 404. */
+                    v?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description JPEG or PNG image (max 2 MiB). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/*": string;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a transport key
+         * @description What a grouped follower sends its leader for PLAY, PAUSE, PLAY_PAUSE, STOP, NEXT_TRACK and PREV_TRACK. Half of a stereo pair (channel left or right) also sends POWER and PRESET_1 to PRESET_6. Any other key is refused.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "key": "PLAY_PAUSE"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @enum {string} */
+                        key: "PLAY" | "PAUSE" | "PLAY_PAUSE" | "STOP" | "NEXT_TRACK" | "PREV_TRACK" | "POWER" | "PRESET_1" | "PRESET_2" | "PRESET_3" | "PRESET_4" | "PRESET_5" | "PRESET_6";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            key?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the presets
+         * @description What is on the six preset buttons.
          */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description Device id from /api/devices. */
-                    id: string;
-                    /** @description Any /api/... path on that speaker. */
-                    rest: string;
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
                 cookie?: never;
             };
@@ -1302,34 +1130,54 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["Preset"][];
                     };
                 };
                 default: components["responses"]["Error"];
             };
         };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/presets/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         /**
-         * Forward a call to another speaker
-         * @description Proxy: the call is made on the other speaker.
+         * Store a preset
+         * @description Puts a station or Spotify playlist on a preset button.
          */
         put: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
+                header?: never;
                 path: {
-                    /** @description Device id from /api/devices. */
-                    id: string;
-                    /** @description Any /api/... path on that speaker. */
-                    rest: string;
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Preset slot 1..6. */
+                    slot: number;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": Record<string, never>;
+                    /**
+                     * @example {
+                     *       "slot": 1,
+                     *       "name": "NPO Radio 2",
+                     *       "stationId": "s6712"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["StoredPreset"];
                 };
             };
             responses: {
@@ -1339,82 +1187,34 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["StoredPreset"];
                     };
                 };
                 default: components["responses"]["Error"];
             };
         };
-        /**
-         * Forward a call to another speaker
-         * @description Proxy: the call is made on the other speaker.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path: {
-                    /** @description Device id from /api/devices. */
-                    id: string;
-                    /** @description Any /api/... path on that speaker. */
-                    rest: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        /**
-         * Forward a call to another speaker
-         * @description Proxy: the call is made on the other speaker.
-         */
+        post?: never;
+        /** Clear a preset */
         delete: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
+                header?: never;
                 path: {
-                    /** @description Device id from /api/devices. */
-                    id: string;
-                    /** @description Any /api/... path on that speaker. */
-                    rest: string;
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Preset slot 1..6. */
+                    slot: number;
                 };
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
+            requestBody?: never;
             responses: {
                 /** @description OK */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
+                    content?: never;
                 };
                 default: components["responses"]["Error"];
             };
@@ -1424,7 +1224,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/multiroom": {
+    "/api/devices/{device}/presets/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swap two presets
+         * @description What is on `from` and `to` changes places.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "from": 1,
+                     *       "to": 3
+                     *     }
+                     */
+                    "application/json": {
+                        from: number;
+                        to: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/favorites": {
         parameters: {
             query?: never;
             header?: never;
@@ -1432,14 +1290,318 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Group state
+         * Get the favorite
+         * @description The saved favorites; the first is the one the speaker offers.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Favorite"][];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Save the favorite
+         * @description Replaces the one saved before.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "TUNEIN",
+                     *       "name": "NPO Radio 2",
+                     *       "location": "s6712"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description TUNEIN or SPOTIFY. */
+                        source: string;
+                        name: string;
+                        /** @description A TuneIn guide id, a stream URL or a Spotify URI. */
+                        location: string;
+                        art?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        /**
+         * Remove a favorite
+         * @description Removing the first one, which the speaker offers, empties the list.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "TUNEIN",
+                     *       "location": "s6712"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description The favorite's source, as GET /api/devices/{device}/favorites gives it. */
+                        source: string;
+                        /** @description The favorite's location. */
+                        location: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Removed, or was not on the list */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what was played lately
+         * @description Up to 20 entries, newest first.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecentEntry"][];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Remove a recently played entry */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The entry's source, as GET /api/devices/{device}/recent gives it. */
+                        source: string;
+                        /** @description The entry's location; empty for one that cannot be replayed. */
+                        location?: string;
+                        /** @description Optional. The entry's name, to pick one of several entries without a location. Only the newest match is removed. */
+                        name?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Removed, or was not on the list */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/user-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the sources
+         * @description The sources that can be selected on this model, such as AUX or Bluetooth.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>[];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/user-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Select a source
+         * @description One of the names the list of sources gives; any other is refused.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "source": "AUX"
+                     *     }
+                     */
+                    "application/json": {
+                        source: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            source?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/multiroom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the group this speaker leads
          * @description The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in.
          */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -1464,7 +1626,173 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/multiroom/clients/{id}/volume": {
+    "/api/devices/{device}/multiroom/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a speaker to this one's group
+         * @description Asks the speaker at `ip` to play along with this one.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "ip": "192.168.1.21"
+                     *     }
+                     */
+                    "application/json": {
+                        ip: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Group audio unavailable. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/multiroom/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Play along with another speaker
+         * @description `host` is the leader's address. An empty `host` leaves the group.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "host": "192.168.1.21"
+                     *     }
+                     */
+                    "application/json": {
+                        host: string;
+                        id?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description This speaker leads a group; ungroup first. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/multiroom/leader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the speaker this one follows
+         * @description Its address in `host`, empty when this speaker follows none.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/multiroom/clients/{id}/volume": {
         parameters: {
             query?: never;
             header?: never;
@@ -1476,11 +1804,10 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
+                header?: never;
                 path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                     /** @description Client id. */
                     id: string;
                 };
@@ -1488,6 +1815,12 @@ export interface paths {
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "percent": 40,
+                     *       "muted": false
+                     *     }
+                     */
                     "application/json": {
                         percent: number;
                         muted: boolean;
@@ -1521,7 +1854,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/multiroom/clients/{id}/membership": {
+    "/api/devices/{device}/multiroom/clients/{id}/membership": {
         parameters: {
             query?: never;
             header?: never;
@@ -1533,11 +1866,10 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
+                header?: never;
                 path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                     /** @description Client id. */
                     id: string;
                 };
@@ -1545,6 +1877,11 @@ export interface paths {
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "member": true
+                     *     }
+                     */
                     "application/json": {
                         member: boolean;
                     };
@@ -1584,7 +1921,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/multiroom/follow": {
+    "/api/devices/{device}/multiroom/listen": {
         parameters: {
             query?: never;
             header?: never;
@@ -1593,122 +1930,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Follow another speaker */
+        /**
+         * Ask to receive the group's audio
+         * @description A speaker sends this to its leader before it connects. Apps do not need it.
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        host: string;
-                        id?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                /** @description This speaker leads a group; ungroup first. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/multiroom/invite": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Invite a speaker to follow this one */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        ip: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                /** @description Group audio unavailable. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/multiroom/listen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Let the caller reach this speaker's stream port */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -1729,19 +1962,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/multiroom/downstream": {
+    "/api/devices/{device}/multiroom/downstream": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Followers of this speaker */
+        /**
+         * Get the audio delay
+         * @description How many milliseconds of audio are on their way through the speaker, in `ms`. Speakers use it to play in step.
+         */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -1766,19 +2005,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/multiroom/leader": {
+    "/api/devices/{device}/channel": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Leader of this speaker */
+        /**
+         * Get the stereo channel
+         * @description Which channel the speaker plays: both, left or right as half of a stereo pair, or both mixed to mono.
+         */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -1789,13 +2034,55 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": {
+                            /** @enum {string} */
+                            channel: "stereo" | "left" | "right" | "mono";
+                        };
                     };
                 };
                 default: components["responses"]["Error"];
             };
         };
-        put?: never;
+        /** Set the stereo channel */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "channel": "left"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @enum {string} */
+                        channel: "stereo" | "left" | "right" | "mono";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            channel?: "stereo" | "left" | "right" | "mono";
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -1803,19 +2090,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/spotify/status": {
+    "/api/devices/{device}/spotify/status": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Connection status */
+        /**
+         * Get the Spotify connection
+         * @description Whether Spotify is available on the speaker and an account is connected.
+         */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -1850,353 +2143,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/position": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Where the track is */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            positionMs: number;
-                            durationMs: number;
-                            seekable: boolean;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/seek": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Seek the playing track (Spotify or a UPnP controller's track) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        positionMs?: number;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/liked": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Whether what plays is in Liked Songs */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            available?: boolean;
-                            liked?: boolean;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        /** Put what plays in Liked Songs or take it out */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        on?: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/player": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Player state */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/me/playlists": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Your playlists */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/me/following": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Artists you follow */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>[];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/me/recent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** What you played lately */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>[];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/me/tracks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Your saved tracks */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/search": {
+    "/api/devices/{device}/spotify/player": {
         parameters: {
             query?: never;
             header?: never;
@@ -2204,56 +2151,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search
-         * @description Up to ten songs, artists, albums and playlists each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.
+         * Get shuffle and repeat
+         * @description The state of the Spotify session on this speaker.
          */
         get: {
             parameters: {
-                query?: {
-                    /** @description Search text. */
-                    q?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/albums/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Album */
-        get: {
-            parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description Spotify id. */
-                    id: string;
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
                 cookie?: never;
             };
@@ -2279,127 +2186,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/spotify/artists/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Artist */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Spotify id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/playlists/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Playlist */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Spotify id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/images/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Cover image */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description Image id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Image. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "image/*": string;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/play": {
+    "/api/devices/{device}/spotify/play": {
         parameters: {
             query?: never;
             header?: never;
@@ -2408,19 +2195,27 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Play a URI */
+        /**
+         * Play from Spotify
+         * @description `uri` is a Spotify URI. `context` is the album or playlist to go on with after it.
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "uri": "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"
+                     *     }
+                     */
                     "application/json": {
                         uri: string;
                         context?: string;
@@ -2448,7 +2243,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/spotify/pause": {
+    "/api/devices/{device}/spotify/pause": {
         parameters: {
             query?: never;
             header?: never;
@@ -2461,11 +2256,11 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -2490,7 +2285,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/spotify/resume": {
+    "/api/devices/{device}/spotify/resume": {
         parameters: {
             query?: never;
             header?: never;
@@ -2503,11 +2298,11 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -2532,7 +2327,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/spotify/next": {
+    "/api/devices/{device}/spotify/next": {
         parameters: {
             query?: never;
             header?: never;
@@ -2541,15 +2336,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Next */
+        /** Next track */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -2574,7 +2369,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/spotify/previous": {
+    "/api/devices/{device}/spotify/previous": {
         parameters: {
             query?: never;
             header?: never;
@@ -2583,15 +2378,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Previous */
+        /** Previous track */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -2616,7 +2411,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/spotify/disconnect": {
+    "/api/devices/{device}/spotify/seek": {
         parameters: {
             query?: never;
             header?: never;
@@ -2625,61 +2420,24 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Disconnect */
+        /** Move to a position in the track */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/spotify/seek": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Seek */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "positionMs": 60000
+                     *     }
+                     */
                     "application/json": {
                         positionMs?: number;
                     };
@@ -2706,7 +2464,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/spotify/shuffle": {
+    "/api/devices/{device}/spotify/shuffle": {
         parameters: {
             query?: never;
             header?: never;
@@ -2715,19 +2473,24 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Shuffle on or off */
+        /** Turn shuffle on or off */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "on": true
+                     *     }
+                     */
                     "application/json": {
                         on?: boolean;
                     };
@@ -2754,7 +2517,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/spotify/repeat": {
+    "/api/devices/{device}/spotify/repeat": {
         parameters: {
             query?: never;
             header?: never;
@@ -2763,19 +2526,27 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Repeat off, the context, or the track */
+        /**
+         * Set repeat
+         * @description Off, the whole album or playlist (`context`), or one track.
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "mode": "context"
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {string} */
                         mode?: "off" | "context" | "track";
@@ -2803,19 +2574,533 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/upnp/servers": {
+    "/api/devices/{device}/spotify/liked": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** UPnP media servers */
+        /** Is this track in Liked Songs? */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            available?: boolean;
+                            liked?: boolean;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Add or remove this track in Liked Songs */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "on": true
+                     *     }
+                     */
+                    "application/json": {
+                        on?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Spotify
+         * @description Up to ten songs, artists, albums and playlists each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Search text. */
+                    q?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/me/playlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your playlists
+         * @description Of the account connected to this speaker.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/me/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your liked songs
+         * @description Of the account connected to this speaker.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/me/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the artists you follow
+         * @description Of the account connected to this speaker.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>[];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/me/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what you played lately
+         * @description Of the account connected to this speaker.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>[];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/albums/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an album */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Spotify id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/artists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an artist */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Spotify id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/playlists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a playlist */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Spotify id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/images/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a cover */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Image id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Image. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/*": string;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/spotify/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disconnect the account */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/upnp/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the media servers
+         * @description The UPnP media servers the speaker found on the home network, such as a NAS.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -2840,7 +3125,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/upnp/search": {
+    "/api/devices/{device}/upnp/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -2849,12 +3134,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Search for media servers now */
+        /**
+         * Search for media servers
+         * @description Searches now and answers with the servers known after it.
+         */
         post: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -2877,14 +3168,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/upnp/browse": {
+    "/api/devices/{device}/upnp/browse": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Browse a media server */
+        /**
+         * Browse a media server
+         * @description The folders and tracks in one folder, at most 1000.
+         */
         get: {
             parameters: {
                 query?: {
@@ -2894,7 +3188,10 @@ export interface paths {
                     id?: string;
                 };
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -2919,7 +3216,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/upnp/play": {
+    "/api/devices/{device}/upnp/play": {
         parameters: {
             query?: never;
             header?: never;
@@ -2928,19 +3225,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Play a media URL */
+        /** Play from a media server */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "url": "http://192.168.1.10:8200/MediaItems/22.mp3",
+                     *       "name": "A song"
+                     *     }
+                     */
                     "application/json": {
                         url: string;
                         name?: string;
@@ -2968,7 +3271,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/speaker/notify": {
+    "/api/devices/{device}/upnp/modes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get shuffle and repeat
+         * @description For the folder that plays from a media server.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            active?: boolean;
+                            shuffle?: boolean;
+                            /** @enum {string} */
+                            repeat?: "off" | "all" | "track";
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Set shuffle or repeat
+         * @description Either may be left out.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "shuffle": true,
+                     *       "repeat": "all"
+                     *     }
+                     */
+                    "application/json": {
+                        shuffle?: boolean;
+                        /** @enum {string} */
+                        repeat?: "off" | "all" | "track";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            active?: boolean;
+                            shuffle?: boolean;
+                            /** @enum {string} */
+                            repeat?: "off" | "all" | "track";
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/speaker/notify": {
         parameters: {
             query?: never;
             header?: never;
@@ -2978,21 +3375,27 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Play a clip over the current source
+         * Play a notification
          * @description Smart-home hubs post doorbells here. For a URL, SoundTap reads the start of the clip before accepting the notification. Alternatively send the audio clip itself as the binary body with its own Content-Type, at most 2 MiB (413 above). An uploaded clip takes volume, artist, album and track as query parameters. An appKey or app_key, in the body or as a query parameter, is accepted and ignored.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "url": "http://192.168.1.10/doorbell.mp3",
+                     *       "volume": 30
+                     *     }
+                     */
                     "application/json": {
                         /** @description http(s) URL, not loopback or link-local. */
                         url: string;
@@ -3041,915 +3444,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Read settings */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Settings"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        /**
-         * Change settings
-         * @description Partial update: omitted fields are kept. Includes the MQTT broker settings.
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SettingsPatch"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/mqtt/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** MQTT connection status */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            connected?: boolean;
-                            lastError?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/info": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Speaker identity */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Info"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/bluetooth": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Bluetooth status */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/bluetooth/pair": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Make discoverable for pairing */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/bluetooth/clear": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Forget paired devices */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/bluetooth/forget": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Forget one paired device
-         * @description Forgets the paired device with this address, as GET /api/bluetooth lists it. The body and the pairing are checked first: a malformed body is 400 and an address no paired device has is 404 at once. Only then does it wait for a key held on the speaker. 404 too when the pairing went while it waited.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description The device's Bluetooth address, AA:BB:CC:DD:EE:FF. */
-                        address: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wifi/scan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Scan for Wi-Fi networks */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            networks: components["schemas"]["WifiNetwork"][];
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wifi/saved": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List the saved Wi-Fi networks (names only, never a passphrase) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            networks?: {
-                                id?: string;
-                                ssid?: string;
-                            }[];
-                            /**
-                             * @description Why the last Wi-Fi join failed; absent once a join worked
-                             * @enum {string}
-                             */
-                            joinFailed?: "not_found" | "wrong_password" | "pmf_required" | "wpa3_required" | "refused" | "no_address" | "timeout";
-                            /**
-                             * @description Why new Wi-Fi settings did not take and the speaker went back to its last network; absent once dismissed
-                             * @enum {string}
-                             */
-                            fellBack?: "not_found" | "wrong_password" | "pmf_required" | "wpa3_required" | "refused" | "no_address" | "timeout";
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wifi/forget": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Forget a saved Wi-Fi network (409 for the one in use) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        id: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wifi/fallback/dismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Dismiss the notice that new Wi-Fi settings did not take */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/wifi": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Join a Wi-Fi network */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        ssid: string;
-                        /** @description none, wpa_or_wpa2 (the default when empty) or wep */
-                        security?: string;
-                        password?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/setup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Enter setup (access point) mode */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                /** @description Setup mode unavailable. */
-                501: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/version": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Running version */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Version"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/releases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Available releases */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Releases"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/docs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** This reference (HTML page) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description HTML page. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/html": string;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/openapi.json": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** This reference (OpenAPI 3 document) */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Disk, memory, process and firewall health, and event counters */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Health"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/crash-report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The crash report the speaker offers, once its owner turned them on */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CrashReportAnswer"];
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        /** Record a crash as reported or dismissed, so it is not offered again (404 for a crash the speaker does not hold) */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        id: string;
-                        /** @enum {string} */
-                        outcome: "reported" | "dismissed";
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/crash-report/enable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Turn crash reports on
-         * @description Waits for a press on the speaker (ADR 0055): once on, GET /api/crash-report gives anyone on the home network the redacted trace of a crash. Turning reports off is PUT /api/settings with crashReports false, without a press.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/debug": {
+    "/api/devices/{device}/soundbar/tone": {
         parameters: {
             query?: never;
             header?: never;
@@ -3957,624 +3452,17 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Diagnostic bundle
-         * @description Waits for a press on the speaker (ADR 0055). Without download, a redacted plain-text snapshot; with download=1, a zip of that text, version, health, the kernel log, every log in full and the previous boot's ramoops records, all through the same redaction. MAC addresses become numbered labels such as `<mac-1>`, one per address within a bundle.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Any value: answer with the support archive as an attachment. */
-                    download?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Plain-text bundle, or the support archive with download. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": string;
-                        "application/zip": string;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/backup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download a settings backup */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Backup file. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": string;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Restore a settings backup */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": Record<string, never>;
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/factory-reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Factory reset
-         * @description Body must carry confirm: true.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        confirm: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pair": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List paired API clients
-         * @description Never shows a token or its hash.
+         * Get the tone levels
+         * @description Bass, treble, centre and rear, each with its range. 503 until the soundbar has answered. SoundTouch 300 only: any other speaker answers 404.
          */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            clients?: {
-                                id?: string;
-                                name?: string;
-                                /** Format: date-time */
-                                created?: string;
-                                /**
-                                 * Format: date-time
-                                 * @description The zero time until the client first confirms a request; written back at most once a minute.
-                                 */
-                                lastUsed?: string;
-                            }[];
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        put?: never;
-        /**
-         * Pair an API client
-         * @description Needs a press on the speaker. Answers the client's token once; the speaker keeps only its SHA-256. At most 8 clients; a ninth gets 409. Send the token in the X-SoundTap-Client-Token header and every request that needs a press on the speaker passes without one. A wrong or unknown token waits for the press like no token at all. The token travels over plain HTTP on the home network; remove a client that is no longer used. Browsers are not paired: the web UI keeps the press (ADR 0055).
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @description What the owner sees in Settings, 1 to 64 characters. */
-                        name: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            id?: string;
-                            /** @description 64 hex characters, shown only in this answer. */
-                            token?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/pair/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove a paired API client
-         * @description Needs a press on the speaker, or any paired client's token, so a client can unpair itself.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
                 path: {
-                    /** @description The id POST /api/pair answered. */
-                    id: string;
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/reboot": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reboot the speaker */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            status?: string;
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/core-update": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Install the newest SoundTap release
-         * @description No press: the speaker fetches the release itself and installs it only when its .sig verifies (ADR 0048). The speaker downloads the newest stable release that is newer than the running one and streams it into the same install as POST /api/firmware?install=1, signature and version checks included. confirm must be true. The answer is the install's report; once the new slot is written, selected and the report saved, the speaker restarts into it on its own (restarting true), never after a failure. 200 with status current when no newer release exists.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        confirm: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description The install's report, or status current. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["FirmwareReport"] | {
-                            status?: string;
-                            version?: string;
-                        };
-                    };
-                };
-                /** @description No button held on the speaker, or the package's signature did not verify. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Not a speaker, or another install is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet (ADR 0010). */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description The SoundTap release list could not be fetched or the release could not be downloaded. */
-                502: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Code clock_not_set: NTP has not set the speaker's clock since boot, so it does not ask GitHub yet. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/firmware": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Check or install a .stu package
-         * @description Raw package as the body (not multipart), streamed and never stored. With ?install=1 every package waits for the press on the speaker, signed or not; a signature that does not verify is refused, and an older signed one needs X-SoundTap-Confirm: downgrade (ADR 0048).
-         */
-        post: {
-            parameters: {
-                query?: {
-                    /** @description 1 installs; otherwise the package is only validated. */
-                    install?: string;
-                };
-                header?: {
-                    /** @description With ?install=1: install for the same or a newer SoundTap or an unsigned build, downgrade for an older one, stock for Bose firmware (ADR 0048). */
-                    "X-SoundTap-Confirm"?: string;
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["FirmwareReport"];
-                    };
-                };
-                /** @description Another firmware operation is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet, so the slot an install writes is the only one known to start (ADR 0010). */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description The confirmation does not match the package version: send the one the check reported (ADR 0048). */
-                428: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/channel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Channel this speaker plays */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            channel: "stereo" | "left" | "right" | "mono";
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        /** Play both channels, one as half of a stereo pair, or both mixed to mono */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        channel: "stereo" | "left" | "right" | "mono";
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            /** @enum {string} */
-                            channel?: "stereo" | "left" | "right" | "mono";
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/soundbar/adaptiq": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Start a soundbar's ADAPTiQ calibration (SoundTouch 300); needs {"confirm": true}. It plays test tones and replaces the room calibration when it finishes. 404 on any other speaker, 503 until the soundbar has answered */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        confirm: boolean;
-                    };
-                };
-            };
-            responses: {
-                /** @description Started */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/soundbar/tone": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A soundbar's tone and speaker levels with their ranges (SoundTouch 300); 404 on any other speaker, 503 until the soundbar has answered */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -4591,16 +3479,30 @@ export interface paths {
                 default: components["responses"]["Error"];
             };
         };
-        /** Set a soundbar's bass, treble, centre and rear levels, each within its range */
+        /**
+         * Set the tone levels
+         * @description All four at once, each within its range. SoundTouch 300 only: any other speaker answers 404.
+         */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "bass": 0,
+                     *       "treble": 0,
+                     *       "centre": 0,
+                     *       "rear": 0
+                     *     }
+                     */
                     "application/json": {
                         bass: number;
                         treble: number;
@@ -4654,19 +3556,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/soundbar/audio-mode": {
+    "/api/devices/{device}/soundbar/audio-mode": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** A soundbar's audio mode (SoundTouch 300): normal, dialog, night or direct; 404 on any other speaker, mode is "" while the soundbar has not said */
+        /**
+         * Get the audio mode
+         * @description `mode` is empty until the soundbar has answered. SoundTouch 300 only: any other speaker answers 404.
+         */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -4687,16 +3595,27 @@ export interface paths {
                 default: components["responses"]["Error"];
             };
         };
-        /** Set a soundbar's audio mode */
+        /**
+         * Set the audio mode
+         * @description Normal, dialog, night or direct. SoundTouch 300 only: any other speaker answers 404.
+         */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "mode": "dialog"
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {string} */
                         mode: "normal" | "dialog" | "night" | "direct";
@@ -4727,19 +3646,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/soundbar/cec-mode": {
+    "/api/devices/{device}/soundbar/cec-mode": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** A soundbar's HDMI-CEC mode (SoundTouch 300): on, alternate, fine or off; 404 on any other speaker, mode is "" while the soundbar has not said */
+        /**
+         * Get the HDMI-CEC mode
+         * @description `mode` is empty until the soundbar has answered. SoundTouch 300 only: any other speaker answers 404.
+         */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -4760,16 +3685,27 @@ export interface paths {
                 default: components["responses"]["Error"];
             };
         };
-        /** Set a soundbar's HDMI-CEC mode */
+        /**
+         * Set the HDMI-CEC mode
+         * @description SoundTouch 300 only: any other speaker answers 404.
+         */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "mode": "on"
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {string} */
                         mode: "on" | "alternate" | "fine" | "off";
@@ -4800,19 +3736,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/soundbar/hdmi-input": {
+    "/api/devices/{device}/soundbar/hdmi-input": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** The remote's source button that picks a soundbar's HDMI input (SoundTouch 300): none, 1, 2 or 3; 404 on any other speaker, mode is "" while the soundbar has not said */
+        /**
+         * Get the HDMI input's source button
+         * @description The button on the remote that selects the soundbar's HDMI input. SoundTouch 300 only: any other speaker answers 404.
+         */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -4833,16 +3775,27 @@ export interface paths {
                 default: components["responses"]["Error"];
             };
         };
-        /** Set the remote's source button for a soundbar's HDMI input */
+        /**
+         * Set the HDMI input's source button
+         * @description SoundTouch 300 only: any other speaker answers 404.
+         */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "mode": "1"
+                     *     }
+                     */
                     "application/json": {
                         /** @enum {string} */
                         mode: "none" | "1" | "2" | "3";
@@ -4873,19 +3826,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/soundbar/lip-sync": {
+    "/api/devices/{device}/soundbar/lip-sync": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** How long a soundbar's sound waits for the TV picture, in ms (SoundTouch 300); 404 on any other speaker */
+        /**
+         * Get the lip-sync delay
+         * @description How many milliseconds the sound waits for the picture. `ms` is null until the soundbar has answered. SoundTouch 300 only: any other speaker answers 404.
+         */
         get: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody?: never;
@@ -4906,16 +3865,27 @@ export interface paths {
                 default: components["responses"]["Error"];
             };
         };
-        /** Set a soundbar's lip-sync delay, 0 to max ms */
+        /**
+         * Set the lip-sync delay
+         * @description From 0 to `max` milliseconds. SoundTouch 300 only: any other speaker answers 404.
+         */
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "ms": 40
+                     *     }
+                     */
                     "application/json": {
                         ms: number;
                     };
@@ -4945,7 +3915,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/key": {
+    "/api/devices/{device}/soundbar/adaptiq": {
         parameters: {
             query?: never;
             header?: never;
@@ -4955,25 +3925,144 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Apply a transport key
-         * @description What a grouped follower sends its leader for PLAY, PAUSE, PLAY_PAUSE, STOP, NEXT_TRACK and PREV_TRACK. Half of a stereo pair (channel left or right) also sends POWER and PRESET_1 to PRESET_6. Any other key is refused.
+         * Start the ADAPTiQ calibration
+         * @description **Plays test tones** and replaces the room calibration when it finishes. 503 until the soundbar has answered. SoundTouch 300 only: any other speaker answers 404.
          */
         post: {
             parameters: {
                 query?: never;
-                header?: {
-                    /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-                    "X-SoundTap-Request"?: components["parameters"]["Request"];
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
                 };
-                path?: never;
                 cookie?: never;
             };
             requestBody: {
                 content: {
+                    /**
+                     * @example {
+                     *       "confirm": true
+                     *     }
+                     */
                     "application/json": {
-                        /** @enum {string} */
-                        key: "PLAY" | "PAUSE" | "PLAY_PAUSE" | "STOP" | "NEXT_TRACK" | "PREV_TRACK" | "POWER" | "PRESET_1" | "PRESET_2" | "PRESET_3" | "PRESET_4" | "PRESET_5" | "PRESET_6";
+                        confirm: boolean;
                     };
+                };
+            };
+            responses: {
+                /** @description Started */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the speaker's name and model */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Info"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the settings
+         * @description Name, language, bass, network, MQTT and everything else the settings page shows. Never a password.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Settings"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        /**
+         * Change settings
+         * @description Send only the fields to change; the rest is kept. An unknown field is refused. Includes the MQTT broker.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Kitchen"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["SettingsPatch"];
                 };
             };
             responses: {
@@ -4984,7 +4073,247 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            key?: string;
+                            status: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/mqtt/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the MQTT connection
+         * @description Whether the speaker is connected to the MQTT broker, and the last error.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            connected?: boolean;
+                            lastError?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a backup
+         * @description Presets and settings in one JSON file, without passwords.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Backup file. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": string;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a backup
+         * @description Send the file a backup gave. Presets the file does not have are cleared. Waits up to 60 seconds for someone to hold a button on the speaker, not volume, for two seconds.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/wifi/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the saved Wi-Fi networks
+         * @description Names only, never a password.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            networks?: {
+                                id?: string;
+                                ssid?: string;
+                            }[];
+                            /**
+                             * @description Why the last Wi-Fi join failed; absent once a join worked
+                             * @enum {string}
+                             */
+                            joinFailed?: "not_found" | "wrong_password" | "pmf_required" | "wpa3_required" | "refused" | "no_address" | "timeout";
+                            /**
+                             * @description Why new Wi-Fi settings did not take and the speaker went back to its last network; absent once dismissed
+                             * @enum {string}
+                             */
+                            fellBack?: "not_found" | "wrong_password" | "pmf_required" | "wpa3_required" | "refused" | "no_address" | "timeout";
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/wifi/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search for Wi-Fi networks
+         * @description Takes several seconds.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            networks: components["schemas"]["WifiNetwork"][];
                         };
                     };
                 };
@@ -4997,14 +4326,1179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/upnp/modes": {
+    "/api/devices/{device}/wifi": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Shuffle and repeat of the played folder */
+        get?: never;
+        put?: never;
+        /**
+         * Join a Wi-Fi network
+         * @description The speaker can drop off the network while it switches. No button is needed from a phone on the speaker's own setup network. Waits up to 60 seconds for someone to hold a button on the speaker, not volume, for two seconds.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "ssid": "Home",
+                     *       "security": "wpa_or_wpa2",
+                     *       "password": "the-password"
+                     *     }
+                     */
+                    "application/json": {
+                        ssid: string;
+                        /** @description none, wpa_or_wpa2 (the default when empty) or wep */
+                        security?: string;
+                        password?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/wifi/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget a Wi-Fi network
+         * @description 409 for the network in use.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/wifi/fallback/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss the Wi-Fi notice
+         * @description Clears the notice that new Wi-Fi settings did not work and the speaker went back to its previous network.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the setup network
+         * @description The speaker opens its own Wi-Fi network for setup. The saved network is kept. Waits up to 60 seconds for someone to hold a button on the speaker, not volume, for two seconds.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "confirm": true
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description Must be true. */
+                        confirm: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                /** @description Setup mode unavailable. */
+                501: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/bluetooth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the Bluetooth status
+         * @description Whether there is Bluetooth, the name a phone sees, and the paired devices.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/bluetooth/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pair a Bluetooth device
+         * @description Makes the speaker visible to phones for a while.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/bluetooth/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget a Bluetooth device
+         * @description Forgets the paired device with this address, as GET /api/devices/{device}/bluetooth lists it. The body and the pairing are checked first: a malformed body is 400 and an address no paired device has is 404 at once. Only then does it wait for a key held on the speaker. 404 too when the pairing went while it waited.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "address": "AA:BB:CC:DD:EE:FF"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description The device's Bluetooth address, AA:BB:CC:DD:EE:FF. */
+                        address: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/bluetooth/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forget all Bluetooth devices
+         * @description Waits up to 60 seconds for someone to hold a button on the speaker, not volume, for two seconds.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the installed version
+         * @description Also what this speaker can do (`capabilities`) and the level of the API (`api`).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Version"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is there an update?
+         * @description The installed version and the newest release, if that is newer.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Releases"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install the update
+         * @description The speaker downloads the newest SoundTap release itself, checks its signature, installs it and restarts. No button is needed. `confirm` must be true. The answer comes once the release is installed, which takes minutes; `restarting` says that the speaker restarts now. With no newer release the answer is status `current`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "confirm": true
+                     *     }
+                     */
+                    "application/json": {
+                        confirm: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description The install's report, or status current. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmwareReport"] | {
+                            status?: string;
+                            version?: string;
+                        };
+                    };
+                };
+                /** @description No button held on the speaker, or the package's signature did not verify. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a speaker, or another install is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The SoundTap release list could not be fetched or the release could not be downloaded. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Code clock_not_set: NTP has not set the speaker's clock since boot, so it does not ask GitHub yet. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/firmware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check or install a package
+         * @description Send a .stu package as the body, not as a form upload. Without `install=1` it is only checked. With it, it is installed after someone holds a button on the speaker for two seconds. A package whose signature does not verify is refused, and an older release needs the header `X-SoundTap-Confirm: downgrade`.
+         */
+        post: {
+            parameters: {
+                query?: {
+                    /** @description 1 installs; otherwise the package is only validated. */
+                    install?: string;
+                };
+                header?: {
+                    /** @description With ?install=1: install for the same or a newer SoundTap or an unsigned build, downgrade for an older one, stock for Bose firmware. */
+                    "X-SoundTap-Confirm"?: string;
+                };
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FirmwareReport"];
+                    };
+                };
+                /** @description Another firmware operation is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet, so the slot an install writes is the only one known to start. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The confirmation does not match the package version: send the one the check reported. */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the speaker's health
+         * @description Disk, memory, processes and firewall, with event counters.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Health"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/reboot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart the speaker
+         * @description Waits up to 60 seconds for someone to hold a button on the speaker, not volume, for two seconds.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "confirm": true
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description Must be true. */
+                        confirm: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/factory-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset to factory settings
+         * @description **Clears** presets, settings, accounts, Bluetooth devices and Wi-Fi, and opens the setup network. This cannot be undone. Waits up to 60 seconds for someone to hold a button on the speaker, not volume, for two seconds.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "confirm": true
+                     *     }
+                     */
+                    "application/json": {
+                        confirm: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/debug": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download diagnostics
+         * @description A text report for a bug report. With `download` it is a zip that also holds the logs. Passwords are left out and network addresses are replaced by labels. Waits up to 60 seconds for someone to hold a button on the speaker, not volume, for two seconds.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Any value: answer with the support archive as an attachment. */
+                    download?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Plain-text bundle, or the support archive with download. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                        "application/zip": string;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/crash-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the crash report
+         * @description Empty unless the owner turned crash reports on and the speaker has one.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrashReportAnswer"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Answer a crash report
+         * @description Records it as reported or dismissed, so it is not offered again. 404 for a crash the speaker does not have.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {string} */
+                        outcome: "reported" | "dismissed";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/crash-report/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn on crash reports
+         * @description Once on, anyone on the home network can read the crash report, with private details left out. Turn it off with `crashReports` false in the settings. Waits up to 60 seconds for someone to hold a button on the speaker, not volume, for two seconds.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the paired apps
+         * @description Never shows a token or its hash.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            clients?: {
+                                id?: string;
+                                name?: string;
+                                /** Format: date-time */
+                                created?: string;
+                                /**
+                                 * Format: date-time
+                                 * @description The zero time until the client first confirms a request; written back at most once a minute.
+                                 */
+                                lastUsed?: string;
+                            }[];
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Pair an app
+         * @description Needs a press on the speaker. Answers the client's token once; the speaker keeps only its SHA-256. At most 8 clients; a ninth gets 409. Send the token in the X-SoundTap-Client-Token header and every request that needs a press on the speaker passes without one. A wrong or unknown token waits for the press like no token at all. The token travels over plain HTTP on the home network; remove a client that is no longer used. Browsers are not paired: the web UI keeps the press.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "My script"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description What the owner sees in Settings, 1 to 64 characters. */
+                        name: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id?: string;
+                            /** @description 64 hex characters, shown only in this answer. */
+                            token?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/pair/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a paired app
+         * @description Needs a press on the speaker, or any paired client's token, so a client can unpair itself.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description The id POST /api/devices/{device}/pair answered. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/docs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This page
+         * @description The API reference as a web page.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description HTML page. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/html": string;
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/openapi.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * This reference as OpenAPI
+         * @description The same reference as an OpenAPI 3 document, for tools and code generators.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -5020,53 +5514,14 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            active?: boolean;
-                            shuffle?: boolean;
-                            /** @enum {string} */
-                            repeat?: "off" | "all" | "track";
-                        };
+                        "application/json": Record<string, never>;
                     };
                 };
                 default: components["responses"]["Error"];
             };
         };
         put?: never;
-        /** Set shuffle or repeat of the played folder */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        shuffle?: boolean;
-                        /** @enum {string} */
-                        repeat?: "off" | "all" | "track";
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            active?: boolean;
-                            shuffle?: boolean;
-                            /** @enum {string} */
-                            repeat?: "off" | "all" | "track";
-                        };
-                    };
-                };
-                default: components["responses"]["Error"];
-            };
-        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5130,7 +5585,7 @@ export interface components {
                 slot?: number;
                 timezone?: string;
             };
-            /** @description Turns the crash report offer off (ADR 0126). Turning it on is POST /api/crash-report/enable, behind a press on the speaker: true is refused with 400 while reports are off and changes nothing while they are on. */
+            /** @description Turns the crash report offer off (ADR 0126). Turning it on is POST /api/devices/{device}/crash-report/enable, behind a press on the speaker: true is refused with 400 while reports are off and changes nothing while they are on. */
             crashReports?: boolean;
         };
         Info: {
@@ -5162,9 +5617,9 @@ export interface components {
              * @enum {string}
              */
             confirm?: "waiting" | "confirmed" | "expired";
-            /** @description While confirm is waiting: the method and path of the request that waits, such as POST /api/wifi. Lets a page tell its own wait from another client's (ADR 0144). */
+            /** @description While confirm is waiting: the method and path of the request that waits, such as POST /api/devices/{device}/wifi. Lets a page tell its own wait from another client's (ADR 0144). */
             confirmAction?: string;
-            /** @description How far an update under way is, in percent: a package written to the spare slot (POST /api/core-update, or an upload to POST /api/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte. */
+            /** @description How far an update under way is, in percent: a package written to the spare slot (POST /api/devices/{device}/update, or an upload to POST /api/devices/{device}/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte. */
             updateProgress?: number;
         };
         /** @description The running boot, for bench scripts without a shell (tools/hil/, ADR 0119). */
@@ -5334,7 +5789,7 @@ export interface components {
             models: string[];
             installable: boolean;
             installed?: boolean;
-            /** @description The speaker restarts into the installed slot on its own: a release it fetched itself (POST /api/core-update). */
+            /** @description The speaker restarts into the installed slot on its own: a release it fetched itself (POST /api/devices/{device}/update). */
             restarting?: boolean;
             /** @description Slot written. */
             slot?: string;
@@ -5440,7 +5895,7 @@ export interface components {
             /** @description Whether the web UI offers to report a crash it finds on the speaker (ADR 0126); off by default. */
             crashReports: boolean;
         };
-        /** @description SoundTap: the running version and, on a speaker, the newest stable release when it is newer. POST /api/core-update installs it. */
+        /** @description SoundTap: the running version and, on a speaker, the newest stable release when it is newer. POST /api/devices/{device}/update installs it. */
         CoreReleases: {
             /** @description The running SoundTap version; empty off a speaker. */
             current: string;
@@ -5568,8 +6023,8 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Optional id naming one user action. A repeated write with the same id within a minute gets the first answer back instead of acting twice. */
-        Request: string;
+        /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+        Device: string;
     };
     requestBodies: never;
     headers: never;

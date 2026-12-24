@@ -10,8 +10,8 @@ const choiceKey = (widgetId: number) => `soundtap.widget.${widgetId}`;
 // The number goes up when WidgetView changes shape: an older one is then not read.
 const viewKey = (speaker: string) => `soundtap.widget-view.1.${speaker}`;
 
-// The speaker a widget is for, by its id; '' is the one the app reaches the others through,
-// for a widget nobody chose one for.
+// The speaker a widget is for, by its id; '' for a widget nobody chose one for (usualSpeaker,
+// view.ts).
 export async function chosenSpeaker(widgetId: number): Promise<string> {
   return (await AsyncStorage.getItem(choiceKey(widgetId)).catch(() => null)) ?? '';
 }

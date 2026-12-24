@@ -130,7 +130,7 @@ export interface HouseholdMqtt {
 // own bridge under its own base topic, so the broker is the same for all of them; the
 // base topic stays per speaker, because one shared topic would collide.
 //
-// The form is read from the speaker serving the page. If that read fails there is no
+// The form is read from one speaker. If that read fails there is no
 // form at all: saving defaults over every speaker's real broker would wipe it.
 export function useHouseholdMqtt(rooms: Room[]): HouseholdMqtt {
   const online = rooms.filter((r) => r.online);
@@ -148,7 +148,8 @@ export function useHouseholdMqtt(rooms: Room[]): HouseholdMqtt {
   // not reset what is being typed. Only the newest read may land.
   const loadSeq = useRef(0);
   const loadForm = useEffectEvent(() => {
-    const source = online.find((r) => r.self) ?? online.at(0);
+    // Each try asks the next speaker: one just unplugged still counts as online for a while.
+    const source = online[retry % online.length];
     if (!source || form) return;
     loadSeq.current += 1;
     const seq = loadSeq.current;

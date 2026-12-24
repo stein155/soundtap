@@ -3,8 +3,10 @@
 
 import { useCallback } from 'react';
 import { getDevices, getMultiroom, getNowPlaying, getSettings, getVolume } from '../../lib/api';
+import { byName } from '../../lib/rooms';
 import type { SpeakerDevice } from '../../lib/types';
 import {
+  UNLISTED,
   speakerArg,
   type HouseholdRef,
   type Leaders,
@@ -28,7 +30,7 @@ function sameGroups(a: Leaders, b: Leaders, known: Set<string>) {
 async function selfWithoutRegistry(): Promise<SpeakerDevice> {
   const settings = await getSettings('');
   return {
-    id: 'self',
+    id: UNLISTED,
     name: settings?.name || '',
     ip: '',
     model: settings?.model || '',
@@ -37,8 +39,8 @@ async function selfWithoutRegistry(): Promise<SpeakerDevice> {
   };
 }
 
-// Every speaker in the household: the one you are standing next to first, the rest by
-// name, so a card never jumps when discovery answers in a different order.
+// Every speaker in the household by name, so a card never jumps when discovery answers in a
+// different order or another speaker serves the page.
 // `known` is the last list: a registry read that fails (a timeout) keeps it, so the other
 // rooms do not vanish for a poll. Only with nothing known yet is the speaker taken for an
 // older one without a registry, the only room.
@@ -47,9 +49,7 @@ async function discoverSpeakers(known: SpeakerDevice[]): Promise<SpeakerDevice[]
   if (!list && known.length > 0) return null;
   const all =
     list?.some((d) => d.self) === true ? list : [await selfWithoutRegistry(), ...(list ?? [])];
-  return all.sort((a, b) =>
-    a.self === b.self ? a.name.localeCompare(b.name) : Number(b.self) - Number(a.self)
-  );
+  return all.sort(byName);
 }
 
 // Who follows whom among `list`, from each leader's snapserver or, where given, from what
@@ -66,7 +66,7 @@ async function readGroups(
     list.map(async (d) => {
       // null: the read failed. That says nothing about who follows this speaker, so
       // what was last confirmed for it stays.
-      const said = pushed ? pushed[d.self ? '' : d.id] : null;
+      const said = pushed?.[d.id] ?? (d.self ? pushed?.[''] : undefined);
       const followers =
         said ??
         (from === 'push' ? null : await getMultiroom(speakerArg(d)))

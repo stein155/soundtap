@@ -4,8 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepRooms, useRooms, speakerArg, type Room, type RoomsState } from './useRooms';
 import { useSpeaker, type SpeakerLive } from './useSpeaker';
-import { followDevice, setTargetDevice, targetDevice } from '../lib/base';
-import { sourceOf } from '../lib/rooms';
+import { followDevice, rememberedDevice, setTargetDevice } from '../lib/base';
+import { roomOn, sourceOf } from '../lib/rooms';
 import type { NowPlaying, Player } from '../lib/types';
 
 // A paused room shows paused; otherwise playing once the speaker plays, else buffering.
@@ -52,11 +52,46 @@ function leaderOf(rooms: Room[], room: Room): Room {
   return (room.linkedTo && rooms.find((r) => r.id === room.linkedTo)) || room;
 }
 
-// The room this browser drives: the remembered one, else the speaker serving the page,
-// and in a group always its leader.
-function leadFor(rooms: Room[], key: string): Room | undefined {
-  const chosen = rooms.find((r) => speakerArg(r) === key) ?? rooms.find((r) => r.self);
-  return chosen && leaderOf(rooms, chosen);
+// How long that choice waits for every speaker to say whether it plays.
+const FIRST_LOOK_MS = 2000;
+
+// The room to show while none is chosen, or the chosen one is away: one that plays, else the
+// first by name. '' until that can be told.
+function standInOf(rooms: Room[], waited: boolean): string {
+  const online = rooms.filter((r) => r.online);
+  if (!waited && online.some((r) => r.now === null)) return '';
+  return (online.find(roomOn) ?? online[0])?.id ?? '';
+}
+
+// The room this browser drives, by id: the one chosen last. While that speaker is offline
+// another stands in for it, and the choice stays for when it is back; a browser that never
+// chose keeps the first stand-in as its choice.
+function useChosenRoom({ rooms, loaded }: RoomsState): [string, (room: Room) => void] {
+  const [chosen, setChosen] = useState(rememberedDevice);
+  const [standIn, setStandIn] = useState('');
+  const [waited, setWaited] = useState(false);
+  const online = (id: string) => rooms.some((r) => r.id === id && r.online);
+  const away = loaded && !online(chosen);
+
+  useEffect(() => {
+    if (!away) return undefined;
+    const timer = setTimeout(() => setWaited(true), FIRST_LOOK_MS);
+    return () => clearTimeout(timer);
+  }, [away]);
+
+  let next = '';
+  if (away) next = online(standIn) ? standIn : standInOf(rooms, waited);
+  if (next !== standIn) setStandIn(next);
+  const choose = (room: Room) => {
+    setTargetDevice(speakerArg(room));
+    setChosen(room.id);
+  };
+  const first = speakerArg({ id: next });
+  if (chosen === '' && first !== '') setChosen(first);
+  useEffect(() => {
+    if (rememberedDevice() === '') setTargetDevice(speakerArg({ id: chosen }));
+  }, [chosen]);
+  return [next || chosen, choose];
 }
 
 export interface SelectedRoom {
@@ -73,24 +108,14 @@ export interface SelectedRoom {
 // the selected room is always a leader; it is followed live (useSpeaker, over SSE) while
 // the others are polled (useRooms). The choice is kept per browser.
 export function useSelectedRoom(): SelectedRoom {
-  const [selectedKey, setSelectedKey] = useState(targetDevice);
   const [leadId, setLeadId] = useState<string | null>(null);
   const roomsState = useRooms(leadId);
   const polled = roomsState.rooms;
-  // A remembered room that is gone would leave the page driving nothing; fall back to
-  // the speaker serving the page.
-  const gone =
-    roomsState.loaded &&
-    !!selectedKey &&
-    !polled.some((r) => speakerArg(r) === selectedKey && r.online);
-  const key = gone ? '' : selectedKey;
-  useEffect(() => {
-    if (gone) setTargetDevice('');
-  }, [gone]);
-
-  const lead = leadFor(polled, key);
+  const [roomId, choose] = useChosenRoom(roomsState);
+  const room = polled.find((r) => r.id === roomId);
+  const lead = room && leaderOf(polled, room);
   const leadKey = lead?.id ?? null;
-  const speaker = lead ? speakerArg(lead) : key;
+  const speaker = lead ? speakerArg(lead) : roomId;
   // useRooms needs the lead before it can resolve it; keep it one render behind.
   if (leadKey !== leadId) setLeadId(leadKey);
   useEffect(() => followDevice(speaker), [speaker]);
@@ -124,11 +149,8 @@ export function useSelectedRoom(): SelectedRoom {
   const leadRoom = rooms.find((r) => r.id === lead?.id) ?? null;
 
   const select = (id: string) => {
-    const room = rooms.find((r) => r.id === id);
-    if (!room) return;
-    const target = leaderOf(rooms, room);
-    setTargetDevice(speakerArg(target));
-    setSelectedKey(speakerArg(target));
+    const picked = rooms.find((r) => r.id === id);
+    if (picked) choose(leaderOf(rooms, picked));
   };
 
   return {

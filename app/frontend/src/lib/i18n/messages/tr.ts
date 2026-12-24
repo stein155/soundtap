@@ -454,6 +454,7 @@ const tr: Messages = {
   msNoneHint: 'NAS’ınızdaki veya bilgisayarınızdaki medya sunucusunu aynı Wi-Fi ağında açın.',
   haIntegrationDesc: 'SoundTap entegrasyonunu Home Assistant’a yükleyin',
   mqttHubsDesc: 'Node-RED, openHAB ve diğer hub’lar için',
+  apiDesc: 'Hoparlörlerinizi kendi betiklerinizle kontrol edin',
   mqttIntro: 'Node-RED veya openHAB gibi ev otomasyonu için.',
   mqttSetUp: 'Kur',
   mqttSetUpTitle: 'MQTT kurulumu',

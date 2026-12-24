@@ -601,6 +601,17 @@ function demo(path, res) {
     dropStreams();
   } else if (path === "/api/demo/back") away = false;
   else if (path === "/api/demo/offer-update") offer = true;
+  // Another speaker answers to soundtap.local from now on.
+  else if (path.startsWith("/api/demo/serve/")) {
+    const id = path.slice("/api/demo/serve/".length);
+    for (const d of devices) d.self = d.id === id;
+    dropStreams();
+  }
+  // One speaker is unplugged, or back.
+  else if (path.startsWith("/api/demo/unplug/")) {
+    const id = path.slice("/api/demo/unplug/".length);
+    for (const d of devices) if (d.id === id) d.online = !d.online;
+  }
   else if (path === "/api/demo/reset") {
     dropStreams();
     reset();
@@ -639,9 +650,11 @@ createServer(async (req, res) => {
       );
     if (path.startsWith("/api/demo/") && demo(path, res)) return;
     if (away) return send(503, "text/plain", "away");
-    const routed = path.match(/^\/api\/devices\/([^/]+)(\/api\/.*)$/);
-    const dev = routed ? routed[1] : "woonkamer";
-    if (routed) path = routed[2];
+    const routed = path.match(/^\/api\/devices\/([^/]+)(\/.+)$/);
+    const serving = devices.find((d) => d.self).id;
+    const dev = routed ? routed[1] : serving;
+    // Both forms the real proxy takes: /api/devices/{id}/api/now and /api/devices/{id}/now.
+    if (routed) path = routed[2].replace(/^(?!\/api\/)/, "/api");
     if (path === "/api/events") return stream(req, res, dev);
     if (path.includes("/events")) return send(404, "text/plain", "no stream");
     // Keep the Core download in progress so the page can follow it.

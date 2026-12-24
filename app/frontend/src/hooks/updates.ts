@@ -120,9 +120,7 @@ export function useUpdateScreen(): string | null {
 
 // Only an active update holds the room's controls. The notice and update screen can
 // still show success until the owner reloads the page.
-export function useRoomUpdate(
-  room: { id: string; self: boolean } | null | undefined
-): UpdateRun | null {
+export function useRoomUpdate(room: { id: string } | null | undefined): UpdateRun | null {
   const run = useSyncExternalStore(subscribe, () => (room ? runOf(speakerArg(room)) : IDLE));
   return run.phase === 'busy' ? run : null;
 }

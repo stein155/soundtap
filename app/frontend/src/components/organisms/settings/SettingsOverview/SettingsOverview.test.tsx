@@ -40,14 +40,14 @@ describe('SettingsOverview', () => {
   it('lists every speaker alike, the one serving the page too, and marks one with an update waiting', async () => {
     vi.mocked(getSettings).mockResolvedValue(null);
     vi.mocked(getVersion).mockImplementation(async (speaker) =>
-      version({ version: speaker ? 'app-v1.0.0' : 'app-v1.1.0' })
+      version({ version: speaker === 'Living room' ? 'app-v1.1.0' : 'app-v1.0.0' })
     );
     vi.mocked(getReleases).mockImplementation(async (speaker) =>
       releases({
-        current: speaker ? '1.0.0' : '1.1.0',
+        current: speaker === 'Living room' ? '1.1.0' : '1.0.0',
         core: {
-          current: speaker ? '1.0.0' : '1.1.0',
-          latest: speaker ? releaseRef({ tag: 'os-v1.1.0' }) : null,
+          current: speaker === 'Living room' ? '1.1.0' : '1.0.0',
+          latest: speaker === 'Living room' ? null : releaseRef({ tag: 'os-v1.1.0' }),
         },
       })
     );

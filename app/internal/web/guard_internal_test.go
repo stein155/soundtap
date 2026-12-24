@@ -154,7 +154,9 @@ func TestGuardRefusesCrossSitePressGETs(t *testing.T) {
 		return w.Code
 	}
 
-	for _, target := range []string{"/api/debug", "/api/debug?download=1", "/api/devices/abc123/api/debug"} {
+	for _, target := range []string{
+		"/api/debug", "/api/debug?download=1", "/api/devices/abc123/api/debug", "/api/devices/abc123/debug",
+	} {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			for _, refused := range [][]string{
 				{"Sec-Fetch-Site", "cross-site"},
@@ -304,7 +306,7 @@ func TestGuardProtectsDestructiveEndpoints(t *testing.T) {
 	handler := srv.Guard(ok)
 
 	paths := []string{
-		"/api/core-update", "/api/firmware", "/api/reboot", "/api/restore",
+		"/api/update", "/api/core-update", "/api/firmware", "/api/reboot", "/api/restore",
 		"/api/factory-reset", "/api/wifi", "/api/setup", "/api/backup",
 		"/api/debug", "/api/settings", "/api/presets/1", "/api/presets/move",
 	}

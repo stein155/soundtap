@@ -60,13 +60,14 @@ func (sub *Sub) Ready() <-chan struct{} { return sub.ready }
 
 // Household is the merged stream.
 //
-// peers returns the base URL of each peer worth following, by id, at most limit of
-// them. self subscribes to this speaker's own event hub: its channel, the unsubscribe
-// function, and false when the hub is full.
+// peers returns the base URL of each peer worth following, by id, at most limit of them.
+// selfID is this speaker's own id, "" while it is not known. self subscribes to its own
+// event hub: its channel, the unsubscribe function, and false when the hub is full.
 type Household struct {
 	log       *slog.Logger
 	maxSubs   int
 	peers     func(limit int) map[string]string
+	selfID    func(ctx context.Context) string
 	self      func() (<-chan []byte, func(), bool)
 	transport http.RoundTripper
 
@@ -83,12 +84,14 @@ type Household struct {
 
 // New returns a Household that accepts at most maxSubs browsers.
 func New(log *slog.Logger, maxSubs int, idle time.Duration, transport http.RoundTripper,
-	peers func(limit int) map[string]string, self func() (<-chan []byte, func(), bool),
+	peers func(limit int) map[string]string, selfID func(ctx context.Context) string,
+	self func() (<-chan []byte, func(), bool),
 ) *Household {
 	return &Household{
 		log:       log,
 		maxSubs:   maxSubs,
 		peers:     peers,
+		selfID:    selfID,
 		self:      self,
 		transport: transport,
 		subs:      map[*Sub]struct{}{},
@@ -99,8 +102,8 @@ func New(log *slog.Logger, maxSubs int, idle time.Duration, transport http.Round
 	}
 }
 
-// wireEvent is what the browser receives: Self marks the serving speaker, whose id the page
-// knows only from /api/devices.
+// wireEvent is what the browser receives: the speaker's id, as /api/devices lists it, and
+// Self for the one serving the stream.
 type wireEvent struct {
 	ID    string          `json:"id,omitempty"`
 	Self  bool            `json:"self,omitempty"`
@@ -182,7 +185,12 @@ func (h *Household) publish(ctx context.Context, key string, state []byte) {
 		return // a peer's bytes go into our stream verbatim; never let them break it
 	}
 
-	payload, err := json.Marshal(wireEvent{ID: key, Self: key == "", State: state})
+	id := key
+	if key == "" {
+		id = h.selfID(ctx)
+	}
+
+	payload, err := json.Marshal(wireEvent{ID: id, Self: key == "", State: state})
 	if err != nil {
 		return
 	}

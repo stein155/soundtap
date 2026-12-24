@@ -458,6 +458,7 @@ const ro: Messages = {
   msNoneHint: 'Porniți serverul media de pe NAS sau computer, în aceeași rețea Wi-Fi.',
   haIntegrationDesc: 'Instalați integrarea SoundTap în Home Assistant',
   mqttHubsDesc: 'Pentru Node-RED, openHAB și alte huburi',
+  apiDesc: 'Controlați difuzoarele din propriile scripturi',
   mqttIntro: 'Pentru automatizarea locuinței, precum Node-RED sau openHAB.',
   mqttSetUp: 'Configurați',
   mqttSetUpTitle: 'Configurați MQTT',

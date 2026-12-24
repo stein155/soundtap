@@ -466,6 +466,7 @@ const de: Messages = {
   msNoneHint: 'Schalten Sie den Medienserver auf Ihrem NAS oder Computer ein, im selben WLAN.',
   haIntegrationDesc: 'Installieren Sie die SoundTap-Integration in Home Assistant',
   mqttHubsDesc: 'Für Node-RED, openHAB und andere Hubs',
+  apiDesc: 'Steuern Sie Ihre Lautsprecher mit eigenen Skripten',
   mqttIntro: 'Für Hausautomation, etwa mit Node-RED oder openHAB.',
   mqttSetUp: 'Einrichten',
   mqttSetUpTitle: 'MQTT einrichten',

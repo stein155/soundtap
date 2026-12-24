@@ -26,7 +26,7 @@ prerelease is offered only when the running version is an alpha itself
 release list is cached for ten minutes. A development image whose version is not a release or
 alpha version is offered nothing.
 
-`POST /api/core-update` installs that release and only that one, without a press: the
+`POST /api/update` installs that release and only that one, without a press: the
 speaker fetches it itself and it is signed ([ADR 0048](0048-signed-updates.md)). Home
 Assistant's update entity, MQTT and the panel's update chord start the same install. It writes
 the spare slot and the boot chain. The speaker fetches the release's `.sig`, refuses it unless
@@ -74,7 +74,7 @@ release should update after one question in the app); no press on a signed uploa
   then restarts by itself, so playback stops without a further question. Someone on the LAN
   can start that at a bad moment; the speaker restarts on the new release and nothing else
   changes.
-- No route without a press installs an older release: `POST /api/core-update` takes only the
+- No route without a press installs an older release: `POST /api/update` takes only the
   newest one. An older release goes in only as an upload, behind the press.
 - A release the owner has not published (a draft, signed or not) or has withdrawn is never
   offered.
@@ -85,7 +85,7 @@ release should update after one question in the app); no press on a signed uploa
 
 - `app/internal/update/update.go`: `update.Repo`, `Manager.Releases`, `Release.Withdrawn`,
   `Manager.LatestCore`, `Manager.OpenCore`, `Manager.UpdateToLatest`.
-- `app/internal/web/web.go`: `updateCore` (`POST /api/core-update`).
+- `app/internal/web/web.go`: `updateCore` (`POST /api/update`).
 - `app/internal/web/about.go:releases`: `GET /api/releases`.
 - `app/internal/web/firmware/firmware.go:InstallStream`: the shared install steps, and
   `restartAfterInstall`, the restart after the install.

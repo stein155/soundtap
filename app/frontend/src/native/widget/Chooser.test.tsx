@@ -53,6 +53,7 @@ const open = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   vi.mocked(ready).mockResolvedValue({ t: (key) => key, found: true });
   vi.mocked(getDevices).mockResolvedValue([
     speaker('a', 'Kitchen', 'SoundTouch 20', true),
@@ -61,7 +62,8 @@ beforeEach(() => {
 });
 
 describe('the speaker of a widget', () => {
-  it('is the one the app reaches the others through, until one is chosen', async () => {
+  it('is the one last used in the app, until one is chosen', async () => {
+    localStorage.setItem('soundtap.device', 'a');
     open();
     expect(await screen.findByRole('radio', { name: /^Kitchen/u })).toBeChecked();
     expect(screen.getByRole('radio', { name: /^Attic/u })).not.toBeChecked();

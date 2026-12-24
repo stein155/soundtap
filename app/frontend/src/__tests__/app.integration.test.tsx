@@ -671,7 +671,7 @@ describe('App integration', () => {
     render(<App />);
     const group = await openGroup();
     await userEvent.click(within(group).getByRole('switch', { name: /Office/u }));
-    await waitFor(() => expect(api.inviteSpeaker).toHaveBeenCalledWith('10.0.0.3', ''));
+    await waitFor(() => expect(api.inviteSpeaker).toHaveBeenCalledWith('10.0.0.3', 'A'));
   }, 30000);
 
   it("opens the selected speaker's own settings from the speakers sheet", async () => {
@@ -804,7 +804,7 @@ describe('App integration', () => {
     await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(2));
     expect(api.saveSettings).toHaveBeenCalledWith(
       { mqtt: expect.objectContaining({ enabled: false }) },
-      ''
+      'A'
     );
     expect(api.saveSettings).toHaveBeenCalledWith(
       { mqtt: expect.objectContaining({ enabled: false }) },

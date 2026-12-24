@@ -11,12 +11,13 @@ import {
 import { getDevices } from '../../lib/api';
 import { initials, stationColor } from '../../lib/artwork';
 import { currentLang, type TranslateFn } from '../../lib/i18n';
+import { byName } from '../../lib/rooms';
 import type { SpeakerDevice } from '../../lib/types';
 import { appT } from '../appMessages';
 import { keptCovers, type Covers } from './covers';
 import { WIDGETS, artKey, type Drawn, type Shown } from './ios/shown';
 import { modelText } from './modelText';
-import type { WidgetView } from './view';
+import { usualSpeaker, type WidgetView } from './view';
 
 // The widgets on the iPhone's home screen; screen.ts is Android's. iOS does not tell which
 // speaker a widget is for, and runs none of the app's code when one is placed: every speaker is
@@ -104,8 +105,10 @@ export async function drawModels(): Promise<void> {
 
 // The speakers "Edit Widget" lists, the first being the one a new widget is for.
 async function offer(devices: SpeakerDevice[]): Promise<void> {
+  const usual = usualSpeaker(devices);
   const options = [...devices]
-    .sort((a, b) => Number(b.self) - Number(a.self))
+    .sort(byName)
+    .sort((a, b) => Number(b.id === usual) - Number(a.id === usual))
     .map(({ id, name }) => ({ value: id, title: name }));
   await Promise.all(
     WIDGETS.map(async (widget) =>
@@ -124,7 +127,7 @@ export async function speakersShown(): Promise<string[]> {
   const ids = devices.map((d) => d.id);
   await change(({ speakers = {}, ...before }) => ({
     ...before,
-    self: devices.find((d) => d.self)?.id ?? '',
+    usual: usualSpeaker(devices),
     speakers: Object.fromEntries(Object.entries(speakers).filter(([id]) => ids.includes(id))),
   }));
   await offer(devices);

@@ -214,9 +214,11 @@ export function drawnFor(shown: Shown, env: Env, draw: (look: Look) => ReactElem
   const lifted = env.colorScheme === 'dark';
   const c = lifted ? dark : light;
   const tinted = env.widgetRenderingMode === 'accented';
-  const { speakers = {}, self = '' } = shown;
+  const { speakers = {}, usual = '' } = shown;
   const chosen = env.configuration?.speaker ?? '';
-  const speaker = [chosen, self, ''].find((id) => speakers[id] !== undefined);
+  const speaker = [chosen, usual, '', ...Object.keys(speakers)].find(
+    (id) => speakers[id] !== undefined
+  );
   const drawn = speaker === undefined ? undefined : speakers[speaker];
   if (speaker === undefined || drawn === undefined) {
     return (

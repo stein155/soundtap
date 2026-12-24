@@ -322,7 +322,7 @@ type installRequest struct {
 	// unsigned is any other upload without a signature: an own build, installed on the
 	// press alone (ADR 0048). Bose's firmware among them still needs the stock confirmation.
 	unsigned bool
-	// restart is a release the speaker fetched itself (POST /api/core-update): it
+	// restart is a release the speaker fetched itself (POST /api/update): it
 	// restarts into the new slot once that is selected (InstallStream).
 	restart bool
 }

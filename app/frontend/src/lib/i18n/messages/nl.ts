@@ -457,6 +457,7 @@ const nl: Messages = {
   msNoneHint: 'Zet de mediaserver op je NAS of computer aan, op hetzelfde wifi-netwerk.',
   haIntegrationDesc: 'Installeer de SoundTap-integratie in Home Assistant',
   mqttHubsDesc: 'Voor Node-RED, openHAB en andere hubs',
+  apiDesc: 'Bedien je speakers vanuit je eigen scripts',
   mqttIntro: 'Voor domotica en automatisering, zoals Node-RED of openHAB.',
   mqttSetUp: 'Instellen',
   mqttSetUpTitle: 'MQTT instellen',

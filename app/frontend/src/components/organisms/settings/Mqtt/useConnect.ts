@@ -43,9 +43,9 @@ async function waitForLink(
   return waitForLink(speaker, before, deadline, live);
 }
 
-// The set-up's last step: save the settings with MQTT on, then wait for what the speaker
-// serving the page reports about its link to the broker. Every online speaker gets the
-// settings; the one that served the form answers for them.
+// The set-up's last step: save the settings with MQTT on, then wait for what a speaker reports
+// about its link to the broker. Every online speaker gets the settings; the first that answers
+// speaks for them.
 export function useConnect(mqtt: HouseholdMqtt): {
   phase: ConnectPhase;
   connect: (next: MqttForm) => Promise<void>;
@@ -65,16 +65,25 @@ export function useConnect(mqtt: HouseholdMqtt): {
     const mine = attempt.current;
     const live = () => mine === attempt.current;
     setPhase({ kind: 'busy' });
-    const source = mqtt.online.find((r) => r.self) ?? mqtt.online.at(0);
-    const speaker = source && speakerArg(source);
-    const before = await getMqttStatus(speaker);
+    const asked = await Promise.all(
+      mqtt.online.map(async (r) => {
+        const speaker = speakerArg(r);
+        return { speaker, link: await getMqttStatus(speaker) };
+      })
+    );
+    const source = asked.find((a) => a.link !== null) ?? asked.at(0);
     try {
       await mqtt.save({ ...next, enabled: true });
     } catch {
       if (live()) setPhase({ kind: 'unsaved' });
       return;
     }
-    const outcome = await waitForLink(speaker, before?.lastError ?? '', Date.now() + WAIT_MS, live);
+    const outcome = await waitForLink(
+      source?.speaker,
+      source?.link?.lastError ?? '',
+      Date.now() + WAIT_MS,
+      live
+    );
     if (outcome && live()) setPhase(outcome);
   };
   return { phase, connect };

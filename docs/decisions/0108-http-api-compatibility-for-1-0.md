@@ -22,10 +22,19 @@ registered routes equal, so a route is either documented or listed as internal i
 document's own `x-soundtap-internal`, where clients can read it too. The internal set is the loopback hooks for the co-located player and receivers
 (`POST /api/source`, `POST /api/nowplaying`, `POST /api/position`,
 `POST /api/bluetooth/connected`, `POST /api/bluetooth/volume`, `GET /api/speaker/audio/{name}`),
-the probe a joining follower sends its leader (`GET /api/multiroom/listen-capabilities`) and the
-UI itself (`GET /`, `GET /manifest.webmanifest`).
+the probe a joining follower sends its leader (`GET /api/multiroom/listen-capabilities`), the
+UI and the API reference (`GET /`, `GET /manifest.webmanifest`, `GET /docs`,
+`GET /api/docs/scalar.js`), the proxy that carries every per-speaker route
+(`GET /api/devices/{id}/{rest}`, `POST /api/devices/{id}/{rest}`, `PUT /api/devices/{id}/{rest}`,
+`DELETE /api/devices/{id}/{rest}`) and the update route's old name (`POST /api/core-update`).
 Internal routes may change or vanish in any release. `GET /api/debug` is documented, but its text
 is a diagnostic for people, not a format to parse.
+
+**One speaker, by its id.** The document names every route about one speaker as
+`/api/devices/{device}/…`, so a request means the same whichever speaker answers
+([ADR 0145](0145-household-address-speakers-by-id.md)). The same routes without that prefix
+(`/api/now`, `/api/volume`) are not in the document: speakers use them among themselves, and
+before 1.0.0 `soundtap.local` still answers them for the speaker behind it.
 
 `POST /api/speaker/notify` accepts an `appKey` or `app_key`, in the JSON body or the query, and
 ignores it: clients written for Bose's SoundTouch API send one, and SoundTap keeps no Bose

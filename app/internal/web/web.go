@@ -70,6 +70,8 @@ type serverWaits struct {
 type Server struct {
 	// local is the guarded route table, for a proxy request that names this speaker.
 	local http.Handler
+	// docsJS serves the script that draws the API reference.
+	docsJS *packedScript
 	// replays answers a write the UI sent twice for one action.
 	replays replayCache
 	// deviceConfirm waits for a key press before a dangerous route runs.
@@ -505,8 +507,12 @@ const firmwareUploadPath = firmware.UploadPath
 
 // The install lane's exported calls, kept on Server for soundtapd.
 
-// coreUpdatePath installs the newest SoundTap release the speaker finds.
-const coreUpdatePath = "/api/core-update"
+// updatePath installs the newest SoundTap release the speaker finds; coreUpdatePath is its
+// name before that, kept until 1.0 for the phone app and speakers on older builds.
+const (
+	updatePath     = "/api/update"
+	coreUpdatePath = "/api/core-update"
+)
 
 // streamCore downloads the newest release newer than the running one and streams it
 // into the install lane, which writes its report to w (firmware.Handler.InstallStream).

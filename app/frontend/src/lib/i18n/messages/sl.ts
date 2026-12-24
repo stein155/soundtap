@@ -457,6 +457,7 @@ const sl: Messages = {
   msNoneHint: 'Vklopite predstavnostni strežnik na NAS-u ali računalniku v istem omrežju Wi-Fi.',
   haIntegrationDesc: 'Namestite integracijo SoundTap v Home Assistant',
   mqttHubsDesc: 'Za Node-RED, openHAB in druga središča',
+  apiDesc: 'Upravljajte zvočnike z lastnimi skripti',
   mqttIntro: 'Za domačo avtomatizacijo, kot sta Node-RED ali openHAB.',
   mqttSetUp: 'Nastavi',
   mqttSetUpTitle: 'Nastavitev MQTT',

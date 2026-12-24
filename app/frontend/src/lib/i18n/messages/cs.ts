@@ -451,6 +451,7 @@ const cs: Messages = {
   msNoneHint: 'Zapněte mediální server na NAS nebo počítači ve stejné síti Wi-Fi.',
   haIntegrationDesc: 'Nainstalujte integraci SoundTap do Home Assistant',
   mqttHubsDesc: 'Pro Node-RED, openHAB a další huby',
+  apiDesc: 'Ovládejte reproduktory z vlastních skriptů',
   mqttIntro: 'Pro domácí automatizaci, například Node-RED nebo openHAB.',
   mqttSetUp: 'Nastavit',
   mqttSetUpTitle: 'Nastavit MQTT',

@@ -453,6 +453,7 @@ const da: Messages = {
   msNoneHint: 'Tænd medieserveren på din NAS eller computer, på det samme wifi-netværk.',
   haIntegrationDesc: 'Installer SoundTap-integrationen i Home Assistant',
   mqttHubsDesc: 'Til Node-RED, openHAB og andre hubs',
+  apiDesc: 'Styr dine højttalere fra dine egne scripts',
   mqttIntro: 'Til hjemmeautomatisering, som Node-RED eller openHAB.',
   mqttSetUp: 'Opsæt',
   mqttSetUpTitle: 'Opsæt MQTT',

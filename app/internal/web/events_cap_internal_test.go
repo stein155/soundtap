@@ -228,7 +228,7 @@ func TestHouseholdStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
 		return noSnapshot(), false
 	}, slog.New(slog.DiscardHandler))
 	srv.household = household.New(slog.New(slog.DiscardHandler), 1, peerIdleTimeout, srv.peerNet.transport,
-		func(int) map[string]string { return nil },
+		func(int) map[string]string { return nil }, srv.ownID,
 		func() (<-chan []byte, func(), bool) { return srv.hub.subscribe() })
 
 	ctx := t.Context()

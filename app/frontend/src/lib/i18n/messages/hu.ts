@@ -462,6 +462,7 @@ const hu: Messages = {
     'Kapcsolja be a médiaszervert a NAS-on vagy a számítógépen, ugyanazon a wifihálózaton.',
   haIntegrationDesc: 'Telepítse a SoundTap-integrációt a Home Assistantba',
   mqttHubsDesc: 'Node-RED, openHAB és más hubok számára',
+  apiDesc: 'Vezérelje hangszóróit saját szkriptekből',
   mqttIntro: 'Otthonautomatizáláshoz, például Node-RED vagy openHAB mellé.',
   mqttSetUp: 'Beállítás',
   mqttSetUpTitle: 'MQTT beállítása',

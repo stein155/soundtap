@@ -57,7 +57,7 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
   release key ([ADR 0048](0048-signed-updates.md),
   [ADR 0118](0118-update-button-without-press.md)).
 - **Anyone on the LAN can have the speaker install the newest published release.**
-  `POST /api/core-update` fetches it and installs it with nobody at the speaker: a release is
+  `POST /api/update` fetches it and installs it with nobody at the speaker: a release is
   the project's word that a package is SoundTap, and updating needs no press. No route without
   a press installs an older release, so nobody on the LAN can put back a release with a hole a
   newer one fixed; an older release needs the upload and the press. A withdrawn release is not

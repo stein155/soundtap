@@ -451,6 +451,7 @@ const en = {
   msNoneHint: 'Turn on the media server on your NAS or computer, on the same Wi-Fi network.',
   haIntegrationDesc: 'Install the SoundTap integration in Home Assistant',
   mqttHubsDesc: 'For Node-RED, openHAB and other hubs',
+  apiDesc: 'Control your speakers from your own scripts',
   mqttIntro: 'For home automation, such as Node-RED or openHAB.',
   mqttSetUp: 'Set up',
   mqttSetUpTitle: 'Set up MQTT',

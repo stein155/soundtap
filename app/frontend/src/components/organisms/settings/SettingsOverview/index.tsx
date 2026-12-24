@@ -18,6 +18,7 @@ import { useHouseholdPrefs } from '../../../../hooks/useHouseholdPrefs';
 import { useUpdateAvailable } from '../../../../hooks/useUpdateAvailable';
 import { useI18n, LANGS } from '../../../../lib/i18n';
 import { getVersion } from '../../../../lib/api';
+import { absolute } from '../../../../lib/origin';
 import { versionLabel } from '../../../../lib/version';
 import type { VersionInfo } from '../../../../lib/types';
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
@@ -201,6 +202,9 @@ export type Receiver = 'spotify' | 'airplay' | 'applehome';
 // Where Home Assistant's SoundTap integration lives.
 const HA_INTEGRATION = 'https://github.com/stein155/soundtap-ha';
 
+// The page that explains the HTTP API (app/internal/web/docs.html); every speaker serves it.
+const API_REFERENCE = '/api/docs';
+
 // Each receiver's glyph, the same on its row in the list and on its switch.
 const RECEIVER_ICON: Record<Receiver, IconName> = {
   spotify: 'spotify',
@@ -209,7 +213,7 @@ const RECEIVER_ICON: Record<Receiver, IconName> = {
 };
 
 // The Integrations page's groups, by how many rows each has: the receivers, then the rest.
-const INTEGRATION_ROWS: readonly number[] = [2, 3];
+const INTEGRATION_ROWS: readonly number[] = [2, 4];
 const ONE_ROW: readonly number[] = [1];
 
 export function Integrations({
@@ -263,6 +267,13 @@ export function Integrations({
           desc={t('mqttHubsDesc')}
           plain
           onPress={() => onOpen('mqtt')}
+        />
+        <SetItem
+          icon="code"
+          label="SoundTap API"
+          desc={t('apiDesc')}
+          plain
+          href={absolute(API_REFERENCE)}
         />
       </SetMenu>
     </>

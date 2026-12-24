@@ -131,6 +131,7 @@ func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd p
 	srv.pairs = openPairedClients(filepath.Join(opts.Home, pairedClientsFile))
 	srv.startedAt = time.Now()
 	srv.ui = newGzipAssets(sub, http.FileServer(http.FS(sub)))
+	srv.docsJS = &packedScript{fs: sub}
 	srv.notifyClient = upnp.MediaClient(notifyFetchTimeout)
 	srv.proxy = &http.Client{Timeout: publicProxyTimeout, Transport: publicOnlyTransport()}
 	srv.fw = firmware.New(opts.Log, opts.Home)

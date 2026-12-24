@@ -327,11 +327,13 @@ describe('useRooms state polls', () => {
     vi.mocked(api.getMultiroom)
       .mockReset()
       .mockImplementation(async (speaker) =>
-        speaker === '' ? [multiroomClient({ deviceId: 'b', connected: true })] : []
+        speaker === 'a' ? [multiroomClient({ deviceId: 'b', connected: true })] : []
       );
     const { result } = renderHook(() => useRooms(null));
     await waitFor(() => expect(result.current.leaders).toEqual({ b: 'a' }));
-    vi.mocked(api.getMultiroom).mockImplementation(async (speaker) => (speaker === '' ? null : []));
+    vi.mocked(api.getMultiroom).mockImplementation(async (speaker) =>
+      speaker === 'a' ? null : []
+    );
     await act(async () => {
       await result.current.refresh();
     });

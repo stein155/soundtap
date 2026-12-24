@@ -179,10 +179,43 @@ func TestProxyForwardsOnlyAPIPaths(t *testing.T) {
 		t.Error("peer was reached for a non-API path")
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
-	for _, path := range []string{"etc/passwd", "index.html", "apifoo/bar", "api/../etc/passwd", "api/./x/../../y"} {
+	for _, path := range []string{"../etc/passwd", "api/../etc/passwd", "api/./x/../../y", "volume/../../y"} {
 		rec := proxyRequest(t, s, "GET", "/api/devices/"+id+"/"+path)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("%s: status %d, want 403", path, rec.Code)
+		}
+	}
+}
+
+// The reference writes a speaker's routes short, /api/devices/{device}/volume; the UI sends the
+// older /api/devices/{id}/api/volume. Both reach the same route, and never one outside /api/.
+func TestProxyTakesShortAndLongPaths(t *testing.T) {
+	t.Parallel()
+
+	var got string
+
+	srv, deviceID := proxyTo(t, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r.URL.Path }))
+
+	for path, want := range map[string]string{
+		"volume":            "/api/volume",
+		"api/volume":        "/api/volume",
+		"presets/3":         "/api/presets/3",
+		"index.html":        "/api/index.html",
+		"apifoo/bar":        "/api/apifoo/bar",
+		"update":            coreUpdatePath,
+		"api/core-update":   coreUpdatePath,
+		"spotify/me/recent": "/api/spotify/me/recent",
+	} {
+		got = ""
+
+		rec := proxyRequest(t, srv, "GET", "/api/devices/"+deviceID+"/"+path)
+		if rec.Code != http.StatusOK || got != want {
+			t.Errorf("%s: status %d, peer saw %q, want %q", path, rec.Code, got, want)
+		}
+
+		// What guards a proxied request judges the route the proxy forwards to.
+		if route := routePath("/api/devices/" + deviceID + "/" + path); route != want {
+			t.Errorf("routePath of %s = %q, want %q", path, route, want)
 		}
 	}
 }
@@ -239,9 +272,14 @@ func TestProxyToItselfIsServedHere(t *testing.T) {
 		w.WriteHeader(http.StatusTeapot)
 	})
 
-	rec := proxyRequest(t, srv, "POST", "/api/devices/SN-self/api/play/1")
-	if rec.Code != http.StatusTeapot || got != "POST /api/play/1" {
-		t.Fatalf("status %d, local saw %q; want the local route table to serve POST /api/play/1", rec.Code, got)
+	for _, path := range []string{"api/play/1", "play/1"} {
+		got = ""
+
+		rec := proxyRequest(t, srv, "POST", "/api/devices/SN-self/"+path)
+		if rec.Code != http.StatusTeapot || got != "POST /api/play/1" {
+			t.Fatalf("%s: status %d, local saw %q; want the local route table to serve POST /api/play/1",
+				path, rec.Code, got)
+		}
 	}
 }
 

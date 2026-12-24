@@ -460,6 +460,7 @@ const ja: Messages = {
     'NAS またはパソコンのメディアサーバーを、同じ Wi-Fi ネットワークでオンにしてください。',
   haIntegrationDesc: 'Home Assistant に SoundTap 統合をインストールします',
   mqttHubsDesc: 'Node-RED、openHAB などのハブ向け',
+  apiDesc: '自作のスクリプトからスピーカーを操作',
   mqttIntro: 'Node-RED や openHAB などのホームオートメーション向け。',
   mqttSetUp: '設定する',
   mqttSetUpTitle: 'MQTT を設定',

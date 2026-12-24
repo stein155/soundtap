@@ -143,7 +143,12 @@ func checkResponse(t *testing.T, spec map[string]any, path string, rec *httptest
 		return
 	}
 
-	node := dig(spec, "paths", path, "get", "responses", "200", "content", "application/json", "schema")
+	documented := path
+	if dig(spec, "paths", path) == nil {
+		documented = speakerPrefix + strings.TrimPrefix(path, "/api/")
+	}
+
+	node := dig(spec, "paths", documented, "get", "responses", "200", "content", "application/json", "schema")
 
 	schema, ok := node.(map[string]any)
 	if !ok {

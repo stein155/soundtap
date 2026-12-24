@@ -33,7 +33,7 @@ RAUC use it, and Buildroot packages it.
 - **No install during a trial boot.** While the running slot is on trial (an install selected it,
   `upgrade_available=1`, and `altbootcmd` names the other slot) the inactive slot is the only one
   that has proven it boots. Every install route (`POST /api/firmware?install=1`, the way back to
-  Bose included, and `POST /api/core-update`) answers 409 `boot_unconfirmed` before it writes
+  Bose included, and `POST /api/update`) answers 409 `boot_unconfirmed` before it writes
   anything, until this boot is confirmed. Writing it would make an unproven slot the fallback,
   and the selection of the new slot would take the running one off its trial without its checks.
   The press on the speaker ([ADR 0055](0055-household-token-and-windows.md)) does not lift this:

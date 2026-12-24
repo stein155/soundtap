@@ -88,12 +88,11 @@ export function useHouseholdStream(
           household.devicesWant = s.devices;
           void loadDevices().then(async () => loadGroups('push'));
         }
-        const key = who.self ? '' : who.id;
-        if (s.followers && key !== undefined) {
-          household.pushedFollowers[key] = s.followers;
+        if (s.followers && (who.id !== undefined || who.self)) {
+          household.pushedFollowers[who.id ?? ''] = s.followers;
           void loadGroups('push');
         }
-        const id = who.self ? household.devices.find((d) => d.self)?.id : who.id;
+        const id = who.id ?? (who.self ? household.devices.find((d) => d.self)?.id : undefined);
         if (!id || id === household.skip) return;
         household.pushed.add(id);
         // A poll in flight for this room predates this push.

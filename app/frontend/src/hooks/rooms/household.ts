@@ -4,10 +4,13 @@
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { NowPlaying, SpeakerDevice } from '../../lib/types';
 
-// The API argument that addresses a room: the speaker that served the page answers unprefixed, any
-// other one through that speaker's /api/devices/{id}/ proxy (see lib/base.ts).
-export const speakerArg = (room: { id: string; self: boolean }): string =>
-  room.self ? '' : room.id;
+// The room of a speaker that has no list of devices to name itself from (rooms/loaders.ts).
+export const UNLISTED = 'self';
+
+// The API argument that addresses a room: its speaker's id, also for the one that serves the
+// page. Which speaker answers to soundtap.local can change while the page is open, and an
+// address without an id would then reach another one.
+export const speakerArg = (room: { id: string }): string => (room.id === UNLISTED ? '' : room.id);
 
 export type RoomStates = Partial<Record<string, { now: NowPlaying | null; volume: number }>>;
 // follower id -> leader id
@@ -37,8 +40,8 @@ export interface Household {
   // The rooms it has reported on since it opened: a peer whose own event feed fails is
   // never in here, and keeps being polled.
   pushed: Set<string>;
-  // What the stream last said: who follows each speaker (keyed by id, '' for the one that
-  // served the page) and the revision of its device list.
+  // What the stream last said: who follows each speaker (keyed by id; '' is the one that
+  // serves the page, from one too old to say its own id) and the revision of its device list.
   pushedFollowers: Record<string, string[]>;
   // `devicesWant` is the newest revision announced, `devicesRev` the one a read confirmed.
   devicesRev: string | undefined;

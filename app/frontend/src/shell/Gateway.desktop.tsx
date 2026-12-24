@@ -7,7 +7,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/atoms/Button';
 import { Spinner } from '../components/atoms/Spinner';
 import { o } from '../components/organisms/OfflinePage/look';
-import { setTargetDevice } from '../lib/base';
 import { useI18n } from '../lib/i18n';
 import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
@@ -120,7 +119,6 @@ function useGateway(searching: boolean) {
   const forget = () => {
     removePref(GATEWAY_PREF);
     removePref(PREF.rooms);
-    setTargetDevice('');
     setStale(null);
   };
   const connect = (origin: string) => {

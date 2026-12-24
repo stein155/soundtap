@@ -38,10 +38,9 @@ export type Drawn = {
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- as above
 export type Shown = {
-  // By their ids; `self` is the one the app reaches the others through, for a widget nobody
-  // chose one for.
+  // By their ids; `usual` is the one for a widget nobody chose one for (view.ts).
   speakers?: Record<string, Drawn>;
-  self?: string;
+  usual?: string;
   // What a widget says without a speaker, and on an empty preset.
   none?: string;
   empty?: string;

@@ -50,7 +50,7 @@ func needsPress(r *http.Request) bool {
 		return path == "/api/debug"
 	case http.MethodPost:
 		switch path {
-		// POST /api/core-update is not here: the speaker fetches the release itself and
+		// POST /api/update is not here: the speaker fetches the release itself and
 		// installs it only when its .sig verifies (ADR 0048).
 		// Clearing Bluetooth pairings, or forgetting one, is here too: anyone on the LAN
 		// could otherwise unpair the owner's phone again and again, and pairing again needs

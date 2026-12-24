@@ -4,13 +4,14 @@
 import { absolute } from './origin';
 import { PREF, readPref, removePref, writePref } from './storage';
 
-// The speaker this page drives. Empty is the one that served it; any other id is reached
-// through that speaker's /api/devices/{id}/ proxy, so the browser still resolves only the
-// one name it was opened on. Kept per browser: it is a viewer's choice, not a setting.
+// The speaker this page drives, by its id: the serving speaker passes a request on to it
+// (/api/devices/{id}/), so the browser still resolves only the one name it was opened on.
+// Empty until one is known. The one chosen last is kept per browser: it is a viewer's
+// choice, not a setting.
 let device = readPref(PREF.device) ?? '';
 
-export function targetDevice(): string {
-  return device;
+export function rememberedDevice(): string {
+  return readPref(PREF.device) ?? '';
 }
 
 export function setTargetDevice(id: string): void {
@@ -19,16 +20,15 @@ export function setTargetDevice(id: string): void {
   else removePref(PREF.device);
 }
 
-// followDevice points the page at the leader of the chosen room without remembering it:
-// grouped elsewhere, the room's API calls must go to the leader, and unlinked again, back
-// to the room itself.
+// followDevice points the page at a speaker without remembering it: the leader of the chosen
+// room while it is grouped elsewhere, or another speaker while the chosen one is away.
 export function followDevice(id: string): void {
   device = id;
 }
 
 // apiURL resolves an absolute-path API route. The API is always same-origin: soundtapd
-// serves the UI and the API on :80. The device list itself always comes from the serving
-// speaker: it is the one that knows the others.
+// serves the UI and the API on :80. The device list is the household's: whichever speaker
+// serves the page answers it.
 //
 // `speaker` names the speaker explicitly; left out, it is the one the page is pointed at. The
 // home screen shows every speaker at once, so a room that is not the selected one still

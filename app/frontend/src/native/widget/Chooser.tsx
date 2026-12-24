@@ -14,6 +14,7 @@ import { Tap } from '../../ui/Tap';
 import { useLanguage } from '../../hooks/useLanguage';
 import { getDevices } from '../../lib/api';
 import { I18nContext, useI18n } from '../../lib/i18n';
+import { byName } from '../../lib/rooms';
 import type { SpeakerDevice } from '../../lib/types';
 import { useBoot } from '../../shell/boot';
 import { SafeArea } from '../../shell/SafeArea';
@@ -22,6 +23,7 @@ import { color, gutter, inheritFont, insetBottom, insetTop, weight } from '../..
 import { appT } from '../appMessages';
 import { chooseSpeaker, chosenSpeaker } from './store';
 import { ready, redraw, refresh } from './update';
+import { usualSpeaker } from './view';
 
 // The page Android opens when a widget is placed, and later from a long press on it: which
 // speaker it is for.
@@ -55,7 +57,10 @@ type Found = SpeakerDevice[] | 'asking' | 'none' | 'offline';
 async function findSpeakers(): Promise<Found> {
   const { found } = await ready();
   if (!found) return 'none';
-  return getDevices().catch(() => 'offline' as const);
+  return getDevices().then(
+    (devices) => devices.sort(byName),
+    () => 'offline' as const
+  );
 }
 
 function Speaker({
@@ -134,8 +139,7 @@ function Speakers({ widgetInfo, setResult }: WidgetConfigurationScreenProps): Re
           <Speaker
             key={d.id}
             speaker={d}
-            // Until one is chosen it is for the speaker the app reaches the others through.
-            on={chosen === '' ? d.self : d.id === chosen}
+            on={d.id === (chosen === '' ? usualSpeaker(found) : chosen)}
             onPress={() => {
               void choose(d.id);
             }}

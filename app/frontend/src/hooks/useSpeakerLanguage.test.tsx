@@ -41,10 +41,10 @@ describe('useSpeakerLanguage', () => {
 
   it('moves only a speaker still on the default English', async () => {
     vi.mocked(api.getSettings).mockImplementation(async (s) =>
-      settingsFixture({ language: s ? 'de' : 'en' })
+      settingsFixture({ language: s === 'a' ? 'en' : 'de' })
     );
     render('nl');
-    await waitFor(() => expect(api.saveSettings).toHaveBeenCalledWith({ language: 'nl' }, ''));
+    await waitFor(() => expect(api.saveSettings).toHaveBeenCalledWith({ language: 'nl' }, 'a'));
     expect(api.saveSettings).toHaveBeenCalledTimes(1);
   });
 

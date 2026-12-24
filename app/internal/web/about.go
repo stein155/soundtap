@@ -85,7 +85,7 @@ func (s *Server) versionData() map[string]any {
 	return data
 }
 
-// updateProgress is how far a package streaming into the spare slot (POST /api/core-update,
+// updateProgress is how far a package streaming into the spare slot (POST /api/update,
 // an upload). false when none runs or its size is unknown: the page then shows no number.
 func (s *Server) updateProgress() (int, bool) {
 	if s.fw != nil {
@@ -138,6 +138,29 @@ func (s *Server) Identity(deviceID string) string {
 	return deviceID
 }
 
+// ownID is Identity for code that has no Info at hand: "" while the speaker cannot say.
+func (s *Server) ownID(ctx context.Context) string {
+	if s.serial != "" || s.backend == nil {
+		return s.serial
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, infoTimeout)
+	defer cancel()
+
+	info, err := s.backend.Info(ctx)
+	if err != nil {
+		return ""
+	}
+
+	return info.DeviceID
+}
+
+// isSelf reports whether id names this speaker, a board without a readable serial included:
+// GET /api/devices lists that one by its MAC, and a page addresses it by what it was given.
+func (s *Server) isSelf(ctx context.Context, id string) bool {
+	return id != "" && id == s.ownID(ctx)
+}
+
 // releases lists what the speaker can update to: the latest release it is offered.
 func (s *Server) releases(w http.ResponseWriter, r *http.Request) {
 	osVersion, _ := s.osBuild()
@@ -166,7 +189,7 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request) {
 
 		return
 	}
-	// A newer SoundTap, installed through POST /api/core-update. Only on a
+	// A newer SoundTap, installed through POST /api/update. Only on a
 	// speaker: anywhere else there is no system to replace.
 	if s.update.Mode() == update.ModeFirmware {
 		rel, coreErr := s.update.LatestCore(r.Context(), osVersion)

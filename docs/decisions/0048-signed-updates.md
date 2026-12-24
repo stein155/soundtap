@@ -25,10 +25,10 @@ on the network cannot do is hold a key on the speaker ([ADR 0055](0055-household
 One rule, the same for an alpha and a release, on an alpha and a production image:
 
 - **Fetched by the speaker**: a release the speaker downloads itself installs **without a
-  press**, and only when its `.sig` verifies against a release key: `POST /api/core-update`,
+  press**, and only when its `.sig` verifies against a release key: `POST /api/update`,
   Home Assistant, MQTT and the panel's update chord, each the newest release only.
   Once a release is out, updating takes one confirmation in the web interface. After a successful
-  `POST /api/core-update` (the slot written and selected, the report saved) the speaker
+  `POST /api/update` (the slot written and selected, the report saved) the speaker
   restarts into the new slot on its own; it never restarts after a failure, and the boot
   confirmation of [ADR 0010](0010-ab-slots-boot-confirm-rollback.md) keeps the way back.
 - **Uploaded**: every upload (`POST /api/firmware?install=1`) waits for **one press** on the speaker
@@ -100,7 +100,7 @@ Three rules hold for every signed statement:
   an upload takes `alpha` and `production` alike. A route that fetches a release from GitHub
   takes only `production`, which every release, alphas included, is signed as.
 - **Version.** An older signed version installs only as an upload with
-  `X-SoundTap-Confirm: downgrade` (and the press). `POST /api/core-update` and Home Assistant
+  `X-SoundTap-Confirm: downgrade` (and the press). `POST /api/update` and Home Assistant
   take only the newest release, so nobody on the LAN can put an older one back without a
   press.
 
@@ -118,7 +118,7 @@ warning and sends that confirmation.
 | Route | Kind | Profile | Newer | Same | Older | `stock` | Unsigned |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `POST /api/firmware?install=1` (upload; always the press) | core | any | `install` | `install` | `downgrade` | `stock` | yes, any image: `install`, or `stock` for Bose's file |
-| `POST /api/core-update`, Home Assistant, MQTT (no press, restarts itself after a successful install, [ADR 0118](0118-update-button-without-press.md)) | core | production | newest release only, with `install` | no | no | no | no |
+| `POST /api/update`, Home Assistant, MQTT (no press, restarts itself after a successful install, [ADR 0118](0118-update-button-without-press.md)) | core | production | newest release only, with `install` | no | no | no | no |
 | USB stick, `Update.stu` (gesture at power-on, U-Boot; no statement, [ADR 0130](0130-usb-stick-recovery.md)) | any | any | yes | yes | yes | yes (Bose's file for this model) | yes |
 
 "Press" is the confirmation on the speaker of [ADR 0055](0055-household-token-and-windows.md).
@@ -158,7 +158,7 @@ package it installs.
 - Bose's file is never a side effect of `install`: a module of Bose's in an unsigned upload
   under `install` is refused before its payload is written, and an upload that scanned as
   Bose's firmware answers 428, naming `stock`.
-- The route that fetches its package (`POST /api/core-update`, Home Assistant) refuses one
+- The route that fetches its package (`POST /api/update`, Home Assistant) refuses one
   without a statement (`InstallStream`).
 - `/mnt/nv/soundtap/allow-unsigned`, the alpha-only switch this replaced, is read by nothing;
   soundtapd removes it at every start ([nv-state](../contributors/nv-state.md)).

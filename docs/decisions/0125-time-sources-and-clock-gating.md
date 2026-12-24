@@ -42,7 +42,7 @@ default. The pool's default zone is never used.
 Every release lookup of `update.Manager` (the web API, the panel's update chord and the MQTT
 update entity) first waits for the first NTP sync since boot, at most 3 s, and otherwise returns
 `update.ErrClockNotSet`. Only on a speaker: a development run keeps its host's clock.
-`GET /api/releases` then answers 200 with `unavailableCode: clock_not_set`, `POST /api/core-update`
+`GET /api/releases` then answers 200 with `unavailableCode: clock_not_set`, `POST /api/update`
 answers 503 with the error code `clock_not_set`, and the UI says the
 speaker's clock is not set yet. The MQTT bridge asks again every minute, at most 30 times, before
 its six-hourly check takes over. The wait never holds up boot.

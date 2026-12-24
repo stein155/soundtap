@@ -24,6 +24,8 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("GET /api/search", s.search)
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/docs", s.docs)
+	mux.HandleFunc("GET /docs", s.docsShort)
+	mux.HandleFunc("GET "+docsScriptPath, s.docsScript)
 	mux.HandleFunc("GET /api/openapi.json", s.openapi)
 	mux.HandleFunc("GET /api/devices", s.devicesHandler)
 	mux.HandleFunc("GET /api/stock", s.stockList)
@@ -119,6 +121,7 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("GET "+pairPath, s.listPairedClients)
 	mux.HandleFunc("POST "+pairPath, s.pairClient)
 	mux.HandleFunc("DELETE "+pairPath+"/{id}", s.unpairClient)
+	mux.HandleFunc("POST "+updatePath, s.updateCore)
 	mux.HandleFunc("POST "+coreUpdatePath, s.updateCore)
 	s.fw.Register(mux)
 

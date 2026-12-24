@@ -32,6 +32,7 @@ func (s *Server) SetUIForTest(fsys fs.FS) {
 	assets.warm()
 
 	s.ui = assets
+	s.docsJS = &packedScript{fs: fsys}
 }
 
 // Test hook. The support bundle tails absolute paths under /tmp, so the redaction test

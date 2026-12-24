@@ -19,7 +19,7 @@ func newTest() *Household {
 	// A transport of its own: every httptest server's Close drops http.DefaultTransport's
 	// idle connections, including those of a parallel test's request.
 	return New(slog.Default(), 32, 15*time.Second, new(http.Transport),
-		func(int) map[string]string { return nil },
+		func(int) map[string]string { return nil }, func(context.Context) string { return "" },
 		func() (<-chan []byte, func(), bool) { return make(chan []byte), func() {}, true })
 }
 

@@ -456,6 +456,7 @@ const fi: Messages = {
   msNoneHint: 'Käynnistä NAS-laitteen tai tietokoneen mediapalvelin samassa wifi-verkossa.',
   haIntegrationDesc: 'Asenna SoundTap-integraatio Home Assistantiin',
   mqttHubsDesc: 'Node-REDille, openHABille ja muille keskittimille',
+  apiDesc: 'Ohjaa kaiuttimiasi omilla skripteillä',
   mqttIntro: 'Kotiautomaatioon, kuten Node-RED tai openHAB.',
   mqttSetUp: 'Ota käyttöön',
   mqttSetUpTitle: 'Ota MQTT käyttöön',

@@ -5,7 +5,7 @@
 // comes back: the page says so, then follows the speaker's live stream again by itself.
 import { expect, openHome, test } from './demo.mjs';
 
-const isStream = (r) => new URL(r.url()).pathname === '/api/events';
+const isStream = (r) => new URL(r.url()).pathname.endsWith('/api/events');
 
 test('says when the speaker is gone and follows it live again when it is back', async ({
   page,

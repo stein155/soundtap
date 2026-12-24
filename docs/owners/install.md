@@ -317,7 +317,8 @@ renaming the speaker does not change it. The app does not show that serial numbe
 address is often the easier way. Your router's list of devices shows it under the speaker's
 name: a speaker called *Kitchen*, for example, appears as `kitchen` (the name Bose's
 software gave it comes over). With more than one speaker, `soundtap.local` reaches one of them,
-and the page it serves works the same for all of them.
+and the page it serves works the same for all of them. It opens on the speaker you used last in
+that browser.
 
 Add the page to your home screen and it behaves like an app; no app store needed. On a
 computer you can also use the SoundTap app for macOS, Windows or Linux: on Windows get it from the

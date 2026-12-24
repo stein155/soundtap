@@ -426,6 +426,7 @@ const th: Messages = {
   msNoneHint: 'เปิดมีเดียเซิร์ฟเวอร์บน NAS หรือคอมพิวเตอร์ ในเครือข่าย Wi-Fi เดียวกัน',
   haIntegrationDesc: 'ติดตั้งการผสานรวม SoundTap ใน Home Assistant',
   mqttHubsDesc: 'สำหรับ Node-RED, openHAB และฮับอื่นๆ',
+  apiDesc: 'ควบคุมลำโพงจากสคริปต์ของคุณเอง',
   mqttIntro: 'สำหรับระบบบ้านอัตโนมัติ เช่น Node-RED หรือ openHAB',
   mqttSetUp: 'ตั้งค่า',
   mqttSetUpTitle: 'ตั้งค่า MQTT',

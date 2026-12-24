@@ -116,3 +116,4 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0142](0142-ui-rules.md) | Fourteen rules hold every screen of the web UI and the apps to one look | accepted |
 | [0143](0143-desktop-app-with-tauri.md) | The desktop app is the web UI in a Tauri window | accepted |
 | [0144](0144-setup-ap-wifi-join-without-hold.md) | A phone on the setup access point joins the speaker to Wi-Fi without the hold | accepted |
+| [0145](0145-household-address-speakers-by-id.md) | `soundtap.local` is the household's: every speaker is addressed by its id | accepted |

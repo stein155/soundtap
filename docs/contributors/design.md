@@ -292,10 +292,10 @@ flowchart LR
   STU -->|first install| S17[stock updater :17008] --> INST[soundtap-installer]
   PRE -->|first install, preview models only| S17
   STU -->|upload, key held on the speaker| API["POST /api/firmware"] --> TRIAL{"running slot<br/>on trial?"}
-  STU -->|newer signed release, one confirmation, no key| CORE["POST /api/core-update<br/>downloads and streams"] --> TRIAL
+  STU -->|newer signed release, one confirmation, no key| CORE["POST /api/update<br/>downloads and streams"] --> TRIAL
   TRIAL -->|yes| WAIT["409 boot_unconfirmed<br/>nothing written"]
   TRIAL -->|no| INST
-  INST --> SLOT[inactive slot] --> RB["reboot<br/>core-update: by itself"] --> CONF{"alive after 60 s?<br/>ST20: BCO link up"}
+  INST --> SLOT[inactive slot] --> RB["reboot<br/>/api/update: by itself"] --> CONF{"alive after 60 s?<br/>ST20: BCO link up"}
   CONF -->|yes| OK["slot confirmed<br/>boot count reset"]
   CONF -->|"no (ST20 without its BCO link:<br/>reboot after 30 min)"| FB["past bootlimit=4,<br/>U-Boot runs altbootcmd"]
 ```
@@ -337,7 +337,7 @@ A SoundTap release contains the whole system ([ADR 0140](../decisions/0140-one-s
 ```mermaid
 flowchart LR
   REL["release.yml: vX.Y.Z, SoundTap-X.Y.Z.stu"] --> UI[Updates page]
-  UI --> API["POST /api/core-update"] --> SLOT[Verified stream into the spare slot] --> REBOOT[Restart]
+  UI --> API["POST /api/update"] --> SLOT[Verified stream into the spare slot] --> REBOOT[Restart]
 ```
 
 soundtapd ships only inside a SoundTap release: there is no separate app upload, and the init
@@ -412,6 +412,11 @@ flowchart LR
   L[Leader ST10/WLA/ST20] -- snapserver :1704, FLAC --> F1[Follower ST10/WLA]
   L -- snapserver :1704, FLAC --> F2[Follower ST20]
 ```
+
+The speaker behind `soundtap.local` has no special place on the page or in the API: every
+request about a speaker names it by its id, `/api/devices/{id}/…`, and the answering speaker
+passes it on or takes it itself. The browser remembers the speaker last used
+([ADR 0145](../decisions/0145-household-address-speakers-by-id.md)).
 
 There is no permanent master. Relations carry a reachable address and, when known, a device
 ID to verify the peer; addresses can change through discovery. Stereo pairs are groups with

@@ -41,7 +41,7 @@ That check prevents misrouting; it is not authentication. Signed updates are
   [ADR 0126](0126-opt-in-crash-reports-without-a-server.md)), `POST /api/pair` and
   `DELETE /api/pair/{id}` (below), and `GET /api/debug`. The install uploads wait for every package, signed or not: a release's
   `.sig` can be sent with another body, and the press is also what lets an unsigned one install
-  ([ADR 0048](0048-signed-updates.md)). `POST /api/core-update`, where the speaker fetches a
+  ([ADR 0048](0048-signed-updates.md)). `POST /api/update`, where the speaker fetches a
   signed release itself, never waits
   ([ADR 0118](0118-update-button-without-press.md)). Uploading a firmware file without
   installing it does not wait. `POST /api/bluetooth/forget` checks its body and that the

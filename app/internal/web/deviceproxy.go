@@ -28,7 +28,8 @@ const (
 	peerConnIdleTimeout = 30 * time.Second
 )
 
-// Everything under /api/devices/{id}/ is forwarded to that speaker's own API.
+// Everything under /api/devices/{id}/ is forwarded to that speaker's own API: volume, or
+// api/volume, to its /api/volume (peerRoute).
 //
 // We own both ends, so one Access-Control-Allow-Origin header would let the browser call
 // each speaker directly and this handler would not exist. The reason to proxy anyway is
@@ -163,20 +164,19 @@ func (s *Server) peerAddress(id string) string {
 	return "http://" + net.JoinHostPort(rec.device.IP, strconv.Itoa(int(port)))
 }
 
-// deviceProxy forwards /api/devices/{id}/<path> to http://<peer>/<path>.
-//
-// Only /api/ paths are forwarded. A proxy that will fetch any path from any address in
-// its registry is an open relay for anything that can get an entry into that registry,
-// and the registry is filled from unauthenticated multicast.
-// proxiedPath reports whether rest is a path the proxy forwards: one under api/. Dot
-// segments are refused, not cleaned: "api/../x" would pass the prefix check and reach /x
-// on the peer.
+// proxiedPath reports whether rest is a path the proxy forwards. Dot segments are refused,
+// not cleaned: "api/../x" would reach /x on the peer.
 func proxiedPath(rest string) bool {
 	segs := strings.Split(rest, "/")
 
-	return strings.HasPrefix(rest, "api/") && !slices.Contains(segs, "..") && !slices.Contains(segs, ".")
+	return !slices.Contains(segs, "..") && !slices.Contains(segs, ".")
 }
 
+// deviceProxy forwards /api/devices/{id}/<path> to that speaker's /api/<path>.
+//
+// Only /api/ paths are forwarded (peerRoute). A proxy that will fetch any path from any
+// address in its registry is an open relay for anything that can get an entry into that
+// registry, and the registry is filled from unauthenticated multicast.
 func (s *Server) deviceProxy(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
 
@@ -188,14 +188,16 @@ func (s *Server) deviceProxy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !proxiedPath(rest) {
-		apiError(w, http.StatusForbidden, "only /api/ paths are proxied")
+		apiError(w, http.StatusForbidden, "that path is not proxied")
 
 		return
 	}
+
+	route := peerRoute(rest)
 	// A request through our own id is served here, not forwarded. The UI keeps the chosen
 	// speaker per browser and the shared soundtap.local can move to that very speaker: a 400
 	// then broke every control of it ("music to Zolder won't start").
-	if s.serial != "" && deviceID == s.serial {
+	if s.isSelf(r.Context(), deviceID) {
 		if s.local == nil {
 			apiError(w, http.StatusBadRequest, "that is this speaker")
 
@@ -203,7 +205,7 @@ func (s *Server) deviceProxy(w http.ResponseWriter, r *http.Request) {
 		}
 
 		r2 := r.Clone(r.Context())
-		r2.URL.Path, r2.URL.RawPath = "/"+rest, ""
+		r2.URL.Path, r2.URL.RawPath = route, ""
 		s.local.ServeHTTP(w, r2)
 
 		return
@@ -235,15 +237,15 @@ func (s *Server) deviceProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.forwardToPeer(w, r, deviceID, rest, target)
+	s.forwardToPeer(w, r, deviceID, route, target)
 }
 
-// forwardToPeer proxies r to rest on the peer deviceID at target.
-func (s *Server) forwardToPeer(w http.ResponseWriter, r *http.Request, deviceID, rest string, target *url.URL) {
+// forwardToPeer proxies r to route on the peer deviceID at target.
+func (s *Server) forwardToPeer(w http.ResponseWriter, r *http.Request, deviceID, route string, target *url.URL) {
 	// The event stream is meant to stay open; a deadline would cut it every few seconds.
 	// The browser closing it still ends it, through r.Context().
-	ctx, cancel := context.WithTimeout(r.Context(), proxyTimeout("/"+rest))
-	if rest == "api/events" {
+	ctx, cancel := context.WithTimeout(r.Context(), proxyTimeout(route))
+	if route == "/api/events" {
 		cancel()
 		ctx, cancel = context.WithCancel(r.Context())
 	}
@@ -258,7 +260,7 @@ func (s *Server) forwardToPeer(w http.ResponseWriter, r *http.Request, deviceID,
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
-			pr.Out.URL.Path = "/" + rest
+			pr.Out.URL.Path = route
 			pr.Out.URL.RawQuery = r.URL.RawQuery
 			pr.Out.Host = target.Host
 		},

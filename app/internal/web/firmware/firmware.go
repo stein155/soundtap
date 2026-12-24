@@ -82,7 +82,7 @@ type Report struct {
 	Installable bool             `json:"installable"`
 	Installed   bool             `json:"installed,omitempty"`
 	// Restarting says the speaker restarts into the installed slot on its own: a release it
-	// fetched itself (POST /api/core-update).
+	// fetched itself (POST /api/update).
 	Restarting  bool   `json:"restarting,omitempty"`
 	Slot        string `json:"slot,omitempty"`        // slot written
 	RunningSlot string `json:"runningSlot,omitempty"` // slot still booting

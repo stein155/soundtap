@@ -107,8 +107,8 @@ test('holding a preset stores what plays and does not play it', async ({ page })
   await touch(page, 'touchstart', x, y);
   await page.waitForTimeout(900);
   await touch(page, 'touchend', x, y);
-  await expect.poll(() => sent).toContain('PUT /api/presets/2');
-  expect(sent.filter((s) => s.startsWith('POST /api/play'))).toEqual([]);
+  await expect.poll(() => sent).toContain('PUT /api/devices/woonkamer/api/presets/2');
+  expect(sent.filter((s) => s.includes('/api/play'))).toEqual([]);
 });
 
 test('a sheet follows a pull down and closes', async ({ page }) => {

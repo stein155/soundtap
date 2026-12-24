@@ -57,6 +57,7 @@ func TestHouseholdStreamMergesPeers(t *testing.T) {
 	peerPort, _ := strconv.Atoi(port)
 
 	srv := testServer()
+	srv.serial = "SN1"
 
 	vol := 30
 	srv.hub = newHub(func(context.Context) (snapshot, bool) {
@@ -117,7 +118,7 @@ func TestHouseholdStreamMergesPeers(t *testing.T) {
 
 			key := event.ID
 			if event.Self {
-				key = "self"
+				key = "self " + event.ID
 			}
 
 			got[key] = event.State.Volume
@@ -141,8 +142,8 @@ func TestHouseholdStreamMergesPeers(t *testing.T) {
 		t.Fatalf("timed out; got %v", got)
 	}
 
-	if got["self"] != 30 || got["SN2"] != 12 {
-		t.Fatalf("states = %v, want self 30 and SN2 12", got)
+	if got["self SN1"] != 30 || got["SN2"] != 12 {
+		t.Fatalf("states = %v, want self SN1 30 and SN2 12", got)
 	}
 }
 

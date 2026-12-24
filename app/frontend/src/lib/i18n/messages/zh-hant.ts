@@ -426,6 +426,7 @@ const zhHant: Messages = {
   msNoneHint: '在同一 Wi-Fi 網路中開啟 NAS 或電腦上的媒體伺服器。',
   haIntegrationDesc: '在 Home Assistant 中安裝 SoundTap 整合',
   mqttHubsDesc: '適用於 Node-RED、openHAB 等中樞',
+  apiDesc: '用您自己的指令碼控制揚聲器',
   mqttIntro: '用於家庭自動化，例如 Node-RED 或 openHAB。',
   mqttSetUp: '設定',
   mqttSetUpTitle: '設定 MQTT',

@@ -15,6 +15,7 @@ import {
   afterButton,
   askSpeaker,
   emptyView,
+  lastUsed,
   startingPreset,
   type WidgetView,
 } from './view';
@@ -46,6 +47,10 @@ function takeTurn(speaker: string): () => boolean {
   return () => turns.get(speaker) === turn;
 }
 
+// How a widget's speaker was last seen. Kept by the speaker's own id: a widget nobody chose
+// one for changes speaker with the app, and may not show one's presets and play another's.
+const lastSeen = async (speaker: string) => keptView(speaker || lastUsed());
+
 const wait = async (ms: number) =>
   new Promise<void>((done) => {
     setTimeout(done, ms);
@@ -55,10 +60,10 @@ async function settle(
   speaker: string,
   { t, mine, times }: { t: TranslateFn; mine: () => boolean; times: number }
 ): Promise<void> {
-  const before = (await keptView(speaker)) ?? emptyView(t);
+  const before = (await lastSeen(speaker)) ?? emptyView(t);
   const view = await askSpeaker(speaker, before, t);
   if (!mine()) return;
-  await keepView(speaker, view);
+  await keepView(speaker || lastUsed(), view);
   await drawAll(speaker, view, t);
   const came = await loadCovers(speaker, view).catch(() => false);
   if (came && mine()) await drawAll(speaker, view, t);
@@ -70,7 +75,7 @@ async function settle(
 // Draws a speaker's widgets as they were last seen, without asking the speaker.
 export async function redraw(speaker: string): Promise<void> {
   const { t, found } = await ready();
-  await drawAll(speaker, found ? ((await keptView(speaker)) ?? emptyView(t)) : null, t);
+  await drawAll(speaker, found ? ((await lastSeen(speaker)) ?? emptyView(t)) : null, t);
 }
 
 // Asks the speaker, and draws its widgets.
@@ -101,7 +106,7 @@ async function act(
     return;
   }
   const mine = takeTurn(speaker);
-  const before = (await keptView(speaker)) ?? emptyView(t);
+  const before = (await lastSeen(speaker)) ?? emptyView(t);
   await drawAll(speaker, now(before, t), t);
   await addressOf(speaker)
     .then(async (address) => ask(before, address))

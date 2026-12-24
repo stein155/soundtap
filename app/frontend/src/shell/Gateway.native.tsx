@@ -5,7 +5,6 @@ import { useEffect, useEffectEvent, useState, type ReactElement, type ReactNode 
 import { AppState, ScrollView, View } from 'react-native';
 import { o } from '../components/organisms/OfflinePage/look';
 import { addNetworkStateListener, getIpAddressAsync } from 'expo-network';
-import { setTargetDevice } from '../lib/base';
 import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
 import { stockInfo } from '../lib/install/stock';
@@ -184,7 +183,6 @@ function useGateway(searching: boolean) {
   const forget = (): void => {
     removePref(GATEWAY_PREF);
     removePref(PREF.rooms);
-    setTargetDevice('');
     setStale(null);
   };
   const connect = (origin: string): void => {

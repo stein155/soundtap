@@ -116,6 +116,8 @@ Also built into the image:
 - **The Rust standard library**, compiled into librespot by Buildroot's Rust toolchain: MIT or
   Apache-2.0, with its source in the sources tar.
 - **Web UI dependencies**, bundled into soundtapd: `app/frontend/THIRD_PARTY_LICENSES.txt`.
+- **Scalar API Reference** (`@scalar/api-reference`), which draws the API reference at `/api/docs`:
+  MIT, with what its one-file build contains; the texts are in the same file.
 - **Go modules** in soundtapd: the table below.
 
 Go modules compiled into soundtapd, pinned in `app/go.mod` and its `go.sum`

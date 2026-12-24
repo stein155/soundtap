@@ -14,8 +14,10 @@ import {
   type Transport,
 } from '../../lib/playback';
 import { derivePlayer } from '../../lib/speakerPlayer';
+import { byName } from '../../lib/rooms';
 import { activePresetIndex, rowState, type RowState } from '../../lib/station';
-import type { NowPlaying, Preset } from '../../lib/types';
+import { PREF, readPref } from '../../lib/storage';
+import type { NowPlaying, Preset, SpeakerDevice } from '../../lib/types';
 
 interface WidgetPreset {
   name: string;
@@ -103,12 +105,20 @@ function onPreset(preset: Preset | null, speaker: string): WidgetPreset | null {
   return { name: preset.name.trim() || '?', logo: logo === null ? null : absolute(logo) };
 }
 
-// What the API is asked for a widget's speaker by: the one the app reaches the others through
-// answers without its id, and a SoundTouch 300 or a Wireless Link does not know its own. Asked
-// anew each time, as the app may have moved to another speaker since.
+// The speaker last used in the app, '' for none yet.
+export const lastUsed = (): string => readPref(PREF.device) ?? '';
+
+// The speaker of a widget nobody chose one for: the one last used in the app, else the first
+// by name. Without a list it stays the last used: another speaker must not take its taps.
+export function usualSpeaker(devices: readonly SpeakerDevice[]): string {
+  const last = lastUsed();
+  if (devices.length === 0 || devices.some((d) => d.id === last)) return last;
+  return [...devices].sort(byName).at(0)?.id ?? '';
+}
+
+// The id a widget's speaker is asked by.
 export async function addressOf(speaker: string, devices = getDevices()): Promise<string> {
-  const known = speaker === '' ? [] : await devices.catch(() => []);
-  return known.some((d) => d.self && d.id === speaker) ? '' : speaker;
+  return speaker === '' ? usualSpeaker(await devices.catch(() => [])) : speaker;
 }
 
 // Asks a speaker what it is called, what is on its presets and what plays. One that does not
@@ -125,7 +135,7 @@ export async function askSpeaker(
     getPresets(address),
     getNowPlaying(address),
   ]);
-  const device = devices.find((d) => (speaker === '' ? d.self : d.id === speaker));
+  const device = devices.find((d) => d.id === address);
   const known = {
     speakerName: device?.name ?? before.speakerName,
     model: device?.model ?? before.model,

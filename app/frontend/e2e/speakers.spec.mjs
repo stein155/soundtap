@@ -88,3 +88,34 @@ test('copies the presets to another speaker, and puts them back', async ({ page,
   await page.keyboard.press('Tab');
   await expect(sheet.locator(':focus')).toHaveCount(1);
 });
+
+test('keeps the speaker used last when another one takes over the address', async ({
+  page,
+  request,
+}) => {
+  await openHome(page);
+  // Woonkamer serves the page too: choosing that one is a choice like any other.
+  await page.getByRole('button', { name: 'Speaker: Woonkamer' }).click();
+  await page.getByRole('radio', { name: /Woonkamer/u }).click();
+  await request.post('/api/demo/serve/keuken');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Speaker: Woonkamer' })).toBeVisible();
+  await expect(page.getByText('Radio Paradise').first()).toBeVisible();
+
+  // What it is asked now reaches Woonkamer, not the speaker that answers.
+  await page.getByRole('button', { name: 'Volume Woonkamer' }).click();
+  await page.getByRole('slider', { name: 'Volume' }).first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await demoState(request)).volumes.woonkamer).toBe(29);
+  expect((await demoState(request)).volumes.keuken).toBe(18);
+});
+
+test('shows another speaker while the one used last is unplugged', async ({ page, request }) => {
+  await request.post('/api/demo/serve/keuken');
+  await request.post('/api/demo/unplug/woonkamer');
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Speaker: Keuken' })).toBeVisible();
+  await request.post('/api/demo/unplug/woonkamer');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Speaker: Woonkamer' })).toBeVisible();
+});

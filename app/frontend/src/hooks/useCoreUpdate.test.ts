@@ -38,7 +38,7 @@ describe('useCoreUpdate', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(core('0.2.0'));
     const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0'));
-    const room = renderHook(() => useRoomUpdate({ id: 'Kitchen', self: false }));
+    const room = renderHook(() => useRoomUpdate({ id: 'Kitchen' }));
     expect(result.current.stage).toBeNull();
     await act(async () => result.current.install());
     expect(api.startCoreUpdate).toHaveBeenCalledWith('Kitchen');
@@ -62,8 +62,8 @@ describe('useCoreUpdate', () => {
       restarting: true,
     });
     vi.mocked(api.getVersion).mockResolvedValue(null);
-    const { result } = renderHook(() => useCoreUpdate('', '0.2.0'));
-    const room = renderHook(() => useRoomUpdate({ id: 'Kitchen', self: true }));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0'));
+    const room = renderHook(() => useRoomUpdate({ id: 'Kitchen' }));
     await act(async () => result.current.install());
     expect(room.result.current?.phase).toBe('busy');
     await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_MAX_POLLS * UPDATE_POLL_MS));

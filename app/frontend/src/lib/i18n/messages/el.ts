@@ -464,6 +464,7 @@ const el: Messages = {
     'Ενεργοποιήστε τον διακομιστή πολυμέσων στο NAS ή στον υπολογιστή σας, στο ίδιο δίκτυο Wi-Fi.',
   haIntegrationDesc: 'Εγκαταστήστε την ενσωμάτωση SoundTap στο Home Assistant',
   mqttHubsDesc: 'Για Node-RED, openHAB και άλλα hub',
+  apiDesc: 'Έλεγχος των ηχείων από δικά σας scripts',
   mqttIntro: 'Για οικιακό αυτοματισμό, όπως Node-RED ή openHAB.',
   mqttSetUp: 'Ρύθμιση',
   mqttSetUpTitle: 'Ρύθμιση MQTT',

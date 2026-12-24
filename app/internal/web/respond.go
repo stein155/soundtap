@@ -130,8 +130,26 @@ func decodeJSONStrict(w http.ResponseWriter, r *http.Request, limit int64, v any
 	return dec.Decode(v) //nolint:wrapcheck // callers test it with errors.As
 }
 
+// peerRoute is the route on the speaker itself that /api/devices/{id}/<rest> names. The API
+// reference writes it short, "volume" for /api/volume; "api/volume", the only form before
+// that, stays: the UI sends it, because the phone app also talks to speakers on older builds.
+// Everything that judges a proxied request (the press, the CSRF check, the body limits) and
+// the proxy itself read the route here, so the two forms cannot differ in what they allow.
+func peerRoute(rest string) string {
+	rest = strings.TrimLeft(rest, "/")
+	if rest == "update" {
+		return coreUpdatePath // a peer on an older build knows only this name; goes with it at 1.0
+	}
+
+	if strings.HasPrefix(rest, "api/") {
+		return "/" + rest
+	}
+
+	return "/api/" + rest
+}
+
 // routePath is the route a request is for: its own path, or for /api/devices/{id}/<rest>
-// the /<rest> it is proxied to.
+// the peerRoute it is proxied to.
 func routePath(path string) string {
 	rest, ok := strings.CutPrefix(path, "/api/devices/")
 	if !ok {
@@ -139,7 +157,7 @@ func routePath(path string) string {
 	}
 
 	if i := strings.IndexByte(rest, '/'); i >= 0 {
-		return rest[i:]
+		return peerRoute(rest[i:])
 	}
 
 	return path

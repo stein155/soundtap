@@ -445,6 +445,7 @@ const ko: Messages = {
   msNoneHint: 'NAS나 컴퓨터의 미디어 서버를 같은 Wi-Fi 네트워크에서 켜십시오.',
   haIntegrationDesc: 'Home Assistant에 SoundTap 통합을 설치하십시오',
   mqttHubsDesc: 'Node-RED, openHAB 및 기타 허브용',
+  apiDesc: '직접 만든 스크립트로 스피커 제어',
   mqttIntro: 'Node-RED나 openHAB 같은 홈 자동화용입니다.',
   mqttSetUp: '설정',
   mqttSetUpTitle: 'MQTT 설정',
