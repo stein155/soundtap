@@ -39,7 +39,8 @@ func BoardsStamped(version string) BoardSet {
 	set := boardsStamped
 
 	for name := range strings.SplitSeq(names, "+") {
-		for i, v := range modeltable.Variants {
+		for i := range modeltable.Variants {
+			v := &modeltable.Variants[i]
 			if i < maxBoards && v.ModuleType == moduleType && strings.TrimRight(v.Name, "0123456789") == name {
 				set |= 1 << i
 			}
@@ -54,7 +55,8 @@ func (b BoardSet) Stamped() bool { return b&boardsStamped != 0 }
 
 // Has reports whether board, as the model table names it, is in the set.
 func (b BoardSet) Has(board string) bool {
-	for i, v := range modeltable.Variants {
+	for i := range modeltable.Variants {
+		v := &modeltable.Variants[i]
 		if v.Name == board {
 			return i < maxBoards && b&(1<<i) != 0
 		}
@@ -72,7 +74,8 @@ func (b BoardSet) Takes(board string) bool { return !b.Stamped() || b.Has(board)
 func (b BoardSet) Names() []string {
 	var names []string
 
-	for i, v := range modeltable.Variants {
+	for i := range modeltable.Variants {
+		v := &modeltable.Variants[i]
 		if i < maxBoards && b&(1<<i) != 0 {
 			names = append(names, v.Name)
 		}

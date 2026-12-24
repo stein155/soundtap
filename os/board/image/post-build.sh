@@ -56,6 +56,12 @@ install -m 0644 "${BINARIES_DIR}/am335x-soundtap-st300.dtb" "${target}/boot/ging
 # SoundTouch adapter preview on the SM2: the ST10's module without its codec. Same headroom.
 "${BUILD_DIR:?}/linux-${kver}/scripts/dtc/dtc" -q -I dtb -O dtb -p 4096 \
 	-o "${target}/boot/lisa_sm2.dtb" "${BINARIES_DIR}/am335x-soundtap-lisa.dtb"
+# The names Bose's software has these boards' trees under, which slot_boot loads first
+# (stock_name in models.json): the same recipe then boots a slot that holds Bose's software.
+ln -f "${target}/boot/spotty3_sm2.dtb" "${target}/boot/spotty_sm2.dtb"
+ln -f "${target}/boot/spotty3_sm2.dtb" "${target}/boot/mojo_sm2.dtb"
+ln -f "${target}/boot/spotty_scm.dtb" "${target}/boot/mojo_scm.dtb"
+ln -f "${target}/boot/ginger_sm2.dtb" "${target}/boot/bardeen_sm2.dtb"
 
 conf=${target}/lib/firmware/ti-connectivity
 # linux-firmware's TI_WL18XX also brings older firmware revisions and WiLink6/7 files; the
@@ -70,7 +76,8 @@ rm -f "${conf}/wl18xx-fw.bin" "${conf}/wl18xx-fw-2.bin" "${conf}/wl18xx-fw-3.bin
 test -f "${conf}/wl18xx-conf.bin" || { echo "post-build: wl18xx-conf.bin missing" >&2; exit 1; }
 
 for f in uImage-rhino uImage-binky uImage-ginger uImage-spotty rhino_sm2.dtb binky_sm2.dtb \
-	ginger_sm2.dtb spotty_scm.dtb spotty3_sm2.dtb taigan_scm.dtb burns_sm2.dtb lisa_scm.dtb lisa_sm2.dtb; do
+	ginger_sm2.dtb spotty_scm.dtb spotty3_sm2.dtb taigan_scm.dtb burns_sm2.dtb lisa_scm.dtb lisa_sm2.dtb \
+	spotty_sm2.dtb mojo_sm2.dtb mojo_scm.dtb bardeen_sm2.dtb; do
 	test -s "${target}/boot/${f}" || { echo "post-build: /boot/${f} missing" >&2; exit 1; }
 done
 

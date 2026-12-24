@@ -15,7 +15,9 @@
     "runs as; product the name /api/info reports; dtb and kernel what the slot recipes load from",
     "/boot; dts the source tree the dtb is built from; codec_script the speaker's own codec script,",
     "null on a board without a codec; stock_only a name only stock firmware reports, which no recipe",
-    "of ours writes, so it has no dtb, kernel or tree. preview a board worked out from Bose's",
+    "of ours writes, so it has no dtb, kernel or tree. stock_name what Bose's software calls the board",
+    "where that is not the name here: its /boot/<stock_name>_<module_type>.dtb and variant= start a",
+    "slot that holds Bose's software, and the image carries our tree under that name too. preview a board worked out from Bose's",
     "software and never run on hardware (ADR 0133): the web UI warns on it. detect is how our U-Boot tells the board apart",
     "before any environment says what it is, as stock's 2014.07 does: {\"mfg\": name} for the product",
     "name at 0x170 of NAND.Manufacturing-Data (SM2 boards), {\"variant_raw\": [lo, hi]} for the decimal",
@@ -80,6 +82,7 @@
     "spotty3": {
       "model": "st10",
       "product": "SoundTouch 20",
+      "stock_name": "spotty",
       "module_type": "sm2",
       "dtb": "spotty3_sm2.dtb",
       "kernel": "uImage-rhino",
@@ -91,6 +94,7 @@
     "mojo3": {
       "model": "st10",
       "product": "SoundTouch 30",
+      "stock_name": "mojo",
       "module_type": "sm2",
       "dtb": "spotty3_sm2.dtb",
       "kernel": "uImage-rhino",
@@ -156,6 +160,7 @@
     "lisa2": {
       "model": "st10",
       "product": "SoundTouch adapter",
+      "stock_name": "lisa",
       "module_type": "sm2",
       "dtb": "lisa_sm2.dtb",
       "kernel": "uImage-rhino",

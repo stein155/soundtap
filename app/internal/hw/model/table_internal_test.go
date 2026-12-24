@@ -69,7 +69,9 @@ func TestModelTable(t *testing.T) {
 				{2, "ubifsload 0x83000000 /boot/" + variant.DTB + ";"},
 				{2, "ubifsload 0x82000000 /boot/" + variant.Kernel + ";"},
 				{3, " variant=" + variant.Name + " module_type=" + variant.ModuleType + " "},
-				{4, " variant=" + variant.Name + " "},
+				// The slot an install leaves holds Bose's software: its tree, and its name.
+				{2, "then if ubifsload 0x83000000 /boot/" + variant.StockDTB() + "; "},
+				{4, " variant=" + variant.StockName + " "},
 			}
 			for _, w := range want {
 				if !strings.Contains(recipes[w.index], w.text) {

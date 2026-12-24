@@ -4,6 +4,7 @@
 package modeltable_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"os"
 	"reflect"
@@ -38,6 +39,7 @@ func TestGeneratedTableIsModelsJSON(t *testing.T) {
 		DTB         *string `json:"dtb"`
 		Kernel      *string `json:"kernel"`
 		CodecScript *string `json:"codec_script"`
+		StockName   string  `json:"stock_name"`
 		StockOnly   bool    `json:"stock_only"`
 		Preview     bool    `json:"preview"`
 	}
@@ -82,8 +84,8 @@ func TestGeneratedTableIsModelsJSON(t *testing.T) {
 
 		want := modeltable.Variant{
 			Name: variant.Name, Model: j.Model, Product: j.Product, ModuleType: j.ModuleType,
-			DTB: str(j.DTB), Kernel: str(j.Kernel), CodecScript: str(j.CodecScript), StockOnly: j.StockOnly,
-			Preview: j.Preview,
+			DTB: str(j.DTB), Kernel: str(j.Kernel), CodecScript: str(j.CodecScript),
+			StockName: cmp.Or(j.StockName, variant.Name), StockOnly: j.StockOnly, Preview: j.Preview,
 		}
 		if variant != want {
 			t.Errorf("variant %s: table_gen.go %+v, os/models.json %+v", variant.Name, variant, want)

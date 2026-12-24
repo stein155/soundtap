@@ -18,7 +18,7 @@ import (
 // os/support/uboot_recipes.py writes them. That Python file explains every byte
 // and is the copy to edit first; os/tests/installer/test_installer_env_recipes.py fails the build
 // when the three drift apart. Index 2 takes the device tree and kernel, 3 the variant
-// and module type, 4 the variant.
+// and module type, 4 what Bose's software calls the board.
 //
 // Bose's own nand_boot/nand_boot2 use nboot.e, which mainline U-Boot does not have, so
 // an install that puts our bootloader in front of Bose's recipes leaves a board that
@@ -53,13 +53,35 @@ func mainlineTemplates() []string {
 func recipeModels() map[string][3]string {
 	out := map[string][3]string{}
 
-	for _, v := range modeltable.Variants {
+	for i := range modeltable.Variants {
+		v := &modeltable.Variants[i]
 		if !v.StockOnly {
 			out[v.Name] = [3]string{v.DTB, v.Kernel, v.ModuleType}
 		}
 	}
 
 	return out
+}
+
+// stockAlso is what slot_boot loads for the device tree, and the variant= it starts Bose's
+// software with. The other slot may hold that software, which has the board's tree under its
+// own name for it. So that name is loaded first, which our image carries too, and ours only
+// when no device tree came of it: a slot with a SoundTap from before 2026-12-24. The magic has
+// to say so, because on our U-Boot a load that finds no file counts as done and writes zeros.
+func stockAlso(variant, dtb string) (string, string) {
+	board, ok := modeltable.VariantNamed(variant)
+	if !ok {
+		return dtb, variant
+	}
+
+	if board.StockDTB() == dtb {
+		return dtb, board.StockName
+	}
+
+	trees := board.StockDTB() + "; itest.l *0x83000000 == 0xedfe0dd0 || " +
+		"ubifsload 0x83000000 /boot/" + dtb
+
+	return trees, board.StockName
 }
 
 // MainlineRecipes fills the templates for one variant, as installer.c does.
@@ -71,16 +93,17 @@ func MainlineRecipes(variant string) ([]string, error) {
 	}
 
 	templates := mainlineTemplates()
+	trees, stock := stockAlso(variant, files[0])
 
 	out := make([]string, len(templates))
 	for index, template := range templates {
 		switch index {
 		case 2: //nolint:mnd // template index 2, as the doc comment names it; recipes.go stays literal-identical.
-			out[index] = fmt.Sprintf(template, files[0], files[1])
+			out[index] = fmt.Sprintf(template, trees, files[1])
 		case 3: //nolint:mnd // template index 3, as above.
 			out[index] = fmt.Sprintf(template, variant, files[2])
 		case 4: //nolint:mnd // template index 4, as above.
-			out[index] = fmt.Sprintf(template, variant)
+			out[index] = fmt.Sprintf(template, stock)
 		default:
 			out[index] = template
 		}
@@ -324,7 +347,7 @@ type LegacyFit struct {
 // devices after the first and the serial number.
 func ubootRuntimeKeys() []string {
 	return []string{
-		"rt_v", "rt_b", "rt_m", "rt_dtb", "rt_kernel", "ver", "fdtcontroladdr", "ice_mii",
+		"rt_v", "rt_b", "rt_m", "rt_dtb", "rt_kernel", "rt_stock", "ver", "fdtcontroladdr", "ice_mii",
 		"eth1addr", "eth2addr", "eth3addr", "serial#",
 	}
 }

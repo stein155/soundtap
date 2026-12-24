@@ -181,14 +181,20 @@ class InstallerTable(unittest.TestCase):
                 self.assertEqual(known, "unknown" if v.get("stock_only") else "known")
 
     def test_recipes_boot_the_tables_tree_and_kernel(self) -> None:
-        """The boot recipes load the table's device tree and kernel and pass the variant."""
+        """The boot recipes load the table's device tree and kernel and pass the variant.
+
+        The slot an install leaves holds Bose's software, which knows the board by its own name
+        only: its tree is loaded first, and its kernel gets that name as variant=. On
+        2026-12-24 a Series III whose recipe named our tree alone stopped in QEMU at "Could not
+        find a valid device tree" and reset for ever.
+        """
         for name, v in BOOTED.items():
             with self.subTest(variant=name):
                 env = dict(line.split("=", 1) for line in self.ask(name, "--print-env").splitlines())
                 self.assertEqual(re.findall(r"ubifsload 0x8[23]000000 /boot/(\S+);", env["slot_boot"]),
-                                 [v["dtb"], v["kernel"]])
+                                 [*models_gen.dtb_files(name, v), v["kernel"]])
                 self.assertIn(f" variant={name} module_type={v['module_type']} ", env["soundtap_args"])
-                self.assertIn(f" variant={name} ", env["stock_args"])
+                self.assertIn(f" variant={models_gen.stock_name(name, v)} ", env["stock_args"])
 
     def test_it_takes_its_models_modules_and_no_others(self) -> None:
         """Each board takes its model's modules and no other model's."""
@@ -242,12 +248,13 @@ class UBootTable(unittest.TestCase):
         The default bootcmd, compiled into the SPL's environment as well, loads
         /boot/${rt_v}_${rt_m}.dtb and /boot/uImage-${rt_v}: every row's stem is a model's own
         variant, whose files have exactly those names. rt_set_recipes writes the board's own
-        files (rt_dtb, rt_kernel) and its variant (rt_b).
+        files (rt_dtb, rt_kernel), its variant (rt_b) and Bose's name for it (rt_stock).
         """
         recovery = uboot_tests.patch_function(uboot_tests.PATCH, "static int rt_set_recipes(void)")
         self.assertIn('env_get("rt_dtb")', recovery)
         self.assertIn('env_get("rt_kernel")', recovery)
         self.assertIn('env_get("rt_b")', recovery)
+        self.assertIn('env_get("rt_stock")', recovery)
         bootcmd = (ROOT / "os/bootloader/build-uboot.sh").read_text()
         self.assertIn("/boot/${rt_v}_${rt_m}.dtb", bootcmd)
         self.assertIn("/boot/uImage-${rt_v};", bootcmd)
@@ -306,6 +313,7 @@ class UBootTable(unittest.TestCase):
                     self.assertEqual(r["env"].get("rt_m"), v["module_type"])
                     self.assertEqual(r["env"].get("rt_dtb"), v["dtb"])
                     self.assertEqual(r["env"].get("rt_kernel"), v["kernel"])
+                    self.assertEqual(r["env"].get("rt_stock"), models_gen.stock_name(name, v))
 
     def test_an_scm_count_no_row_knows_stays_an_st20(self) -> None:
         """An SCM count no row knows stays an ST20.
@@ -388,7 +396,8 @@ class ImageTable(unittest.TestCase):
         """Each variant finds its device tree and kernel in /boot."""
         for name, v in BOOTED.items():
             with self.subTest(variant=name):
-                self.assertEqual((self.boot / v["dtb"]).read_text(), v["dts"])
+                for dtb in models_gen.dtb_files(name, v):
+                    self.assertEqual((self.boot / dtb).read_text(), v["dts"], dtb)
                 self.assertEqual((self.boot / v["kernel"]).read_text(),
                                  f"Linux-6.12 SoundTap {MODELS[v['model']]['kernel_name']}")
 

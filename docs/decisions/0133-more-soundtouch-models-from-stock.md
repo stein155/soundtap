@@ -1,6 +1,6 @@
 # 0133. More SoundTouch models, worked out from the stock packages alone
 
-Status: accepted — 2026-11-24 (amended 2026-12-24: the Portable's SHIP conditions, corrected from stock)
+Status: accepted — 2026-11-24 (amended 2026-12-24: the Portable's SHIP conditions, corrected from stock; the way back on boards Bose names differently)
 
 ## Context
 
@@ -30,7 +30,17 @@ ADC channel 1 (`variant_raw`, decimal): 100–1024 lisa, 1025–2046 spotty, 204
 rows live in `os/models.json` (`detect`) and in `rt_boards`.
 
 - `rt_b` is the board, and `rt_dtb` and `rt_kernel` are its own files. The slot recipes
-  `rt_set_recipes` writes, and the USB-stick recovery, go by those.
+  `rt_set_recipes` writes, and the USB-stick recovery, go by those. `rt_stock` is what Bose's
+  software calls the board (`stock_name` in `os/models.json`).
+- The slot a first install leaves holds Bose's software, and U-Boot goes back to it after four
+  boots that nobody confirmed. That slot has the board's tree under Bose's name and knows only
+  Bose's `variant=`: `spotty_sm2.dtb` for `spotty3`, `mojo_sm2.dtb` for `mojo3`, `mojo_scm.dtb`
+  for `mojo`. So the recipe loads that name first, our image carries our tree under it too, and
+  our own name is loaded only when that gave no device tree. Until 2026-12-24 the recipe named
+  only our own: in QEMU, with our U-Boot on a stock ST10's NAND, a Series III then stopped at
+  "Could not find a valid device tree" and reset for ever. With the names above Bose's kernel
+  starts for all three, and U-Boot got there by itself after four failed boots. That is no run
+  on a board.
 - `rt_v` stays the stem the default bootcmd builds file names from (rhino, spotty, binky,
   ginger). That bootcmd is compiled into the SPL's default environment, and keeping its text
   keeps the SPL byte for byte what it was: no install writes the SPL copies because of this

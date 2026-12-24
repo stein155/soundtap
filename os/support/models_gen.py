@@ -47,6 +47,17 @@ def check_detect(name: str, variant: dict, *, stock_only: bool) -> None:
         raise ValueError(msg)
 
 
+def stock_name(name: str, variant: dict) -> str:
+    """Return what Bose's software calls the board: its own name, or the table's stock_name."""
+    return variant.get("stock_name", name)
+
+
+def dtb_files(name: str, variant: dict) -> list[str]:
+    """Return the trees the slot recipes load, in order: the one Bose's slot has, then ours."""
+    stock = f"{stock_name(name, variant)}_{variant['module_type']}.dtb"
+    return [variant["dtb"]] if stock == variant["dtb"] else [stock, variant["dtb"]]
+
+
 def load(path: str | Path = TABLE) -> Table:
     """Return the table, after the checks every consumer takes for granted."""
     table = json.loads(Path(path).read_text())
@@ -64,7 +75,7 @@ def load(path: str | Path = TABLE) -> Table:
                 msg = f"model {name}: {key} {model[key]} is not a variant SoundTap boots"
                 raise ValueError(msg)
     for name, variant in variants.items():
-        if set(variant) - {"stock_only", "preview"} != VARIANT_KEYS:
+        if set(variant) - {"stock_only", "preview", "stock_name"} != VARIANT_KEYS:
             msg = f"variant {name}: keys {sorted(variant)}, want {sorted(VARIANT_KEYS)}"
             raise ValueError(msg)
         if not isinstance(variant.get("preview", False), bool):
@@ -128,7 +139,7 @@ def go_source(table: Table) -> str:
             f"\t{{Name: {go_string(name)}, Model: {go_string(v['model'])}, "
             f"Product: {go_string(v['product'])}, ModuleType: {go_string(v['module_type'])}, "
             f"DTB: {go_string(v['dtb'])}, Kernel: {go_string(v['kernel'])}, "
-            f"CodecScript: {go_string(v['codec_script'])}, StockOnly: {str(bool(v.get('stock_only'))).lower()}, "
+            f"CodecScript: {go_string(v['codec_script'])}, StockName: {go_string(stock_name(name, v))}, StockOnly: {str(bool(v.get('stock_only'))).lower()}, "
             f"Preview: {str(bool(v.get('preview'))).lower()}}},")
     lines += ["}", "", "// The largest ubi.img Bose's own installer has streamed to each model.", "const ("]
     width = max(len(name) for name in table["models"])

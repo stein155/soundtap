@@ -1249,6 +1249,7 @@ an SM2 Lifestyle adapter (`lisa2`), which they cannot tell apart from it.
 | Install from stock (update feed), with the actual bootloader write set shown first | open | open | open | open | open | not offered |
 | U-Boot loads the board's own tree and Linux runs `/init` | open | open | open | open | open | not offered |
 | Recovery gesture at power-on with a stick (ADR 0130, no `.sig`): a SoundTap `Update.stu` installs and boots the other slot; a file for another board, or one with a broken CRC, writes nothing | open: Volume Down + Preset 4 | open: the one button | open: the one button | open: Volume Down + Preset 4 | open: Volume Down + Preset 4 | none: no gesture in stock or SoundTap |
+| After a first install that never confirms, U-Boot starts Bose's software from the other slot. In QEMU, with our U-Boot on a stock ST10's NAND, it does so by itself after four failed boots for `mojo`, `spotty3` and `mojo3` (2026-12-24, ADR 0133); nothing has run on a board | open | open | open | open | open | not offered |
 | Back to Bose (`/api/firmware`, unsigned Bose STU) and back through the update feed | open | open | open | open | open | not offered |
 | Audio at the agreed volume, the codec script copied from the speaker | open | open | open: through the host | open: with the amplifier unmuted 4 s after `amp power on=true` | open | not offered |
 | Keypad, lamps and display as mapped from stock | open | open | open | open | open: panel, Wi-Fi lamp | not offered |

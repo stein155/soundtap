@@ -1868,7 +1868,7 @@ class TestBootloaderPhase(unittest.TestCase):
                          self.payloads["soundtap-spl.spotty"])
         env = (root / "NAND.U-Boot-Env").read_bytes()
         self.assertIn(b"variant=mojo module_type=scm", env, log)
-        self.assertIn(b"/boot/spotty_scm.dtb", env, log)
+        self.assertIn(b"then if ubifsload 0x83000000 /boot/mojo_scm.dtb; itest.l ", env, log)
 
     def test_series_iii_installs_as_the_st10_board_under_its_own_name(self) -> None:
         """A Series III installs as the ST10 board under its own name.
@@ -1886,7 +1886,11 @@ class TestBootloaderPhase(unittest.TestCase):
                              self.payloads["soundtap-spl.binky"], variant)
             env = (root / "NAND.U-Boot-Env").read_bytes()
             self.assertIn(b"variant=" + name + b" module_type=sm2", env, log)
-            self.assertIn(b"/boot/spotty3_sm2.dtb", env, log)
+            # Bose's slot, the fallback, has the board's tree and variant= under Bose's name.
+            stock = variant.encode()
+            self.assertIn(b"then if ubifsload 0x83000000 /boot/" + stock + b"_sm2.dtb; itest.l *0x83000000 == 0xedfe0dd0 || "
+                          b"ubifsload 0x83000000 /boot/spotty3_sm2.dtb; then", env, log)
+            self.assertIn(b"ip=off variant=" + stock + b" ", env, log)
 
     def test_a_preview_board_takes_only_the_preview_package(self) -> None:
         """A preview board takes only the preview package; a supported board takes either.

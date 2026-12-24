@@ -662,6 +662,8 @@ static const char *const mainline_env_templates[] = {
  * themselves still have to be proven per model. */
 struct model_boot {
     const char *variant, *dtb, *kernel, *module_type;
+    /* What Bose's software calls the board, where that is not the variant. */
+    const char *stock;
 };
 static const struct model_boot model_boots[] = {
     { "binky",  "binky_sm2.dtb",  "uImage-binky",  "sm2" },
@@ -673,10 +675,10 @@ static const struct model_boot model_boots[] = {
     { "taigan", "taigan_scm.dtb", "uImage-spotty", "scm" },
     /* The SoundTouch adapter: lisa on the SCM (the ST20's board), lisa2 on the SM2. */
     { "lisa", "lisa_scm.dtb", "uImage-spotty", "scm" },
-    { "lisa2", "lisa_sm2.dtb", "uImage-rhino", "sm2" },
+    { "lisa2", "lisa_sm2.dtb", "uImage-rhino", "sm2", "lisa" },
     /* ST20 and ST30 Series III: the ST10's module and kernel, their own tree (no lamps). */
-    { "spotty3", "spotty3_sm2.dtb", "uImage-rhino", "sm2" },
-    { "mojo3", "spotty3_sm2.dtb", "uImage-rhino", "sm2" },
+    { "spotty3", "spotty3_sm2.dtb", "uImage-rhino", "sm2", "spotty" },
+    { "mojo3", "spotty3_sm2.dtb", "uImage-rhino", "sm2", "mojo" },
     /* SoundTouch SA-5: the ST10's module on an amplifier board, its own tree. */
     { "burns", "burns_sm2.dtb", "uImage-rhino", "sm2" },
     /* SoundTouch 300, proof of concept. */
@@ -702,14 +704,25 @@ static const char *const *mainline_env(void)
     for (unsigned i = 0; i < sizeof model_boots / sizeof *model_boots; i++)
         if (!strcmp(variant, model_boots[i].variant)) m = &model_boots[i];
     if (!m) return NULL;
+    /* The slot this install leaves holds Bose's software, which has the board's tree under its
+     * own name for it and knows no other variant=. So the recipe loads that name first, which our
+     * image carries too, and ours only when no device tree came of it: a slot with a SoundTap from
+     * before 2026-12-24. The magic has to say so, because on our U-Boot a load that finds no file
+     * counts as done and writes zeros (measured in QEMU, on a stock ST10's NAND). */
+    const char *stock = m->stock ? m->stock : m->variant;
+    char stock_dtb[32], trees[160];
+    snprintf(stock_dtb, sizeof stock_dtb, "%s_%s.dtb", stock, m->module_type);
+    if (!strcmp(stock_dtb, m->dtb)) snprintf(trees, sizeof trees, "%s", m->dtb);
+    else snprintf(trees, sizeof trees, "%s; itest.l *0x83000000 == 0xedfe0dd0 || "
+                  "ubifsload 0x83000000 /boot/%s", stock_dtb, m->dtb);
     for (unsigned i = 0; i < MAINLINE_ENV_COUNT; i++) {
         const char *t = mainline_env_templates[i];
         int n;
         /* Index-keyed on purpose: os/support/uboot_recipes.py fills the same indices with
          * the same arguments, and os/tests/installer/test_installer_env_recipes.py holds the two together. */
-        if (i == 2) n = snprintf(buf[i], sizeof buf[i], t, m->dtb, m->kernel);
+        if (i == 2) n = snprintf(buf[i], sizeof buf[i], t, trees, m->kernel);
         else if (i == 3) n = snprintf(buf[i], sizeof buf[i], t, m->variant, m->module_type);
-        else if (i == 4) n = snprintf(buf[i], sizeof buf[i], t, m->variant);
+        else if (i == 4) n = snprintf(buf[i], sizeof buf[i], t, stock);
         else n = snprintf(buf[i], sizeof buf[i], "%s", t);
         if (n < 0 || (unsigned)n >= sizeof buf[i]) {
             swu_log("environment recipe %u does not fit its buffer", i);

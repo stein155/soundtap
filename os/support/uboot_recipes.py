@@ -115,6 +115,9 @@ _STOCK = (b"stock_args=setenv bootargs console=ttyO3,115200n8 quiet root=ubi0:ro
 # the vendor's layout rather than ours. A slot that will not mount is not "stock", it is
 # broken, and this fails rather than booting the raw kernel partition against it. The device
 # tree cannot be the discriminator: both layouts ship /boot/binky_sm2.dtb at the same path.
+# On a board Bose names differently (stock_name in os/models.json) the installers fill in two
+# names for it, Bose's first: "A; itest.l *0x83000000 == 0xedfe0dd0 || ubifsload 0x83000000
+# /boot/B". A load that finds no file writes zeros, so the magic says whether A was there.
 # No `else` anywhere, and that is the point: on this U-Boot an `if ubifsload ...` never
 # takes its else (measured on the board), and a slot holding vendor firmware, which has no
 # /boot/uImage-binky, must still reach the fallback that boots it.

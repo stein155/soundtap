@@ -37,11 +37,18 @@ type Variant struct {
 	DTB, Kernel string
 	// CodecScript is the speaker's own codec script; empty on a board without a codec.
 	CodecScript string
+	// StockName is what Bose's software calls the board: the variant= it starts with and the
+	// stem of its device tree.
+	StockName string
 	// StockOnly marks a name only stock firmware reports: no recipe of ours writes it.
 	StockOnly bool
 	// Preview marks a board worked out from Bose's software and never run on hardware.
 	Preview bool
 }
+
+// StockDTB is the device tree a slot that holds Bose's software has for this board. Our image
+// carries our own tree under that name too.
+func (v *Variant) StockDTB() string { return v.StockName + "_" + v.ModuleType + ".dtb" }
 
 // ModelNamed is the model MODEL calls name.
 func ModelNamed(name string) (Model, bool) {
@@ -58,9 +65,9 @@ func ModelNamed(name string) (Model, bool) {
 
 // VariantNamed is the variant a board calls name, matched exactly.
 func VariantNamed(name string) (Variant, bool) {
-	for _, v := range Variants {
-		if v.Name == name {
-			return v, true
+	for i := range Variants {
+		if Variants[i].Name == name {
+			return Variants[i], true
 		}
 	}
 
