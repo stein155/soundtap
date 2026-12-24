@@ -148,6 +148,8 @@ func parseFeed(body io.Reader) (Feed, error) {
 	dec.Strict = false
 	dec.Entity = xml.HTMLEntity
 	dec.CharsetReader = charsetReader
+	// Notes in HTML outside CDATA leave these open, and each would count as nested deeper.
+	dec.AutoClose = []string{"br", "hr", "img"}
 
 	parser := &feedParser{dec: dec}
 	err := parser.read()
