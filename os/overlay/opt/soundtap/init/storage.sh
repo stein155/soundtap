@@ -20,12 +20,13 @@ nv_dir() {
 	mkdir "$1"
 }
 # nv_writable <dir>: whether a file can be made in it. A FIFO at the probe's name would hold the
-# write, so whatever is there goes first. `true`, not `:`: a failed redirection on a special
-# built-in ends a non-interactive shell, and read-only flash is the case this has to survive.
+# write, so whatever is there goes first, and what cannot go is an answer too. `true`, not `:`:
+# a failed redirection on a special built-in ends a non-interactive shell, and read-only flash
+# is the case this has to survive.
 nv_writable() {
-	rm -rf "$1/.writable.$$" 2>/dev/null || true  # read-only flash: the write below says so
+	rm -rf "$1/.writable.$$" 2>/dev/null || return 1
 	true >"$1/.writable.$$" 2>/dev/null || return 1
-	rm -f "$1/.writable.$$"
+	rm -f "$1/.writable.$$" 2>/dev/null || true  # it was made, which was the question
 }
 
 # Persistent UBI is shared by both A/B rootfs slots. Find it by label: partition numbers

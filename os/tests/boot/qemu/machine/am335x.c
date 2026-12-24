@@ -13,7 +13,7 @@
  *   - AM335x INTC and DMTIMER1/2, enough for kernel timer interrupts
  *   - the GPMC with the speaker's NAND chip on CS0, its prefetch engine and
  *     its BCH8 code, and the ELM that locates the errors BCH8 finds
- *   - the ADC, one fixed sample: the resistor that names an SCM board
+ *   - the ADC, one fixed sample: the board's analogue ID
  *   - the four GPIO banks, with Bose's keypad between GPIO1 and GPIO0
  *   - the USB0 wrapper around QEMU's MUSB core, with nothing plugged in
  *   - I2C, SPI, PRCM and the control module as fixed register values, and
