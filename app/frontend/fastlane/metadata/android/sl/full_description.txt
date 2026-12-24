@@ -25,7 +25,7 @@ Zgodnji dostop
 SoundTap je v različici alfa. Pred namestitvijo preverite stran o združljivosti.
 
 Brezplačno
-SoundTap in ta aplikacija sta brezplačna in odprtokodna (GPL-3.0). Vsak zvočnik poleg tega ponuja svoje upravljanje v vašem brskalniku. Donacije prek GitHub Sponsors financirajo nadaljnje delo, najprej aplikacijo za iOS.
+SoundTap in ta aplikacija sta brezplačna in odprtokodna (GPL-3.0). Vsak zvočnik poleg tega ponuja svoje upravljanje v vašem brskalniku. Donacije prek GitHub Sponsors financirajo nadaljnje delo. Načrtovana je aplikacija za iOS; ali bo prišla, je odvisno od sponzorjev.
 
 SoundTap je neodvisen projekt, ki ni povezan z družbo Bose in ga Bose ne podpira. SoundTouch je blagovna znamka družbe Bose Corporation, tu omenjena le zato, da je jasno, s katerimi zvočniki SoundTap deluje.
 

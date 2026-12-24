@@ -25,7 +25,7 @@ Early access
 SoundTap is in alpha. Check the compatibility page before installing.
 
 Free
-SoundTap and this app are free and open source (GPL-3.0). Every speaker also serves its own controls in your browser. Donations through GitHub Sponsors fund further work, the iOS app next.
+SoundTap and this app are free and open source (GPL-3.0). Every speaker also serves its own controls in your browser. Donations through GitHub Sponsors fund further work. An iOS app is planned; whether it comes depends on sponsors.
 
 SoundTap is an independent project, not affiliated with or endorsed by Bose. SoundTouch is a trademark of Bose Corporation, named here only to say which speakers it works with.
 

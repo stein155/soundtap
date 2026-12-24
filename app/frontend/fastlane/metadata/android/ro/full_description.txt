@@ -25,7 +25,7 @@ Acces timpuriu
 SoundTap este în stadiu alfa. Consultați pagina de compatibilitate înainte de instalare.
 
 Gratuit
-SoundTap și această aplicație sunt gratuite și open source (GPL-3.0). Fiecare difuzor își oferă și propriile comenzi în browserul dumneavoastră. Donațiile prin GitHub Sponsors finanțează munca în continuare, mai întâi aplicația pentru iOS.
+SoundTap și această aplicație sunt gratuite și open source (GPL-3.0). Fiecare difuzor își oferă și propriile comenzi în browserul dumneavoastră. Donațiile prin GitHub Sponsors finanțează munca în continuare. O aplicație pentru iOS este planificată; dacă va apărea depinde de sponsori.
 
 SoundTap este un proiect independent, neafiliat cu Bose și neaprobat de Bose. SoundTouch este o marcă comercială a Bose Corporation, menționată aici doar pentru a indica difuzoarele cu care funcționează SoundTap.
 

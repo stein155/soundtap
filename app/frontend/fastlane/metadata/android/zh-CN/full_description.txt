@@ -25,7 +25,7 @@ SoundTap 的功能
 SoundTap 目前处于 Alpha 阶段。安装前请查看兼容性页面。
 
 免费
-SoundTap 和此应用均免费且开源（GPL-3.0）。每台扬声器还会在您的浏览器中提供自己的控制界面。通过 GitHub Sponsors 的捐款将用于后续开发，下一步是 iOS 应用。
+SoundTap 和此应用均免费且开源（GPL-3.0）。每台扬声器还会在您的浏览器中提供自己的控制界面。通过 GitHub Sponsors 的捐款将用于后续开发。iOS 应用已在计划中，能否推出取决于赞助情况。
 
 SoundTap 是一个独立项目，与 Bose 无关联，也未获得 Bose 认可。SoundTouch 是 Bose Corporation 的商标，此处提及仅为说明 SoundTap 适用于哪些扬声器。
 

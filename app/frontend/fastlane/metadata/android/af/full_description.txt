@@ -25,7 +25,7 @@ Vroeë toegang
 SoundTap is in alfa. Gaan die versoenbaarheidsblad na voordat jy installeer.
 
 Gratis
-SoundTap en hierdie toep is gratis en oopbron (GPL-3.0). Elke luidspreker bied ook sy eie kontroles in jou blaaier aan. Skenkings via GitHub Sponsors finansier verdere werk, met die iOS-toep eerste aan die beurt.
+SoundTap en hierdie toep is gratis en oopbron (GPL-3.0). Elke luidspreker bied ook sy eie kontroles in jou blaaier aan. Skenkings via GitHub Sponsors finansier verdere werk. ’n iOS-toep word beplan; of dit kom, hang van borge af.
 
 SoundTap is ’n onafhanklike projek, nie verbonde aan of goedgekeur deur Bose nie. SoundTouch is ’n handelsmerk van Bose Corporation, hier net genoem om te sê met watter luidsprekers dit werk.
 

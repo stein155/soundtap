@@ -25,7 +25,7 @@ Předběžný přístup
 SoundTap je ve verzi alfa. Před instalací si přečtěte stránku o kompatibilitě.
 
 Zdarma
-SoundTap i tato aplikace jsou zdarma a s otevřeným kódem (GPL-3.0). Každý reproduktor navíc nabízí vlastní ovládání ve vašem prohlížeči. Dary přes GitHub Sponsors financují další práci, jako první aplikaci pro iOS.
+SoundTap i tato aplikace jsou zdarma a s otevřeným kódem (GPL-3.0). Každý reproduktor navíc nabízí vlastní ovládání ve vašem prohlížeči. Dary přes GitHub Sponsors financují další práci. Plánujeme aplikaci pro iOS; zda vznikne, záleží na sponzorech.
 
 SoundTap je nezávislý projekt, který není přidružen ke společnosti Bose ani jí schválen. SoundTouch je ochranná známka společnosti Bose Corporation, uvedená zde jen proto, aby bylo jasné, se kterými reproduktory funguje.
 
