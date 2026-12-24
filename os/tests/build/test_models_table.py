@@ -180,6 +180,38 @@ class InstallerTable(unittest.TestCase):
                 known = self.ask(name, "--board").split()[1]
                 self.assertEqual(known, "unknown" if v.get("stock_only") else "known")
 
+    def board(self, variant: str, module: str) -> str:
+        """Return what the installer says of a board whose kernel names variant and whose tree names module."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tree = Path(tmp) / "compatible"
+            tree.write_bytes(f"bose,{module}\0ti,am33xx\0".encode())
+            out = subprocess.run([str(self.binary), "--board"], check=True, capture_output=True, text=True,
+                                 env={**os.environ, "SOUNDTAP_VARIANT": variant, "SOUNDTAP_DT_COMPATIBLE": str(tree)})
+        return out.stdout.strip()
+
+    def test_it_marks_the_tables_preview_and_untested_boards(self) -> None:
+        """A board is preview or untested to the installer when the table says so, under our name and under Bose's.
+
+        Bose's software names the board by stock_name and leaves the module to the device tree: a
+        SoundTouch 20 Series III says spotty on an sm2 module, a Series I or II says it on an scm.
+        """
+        for name, v in BOOTED.items():
+            mark = next((f" {m}" for m in ("preview", "untested") if v.get(m)), "")
+            want = f"{MODELS[v['model']]['variant']} known{mark}"
+            for says in {name, models_gen.stock_name(name, v)}:
+                with self.subTest(variant=name, says=says):
+                    self.assertEqual(self.board(says, v["module_type"]), want)
+
+    def test_a_board_on_a_module_the_table_does_not_give_it_is_unknown(self) -> None:
+        """No name is known on the other module, unless the table has another board there under it."""
+        there = {(says, v["module_type"]) for name, v in BOOTED.items()
+                 for says in (name, models_gen.stock_name(name, v))}
+        for name in sorted({says for says, _ in there}):
+            for module in ("scm", "sm2", "sm3"):
+                if (name, module) not in there:
+                    with self.subTest(variant=name, module=module):
+                        self.assertTrue(self.board(name, module).endswith(" unknown"), self.board(name, module))
+
     def test_recipes_boot_the_tables_tree_and_kernel(self) -> None:
         """The boot recipes load the table's device tree and kernel and pass the variant.
 
@@ -494,22 +526,18 @@ class PackageTable(unittest.TestCase):
                 self.assertEqual(tool.IMAGE_PATHS[m["spl"]], TABLE["boot_images"]["spl"][m["spl"]])
                 self.assertEqual(tool.IMAGE_PATHS["uboot"], TABLE["boot_images"]["uboot"][m["uboot"]])
 
-    def test_installer_names_the_preview_boards(self) -> None:
-        """installer.c's preview boards are the table's; spotty is one only on an sm2 module."""
-        source = (ROOT / "os/installer/module/installer.c").read_text(encoding="utf-8")
-        body = source.split("static int preview_board(void)")[1].split("\n}")[0]
-        named = set(re.findall(r'"(\w+)"', body)) - {"sm2"}
-        self.assertEqual(named - {"spotty"}, {name for name, v in VARIANTS.items() if v.get("preview")})
-
-    def test_a_preview_mark_must_be_true_or_false(self) -> None:
-        """A preview mark of another type is refused, not read as true."""
-        table = json.loads(models_gen.TABLE.read_text())
-        table["variants"]["mojo"]["preview"] = "false"
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "models.json"
-            path.write_text(json.dumps(table))
-            with self.assertRaisesRegex(TypeError, "mojo: preview"):
-                models_gen.load(path)
+    def test_a_mark_must_be_true_or_false_and_only_one(self) -> None:
+        """A preview or untested mark of another type is refused, not read as true, and no board has both."""
+        for marks, error, text in (({"preview": "false"}, TypeError, "mojo: preview"),
+                                   ({"untested": "false"}, TypeError, "mojo: untested"),
+                                   ({"preview": True}, ValueError, "mojo: preview and untested")):
+            table = json.loads(models_gen.TABLE.read_text())
+            table["variants"]["mojo"].update(marks)
+            with self.subTest(marks=marks), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "models.json"
+                path.write_text(json.dumps(table))
+                with self.assertRaisesRegex(error, text):
+                    models_gen.load(path)
 
     def test_release_approval(self) -> None:
         """The release approval's devices are the table's models."""

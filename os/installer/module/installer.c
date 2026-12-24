@@ -1101,12 +1101,18 @@ static const int preview_package = 0;
 
 static int preview_board(void)
 {
-    const char *v = running_variant();
-    int sm2 = !strcmp(running_module(), "sm2");
-    if ((!strcmp(v, "spotty") || !strcmp(v, "mojo")) && sm2) return 1; /* Series III */
-    return !strcmp(v, "mojo") || !strcmp(v, "spotty3") || !strcmp(v, "mojo3") ||
-           !strcmp(v, "taigan") || !strcmp(v, "burns") || !strcmp(v, "lisa") ||
+    const char *v = soundtap_variant();
+    return !strcmp(v, "taigan") || !strcmp(v, "burns") || !strcmp(v, "lisa") ||
            !strcmp(v, "lisa2");
+}
+
+/* The untested boards (ADR 0144): never run on hardware either, but every package installs on
+ * them. The installer that sent the speaker here told its owner so, and SoundTap stays only
+ * once the owner says that sound and network work. */
+static int untested_board(void)
+{
+    const char *v = soundtap_variant();
+    return !strcmp(v, "spotty3") || !strcmp(v, "mojo3") || !strcmp(v, "mojo");
 }
 
 /* A module name may carry a model suffix: "ubi.img.binky" is for the Wireless Link only.
@@ -1865,11 +1871,15 @@ int main(int argc, char **argv)
         return 0;
     }
     /* `installer --board` prints the board this installer takes the running one for and
-     * whether it installs on it ("rhino known"), and exits. Unreachable during an install for
-     * the same reason; os/tests/build/test_models_table.py holds it to os/models.json. */
+     * whether it knows it ("rhino known"), with the mark of a board never run on hardware
+     * behind it ("rhino known untested", "rhino known preview"), and exits. Unreachable during
+     * an install for the same reason; os/tests/build/test_models_table.py holds it to
+     * os/models.json. */
     if (argc == 2 && !strcmp(argv[1], "--board")) {
         const char *board = board_variant();
-        printf("%s %s\n", board[0] ? board : "-", known_variant() ? "known" : "unknown");
+        const char *mark = preview_board() ? " preview" : untested_board() ? " untested" : "";
+        if (known_variant()) printf("%s known%s\n", board, mark);
+        else printf("%s unknown\n", board[0] ? board : "-");
         return 0;
     }
 #ifdef SOUNDTAP_INSTALL_NAND
@@ -1994,6 +2004,9 @@ int main(int argc, char **argv)
     }
     swu_log_keep();
     swu_log("board %s accepted; this log is also kept on /mnt/nv", running_variant());
+    if (untested_board())
+        swu_log("untested board %s: SoundTap has not run on this model yet, and stays only once "
+                "its owner says that sound and network work", soundtap_variant());
     struct sockaddr_in caller;
     socklen_t callerlen = sizeof caller;
     if (getpeername(link.fd, (struct sockaddr *)&caller, &callerlen) == 0)

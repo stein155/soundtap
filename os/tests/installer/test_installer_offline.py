@@ -1860,7 +1860,7 @@ class TestBootloaderPhase(unittest.TestCase):
         SoundTouch 30 Series I: the ST20's board, so the ST20's payloads, with "mojo" kept
         on the command line for its own codec script.
         """
-        root, code, log = self.run_install("mojo", preview=True)
+        root, code, log = self.run_install("mojo", compatible=b"bose,scm\x00")
         self.assertEqual(code, 0, log)
         self.assertEqual((root / "NAND.Kernel-Pong").read_bytes()[:self.KERNEL],
                          self.payloads["soundtap-kernel.spotty"])
@@ -1878,7 +1878,7 @@ class TestBootloaderPhase(unittest.TestCase):
         chain, and boots as spotty3 or mojo3 with its own tree.
         """
         for variant, name in (("spotty", b"spotty3"), ("mojo", b"mojo3")):
-            root, code, log = self.run_install(variant, compatible=b"bose,sm2\x00", preview=True)
+            root, code, log = self.run_install(variant, compatible=b"bose,sm2\x00")
             self.assertEqual(code, 0, log)
             self.assertEqual((root / "NAND.Kernel-Pong").read_bytes()[:self.KERNEL],
                              self.payloads["soundtap-kernel.rhino"], variant)
@@ -1895,11 +1895,10 @@ class TestBootloaderPhase(unittest.TestCase):
     def test_a_preview_board_takes_only_the_preview_package(self) -> None:
         """A preview board takes only the preview package; a supported board takes either.
 
-        ADR 0133: the Series III, the SoundTouch 30 and the other Preview boards refuse the
-        plain package before NAND is opened; the supported boards take either.
+        ADR 0133: the Portable, the SA-5 and the adapter refuse the plain package before NAND is
+        opened; the supported boards take either.
         """
-        for variant, compatible in (("spotty", b"bose,sm2\x00"), ("mojo", b"bose,scm\x00"),
-                                    ("taigan", b"bose,scm\x00"), ("burns", b"bose,sm2\x00"),
+        for variant, compatible in (("taigan", b"bose,scm\x00"), ("burns", b"bose,sm2\x00"),
                                     ("lisa", b"bose,sm2\x00"), ("lisa", b"bose,scm\x00")):
             with self.subTest(variant=variant, compatible=compatible):
                 root, code, log = self.run_install(variant, compatible=compatible)
@@ -1911,6 +1910,31 @@ class TestBootloaderPhase(unittest.TestCase):
             with self.subTest(variant=variant, preview=True):
                 _, code, log = self.run_install(variant, compatible=compatible, preview=True)
                 self.assertEqual(code, 0, log)
+
+    def test_an_untested_board_takes_either_package_and_the_log_says_so(self) -> None:
+        """ADR 0144: the Series III and the SoundTouch 30 install from both packages, logged as untested."""
+        for variant, compatible, name in (("spotty", b"bose,sm2\x00", "spotty3"), ("mojo", b"bose,sm2\x00", "mojo3"),
+                                          ("mojo", b"bose,scm\x00", "mojo")):
+            for preview in (False, True):
+                with self.subTest(name=name, preview=preview):
+                    _, code, log = self.run_install(variant, compatible=compatible, preview=preview)
+                    self.assertEqual(code, 0, log)
+                    self.assertIn(f"untested board {name}: ", log)
+                    self.assertNotIn("Preview board", log)
+        _, code, log = self.run_install("spotty", compatible=b"bose,scm\x00")
+        self.assertEqual(code, 0, log)
+        self.assertNotIn("untested", log)
+
+    def test_an_untested_board_is_refused_on_a_module_that_cannot_be_read_or_is_not_its_own(self) -> None:
+        """An untested board's own name does not get it past the module check: nothing is written."""
+        for variant, compatible in (("mojo", b"bose,sm3\x00"), ("spotty", b"bose,sm3\x00"),
+                                    ("mojo3", b"bose,scm\x00"), ("spotty3", b"bose,scm\x00")):
+            with self.subTest(variant=variant, compatible=compatible):
+                root, code, log = self.run_install(variant, compatible=compatible)
+                self.assertNotEqual(code, 0, log)
+                self.assertIn("refusing before NAND is opened", log)
+                self.assertEqual((root / "NAND.U-Boot-Env").read_bytes(), env_image())
+                self.assertEqual(set((root / "NAND.SPL").read_bytes()), {0})
 
     def test_an_unreadable_module_type_is_refused_on_a_board(self) -> None:
         """A board whose module type cannot be read is refused.
