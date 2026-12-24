@@ -389,6 +389,7 @@ func TestExecAsStartsTheProgramFiltered(t *testing.T) {
 	}
 
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.v", "-test.run=^TestExecAsStartsTheProgramFiltered$")
+
 	cmd.Env = append(os.Environ(), "CHILDPROC_EXEC_AS=1")
 
 	out, err := cmd.CombinedOutput()
