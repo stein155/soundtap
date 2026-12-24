@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
 
 const (
@@ -144,14 +145,23 @@ type stockSpeaker struct {
 	Model  string `json:"type"     xml:"type"`
 	Module string `json:"-"        xml:"moduleType"`
 	IP     string `json:"ip"       xml:"-"`
+	// SoundTap has not run on this model yet (ADR 0144): the install wants untested too.
+	Untested bool `json:"untested,omitempty" xml:"-"`
 }
 
-// Only the supported lane of docs/installer/versions.json, which
-// TestStockSupportedFollowsVersions holds this to. Series III requires the
-// separate preview confirmation and package.
+// The untested lane of docs/installer/versions.json: the Series III and the SoundTouch 30.
+func (peer *stockSpeaker) untested() bool {
+	return peer.Model == "SoundTouch 30" ||
+		(peer.Model == "SoundTouch 20" && strings.EqualFold(peer.Module, "sm2"))
+}
+
+// The supported and untested lanes of docs/installer/versions.json, which
+// TestStockSupportedFollowsVersions holds this to. The previews are not here: they need
+// their own confirmation and package.
 func (peer *stockSpeaker) supported() bool {
-	return peer.Model == "SoundTouch 10" ||
-		(peer.Model == "SoundTouch 20" && !strings.EqualFold(peer.Module, "sm2")) ||
+	return peer.untested() ||
+		peer.Model == "SoundTouch 10" ||
+		peer.Model == "SoundTouch 20" ||
 		peer.Model == "SoundTouch 300" ||
 		strings.Contains(peer.Model, "Wireless Link")
 }
@@ -205,6 +215,7 @@ func stockProbe(ctx context.Context, host string) stockSpeaker {
 	}
 
 	peer.IP = host
+	peer.Untested = peer.untested()
 
 	return peer
 }
@@ -390,7 +401,8 @@ var stockIdle = regexp.MustCompile(`(?i)(<state>\s*idle\s*</state>|\bstate\s*=\s
 
 func (s *Server) stockInstall(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Confirm bool `json:"confirm"`
+		Confirm  bool `json:"confirm"`
+		Untested bool `json:"untested"`
 	}
 
 	err := decodeJSONStrict(w, r, stockRequestLimit, &body)
@@ -407,6 +419,14 @@ func (s *Server) stockInstall(w http.ResponseWriter, r *http.Request) {
 	if !ok || reg.job.running() || time.Since(reg.scanned) > 5*time.Minute {
 		reg.mu.Unlock()
 		apiError(w, http.StatusConflict, "busy or stale discovery")
+
+		return
+	}
+
+	if peer.Untested && !body.Untested {
+		reg.mu.Unlock()
+		apiErrorCode(w, http.StatusBadRequest, apierror.ConfirmRequired,
+			"SoundTap has not been tested on this model yet: confirm that too")
 
 		return
 	}

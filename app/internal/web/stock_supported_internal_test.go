@@ -4,14 +4,20 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/xml"
+	"io"
+	"log/slog"
+	"net/http"
 	"os"
+	"strings"
 	"testing"
+	"time"
 )
 
-// Add speaker lists exactly the models the installers install without the
-// preview confirmation: the supported lane of docs/installer/versions.json.
+// Add speaker lists exactly the models the installers install from the ordinary package:
+// the supported and the untested lane of docs/installer/versions.json, the second marked.
 func TestStockSupportedFollowsVersions(t *testing.T) {
 	t.Parallel()
 
@@ -30,6 +36,7 @@ func TestStockSupportedFollowsVersions(t *testing.T) {
 	var table struct {
 		Unsupported []rule `json:"unsupported"`
 		Preview     []rule `json:"preview"`
+		Untested    []rule `json:"untested"`
 		Supported   []rule `json:"supported"`
 	}
 
@@ -38,7 +45,7 @@ func TestStockSupportedFollowsVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	check := func(rules []rule, want bool) {
+	check := func(rules []rule, want, untested bool) {
 		t.Helper()
 
 		for _, line := range rules {
@@ -47,19 +54,24 @@ func TestStockSupportedFollowsVersions(t *testing.T) {
 				model = "SoundTouch " + line.TypeContains
 			}
 
-			peer := stockSpeaker{ID: "", Name: "", Model: model, Module: line.ModuleType, IP: ""}
+			peer := stockSpeaker{ID: "", Name: "", Model: model, Module: line.ModuleType, IP: "", Untested: false}
 			if peer.supported() != want {
 				t.Errorf("%s (%q, module %q): supported %v, want %v", line.Model, model, line.ModuleType, !want, want)
+			}
+
+			if peer.untested() != untested {
+				t.Errorf("%s (%q, module %q): untested %v", line.Model, model, line.ModuleType, !untested)
 			}
 		}
 	}
 
-	check(table.Unsupported, false)
-	check(table.Preview, false)
-	check(table.Supported, true)
+	check(table.Unsupported, false, false)
+	check(table.Preview, false, false)
+	check(table.Untested, true, true)
+	check(table.Supported, true, false)
 
-	if len(table.Supported) == 0 {
-		t.Fatal("no supported rules")
+	if len(table.Supported) == 0 || len(table.Untested) == 0 {
+		t.Fatal("no supported or no untested rules")
 	}
 }
 
@@ -73,5 +85,72 @@ func TestStockSupportedSoundTouch300(t *testing.T) {
 		`<moduleType>scm</moduleType></info>`), &peer)
 	if err != nil || !peer.supported() {
 		t.Fatalf("%+v %v", peer, err)
+	}
+}
+
+// The list marks an untested speaker and says nothing on a tested one, and the untested one
+// starts only when its own confirmation came along (ADR 0144).
+func TestStockUntestedNeedsItsOwnConfirmation(t *testing.T) {
+	t.Parallel()
+
+	speaker := func(model, module string) stockSpeaker {
+		peer := stockSpeaker{ID: stockBoard, Name: "", Model: model, Module: module, IP: "127.0.0.1", Untested: false}
+		peer.Untested = peer.untested()
+
+		return peer
+	}
+
+	for _, line := range []struct {
+		peer     stockSpeaker
+		untested bool
+	}{
+		{speaker("SoundTouch 20", "sm2"), true},
+		{speaker("SoundTouch 30", "sm2"), true},
+		{speaker("SoundTouch 30", "scm"), true},
+		{speaker("SoundTouch 20", "scm"), false},
+	} {
+		model := line.peer.Model + " on " + line.peer.Module
+
+		listed, err := json.Marshal(line.peer)
+		if err != nil || strings.Contains(string(listed), `"untested":true`) != line.untested ||
+			strings.Contains(string(listed), `"untested"`) != line.untested {
+			t.Errorf("%s is listed as %s %v", model, listed, err)
+		}
+
+		var server Server
+
+		asked := make(chan struct{}, 1)
+		server.log = slog.New(slog.DiscardHandler)
+		server.stock.found = map[string]stockSpeaker{stockBoard: line.peer}
+		server.stock.scanned = time.Now()
+		server.stock.feed = func(context.Context, func(int)) (string, error) {
+			asked <- struct{}{}
+
+			return "", io.EOF // The start ends here: nothing is asked of a speaker.
+		}
+
+		rec := stockRequest(t.Context(), &server, http.MethodPost, `{"confirm":true}`)
+		if line.untested {
+			if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"code":"confirm_required"`) {
+				t.Errorf("%s without its confirmation: %d %s", model, rec.Code, rec.Body)
+			}
+
+			if len(asked) != 0 || server.stock.job.stage != "" {
+				t.Errorf("%s started without its confirmation", model)
+			}
+
+			if stockRequest(t.Context(), &server, http.MethodPost, `{"untested":true}`).Code != http.StatusBadRequest {
+				t.Errorf("%s started without confirm", model)
+			}
+
+			rec = stockRequest(t.Context(), &server, http.MethodPost, `{"confirm":true,"untested":true}`)
+		}
+
+		if rec.Code != http.StatusOK {
+			t.Errorf("%s: %d %s", model, rec.Code, rec.Body)
+		}
+
+		<-asked
+		stockSettled(t, &server)
 	}
 }
