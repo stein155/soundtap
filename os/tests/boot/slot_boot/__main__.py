@@ -6,7 +6,7 @@
     python3 -m boot.slot_boot PACKAGE.stu EXPORTS [--must-fail old-recipe|kernel]
 
 EXPORTS is the directory nandsim-install-test.sh filled (NANDSIM_EXPORT). Exits 1 when a board
-does not do what ADR 0144 asks, or when a board or slot has no export to boot. --must-fail puts a known
+does not do what ADR 0145 asks, or when a board or slot has no export to boot. --must-fail puts a known
 fault on every chip and exits 0 only when each is found: the test tested.
 """
 import argparse
@@ -114,7 +114,7 @@ def unconfirmed(speaker: Speaker) -> list[str]:
 
 
 def sent_back(speaker: Speaker) -> list[str]:
-    """Start once with the count at the limit, which is how soundtapd ends a trial (ADR 0144)."""
+    """Start once with the count at the limit, which is how soundtapd ends a trial (ADR 0145)."""
     with speaker.power() as on:
         console = go(on)
     return named("one start with the count at the limit", went_back(speaker, console), console)

@@ -240,7 +240,7 @@ jobs:
           NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim
         run: tools/ci/run-build.sh gate
 
-  # The boards marked untested in os/models.json (ADR 0144), in a job of its own beside the gate
+  # The boards marked untested in os/models.json (ADR 0145), in a job of its own beside the gate
   # and the CVE check, so the Build takes no longer: the same install into simulated NAND, and
   # then our U-Boot, in QEMU, on what it left. It starts the installed kernel, and goes back to
   # the other slot (docs/contributors/testing/boot-test.md). A failure fails the Build, and a

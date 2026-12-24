@@ -116,7 +116,7 @@ again. The check proves which UI the images come from, not that they look right.
    ([ADR 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md)). The result is the run's `candidate` artifact,
    together with the commit it was built from and its profile. The run is green only when the
    install gate and the [boot test](docs/contributors/testing/boot-test.md) of the untested boards
-   ([ADR 0144](docs/decisions/0144-untested-models-in-the-ordinary-package.md)) pass on that candidate, and Release
+   ([ADR 0145](docs/decisions/0145-untested-models-in-the-ordinary-package.md)) pass on that candidate, and Release
    takes no other. Release refuses an alpha
    candidate ([ADR 0011](docs/decisions/0011-one-buildroot-pipeline.md)); pushes to
    `main` build alpha. Each hosted run starts with a fresh Buildroot output tree. It restores only source

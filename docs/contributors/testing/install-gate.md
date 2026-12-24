@@ -90,7 +90,7 @@ chip ID. That is six cells:
 | `st300/9/some` | its own model | PONG | some | no |
 
 The boards marked `untested` in the table
-([ADR 0144](../../decisions/0144-untested-models-in-the-ordinary-package.md)), today the SoundTouch 30
+([ADR 0145](../../decisions/0145-untested-models-in-the-ordinary-package.md)), today the SoundTouch 30
 Series I/II (`mojo`) and the SoundTouch 20 and 30 Series III (`spotty3`, `mojo3`), each get the full
 cells, by variant: `mojo3/8/none` and `mojo3/9/some/cut`, and the same for the other two. They run as
 the ST20 or ST10, but install with a variant and boot settings of their own, and before their first

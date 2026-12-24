@@ -74,7 +74,7 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertIn("run: tools/ci/run-build.sh gate\n", gate)
 
     def test_the_boot_of_the_untested_boards_holds_up_a_release(self) -> None:
-        """The boot test is a job of the Build beside the gate, with nothing that lets it fail quietly (ADR 0144)."""
+        """The boot test is a job of the Build beside the gate, with nothing that lets it fail quietly (ADR 0145)."""
         boot = job_of(workflow, "boot-test")
         self.assertIn("    needs: package\n", boot)
         self.assertIn("run: tools/ci/run-build.sh boot\n", boot)

@@ -15,7 +15,7 @@
 #   run    install-gate layer 2: the shipped soundtapd from the candidate's own rootfs
 #   gate   install-gate layer 1: the candidate into simulated NAND, in the cells the model
 #          table gives (os/support/gate_cells.py); SCENARIOS, when set, names the cells instead
-#   boot   the boards marked untested in the model table (ADR 0144): the same install into
+#   boot   the boards marked untested in the model table (ADR 0145): the same install into
 #          simulated NAND, and then our U-Boot, in QEMU, on what it left (output/boot-nand)
 #
 # --reuse keeps what tools/ci/buildroot-reuse.sh allows of a previous Buildroot tree:
