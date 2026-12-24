@@ -1045,40 +1045,53 @@ func TestOpenSetupKeepsTheSavedNetworkAndGoesBack(t *testing.T) {
 	bench.eventually("the way back after the idle pause", func() bool { return bench.joinCount() == 2 })
 }
 
-// A setup AP someone asked for and left unused leaves nothing behind: when the saved network
-// is gone afterwards, the AP that opens by itself keeps the hold (ADR 0144).
+// A setup AP someone asked for and left unused leaves nothing behind, whether it goes idle or
+// is closed (the chord again, a Wi-Fi restart): when the saved network is gone afterwards, the
+// AP that opens by itself keeps the hold (ADR 0144).
 func TestAnUnusedSetupAPLeavesTheOutageAPHeld(t *testing.T) {
 	t.Parallel()
 
-	bench := newRig(t, "rhino")
-	bench.save("home", "homepass1")
-	bench.sys.where["home"] = "ok"
-	bench.start()
-	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
+	for _, closed := range []bool{false, true} {
+		t.Run(map[bool]string{false: "idle", true: "closed"}[closed], func(t *testing.T) {
+			t.Parallel()
 
-	marker := func() string { return bench.read(filepath.Join(bench.p.State, "setup-ap")) }
-	failed := func() string {
-		return strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed")))
-	}
+			bench := newRig(t, "rhino")
+			bench.save("home", "homepass1")
+			bench.sys.where["home"] = "ok"
+			bench.start()
+			bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
 
-	bench.m.OpenSetup()
-	bench.eventually("the setup AP, up for setup", func() bool { return marker() == SetupAPForSetup })
-	bench.sys.setAir("home", "", "", "")
+			marker := func() string { return bench.read(filepath.Join(bench.p.State, "setup-ap")) }
+			failed := func() string {
+				return strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed")))
+			}
 
-	got := SetupAPForSetup
+			bench.m.OpenSetup()
+			bench.eventually("the setup AP, up for setup", func() bool {
+				return marker() == SetupAPForSetup && bench.exists("network-ready")
+			})
+			bench.sys.setAir("home", "", "", "")
 
-	bench.eventually("the AP after the network went", func() bool {
-		if failed() != "not_found" || !bench.exists("setup-ap") {
-			return false
-		}
+			if closed {
+				bench.m.Restart()
+			}
 
-		got = marker()
+			got := SetupAPForSetup
 
-		return bench.exists("setup-ap")
-	})
+			bench.eventually("the AP after the network went", func() bool {
+				if failed() != "not_found" || !bench.exists("setup-ap") {
+					return false
+				}
 
-	if got != "" {
-		t.Fatalf("setup AP marker = %q after the asked-for AP went unused, want it empty", got)
+				got = marker()
+
+				return bench.exists("setup-ap")
+			})
+
+			if got != "" {
+				t.Fatalf("setup AP marker = %q after the asked-for AP went unused, want it empty", got)
+			}
+		})
 	}
 }
 

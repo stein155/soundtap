@@ -11,6 +11,7 @@
 package wifi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -715,11 +716,14 @@ func (m *Manager) othersInRange(ctx context.Context, sess *session, confPath str
 }
 
 // holdSetupAP holds the setup AP someone asked for (OpenSetup) as holdAP does. One that
-// closes with no network saved from it (a save restarts the transition, which ends ctx) ends
-// the setup state with it: an outage's AP after it keeps the hold (ADR 0144).
+// closes with no network saved from it, idle or closed (the chord again, a Wi-Fi restart),
+// ends the setup state with it: an outage's AP after it keeps the hold (ADR 0144).
 func (m *Manager) holdSetupAP(ctx context.Context) bool {
+	before, _ := os.ReadFile(m.cfg.Conf)
 	back := m.holdAP(ctx, m.cfg.Timing.LongPause)
-	if ctx.Err() == nil {
+
+	after, _ := os.ReadFile(m.cfg.Conf)
+	if bytes.Equal(before, after) {
 		m.setupMarker = ""
 	}
 
