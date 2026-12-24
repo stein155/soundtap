@@ -73,6 +73,37 @@ func TestTheFirstPresetAlarmStaysTheOneAlarm(t *testing.T) {
 	}
 }
 
+// An older app sets the alarm it shows, also when an earlier one was added after it: the
+// page adds a new alarm at the end of the list.
+func TestAnOlderAppSetsTheAlarmItShows(t *testing.T) {
+	t.Parallel()
+
+	var set settings.Settings
+
+	settings.SetWakeAlarms(&set, []settings.WakeAlarm{
+		{ID: "a", Enabled: true, Time: "07:00", Days: everyDay(), Slot: 1},
+		{ID: "b", Enabled: true, Time: "06:00", Days: []int{6, 7}, Slot: 2},
+	})
+
+	shown := set.AlarmConfig()
+	if shown.Time != "07:00" {
+		t.Fatalf("an older app shows %+v, want the alarm at 07:00", shown)
+	}
+
+	shown.Time = "07:30"
+	settings.SetFirstAlarm(&set, shown)
+
+	for _, alarm := range set.WakeAlarms() {
+		if want := map[string]string{"a": "07:30", "b": "06:00"}[alarm.ID]; alarm.Time != want {
+			t.Errorf("alarm %s at %s, want %s", alarm.ID, alarm.Time, want)
+		}
+	}
+
+	if got := set.AlarmConfig().Time; got != "07:30" {
+		t.Fatalf("an older app shows the alarm at %s after setting it to 07:30", got)
+	}
+}
+
 func TestWakeAlarmValidate(t *testing.T) {
 	t.Parallel()
 

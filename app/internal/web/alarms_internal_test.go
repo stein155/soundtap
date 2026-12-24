@@ -299,6 +299,34 @@ func TestAlarmAPIDismissesTheRingingAlarm(t *testing.T) {
 	}
 }
 
+// An older app switches off the one alarm it knows; another alarm that rings goes on.
+func TestOlderAppSwitchingOffItsAlarmLeavesAnotherRinging(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := wakeServer(t, wake("a", 1), wake("b", 2))
+	handler := srv.Handler()
+	off := `{"alarm":{"enabled":false}}`
+
+	run := srv.newAlarmRun(context.Background(), "b")
+
+	if rec := radioDo(t, handler, http.MethodPut, "/api/settings", off); rec.Code != http.StatusOK {
+		t.Fatalf("PUT /api/settings = %d %s", rec.Code, rec.Body)
+	}
+
+	if run.Err() != nil {
+		t.Fatal("switching off the alarm of an older app dismissed another alarm that rings")
+	}
+
+	srv, _ = wakeServer(t, wake("a", 1), wake("b", 2))
+	run = srv.newAlarmRun(context.Background(), "a")
+
+	radioDo(t, srv.Handler(), http.MethodPut, "/api/settings", off)
+
+	if run.Err() == nil {
+		t.Fatal("switching off the alarm that rings did not dismiss it")
+	}
+}
+
 // Of a scene on a preset an alarm takes the music, for this speaker alone.
 func TestAlarmOnASceneWakesThisSpeakerOnly(t *testing.T) {
 	t.Parallel()
