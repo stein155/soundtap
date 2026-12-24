@@ -334,7 +334,7 @@ func (s *Server) alarmsOff(alarms []settings.WakeAlarm) {
 	}
 
 	err := s.settings.Update(func(next *settings.Settings) error {
-		stored := next.WakeAlarms()
+		stored := next.KeptAlarms()
 
 		for i := range stored {
 			if slices.ContainsFunc(alarms, func(gone settings.WakeAlarm) bool {

@@ -237,8 +237,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if patch.Alarm != nil {
-			s.dismissAlarmGone(r.Context())
+		if first, ok := s.settings.Get().FirstAlarm(); patch.Alarm != nil && ok && !first.Enabled {
+			s.dismissAlarmID(r.Context(), first.ID)
 		}
 	}
 

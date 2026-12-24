@@ -81,7 +81,7 @@ func (s *Server) saveAlarm(
 	alarm.Date = s.alarmDate(&alarm)
 
 	err = s.settings.Update(func(next *settings.Settings) error {
-		alarms, putErr := put(next.WakeAlarms(), &alarm)
+		alarms, putErr := put(next.KeptAlarms(), &alarm)
 		if putErr != nil {
 			return putErr
 		}
@@ -112,7 +112,7 @@ func (s *Server) delAlarm(w http.ResponseWriter, r *http.Request) {
 	alarmID := r.PathValue("id")
 
 	err := s.settings.Update(func(next *settings.Settings) error {
-		alarms := next.WakeAlarms()
+		alarms := next.KeptAlarms()
 
 		kept := slices.DeleteFunc(slices.Clone(alarms), func(a settings.WakeAlarm) bool { return a.ID == alarmID })
 		if len(kept) == len(alarms) {

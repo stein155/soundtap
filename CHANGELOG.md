@@ -16,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - SoundTap API: `POST /api/devices/{device}/api/update`, sent through another speaker, now waits for the download and the install as `.../update` does. Before, it answered "device unreachable" after 14 seconds while the speaker went on updating.
 - A podcast feed built from tags nested very deep, or from one huge tag, no longer makes a speaker run out of memory. Any web page open on your network could have the speaker read such a feed.
 - An app from before several alarms changes the alarm it shows. With an earlier alarm added later in the new app, it changed that one instead, and switching off its own alarm silenced another alarm that was ringing.
+- An older app that knows only one alarm now changes the alarm it shows, and that stays the same alarm when you change another one in the new app. Switching it off no longer silences another alarm that is ringing.
 
 ## [v0.1.0-alpha.47] - 2026-12-24
 

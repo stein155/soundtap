@@ -200,6 +200,32 @@ func (s Settings) WakeAlarms() []WakeAlarm {
 	return out
 }
 
+// KeptAlarms are the speaker's alarms in the order they are stored, which decides the one
+// Alarm mirrors: a list saved in that order leaves an older app the alarm it set.
+//
+//nolint:gocritic // hugeParam: as WakeAlarms
+func (s Settings) KeptAlarms() []WakeAlarm {
+	if s.Alarms == nil {
+		return s.WakeAlarms()
+	}
+
+	return cloneAlarms(s.Alarms)
+}
+
+// FirstAlarm is the alarm Alarm mirrors, the one an app from before the list shows.
+//
+//nolint:gocritic // hugeParam: as WakeAlarms
+func (s Settings) FirstAlarm() (WakeAlarm, bool) {
+	alarms := s.KeptAlarms()
+
+	i := slices.IndexFunc(alarms, onPreset)
+	if i < 0 {
+		return WakeAlarm{}, false
+	}
+
+	return alarms[i], true
+}
+
 // SetWakeAlarms replaces the list in next. The first alarm on a preset also stays in Alarm: that is
 // what an app from before the list shows and sets, and what an older build reads after a
 // rollback.
@@ -219,10 +245,7 @@ func onPreset(a WakeAlarm) bool { return a.Item == nil } //nolint:gocritic // hu
 // a preset, whose days and volume it does not know and leaves, or as a new one for every day.
 // That is the one Alarm shows, so the list keeps the order it is stored in, not the times'.
 func SetFirstAlarm(next *Settings, alarm Alarm) {
-	alarms := cloneAlarms(next.Alarms)
-	if alarms == nil {
-		alarms = next.WakeAlarms()
-	}
+	alarms := next.KeptAlarms()
 
 	index := slices.IndexFunc(alarms, onPreset)
 	if index < 0 {

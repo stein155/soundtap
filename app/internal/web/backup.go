@@ -136,7 +136,7 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 			},
 			Display:      &set.Display,
 			Alarm:        &alarm,
-			Alarms:       set.WakeAlarms(),
+			Alarms:       set.KeptAlarms(),
 			Multiroom:    &set.Multiroom,
 			Integrations: &set.Integrations,
 			SourceNames:  append([]settings.SourceName{}, set.SourceNames...),
