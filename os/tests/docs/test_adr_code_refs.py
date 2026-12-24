@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Every code reference in an ADR, a hardware page or a contributor page resolves to code in this tree.
+"""Every code reference in an ADR, a hardware page, a contributor page or a root guide resolves to code in this tree.
 
 An ADR cites the code that implements it (docs/decisions/README.md). This test checks the
 references that can be checked cheaply and without false alarms. The rules apply to the
 prose (fenced code blocks are skipped) of every tracked docs/decisions/NNNN-*.md and, except
-rule 6, of every tracked page under docs/hardware/ and docs/contributors/:
+rule 6, of every tracked page under docs/hardware/ and docs/contributors/ and of
+CONTRIBUTING.md and RELEASING.md:
 
 1. Path in backticks. `app/...`, `os/...`, `bco/...`, `recovery/...`, `tools/...` or
    `.github/...` names a tracked file, or a directory that holds one. Trailing `/`, `.`, `,`
@@ -56,6 +57,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 ADRS = "docs/decisions"
 PAGES = ("docs/hardware/", "docs/contributors/")  # rules 1 to 5 only
+GUIDES = ("CONTRIBUTING.md", "RELEASING.md")  # the same rules
 ALLOWLIST = Path(__file__).with_name("adr_code_refs_allowlist.txt")
 # The number of entries when the list was introduced. Lower it as entries go; never raise it.
 ALLOWLIST_CEILING = 0
@@ -279,7 +281,7 @@ def all_errors(root: Path) -> list[str]:
     tree = Tree(root, tracked(root))
     errors = []
     for name in sorted(tree.files):
-        if re.fullmatch(rf"{ADRS}/\d{{4}}-[^/]*\.md", name) or (name.startswith(PAGES) and name.endswith(".md")):
+        if re.fullmatch(rf"{ADRS}/\d{{4}}-[^/]*\.md", name) or (name.startswith(PAGES) and name.endswith(".md")) or name in GUIDES:
             errors += reference_errors(tree, name, tree.read(name))
     return errors
 
@@ -417,17 +419,17 @@ Broken: `app/gone.go`, `app/internal/release/release.go:Gone`, `release.Gone`,
                          [f"{page}: missing path os/gone.sh"], "rule 6 is for ADRs only")
 
     def test_pages_checked(self) -> None:
-        """The ADRs and the pages under docs/hardware and docs/contributors are read, links from the page's own directory; the ADR index is not."""
+        """The ADRs, the pages under docs/hardware and docs/contributors and the two root guides are read, links from the page's own directory; the ADR index and other root pages are not."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            names = (f"{PAGES[1]}testing/x.md", f"{ADRS}/0001-x.md", f"{PAGES[0]}st10/x.md",
-                     f"{ADRS}/README.md")
+            names = (*GUIDES, f"{PAGES[1]}testing/x.md", f"{ADRS}/0001-x.md", f"{PAGES[0]}st10/x.md",
+                     f"{ADRS}/README.md", "README.md")
             for name in names:
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 (root / name).write_text(f"[x]({'../' * name.count('/')}os/gone.sh)\n")
             subprocess.run(["git", "init", "-q"], cwd=root, check=True)
             subprocess.run(["git", "add", "."], cwd=root, check=True)
-            self.assertEqual(all_errors(root), [f"{n}: missing path os/gone.sh" for n in names[:3]])
+            self.assertEqual(all_errors(root), [f"{n}: missing path os/gone.sh" for n in names[:5]])
 
     def test_allowlist_ignores_comments_and_blank_lines(self) -> None:
         """Comments and blank lines in the allow-list are not entries."""

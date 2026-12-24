@@ -63,7 +63,7 @@ Installers identify Series III by the module reported by Bose software.
 from the ordinary package, but [nobody has run it on one yet](compatibility.md#not-tested-yet).
 Update Bose's software to 27.0.6 first. In the install scripts, type the number of the speaker in the
 list, then type `untested`. After the installation the speaker asks you whether sound and network
-work, and it goes back to Bose's software without an answer: see [What happens next](#5-what-happens-next).
+work: see [What happens next](#5-what-happens-next).
 If an installer says that the newest release does not install on your model yet, wait for the next one;
 nothing was changed on the speaker.
 
@@ -285,8 +285,7 @@ speaker's name in your router's list of devices, or open `http://soundtap.local`
 SoundTap has [not been tested on these models yet](compatibility.md#not-tested-yet), so it stays on
 trial until you approve it. Get the speaker on your network within the hour (below). Then play
 something, open the speaker's page or the SoundTap app, and answer whether sound and network work.
-Without an answer within 24 hours, or without a network for an hour, the speaker goes back to
-Bose's software by itself. Until you have answered it installs no update.
+Until you have answered it installs no update.
 
 ### Put the speaker on your Wi-Fi
 

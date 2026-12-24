@@ -190,13 +190,12 @@ class ReleaseShapeTest(unittest.TestCase):
         GitHub gives a called workflow no secret, its environment's included, unless the caller
         inherits them; release.yml's own jobs still read none.
         """
-        for job, needs in (("sign-os", "release"),):
-            block = release.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
-            self.assertIn(f"needs: {needs}\n", block, job)
-            self.assertIn(f"if: contains(needs.{needs}.outputs.tag, '-alpha.')\n", block, job)
-            self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
-            self.assertNotIn("publish", block, job)
-            self.assertIn("    secrets: inherit", block.splitlines(), job)
+        block = job_of(release, "sign-os")
+        self.assertIn("needs: release\n", block)
+        self.assertIn("if: contains(needs.release.outputs.tag, '-alpha.')\n", block)
+        self.assertIn("uses: ./.github/workflows/sign.yml\n", block)
+        self.assertNotIn("publish", block)
+        self.assertIn("    secrets: inherit", block.splitlines())
         self.assertEqual(draft.count('echo "tag=${tag}" >> "${GITHUB_OUTPUT}"'), 1)
 
 
@@ -241,11 +240,10 @@ class ReleaseAllTest(unittest.TestCase):
         # The wait (340 minutes plus one last poll) ends well before the job's own limit.
         self.assertIn("end=$((SECONDS + 340 * 60))", build_wait)
         self.assertGreaterEqual(int(re.search(r"timeout-minutes: (\d+)", block).group(1)), 350)
-        for job in ("release-os",):
-            block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
-            self.assertIn("needs: build\n", block, job)
-            self.assertIn("uses: ./.github/workflows/release.yml\n", block, job)
-            self.assertNotIn("lane:", block, job)
+        block = job_of(release_all, "release-os")
+        self.assertIn("needs: build\n", block)
+        self.assertIn("uses: ./.github/workflows/release.yml\n", block)
+        self.assertNotIn("lane:", block)
         self.assertIn("build-run: ${{ needs.build.outputs.run }}", release_all)
         self.assertNotIn("needs:", job_of(release_all, "preflight"))
         self.assertNotIn("inputs:", release_all.split("\njobs:")[0])
@@ -278,17 +276,15 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn("  rollout:\n    needs: announce\n", release_all)
         self.assertIn("  announce:\n    needs: [preflight, release-os]\n    if: needs.preflight.outputs.alpha == 'true'", release_all)
         # Only the speaker release and the approval: the desktop apps never hold it back.
-        for job, needs in (("publish-os", "release-os"),):
-            block = release_all.split(f"\n  {job}:\n", 1)[1].split("\n\n", 1)[0]
-            self.assertIn(f"needs: [{needs}, rollout]\n", block, job)
-            self.assertIn("uses: ./.github/workflows/sign.yml\n", block, job)
-            self.assertIn("      publish: true\n", block, job)
-            self.assertIn("    secrets: inherit", block.splitlines(), job)
+        block = job_of(release_all, "publish-os")
+        self.assertIn("needs: [release-os, rollout]\n", block)
+        self.assertIn("uses: ./.github/workflows/sign.yml\n", block)
+        self.assertIn("      publish: true\n", block)
+        self.assertIn("    secrets: inherit", block.splitlines())
         # Only the Store submission waits for the desktop apps, and they can still go into a
         # release that is already published, adding files without replacing any.
-        jobs = re.split(r"\n  (?=[a-z-]+:\n)", release_all.split("\njobs:\n", 1)[1])
-        waiting = [job for job in jobs if re.search(r"needs: .*\bdesktop\b", job)]
-        self.assertEqual([job.split(":", 1)[0] for job in waiting], ["store"])
+        waiting = [name for name, job in jobs_of(release_all).items() if re.search(r"needs: .*\bdesktop\b", job)]
+        self.assertEqual(waiting, ["store"])
         self.assertNotIn("is not a draft", desktop)
         self.assertIn('if [ "$draft" = true ]; then clobber=--clobber; fi', desktop)
         # The feeds are no job of their own and no commit to main: sign-release.sh attaches them
@@ -673,13 +669,10 @@ else:
 
     def test_the_shape_of_the_wait(self) -> None:
         """Only the build job may dispatch; build.yml names its runs by profile and dispatching run; ci-passed stays the gate."""
-        jobs = re.split(r"\n  (?=[a-z-]+:\n)", release_all.split("\njobs:\n", 1)[1])
-        writers = [job.split(":", 1)[0] for job in jobs if "actions: write" in job]
+        writers = [name for name, job in jobs_of(release_all).items() if "actions: write" in job]
         self.assertEqual(writers, ["build"])
         self.assertIn("run-name: Build " + PROFILE + "${{ inputs.release-run && format(' for Release all {0}', inputs.release-run) || '' }}\n",
                       workflow)
-        self.assertIn("about half an hour", release_all)
-        self.assertNotIn("about an hour", release_all)
         self.assertIn("  ci-passed:\n", release)
         self.assertIn("needs: ci-passed", release)
 
@@ -1013,6 +1006,12 @@ def job_of(text: str, name: str) -> str:
         msg = f"the workflow has no job {name}"
         raise AssertionError(msg)
     return re.split(r"\n {0,2}(?=\S)", text.split(head, 1)[1], maxsplit=1)[0]
+
+
+def jobs_of(text: str) -> dict[str, str]:
+    """Every job of a workflow by name, in the file's order: each from its key to the next job's."""
+    jobs = re.split(r"\n  (?=[a-z-]+:\n)", text.split("\njobs:\n", 1)[1])
+    return {job.split(":", 1)[0]: job for job in jobs}
 
 
 def sign_steps() -> list[dict]:

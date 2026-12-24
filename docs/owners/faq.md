@@ -159,10 +159,8 @@ models the installers block. Check the series on your speaker before choosing a 
 ### What does "not tested yet" mean for my speaker?
 
 SoundTap installs on the SoundTouch 20 Series III and the SoundTouch 30, but nobody has run it on one
-yet. The installers tell you so and ask once more. After the installation, open the speaker's page or
-the SoundTap app and answer whether sound and network work. If you say that they do, SoundTap stays.
-Without an answer within 24 hours, or without a network for an hour, the speaker goes back to Bose's
-software by itself. More on the [compatibility page](compatibility.md#not-tested-yet).
+yet. The installers tell you so and ask once more, and SoundTap stays on trial until you approve it:
+the [compatibility page](compatibility.md#not-tested-yet) says how.
 
 ### What if my model is a preview or missing?
 

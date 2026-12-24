@@ -69,7 +69,8 @@ class InitWifi(unittest.TestCase):
     def test_the_default_name_says_what_the_label_says(self) -> None:
         """A speaker is named after its label and its MAC, as the app tells the owner to look for."""
         for model, variant, label in (("st10", "rhino", "ST10"), ("st10", "spotty3", "ST20"),
-                                      ("st10", "mojo3", "ST30"), ("wla", "binky", "WLA")):
+                                      ("st10", "mojo3", "ST30"), ("st20", "mojo", "ST30"),
+                                      ("wla", "binky", "WLA")):
             with self.subTest(variant=variant):
                 self.assertEqual(default_name(model, variant), f"SoundTap {label} 6789AB")
 

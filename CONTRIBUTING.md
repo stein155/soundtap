@@ -147,7 +147,7 @@ and the package (`tools/ci/run-build.sh`); the Build workflow on `main` then run
 gate on every model and the [boot test](docs/contributors/testing/boot-test.md). See the [test map](docs/contributors/testing/README.md).
 
 For documentation-only changes, the focused suite is
-`python3 -m unittest discover -s os/tests/docs` from the repository root.
+`python3 -m unittest discover -s os/tests/docs -t os/tests` from the repository root.
 
 ## Pull requests
 

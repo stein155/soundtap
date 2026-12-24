@@ -8,7 +8,7 @@
 #   os/tests/boot/slot-boot-test.sh <package.stu> <exports> [--must-fail old-recipe|kernel]
 #
 # exports is what NANDSIM_EXPORT made os/tests/installer/nandsim-install-test.sh fill;
-# `tools/ci/run-build.sh gate boot` does both. --must-fail puts a known fault on every chip and
+# `tools/ci/run-build.sh boot` does both. --must-fail puts a known fault on every chip and
 # passes only when each is found.
 #
 # Per board and slot, from the bytes on the simulated chip: our U-Boot starts the installed
