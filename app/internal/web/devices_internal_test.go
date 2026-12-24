@@ -382,6 +382,11 @@ func TestProxiedRoutesKeepTheirLimits(t *testing.T) {
 	if proxyTimeout("/api/now") != peerTimeout {
 		t.Fatal("an ordinary route lost its short timeout")
 	}
+	// The update under its new name, as /api/devices/{id}/api/update sends it, waits as long
+	// as under its old one: the peer downloads and writes the package before it answers.
+	if got, want := proxyTimeout(routePath("/api/devices/SN1/api/update")), proxyTimeout(coreUpdatePath); got != want {
+		t.Fatalf("proxied /api/update waits %v, /api/core-update %v", got, want)
+	}
 	// The peer gives playing a station 12 s; the proxy must not give up first.
 	if proxyTimeout("/api/play/1") <= 12*time.Second || proxyTimeout("/api/bluetooth/clear") <= 30*time.Second {
 		t.Fatal("the proxy gives up before the peer's own deadline")
