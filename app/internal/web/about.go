@@ -60,7 +60,7 @@ func (s *Server) versionData() map[string]any {
 		// app names its own commit in version (dev-<sha>).
 		"commit":    osCommit,
 		"updatable": s.update.Updatable(),
-		// updateMode lets the UI say why Core updates are unavailable instead of
+		// updateMode lets the UI say why updates are unavailable instead of
 		// assuming the only reason is "not a speaker".
 		"updateMode": s.update.Mode(),
 		"api":        APILevel,
@@ -80,7 +80,7 @@ func (s *Server) versionData() map[string]any {
 	return data
 }
 
-// updateProgress is how far a Core package streaming into the spare slot (POST /api/core-update,
+// updateProgress is how far a package streaming into the spare slot (POST /api/core-update,
 // an upload). false when none runs or its size is unknown: the page then shows no number.
 func (s *Server) updateProgress() (int, bool) {
 	if s.fw != nil {
@@ -162,7 +162,7 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A newer SoundTap, installed through POST /api/core-update. Only on a
-	// speaker: anywhere else there is no Core to replace.
+	// speaker: anywhere else there is no system to replace.
 	if s.update.Mode() == update.ModeFirmware {
 		rel, coreErr := s.update.LatestCore(r.Context(), osVersion)
 		if coreErr == nil && rel != nil {

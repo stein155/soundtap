@@ -8,6 +8,7 @@ CHANGELOG.md keeps the old name in its history, and a dated record of an old bui
 "0.1.0-alpha.9 Core release build") names that build as it was called then. The hyphenated
 asset name "SoundTap-Core-" is left alone: releases up to alpha.22 are named that way.
 """
+import json
 import re
 import subprocess
 import unittest
@@ -23,6 +24,16 @@ OLD_BUILD = re.compile(r"\d+\.\d+\.\d+(-[\w.]+)? Core\b")
 def names_core(line: str) -> bool:
     """Return whether line uses Core as a product name."""
     return bool(CORE.search(OLD_BUILD.sub("", line)))
+
+
+def descriptions(node: object) -> list:
+    """Return every description string in a parsed OpenAPI document."""
+    if isinstance(node, dict):
+        own = [node["description"]] if isinstance(node.get("description"), str) else []
+        return own + [d for value in node.values() for d in descriptions(value)]
+    if isinstance(node, list):
+        return [d for value in node for d in descriptions(value)]
+    return []
 
 
 def docs() -> list:
@@ -42,6 +53,11 @@ class ProductName(unittest.TestCase):
                 if names_core(line):
                     found.append(f"{path}:{number}")
         self.assertEqual(found, [], "call it SoundTap, a release or the system")
+
+    def test_no_core_lane_in_the_api_docs(self) -> None:
+        """No description in openapi.json, which /api/docs shows, uses Core as a product name."""
+        spec = json.loads((ROOT / "app/internal/web/openapi.json").read_text())
+        self.assertEqual([d for d in descriptions(spec) if names_core(d)], [], "call it SoundTap or a release")
 
     def test_the_check_sees_a_core_lane(self) -> None:
         """The pattern finds the lane's name and leaves an old build's name alone."""

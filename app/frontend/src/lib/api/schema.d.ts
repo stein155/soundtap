@@ -4316,7 +4316,7 @@ export interface paths {
         put?: never;
         /**
          * Install the newest SoundTap release
-         * @description No press: the speaker fetches the release itself and installs it only when its .sig verifies (ADR 0048). The speaker downloads the newest stable Core release that is newer than the running one and streams it into the same install as POST /api/firmware?install=1, signature and version checks included. confirm must be true. The answer is the install's report; once the new slot is written, selected and the report saved, the speaker restarts into it on its own (restarting true), never after a failure. 200 with status current when no newer release exists.
+         * @description No press: the speaker fetches the release itself and installs it only when its .sig verifies (ADR 0048). The speaker downloads the newest stable release that is newer than the running one and streams it into the same install as POST /api/firmware?install=1, signature and version checks included. confirm must be true. The answer is the install's report; once the new slot is written, selected and the report saved, the speaker restarts into it on its own (restarting true), never after a failure. 200 with status current when no newer release exists.
          */
         post: {
             parameters: {
@@ -5162,7 +5162,7 @@ export interface components {
              * @enum {string}
              */
             confirm?: "waiting" | "confirmed" | "expired";
-            /** @description How far an update under way is, in percent: a Core package written to the spare slot (POST /api/core-update, or an upload to POST /api/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte. */
+            /** @description How far an update under way is, in percent: a package written to the spare slot (POST /api/core-update, or an upload to POST /api/firmware?install=1) as it streams in. Absent when no update runs or its size is unknown. It stops at 99: the last steps follow the last byte. */
             updateProgress?: number;
         };
         /** @description The running boot, for bench scripts without a shell (tools/hil/, ADR 0119). */
@@ -5206,7 +5206,7 @@ export interface components {
              * @enum {string}
              */
             unavailableCode?: "clock_not_set" | "upstream_failed";
-            /** @description Absent from speakers that predate the Core lane. */
+            /** @description Absent from speakers that predate updates fetched by the speaker itself. */
             core?: components["schemas"]["CoreReleases"];
         };
         NowPlaying: {
@@ -5332,7 +5332,7 @@ export interface components {
             models: string[];
             installable: boolean;
             installed?: boolean;
-            /** @description The speaker restarts into the installed slot on its own: a Core release it fetched itself (POST /api/core-update). */
+            /** @description The speaker restarts into the installed slot on its own: a release it fetched itself (POST /api/core-update). */
             restarting?: boolean;
             /** @description Slot written. */
             slot?: string;
@@ -5440,7 +5440,7 @@ export interface components {
         };
         /** @description SoundTap: the running version and, on a speaker, the newest stable release when it is newer. POST /api/core-update installs it. */
         CoreReleases: {
-            /** @description The running Core version; empty off a speaker. */
+            /** @description The running SoundTap version; empty off a speaker. */
             current: string;
             latest: components["schemas"]["ReleaseRef"] | null;
         };

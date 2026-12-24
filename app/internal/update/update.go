@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-// Package update discovers signed SoundTap releases for the Core installer.
+// Package update discovers signed SoundTap releases for the release installer.
 package update
 
 import (
@@ -33,7 +33,7 @@ var (
 	errSignatureTooLarge = errors.New("signature too large")
 )
 
-// coreDownloadTimeout bounds a Core package's download and install together, as the
+// coreDownloadTimeout bounds a release package's download and install together, as the
 // install lane bounds an upload (uploadReadTimeout in internal/web).
 const coreDownloadTimeout = 20 * time.Minute
 
@@ -56,7 +56,7 @@ type Asset struct {
 	Digest string `json:"digest"`
 }
 
-// ErrNotUpdatable means this instance can't install a Core release (not an installed speaker).
+// ErrNotUpdatable means this instance can't install a release (not an installed speaker).
 var ErrNotUpdatable = errors.New("updates are only available on an installed speaker")
 
 // ErrClockNotSet means NTP has not set the speaker's clock since this boot, so it does not
@@ -87,7 +87,7 @@ type Manager struct {
 	relMu  sync.Mutex
 	rels   []Release // every non-draft release
 	relsAt time.Time
-	// Core downloads: the package streams straight into the install, which writes NAND as
+	// Release downloads: the package streams straight into the install, which writes NAND as
 	// it goes, so the client may take as long as the install lane gives an upload.
 	coreDownload *http.Client
 	// clockSynced reports whether NTP has set the clock since boot (clocksync.Synced); a
@@ -95,7 +95,7 @@ type Manager struct {
 	clockSynced func() bool
 	// clockWait and clockPoll bound that wait; tests shorten them.
 	clockWait, clockPoll time.Duration
-	// keys verify the Core release signature.
+	// keys verify the release signature.
 	keys []string
 }
 
@@ -108,7 +108,7 @@ const (
 	releasePages    = 5
 )
 
-// CoreInstaller supplies the running image and installs the offered Core release.
+// CoreInstaller supplies the running image and installs the offered release.
 type CoreInstaller interface {
 	CoreVersion() string
 	InstallCore(ctx context.Context) error
@@ -123,13 +123,13 @@ func New(version string, log *slog.Logger) *Manager {
 	}
 }
 
-// SetCoreInstaller enables Core updates.
+// SetCoreInstaller enables release updates.
 func (m *Manager) SetCoreInstaller(core CoreInstaller) { m.core = core }
 
 // Version returns the running version the Manager was built with.
 func (m *Manager) Version() string { return m.version }
 
-// Update modes, reported to the UI so it can say why Core updates are off.
+// Update modes, reported to the UI so it can say why release updates are off.
 const (
 	// ModeFirmware: soundtapd runs from a flashed SoundTap image.
 	ModeFirmware = "firmware"
@@ -146,7 +146,7 @@ func (*Manager) Mode() string {
 	return ModeUnmanaged
 }
 
-// Updatable reports whether this speaker can install a Core release.
+// Updatable reports whether this speaker can install a release.
 func (m *Manager) Updatable() bool { return m.Mode() == ModeFirmware && m.core != nil }
 
 // UpdateInfo reports the running version, the latest available stable release, its
@@ -178,7 +178,7 @@ func (m *Manager) UpdateInfo(ctx context.Context) (string, string, string, bool,
 	return installed, latest, "https://github.com/" + Repo + "/releases/tag/" + tag, true, nil
 }
 
-// UpdateToLatest installs the offered Core release.
+// UpdateToLatest installs the offered release.
 func (m *Manager) UpdateToLatest(ctx context.Context) error {
 	if m.Mode() != ModeFirmware || m.core == nil {
 		return ErrNotUpdatable
@@ -223,7 +223,7 @@ func (r *Release) Withdrawn() bool {
 // ErrReleaseList means the check failed before a package could be selected.
 var ErrReleaseList = errors.New("could not fetch the SoundTap release list")
 
-// ErrCoreCurrent means no published Core release is newer than the running one.
+// ErrCoreCurrent means no published release is newer than the running one.
 var ErrCoreCurrent = errors.New("no newer SoundTap release")
 
 // tagVersion is the version in a release tag: v<version>, or os-v<version> up to the
@@ -263,7 +263,7 @@ func coreAsset(tag string) (string, bool) {
 	return "SoundTap-" + strings.TrimPrefix(tag, "v") + ".stu", true
 }
 
-// LatestCore returns the highest Core release this speaker is offered (offered) if it is
+// LatestCore returns the highest release this speaker is offered (offered) if it is
 // newer than running, the version in /etc/soundtap/os-version, and nil otherwise. A running
 // version that is not one (a development image) is offered nothing: it has no line to move
 // along.
@@ -296,7 +296,7 @@ func (m *Manager) LatestCore(ctx context.Context, running string) (*Release, err
 	return best, nil
 }
 
-// CorePackage is a Core release on its way to the install lane: the package as a
+// CorePackage is a release on its way to the install lane: the package as a
 // stream, never stored (the speaker has no room for it), with its <asset>.sig.
 type CorePackage struct {
 	Tag       string
@@ -308,7 +308,7 @@ type CorePackage struct {
 // sigMax bounds a .sig: one signed statement (ADR 0048).
 const sigMax = release.SigMax
 
-// OpenCore fetches the signature of the newest Core release that is newer than running
+// OpenCore fetches the signature of the newest release that is newer than running
 // and opens its package for reading. Only that release: an older one or Bose's firmware
 // goes in through an upload, with its own confirmation (ADR 0048). The signature is
 // checked by the install lane before the first byte is written. The caller closes Body.
@@ -363,7 +363,7 @@ func coreURL(tag string) (string, error) {
 }
 
 // coreSignature fetches the signature of tag's package at base and checks it is that
-// release's: Core, production, the tag's version (ADR 0048). It gives the signature and
+// release's: kind core, production, the tag's version (ADR 0048). It gives the signature and
 // its statement.
 func (m *Manager) coreSignature(ctx context.Context, base, tag string) (string, release.Statement, error) {
 	var none release.Statement
@@ -379,7 +379,7 @@ func (m *Manager) coreSignature(ctx context.Context, base, tag string) (string, 
 		return "", none, err
 	}
 	// The install lane verifies again and holds the digest to the bytes; this refuses,
-	// before the download, a .sig that is not this release: Core, production, the tag's
+	// before the download, a .sig that is not this release: kind core, production, the tag's
 	// version (ADR 0048).
 	statement, err := release.Verify(m.keys, sig, release.KindCore)
 	if err != nil {
@@ -424,9 +424,9 @@ func (m *Manager) clockSet(ctx context.Context) error {
 }
 
 // allReleases is the repo's releases that are neither drafts nor withdrawn, one GitHub
-// call per releasesTTL for the app and the Core lane together. A withdrawn release is
+// call per releasesTTL for the app and system updates together. A withdrawn release is
 // handled as if it were not there: never latest, never installed by its tag, never
-// offered as a Core update. A speaker that already runs it stays on it, since nothing
+// offered as an update. A speaker that already runs it stays on it, since nothing
 // here moves a speaker back.
 // Every GitHub contact starts here, so none is made before the clock is set; the wait
 // is outside the lock.

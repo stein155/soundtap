@@ -92,7 +92,7 @@ type Server struct {
 	mdns         Hostnamer
 	mdnsMu       sync.Mutex // guards mdns (set after serving starts, once the IP is known)
 	mqtt         MQTTBridge
-	update       *update.Manager        // release lookup and the Core install
+	update       *update.Manager        // release lookup and the release install
 	np           *nowplaying.Enricher   // live track/artist/cover for playing stations
 	spotifyTrack atomic.Pointer[string] // the URI of what Spotify plays, from librespot's hook
 	log          *slog.Logger
@@ -505,7 +505,7 @@ const firmwareUploadPath = firmware.UploadPath
 // coreUpdatePath installs the newest SoundTap release the speaker finds.
 const coreUpdatePath = "/api/core-update"
 
-// streamCore downloads the newest Core release newer than the running one and streams it
+// streamCore downloads the newest release newer than the running one and streams it
 // into the install lane, which writes its report to w (firmware.Handler.InstallStream).
 func (s *Server) streamCore(ctx context.Context, w http.ResponseWriter) error {
 	running, _ := s.osBuild()
@@ -524,7 +524,7 @@ func (s *Server) streamCore(ctx context.Context, w http.ResponseWriter) error {
 }
 
 // updateCore maps POST /api/core-update onto the update manager and the install lane:
-// the speaker downloads the newest Core release that is newer than the one running and
+// the speaker downloads the newest release that is newer than the one running and
 // streams it into the same install an upload gets (ADR 0048). It needs no press: the speaker
 // fetches the release itself and installs it only when its .sig verifies (ADR 0048). The
 // answer is the install's report; after a successful install the speaker restarts into the

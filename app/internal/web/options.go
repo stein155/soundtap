@@ -38,7 +38,7 @@ type Options struct {
 	TuneIn     *tunein.Client
 	Backend    Backend
 	Settings   *settings.Store
-	Update     *update.Manager      // release lookup and the Core install
+	Update     *update.Manager      // release lookup and the release install
 	NowPlaying *nowplaying.Enricher // live track/artist/cover for playing stations
 	Home       string               // the state directory
 	Log        *slog.Logger
@@ -115,7 +115,7 @@ type FirmwareOptions struct {
 	Failed   func()
 }
 
-// New builds a Server from o. Update installs Core releases and NowPlaying enriches
+// New builds a Server from o. Update installs releases and NowPlaying enriches
 // now-playing with live track metadata; the server only maps them onto HTTP.
 func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd passes Options by value
 	sub, err := fs.Sub(distFS, "dist")

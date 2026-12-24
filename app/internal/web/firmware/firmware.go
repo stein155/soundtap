@@ -81,8 +81,8 @@ type Report struct {
 	Models      []string         `json:"models"`
 	Installable bool             `json:"installable"`
 	Installed   bool             `json:"installed,omitempty"`
-	// Restarting says the speaker restarts into the installed slot on its own: a Core
-	// release it fetched itself (POST /api/core-update).
+	// Restarting says the speaker restarts into the installed slot on its own: a release it
+	// fetched itself (POST /api/core-update).
 	Restarting  bool   `json:"restarting,omitempty"`
 	Slot        string `json:"slot,omitempty"`        // slot written
 	RunningSlot string `json:"runningSlot,omitempty"` // slot still booting
@@ -555,8 +555,8 @@ func (s *Handler) settleBootGuard(settle func(*flash.Installer, flash.Reader) er
 // ErrInstallBusy means another install, restore or reset holds the install lock.
 var ErrInstallBusy = errors.New("another firmware operation is in progress")
 
-// InstallStream installs a package that does not arrive as the request body: a Core
-// release the speaker downloads itself (ADR 0048). open runs once the install lock is
+// InstallStream installs a package that does not arrive as the request body: a release
+// the speaker downloads itself (ADR 0048). open runs once the install lock is
 // held and returns the package as a stream, its size (-1 if unknown) and its .sig. The
 // install is the one an upload with ?install=1 gets, with the plain confirmation, so a
 // package signed as older or as Bose's firmware is refused there. An error from open, a
@@ -625,7 +625,7 @@ func (s *Handler) restartAfterInstall(w http.ResponseWriter) {
 		err := s.rebootFn()
 		if err != nil {
 			if s.log != nil {
-				s.log.Error("restart after the Core update", "err", err)
+				s.log.Error("restart after the fetched update", "err", err)
 			}
 
 			if s.firmwareActiveFn != nil {

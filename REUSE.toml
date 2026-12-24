@@ -76,7 +76,7 @@ path = [
   # Hardware evidence, kept as captured.
   "os/tests/fixtures/**",
   "os/tests/boot/testdata/**",
-  # Each Core release's hardware reports and evidence, kept as tested (RELEASING.md).
+  # Each release's hardware reports and evidence, kept as tested (RELEASING.md).
   "releases/**",
 ]
 SPDX-FileCopyrightText = "2026 SoundTap contributors"
