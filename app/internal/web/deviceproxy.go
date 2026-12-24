@@ -70,8 +70,9 @@ func proxyTimeout(route string) time.Duration {
 		return ConfirmWindow + bluetoothClearDeadline + pressSlack
 	case route == restorePath, route == "/api/factory-reset":
 		return ConfirmWindow + restoreDeadline + pressSlack
-	case needsPress(&http.Request{Method: http.MethodPost, URL: &url.URL{Path: route}}) &&
-		route != firmwareUploadPath && route != coreUpdatePath && route != updatePath:
+	case needsPress(&http.Request{Method: http.MethodPost, URL: &url.URL{Path: route}}):
+		// Neither an upload (the press is for ?install=1, not in route) nor a fetched update
+		// needs the press: both get their own time below.
 		return ConfirmWindow + pressSlack
 	case route == firmwareUploadPath, route == "/api/speaker/notify":
 		return uploadReadTimeout
