@@ -45,6 +45,10 @@ DENY = (
     "IPV6_SIT",
     "IPV6_TUNNEL",
     "IPV6_MIP6",
+    # No user namespace: there a process is "root" with every capability over ids it maps
+    # itself, the one other way to user 0 that soundtapd's seccomp filter does not watch
+    # (ADR 0066).
+    "NAMESPACES",
 )
 REQUIRE = (
     "STRICT_KERNEL_RWX",
@@ -60,6 +64,10 @@ REQUIRE = (
     "IPV6",
     "NF_TABLES_INET",
     "NF_TABLES_IPV6",
+    # soundtapd's filter that refuses user and group 0 (ADR 0066): without it soundtapd,
+    # which keeps CAP_SETUID to start the media daemons, could make itself root again.
+    "SECCOMP",
+    "SECCOMP_FILTER",
 )
 # Seconds before a panic resets the board (below 0: at once); 0 waits for ever.
 NONZERO = ("PANIC_TIMEOUT",)

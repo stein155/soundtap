@@ -165,6 +165,10 @@ func run(opt options, serial string, log *slog.Logger) int {
 
 	useRootHelper(&names, log)
 
+	if opt.denyRootCheck {
+		return denyRootCheck()
+	}
+
 	if opt.printOSAPI {
 		fmt.Println(osapi.Need())
 
@@ -548,6 +552,7 @@ type options struct {
 	listen, home, deviceID, name string
 	noAudio, dev                 bool
 	printIdentity, printOSAPI    bool
+	denyRootCheck                bool
 }
 
 // defineOptions defines soundtapd's flags; the options hold their values once main has
@@ -566,6 +571,8 @@ func defineOptions(defaultName, defaultDeviceID string) *options {
 		"print this speaker's stable identity and exit")
 	flag.BoolVar(&opt.printOSAPI, "os-api", false,
 		"print the SoundTap level this build needs and exit (ADR 0140)")
+	flag.BoolVar(&opt.denyRootCheck, "deny-root-check", false,
+		"ask the kernel for user and group 0, print its answers and exit: the hardware test's probe (ADR 0066)")
 
 	return &opt
 }

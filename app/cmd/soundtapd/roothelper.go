@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 
 	"github.com/stein155/soundtap/app/internal/bco"
 	"github.com/stein155/soundtap/app/internal/childproc"
@@ -29,8 +30,9 @@ import (
 var rootHelper *rootd.Client
 
 // useRootHelper drops the ambient and inheritable capabilities soundtapd arrived with, so
-// no child inherits them, and points every root-only step at soundtap-root when init named
-// it, names' hostname too. It runs before anything is started.
+// no child inherits them, refuses itself and every child user and group 0 (denyRoot), and
+// points every root-only step at soundtap-root when init named it, names' hostname too. It
+// runs before anything is started.
 func useRootHelper(names *identity.NameFiles, log *slog.Logger) {
 	if os.Geteuid() != 0 {
 		err := childproc.ClearAmbient()
@@ -42,6 +44,8 @@ func useRootHelper(names *identity.NameFiles, log *slog.Logger) {
 		if err != nil {
 			log.Warn("inheritable capabilities stay", "err", err)
 		}
+
+		denyRoot(log)
 	}
 
 	helper := rootd.FromEnv()
@@ -57,6 +61,60 @@ func useRootHelper(names *identity.NameFiles, log *slog.Logger) {
 	oled.ExportGPIO = helper.ExportGPIO
 	bco.Power = func() (func(on bool) error, func(), error) { return helper.BCOPower, func() {}, nil }
 	names.SetHostname = func(b []byte) error { return helper.SetHostname(string(b)) }
+}
+
+// denyRoot closes the way back to root that CAP_SETUID and CAP_SETGID leave open (ADR
+// 0066): soundtapd keeps both to start the media daemons as their users, and with them alone
+// code running inside it could call setuid(0) and own every file of root's. A kernel that
+// refuses the filter does not stop the speaker: it runs without this wall and says so.
+func denyRoot(log *slog.Logger) {
+	if !childproc.HasCap(childproc.CapSetuid) && !childproc.HasCap(childproc.CapSetgid) {
+		return // a development run: nothing to take root with
+	}
+
+	err := childproc.DenyRoot()
+	if err != nil {
+		log.Error("no seccomp filter: soundtapd could make itself root again", "err", err)
+
+		return
+	}
+
+	log.Info("seccomp filter on: no call sets user or group 0 from here on")
+}
+
+// Exit codes of `soundtapd -deny-root-check`.
+const (
+	exitRootTaken  = 1
+	exitNotChecked = 2
+)
+
+// denyRootCheck is `soundtapd -deny-root-check`, the hardware test's probe of the filter (ADR
+// 0066). Started as `soundtap-root exec-soundtapd /opt/soundtap/soundtapd -deny-root-check`
+// it is what the daemon is at that point: soundtapd's user, its six capabilities and, since
+// useRootHelper, the filter. It asks for user and group 0 each way and prints the kernel's
+// answers; 0 when every call was refused.
+func denyRootCheck() int {
+	if !childproc.HasCap(childproc.CapSetuid) || !childproc.HasCap(childproc.CapSetgid) {
+		fmt.Println("not checked: without CAP_SETUID and CAP_SETGID the kernel refuses these calls anyway")
+
+		return exitNotChecked
+	}
+
+	code := 0
+
+	for _, attempt := range childproc.AttemptRoot() {
+		if errors.Is(attempt.Err, syscall.EPERM) {
+			fmt.Println(attempt.Call+":", "refused")
+
+			continue
+		}
+
+		fmt.Println(attempt.Call+":", "NOT refused:", attempt.Err)
+
+		code = exitRootTaken
+	}
+
+	return code
 }
 
 // rebootSystem reboots the speaker: through soundtap-root, or BusyBox's reboot as root.

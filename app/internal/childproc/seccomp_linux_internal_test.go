@@ -324,19 +324,9 @@ func denyRootChild(t *testing.T) {
 		t.Skip("refusing root to a process that could take it needs root")
 	}
 
-	refused := map[string]error{
-		"setuid(0)":          syscall.Setuid(0),
-		"setresuid(0, 0, 0)": syscall.Setresuid(0, 0, 0),
-		"setreuid(-1, 0)":    syscall.Setreuid(-1, 0),
-		"setgid(0)":          syscall.Setgid(0),
-		"setresgid(0, 0, 0)": syscall.Setresgid(0, 0, 0),
-		"setgroups([0])":     syscall.Setgroups([]int{0}),
-		"setfsuid(0)":        unix.Setfsuid(0),
-		"setfsgid(0)":        unix.Setfsgid(0),
-	}
-	for call, err := range refused {
-		if !errors.Is(err, syscall.EPERM) {
-			t.Errorf("%s: %v, want EPERM", call, err)
+	for _, attempt := range AttemptRoot() {
+		if !errors.Is(attempt.Err, syscall.EPERM) {
+			t.Errorf("%s: %v, want EPERM", attempt.Call, attempt.Err)
 		}
 	}
 

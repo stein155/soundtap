@@ -5,7 +5,15 @@
 
 package childproc
 
-import "golang.org/x/sys/unix"
+import (
+	"errors"
+	"fmt"
+	"runtime"
+	"syscall"
+	"unsafe"
+
+	"golang.org/x/sys/unix"
+)
 
 // idRule is what the filter does with one system call that sets a user id, a group id or
 // the group list.
@@ -45,8 +53,63 @@ const (
 	threeIDs = 3
 )
 
-// idTables are the calls per GOARCH. Not written yet.
-func idTables() map[string]idTable { return nil }
+// idCalls is how many calls set a user id, a group id or the group list.
+const idCalls = 9
+
+// archCalls is one architecture's numbers for those calls, in the order of the names in
+// idTables: wide for the calls that take 32-bit ids, narrow for the 16-bit ones beside them
+// where the architecture has both (32-bit ARM, where the wide ones are named *32).
+type archCalls struct {
+	arch   uint32
+	wide   [idCalls]uint32
+	narrow *[idCalls]uint32
+}
+
+// idTables are the calls per GOARCH: the speaker's (arm), and the two the tests and a
+// development run meet. The numbers are the kernel's and never change; the test reads them
+// against x/sys's generated tables.
+func idTables() map[string]idTable {
+	names := [idCalls]idCall{
+		{name: "setuid", rule: refuseZero, ids: oneID},
+		{name: "setgid", rule: refuseZero, ids: oneID},
+		{name: "setreuid", rule: refuseZero, ids: twoIDs},
+		{name: "setregid", rule: refuseZero, ids: twoIDs},
+		{name: "setgroups", rule: refuseList},
+		{name: "setresuid", rule: refuseZero, ids: threeIDs},
+		{name: "setresgid", rule: refuseZero, ids: threeIDs},
+		{name: "setfsuid", rule: refuseZero, ids: oneID},
+		{name: "setfsgid", rule: refuseZero, ids: oneID},
+	}
+	arches := map[string]archCalls{
+		"arm": {
+			arch:   unix.AUDIT_ARCH_ARM,
+			wide:   [idCalls]uint32{213, 214, 203, 204, 206, 208, 210, 215, 216},
+			narrow: &[idCalls]uint32{23, 46, 70, 71, 81, 164, 170, 138, 139},
+		},
+		"amd64": {arch: unix.AUDIT_ARCH_X86_64, wide: [idCalls]uint32{105, 106, 113, 114, 116, 117, 119, 122, 123}},
+		"arm64": {arch: unix.AUDIT_ARCH_AARCH64, wide: [idCalls]uint32{146, 144, 145, 143, 159, 147, 149, 151, 152}},
+	}
+	tables := make(map[string]idTable, len(arches))
+
+	for goarch, numbers := range arches {
+		table := idTable{arch: numbers.arch}
+
+		for i, call := range names {
+			call.nr = numbers.wide[i]
+
+			if numbers.narrow != nil {
+				table.calls = append(table.calls, idCall{name: call.name, nr: numbers.narrow[i], rule: refuseCall})
+				call.name += "32"
+			}
+
+			table.calls = append(table.calls, call)
+		}
+
+		tables[goarch] = table
+	}
+
+	return tables
+}
 
 // Where the filter reads in the kernel's struct seccomp_data: the call's number, the call
 // table it came through, and six 64-bit arguments. Every architecture above is little
@@ -76,9 +139,118 @@ const (
 	listBlock = 4 // load, compare, refuse, allow
 )
 
-// denyRootProgram is the seccomp filter for table. Not written yet.
-func denyRootProgram(idTable) []unix.SockFilter { return nil }
+func load(offset uint32) unix.SockFilter { return unix.SockFilter{Code: opLoad, K: offset} }
 
-// DenyRoot will keep this process and what it starts from taking user or group 0 (ADR 0066).
-// Not written yet.
-func DenyRoot() error { return nil }
+func ret(verdict uint32) unix.SockFilter { return unix.SockFilter{Code: opReturn, K: verdict} }
+
+// ifNot skips the next skip instructions unless the loaded word is value.
+func ifNot(value uint32, skip uint8) unix.SockFilter {
+	return unix.SockFilter{Code: opJumpEq, Jt: 0, Jf: skip, K: value}
+}
+
+func arg(n uint8) uint32 { return seccompArgs + seccompArgSize*uint32(n) }
+
+// denyRootProgram is the seccomp filter (classic BPF) for table. A call that came through
+// another architecture's table kills the process: its numbers mean other calls, and the
+// speaker's kernel has no second table. Then one block per call, each ending in a verdict,
+// so the number stays loaded for the next block; whatever no block names is allowed.
+func denyRootProgram(table idTable) []unix.SockFilter {
+	prog := []unix.SockFilter{
+		load(seccompArch),
+		{Code: opJumpEq, Jt: skipOne, Jf: 0, K: table.arch},
+		ret(unix.SECCOMP_RET_KILL_PROCESS),
+		load(seccompNr),
+		{Code: opJumpGE, Jt: 0, Jf: skipOne, K: x32Bit},
+		ret(retEPERM),
+	}
+
+	for _, call := range table.calls {
+		switch call.rule {
+		case refuseCall:
+			prog = append(prog, ifNot(call.nr, skipOne), ret(retEPERM))
+		case refuseZero:
+			prog = append(prog, ifNot(call.nr, perID*call.ids+skipOne))
+
+			for n := range call.ids {
+				prog = append(prog, load(arg(n)), ifNot(0, skipOne), ret(retEPERM))
+			}
+
+			prog = append(prog, ret(retAllow))
+		case refuseList:
+			prog = append(prog, ifNot(call.nr, listBlock),
+				load(arg(0)), ifNot(0, skipOne), ret(retAllow), ret(retEPERM))
+		default: // a rule this filter does not know: refuse the call
+			prog = append(prog, ifNot(call.nr, skipOne), ret(retEPERM))
+		}
+	}
+
+	return append(prog, ret(retAllow))
+}
+
+// RootAttempt is one call that asks for user or group 0, and the kernel's answer.
+type RootAttempt struct {
+	Call string
+	Err  error
+}
+
+// AttemptRoot asks for user 0 and group 0 each way a caller can and returns the kernel's
+// answers: EPERM each under DenyRoot. It is the probe of the hardware test and of the tests
+// here. An answer of nil means this process has just taken root; it must end.
+func AttemptRoot() []RootAttempt {
+	return []RootAttempt{
+		{"setuid(0)", syscall.Setuid(0)},
+		{"setreuid(-1, 0)", syscall.Setreuid(-1, 0)},
+		{"setresuid(0, 0, 0)", syscall.Setresuid(0, 0, 0)},
+		{"setfsuid(0)", unix.Setfsuid(0)},
+		{"setgid(0)", syscall.Setgid(0)},
+		{"setregid(-1, 0)", syscall.Setregid(-1, 0)},
+		{"setresgid(0, 0, 0)", syscall.Setresgid(0, 0, 0)},
+		{"setfsgid(0)", unix.Setfsgid(0)},
+		{"setgroups([0])", syscall.Setgroups([]int{0})},
+	}
+}
+
+var (
+	errNoIDTable     = errors.New("no system call table for this architecture")
+	errThreadOutside = errors.New("a thread did not take the seccomp filter")
+)
+
+// DenyRoot installs a seccomp filter on every thread of this process, for good and for
+// everything it starts: no call can set a user or group id to 0 any more, nor fill the group
+// list, so a process that holds CAP_SETUID and CAP_SETGID to start others as their users
+// cannot make itself root again (ADR 0066). It sets no_new_privs, which an unprivileged
+// process needs to install a filter: an exec no longer honours a set-id bit or a file
+// capability, and nothing the speaker runs has either.
+func DenyRoot() error {
+	table, ok := idTables()[runtime.GOARCH]
+	if !ok {
+		return fmt.Errorf("%w: %s", errNoIDTable, runtime.GOARCH)
+	}
+
+	prog := denyRootProgram(table)
+	//nolint:gosec // G115: under a hundred instructions
+	fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]}
+
+	// Both calls on one thread: the filter is copied, with no_new_privs, from the thread
+	// that asks (SECCOMP_FILTER_FLAG_TSYNC) to all the others, or to none.
+	runtime.LockOSThread()
+
+	defer runtime.UnlockOSThread()
+
+	_, _, errno := syscall.RawSyscall6(syscall.SYS_PRCTL, unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0, 0)
+	if errno != 0 {
+		return fmt.Errorf("set no_new_privs: %w", errno)
+	}
+
+	outside, _, errno := syscall.RawSyscall(unix.SYS_SECCOMP,
+		unix.SECCOMP_SET_MODE_FILTER, unix.SECCOMP_FILTER_FLAG_TSYNC, uintptr(unsafe.Pointer(&fprog)))
+	if errno != 0 {
+		return fmt.Errorf("install the seccomp filter: %w", errno)
+	}
+
+	if outside != 0 {
+		return fmt.Errorf("%w: thread %d", errThreadOutside, outside)
+	}
+
+	return nil
+}

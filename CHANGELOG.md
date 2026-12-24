@@ -16,6 +16,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Wireless Link: the speaker's own program uses less of the processor while it plays, about a quarter less as the leader of a group and over a third less as a follower. It asked the sound chip for room many times more often than needed.
 
+### Security
+
+- The speaker's own program can no longer make itself the system's administrator again. It runs as an ordinary user but could have switched back, so a fault in it would have reached the parts that only an update may write. The system now refuses that switch, for it and for everything it starts.
+
 ## [v0.1.0-alpha.49] - 2026-12-25
 
 ### Added

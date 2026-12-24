@@ -67,6 +67,15 @@ func ClearInheritable() error { return nil }
 // DenyRoot is a no-op off Linux: there is no seccomp.
 func DenyRoot() error { return nil }
 
+// RootAttempt is one call that asks for user or group 0, and the kernel's answer.
+type RootAttempt struct {
+	Call string
+	Err  error
+}
+
+// AttemptRoot tries nothing off Linux.
+func AttemptRoot() []RootAttempt { return nil }
+
 // ExecAs only works on Linux.
 func ExecAs(string, []string, []uintptr, string, []string, []string) error {
 	return errNoExecAs

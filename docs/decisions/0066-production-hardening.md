@@ -1,6 +1,6 @@
 # 0066. Production hardening: read-only root, inbound filter, unprivileged daemons, bounded logs
 
-Status: accepted — 2026-10-21, revised 2026-11-28
+Status: accepted — 2026-10-21, revised 2026-11-28 and 2026-12-24
 
 ## Context
 
@@ -116,6 +116,37 @@ every thread first thing, so no child inherits a capability, and gives one back 
 tool needs it: Go raises it from soundtapd's permitted set into the child's inheritable and ambient
 sets between fork and exec.
 
+`CAP_SETUID` and `CAP_SETGID` alone would let code running inside soundtapd call `setuid(0)`. That
+gives no capability back (the bounding set holds the six), but user 0 owns `/dev/mtd*`,
+`/proc/sys/kernel/core_pattern`, soundtap-root's socket and every file of root's, which is all the
+NAND contract rests on. So right after it clears those sets, and before it starts anything,
+soundtapd sets `no_new_privs` and installs a seccomp filter on all its threads
+(`childproc.DenyRoot`), which every child inherits and nothing can take off again. The filter
+answers `EPERM` to:
+
+- `setuid`, `setreuid`, `setresuid`, `setfsuid`, `setgid`, `setregid`, `setresgid` and `setfsgid`
+  when one of their ids is 0. It reads the 32 bits of an argument the kernel reads, so `-1` ("leave
+  this id") and every other id pass: starting a daemon as its user is unchanged.
+- `setgroups` with any list but the empty one. A filter sees the list's length, not its contents,
+  and the empty list is all `childproc.RunAs` asks for; soundtapd's own groups were set by
+  soundtap-root before the exec.
+- the 16-bit forms of all nine on 32-bit ARM (`setuid` beside `setuid32`), whatever they ask: the
+  kernel reads only 16 bits of their ids, and Go and musl call the `*32` forms.
+
+A call made through another architecture's call table kills the process; the kernel has none
+(`OABI_COMPAT` is off). The table of call numbers is per architecture (`arm` for the speaker,
+`amd64` and `arm64` for the tests and a development run), and a test reads it against the kernel's
+own list. The kernel must have `CONFIG_SECCOMP_FILTER`, and no user namespaces
+(`CONFIG_NAMESPACES` off), the other way to an id 0; `kernel_config_check.py` holds both. When the
+filter cannot be installed soundtapd logs `no seccomp filter: soundtapd could make itself root
+again` as an error and runs on: a speaker that does not start is worse than this wall missing.
+`soundtapd -deny-root-check`, started as root through `soundtap-root exec-soundtapd`, is the
+hardware test's probe: it becomes what the daemon is (the user, the six capabilities, the filter),
+asks for user and group 0 each way and prints what the kernel answered.
+`no_new_privs` also means an exec from soundtapd honours no set-id bit and no file capability;
+nothing soundtapd starts has either (BusyBox is built without `FEATURE_SUID`, and the image keeps
+no xattrs).
+
 What soundtapd did as root, and where it went:
 
 | Class | What | How now |
@@ -129,7 +160,7 @@ What soundtapd did as root, and where it went:
 | | the firmware loader's search path and the WiLink's regional board configuration | init sets the path to `/run/soundtap-root/firmware`, where `soundtap-root wifi-board` links the region's file at boot ([ADR 0047](0047-wilink8-firmware-and-conf.md)); soundtapd writes neither |
 | (b) capabilities soundtapd keeps | `CAP_NET_BIND_SERVICE` | :80 |
 | | `CAP_NET_ADMIN`, `CAP_NET_RAW`, `CAP_NET_BIND_SERVICE` | raised for its network tools only (`childproc.NetTool`): ip, iw, ifconfig, wpa_supplicant, hostapd, udhcpc, udhcpd, dnsd, nft, ping, `lan-allow.sh`; nqptp keeps `CAP_NET_BIND_SERVICE` as before |
-| | `CAP_SETUID`, `CAP_SETGID`, `CAP_KILL` | starting the media daemons and ffmpeg as their users (`childproc.RunAs`) and stopping them |
+| | `CAP_SETUID`, `CAP_SETGID`, `CAP_KILL` | starting the media daemons and ffmpeg as their users (`childproc.RunAs`) and stopping them; a seccomp filter refuses user and group 0 and a group list (`childproc.DenyRoot`) |
 | (c) root, through soundtap-root | NAND erase and writes, ubiformat, the written slot's attach and read-only mount, `fw_setenv`, reboot, U-Boot's boot count in RTC SCRATCH2 (`/dev/mem`), the BCO's supply switch (`/dev/mem`), `sethostname`, exporting a GPIO line, `init.d/soundtap sync-clock` (the clock and `/mnt/nv/soundtap-clock`), `bt-ctl.sh` (BlueZ's pairing files), removing Spotify's stored login (Disconnect Spotify), removing and recreating Spotify's and BlueZ's state in a factory reset, and removing the init script's logs there | the requests below |
 
 Not kept: `CAP_SYS_TIME`, `CAP_SYS_BOOT`, `CAP_SYS_ADMIN`, `CAP_SYS_RAWIO`, `CAP_CHOWN`, `CAP_FOWNER`
@@ -197,7 +228,12 @@ outweighs keeping them across a reboot). For soundtapd's own user: dropping to i
 uploaded app would carry none, and the image keeps no xattrs); one capability set wide enough for
 NAND and `/dev/mem` (`CAP_SYS_RAWIO` and `CAP_DAC_OVERRIDE` are root in all but name); a generic
 run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new package for what
-`childproc.ExecAs` does in Go).
+`childproc.ExecAs` does in Go). For the way back to root: securebits (`SECBIT_NOROOT` takes root's
+capabilities away, which soundtapd never gets back anyway; it does not stop `setuid(0)`, and it is
+the uid that owns the files); starting each daemon through soundtap-root from a fixed list of
+(user, program), so that soundtapd holds neither `CAP_SETUID` nor `CAP_SETGID` (closes more, see
+the consequences, but moves every daemon start, its pipes and its supervision across the socket;
+it is the route to take if the filter ever cannot hold).
 
 ## Consequences
 
@@ -222,6 +258,18 @@ run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new pa
   selection through the helper, as an install does: the helper holds the NAND contract, not the
   package's provenance, which soundtapd checks. Moving the signature check into the helper is the
   next step if that boundary has to hold too.
+- That soundtapd, and whatever it starts, cannot become user 0 or group 0 again: the kernel refuses
+  the call. Still open to it, by design of the two capabilities: it can become any other user or
+  group on the speaker, so a media daemon's state (Spotify's stored login among it) and whatever a
+  non-root user or group owns are within its reach; only starting the daemons through soundtap-root
+  would close that. `CAP_KILL` lets it signal root's processes. The filter is soundtapd's own first
+  step, not something it is born with: before it, soundtapd has read only the arguments and
+  environment init gave it. Root's own processes (init, bt.sh, soundtap-root, bluetoothd) are not
+  filtered. And a kernel that refuses the filter leaves a speaker running without it, with an
+  error in the log (`/api/debug`).
+- A program soundtapd starts cannot gain anything from a set-id bit or a file capability
+  (`no_new_privs`). A new tool that needs a privilege gets a capability from soundtapd
+  (`childproc.NetTool`, `KeepCaps`) or a soundtap-root request.
 - Root still writes into directories soundtapd may write (`/run/soundtap`, `/mnt/nv`,
   `/mnt/nv/soundtap`, `/run/audio-bin/app`). Where both write they are sticky, and init removes a
   temporary name before it writes one, so a link soundtapd leaves there is not followed.
@@ -255,7 +303,8 @@ run-this-command helper (a hole as wide as root); util-linux `setpriv` (a new pa
 - `app/cmd/soundtap-root`; `app/internal/rootd` (`Server`, `Client`, `NewLayout`,
   `CheckEnvScript`); `app/internal/childproc/caps_linux.go` (`ExecAs`, `ClearAmbient`,
   `ClearInheritable`, `NetTool`,
-  `SoundtapdCaps`); `app/cmd/soundtapd/roothelper.go`; `flash.EnvKeys`, `flash.ConfirmBootCountVia`,
+  `SoundtapdCaps`); `app/internal/childproc/seccomp_linux.go` (`DenyRoot`, `idTables`);
+  `app/cmd/soundtapd/roothelper.go` (`useRootHelper`, `denyRoot`, `denyRootCheck`); `os/support/kernel_config_check.py`; `flash.EnvKeys`, `flash.ConfirmBootCountVia`,
   `flash.VerifyDir`.
 - `os/overlay/opt/soundtap/init/user.sh`: `grant_soundtapd`, `migrate_nv_owner`, `start_root_helper`,
   `mark_network_ready`; `os/overlay/etc/dbus-1/system.d/soundtapd.conf`;

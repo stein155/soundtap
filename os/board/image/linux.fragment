@@ -335,6 +335,10 @@ CONFIG_CMDLINE=""
 # be public. The four ST300 modules come from the read-only root filesystem, and init.d
 # closes module loading once they are in (modules_disabled, ADR 0048).
 # CONFIG_MODULE_SIG is not set
+# soundtapd's seccomp filter, which refuses every call that would set user or group 0 (ADR
+# 0066). omap2plus's default, named here so that a change of default fails the check.
+CONFIG_SECCOMP=y
+CONFIG_SECCOMP_FILTER=y
 CONFIG_STRICT_KERNEL_RWX=y
 CONFIG_STACKPROTECTOR_STRONG=y
 CONFIG_STRICT_DEVMEM=y
