@@ -62,8 +62,8 @@ func TestPodcastFileIsFoundOnTheBigHosts(t *testing.T) {
 	t.Parallel()
 
 	signed := "/file.mp3?aid=6b22df39de80d89d56694804&chid=6114541c545d640012cfb625&ci=" +
-		strings.Repeat("Zk9-_", 130) + "&pf=rss&range=bytes%3D0-&sv=sphinx%401.279.0&uid=0a1b2c&Expires=1798150000&Signature=" +
-		strings.Repeat("a~B", 60) + "__"
+		strings.Repeat("Zk9-_", 130) + "&pf=rss&range=bytes%3D0-&sv=sphinx%401.279.0&uid=0a1b2c" +
+		"&Expires=1798150000&Signature=" + strings.Repeat("a~B", 60) + "__"
 
 	hosts := []struct {
 		name string
