@@ -4,27 +4,37 @@
 import { useState, type ReactElement } from 'react';
 import { ConfirmSheet } from '../../components/molecules/ConfirmSheet';
 import type { StockSpeaker } from '../../lib/install/stock';
-import type { InstallKey, InstallT } from './messages';
+import type { InstallT } from './messages';
+
+// What the owner should know about the model first: SoundTap has not run on it yet, or no model
+// is known and it can be one of those. Null on a tested one.
+export type UntestedNote = 'untestedNote' | 'untestedSome' | null;
+
+export const noteOf = (known: StockSpeaker | null): UntestedNote => {
+  if (known === null) return 'untestedSome';
+  return known.untested === true ? 'untestedNote' : null;
+};
 
 // The question before the install on a model SoundTap has not run on yet (ADR 0145): what is not
 // known, what the owner is asked afterwards, and that the speaker goes back by itself without an
-// answer. ask() starts at once on every other model. The app's wizard and Add speaker share it.
+// answer. An unknown model gets it too, with the untested ones named. ask() starts at once on a
+// tested one. The app's wizard and Add speaker share it.
 export function useUntestedConfirm(
-  untested: boolean,
+  note: UntestedNote,
   t: InstallT,
   start: () => void
 ): { ask: () => void; sheet: ReactElement } {
   const [asking, setAsking] = useState(false);
   return {
     ask: () => {
-      if (untested) setAsking(true);
-      else start();
+      if (note === null) start();
+      else setAsking(true);
     },
     sheet: (
       <ConfirmSheet
         open={asking}
-        title={t('untestedNote')}
-        body={t('untestedText')}
+        title={t(note ?? 'untestedNote')}
+        body={t(note === 'untestedSome' ? 'untestedModels' : 'untestedText')}
         confirmLabel={t('untestedStart')}
         onConfirm={start}
         onClose={() => setAsking(false)}
@@ -33,15 +43,9 @@ export function useUntestedConfirm(
   };
 }
 
-const noteOf = (known: StockSpeaker | null): InstallKey | null => {
-  if (known === null) return 'untestedModels';
-  return known.untested === true ? 'untestedNote' : null;
-};
-
 // Whom the wizard installs on, what it says first about that model, and the start. A speaker the
 // search did not find (seen is empty) tells its model once it is in setup mode; only one
-// SoundTap has not run on yet changes what the wizard says. With no model at all the note names
-// the untested ones.
+// SoundTap has not run on yet, or no model at all, changes what the wizard says.
 export function useSubject(
   seen: StockSpeaker | null,
   told: StockSpeaker | null,
@@ -49,13 +53,14 @@ export function useSubject(
   run: (speaker: StockSpeaker | null) => void
 ): {
   speaker: StockSpeaker | null;
-  note: InstallKey | null;
+  note: UntestedNote;
   go: () => void;
   ask: () => void;
   sheet: ReactElement;
 } {
-  const untested = (seen ?? told)?.untested === true;
-  const speaker = untested ? (seen ?? told) : seen;
+  const known = seen ?? told;
+  const note = noteOf(known);
+  const speaker = known?.untested === true ? known : seen;
   const go = () => run(speaker);
-  return { speaker, note: noteOf(seen ?? told), go, ...useUntestedConfirm(untested, t, go) };
+  return { speaker, note, go, ...useUntestedConfirm(note, t, go) };
 }

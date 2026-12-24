@@ -86,21 +86,22 @@ const de: Messages = {
   untestedModel: 'SoundTap wurde auf diesem Modell noch nicht getestet.',
   trialTitle: 'Funktioniert SoundTap?',
   trialIntro:
-    'SoundTap wurde auf diesem Modell noch nicht getestet. Hören Sie Ton aus {name}, und funktioniert das WLAN?',
+    'SoundTap wurde auf diesem Modell noch nicht getestet. Hören Sie Ton aus {name}, und funktioniert das Netzwerk?',
   trialDeadline: 'Ohne Antwort kehrt {name} {when} von selbst zur vorherigen Software zurück.',
+  trialNoWayBack: '{name} kann nicht von selbst zur vorherigen Software zurückkehren.',
   trialSound: 'Testton abspielen',
   trialSoundFailed: 'Der Testton konnte nicht abgespielt werden.',
   trialWorks: 'Es funktioniert, SoundTap behalten',
   trialFails: 'Es funktioniert nicht, zurück',
-  trialBackTitle: 'SoundTap wieder verlassen?',
+  trialBackTitle: 'Zur vorherigen Software zurückkehren?',
   trialBackBody:
-    'Der Lautsprecher startet mit der vorherigen Software neu: Nach einer ersten Installation ist das die von Bose. Danach verschwindet er aus SoundTap. Sie bestätigen mit einer Taste am Lautsprecher.',
+    '{name} startet mit der vorherigen Software neu. Nach einer ersten Installation ist das die von Bose. Danach verschwindet der Lautsprecher aus SoundTap. Sie bestätigen mit einer Taste am Lautsprecher.',
   trialBackConfirm: 'Zurückkehren',
-  trialBackFailed: 'Der Lautsprecher ist nicht zurückgekehrt.',
+  trialBackFailed: 'Der Lautsprecher ist nicht zur vorherigen Software zurückgekehrt.',
   trialBackAlone:
-    'Die Tasten am Lautsprecher bewirken nichts? Dann lassen Sie die Frage offen: {name} kehrt {when} von selbst zurück.',
+    'Die Tasten am Lautsprecher bewirken nichts? Dann lassen Sie die Frage offen: {name} kehrt {when} von selbst zur vorherigen Software zurück.',
   trialLeaving:
-    '{name} kehrt zurück. Der Lautsprecher startet mit der vorherigen Software neu: Nach einer ersten Installation ist das die von Bose. Danach verschwindet er aus SoundTap.',
+    '{name} kehrt zur vorherigen Software zurück und startet neu. Nach einer ersten Installation ist das die von Bose. Danach verschwindet der Lautsprecher aus SoundTap.',
   trialKept: 'SoundTap bleibt auf {name}',
   trialFailed: 'Ihre Antwort konnte nicht gespeichert werden.',
   trialSoundMuted:
@@ -109,9 +110,9 @@ const de: Messages = {
   trialSaved:
     'Ihre Antwort ist gespeichert. Der Lautsprecher schließt das beim nächsten Neustart ab.',
   trialWaiting:
-    'Funktionieren Ton und WLAN auf diesem Lautsprecher? SoundTap bleibt nur, wenn Sie das bestätigen.',
+    'Funktionieren Ton und Netzwerk auf diesem Lautsprecher? SoundTap bleibt nur, wenn Sie das bestätigen.',
   trialUpdates:
-    'Updates warten, bis Sie sagen, ob Ton und WLAN auf diesem Lautsprecher funktionieren.',
+    'Updates warten, bis Sie sagen, ob Ton und Netzwerk auf diesem Lautsprecher funktionieren.',
   trialCheck: 'Antworten',
   yourStations: 'Presets',
   windowMinimize: 'Minimieren',

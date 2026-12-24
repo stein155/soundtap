@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, type ReactElement } from 'react';
-import { Spinner } from '../../../atoms/Spinner';
-import { Icon } from '../../../atoms/Icon';
 import {
   closeUpdateScreen,
   following,
@@ -16,11 +14,8 @@ import {
 } from '../../../../hooks/updates';
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
 import { useI18n } from '../../../../lib/i18n';
+import { DockNotice } from '../../../molecules/DockNotice';
 import { Updating } from './Updating';
-import { Text } from 'react-native';
-import { Tap } from '../../../../ui/Tap';
-import { color } from '../../../../ui/tokens';
-import { look } from './look';
 import { reload } from '../../../../ui/reload';
 
 // After a finished update this page still runs the old bundle; reload into the new one.
@@ -110,18 +105,11 @@ export function UpdateNotice({ rooms }: { readonly rooms: readonly Room[] }): Re
   if (!first || onShow(screen, screen === null ? undefined : runs.get(screen))) return null;
   const { room, run } = first;
   return (
-    <Tap onPress={() => openUpdateScreen(speakerArg(room))} style={look.pill}>
-      {run.phase === 'updated' ? (
-        <Icon.check
-          width={14}
-          height={14}
-          aria-hidden="true"
-          style={{ display: 'block', flexShrink: 0, color: color.onInk }}
-        />
-      ) : (
-        <Spinner small />
-      )}
-      <Text style={look.pillText}>{line(room.name, run)}</Text>
-    </Tap>
+    <DockNotice
+      icon={run.phase === 'updated' ? 'check' : 'spinner'}
+      onPress={() => openUpdateScreen(speakerArg(room))}
+    >
+      {line(room.name, run)}
+    </DockNotice>
   );
 }

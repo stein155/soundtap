@@ -82,31 +82,32 @@ const da: Messages = {
   untestedModel: 'SoundTap er ikke testet på denne model endnu.',
   trialTitle: 'Virker SoundTap?',
   trialIntro:
-    'SoundTap er ikke testet på denne model endnu. Kan du høre lyd fra {name}, og virker Wi-Fi?',
+    'SoundTap er ikke testet på denne model endnu. Kan du høre lyd fra {name}, og virker netværket?',
   trialDeadline:
     'Uden et svar går {name} {when} af sig selv tilbage til den software, den havde før.',
+  trialNoWayBack: '{name} kan ikke gå tilbage til den tidligere software af sig selv.',
   trialSound: 'Afspil testlyd',
   trialSoundFailed: 'Testlyden kunne ikke afspilles.',
   trialWorks: 'Det virker, behold SoundTap',
   trialFails: 'Det virker ikke, gå tilbage',
-  trialBackTitle: 'Gå tilbage fra SoundTap?',
+  trialBackTitle: 'Gå tilbage til den tidligere software?',
   trialBackBody:
-    'Højttaleren genstarter med den software, den havde før: efter en første installation er det Boses. Derefter forsvinder den fra SoundTap. Du bekræfter med en knap på højttaleren.',
+    '{name} genstarter med den software, den havde før. Efter en første installation er det Boses. Derefter forsvinder højttaleren fra SoundTap. Du bekræfter med en knap på højttaleren.',
   trialBackConfirm: 'Gå tilbage',
-  trialBackFailed: 'Højttaleren gik ikke tilbage.',
+  trialBackFailed: 'Højttaleren gik ikke tilbage til den tidligere software.',
   trialBackAlone:
-    'Sker der ikke noget, når du bruger knapperne på højttaleren? Så lad spørgsmålet stå: {name} går {when} tilbage af sig selv.',
+    'Sker der ikke noget, når du bruger knapperne på højttaleren? Så lad spørgsmålet stå: {name} går {when} af sig selv tilbage til den tidligere software.',
   trialLeaving:
-    '{name} går tilbage. Den genstarter med den software, den havde før: efter en første installation er det Boses. Derefter forsvinder den fra SoundTap.',
+    '{name} går tilbage til den tidligere software og genstarter. Efter en første installation er det Boses. Derefter forsvinder højttaleren fra SoundTap.',
   trialKept: 'SoundTap bliver på {name}',
   trialFailed: 'Dit svar kunne ikke gemmes.',
   trialSoundMuted:
     'Højttaleren er på lydløs, eller lydstyrken er 0. Skru op, og afspil testlyden igen.',
   trialSoundNone: 'Højttaleren kunne ikke afspille testlyden. Det tæller som ingen lyd.',
   trialSaved: 'Dit svar er gemt. Højttaleren gør det færdigt, næste gang den genstarter.',
-  trialWaiting: 'Virker lyd og Wi-Fi på denne højttaler? SoundTap bliver kun, hvis du siger det.',
+  trialWaiting: 'Virker lyd og netværk på denne højttaler? SoundTap bliver kun, hvis du siger det.',
   trialUpdates:
-    'Opdateringer venter, til du har svaret på, om lyd og Wi-Fi virker på denne højttaler.',
+    'Opdateringer venter, til du har svaret på, om lyd og netværk virker på denne højttaler.',
   trialCheck: 'Svar',
   yourStations: 'Forvalg',
   windowMinimize: 'Minimer',

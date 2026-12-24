@@ -177,6 +177,12 @@ export async function runsSoundTap(ip: string): Promise<boolean> {
   return body?.includes('"api"') ?? false;
 }
 
+// The id of the speaker SoundTap answers for at this origin (webBase); empty when it does not say.
+export async function soundTapId(origin: string): Promise<string> {
+  const body = await text(`${origin}/api/info`);
+  return /"id"\s*:\s*"(?<id>[^"]+)"/u.exec(body ?? '')?.groups?.['id'] ?? '';
+}
+
 // Whether Bose's update page answers: the speaker is in setup mode, or takes uploads on
 // its Wi-Fi address.
 export async function uploadOpen(ip: string): Promise<boolean> {

@@ -21,12 +21,13 @@ const hu: Record<InstallKey, string> = {
   confirmCheck: 'Tudomásul veszem, hogy a SoundTap lecseréli a Bose szoftverét ezen a hangszórón.',
   untestedNote: 'Ezen a modellen még nem próbálták ki',
   untestedText:
-    'A SoundTapet ezen a modellen még nem próbálták ki. A telepítés után megkérdezi, hogy működik-e a hang és a Wi-Fi. Ha 24 órán belül nem érkezik válasz, vagy egy óráig nincs hálózat, a hangszóró magától visszatér a Bose szoftveréhez.',
+    'A SoundTapet ezen a modellen még nem próbálták ki. A telepítés után megkérdezi, hogy működik-e a hang és a hálózat. Ha 24 órán belül nem érkezik válasz, vagy egy óráig nincs hálózat, a hangszóró magától visszatér a Bose szoftveréhez.',
   untestedStart: 'Telepítés mégis',
+  untestedSome: 'Még nem minden modellen próbálták ki',
   untestedModels:
-    'A SoundTapet a SoundTouch 30 és a SoundTouch 20 Series III modellen még nem próbálták ki. Ezeken utólag megkérdezi, hogy működik-e a hang és a Wi-Fi. Ha 24 órán belül nem érkezik válasz, vagy egy óráig nincs hálózat, a hangszóró magától visszatér a Bose szoftveréhez.',
+    'Ha ez egy SoundTouch 20 Series III vagy egy SoundTouch 30, azon a SoundTapet még nem próbálták ki. A telepítés után megkérdezi, hogy működik-e a hang és a hálózat. Ha 24 órán belül nem érkezik válasz, vagy egy óráig nincs hálózat, a hangszóró magától visszatér a Bose szoftveréhez.',
   untestedDone:
-    'A hangszóró újraindul. Ezután a SoundTap megkérdezi, hogy működik-e a hang és a Wi-Fi. A válasza nélkül a hangszóró visszatér a Bose szoftveréhez.',
+    'A hangszóró újraindul. Ezután a SoundTap megkérdezi, hogy működik-e a hang és a hálózat. A válasza nélkül a hangszóró visszatér a Bose szoftveréhez.',
   start: 'SoundTap telepítése',
   runText: 'Önnek nincs teendője. Hagyja bedugva a hangszórót. Ez néhány percig tart.',
   preparing: 'Előkészítés…',

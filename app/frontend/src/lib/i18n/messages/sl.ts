@@ -82,30 +82,31 @@ const sl: Messages = {
   untestedModel: 'SoundTap na tem modelu še ni bil preizkušen.',
   trialTitle: 'Ali SoundTap deluje?',
   trialIntro:
-    'SoundTap na tem modelu še ni bil preizkušen. Ali iz zvočnika {name} slišite zvok in ali Wi-Fi deluje?',
+    'SoundTap na tem modelu še ni bil preizkušen. Ali iz zvočnika {name} slišite zvok in ali omrežje deluje?',
   trialDeadline: 'Brez odgovora se zvočnik {name} {when} sam vrne na prejšnjo programsko opremo.',
+  trialNoWayBack: 'Zvočnik {name} se ne more sam vrniti na prejšnjo programsko opremo.',
   trialSound: 'Predvajaj preizkusni zvok',
   trialSoundFailed: 'Preizkusnega zvoka ni bilo mogoče predvajati.',
   trialWorks: 'Deluje, obdrži SoundTap',
   trialFails: 'Ne deluje, vrni se',
-  trialBackTitle: 'Želite nazaj s SoundTapa?',
+  trialBackTitle: 'Želite nazaj na prejšnjo programsko opremo?',
   trialBackBody:
-    'Zvočnik se znova zažene s prejšnjo programsko opremo: po prvi namestitvi je to oprema Bose. Nato izgine iz SoundTapa. Potrdite z gumbom na zvočniku.',
+    'Zvočnik {name} se znova zažene s prejšnjo programsko opremo. Po prvi namestitvi je to programska oprema Bose. Nato zvočnik izgine iz SoundTapa. Potrdite z gumbom na zvočniku.',
   trialBackConfirm: 'Vrni se',
   trialBackFailed: 'Zvočnik se ni vrnil na prejšnjo programsko opremo.',
   trialBackAlone:
-    'Gumbi na zvočniku ne delujejo? Potem pustite vprašanje brez odgovora: zvočnik {name} se {when} vrne sam.',
+    'Gumbi na zvočniku ne delujejo? Potem pustite vprašanje brez odgovora: zvočnik {name} se {when} sam vrne na prejšnjo programsko opremo.',
   trialLeaving:
-    'Zvočnik {name} se vrača na prejšnjo programsko opremo in se znova zaganja: po prvi namestitvi je to oprema Bose. Nato izgine iz SoundTapa.',
+    'Zvočnik {name} se znova zaganja in se vrača na prejšnjo programsko opremo. Po prvi namestitvi je to programska oprema Bose. Nato zvočnik izgine iz SoundTapa.',
   trialKept: 'SoundTap ostane na zvočniku {name}',
   trialFailed: 'Vašega odgovora ni bilo mogoče shraniti.',
   trialSoundMuted:
     'Zvočnik je utišan ali ima glasnost 0. Povečajte glasnost in znova predvajajte preizkusni zvok.',
   trialSoundNone: 'Zvočnik ni mogel predvajati preizkusnega zvoka. To pomeni, da zvok ne deluje.',
   trialSaved: 'Vaš odgovor je shranjen. Zvočnik bo postopek dokončal ob naslednjem zagonu.',
-  trialWaiting: 'Ali na tem zvočniku delujeta zvok in Wi-Fi? SoundTap ostane le, če to potrdite.',
+  trialWaiting: 'Ali na tem zvočniku delujeta zvok in omrežje? SoundTap ostane le, če to potrdite.',
   trialUpdates:
-    'Posodobitve počakajo, dokler ne poveste, ali na tem zvočniku delujeta zvok in Wi-Fi.',
+    'Posodobitve počakajo, dokler ne poveste, ali na tem zvočniku delujeta zvok in omrežje.',
   trialCheck: 'Odgovori',
   yourStations: 'Prednastavitve',
   windowMinimize: 'Pomanjšaj',

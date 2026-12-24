@@ -6,6 +6,7 @@ import { ConnectionBanner } from '../../components/molecules/ConnectionBanner';
 import { ErrorPage } from '../../components/molecules/ErrorPage';
 import { OfflineCard } from '../../components/organisms/OfflinePage';
 import { useLostSince } from './useLongLost';
+import { PressHere } from '../../components/molecules/PressPrompt/here';
 import { Toast } from '../../components/molecules/Toast';
 import { TopLayer } from '../../components/molecules/TopLayer';
 import { DrawerMenu } from '../../components/organisms/DrawerMenu';
@@ -81,15 +82,16 @@ function Notices({
 function Trial({ selected, errors, layers }: Omit<HomeOverlaysProps, 'children'>) {
   useTrialWatch(selected.rooms);
   const waiting = useTrials().size > 0;
-  const asked = useShownTrial() !== null;
+  const shown = useShownTrial();
   const [wanted, setWanted] = useState(false);
-  if (!wanted && (waiting || asked)) setWanted(true);
+  if (!wanted && (waiting || shown)) setWanted(true);
   if (!wanted) return null;
   return (
     <Suspense fallback={null}>
       <TrialSheet
         rooms={selected.rooms}
         notify={errors.notify}
+        press={shown && <PressHere speaker={shown.speaker} />}
         onOther={() => layers.show('speakers')}
       />
     </Suspense>

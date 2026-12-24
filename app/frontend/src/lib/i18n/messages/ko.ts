@@ -81,21 +81,22 @@ const ko: Messages = {
   untestedModel: '이 모델에서는 아직 SoundTap을 테스트하지 않았습니다.',
   trialTitle: 'SoundTap이 작동합니까?',
   trialIntro:
-    '이 모델에서는 아직 SoundTap을 테스트하지 않았습니다. {name}에서 소리가 들리고 Wi-Fi가 작동합니까?',
+    '이 모델에서는 아직 SoundTap을 테스트하지 않았습니다. {name}에서 소리가 들리고 네트워크가 작동합니까?',
   trialDeadline: '응답이 없으면 {name} 스피커는 {when} 자동으로 이전 소프트웨어로 돌아갑니다.',
+  trialNoWayBack: '{name} 스피커는 자동으로 이전 소프트웨어로 돌아갈 수 없습니다.',
   trialSound: '테스트 소리 재생',
   trialSoundFailed: '테스트 소리를 재생하지 못했습니다.',
   trialWorks: '작동함, SoundTap 유지',
   trialFails: '작동하지 않음, 되돌리기',
-  trialBackTitle: 'SoundTap에서 되돌리시겠습니까?',
+  trialBackTitle: '이전 소프트웨어로 돌아가시겠습니까?',
   trialBackBody:
-    '스피커가 이전 소프트웨어로 다시 시작됩니다. 처음 설치한 경우에는 Bose 소프트웨어입니다. 그 후 SoundTap에서 사라집니다. 스피커의 버튼으로 확인합니다.',
+    '{name} 스피커가 이전 소프트웨어로 다시 시작됩니다. 처음 설치한 경우에는 Bose 소프트웨어입니다. 그 후 스피커가 SoundTap에서 사라집니다. 스피커의 버튼으로 확인합니다.',
   trialBackConfirm: '되돌리기',
   trialBackFailed: '스피커가 이전 소프트웨어로 돌아가지 않았습니다.',
   trialBackAlone:
-    '스피커의 버튼이 작동하지 않습니까? 그러면 응답하지 말고 그대로 두십시오. {name} 스피커는 {when} 자동으로 돌아갑니다.',
+    '스피커의 버튼이 작동하지 않습니까? 그러면 응답하지 말고 그대로 두십시오. {name} 스피커는 {when} 자동으로 이전 소프트웨어로 돌아갑니다.',
   trialLeaving:
-    '{name} 스피커를 되돌리는 중입니다. 이전 소프트웨어로 다시 시작됩니다. 처음 설치한 경우에는 Bose 소프트웨어입니다. 그 후 SoundTap에서 사라집니다.',
+    '{name} 스피커가 이전 소프트웨어로 돌아가며 다시 시작됩니다. 처음 설치한 경우에는 Bose 소프트웨어입니다. 그 후 스피커가 SoundTap에서 사라집니다.',
   trialKept: '{name}에 SoundTap을 유지합니다',
   trialFailed: '응답을 저장하지 못했습니다.',
   trialSoundMuted:
@@ -104,8 +105,8 @@ const ko: Messages = {
     '스피커가 테스트 소리를 재생하지 못했습니다. 소리가 나지 않는 것으로 보면 됩니다.',
   trialSaved: '응답이 저장되었습니다. 스피커가 다음에 다시 시작될 때 완료됩니다.',
   trialWaiting:
-    '이 스피커에서 소리와 Wi-Fi가 작동합니까? 작동한다고 응답해야만 SoundTap이 유지됩니다.',
-  trialUpdates: '이 스피커에서 소리와 Wi-Fi가 작동하는지 응답할 때까지 업데이트할 수 없습니다.',
+    '이 스피커에서 소리와 네트워크가 작동합니까? 작동한다고 응답해야만 SoundTap이 유지됩니다.',
+  trialUpdates: '이 스피커에서 소리와 네트워크가 작동하는지 응답할 때까지 업데이트할 수 없습니다.',
   trialCheck: '응답하기',
   yourStations: '사전 설정',
   windowMinimize: '최소화',

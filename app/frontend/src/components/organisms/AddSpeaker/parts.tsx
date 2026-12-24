@@ -33,11 +33,14 @@ export function Head({
   eyebrow,
   title,
   text,
+  note,
   art,
 }: {
   readonly eyebrow?: string;
   readonly title: string;
   readonly text?: string;
+  // What to know before going on, under the text.
+  readonly note?: string | undefined;
   readonly art?: ReactNode;
 }): ReactElement {
   const centre = art !== undefined;
@@ -51,6 +54,7 @@ export function Head({
         {title}
       </Text>
       {text !== undefined && <Text style={[a.text, centre && a.centred]}>{text}</Text>}
+      {note !== undefined && <Text style={[a.text, a.know, centre && a.centred]}>{note}</Text>}
     </View>
   );
 }
@@ -219,10 +223,10 @@ export function Confirm({
         eyebrow={named(speaker)}
         title={t('confirmTitle')}
         text={t('confirmText')}
+        note={speaker.untested === true ? t('untestedNote') : undefined}
       />
       <Section title={t('confirmChanges')} />
       <View style={a.list}>
-        {speaker.untested === true && <Text style={a.item}>{`• ${t('untestedNote')}`}</Text>}
         <Text style={a.item}>{`• ${t('confirmOverwrite')}`}</Text>
         <Text style={a.item}>{`• ${t('confirmControl')}`}</Text>
         <Text style={a.item}>

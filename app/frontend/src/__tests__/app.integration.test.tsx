@@ -622,7 +622,7 @@ describe('App integration', () => {
     const sheet = await screen.findByRole('region', { name: 'Settings' });
     await userEvent.click(within(sheet).getByRole('button', { name: /Kitchen/u }));
     expect(
-      await screen.findByText('SoundTap was not tested on this model yet.')
+      await screen.findByText('SoundTap has not been tested on this model yet.')
     ).toBeInTheDocument();
     expect(screen.queryByText(/Preview, not validated/u)).toBeNull();
   }, 30000);

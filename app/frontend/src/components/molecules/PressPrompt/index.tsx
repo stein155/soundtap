@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { useSpeakerResource } from '../../../hooks/speaker/resource';
-import { ensureResource } from '../../../hooks/speaker/store';
 import { getVersion } from '../../../lib/api';
-import { onPressWait, settlePress, showPress, type PressWait } from '../../../lib/base';
-import { modelIcon } from '../../../lib/format';
+import { settlePress, showPress, type PressWait } from '../../../lib/base';
 import { useI18n } from '../../../lib/i18n';
 import { Bubble } from '../Toast';
 import { TopLayer } from '../TopLayer';
+import { useAsking, usePressHere, useWaits } from './press';
 import { color, inheritFont, weight } from '../../../ui/tokens';
 
 const s = StyleSheet.create({
@@ -29,12 +27,9 @@ const s = StyleSheet.create({
 // How often the speaker is asked whether it has seen the press.
 const PRESS_POLL_MS = 1000;
 
-// While a request waits for a key held on the speaker, say so, and then how it ended. The
-// SoundTouch 300 has no buttons of its own: there it is a key on its remote (soundtapd's
-// soundbarKeys).
+// While a request waits for a key held on the speaker, say so, and then how it ended.
 export function PressPrompt(): ReactElement | null {
-  const [waits, setWaits] = useState<readonly PressWait[]>([]);
-  useEffect(() => onPressWait(setWaits), []);
+  const waits = useWaits();
   // The newest wait shows. A pending Wi-Fi join shows nothing until the speaker waits for it:
   // the newest wait before it shows meanwhile, and both keep asking the speaker.
   const wait = waits.at(-1);
@@ -75,18 +70,15 @@ function usePressState({ id, speaker, phase }: PressWait): void {
 function Prompt({ wait }: { readonly wait: PressWait }): ReactElement | null {
   const { t } = useI18n();
   const { speaker, phase } = wait;
-  const settings = useSpeakerResource('settings', speaker);
-  useEffect(() => {
-    void ensureResource('settings', speaker);
-  }, [speaker]);
+  const asking = useAsking(speaker);
+  const inSheet = usePressHere() === speaker;
   usePressState(wait);
-  const remote = modelIcon(settings?.model) === 'st300';
-  const asking = remote ? 'pressToConfirmRemote' : 'pressToConfirm';
   const key = { waiting: asking, confirmed: 'pressConfirmed', expired: 'pressExpired' } as const;
-  if (phase === 'pending') return null;
+  if (phase === 'pending' || inSheet) return null;
   return (
-    // Above every sheet, as a sheet can be what asks for the key; pinned to the window, as it
-    // has to show on the setup page too.
+    // Above the sheets on the web and on iOS. On Android it lies under them (ui/Above.native.tsx),
+    // so a sheet that stays open while it waits asks itself (PressHere). Pinned to the window, as
+    // it has to show on the setup page too.
     <TopLayer>
       <Bubble role="status" pinned>
         <Text style={s.text}>{t(key[phase])}</Text>

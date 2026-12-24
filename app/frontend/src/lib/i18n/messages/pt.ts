@@ -84,21 +84,22 @@ const pt: Messages = {
   untestedModel: 'O SoundTap ainda não foi testado neste modelo.',
   trialTitle: 'O SoundTap funciona?',
   trialIntro:
-    'O SoundTap ainda não foi testado neste modelo. Você ouve som em {name}, e o Wi-Fi funciona?',
+    'O SoundTap ainda não foi testado neste modelo. Você ouve som em {name}, e a rede funciona?',
   trialDeadline: 'Sem resposta, {name} volta sozinho {when} para o software que tinha antes.',
+  trialNoWayBack: '{name} não consegue voltar sozinho ao software anterior.',
   trialSound: 'Tocar som de teste',
   trialSoundFailed: 'Não foi possível tocar o som de teste.',
   trialWorks: 'Funciona, manter o SoundTap',
   trialFails: 'Não funciona, voltar',
-  trialBackTitle: 'Voltar do SoundTap?',
+  trialBackTitle: 'Voltar ao software anterior?',
   trialBackBody:
-    'O alto-falante reinicia com o software que tinha antes: o da Bose, depois de uma primeira instalação. Em seguida, ele some do SoundTap. Você confirma com um botão do alto-falante.',
+    '{name} reinicia com o software que tinha antes. Depois de uma primeira instalação, é o da Bose. Em seguida, o alto-falante some do SoundTap. Você confirma com um botão do alto-falante.',
   trialBackConfirm: 'Voltar ao anterior',
   trialBackFailed: 'O alto-falante não voltou ao software anterior.',
   trialBackAlone:
-    'Os botões do alto-falante não fazem nada? Então deixe a pergunta sem resposta: {name} volta sozinho {when}.',
+    'Os botões do alto-falante não fazem nada? Então deixe a pergunta sem resposta: {name} volta sozinho {when} ao software anterior.',
   trialLeaving:
-    '{name} está voltando. Ele reinicia com o software que tinha antes: o da Bose, depois de uma primeira instalação. Em seguida, ele some do SoundTap.',
+    '{name} está voltando ao software anterior e reinicia. Depois de uma primeira instalação, é o da Bose. Em seguida, o alto-falante some do SoundTap.',
   trialKept: 'O SoundTap continua em {name}',
   trialFailed: 'Não foi possível salvar sua resposta.',
   trialSoundMuted:
@@ -108,9 +109,9 @@ const pt: Messages = {
   trialSaved:
     'Sua resposta foi salva. O alto-falante conclui o processo na próxima vez que reiniciar.',
   trialWaiting:
-    'O som e o Wi-Fi funcionam neste alto-falante? O SoundTap só fica se você confirmar.',
+    'O som e a rede funcionam neste alto-falante? O SoundTap só fica se você confirmar.',
   trialUpdates:
-    'As atualizações esperam até você dizer se o som e o Wi-Fi funcionam neste alto-falante.',
+    'As atualizações esperam até você dizer se o som e a rede funcionam neste alto-falante.',
   trialCheck: 'Responder',
   yourStations: 'Predefinições',
   windowMinimize: 'Minimizar',

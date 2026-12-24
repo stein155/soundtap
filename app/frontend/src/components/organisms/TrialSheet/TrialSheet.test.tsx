@@ -6,14 +6,20 @@ import userEvent from '@testing-library/user-event';
 import { act, renderWithI18n, screen, waitFor, within } from '../../../test/render';
 import { room } from '../../../hooks/testFixtures';
 import {
+  closeTrial,
   expectTrial,
   openTrial,
   readTrial,
   resetTrials,
+  useShownTrial,
   useTrialWatch,
 } from '../../../hooks/trials';
 import type { Room } from '../../../hooks/useRooms';
-import { endTrial, getTrial, keepTrial, playTrialSound } from '../../../lib/api';
+import { endTrial, getSettings, getTrial, keepTrial, playTrialSound } from '../../../lib/api';
+import { pressSpeaker, whilePress } from '../../../lib/base';
+import { settingsFixture } from '../../../test/settings';
+import { PressPrompt } from '../../molecules/PressPrompt';
+import { PressHere } from '../../molecules/PressPrompt/here';
 import { TrialSheet } from '.';
 import { TrialCard, TrialNotice } from './notice';
 
@@ -22,6 +28,8 @@ vi.mock('../../../lib/api', () => ({
   keepTrial: vi.fn(),
   endTrial: vi.fn(),
   playTrialSound: vi.fn(),
+  getSettings: vi.fn(),
+  getVersion: vi.fn(async () => Promise.resolve(null)),
 }));
 
 const kitchen = room({ id: 'kitchen', name: 'Kitchen', self: true });
@@ -35,11 +43,18 @@ const notify = vi.fn();
 const onOther = vi.fn();
 function Page({ all }: { readonly all: readonly Room[] }) {
   useTrialWatch(all);
+  const shown = useShownTrial();
   return (
     <>
+      <PressPrompt />
       <TrialNotice rooms={all} lead={kitchen} />
       <TrialCard speaker="attic" updates />
-      <TrialSheet rooms={all} notify={notify} onOther={onOther} />
+      <TrialSheet
+        rooms={all}
+        notify={notify}
+        press={shown && <PressHere speaker={shown.speaker} />}
+        onOther={onOther}
+      />
     </>
   );
 }
@@ -81,7 +96,8 @@ describe('a speaker on trial', () => {
   it('goes back only after one more question, and says what happens then', async () => {
     const { user, sheet } = await ask();
     await user.click(sheet.getByRole('button', { name: 'It doesn’t work, go back' }));
-    const sure = await screen.findByRole('dialog', { name: 'Go back from SoundTap?' });
+    const sure = await screen.findByRole('dialog', { name: 'Go back to the previous software?' });
+    expect(sure).toHaveTextContent('Attic restarts with the software it had before');
     expect(endTrial).not.toHaveBeenCalled();
     await user.click(within(sure).getByRole('button', { name: 'Go back' }));
     expect(endTrial).toHaveBeenCalledWith('attic');
@@ -146,6 +162,131 @@ describe('a speaker on trial', () => {
     expect(await screen.findByText(/^Updates wait until you say/u)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Answer' }));
     expect(await dialog()).toBeInTheDocument();
+  });
+});
+
+// Going back as it is on a speaker: it waits for a key held there.
+const HOLD = 'Hold a button on the speaker, not volume, for two seconds to confirm';
+const BACK = '/api/devices/attic/api/trial/back';
+describe('while going back waits for a key', () => {
+  let end: (answer: unknown) => void = vi.fn();
+  beforeEach(() => {
+    vi.mocked(getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 30' }));
+    vi.mocked(endTrial).mockImplementation(async () => {
+      await whilePress(
+        'POST',
+        BACK,
+        async () =>
+          new Promise((resolve) => {
+            end = resolve;
+          })
+      );
+      return { status: 'going_back' };
+    });
+  });
+  const goBack = async () => {
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'It doesn’t work, go back' }));
+    await user.click(await screen.findByRole('button', { name: 'Go back' }));
+    return { user, sheet };
+  };
+
+  // On Android the prompt over the page lies under every sheet.
+  it('the sheet asks for it, and only the sheet', async () => {
+    expect(pressSpeaker(BACK)).toBe('attic');
+    const { sheet } = await goBack();
+    expect(await sheet.findByText(HOLD)).toBeVisible();
+    expect(screen.getAllByText(HOLD)).toHaveLength(1);
+    await act(async () => end(new Response('{}')));
+    expect(await sheet.findByText(/Attic is going back/u)).toBeVisible();
+    expect(screen.queryByText(HOLD)).toBeNull();
+    expect(screen.queryByText('Confirmed')).toBeNull();
+  });
+
+  it('the prompt over the page takes over once the sheet is closed', async () => {
+    const { user, sheet } = await goBack();
+    await sheet.findByText(HOLD);
+    await user.click(sheet.getByRole('button', { name: 'Close' }));
+    await closed();
+    expect(screen.getByText(HOLD)).toBeVisible();
+    await act(async () => end(new Response('{}')));
+  });
+});
+
+describe('the last question before going back', () => {
+  const SURE = { name: 'Go back to the previous software?' };
+  const sureGone = async () => waitFor(() => expect(screen.queryByRole('dialog', SURE)).toBeNull());
+  const doubt = async () => {
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'It doesn’t work, go back' }));
+    await screen.findByRole('dialog', SURE);
+    return user;
+  };
+
+  it('is gone with the sheet, and not there when that opens again', async () => {
+    await doubt();
+    act(() => closeTrial());
+    await sureGone();
+    act(() => openTrial('attic'));
+    expect(await dialog()).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', SURE)).toBeNull();
+  });
+
+  it('is gone once the question was answered elsewhere', async () => {
+    await doubt();
+    vi.mocked(getTrial).mockResolvedValue(over);
+    await act(async () => {
+      await readTrial('attic');
+    });
+    await sureGone();
+    vi.mocked(getTrial).mockResolvedValue(waiting);
+    await act(async () => {
+      await readTrial('attic');
+    });
+    act(() => openTrial('attic'));
+    expect(await dialog()).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', SURE)).toBeNull();
+  });
+
+  it('is not carried over to another speaker', async () => {
+    await doubt();
+    vi.mocked(getTrial).mockResolvedValue(waiting);
+    await act(async () => {
+      await readTrial('');
+    });
+    act(() => openTrial(''));
+    await sureGone();
+    expect(screen.getByText(/Do you hear sound from Kitchen/u)).toBeVisible();
+    expect(endTrial).not.toHaveBeenCalled();
+  });
+});
+
+describe('a speaker that cannot go back by itself', () => {
+  beforeEach(() => {
+    vi.mocked(getTrial).mockImplementation(async (id) =>
+      id === 'attic' ? { ...waiting, noWayBack: true } : over
+    );
+  });
+
+  it('says so and offers no way back', async () => {
+    const { user, sheet } = await ask();
+    expect(
+      sheet.getByText('Attic cannot go back to the previous software by itself.')
+    ).toBeVisible();
+    expect(sheet.queryByText(/in 23 hours/u)).toBeNull();
+    expect(sheet.queryByRole('button', { name: 'It doesn’t work, go back' })).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'It works, keep SoundTap' }));
+    expect(keepTrial).toHaveBeenCalledWith('attic');
+    await closed();
+  });
+
+  it('does not say on its pages that SoundTap may leave', async () => {
+    renderWithI18n(<TrialCard speaker="attic" />);
+    await act(async () => {
+      await readTrial('attic');
+    });
+    expect(screen.getByText(/^Updates wait until you say/u)).toBeVisible();
+    expect(screen.queryByText(/SoundTap stays only/u)).toBeNull();
   });
 });
 

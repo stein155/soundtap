@@ -21,12 +21,13 @@ const ko: Record<InstallKey, string> = {
   confirmCheck: 'SoundTap이 이 스피커의 Bose 소프트웨어를 대체한다는 것을 이해했습니다.',
   untestedNote: '이 모델에서는 아직 테스트하지 않음',
   untestedText:
-    '이 모델에서는 아직 SoundTap을 테스트하지 않았습니다. 설치 후 SoundTap이 소리와 Wi-Fi가 작동하는지 묻습니다. 24시간 안에 응답이 없거나 한 시간 동안 네트워크에 연결되지 않으면 스피커가 자동으로 Bose 소프트웨어로 돌아갑니다.',
+    '이 모델에서는 아직 SoundTap을 테스트하지 않았습니다. 설치 후 SoundTap이 소리와 네트워크가 작동하는지 묻습니다. 24시간 안에 응답이 없거나 한 시간 동안 네트워크에 연결되지 않으면 스피커가 자동으로 Bose 소프트웨어로 돌아갑니다.',
   untestedStart: '그래도 설치',
+  untestedSome: '아직 모든 모델에서 테스트하지는 않음',
   untestedModels:
-    'SoundTouch 30과 SoundTouch 20 Series III에서는 아직 SoundTap을 테스트하지 않았습니다. 이 모델에서는 설치 후 소리와 Wi-Fi가 작동하는지 묻습니다. 24시간 안에 응답이 없거나 한 시간 동안 네트워크에 연결되지 않으면 스피커가 자동으로 Bose 소프트웨어로 돌아갑니다.',
+    '이 스피커가 SoundTouch 20 Series III 또는 SoundTouch 30이라면 아직 SoundTap을 테스트하지 않은 모델입니다. 설치 후 SoundTap이 소리와 네트워크가 작동하는지 묻습니다. 24시간 안에 응답이 없거나 한 시간 동안 네트워크에 연결되지 않으면 스피커가 자동으로 Bose 소프트웨어로 돌아갑니다.',
   untestedDone:
-    '스피커가 다시 시작됩니다. 그런 다음 SoundTap이 소리와 Wi-Fi가 작동하는지 묻습니다. 응답하지 않으면 스피커가 Bose 소프트웨어로 돌아갑니다.',
+    '스피커가 다시 시작됩니다. 그런 다음 SoundTap이 소리와 네트워크가 작동하는지 묻습니다. 응답하지 않으면 스피커가 Bose 소프트웨어로 돌아갑니다.',
   start: 'SoundTap 설치',
   runText: '아무것도 하지 않아도 됩니다. 전원을 연결한 채로 두십시오. 몇 분 정도 걸립니다.',
   preparing: '준비 중…',

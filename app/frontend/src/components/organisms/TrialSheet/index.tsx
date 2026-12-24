@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { closeTrial, useShownTrial, useTrial } from '../../../hooks/trials';
+import { closeTrial, useShownTrial, useTrial, type Waiting } from '../../../hooks/trials';
 import type { Notify } from '../../../hooks/useErrorReporter';
 import { useMinutesLeft } from '../../../hooks/useMinutesLeft';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
@@ -21,27 +21,33 @@ import { sp } from '../SpeakersSheet/look';
 import { SheetBody } from '../SpeakersSheet/parts';
 import { useAnswer, type Answer } from './useAnswer';
 
-// The question itself: a sound to judge by, how long it waits, and the two answers.
+// The question itself: a sound to judge by, how long it waits, and the two answers. A speaker
+// that cannot go back says so, and has only the one.
 function Question({
   name,
   endsAt,
   answer,
+  press,
   onBack,
 }: {
   readonly name: string;
-  readonly endsAt: number;
+  readonly endsAt: number | null;
   readonly answer: Answer;
+  // The request for a key, while going back waits for one.
+  readonly press: ReactNode;
   readonly onBack: () => void;
 }): ReactElement {
   const { t, lang } = useI18n();
   // Redrawn as the time runs.
   useMinutesLeft(endsAt);
-  const when = timeLeft(endsAt, lang);
+  const when = endsAt === null ? null : timeLeft(endsAt, lang);
   const { busy, failure } = answer;
   return (
     <>
       <Note intro>{t('trialIntro', { name })}</Note>
-      <Note>{t('trialDeadline', { name, when })}</Note>
+      <Note>
+        {when === null ? t('trialNoWayBack', { name }) : t('trialDeadline', { name, when })}
+      </Note>
       <SetMenu>
         <SetItem
           acts
@@ -57,7 +63,10 @@ function Question({
         </Hint>
       )}
       {/* Nobody has tested this model's keys: the way back without them. */}
-      {failure?.unpressed === true && <Hint>{t('trialBackAlone', { name, when })}</Hint>}
+      {failure?.unpressed === true && when !== null && (
+        <Hint>{t('trialBackAlone', { name, when })}</Hint>
+      )}
+      {press}
       <View style={sp.actions}>
         <Button
           variant="stockholm"
@@ -68,15 +77,17 @@ function Question({
         >
           {t('trialWorks')}
         </Button>
-        <Button
-          variant="ghost"
-          wide
-          disabled={busy !== null}
-          busy={busy === 'back'}
-          onPress={onBack}
-        >
-          {t('trialFails')}
-        </Button>
+        {when !== null && (
+          <Button
+            variant="ghost"
+            wide
+            disabled={busy !== null}
+            busy={busy === 'back'}
+            onPress={onBack}
+          >
+            {t('trialFails')}
+          </Button>
+        )}
       </View>
     </>
   );
@@ -85,7 +96,7 @@ function Question({
 interface Asked {
   readonly speaker: string;
   readonly left: string | undefined;
-  readonly endsAt: number | null;
+  readonly waiting: Waiting | null;
 }
 
 // What the sheet shows, and whether it is open. Closed, it keeps what it showed: an answer takes
@@ -94,12 +105,12 @@ function useView(): Asked & { readonly open: boolean } {
   const shown = useShownTrial();
   const speaker = shown?.speaker ?? '';
   const left = shown?.left;
-  const endsAt = useTrial(speaker);
-  const open = shown !== null && (left !== undefined || endsAt !== null);
-  const [last, setLast] = useState<Asked>({ speaker, left, endsAt });
-  if (open && (last.speaker !== speaker || last.left !== left || last.endsAt !== endsAt))
-    setLast({ speaker, left, endsAt });
-  return open ? { open, speaker, left, endsAt } : { ...last, open };
+  const waiting = useTrial(speaker);
+  const open = shown !== null && (left !== undefined || waiting !== null);
+  const [last, setLast] = useState<Asked>({ speaker, left, waiting });
+  if (open && (last.speaker !== speaker || last.left !== left || last.waiting !== waiting))
+    setLast({ speaker, left, waiting });
+  return open ? { open, speaker, left, waiting } : { ...last, open };
 }
 
 // An untested model asks its owner whether SoundTap works on it (ADR 0145). It opens by itself
@@ -108,18 +119,27 @@ function useView(): Asked & { readonly open: boolean } {
 export function TrialSheet({
   rooms,
   notify,
+  press,
   onOther,
 }: {
   readonly rooms: readonly Room[];
   readonly notify: Notify;
+  // PressHere of the speaker on show, on both of its pages: the prompt keeps quiet for as long as
+  // the sheet is open. Handed in, as the first page has it already: imported here it would cost
+  // that page a script more.
+  readonly press: ReactNode;
   // The speakers, to go on with another one.
   readonly onOther: () => void;
 }): ReactElement {
   const { t } = useI18n();
-  const { open, speaker, left, endsAt } = useView();
+  const { open, speaker, left, waiting } = useView();
   const name = rooms.find((r) => speakerArg(r) === speaker)?.name || 'SoundTap';
   const answer = useAnswer(speaker, name, notify);
-  const [asking, setAsking] = useState(false);
+  // The speaker the owner is asked once more about. The question gone, closed or another
+  // speaker's, that goes with it: opened again, the sheet starts at the question.
+  const [asking, setAsking] = useState<string | null>(null);
+  const sure = asking !== null && open && left === undefined && asking === speaker;
+  if (asking !== null && !sure) setAsking(null);
   return (
     <>
       <SheetModal open={open} onClose={closeTrial} label={t('trialTitle')} frame="speakers">
@@ -129,6 +149,7 @@ export function TrialSheet({
             <SheetBody>
               {left !== undefined && (
                 <>
+                  {press}
                   <Note intro>{t('trialLeaving', { name: left })}</Note>
                   <View style={sp.actions}>
                     <Button
@@ -144,12 +165,13 @@ export function TrialSheet({
                   </View>
                 </>
               )}
-              {left === undefined && endsAt !== null && (
+              {left === undefined && waiting !== null && (
                 <Question
                   name={name}
-                  endsAt={endsAt}
+                  endsAt={waiting.endsAt}
                   answer={answer}
-                  onBack={() => setAsking(true)}
+                  press={press}
+                  onBack={() => setAsking(speaker)}
                 />
               )}
             </SheetBody>
@@ -157,12 +179,12 @@ export function TrialSheet({
         )}
       </SheetModal>
       <ConfirmSheet
-        open={asking && open}
+        open={sure}
         title={t('trialBackTitle')}
-        body={t('trialBackBody')}
+        body={t('trialBackBody', { name })}
         confirmLabel={t('trialBackConfirm')}
         onConfirm={answer.back}
-        onClose={() => setAsking(false)}
+        onClose={() => setAsking(null)}
       />
     </>
   );

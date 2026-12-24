@@ -21,12 +21,13 @@ const af: Record<InstallKey, string> = {
   confirmCheck: 'Ek verstaan dat SoundTap die Bose-sagteware op hierdie luidspreker vervang.',
   untestedNote: 'Nog nie op hierdie model getoets nie',
   untestedText:
-    'SoundTap is nog nie op hierdie model getoets nie. Ná die installasie vra SoundTap of klank en Wi-Fi werk. Sonder ’n antwoord binne 24 uur, of ná ’n uur sonder netwerk, gaan die luidspreker vanself terug na die Bose-sagteware.',
+    'SoundTap is nog nie op hierdie model getoets nie. Ná die installasie vra SoundTap of klank en netwerk werk. Sonder ’n antwoord binne 24 uur, of ná ’n uur sonder netwerk, gaan die luidspreker vanself terug na die Bose-sagteware.',
   untestedStart: 'Installeer tog',
+  untestedSome: 'Nog nie op elke model getoets nie',
   untestedModels:
-    'SoundTap is nog nie op die SoundTouch 30 en die SoundTouch 20 Series III getoets nie. Daar vra SoundTap agterna of klank en Wi-Fi werk. Sonder ’n antwoord binne 24 uur, of ná ’n uur sonder netwerk, gaan die luidspreker vanself terug na die Bose-sagteware.',
+    'Is dit ’n SoundTouch 20 Series III of ’n SoundTouch 30? SoundTap is nog nie daarop getoets nie. Ná die installasie vra SoundTap dan of klank en netwerk werk. Sonder ’n antwoord binne 24 uur, of ná ’n uur sonder netwerk, gaan die luidspreker vanself terug na die Bose-sagteware.',
   untestedDone:
-    'Die luidspreker herbegin. Daarna vra SoundTap of klank en Wi-Fi werk. Sonder jou antwoord gaan die luidspreker terug na die Bose-sagteware.',
+    'Die luidspreker herbegin. Daarna vra SoundTap of klank en netwerk werk. Sonder jou antwoord gaan die luidspreker terug na die Bose-sagteware.',
   start: 'Installeer SoundTap',
   runText: 'Jy hoef niks te doen nie. Hou die luidspreker ingeprop. Dit neem ’n paar minute.',
   preparing: 'Berei voor…',

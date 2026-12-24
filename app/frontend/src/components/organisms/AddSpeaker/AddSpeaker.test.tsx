@@ -145,7 +145,7 @@ it('asks once more before it installs on an untested model', async () => {
   expect(sendWithin).not.toHaveBeenCalled();
   await user.click(view.getByText('Install SoundTap'));
   await user.click(await view.findByRole('button', { name: 'Install anyway' }));
-  expect(await view.findByText(/SoundTap then asks whether sound and Wi-Fi work/u)).toBeVisible();
+  expect(await view.findByText(/SoundTap then asks whether sound and network work/u)).toBeVisible();
   expect(sendWithin).toHaveBeenCalledWith(
     '/api/stock/A0F6FD000001',
     'POST',
@@ -317,6 +317,27 @@ it('shows the speaker checking SoundTap, then why it could not start', async () 
     expect(show).toHaveBeenCalledWith(40, 'verifying');
     expect(show).toHaveBeenCalledWith(0, 'waitingBose');
     expect(sendWithin).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+// The app can be newer than the newest release: that one refuses this model still.
+it('says that the newest release does not go onto this model yet', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.mocked(getJSON)
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
+      .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
+      .mockResolvedValueOnce({ xml: '<state>IDLE</state>', stage: 'failed', reason: 'model' });
+    vi.mocked(sendWithin).mockResolvedValueOnce({ status: 'ok', stage: 'verifying' });
+    const attic = { ...study, type: 'SoundTouch 30', untested: true };
+    const why = install(attic, installT('en'), () => false, { show: vi.fn(), recheck: false }).then(
+      () => null,
+      (err: unknown) => whyFailed(err)
+    );
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await why).toBe('whyNotYet');
   } finally {
     vi.useRealTimers();
   }

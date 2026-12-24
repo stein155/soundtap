@@ -81,22 +81,23 @@ const sv: Messages = {
   untestedModel: 'SoundTap har inte testats på den här modellen än.',
   trialTitle: 'Fungerar SoundTap?',
   trialIntro:
-    'SoundTap har inte testats på den här modellen än. Hör du ljud från {name}, och fungerar Wi-Fi?',
+    'SoundTap har inte testats på den här modellen än. Hör du ljud från {name}, och fungerar nätverket?',
   trialDeadline:
     'Utan svar går {name} {when} av sig själv tillbaka till programvaran den hade innan.',
+  trialNoWayBack: '{name} kan inte gå tillbaka till den tidigare programvaran av sig själv.',
   trialSound: 'Spela upp testljud',
   trialSoundFailed: 'Det gick inte att spela upp testljudet.',
   trialWorks: 'Det fungerar, behåll SoundTap',
   trialFails: 'Det fungerar inte, gå tillbaka',
-  trialBackTitle: 'Gå tillbaka från SoundTap?',
+  trialBackTitle: 'Gå tillbaka till den tidigare programvaran?',
   trialBackBody:
-    'Högtalaren startar om med programvaran den hade innan: efter en första installation är det Boses. Sedan försvinner den från SoundTap. Du bekräftar med en knapp på högtalaren.',
+    '{name} startar om med programvaran den hade innan. Efter en första installation är det Boses. Sedan försvinner högtalaren från SoundTap. Du bekräftar med en knapp på högtalaren.',
   trialBackConfirm: 'Gå tillbaka',
-  trialBackFailed: 'Högtalaren gick inte tillbaka.',
+  trialBackFailed: 'Högtalaren gick inte tillbaka till den tidigare programvaran.',
   trialBackAlone:
-    'Händer det inget när du använder knapparna på högtalaren? Lämna då frågan obesvarad: {name} går {when} tillbaka av sig själv.',
+    'Händer det inget när du använder knapparna på högtalaren? Lämna då frågan obesvarad: {name} går {when} av sig själv tillbaka till den tidigare programvaran.',
   trialLeaving:
-    '{name} går tillbaka. Den startar om med programvaran den hade innan: efter en första installation är det Boses. Sedan försvinner den från SoundTap.',
+    '{name} går tillbaka till den tidigare programvaran och startar om. Efter en första installation är det Boses. Sedan försvinner högtalaren från SoundTap.',
   trialKept: 'SoundTap är kvar på {name}',
   trialFailed: 'Det gick inte att spara ditt svar.',
   trialSoundMuted:
@@ -104,9 +105,9 @@ const sv: Messages = {
   trialSoundNone: 'Högtalaren kunde inte spela upp testljudet. Det räknas som inget ljud.',
   trialSaved: 'Ditt svar är sparat. Högtalaren gör klart det nästa gång den startar om.',
   trialWaiting:
-    'Fungerar ljud och Wi-Fi på den här högtalaren? SoundTap blir kvar bara om du säger det.',
+    'Fungerar ljud och nätverk på den här högtalaren? SoundTap blir kvar bara om du säger det.',
   trialUpdates:
-    'Uppdateringar väntar tills du har svarat på om ljud och Wi-Fi fungerar på den här högtalaren.',
+    'Uppdateringar väntar tills du har svarat på om ljud och nätverk fungerar på den här högtalaren.',
   trialCheck: 'Svara',
   yourStations: 'Förval',
   windowMinimize: 'Minimera',

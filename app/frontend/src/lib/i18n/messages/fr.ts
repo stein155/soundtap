@@ -83,21 +83,22 @@ const fr: Messages = {
   untestedModel: 'SoundTap n’a pas encore été testé sur ce modèle.',
   trialTitle: 'SoundTap fonctionne-t-il ?',
   trialIntro:
-    'SoundTap n’a pas encore été testé sur ce modèle. Entendez-vous du son sur {name}, et le Wi-Fi fonctionne-t-il ?',
-  trialDeadline: 'Sans réponse, {name} revient de lui-même {when} au logiciel précédent.',
+    'SoundTap n’a pas encore été testé sur ce modèle. Entendez-vous du son sur {name}, et le réseau fonctionne-t-il ?',
+  trialDeadline: 'Sans réponse, {name} revient automatiquement {when} au logiciel précédent.',
+  trialNoWayBack: '{name} ne peut pas revenir automatiquement au logiciel précédent.',
   trialSound: 'Lire un son de test',
   trialSoundFailed: 'Impossible de lire le son de test.',
   trialWorks: 'Ça marche, garder SoundTap',
-  trialFails: 'Ça ne marche pas, revenir',
-  trialBackTitle: 'Quitter SoundTap ?',
+  trialFails: 'Ça ne marche pas, revenir en arrière',
+  trialBackTitle: 'Revenir au logiciel précédent ?',
   trialBackBody:
-    'L’enceinte redémarre avec le logiciel précédent : celui de Bose après une première installation. Elle disparaît ensuite de SoundTap. Vous confirmez avec un bouton de l’enceinte.',
+    '{name} redémarre avec le logiciel précédent. Après une première installation, c’est celui de Bose. L’enceinte disparaît ensuite de SoundTap. Vous confirmez avec un bouton de l’enceinte.',
   trialBackConfirm: 'Revenir en arrière',
   trialBackFailed: 'L’enceinte n’est pas revenue au logiciel précédent.',
   trialBackAlone:
-    'Les boutons de l’enceinte ne font rien ? Laissez alors la question sans réponse : {name} revient de lui-même {when}.',
+    'Les boutons de l’enceinte ne font rien ? Laissez alors la question sans réponse : {name} revient automatiquement {when} au logiciel précédent.',
   trialLeaving:
-    '{name} revient en arrière et redémarre avec le logiciel précédent : celui de Bose après une première installation. L’enceinte disparaît ensuite de SoundTap.',
+    '{name} revient au logiciel précédent et redémarre. Après une première installation, c’est celui de Bose. L’enceinte disparaît ensuite de SoundTap.',
   trialKept: 'SoundTap reste sur {name}',
   trialFailed: 'Impossible d’enregistrer votre réponse.',
   trialSoundMuted:
@@ -107,9 +108,9 @@ const fr: Messages = {
   trialSaved:
     'Votre réponse est enregistrée. L’enceinte terminera l’opération à son prochain redémarrage.',
   trialWaiting:
-    'Le son et le Wi-Fi fonctionnent-ils sur cette enceinte ? SoundTap ne reste que si vous le confirmez.',
+    'Le son et le réseau fonctionnent-ils sur cette enceinte ? SoundTap ne reste que si vous le confirmez.',
   trialUpdates:
-    'Les mises à jour attendent que vous disiez si le son et le Wi-Fi fonctionnent sur cette enceinte.',
+    'Les mises à jour attendent que vous disiez si le son et le réseau fonctionnent sur cette enceinte.',
   trialCheck: 'Répondre',
   yourStations: 'Présélections',
   windowMinimize: 'Réduire',

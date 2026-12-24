@@ -81,22 +81,23 @@ const fi: Messages = {
   untestedModel: 'SoundTapia ei ole vielä testattu tällä mallilla.',
   trialTitle: 'Toimiiko SoundTap?',
   trialIntro:
-    'SoundTapia ei ole vielä testattu tällä mallilla. Kuuluuko kaiuttimesta {name} ääntä, ja toimiiko Wi-Fi?',
+    'SoundTapia ei ole vielä testattu tällä mallilla. Kuuluuko kaiuttimesta {name} ääntä, ja toimiiko verkko?',
   trialDeadline:
     'Ilman vastausta {name} palaa {when} itsestään ohjelmistoon, joka siinä oli aiemmin.',
+  trialNoWayBack: '{name} ei voi palata edelliseen ohjelmistoon itsestään.',
   trialSound: 'Toista testiääni',
   trialSoundFailed: 'Testiääntä ei voitu toistaa.',
   trialWorks: 'Toimii, pidä SoundTap',
   trialFails: 'Ei toimi, palaa takaisin',
-  trialBackTitle: 'Palataanko SoundTapista takaisin?',
+  trialBackTitle: 'Palataanko edelliseen ohjelmistoon?',
   trialBackBody:
-    'Kaiutin käynnistyy uudelleen ohjelmistolla, joka siinä oli aiemmin: ensimmäisen asennuksen jälkeen se on Bosen. Sen jälkeen se katoaa SoundTapista. Vahvistat kaiuttimen painikkeella.',
+    '{name} käynnistyy uudelleen ohjelmistolla, joka siinä oli aiemmin. Ensimmäisen asennuksen jälkeen se on Bosen ohjelmisto. Sen jälkeen kaiutin katoaa SoundTapista. Vahvistat kaiuttimen painikkeella.',
   trialBackConfirm: 'Palaa takaisin',
-  trialBackFailed: 'Kaiutin ei palannut takaisin.',
+  trialBackFailed: 'Kaiutin ei palannut edelliseen ohjelmistoon.',
   trialBackAlone:
-    'Eivätkö kaiuttimen painikkeet tee mitään? Jätä silloin kysymykseen vastaamatta: {name} palaa itsestään {when}.',
+    'Eivätkö kaiuttimen painikkeet tee mitään? Jätä silloin kysymykseen vastaamatta: {name} palaa {when} itsestään edelliseen ohjelmistoon.',
   trialLeaving:
-    '{name} palaa takaisin. Se käynnistyy uudelleen ohjelmistolla, joka siinä oli aiemmin: ensimmäisen asennuksen jälkeen se on Bosen. Sen jälkeen se katoaa SoundTapista.',
+    '{name} palaa edelliseen ohjelmistoon ja käynnistyy uudelleen. Ensimmäisen asennuksen jälkeen se on Bosen ohjelmisto. Sen jälkeen kaiutin katoaa SoundTapista.',
   trialKept: 'SoundTap pysyy kaiuttimessa {name}',
   trialFailed: 'Vastaustasi ei voitu tallentaa.',
   trialSoundMuted:
@@ -105,9 +106,9 @@ const fi: Messages = {
   trialSaved:
     'Vastauksesi on tallennettu. Kaiutin viimeistelee asian seuraavassa uudelleenkäynnistyksessä.',
   trialWaiting:
-    'Toimivatko ääni ja Wi-Fi tässä kaiuttimessa? SoundTap pysyy vain, jos vahvistat sen.',
+    'Toimivatko ääni ja verkko tässä kaiuttimessa? SoundTap pysyy vain, jos vahvistat sen.',
   trialUpdates:
-    'Päivitykset odottavat, kunnes kerrot, toimivatko ääni ja Wi-Fi tässä kaiuttimessa.',
+    'Päivitykset odottavat, kunnes kerrot, toimivatko ääni ja verkko tässä kaiuttimessa.',
   trialCheck: 'Vastaa',
   yourStations: 'Esiasetukset',
   windowMinimize: 'Pienennä',

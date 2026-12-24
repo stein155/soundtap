@@ -92,7 +92,11 @@ interface InstallStatus {
 export class ContactLost extends Error {}
 
 // The speaker could not start the install, and why, in the wizard's words.
-const WHY: Record<string, InstallKey> = { release: 'whyRelease', changed: 'whyChanged' };
+const WHY: Record<string, InstallKey> = {
+  release: 'whyRelease',
+  model: 'whyNotYet',
+  changed: 'whyChanged',
+};
 const startFailed = (reason = ''): Error => Object.assign(new Error('start failed'), { reason });
 export const whyFailed = (err: unknown): InstallKey | undefined =>
   err instanceof Error && 'reason' in err && typeof err.reason === 'string'

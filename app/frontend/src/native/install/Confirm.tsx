@@ -8,9 +8,10 @@ import { useDrawingDisc } from '../../components/molecules/ModelArt/disc';
 import { o } from '../../components/organisms/OfflinePage/look';
 import type { StockSpeaker } from '../../lib/install/stock';
 import { color, inheritFont, leading, weight } from '../../ui/tokens';
-import type { InstallKey, InstallT } from './messages';
+import type { InstallT } from './messages';
 import { Consent } from './parts';
 import { named } from './screens';
+import type { UntestedNote } from './Untested';
 
 // Where going back to Bose is told (docs/owners/install.md, on the documentation site).
 const BACK_TO_BOSE = 'https://stein155.github.io/soundtap/owners/install/#going-back-to-bose';
@@ -34,6 +35,7 @@ const s = StyleSheet.create({
     lineHeight: leading(14, 1.5),
     color: color.ink2,
   },
+  note: { ...weight(600), color: color.ink },
   link: { ...weight(600), color: color.ink, textDecorationLine: 'underline' },
 });
 
@@ -46,8 +48,7 @@ export function Confirm({
   onAgree,
 }: {
   readonly speaker: StockSpeaker | null;
-  // What the owner should know first about a model SoundTap has not run on yet.
-  readonly note: InstallKey | null;
+  readonly note: UntestedNote;
   readonly t: InstallT;
   readonly agreed: boolean;
   readonly onAgree: (v: boolean) => void;
@@ -66,12 +67,12 @@ export function Confirm({
           {t('confirmTitle')}
         </Text>
         <Text style={o.text}>{t('confirmText')}</Text>
+        {note !== null && <Text style={[o.text, s.note]}>{t(note)}</Text>}
       </View>
       <Text role="heading" aria-level={2} style={s.section}>
         {t('confirmChanges')}
       </Text>
       <View style={s.list}>
-        {note !== null && <Text style={s.item}>{`• ${t(note)}`}</Text>}
         <Text style={s.item}>{`• ${t('confirmOverwrite')}`}</Text>
         <Text style={s.item}>{`• ${t('confirmControl')}`}</Text>
         <Text style={s.item}>

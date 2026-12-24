@@ -21,12 +21,13 @@ const ro: Record<InstallKey, string> = {
   confirmCheck: 'Înțeleg că SoundTap înlocuiește software-ul Bose de pe acest difuzor.',
   untestedNote: 'Încă netestat pe acest model',
   untestedText:
-    'SoundTap nu a fost încă testat pe acest model. După instalare vă întreabă dacă sunetul și rețeaua Wi-Fi funcționează. Fără răspuns în 24 de ore sau după o oră fără rețea, difuzorul revine singur la software-ul Bose.',
+    'SoundTap nu a fost încă testat pe acest model. După instalare vă întreabă dacă sunetul și rețeaua funcționează. Fără răspuns în 24 de ore sau după o oră fără rețea, difuzorul revine singur la software-ul Bose.',
   untestedStart: 'Instalați oricum',
+  untestedSome: 'Încă netestat pe toate modelele',
   untestedModels:
-    'SoundTap nu a fost încă testat pe SoundTouch 30 și SoundTouch 20 Series III. Pe acestea vă întreabă apoi dacă sunetul și rețeaua Wi-Fi funcționează. Fără răspuns în 24 de ore sau după o oră fără rețea, difuzorul revine singur la software-ul Bose.',
+    'Dacă acesta este un SoundTouch 20 Series III sau un SoundTouch 30, SoundTap nu a fost încă testat pe el. După instalare vă întreabă dacă sunetul și rețeaua funcționează. Fără răspuns în 24 de ore sau după o oră fără rețea, difuzorul revine singur la software-ul Bose.',
   untestedDone:
-    'Difuzorul repornește. Apoi SoundTap vă întreabă dacă sunetul și rețeaua Wi-Fi funcționează. Fără răspunsul dvs., difuzorul revine la software-ul Bose.',
+    'Difuzorul repornește. Apoi SoundTap vă întreabă dacă sunetul și rețeaua funcționează. Fără răspunsul dvs., difuzorul revine la software-ul Bose.',
   start: 'Instalați SoundTap',
   runText: 'Nu trebuie să faceți nimic. Lăsați-l în priză. Durează câteva minute.',
   preparing: 'Se pregătește…',

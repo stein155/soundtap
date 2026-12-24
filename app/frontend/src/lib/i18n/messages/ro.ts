@@ -82,32 +82,33 @@ const ro: Messages = {
   untestedModel: 'SoundTap nu a fost încă testat pe acest model.',
   trialTitle: 'Funcționează SoundTap?',
   trialIntro:
-    'SoundTap nu a fost încă testat pe acest model. Auziți sunet din {name} și funcționează rețeaua Wi-Fi?',
+    'SoundTap nu a fost încă testat pe acest model. Auziți sunet din {name} și funcționează rețeaua?',
   trialDeadline:
     'Fără răspuns, {name} revine singur {when} la software-ul pe care îl avea înainte.',
+  trialNoWayBack: '{name} nu poate reveni singur la software-ul anterior.',
   trialSound: 'Redați sunetul de test',
   trialSoundFailed: 'Sunetul de test nu a putut fi redat.',
   trialWorks: 'Funcționează, păstrați SoundTap',
   trialFails: 'Nu funcționează, reveniți',
-  trialBackTitle: 'Reveniți de la SoundTap?',
+  trialBackTitle: 'Reveniți la software-ul anterior?',
   trialBackBody:
-    'Difuzorul repornește cu software-ul pe care îl avea înainte: cel de la Bose, după o primă instalare. Apoi dispare din SoundTap. Confirmați cu un buton al difuzorului.',
+    '{name} repornește cu software-ul pe care îl avea înainte. După o primă instalare, acesta este cel de la Bose. Apoi difuzorul dispare din SoundTap. Confirmați cu un buton al difuzorului.',
   trialBackConfirm: 'Reveniți',
   trialBackFailed: 'Difuzorul nu a revenit la software-ul anterior.',
   trialBackAlone:
-    'Butoanele difuzorului nu fac nimic? Atunci lăsați întrebarea fără răspuns: {name} revine singur {when}.',
+    'Butoanele difuzorului nu fac nimic? Atunci lăsați întrebarea fără răspuns: {name} revine singur {when} la software-ul anterior.',
   trialLeaving:
-    '{name} revine la software-ul pe care îl avea înainte și repornește: cel de la Bose, după o primă instalare. Apoi dispare din SoundTap.',
+    '{name} repornește și revine la software-ul anterior. După o primă instalare, acesta este cel de la Bose. Apoi difuzorul dispare din SoundTap.',
   trialKept: 'SoundTap rămâne pe {name}',
   trialFailed: 'Răspunsul dvs. nu a putut fi salvat.',
   trialSoundMuted:
-    'Difuzorul este dezactivat sau are volumul la 0. Dați-l mai tare și redați din nou sunetul de test.',
+    'Sunetul difuzorului este oprit sau volumul este la 0. Dați-l mai tare și redați din nou sunetul de test.',
   trialSoundNone: 'Difuzorul nu a putut reda sunetul de test. Asta înseamnă că nu există sunet.',
   trialSaved: 'Răspunsul dvs. este salvat. Difuzorul finalizează operația la următoarea repornire.',
   trialWaiting:
-    'Funcționează sunetul și rețeaua Wi-Fi pe acest difuzor? SoundTap rămâne numai dacă confirmați.',
+    'Funcționează sunetul și rețeaua pe acest difuzor? SoundTap rămâne numai dacă confirmați.',
   trialUpdates:
-    'Actualizările așteaptă până spuneți dacă sunetul și rețeaua Wi-Fi funcționează pe acest difuzor.',
+    'Actualizările așteaptă până spuneți dacă sunetul și rețeaua funcționează pe acest difuzor.',
   trialCheck: 'Răspundeți',
   yourStations: 'Presetări',
   windowMinimize: 'Minimizează',

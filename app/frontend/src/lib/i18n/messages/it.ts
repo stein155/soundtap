@@ -84,21 +84,22 @@ const it: Messages = {
   untestedModel: 'SoundTap non è ancora stato provato su questo modello.',
   trialTitle: 'SoundTap funziona?',
   trialIntro:
-    'SoundTap non è ancora stato provato su questo modello. Senti l’audio da {name}, e il Wi-Fi funziona?',
+    'SoundTap non è ancora stato provato su questo modello. Senti l’audio da {name}, e la rete funziona?',
   trialDeadline: 'Senza risposta, {name} torna da solo {when} al software che aveva prima.',
+  trialNoWayBack: '{name} non può tornare da solo al software precedente.',
   trialSound: 'Riproduci suono di prova',
   trialSoundFailed: 'Impossibile riprodurre il suono di prova.',
   trialWorks: 'Funziona, tieni SoundTap',
   trialFails: 'Non funziona, torna indietro',
-  trialBackTitle: 'Tornare indietro da SoundTap?',
+  trialBackTitle: 'Tornare al software precedente?',
   trialBackBody:
-    'Il diffusore si riavvia con il software che aveva prima: quello di Bose dopo una prima installazione. Poi scompare da SoundTap. Confermi con un tasto del diffusore.',
+    '{name} si riavvia con il software che aveva prima. Dopo una prima installazione è quello di Bose. Poi il diffusore scompare da SoundTap. Confermi con un tasto del diffusore.',
   trialBackConfirm: 'Torna indietro',
-  trialBackFailed: 'Il diffusore non è tornato indietro.',
+  trialBackFailed: 'Il diffusore non è tornato al software precedente.',
   trialBackAlone:
-    'I tasti del diffusore non fanno nulla? Allora lascia la domanda senza risposta: {name} torna indietro da solo {when}.',
+    'I tasti del diffusore non fanno nulla? Allora lascia la domanda senza risposta: {name} torna da solo {when} al software precedente.',
   trialLeaving:
-    '{name} sta tornando indietro. Si riavvia con il software che aveva prima: quello di Bose dopo una prima installazione. Poi scompare da SoundTap.',
+    '{name} sta tornando al software precedente e si riavvia. Dopo una prima installazione è quello di Bose. Poi il diffusore scompare da SoundTap.',
   trialKept: 'SoundTap resta su {name}',
   trialFailed: 'Impossibile salvare la tua risposta.',
   trialSoundMuted:
@@ -107,9 +108,9 @@ const it: Messages = {
     'Il diffusore non è riuscito a riprodurre il suono di prova. Vale come assenza di audio.',
   trialSaved:
     'La tua risposta è salvata. Il diffusore completerà l’operazione al prossimo riavvio.',
-  trialWaiting: 'Audio e Wi-Fi funzionano su questo diffusore? SoundTap resta solo se lo confermi.',
+  trialWaiting: 'Audio e rete funzionano su questo diffusore? SoundTap resta solo se lo confermi.',
   trialUpdates:
-    'Gli aggiornamenti aspettano finché non dici se audio e Wi-Fi funzionano su questo diffusore.',
+    'Gli aggiornamenti aspettano finché non dici se audio e rete funzionano su questo diffusore.',
   trialCheck: 'Rispondi',
   yourStations: 'Preset',
   windowMinimize: 'Riduci a icona',

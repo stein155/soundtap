@@ -22,7 +22,7 @@ import { usePush } from '../../ui/motion';
 import { Tap } from '../../ui/Tap';
 import { color, inheritFont, weight } from '../../ui/tokens';
 import { Window } from '../../ui/Window';
-import { ports, stockInfo, webBase } from '../../lib/install/stock';
+import { ports, stockInfo, webBase, type StockSpeaker } from '../../lib/install/stock';
 import { packageOnce, type Phase } from './flow';
 import { installT, type InstallT } from './messages';
 import { firstSpeaker, screenOf, stoppable, type InstallTarget } from './phase';
@@ -226,7 +226,8 @@ export function InstallWizard({
 }: {
   readonly target?: InstallTarget;
   readonly onClose: () => void;
-  readonly onDone: (origin: string) => void;
+  // Where SoundTap answers, and which speaker that is as Bose's software told it.
+  readonly onDone: (origin: string, speaker: StockSpeaker | null) => void;
 }): ReactElement {
   const { lang } = useI18n();
   const t = installT(lang);
@@ -288,7 +289,7 @@ export function InstallWizard({
             t={t}
             onRetry={installing === null ? before.run : go}
             onClose={onClose}
-            onDone={onDone}
+            onDone={(origin) => onDone(origin, a.speaker ?? before.speaker)}
           />
         </View>
       </ScrollView>

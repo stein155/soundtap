@@ -10,8 +10,13 @@ import type { Room } from './useRooms';
 import { usePageVisible } from './usePageVisible';
 
 // The speakers that wait for their owner's word that SoundTap works on them (ADR 0145), held
-// once for the whole page by speaker (as speakerArg names it): when each goes back by itself.
+// once for the whole page by speaker (as speakerArg names it).
 // Which speaker's question is on show is kept here as well, so a notice on any page opens it.
+export interface Waiting {
+  // When it goes back by itself; null on a speaker that cannot, which stays as it is.
+  readonly endsAt: number | null;
+}
+
 export interface Shown {
   readonly speaker: string;
   // The speaker's name once it is on its way back to the software it had: the question is
@@ -19,7 +24,7 @@ export interface Shown {
   readonly left?: string;
 }
 
-let trials: ReadonlyMap<string, number> = new Map();
+let trials: ReadonlyMap<string, Waiting> = new Map();
 let shown: Shown | null = null;
 // The speaker the owner just put SoundTap on: its question shows by itself, once.
 let expected: { ip: string; id: string } | 'self' | null = null;
@@ -36,14 +41,15 @@ const subscribe = (listener: () => void) => {
   };
 };
 
-function setTrial(speaker: string, endsAt: number | null): void {
-  if ((trials.get(speaker) ?? null) === endsAt) return;
+function setTrial(speaker: string, waiting: Waiting | null): void {
+  const known = trials.get(speaker) ?? null;
+  if (known === waiting || (waiting !== null && known?.endsAt === waiting.endsAt)) return;
   const next = new Map(trials);
-  if (endsAt === null) next.delete(speaker);
-  else next.set(speaker, endsAt);
+  if (waiting === null) next.delete(speaker);
+  else next.set(speaker, waiting);
   trials = next;
   // Answered elsewhere, or over: nothing left to ask.
-  if (endsAt === null && shown?.speaker === speaker && shown.left === undefined) shown = null;
+  if (waiting === null && shown?.speaker === speaker && shown.left === undefined) shown = null;
   notify();
 }
 
@@ -54,7 +60,8 @@ export async function readTrial(speaker: string): Promise<boolean | null> {
   if (trial === null) return null;
   if (trial.active) settled.delete(speaker);
   else settled.add(speaker);
-  setTrial(speaker, trial.active ? Date.now() + trial.secondsLeft * 1000 : null);
+  const endsAt = trial.noWayBack === true ? null : Date.now() + trial.secondsLeft * 1000;
+  setTrial(speaker, trial.active ? { endsAt } : null);
   return trial.active;
 }
 
@@ -104,11 +111,11 @@ export function resetTrials(): void {
   settled.clear();
 }
 
-export const useTrials = (): ReadonlyMap<string, number> =>
+export const useTrials = (): ReadonlyMap<string, Waiting> =>
   useSyncExternalStore(subscribe, () => trials);
 
-// When this speaker goes back by itself without an answer; null when it asks nothing.
-export const useTrial = (speaker: string): number | null =>
+// This speaker's open question; null when it asks nothing.
+export const useTrial = (speaker: string): Waiting | null =>
   useSyncExternalStore(subscribe, () => trials.get(speaker) ?? null);
 
 export const useShownTrial = (): Shown | null => useSyncExternalStore(subscribe, () => shown);

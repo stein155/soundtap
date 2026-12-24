@@ -21,12 +21,13 @@ const sv: Record<InstallKey, string> = {
   confirmCheck: 'Jag förstår att SoundTap ersätter Boses programvara på den här högtalaren.',
   untestedNote: 'Inte testat på den här modellen än',
   untestedText:
-    'SoundTap har inte testats på den här modellen än. Efter installationen frågar SoundTap om ljud och Wi-Fi fungerar. Utan svar inom 24 timmar, eller efter en timme utan nätverk, går högtalaren av sig själv tillbaka till Boses programvara.',
+    'SoundTap har inte testats på den här modellen än. Efter installationen frågar SoundTap om ljud och nätverk fungerar. Utan svar inom 24 timmar, eller efter en timme utan nätverk, går högtalaren av sig själv tillbaka till Boses programvara.',
   untestedStart: 'Installera ändå',
+  untestedSome: 'Inte testat på alla modeller än',
   untestedModels:
-    'SoundTap har inte testats på SoundTouch 30 och SoundTouch 20 Series III än. På dem frågar SoundTap efteråt om ljud och Wi-Fi fungerar. Utan svar inom 24 timmar, eller efter en timme utan nätverk, går högtalaren av sig själv tillbaka till Boses programvara.',
+    'Är det här en SoundTouch 20 Series III eller en SoundTouch 30? SoundTap har inte testats på den än. Efter installationen frågar SoundTap då om ljud och nätverk fungerar. Utan svar inom 24 timmar, eller efter en timme utan nätverk, går högtalaren av sig själv tillbaka till Boses programvara.',
   untestedDone:
-    'Högtalaren startar om. Sedan frågar SoundTap om ljud och Wi-Fi fungerar. Utan ditt svar går högtalaren tillbaka till Boses programvara.',
+    'Högtalaren startar om. Sedan frågar SoundTap om ljud och nätverk fungerar. Utan ditt svar går högtalaren tillbaka till Boses programvara.',
   start: 'Installera SoundTap',
   runText: 'Du behöver inte göra något. Låt högtalaren ha ström. Det tar några minuter.',
   preparing: 'Förbereder…',

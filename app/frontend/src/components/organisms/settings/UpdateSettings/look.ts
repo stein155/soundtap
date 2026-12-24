@@ -8,15 +8,11 @@ import {
   inheritFont,
   insetTop,
   leading,
-  noWrap,
-  radius,
   safeBottom,
-  shadowLg,
   weight,
-  widthLess,
 } from '../../../../ui/tokens';
 
-// The update screen and its notice on the dock.
+// The update screen.
 export const look = StyleSheet.create({
   head: { ...asDiv, paddingTop: insetTop, backgroundColor: color.surface },
   // The title centred in the bar, Close at its end as on the other full pages.
@@ -77,34 +73,4 @@ export const look = StyleSheet.create({
     backgroundColor: color.surface,
   },
   other: { width: '100%' },
-  // The way back to a closed update screen, small over the dock: the speaker and how far
-  // it is.
-  pill: {
-    ...asDiv,
-    ...shadowLg,
-    position: 'absolute',
-    bottom: '100%',
-    marginBottom: 10,
-    left: '50%',
-    maxWidth: widthLess(32),
-    transform: [{ translateX: '-50%' }],
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: radius,
-    backgroundColor: color.ink,
-    cursor: 'pointer',
-  },
-  pillText: {
-    ...inheritFont,
-    flexShrink: 1,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    ...noWrap,
-    fontSize: 13,
-    ...weight(600),
-    color: color.onInk,
-  },
 });

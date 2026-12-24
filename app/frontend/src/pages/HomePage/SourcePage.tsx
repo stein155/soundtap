@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { Sheet } from '../../components/molecules/Sheet';
+import { ListLoading } from '../../components/molecules/SheetLoading';
 import { MediaServers } from '../../components/organisms/settings/MediaServers';
 import { SettingsSheet } from '../../components/organisms/settings/SettingsSheet';
 import { useDiscardConfirm } from '../../components/molecules/ConfirmSheet';
@@ -135,7 +136,7 @@ function AddSpeakerPage({
         />
       }
     >
-      <Suspense fallback={null}>
+      <Suspense fallback={<ListLoading rows={3} />}>
         <AddSpeaker
           rooms={selected.rooms}
           onDeeper={onDeeper}

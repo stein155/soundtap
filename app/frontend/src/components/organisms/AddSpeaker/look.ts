@@ -62,6 +62,7 @@ export const a = StyleSheet.create({
     lineHeight: leading(14, 1.5),
     color: color.ink3,
   },
+  know: { ...weight(600), color: color.ink },
   centred: { textAlign: 'center' },
   section: {
     ...inheritFont,

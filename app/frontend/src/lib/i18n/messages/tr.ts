@@ -81,31 +81,31 @@ const tr: Messages = {
   untestedModel: 'SoundTap bu modelde henüz denenmedi.',
   trialTitle: 'SoundTap çalışıyor mu?',
   trialIntro:
-    'SoundTap bu modelde henüz denenmedi. {name} hoparlöründen ses geliyor mu, Wi-Fi çalışıyor mu?',
+    'SoundTap bu modelde henüz denenmedi. {name} hoparlöründen ses geliyor mu, ağ çalışıyor mu?',
   trialDeadline: 'Yanıt vermezseniz {name} {when} kendiliğinden önceki yazılımına döner.',
+  trialNoWayBack: '{name} önceki yazılımına kendiliğinden dönemez.',
   trialSound: 'Deneme sesi çal',
   trialSoundFailed: 'Deneme sesi çalınamadı.',
   trialWorks: 'Çalışıyor, SoundTap kalsın',
   trialFails: 'Çalışmıyor, geri dön',
-  trialBackTitle: 'SoundTap’ten geri dönülsün mü?',
+  trialBackTitle: 'Önceki yazılıma dönülsün mü?',
   trialBackBody:
-    'Hoparlör önceki yazılımıyla yeniden başlar: ilk kurulumdan sonra bu, Bose yazılımıdır. Ardından SoundTap’ten kaybolur. Hoparlördeki bir düğmeyle onaylarsınız.',
+    '{name} önceki yazılımıyla yeniden başlar. İlk kurulumdan sonra bu, Bose yazılımıdır. Ardından hoparlör SoundTap’ten kaybolur. Hoparlördeki bir düğmeyle onaylarsınız.',
   trialBackConfirm: 'Geri dön',
   trialBackFailed: 'Hoparlör önceki yazılımına dönmedi.',
   trialBackAlone:
-    'Hoparlördeki düğmeler işe yaramıyor mu? O zaman soruyu yanıtsız bırakın: {name} {when} kendiliğinden geri döner.',
+    'Hoparlördeki düğmeler işe yaramıyor mu? O zaman soruyu yanıtsız bırakın: {name} {when} kendiliğinden önceki yazılımına döner.',
   trialLeaving:
-    '{name} geri dönüyor. Önceki yazılımıyla yeniden başlar: ilk kurulumdan sonra bu, Bose yazılımıdır. Ardından SoundTap’ten kaybolur.',
+    '{name} önceki yazılımına dönüyor ve yeniden başlıyor. İlk kurulumdan sonra bu, Bose yazılımıdır. Ardından hoparlör SoundTap’ten kaybolur.',
   trialKept: 'SoundTap {name} üzerinde kalıyor',
   trialFailed: 'Yanıtınız kaydedilemedi.',
   trialSoundMuted:
     'Hoparlörün sesi kapalı veya ses düzeyi 0. Sesi açın ve deneme sesini yeniden çalın.',
   trialSoundNone: 'Hoparlör deneme sesini çalamadı. Bu, ses yok demektir.',
   trialSaved: 'Yanıtınız kaydedildi. Hoparlör işlemi bir sonraki yeniden başlatmada tamamlar.',
-  trialWaiting:
-    'Bu hoparlörde ses ve Wi-Fi çalışıyor mu? SoundTap yalnızca siz onaylarsanız kalır.',
+  trialWaiting: 'Bu hoparlörde ses ve ağ çalışıyor mu? SoundTap yalnızca siz onaylarsanız kalır.',
   trialUpdates:
-    'Güncellemeler, bu hoparlörde ses ve Wi-Fi’nin çalışıp çalışmadığını söylemenizi bekliyor.',
+    'Güncellemeler, bu hoparlörde ses ve ağın çalışıp çalışmadığını söylemenizi bekliyor.',
   trialCheck: 'Yanıtla',
   yourStations: 'Ön ayarlar',
   windowMinimize: 'Simge durumuna küçült',

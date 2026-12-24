@@ -82,30 +82,32 @@ const nl: Messages = {
   untestedModel: 'SoundTap is nog niet op dit model getest.',
   trialTitle: 'Werkt SoundTap?',
   trialIntro:
-    'SoundTap is nog niet op dit model getest. Hoor je geluid uit {name}, en werkt de wifi?',
+    'SoundTap is nog niet op dit model getest. Hoor je geluid uit {name}, en werkt het netwerk?',
   trialDeadline:
     'Zonder antwoord gaat {name} {when} vanzelf terug naar de software die erop stond.',
+  trialNoWayBack: '{name} kan niet vanzelf terug naar de vorige software.',
   trialSound: 'Testgeluid afspelen',
   trialSoundFailed: 'Het testgeluid kon niet worden afgespeeld.',
   trialWorks: 'Het werkt, SoundTap houden',
   trialFails: 'Het werkt niet, ga terug',
-  trialBackTitle: 'Terug van SoundTap?',
+  trialBackTitle: 'Terug naar de vorige software?',
   trialBackBody:
-    'De speaker start opnieuw met de software die erop stond: na een eerste installatie is dat die van Bose. Daarna verdwijnt hij uit SoundTap. Je bevestigt met een knop op de speaker.',
+    '{name} start opnieuw met de software die erop stond. Na een eerste installatie is dat die van Bose. Daarna verdwijnt de speaker uit SoundTap. Je bevestigt met een knop op de speaker.',
   trialBackConfirm: 'Teruggaan',
-  trialBackFailed: 'De speaker is niet teruggegaan.',
+  trialBackFailed: 'De speaker is niet teruggegaan naar de vorige software.',
   trialBackAlone:
-    'Doen de knoppen op de speaker niets? Laat de vraag dan open: {name} gaat {when} vanzelf terug.',
+    'Doen de knoppen op de speaker niets? Laat de vraag dan open: {name} gaat {when} vanzelf terug naar de vorige software.',
   trialLeaving:
-    '{name} gaat terug. Hij start opnieuw met de software die erop stond: na een eerste installatie is dat die van Bose. Daarna verdwijnt hij uit SoundTap.',
+    '{name} gaat terug naar de vorige software en start opnieuw. Na een eerste installatie is dat die van Bose. Daarna verdwijnt de speaker uit SoundTap.',
   trialKept: 'SoundTap blijft op {name}',
   trialFailed: 'Je antwoord kon niet worden opgeslagen.',
   trialSoundMuted:
     'De speaker staat op stil of op volume 0. Zet hem harder en speel het testgeluid opnieuw af.',
   trialSoundNone: 'De speaker kon het testgeluid niet afspelen. Dat telt als geen geluid.',
   trialSaved: 'Je antwoord is opgeslagen. De speaker rondt het af bij de volgende herstart.',
-  trialWaiting: 'Werken geluid en wifi op deze speaker? SoundTap blijft alleen als jij dat zegt.',
-  trialUpdates: 'Updates wachten tot je zegt of geluid en wifi werken op deze speaker.',
+  trialWaiting:
+    'Werken geluid en netwerk op deze speaker? SoundTap blijft alleen als jij dat zegt.',
+  trialUpdates: 'Updates wachten tot je zegt of geluid en netwerk werken op deze speaker.',
   trialCheck: 'Antwoorden',
   yourStations: 'Presets',
   windowMinimize: 'Minimaliseren',

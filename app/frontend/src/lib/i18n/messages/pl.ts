@@ -81,21 +81,22 @@ const pl: Messages = {
   untestedModel: 'SoundTap nie był jeszcze testowany na tym modelu.',
   trialTitle: 'Czy SoundTap działa?',
   trialIntro:
-    'SoundTap nie był jeszcze testowany na tym modelu. Czy z głośnika {name} słychać dźwięk i czy działa Wi-Fi?',
+    'SoundTap nie był jeszcze testowany na tym modelu. Czy z głośnika {name} słychać dźwięk i czy działa sieć?',
   trialDeadline: 'Bez odpowiedzi głośnik {name} {when} sam wróci do poprzedniego oprogramowania.',
+  trialNoWayBack: 'Głośnik {name} nie może sam wrócić do poprzedniego oprogramowania.',
   trialSound: 'Odtwórz dźwięk testowy',
   trialSoundFailed: 'Nie udało się odtworzyć dźwięku testowego.',
   trialWorks: 'Działa, zachowaj SoundTap',
   trialFails: 'Nie działa, wróć',
-  trialBackTitle: 'Wrócić z SoundTap?',
+  trialBackTitle: 'Wrócić do poprzedniego oprogramowania?',
   trialBackBody:
-    'Głośnik uruchomi się ponownie z poprzednim oprogramowaniem: po pierwszej instalacji jest to oprogramowanie Bose. Potem zniknie z SoundTap. Potwierdzisz przyciskiem na głośniku.',
+    'Głośnik {name} uruchomi się ponownie z poprzednim oprogramowaniem. Po pierwszej instalacji jest to oprogramowanie Bose. Potem głośnik zniknie z SoundTap. Potwierdzisz przyciskiem na głośniku.',
   trialBackConfirm: 'Wróć',
   trialBackFailed: 'Głośnik nie wrócił do poprzedniego oprogramowania.',
   trialBackAlone:
-    'Przyciski na głośniku nic nie robią? Zostaw pytanie bez odpowiedzi: głośnik {name} {when} wróci sam.',
+    'Przyciski na głośniku nic nie robią? Zostaw pytanie bez odpowiedzi: głośnik {name} {when} sam wróci do poprzedniego oprogramowania.',
   trialLeaving:
-    'Głośnik {name} wraca do poprzedniego oprogramowania i uruchamia się ponownie: po pierwszej instalacji jest to oprogramowanie Bose. Potem zniknie z SoundTap.',
+    'Głośnik {name} uruchamia się ponownie i wraca do poprzedniego oprogramowania. Po pierwszej instalacji jest to oprogramowanie Bose. Potem głośnik zniknie z SoundTap.',
   trialKept: 'SoundTap zostaje na głośniku {name}',
   trialFailed: 'Nie udało się zapisać Twojej odpowiedzi.',
   trialSoundMuted:
@@ -103,8 +104,8 @@ const pl: Messages = {
   trialSoundNone: 'Głośnik nie mógł odtworzyć dźwięku testowego. Oznacza to brak dźwięku.',
   trialSaved: 'Twoja odpowiedź została zapisana. Głośnik dokończy to przy następnym uruchomieniu.',
   trialWaiting:
-    'Czy na tym głośniku działają dźwięk i Wi-Fi? SoundTap zostanie tylko, jeśli to potwierdzisz.',
-  trialUpdates: 'Aktualizacje czekają, aż odpowiesz, czy na tym głośniku działają dźwięk i Wi-Fi.',
+    'Czy na tym głośniku działają dźwięk i sieć? SoundTap zostanie tylko, jeśli to potwierdzisz.',
+  trialUpdates: 'Aktualizacje czekają, aż odpowiesz, czy na tym głośniku działają dźwięk i sieć.',
   trialCheck: 'Odpowiedz',
   yourStations: 'Ustawienia wstępne',
   windowMinimize: 'Minimalizuj',

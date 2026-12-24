@@ -15,7 +15,7 @@ import { useEscape } from '../../../hooks/useEscape';
 import { usePush } from '../../../ui/motion';
 import { Consent, Installed } from '../../../native/install/parts';
 import type { InstallT } from '../../../native/install/messages';
-import { useUntestedConfirm } from '../../../native/install/Untested';
+import { noteOf, useUntestedConfirm } from '../../../native/install/Untested';
 import { AppInstall } from './appInstall';
 import type { AppTarget } from './appTarget';
 import { a } from './look';
@@ -286,7 +286,7 @@ export function AddSpeaker({
   useEscape(deeper, find);
   useEffect(() => onDeeper?.(deeper ? find : null), [deeper, find, onDeeper]);
   const chosen = step.kind === 'confirm' ? step.speaker : null;
-  const untested = useUntestedConfirm(chosen?.untested === true, it, () => {
+  const untested = useUntestedConfirm(chosen && noteOf(chosen), it, () => {
     if (chosen) start(chosen);
   });
   const ctx: Ctx = {

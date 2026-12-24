@@ -81,22 +81,23 @@ const cs: Messages = {
   untestedModel: 'SoundTap na tomto modelu zatím nebyl vyzkoušen.',
   trialTitle: 'Funguje SoundTap?',
   trialIntro:
-    'SoundTap na tomto modelu zatím nebyl vyzkoušen. Slyšíte z reproduktoru {name} zvuk a funguje Wi-Fi?',
+    'SoundTap na tomto modelu zatím nebyl vyzkoušen. Slyšíte z reproduktoru {name} zvuk a funguje síť?',
   trialDeadline:
     'Bez odpovědi se reproduktor {name} {when} sám vrátí k softwaru, který měl předtím.',
+  trialNoWayBack: 'Reproduktor {name} se nemůže sám vrátit k předchozímu softwaru.',
   trialSound: 'Přehrát zkušební zvuk',
   trialSoundFailed: 'Zkušební zvuk se nepodařilo přehrát.',
   trialWorks: 'Funguje, ponechat SoundTap',
   trialFails: 'Nefunguje, vrátit zpět',
-  trialBackTitle: 'Vrátit se od SoundTapu?',
+  trialBackTitle: 'Vrátit se k předchozímu softwaru?',
   trialBackBody:
-    'Reproduktor se restartuje se softwarem, který měl předtím: po první instalaci je to software Bose. Pak ze SoundTapu zmizí. Potvrdíte to tlačítkem na reproduktoru.',
+    'Reproduktor {name} se restartuje se softwarem, který měl předtím. Po první instalaci je to software Bose. Pak ze SoundTapu zmizí. Potvrdíte to tlačítkem na reproduktoru.',
   trialBackConfirm: 'Vrátit zpět',
-  trialBackFailed: 'Reproduktor se nevrátil zpět.',
+  trialBackFailed: 'Reproduktor se nevrátil k předchozímu softwaru.',
   trialBackAlone:
-    'Tlačítka na reproduktoru nic nedělají? Nechte otázku bez odpovědi: reproduktor {name} se {when} vrátí sám.',
+    'Tlačítka na reproduktoru nic nedělají? Nechte otázku bez odpovědi: reproduktor {name} se {when} sám vrátí k předchozímu softwaru.',
   trialLeaving:
-    'Reproduktor {name} se vrací zpět. Restartuje se se softwarem, který měl předtím: po první instalaci je to software Bose. Pak ze SoundTapu zmizí.',
+    'Reproduktor {name} se vrací k předchozímu softwaru a restartuje se. Po první instalaci je to software Bose. Pak ze SoundTapu zmizí.',
   trialKept: 'SoundTap zůstává na reproduktoru {name}',
   trialFailed: 'Vaši odpověď se nepodařilo uložit.',
   trialSoundMuted:
@@ -104,9 +105,9 @@ const cs: Messages = {
   trialSoundNone: 'Reproduktor nemohl zkušební zvuk přehrát. To znamená, že zvuk nefunguje.',
   trialSaved: 'Vaše odpověď je uložena. Reproduktor vše dokončí při příštím restartu.',
   trialWaiting:
-    'Funguje na tomto reproduktoru zvuk a Wi-Fi? SoundTap zůstane, jen když to potvrdíte.',
+    'Funguje na tomto reproduktoru zvuk a síť? SoundTap zůstane, jen když to potvrdíte.',
   trialUpdates:
-    'Aktualizace počkají, dokud neodpovíte, zda na tomto reproduktoru funguje zvuk a Wi-Fi.',
+    'Aktualizace počkají, dokud neodpovíte, zda na tomto reproduktoru funguje zvuk a síť.',
   trialCheck: 'Odpovědět',
   yourStations: 'Předvolby',
   windowMinimize: 'Minimalizovat',
