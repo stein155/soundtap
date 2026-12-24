@@ -61,8 +61,8 @@ first after the test itself, so a test that passes everything does not go unnoti
   it. The bad blocks stay where the gate had them.
 - **SPL and the mask ROM.** QEMU starts U-Boot itself, from the chip's copy of it. Whether the ROM
   takes the SPL is [layer 3](install-gate.md#layer-3-hardware-in-the-loop-by-hand).
-- **After the first lines of Linux** nothing is judged. The machine is no speaker: it has no Wi-Fi, no
-  amplifier and no USB, so a pass says nothing about them. A board stays `untested` until someone runs
+- **After the first lines of Linux** nothing is judged. The machine is no speaker: it has no Wi-Fi and no
+  amplifier, and its USB port is not exercised, so a pass says nothing about them. A board stays `untested` until someone runs
   the [hardware test](../../hardware/hardware-test.md) on it.
 
 SoundTap's kernel has no serial console, so the test reads Linux's log out of the machine's memory.

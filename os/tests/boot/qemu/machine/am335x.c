@@ -2,17 +2,31 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  * SPDX-FileCopyrightText: 2026 SoundTap contributors
  *
- * Minimal TI AM335x (Sitara) machine, enough to run U-Boot and start Linux.
+ * TI AM335x (Sitara) machine: what the speaker's U-Boot needs to find its
+ * board, read a slot from NAND and start Linux.
  *
  * The SoundTouch 10/20 is an AM3352 board. QEMU models no TI Sitara, so this
- * is the smallest map a U-Boot built for am335x needs to boot a slot:
+ * file does, block by block:
  *   - DDR at 0x80000000 (SPL normally brings it up; here it just exists)
  *   - OCMC SRAM at 0x40300000, where SPL lives
  *   - the four 16550 UARTs, ttyO0 and ttyO3 being the ones boards use
  *   - AM335x INTC and DMTIMER1/2, enough for kernel timer interrupts
- * Everything else in the L3/L4 window answers as an unimplemented device, so
- * the PRCM and control-module pokes U-Boot does on the way up are absorbed
- * instead of aborting.
+ *   - the GPMC with the speaker's NAND chip on CS0, its prefetch engine and
+ *     its BCH8 code, and the ELM that locates the errors BCH8 finds
+ *   - the ADC, one fixed sample: the resistor that names an SCM board
+ *   - the four GPIO banks, with Bose's keypad between GPIO1 and GPIO0
+ *   - the USB0 wrapper around QEMU's MUSB core, with nothing plugged in
+ *   - I2C, SPI, PRCM and the control module as fixed register values, and
+ *     the RTC as plain storage
+ * The rest of the L3/L4 window answers as an unimplemented device, so a
+ * poke at anything not listed is absorbed instead of aborting.
+ *
+ * The environment says which speaker it is (slot_boot/machine.py sets all four):
+ *   AM335X_NAND    the chip's file, page then OOB as `nanddump --oob` writes
+ *                  it (patches/nand-image-mapped.patch); unset, an erased chip
+ *   AM335X_ADC     the ADC's sample, 12 bits; unset, 0x800
+ *   AM335X_MODULE  SCM for an SCM module; anything else, or unset, is an SM2
+ *   AM335X_KEYS    the keys held down, one bit per key; unset, none
  *
  * A warm reset (PRM_RSTCTRL) restarts the machine with RAM and the RTC's scratch
  * registers kept, as on the chip: U-Boot's boot count lives in SCRATCH2. A power
@@ -68,7 +82,6 @@
 #define AM335X_GPIO3_BASE   0x481ae000
 #define AM335X_GPIO_SIZE    0x1000
 #define AM335X_USB0_BASE    0x47401000
-#define AM335X_USB1_BASE    0x47401800
 #define AM335X_USB_SIZE     0x800
 
 #define INTC_SIR_IRQ        0x40
@@ -1586,10 +1599,7 @@ static void am335x_init(MachineState *machine)
 
     dev = qdev_new(TYPE_AM335X_USB);
     sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
-    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0,
-                    getenv("AM335X_USB_PORT") &&
-                    !strcmp(getenv("AM335X_USB_PORT"), "1") ?
-                    AM335X_USB1_BASE : AM335X_USB0_BASE);
+    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, AM335X_USB0_BASE);
 
     if (!machine->firmware) {
         error_report("am335x: -bios <u-boot.bin> is required");
