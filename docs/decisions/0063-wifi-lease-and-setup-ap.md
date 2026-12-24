@@ -175,7 +175,8 @@ scan it already makes (6 on a tie or without a scan; stock also weighs channel l
 SoundTap does not measure), hostapd sends `country_code` with `ieee80211d=1` when the country is
 known, and udhcpd leases for 600 s. The ST20 keeps channel 6 and no country element: its
 `wlan1` is the BCO's radio behind `soundtap_bco` ([ADR 0031](0031-bco-network-card.md)), proven
-on channel 6 only.
+on channel 6 only. The SoundTouch 30 Series I/II, the Portable and the SCM adapter have that radio
+too and get the same.
 
 Kept on purpose: 192.168.42.1/24. The portal, the firewall and their tests use it, and a
 phone on the AP sees no difference.

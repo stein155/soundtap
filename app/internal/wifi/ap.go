@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/modeltable"
 )
 
 // setupAPUp is the marker of a setup AP that is up on the air, which the front panel and the
@@ -94,7 +96,8 @@ func apChannel(scan string) int {
 
 // hostapdConf is the setup AP's hostapd configuration: open, 802.11g, no WMM, and the
 // country in the beacon (802.11d) when one is known. The ST20's AP is the BCO's radio
-// (soundtap_bco, ADR 0031), proven on channel 6 without a country element, and stays so.
+// (soundtap_bco, ADR 0031), proven on channel 6 without a country element, and stays so,
+// as on the other boards with that radio.
 // rates is added as it is: st20Rates there.
 func hostapdConf(iface, ssid string, channel int, country, rates string) string {
 	conf := fmt.Sprintf("interface=%s\ndriver=nl80211\nssid=%s\nhw_mode=g\nchannel=%d\nwmm_enabled=0\n",
@@ -206,6 +209,14 @@ func (m *Manager) stationForAP(ctx context.Context) (string, error) {
 	return m.scanForAP(ctx), nil
 }
 
+// bcoRadio reports whether the radio is the BCO's, as on every board that runs as the ST20:
+// the SoundTouch 30 Series I/II, the Portable and the first adapter too.
+func (m *Manager) bcoRadio() bool {
+	board, ok := modeltable.VariantNamed(m.variant)
+
+	return ok && board.Model == "st20"
+}
+
 // startHostapd adds wlan1 and starts hostapd on it with its address. stopAP undoes it.
 func (m *Manager) startHostapd(ctx context.Context, ssid, scan string) (func(), error) {
 	phy := m.firstPhy()
@@ -223,7 +234,7 @@ func (m *Manager) startHostapd(ctx context.Context, ssid, scan string) (func(), 
 	m.refuseRouterAdverts()
 
 	channel, country, rates := defaultChannel, m.reg.Country, ""
-	if m.variant == "spotty" {
+	if m.bcoRadio() {
 		country, rates = "", st20Rates
 	} else {
 		channel = apChannel(scan)

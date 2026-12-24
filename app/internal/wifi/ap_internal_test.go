@@ -56,3 +56,25 @@ func TestSetupAPGivesUdhcpdAnExistingLeaseFile(t *testing.T) {
 		t.Fatalf("lease file missing when udhcpd starts: %v", err)
 	}
 }
+
+// Every board with the BCO's radio gets the setup AP a phone can use there, not the ST20 alone.
+func TestSetupAPOnTheBCOsRadio(t *testing.T) {
+	t.Parallel()
+
+	for board, bco := range map[string]bool{
+		"spotty": true, "mojo": true, "taigan": true, "lisa": true, "rhino": false, "spotty3": false, "mojo3": false,
+	} {
+		t.Run(board, func(t *testing.T) {
+			t.Parallel()
+
+			bench := newRig(t, board)
+			bench.start()
+			bench.eventually("the setup AP", func() bool { return bench.exists("setup-ap") })
+
+			conf := bench.read(filepath.Join(bench.p.Tmp, "hostapd.conf"))
+			if strings.HasSuffix(conf, st20Rates) != bco || !strings.Contains(conf, "\nchannel=6\n") {
+				t.Fatalf("hostapd.conf = %q", conf)
+			}
+		})
+	}
+}
