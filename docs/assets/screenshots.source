@@ -1,4 +1,4 @@
 # Written by make screenshots (tools/release/screenshots.py): the trees the README
 # screenshots in this directory were made from. A release refuses another UI.
-app/frontend 11e7ad7531bee12347a29078c40217f40c9d681f1c390a60ef6285ef021b8c65
+app/frontend 7a40553ae567caa97280d13d1679ea5b3143142b64ada1a20b45f98e71d826e1
 docs/tools 16d46b0dbebc00996024091f1be9b0ccc7542f59ce39ca088d623d09fd7d466f
