@@ -1172,12 +1172,13 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       };
       if (release === undefined) { p('dl.loading'); return; }
       if (release === null) { p('dl.none', null, 'https://github.com/' + REPO + '/releases'); return; }
-      if (release === false) { p('dl.error', null, 'https://github.com/' + REPO + '/releases'); return; }
-      // A preview model takes the preview package; a release without one has nothing for it.
-      const pack = preview ? release.preview : release.ordinary;
-      if (!pack) { p('dl.none', null, 'https://github.com/' + REPO + '/releases'); return; }
-      $('checkCmd').textContent = 'shasum -a 256 ' + pack.stu.name + '              # macOS\nsha256sum ' + pack.stu.name
-        + '                  # Linux\ncertutil -hashfile ' + pack.stu.name + ' SHA256   # Windows';
+      // A preview model takes the preview package. When the lookup failed, or the release has
+      // none, the page names the file to fetch from the releases page.
+      const pack = release && (preview ? release.preview : release.ordinary);
+      const file = pack ? pack.stu.name : 'SoundTap-X.Y.Z' + (preview ? '-preview' : '') + '.stu';
+      $('checkCmd').textContent = [['shasum -a 256 ' + file, 'macOS'], ['sha256sum ' + file, 'Linux'],
+        ['certutil -hashfile ' + file + ' SHA256', 'Windows']].map(([cmd, os]) => cmd.padEnd(52) + '# ' + os).join('\n');
+      if (!pack) { p('dl.error', { file }, 'https://github.com/' + REPO + '/releases'); return; }
       const a = document.createElement('a');
       a.className = 'button';
       a.href = pack.stu.browser_download_url;

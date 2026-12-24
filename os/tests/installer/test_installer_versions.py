@@ -146,6 +146,9 @@ class TableTest(unittest.TestCase):
         self.assertTrue(PREVIEW)
         self.assertIn("preview: pack('-preview')", page)
         self.assertIn("preview ? release.preview : release.ordinary", page)
+        # Also when the lookup failed: the file the page then names is the preview's.
+        self.assertIn("'SoundTap-X.Y.Z' + (preview ? '-preview' : '') + '.stu'", page)
+        self.assertIn("p('dl.error', { file }", page)
         self.assertIn("$('sameFile').hidden = preview;", page)
         self.assertNotIn("release.stu", page)
 
