@@ -205,7 +205,7 @@ func (s *Store) Records() []Record {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return append([]Record{}, s.records...)
+	return s.keptLocked()
 }
 
 // Digest tells two states of the list apart.
@@ -271,13 +271,10 @@ func (s *Store) Merge(theirs []Record) ([]Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if now := s.now(); now.Year() >= clockYear {
-		latest := now.Add(aheadLimit).UnixMilli()
-		theirs = slices.DeleteFunc(slices.Clone(theirs), func(r Record) bool { return r.Rev > latest })
-	}
+	kept := s.keptLocked()
 
-	next, changed := merged(s.records, theirs)
-	if len(changed) == 0 {
+	next, changed := merged(kept, slices.DeleteFunc(slices.Clone(theirs), s.ahead))
+	if len(changed) == 0 && len(kept) == len(s.records) {
 		return nil, nil
 	}
 
@@ -298,7 +295,7 @@ func (s *Store) Restore(list []Scene) error {
 		}
 	}
 
-	next, changed := merged(s.records, back)
+	next, changed := merged(s.keptLocked(), back)
 	if len(changed) == 0 {
 		return nil
 	}
@@ -316,17 +313,32 @@ func (s *Store) indexLocked(id string) int {
 func (s *Store) nextRevLocked() int64 {
 	rev := s.now().UnixMilli()
 
-	for i := range s.records {
-		rev = max(rev, s.records[i].Rev+1)
+	for _, record := range s.keptLocked() {
+		rev = max(rev, record.Rev+1)
 	}
 
 	return max(rev, 1)
 }
 
 func (s *Store) putLocked(record Record) error {
-	next, _ := merged(s.records, []Record{record})
+	next, _ := merged(s.keptLocked(), []Record{record})
 
 	return s.saveLocked(next)
+}
+
+// ahead reports whether record is stamped more than aheadLimit past this speaker's
+// clock: no speaker of ours wrote it, and every change after it would count up past maxRev.
+// While the clock is not set nothing is.
+func (s *Store) ahead(record Record) bool {
+	now := s.now()
+
+	return now.Year() >= clockYear && record.Rev > now.Add(aheadLimit).UnixMilli()
+}
+
+// keptLocked is the list without what is stamped too far ahead, which a speaker may have
+// taken before its clock was set.
+func (s *Store) keptLocked() []Record {
+	return slices.DeleteFunc(slices.Clone(s.records), s.ahead)
 }
 
 // saveLocked persists next, then makes it the list.
