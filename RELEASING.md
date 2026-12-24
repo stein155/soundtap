@@ -119,7 +119,8 @@ again. The check proves which UI the images come from, not that they look right.
    ([ADR 0146](docs/decisions/0146-untested-models-in-the-ordinary-package.md)) pass on that candidate, and Release
    takes no other. Release refuses an alpha
    candidate ([ADR 0011](docs/decisions/0011-one-buildroot-pipeline.md)); pushes to
-   `main` build alpha. Each hosted run starts with a fresh Buildroot output tree. It restores only source
+   `main` build alpha, except the push of a `chore(release)` commit, which builds production
+   (see [Alphas](#alphas)). Each hosted run starts with a fresh Buildroot output tree. It restores only source
    downloads and compiler-cache entries; it does not restore a configured Buildroot tree,
    package build directories or a previous root filesystem. "Cold" here means a fresh
    output tree, not an empty compiler cache. Source hashes and ccache's input keys govern
@@ -221,12 +222,12 @@ so installing an older alpha over a newer one, or an alpha over its release, is 
 
 ```sh
 # set os/VERSION to X.Y.Z-alpha.N with a CHANGELOG.md section, merge
-gh workflow run release-all.yml    # at once: it waits for the Build of the push. Approve "rollout" when your speakers took the drafts
+gh workflow run release-all.yml    # at once: it waits for the Build of the push. Approve "rollout" when your speakers took the draft
 ```
 
 **Release all** (`release-all.yml`) is every per-release step of [Steps](#steps) for an
 alpha in one run, with the gates of the workflows it calls. The dispatch is the maintainer's
-OK; the one thing that stays a person's is the staged rollout (Step 6), which waits on the
+OK; the one thing that stays a person's is the staged rollout (**Rollout** below), which waits on the
 approval of the `rollout` environment instead of a second dispatch:
 
 1. **Preflight**, in a minute and before the hours of build: the run is on `main`;
@@ -258,16 +259,16 @@ approval of the `rollout` environment instead of a second dispatch:
    Store signs it), and adds them to the release with one `SoundTap-X.Y.Z-desktop.SHA256SUMS`; that name keeps them out of
    `sign-release.sh`, which signs only the STU. The apps are not signed yet. Nothing waits for
    them: a failing desktop build never holds back the speaker release or the Android app
-   (Steps 5 and 6). The run then shows the desktop job failed; the release goes out without the
+   (**Publish** and **Android app** below). The run then shows the desktop job failed; the release goes out without the
    apps, and a dispatch of `desktop.yml` from `main` with the tag adds them later. If the release is published
    by then, they are only added: files it already has stay as they are.
 4. **Rollout.** The run summary lists the commands for the signed draft. Install it on your own
    speakers, then approve the **rollout** deployment of the run.
 5. **Publish**: `sign.yml` with `publish` for the tag. That step also
    attaches its two first-install feeds, written from the signed bytes and checked, to the draft
-   before it goes public (Step 8). Nothing is committed to `main`: a feed belongs to its release.
+   before it goes public (see [The first-install feed](#the-first-install-feed)). Nothing is committed to `main`: a feed belongs to its release.
 6. **Android app**: `play.yml` (track `beta`, Google Play's open test) builds the app bundle of
-   the release commit beside the Build (Step 2), as the tag it is about to get (`os/VERSION`
+   the release commit beside the **Build** above, as the tag it is about to get (`os/VERSION`
    names it; the tag exists in that checkout only), and signs it with the upload key. After the
    publish, and so after the rollout approval, a second call hands that same bundle to Play.
    A failing app build holds back no speaker release; the upload then does not run.
@@ -283,14 +284,14 @@ approval of the `rollout` environment instead of a second dispatch:
    it submits nothing and says so in the run, so the release goes on without it. A failing
    desktop build skips it; dispatch `desktop.yml` and then `store.yml` from `main` with the tag.
 
-A release (not an alpha) stops after Step 3: its hardware reports come from the soak of that very
-candidate (Steps 2 and 3), and `sign.yml` refuses without `releases/vX.Y.Z` on `main`. Merge
+A release (not an alpha) stops after **Release**: its hardware reports come from the soak of that very
+candidate (steps 2 and 3 of [Steps](#steps)), and `sign.yml` refuses without `releases/vX.Y.Z` on `main`. Merge
 the reports, then `gh workflow run sign.yml -f tag=vX.Y.Z`, install, and
 `-f publish=true`, and then the app: `gh workflow run play.yml -f track=beta` (a final release
 also goes to the open test for now; `-f track=production` stays the owner's own dispatch), and
 the Store: `gh workflow run store.yml -f tag=vX.Y.Z`.
 `build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
-is what Steps 1-8 above describe. A push of a `chore(release)` commit builds the production profile instead of alpha; that
+is what steps 1 to 8 of [Steps](#steps) describe. A push of a `chore(release)` commit builds the production profile instead of alpha; that
 Build is the candidate whenever the commit is released. If it failed, re-run its failed jobs
 before Release all; if there is none, Release all dispatches it.
 
@@ -391,27 +392,12 @@ release exists at all, and then only one that has the feeds. Versions go by numb
 newer than alpha.9), and a draft or a release whose notes have a `Withdrawn:` line never counts.
 The SoundTap app on a speaker never reads a feed; it updates through signed releases.
 
-**The untested models and the release before them.** Packages up to 0.1.0-alpha.46 refuse the
-SoundTouch 20 Series III and the SoundTouch 30 before they open NAND, and those releases list the
-three devices in their preview feed. So the change goes by the release, never by what `main` says:
-
-- `feed_check.py` holds a feed to the split of the release it names: up to
-  `LAST_WITHOUT_UNTESTED` the three are previews, after it they belong in `soundtouch`. The two
-  fallback files keep naming an old release and stay valid as they are; do not move the
-  devices in them by hand.
-- The first release after it needs no extra step: Step 7 writes its feeds with the new split.
-- The installer page and scripts are published from `main`, so between the merge and that release
-  they are ahead of it. In that window the scripts read the `soundtouch` feed they would send the
-  speaker to, find that it does not list the model's `device` (`docs/installer/versions.json`),
-  and leave the speaker out: the newest release does not install on this model yet. The page
-  compares the newest release with the rule's `after` and stops at the choice of model with the same
-  words. The scripts do the same whenever they fall back to the files on `main`. The preview
-  package of the older release is not offered for these models any more.
-- A speaker in the window that is given the old package by hand (port 17008) is refused by its
-  installer with nothing written.
-- If a release goes out from a commit without this change after 0.1.0-alpha.46, raise
-  `LAST_WITHOUT_UNTESTED` and the three `after` fields to it in the merge; a test holds them
-  together.
+**The untested models.** Packages up to 0.1.0-alpha.46 refuse the SoundTouch 20 Series III and
+the SoundTouch 30 before they open NAND, and those releases list the three devices in their
+preview feed. `feed_check.py` holds a feed to the split of the release it names: up to
+`LAST_WITHOUT_UNTESTED` the three are previews, after it they belong in `soundtouch`. The two
+fallback files keep naming an old release and stay valid as they are; do not move the devices
+in them by hand.
 
 A speaker of these models that got SoundTap from a preview package needs nothing: soundtapd has
 always updated from the ordinary package, whose installer module it does not run (ADR 0133). After

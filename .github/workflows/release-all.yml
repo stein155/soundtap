@@ -96,7 +96,7 @@ jobs:
           if [ "$ALPHA" = true ]; then
             echo "Hardware reports: SKIPPED for an alpha (ADR 0140); the maintainer's bench speakers are the rollout approval below." | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            echo "Hardware reports: not checked here. This run stops after the drafts; sign.yml refuses until releases/v$(tr -d ' \n' < os/VERSION) holds the four reports on main." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Hardware reports: not checked here. This run stops after the draft; sign.yml refuses until releases/v$(tr -d ' \n' < os/VERSION) holds the four reports on main." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       # An environment that does not exist is created without protection by the first job that
       # names it, and the publish would then run without anyone's approval: refuse that now.
@@ -168,7 +168,7 @@ jobs:
     with:
       tag: ${{ needs.release-os.outputs.tag }}
 
-  # Alphas only. The drafts are signed; they stay drafts until the deployment below is approved.
+  # Alphas only. The draft is signed; it stays a draft until the deployment below is approved.
   announce:
     needs: [preflight, release-os]
     if: needs.preflight.outputs.alpha == 'true'

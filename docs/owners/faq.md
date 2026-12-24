@@ -131,13 +131,15 @@ Nothing. No account, no subscription, no ads, and nothing to buy.
 ### What can I expect from the project?
 
 SoundTap is a spare-time project for speakers Bose no longer looks after. There is no fixed
-schedule: a release comes out when a build has passed the hardware test on every supported
-model, and on the Updates page *Update* asks once and then installs it. Security fixes come
-before other work; [SECURITY.md](../../SECURITY.md) says which versions get them and how fast.
+schedule. For now every release is an alpha: it goes out once the maintainer's own speakers
+have taken it, before the hardware test. A release that is not an alpha waits until its build
+has passed the hardware test on every supported model. On the Updates page *Update* asks once
+and then installs it. Security fixes come before other work;
+[SECURITY.md](../../SECURITY.md) says which versions get them and how fast.
 
 SoundTap builds on Linux, U-Boot, librespot, shairport-sync, Snapcast and other open-source
 software, each at an exact version, and a change to any of them goes through the hardware test
-on every supported model before a release. Spotify, TuneIn and Apple can change their services without notice. A feature
+on every supported model before a release that is not an alpha. Spotify, TuneIn and Apple can change their services without notice. A feature
 can then stop working until SoundTap catches up, or for good. Spotify search is an example:
 Spotify can refuse a search from the speaker. The speaker's page then says so and offers
 Spotify's own search instead; browsing and playing go on.
