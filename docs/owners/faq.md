@@ -509,9 +509,10 @@ once, when it was paired, and goes ahead without one.
 
 Choosing a Wi-Fi network from a phone on the speaker's own setup network needs no hold, as on
 Bose's software: in setup mode after a reset or before the first setup, or after you put it in
-setup mode with the buttons. The hold is still asked when the speaker opened its setup network
-by itself because its saved Wi-Fi is gone, such as while the router restarts, and when the
-speaker is also on your network by cable. Everything else from the setup network still needs the
+setup mode with the buttons, also when you try again after a mistyped password. The hold is
+still asked when the speaker opened its setup network by itself because Wi-Fi it was on is
+gone, such as while the router restarts, and when the speaker is also on your network by
+cable. Everything else from the setup network still needs the
 hold ([ADR 0144](../decisions/0144-setup-ap-wifi-join-without-hold.md)).
 
 While it waits, the lamps blink (the ST20 display says what the hold will do, such as *Hold a

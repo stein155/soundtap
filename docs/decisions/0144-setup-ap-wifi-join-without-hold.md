@@ -20,8 +20,9 @@ up. The Wi-Fi manager opens the AP in three cases:
 - **Someone asked for it** (`OpenSetup`): the setup chord on the speaker, or `POST /api/setup`,
   which waits for the hold itself. Someone was at the speaker a moment ago. Stock's setup chord
   does the same.
-- **The saved network failed** (`apUntilRetry`): a router outage, or a changed password. The AP
-  opens by itself every few minutes until the saved network is back, with nobody at the speaker.
+- **The saved network failed** (`apUntilRetry`): a router outage, a changed password, or a
+  password mistyped during setup. The AP opens by itself every few minutes until the saved
+  network is back, with nobody at the speaker.
 
 The AP is not the speaker's only link in every case. An ST20 or ST300 with no Wi-Fi saved runs
 the AP next to its Ethernet cable, and is on the LAN then too. A Wi-Fi station and the AP never
@@ -34,8 +35,11 @@ run together: opening the AP stops the station and clears its addresses.
 - The connection arrived on the AP's own address, 192.168.42.1, from an address in its subnet,
   192.168.42.0/24. These are the TCP connection's own addresses, not a header the phone sends.
 - The AP's marker (`/run/soundtap/setup-ap`) says `setup` (`wifi.SetupAPForSetup`). The Wi-Fi
-  manager writes that when no network is saved or someone asked for the AP. It leaves the
-  marker empty when the AP only waits for the saved network's next try.
+  manager writes that when no network is saved or someone asked for the AP, and keeps writing
+  it for the AP that follows a failed join until a join works: a password mistyped while
+  setting up is corrected from the phone without the hold. It leaves the marker empty when
+  the AP only waits for the next try of a network that worked since. A soundtapd that restarts
+  forgets that state, so its next retry AP needs the hold.
 - `wlan1` holds 192.168.42.1, and no other interface has an address in 192.168.42.0/24.
   Otherwise a network numbered like the AP could reach the AP's address with a source in its
   subnet.
@@ -50,9 +54,9 @@ with them. The next pass removes the marker before it stops hostapd.
 
 ### Alternatives that lost
 
-- **Every setup AP, the outage AP included.** Then whenever the router is down, anyone in range
-  could join the AP that opens by itself and point the speaker at their own network, with
-  nobody at the speaker. Whether stock opens its AP after a failed join at all was not
+- **Every setup AP, the outage AP of a network that worked included.** Then whenever the
+  router is down, anyone in range could join the AP that opens by itself and point the speaker
+  at their own network, with nobody at the speaker. Whether stock opens its AP after a failed join at all was not
   measured; with the hold kept there, SoundTap allows no more than stock either way. Bringing
   a speaker back after a password change needs a hold, as before.
 - **A header or token from the setup page.** The phone sets every header itself, and the setup
@@ -63,16 +67,20 @@ with them. The next pass removes the marker before it stops hostapd.
 ## Consequences
 
 - Setting up a new or reset speaker, or one put into setup mode with the chord, needs no hold:
-  pick the network and the speaker joins it.
+  pick the network and the speaker joins it. A mistyped password is corrected the same way.
 - **What a neighbour in range can do.** While the AP is up for setup, anyone in range can join it
   and save their own network on the speaker before the owner does. That is the same exposure
-  stock has with its open setup AP, in the same two cases. The owner sees it: the speaker does
+  stock has with its open setup AP, in the same two cases, and lasts until the speaker has
+  joined a network after them. The owner sees it: the speaker does
   not show up on the home network and the setup page is gone. The setup chord or a reset on the
   speaker undoes it. They gain no more than a host on that network has: every other dangerous route
   still needs the hold, and only a signed release installs without one
   ([ADR 0048](0048-signed-updates.md)). On the AP that only waits for a retry, a cabled speaker,
   or from the home network, a Wi-Fi change waits for the hold as before, so the exposure is never
   larger than stock's.
+- The page cannot tell which case it is in, so a Wi-Fi join's "hold a button" prompt shows only
+  once the speaker says it waits for the hold (`/api/version`'s `confirm`), up to a second
+  after the request; the other press routes show it at once, as before.
 - The [threat model](0113-threat-model.md) entry for a stranger in Wi-Fi range now names this
   window.
 
@@ -81,6 +89,10 @@ with them. The next pass removes the marker before it stops hostapd.
 - `app/internal/web/confirm.go`: `onDevice`, `setupAPJoin`, `fromSetupAPSubnet`,
   `setupAPOnlyLink`.
 - `app/internal/wifi/ap.go`: `SetupAPForSetup`, `openAP` and `startPortal`, which write the
-  marker; `app/internal/wifi/manager.go`: the three `openAP` callers.
-- Tests: `TestSetupAPWifiJoinNeedsNoHold` in `app/internal/web/confirm_internal_test.go`, and the
-  marker checks in `app/internal/wifi/manager_internal_test.go`.
+  marker; `app/internal/wifi/manager.go`: the three `openAP` callers and `setupMarker`.
+- `app/frontend/src/lib/base.ts`: `whilePress`, whose Wi-Fi join starts `pending`;
+  `app/frontend/src/components/molecules/PressPrompt`: shows it once the speaker waits.
+- Tests: `TestSetupAPWifiJoinNeedsNoHold` in `app/internal/web/confirm_internal_test.go`,
+  `TestTheSetupAPStaysForSetupUntilAJoinWorks` and the marker checks in
+  `app/internal/wifi/manager_internal_test.go`, and the Wi-Fi join cases in
+  `PressPrompt.test.tsx`.
