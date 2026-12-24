@@ -60,8 +60,8 @@ func afterTheReboot(t *testing.T) (*Server, *countingBackend) {
 	return srv, spk
 }
 
-func volumeOf(spk *countingBackend) int {
-	v, _ := spk.Volume(context.Background())
+func volumeOf(ctx context.Context, spk *countingBackend) int {
+	v, _ := spk.Volume(ctx)
 
 	return v
 }
@@ -97,7 +97,7 @@ func TestAlarmGoesOnAfterTheBarReboot(t *testing.T) {
 	startedAt := -1
 
 	srv.ResumeAlarm(ctx, run, func() bool {
-		startedAt = volumeOf(spk)
+		startedAt = volumeOf(ctx, spk)
 
 		return spk.PlayPreset(ctx, 2) == nil
 	})
@@ -114,7 +114,7 @@ func TestAlarmGoesOnAfterTheBarReboot(t *testing.T) {
 		t.Fatalf("alarm %q rings after the reboot, want a", ringing)
 	}
 
-	eventually(t, "the alarm's volume", func() bool { return volumeOf(spk) == 9 })
+	eventually(t, "the alarm's volume", func() bool { return volumeOf(ctx, spk) == 9 })
 
 	if n := spk.notifications(); len(n) != 0 {
 		t.Fatalf("the tone sounded over an alarm that plays: %v", n)
@@ -137,7 +137,7 @@ func TestAlarmDismissedAfterTheBarRebootGivesTheVolumeBack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	eventually(t, "the volume from before the alarm", func() bool { return volumeOf(spk) == 40 })
+	eventually(t, "the volume from before the alarm", func() bool { return volumeOf(ctx, spk) == 40 })
 
 	srv.alarmMu.Lock()
 	ringing := srv.alarmStop != nil
@@ -226,7 +226,6 @@ func TestAlarmRunThatDoesNotRead(t *testing.T) {
 func TestAlarmMissedDuringTheBarRebootGoesOffLate(t *testing.T) {
 	t.Parallel()
 
-	ctx := context.Background()
 	back := december(21).Add(2 * time.Minute) // 07:02:05
 
 	for name, test := range map[string]struct {
@@ -242,11 +241,13 @@ func TestAlarmMissedDuringTheBarRebootGoesOffLate(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
+			run := rangBeforeTheReboot(t)
 			srv, spk := afterTheReboot(t)
 			srv.clock = func() time.Time { return back }
+			ctx := context.Background()
 
 			if test.rang {
-				srv.ResumeAlarm(ctx, rangBeforeTheReboot(t), func() bool { return true })
+				srv.ResumeAlarm(ctx, run, func() bool { return true })
 			}
 
 			srv.MissedAlarms(ctx, test.since)

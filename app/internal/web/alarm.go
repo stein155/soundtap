@@ -6,7 +6,6 @@ package web
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -255,6 +254,10 @@ func (s *Server) startAlarm(run context.Context, alarm *settings.WakeAlarm) (boo
 	safego.Go("alarm.fallback", func() { s.alarmFallback(actx, wait) })
 
 	if level.from < level.to {
+		s.alarmMu.Lock()
+		s.alarmFading = level
+		s.alarmMu.Unlock()
+
 		safego.Go("alarm.fade", func() { s.alarmFade(actx, level) })
 	}
 
@@ -385,6 +388,7 @@ func (s *Server) newAlarmRun(parent context.Context, alarmID string) context.Con
 	}
 
 	s.alarmStop, s.alarmRinging = cancel, alarmID
+	s.alarmStarted, s.alarmFading = s.wallClock(), alarmLevel{}
 	s.alarmMu.Unlock()
 
 	return ctx
@@ -504,13 +508,3 @@ func (s *Server) alarmFallback(ctx context.Context, wait time.Duration) {
 		}
 	}
 }
-
-// AlarmRun is the alarm that rings now, for the SoundTouch 300's bar reboot; nil when none
-// does.
-func (s *Server) AlarmRun(context.Context) json.RawMessage { return nil }
-
-// ResumeAlarm goes on with run after the bar reboot.
-func (s *Server) ResumeAlarm(_ context.Context, _ json.RawMessage, replay func() bool) { replay() }
-
-// MissedAlarms lets the alarms go off whose time came since.
-func (s *Server) MissedAlarms(context.Context, time.Time) {}

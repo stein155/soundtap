@@ -48,6 +48,7 @@ func wireSoundbar(
 	bar := soundbar
 	bar.BootConfirmed = webSrv.BootConfirmed
 	bar.ResumeAfterReboot = resumesAfterBarReboot(&board)
+	bar.Alarms = webSrv
 	bar.Problem = func(refused bool) {
 		if !refused {
 			problems.clear("soundbar")

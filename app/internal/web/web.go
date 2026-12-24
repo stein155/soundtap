@@ -267,6 +267,10 @@ type Server struct {
 	alarmRaised     bool
 	alarmRaisedFrom int
 	alarmLevel      int
+	// alarmStarted is when the alarm that rings went off, and alarmFading the soft start
+	// it is on, zero without one: what a bar reboot has to keep of the run (alarm_reboot.go).
+	alarmStarted time.Time
+	alarmFading  alarmLevel
 	// sleepRetry is the pause between standby attempts of an expired sleep timer; zero
 	// means sleeptimer.RetryEvery.
 	sleepRetry time.Duration

@@ -468,6 +468,10 @@ func (l *Link) saveResume(
 		intent.Podcast, intent.Position = playing.Podcast, max(0, spk.Podcast().Position-unheard)
 	}
 
+	if l.Alarms != nil {
+		intent.Alarm = l.Alarms.AlarmRun(ctx)
+	}
+
 	err = atomicjson.Write(l.resumePath, intent, rebootMarkMode)
 	if err != nil {
 		log.Warn("lpm resume intent", "err", err)
@@ -512,23 +516,39 @@ func (l *Link) takeResume() (resumeIntent, error) {
 // written: the two are written one after the other.
 const lpmResumeMarkGap = time.Minute
 
-// resumeSkip says why the intent must not be played now, or "" when it may: the reboot the
-// processor is back from is not the refusal path's that wrote it, it is older than
-// lpmResumeWithin (or ahead of the clock), it names nothing to replay, the speaker plays
-// something or an input of the processor, or the volume is not the one it played at.
-func resumeSkip(
-	intent *resumeIntent, mark *rebootMark, status *speakerstate.StatusSnapshot, now time.Time,
-) string {
+// resumeNothing is resumeSkip's answer for an intent that names nothing to replay.
+const resumeNothing = "nothing to replay"
+
+// resumeStale says why the intent counts no more, or "" when it does: the reboot the
+// processor is back from is not the refusal path's that wrote it, or it is older than
+// lpmResumeWithin (or ahead of the clock).
+func resumeStale(intent *resumeIntent, mark *rebootMark, now time.Time) string {
 	switch age, gap := now.Sub(intent.At), mark.Sent.Sub(intent.At); {
 	case mark.Why != lpmRefusedWhy || gap < 0 || gap > lpmResumeMarkGap:
 		return "not after the refusal reboot"
 	case age < 0 || age >= lpmResumeWithin:
 		return "too old: " + age.Round(time.Second).String()
-	case !intent.replayable():
-		return "nothing to replay"
+	default:
+		return ""
+	}
+}
+
+// resumeSkip says why the intent must not be played now, or "" when it may: it is stale
+// (resumeStale), the speaker plays something or an input of the processor, it names nothing
+// to replay, or the volume is not the one it played at. An alarm that rang plays at any
+// volume: the level the settings file kept is up to ten seconds behind an alarm that turns
+// itself up, and the alarm sets its own again (Alarms.ResumeAlarm).
+func resumeSkip(
+	intent *resumeIntent, mark *rebootMark, status *speakerstate.StatusSnapshot, now time.Time,
+) string {
+	switch stale := resumeStale(intent, mark, now); {
+	case stale != "":
+		return stale
 	case status.Source == SourceProduct || (!status.Standby && status.PlayStatus != playStopped):
 		return "something plays"
-	case status.Volume != intent.Volume:
+	case !intent.replayable():
+		return resumeNothing
+	case status.Volume != intent.Volume && len(intent.Alarm) == 0:
 		return "volume changed"
 	default:
 		return ""
@@ -586,6 +606,11 @@ func (s *session) resume(ctx context.Context) {
 	}
 
 	s.play(ctx, &intent, &mark)
+
+	// An alarm due while the bar rebooted goes off now, whatever became of what played.
+	if s.l.Alarms != nil && resumeStale(&intent, &mark, time.Now()) == "" {
+		s.l.Alarms.MissedAlarms(ctx, intent.At)
+	}
 }
 
 // waitForClock waits until NTP has set the clock, at most lpmResumeWithin, as an intent
@@ -609,10 +634,9 @@ func (s *session) waitForClock(ctx context.Context) bool {
 }
 
 // play plays the intent while it holds the operation lock, so no install starts under it.
-// Before the speaker changes, the processor gets the speaker's level, and the mixer stays
-// silent for lpmResumeQuiet: a processor still at a level of its own from its standby
-// cannot sound louder than the speaker says while the wake hands it the speaker's level.
-// ResumeIf checks the speaker's state again under the lock that changes it.
+// An alarm that rang goes on as one: the alarm clock sets its volume, has the intent
+// replayed and wakes with its tone when that did not play, so also when the intent names
+// nothing to replay. Only a stale intent or an owner who plays something ends the alarm.
 func (s *session) play(ctx context.Context, intent *resumeIntent, mark *rebootMark) {
 	var operation oplock.Lock
 	if !operation.TryLock() {
@@ -622,6 +646,28 @@ func (s *session) play(ctx context.Context, intent *resumeIntent, mark *rebootMa
 	}
 	defer operation.Unlock()
 
+	if len(intent.Alarm) == 0 || s.l.Alarms == nil {
+		s.replay(ctx, intent, mark)
+
+		return
+	}
+
+	status := s.spk.StatusSnapshot()
+	if why := resumeSkip(intent, mark, &status, time.Now()); why != "" && why != resumeNothing {
+		s.log.Info("lpm not resuming after the bar reboot", "why", why, "alarm", true)
+
+		return
+	}
+
+	s.l.Alarms.ResumeAlarm(ctx, intent.Alarm, func() bool { return s.replay(ctx, intent, mark) })
+}
+
+// replay starts what the intent names and says whether it did. Before the speaker changes,
+// the processor gets the speaker's level, and the mixer stays silent for lpmResumeQuiet: a
+// processor still at a level of its own from its standby cannot sound louder than the
+// speaker says while the wake hands it the speaker's level. ResumeIf checks the speaker's
+// state again under the lock that changes it.
+func (s *session) replay(ctx context.Context, intent *resumeIntent, mark *rebootMark) bool {
 	why := ""
 	approve := func(status *speakerstate.StatusSnapshot) bool {
 		why = resumeSkip(intent, mark, status, time.Now())
@@ -641,7 +687,7 @@ func (s *session) play(ctx context.Context, intent *resumeIntent, mark *rebootMa
 		if played {
 			s.log.Info("lpm resuming after the bar reboot", "slot", intent.Slot, "location", intent.Location)
 
-			return
+			return true
 		}
 
 		s.l.quietUntil.Store(0)
@@ -654,4 +700,6 @@ func (s *session) play(ctx context.Context, intent *resumeIntent, mark *rebootMa
 	}
 
 	s.log.Info("lpm not resuming after the bar reboot", "why", why)
+
+	return false
 }

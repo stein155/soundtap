@@ -86,6 +86,7 @@ func TestResumeIntentKeepsTheRingingAlarm(t *testing.T) {
 		sess.checkSilence(t.Context())
 
 		intent, found := loadIntent(t, sess.l)
+
 		kept := ""
 		if intent.Alarm != nil {
 			kept = compact(intent.Alarm)
