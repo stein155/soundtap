@@ -273,12 +273,14 @@ browser that you read before sending.
 
 Yes. There is an [Android app on Google Play](https://play.google.com/store/apps/details?id=app.soundtap)
 and a desktop app for macOS, Windows and Linux (on Windows also in the
-[Microsoft Store](https://apps.microsoft.com/detail/9p9xnv4phv3n)). SoundTap 1.0 has no app for
-iPhone or iPad: an iOS app with widgets is in the works, but it is not in the App Store yet.
+[Microsoft Store](https://apps.microsoft.com/detail/9p9xnv4phv3n)).
 You need neither: the speaker's web page is the same app. Open it on any phone, tablet or
 computer and add it to the home screen. It installs like an app, has light and dark mode, and
 needs no app store, no account and no updates of its own: every speaker serves the current
 version.
+
+SoundTap 1.0 has no app for iPhone or iPad; use the web page there. An iOS app with widgets is
+in the works, but it is not in the App Store yet.
 
 The Android app adds two widgets for the home screen: a large one with your six presets and
 what plays, and a small one with only what plays. Hold an empty spot on the home screen, choose

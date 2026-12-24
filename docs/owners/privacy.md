@@ -1,8 +1,8 @@
 # Privacy
 
-This page covers the SoundTap app for Android, the SoundTap desktop app for macOS, Windows (also
-from the Microsoft Store) and Linux, and the web UI your speaker serves. It also covers the app for
-iPhone and iPad, which is not in the App Store yet.
+This page covers the SoundTap app for Android, the SoundTap desktop app for macOS, Windows
+(also from the Microsoft Store) and Linux, and the web UI your speaker serves. It also covers
+the app for iPhone and iPad, which is not in the App Store yet.
 The short version: SoundTap has no account, no analytics, no ads and no server of its own. The
 apps talk to the speakers on your home network; nothing about you or how you use them is
 collected.
@@ -24,7 +24,7 @@ collected.
   releases from GitHub (`api.github.com`, `raw.githubusercontent.com`) and downloads the
   update file from there.
 
-The app for iPhone and iPad, once it is in the App Store, does the same, with one difference in
+Once the app for iPhone and iPad is in the App Store, it will do the same, with one difference in
 its widgets: they keep what every speaker plays and has on its presets, as iOS does not tell the
 app which speaker a widget is for, and they ask only when you tap one or leave the app.
 
