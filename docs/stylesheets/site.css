@@ -285,14 +285,17 @@ html {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 54px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 54px;
   padding: 0 30px;
   border-radius: 999px;
   background: var(--st-pill);
   color: var(--st-pill-ink);
   font-size: 17px;
   font-weight: 700;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
 }
 
 .st-pill-icon {
@@ -314,11 +317,12 @@ html {
 }
 
 .st-pill--small {
-  height: 36px;
+  min-height: 36px;
   margin-left: 8px;
   padding: 0 18px;
   border-radius: 999px;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 .st-more {
@@ -1117,7 +1121,7 @@ body:has(.st-home) .st-footer__inner {
   font-size: clamp(18px, 1.9vw, 24px);
 }
 
-/* hero-*.png is 1600 by 1080; its title and buttons are the page's own here, so only the
+/* hero-*.png is 1600 by 996; its title is the page's own here, so only the
    devices and speakers show: its lower 580 pixels. */
 .st-hero__shots {
   width: min(1600px, 100vw);
@@ -1247,107 +1251,363 @@ body:has(.st-home) .st-footer__inner {
   background: #1c1c1e;
 }
 
-/* The app screens of the README art (screens*.png, 1600 by 930), below its own heading:
-   the lower 698 pixels. */
-/* The app in one phone: the five screens as tabs beside it, one shown at a time. */
-.st-switch {
+/* Try it: the words, the app in a phone, and what to press. */
+.st-try {
   display: grid;
-  grid-template-columns: minmax(0, 420px) 300px;
-  gap: 72px;
+  grid-template-columns: minmax(0, 1fr) 372px minmax(0, 1fr);
+  gap: 90px;
   align-items: center;
-  justify-content: center;
-  margin-top: 56px !important;
+  padding-left: max(24px, calc(50vw - 710px));
+  padding-right: max(24px, calc(50vw - 710px));
+  background: var(--st-band);
 }
 
-.st-switch__list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.st-switch__tab {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px 20px;
-  border: 0;
-  border-radius: var(--st-radius);
-  background: none;
-  color: var(--st-sub);
-  font: inherit;
+.st-try .st-title,
+.st-try .st-lead {
+  margin-left: 0;
   text-align: left;
-  cursor: pointer;
-  transition: background-color 0.2s;
 }
 
-.st-switch__tab b {
-  color: var(--st-ink);
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  opacity: 0.5;
-  transition: opacity 0.2s;
+.st-try .st-actions {
+  justify-content: flex-start;
 }
 
-.st-switch__tab span {
-  font-size: 15px;
-  line-height: 1.4;
+.st-try__phone {
+  box-sizing: border-box;
+  width: 372px;
+  height: 780px;
+  padding: 12px;
+  border-radius: 58px;
+  background: #0b0b0c;
+  box-shadow: inset 0 0 0 2px #6e6f74, 0 34px 70px rgba(0, 0, 0, 0.28);
 }
 
-.st-switch__tab:hover b,
-.st-switch__tab[aria-selected="true"] b {
-  opacity: 1;
-}
-
-.st-switch__tab[aria-selected="true"] {
-  background: var(--st-soft);
-}
-
-.st-switch__tab:focus-visible {
-  outline: 2px solid var(--st-ink);
-  outline-offset: 2px;
-}
-
-/* A phone around the screen: a dark frame with the app's own corners inside. */
-.st-switch__phone {
-  padding: 10px;
-  border-radius: 46px;
-  background: #1d1d1f;
-  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--st-line);
-}
-
-.st-switch__screen img {
+.st-try__app {
   display: block;
   width: 100%;
-  height: auto;
-  border-radius: 36px;
+  height: 100%;
+  border: 0;
+  border-radius: 47px;
+  color-scheme: light; /* the app follows the page's own light or dark */
 }
 
-/* The supported speakers. */
-.st-models {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 40px 90px;
-  margin-top: 60px !important;
+[data-md-color-scheme="slate"] .st-try__app {
+  color-scheme: dark;
+}
+
+.st-try__shot {
+  display: none;
+}
+
+.st-try__shot--only {
+  display: block;
+}
+
+.st-try__shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 47px;
+  object-fit: cover;
+}
+
+.st-home .st-try__tips {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.st-models li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
+.st-home .st-try__tips li {
   margin: 0;
+  padding: 24px 0;
+  border-top: 1px solid var(--st-line);
+}
+
+.st-try__tips h3 {
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
-.st-models img {
-  width: 220px;
-  height: 220px;
+.st-try__tips p {
+  margin-top: 6px !important;
+  color: var(--st-sub);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+/* The slider: the silent speaker under the playing one, which shows right of the line. */
+.st-slide {
+  --x: 50%;
+  position: relative;
+  height: min(960px, 62vw);
+  min-height: 700px;
+  overflow: hidden;
+  background: #060606;
+  color: #f5f5f7;
+}
+
+.st-slide__off,
+.st-slide__on {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 70% at 50% 70%, #34353a 0%, #17181a 55%, #060606 100%);
+}
+
+.st-slide__on {
+  background: radial-gradient(60% 70% at 50% 70%, #c0562f 0%, #6b2338 52%, #1d1030 100%);
+  clip-path: inset(0 0 0 var(--x));
+}
+
+.st-slide__speaker {
+  position: absolute;
+  bottom: 11%;
+  left: 50%;
+  width: min(680px, 42vw);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 40px 40px rgba(0, 0, 0, 0.55));
+}
+
+/* Each half's words are there while its half is: the line wipes them with the picture. */
+.st-slide__text {
+  position: absolute;
+  inset: 0;
+  padding: min(90px, 6vw) max(24px, calc(50vw - 710px));
+}
+
+.st-slide__text--off {
+  clip-path: inset(0 calc(100% - var(--x)) 0 0);
+}
+
+.st-slide__text--on {
+  clip-path: inset(0 0 0 var(--x));
+  text-align: right;
+}
+
+.st-slide__text h2 {
+  color: #f5f5f7;
+  font-size: clamp(40px, 4.5vw, 72px);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+.st-slide__text p {
+  max-width: min(470px, 34vw);
+  margin-top: 22px !important;
+  color: #b4b4b9;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.st-slide__text--on p {
+  margin-left: auto !important;
+  color: #fff;
+}
+
+.st-slide__line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--x);
+  width: 3px;
+  margin-left: -1.5px;
+  background: #fff;
+}
+
+/* The whole width is the slider; its handle sits on the line. */
+.st-slide__range {
+  position: absolute;
+  bottom: 18px;
+  left: -22px;
+  width: calc(100% + 44px);
+  height: 44px;
+  margin: 0;
+  background: none;
+  cursor: ew-resize;
+  appearance: none;
+}
+
+.st-slide__range::-webkit-slider-thumb {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") center / 24px no-repeat;
+  appearance: none;
+}
+
+.st-slide__range::-moz-range-thumb {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") center / 24px no-repeat;
+}
+
+.st-slide__range:focus-visible {
+  outline: none;
+}
+
+.st-slide__range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px #111, 0 0 0 6px #fff;
+}
+
+.st-slide__range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px #111, 0 0 0 6px #fff;
+}
+
+/* The shelf: every model by its drawing, and under it what the chosen one gets. */
+.st-shelf {
+  --u: 1px; /* one unit of the drawings */
+  padding: 80px 24px;
+  background: linear-gradient(180deg, #161618, #26262a);
+  color: #f5f5f7;
+}
+
+.st-home .st-shelf > * {
+  max-width: 1420px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.st-shelf__scroll {
+  margin-top: 30px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.st-shelf__row {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 36);
+  position: relative;
+  box-sizing: border-box;
+  min-width: max-content;
+  padding: 0 calc(var(--u) * 24);
+}
+
+/* The board they stand on, at the drawings' foot. */
+.st-shelf__row::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--u) * 170);
+  right: 0;
+  left: 0;
+  height: 16px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #a9764a, #7d5232);
+  box-shadow: 0 18px 30px rgba(0, 0, 0, 0.45);
+}
+
+.st-shelf__speaker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: calc(var(--u) * var(--w));
+  padding: 0;
+  border: 0;
+  border-radius: var(--st-radius);
+  background: none;
+  color: #b4b4b9;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.st-shelf__speaker img {
+  display: block;
+  width: calc(var(--u) * var(--w));
+  max-width: none;
+  height: calc(var(--u) * var(--h));
+  margin-top: calc(var(--u) * (170 - var(--h)));
+  opacity: 0.55;
+  transition: opacity 0.25s;
+}
+
+.st-shelf__speaker span {
+  margin-top: 38px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid transparent;
+}
+
+.st-shelf__speaker:hover img,
+.st-shelf__speaker[aria-selected="true"] img {
+  opacity: 1;
+}
+
+.st-shelf__speaker[aria-selected="true"] {
+  color: #fff;
+}
+
+.st-shelf__speaker[aria-selected="true"] span {
+  border-color: #fff;
+}
+
+.st-shelf__speaker:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+.st-shelf__about {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 48px;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 280px;
+  margin-top: 36px;
+  padding: 40px 48px;
+  border-radius: 10px;
+  background: #313136;
+}
+
+.st-shelf__about[hidden] {
+  display: none;
+}
+
+.st-shelf__about h3 {
+  color: #f5f5f7;
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.st-shelf__about p {
+  margin: 12px 0 28px !important;
+  color: #d1d1d6;
+  font-size: 19px;
+  line-height: 1.45;
+}
+
+.st-home .st-shelf__about ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.st-home .st-shelf__about li {
+  margin: 0;
+  padding: 15px 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.st-home .st-shelf__about li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.st-shelf .st-pill {
+  background: #fff;
+  color: #111;
+}
+
+.st-shelf .st-more {
+  color: #f5f5f7;
 }
 
 /* Install in three steps. */
@@ -1362,6 +1622,7 @@ body:has(.st-home) .st-footer__inner {
 
 .st-steps li {
   flex: 1;
+  min-width: 0;
   margin: 0;
   padding: 40px;
   border-radius: 7px;
@@ -1384,6 +1645,7 @@ body:has(.st-home) .st-footer__inner {
 
 .st-steps h3 {
   margin-top: 22px !important;
+  overflow-wrap: anywhere;
   font-size: 28px;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -1398,6 +1660,35 @@ body:has(.st-home) .st-footer__inner {
 }
 
 @media screen and (max-width: 76.2344em) {
+  /* The words, then the phone, then what to press. */
+  .st-try {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+    justify-items: center;
+  }
+
+  .st-try .st-title,
+  .st-try .st-lead {
+    margin-left: auto;
+    text-align: center;
+  }
+
+  .st-try .st-actions {
+    justify-content: center;
+  }
+
+  .st-home .st-try__tips {
+    width: min(100%, 480px);
+  }
+
+  .st-shelf {
+    --u: 0.8px;
+  }
+
+  .st-shelf__row {
+    justify-content: flex-start;
+  }
+
   .st-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1464,50 +1755,72 @@ body:has(.st-home) .st-footer__inner {
     height: 220px;
   }
 
-  /* The phone first, the tabs under it as a row of names. */
-  .st-switch {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-    justify-items: center;
-    margin-top: 32px !important;
+  .st-try__phone {
+    width: min(300px, 76vw);
+    height: auto;
+    border-radius: 48px;
   }
 
-  .st-switch__phone {
-    order: -1;
-    width: min(270px, 72vw);
-  }
-
-  .st-switch__list {
-    flex-flow: row wrap;
-    justify-content: center;
-  }
-
-  .st-switch__tab {
-    padding: 8px 14px;
-    border-radius: 999px;
-  }
-
-  .st-switch__tab b {
-    font-size: 15px;
-  }
-
-  .st-switch__tab span {
+  .st-try__app {
     display: none;
   }
 
-  .st-models {
-    gap: 32px 24px;
+  .st-try__shot {
+    display: block;
   }
 
-  .st-models li {
-    width: calc(50% - 12px);
-    font-size: 16px;
-    text-align: center;
+  .st-try__shot img {
+    height: auto;
+    border-radius: 37px;
   }
 
-  .st-models img {
-    width: 140px;
-    height: 140px;
+  .st-slide {
+    height: 640px;
+  }
+
+  .st-slide__speaker {
+    bottom: 17%;
+    width: 86vw;
+  }
+
+  /* One text at a time, the one of the larger half: there is no room for two. */
+  .st-slide__text {
+    padding: 48px 16px;
+    clip-path: none;
+    text-align: left;
+    transition: opacity 0.25s;
+  }
+
+  .st-slide__text p {
+    max-width: none;
+    margin-left: 0 !important;
+    font-size: 17px;
+  }
+
+  .st-slide.is-off .st-slide__text--on,
+  .st-slide:not(.is-off) .st-slide__text--off {
+    opacity: 0;
+  }
+
+  .st-shelf {
+    --u: 0.68px;
+    padding: 64px 16px;
+  }
+
+  .st-home .st-shelf > .st-shelf__scroll {
+    max-width: none;
+    margin-right: -16px;
+    margin-left: -16px;
+  }
+
+  .st-shelf__about {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 28px;
+  }
+
+  .st-shelf__about h3 {
+    font-size: 28px;
   }
 
   .st-steps {
@@ -1584,8 +1897,8 @@ body:has(.st-home) .st-footer__inner {
     .st-home .st-band .st-lead,
     .st-home .st-tile,
     .st-home .st-steps li,
-    .st-home .st-switch,
-    .st-home .st-models > * {
+    .st-home .st-try__phone,
+    .st-home .st-shelf__about {
       animation: st-rise linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 70%;

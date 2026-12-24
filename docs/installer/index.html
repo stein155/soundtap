@@ -883,6 +883,9 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       return /Wireless Link/.test(name) ? 'wla' : name === 'SoundTouch 10' ? 'st10'
         : name === 'SoundTouch 20' ? 'st20' : name === 'SoundTouch 300' ? 'st300' : '';
     }
+    // What the choice asks for next (its box, or why it stops here) sits under the lists:
+    // whoever makes the choice brings it into view.
+    const askOf = () => [$('untestedCheck'), $('previewCheck'), $('pickNote')].find((el) => !el.hidden);
     function pickCard(value, label, className, kind) {
       const card = document.createElement('label');
       card.className = className;
@@ -895,9 +898,7 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
         personalize();
         refresh();
         gate();
-        // What the choice asks for next (its box, or why it stops here) sits under the lists:
-        // bring it into view.
-        const ask = [$('untestedCheck'), $('previewCheck'), $('pickNote')].find((el) => !el.hidden);
+        const ask = askOf();
         const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (ask) ask.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
       });
@@ -915,6 +916,41 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       card.insertAdjacentHTML('beforeend', TICK);
       return card;
     }
+    // ?model=st10, the link behind a speaker in the README and on the website: that speaker is
+    // picked already, by its rule in versions.json. The agreement and, for an untested model or
+    // a preview, its confirmation are still asked. The SoundTouch 30 has a rule per series, so there the
+    // choice waits, with its rows in view.
+    const LINKED = {
+      'st10': 'SoundTouch 10',
+      'st20': 'SoundTouch 20 (Series I or II)',
+      'st20-3': 'SoundTouch 20 Series III',
+      'st30': 'SoundTouch 30',
+      'st300': 'SoundTouch 300',
+      'wla': 'SoundTouch Wireless Link adapter',
+      'portable': 'SoundTouch Portable',
+      'sa5': 'SoundTouch SA-5',
+    };
+    let linked = null; // the row the link asked for, until step 1 has shown it
+    function pickLinked() {
+      const slug = new URLSearchParams(location.search).get('model');
+      const name = Object.hasOwn(LINKED, slug) ? LINKED[slug] : '';
+      if (!name) return;
+      const rows = [...document.querySelectorAll('input[name="pick"]')];
+      const named = (row) => row.parentElement.textContent;
+      const exact = rows.find((row) => named(row) === name);
+      linked = exact || rows.find((row) => named(row).startsWith(name + ' ')) || null;
+      if (!exact) return;
+      exact.checked = true;
+      $('model').value = exact.value;
+      personalize();
+      refresh();
+      gate();
+    }
+    function showLinked() {
+      if (!linked || current !== 'speaker') return;
+      (askOf() || linked.parentElement).scrollIntoView({ block: 'center' });
+      linked = null;
+    }
     tableLoaded.then(() => {
       if (!table) return;
       table.supported.map((rule, i) => [rule, i])
@@ -925,6 +961,8 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       table.preview.forEach((rule, i) => $('previewPicks').append(pickCard('p' + i, rule.model, 'pick-row')));
       $('previewPicks').hidden = !table.preview.length;
       $('otherPicks').append(pickCard('other', t('model.other'), 'pick-row other'));
+      pickLinked();
+      showLinked();
     });
 
     // What the chosen model changes: the version it needs, how it enters setup mode, what
@@ -1008,6 +1046,7 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
         const heading = $(name).querySelector('h1');
         if (heading) heading.focus({ preventScroll: true });
       }
+      showLinked();
     }
     // Moving between screens through the history, not by jumping to an anchor: the browser
     // would scroll to the section first.

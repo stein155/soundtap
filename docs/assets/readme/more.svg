@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="307" height="190" viewBox="0 0 307 190" role="img" aria-label="An album cover">
+  <title>An album cover</title>
+  <defs>
+
+  </defs>
+  <rect width="307" height="190" rx="10" fill="#5b2a55"/>
+  <clipPath id="round"><rect x="93.5" y="35" width="120" height="120" rx="8"/></clipPath>
+  <g clip-path="url(#round)">
+  <svg x="93.5" y="35" width="120" height="120" viewBox="0 0 400 400">
+    <rect width="400" height="400" fill="#26215c"/>
+    <circle cx="150" cy="260" r="190" fill="#d8437f"/>
+    <circle cx="150" cy="260" r="140" fill="#f08a4b"/>
+    <circle cx="150" cy="260" r="92" fill="#ffd166"/>
+    <circle cx="150" cy="260" r="46" fill="#26215c"/>
+  </svg>
+  </g>
+</svg>

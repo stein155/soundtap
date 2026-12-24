@@ -4,6 +4,7 @@
 """Keep supported models, untested ones, previews and installation exclusions distinct."""
 import json
 import pathlib
+import re
 import sys
 import unittest
 
@@ -34,11 +35,24 @@ class ModelStatus(unittest.TestCase):
         self.assertEqual(sorted(release_models()), sorted(RELEASE_NAMES))
 
     def test_readme(self) -> None:
-        """The README directs owners to the matrix instead of repeating a model list."""
+        """The README names the software and directs owners to the matrix."""
         readme = (ROOT / "README.md").read_text()
         self.assertIn("Bose SoundTouch speakers", readme)
         self.assertIn("docs/owners/compatibility.md", readme)
         self.assertNotIn(", ".join(RELEASE_NAMES.values()), readme)
+
+    def test_the_readmes_speakers_have_the_matrix_status(self) -> None:
+        """Each speaker to click in the README says what the matrix says about it."""
+        readme = (ROOT / "README.md").read_text()
+        tiles = dict(re.findall(r"<b>([^<]+)</b></a><br>\S+ ([^<]+)</td>", readme))
+        text = (ROOT / "docs/owners/compatibility.md").read_text()
+        matrix = dict(re.findall(r"^\| ([^|]+) \| ([^|]+) \|$", text, re.MULTILINE))
+        self.assertEqual(len(tiles), 8)
+        for name, status in tiles.items():
+            with self.subTest(model=name):
+                # "Series I and II" stands for a row each, "SoundTouch 30" for all its series.
+                rows = [name.replace(" and II", ""), name.replace("I and II", "II"), f"{name} Series I, II and III"]
+                self.assertEqual({matrix[row] for row in rows if row in matrix}, {status})
 
     def test_model_status(self) -> None:
         """Release models and Series II are Tested on hardware; every other model is labelled untested or a preview."""

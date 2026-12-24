@@ -27,49 +27,37 @@
   <a href="docs/owners/compatibility.md">Check your model</a> before installing.
 </p>
 
-<br>
+<table>
+  <tr>
+    <td valign="top" width="33%"><img src="docs/assets/readme/plays.svg" alt="" width="307"><br><b>It plays again</b><br>Presets, internet radio, Spotify Connect and the music on your NAS.</td>
+    <td valign="top" width="33%"><img src="docs/assets/readme/together.svg" alt="" width="307"><br><b>It plays together</b><br>Every speaker in sync, each at its own volume.</td>
+    <td valign="top" width="33%"><img src="docs/assets/readme/more.svg" alt="" width="307"><br><b>It does more</b><br>AirPlay 2, Apple Home and Home Assistant.</td>
+  </tr>
+</table>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/features-dark.png">
-    <img src="docs/assets/features-light.png" alt="What SoundTap offers. AirPlay 2. Play music from your iPhone, iPad or Mac over Wi-Fi. In Apple Home: add your speaker to the Home app as an AirPlay speaker. Multiroom with anything: every speaker in sync, and a Raspberry Pi or any Snapcast player joins too. Home Assistant, one integration away: through its SoundTap integration, power, volume, presets and what's playing, with MQTT for other hubs. Your own music from a NAS or media server, or from BubbleUPnP and VLC. No cloud, no account, no box: open soundtap.local on any phone. Updates that keep coming, signed and only kept once they work.">
-  </picture>
-</p>
+[Try the app in your browser](https://stein155.github.io/soundtap/demo/), on a pretend speaker, or see
+[what works on each model](docs/owners/features.md).
 
-## Familiar controls
+## Click your speaker
 
-Use the buttons on your speaker or its remote to play presets, internet radio and Spotify Connect.
-SoundTap also includes alarms and a sleep timer. The clock, Bluetooth and AUX depend on the
-hardware. See [what works on each model](docs/owners/features.md).
+<table>
+  <tr>
+    <td align="center" valign="top" width="25%"><a href="https://stein155.github.io/soundtap/installer/?model=st10"><img src="docs/assets/readme/st10.svg" alt="" width="227"><br><b>SoundTouch 10</b></a><br>🟢 Tested on hardware</td>
+    <td align="center" valign="top" width="25%"><a href="https://stein155.github.io/soundtap/installer/?model=st20"><img src="docs/assets/readme/st20.svg" alt="" width="227"><br><b>SoundTouch 20 Series I and II</b></a><br>🟢 Tested on hardware</td>
+    <td align="center" valign="top" width="25%"><a href="https://stein155.github.io/soundtap/installer/?model=st20-3"><img src="docs/assets/readme/st20.svg" alt="" width="227"><br><b>SoundTouch 20 Series III</b></a><br>🟡 Not tested yet</td>
+    <td align="center" valign="top" width="25%"><a href="https://stein155.github.io/soundtap/installer/?model=st30"><img src="docs/assets/readme/st30.svg" alt="" width="227"><br><b>SoundTouch 30</b></a><br>🟡 Not tested yet</td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="25%"><a href="https://stein155.github.io/soundtap/installer/?model=portable"><img src="docs/assets/readme/portable.svg" alt="" width="227"><br><b>SoundTouch Portable</b></a><br>🟠 Preview, not validated</td>
+    <td align="center" valign="top" width="25%"><a href="https://stein155.github.io/soundtap/installer/?model=st300"><img src="docs/assets/readme/st300.svg" alt="" width="227"><br><b>SoundTouch 300</b></a><br>🟢 Tested on hardware</td>
+    <td align="center" valign="top" width="25%"><a href="https://stein155.github.io/soundtap/installer/?model=wla"><img src="docs/assets/readme/wla.svg" alt="" width="227"><br><b>Wireless Link adapter</b></a><br>🟢 Tested on hardware</td>
+    <td align="center" valign="top" width="25%"><a href="https://stein155.github.io/soundtap/installer/?model=sa5"><img src="docs/assets/readme/sa5.svg" alt="" width="227"><br><b>SoundTouch SA-5</b></a><br>🟠 Preview, not validated</td>
+  </tr>
+</table>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens-dark.png">
-    <img src="docs/assets/screens.png" alt="One app. Every speaker. Five screens of the SoundTap app, which every speaker serves itself: Just for You with your stations and music, now playing with the song and its artwork, a group of speakers each at its own volume, the integrations with AirPlay, Apple Home, Spotify and MQTT, and the sound settings of a soundbar with bass, treble, centre and rear levels.">
-  </picture>
-</p>
-
-## Why SoundTap
-
-|  | Bose app today | Cloud replacements | **SoundTap** |
-| --- | :---: | :---: | :---: |
-| Presets and radio | — | ✓ | ✓ |
-| AirPlay and Apple Home | AirPlay 1 on most models | same as Bose | AirPlay 2 and Apple Home |
-| Multiroom with other players | — | — | ✓ |
-| Needs an extra device running | no | usually | **no** |
-| New updates | — | for the server | **for the speaker** |
-| Open source down to the bootloader | — | — | ✓ |
-
-Most SoundTouch models already had AirPlay 1 with Bose firmware. SoundTap includes AirPlay 2
-and lets you add the speaker to Apple Home, with its volume. The SoundTouch 20 Series I and II
-had no AirPlay 2 from Bose; with SoundTap they have AirPlay 2 and Apple Home too.
-
-Why replace the whole system instead of adding to Bose's? See
-[the FAQ](docs/owners/faq.md#why-a-whole-new-system).
-
-<p align="center">
-  See <a href="docs/owners/compatibility.md">which models SoundTap supports</a>.
-</p>
+On a speaker that is not tested yet, SoundTap stays only once you say that sound and network
+work. A preview has a package of its own. What that means for you, with every series and adapter,
+is under [supported models](docs/owners/compatibility.md).
 
 ## Install in three steps
 

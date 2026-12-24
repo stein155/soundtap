@@ -4,15 +4,16 @@
 name: Docs
 
 # Builds the documentation site from docs/ (and the root pages docs/tools/root_pages.py adds)
-# and publishes it to GitHub Pages, the installer wizard and scripts (docs/installer/) at /installer/.
+# and publishes it to GitHub Pages, the installer wizard and scripts (docs/installer/) at /installer/
+# and the web UI on pretend speakers (make demo) at /demo/, which is why the web UI's sources count.
 # The repository's Pages source must be "GitHub Actions" (RELEASING.md, "Repository settings").
 # Pull requests only build it (strict, so a broken link fails the check).
 on:
   push:
     branches: [main, 'wip/**']
-    paths: [docs/**, mkdocs.yml, .github/workflows/docs.yml, README.md, CHANGELOG.md, RUNBOOK.md, SECURITY.md]
+    paths: [docs/**, app/frontend/**, mkdocs.yml, .github/workflows/docs.yml, README.md, CHANGELOG.md, RUNBOOK.md, SECURITY.md]
   pull_request:
-    paths: [docs/**, mkdocs.yml, .github/workflows/docs.yml, README.md, CHANGELOG.md, RUNBOOK.md, SECURITY.md]
+    paths: [docs/**, app/frontend/**, mkdocs.yml, .github/workflows/docs.yml, README.md, CHANGELOG.md, RUNBOOK.md, SECURITY.md]
   workflow_dispatch:
 
 permissions:
@@ -50,6 +51,8 @@ jobs:
           test "$FEED" = "$base/soundtouch"
           test "$PREVIEW_FEED" = "$base/soundtouch-preview"
           SH
+      - name: Build the demo
+        run: make demo
       - name: Build the site
         run: >-
           docker run --rm -v "$PWD:/docs" -w /docs

@@ -7,8 +7,9 @@
   docs/tools/root_pages.py, which puts the texts of docs/overrides/landing/<lang>.json in `t`
   and the languages in `landing_langs`). Its sections are HTML here;
   the device shots are the README art of docs/assets (make screenshots), cropped to the phones
-  and speakers, and the speakers are the model drawings of docs/assets/models. The README
-  itself is on the site as overview/.
+  and speakers, and the speakers are the model drawings of docs/assets/models and
+  docs/assets/shelf. The phone in "Try it" runs the demo (`make demo`; `demo` says whether this
+  build has it). The README itself is on the site as overview/.
 -#}
 {% extends "main.html" %}
 {% block htmltitle %}<title>SoundTap · {{ t.title }}</title>{% endblock %}
@@ -54,6 +55,28 @@
     {%- if art %}<img class="st-tile__art" src="{{ ('assets/models/' ~ art ~ '.svg') | url }}" alt="" width="300" height="300" loading="lazy">{% endif %}
   </div>
 {%- endmacro %}
+{% macro slide_speaker(state) -%}
+  {#- The SoundTouch 20 of docs/assets/shelf, large: dark and silent, or lit with a song on its display. -#}
+  {%- set body = "M8 24q0-3 3-3h78q3 0 3 3l.7 25.5-.7 25.5q0 3-3 3H11q-3 0-3-3L7.3 49.5Z" -%}
+  <svg class="st-slide__speaker" viewBox="6 20 88 59" aria-hidden="true">
+    <defs>
+      <linearGradient id="st-{{ state }}-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{{ '#77787d' if state == 'on' else '#2e2f32' }}"/><stop offset="1" stop-color="{{ '#4c4d52' if state == 'on' else '#36373b' }}"/></linearGradient>
+      <linearGradient id="st-{{ state }}-silver" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d8d8d"/><stop offset=".5" stop-color="#e4e4e4"/><stop offset="1" stop-color="#8d8d8d"/></linearGradient>
+      <linearGradient id="st-{{ state }}-panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3c3e"/><stop offset="1" stop-color="#0a0a0a"/></linearGradient>
+      <pattern id="st-{{ state }}-grille" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><circle cx=".8" cy=".8" r=".35" fill="#000" opacity=".35"/></pattern>
+    </defs>
+    <path d="{{ body }}" fill="url(#st-{{ state }}-body)"/><path d="{{ body }}" fill="url(#st-{{ state }}-grille)"/>
+    <path d="M11 21h78q3 0 3 3v2.4H8V24q0-3 3-3Z" fill="url(#st-{{ state }}-silver)"/>
+    <rect x="36" y="22.3" width="28" height="2" rx="1" fill="#2a2a2a"/>
+    <rect x="43" y="31.5" width="14.5" height="37.5" rx="1.6" fill="url(#st-{{ state }}-panel)"/>
+    <rect x="44.5" y="65.5" width="11.5" height="2" rx=".6" fill="url(#st-{{ state }}-silver)"/>
+    {%- if state == "on" %}
+    <rect x="43.9" y="33" width="12.7" height="10" rx=".4" fill="#000"/>
+    <text x="50.25" y="38" font-size="1.6" font-weight="700" fill="#fff" text-anchor="middle">Up Till Dawn</text>
+    <text x="50.25" y="40.7" font-size="1.35" font-weight="500" fill="#d1d1d6" text-anchor="middle">Lucas &amp; Steve</text>
+    {%- endif %}
+  </svg>
+{%- endmacro %}
 {% block container %}
 <div class="st-home" lang="{{ landing_hreflang }}">
   <section class="st-hero" aria-labelledby="st-hero-title">
@@ -67,9 +90,136 @@
       </p>
     </div>
     <div class="st-hero__shots">
-      <img src="{{ 'assets/hero-light.png' | url }}#only-light" alt="{{ t.hero_alt_light }}" width="1600" height="1080">
-      <img src="{{ 'assets/hero-dark.png' | url }}#only-dark" alt="{{ t.hero_alt_dark }}" width="1600" height="1080">
+      <img src="{{ 'assets/hero-light.png' | url }}#only-light" alt="{{ t.hero_alt_light }}" width="1600" height="996">
+      <img src="{{ 'assets/hero-dark.png' | url }}#only-dark" alt="{{ t.hero_alt_dark }}" width="1600" height="996">
     </div>
+  </section>
+
+  {%- set demo_query = "?lang=" ~ landing_lang ~ "&rooms=" ~ ([t.room_living, t.room_kitchen, t.room_bedroom, "TV"] | join(",") | urlencode) %}
+  {%- set demo_url = ("demo/" | url) ~ demo_query %}
+  <section class="st-section st-try" id="try" aria-labelledby="st-try-title">
+    <div class="st-try__text">
+      <h2 class="st-title" id="st-try-title">{{ t.try_title }}</h2>
+      <p class="st-lead">{{ t.try_text }}</p>
+      {%- if demo %}
+      <p class="st-actions"><a class="st-pill" href="{{ demo_url }}">{{ t.try_open }}</a></p>
+      {%- endif %}
+    </div>
+    <div class="st-try__phone">
+      {#- The app itself where there is room to use it. On a phone it would take the page's
+          scrolling, so there a picture of it opens the demo. -#}
+      {%- if demo %}
+      <iframe class="st-try__app" src="{{ demo_url }}" title="{{ t.try_frame }}" loading="lazy"></iframe>
+      {%- endif %}
+      <a class="st-try__shot{% if not demo %} st-try__shot--only{% endif %}"{% if demo %} href="{{ demo_url }}"{% endif %} aria-label="{{ t.try_open }}">
+        <img src="{{ 'assets/screens/now-light.png' | url }}#only-light" alt="" width="390" height="844" loading="lazy">
+        <img src="{{ 'assets/screens/now-dark.png' | url }}#only-dark" alt="" width="390" height="844" loading="lazy">
+      </a>
+    </div>
+    <ul class="st-try__tips">
+      <li><h3>{{ t.try_preset_title }}</h3><p>{{ t.try_preset_text }}</p></li>
+      <li><h3>{{ t.try_volume_title }}</h3><p>{{ t.try_volume_text }}</p></li>
+      <li><h3>{{ t.try_stop_title }}</h3><p>{{ t.try_stop_text }}</p></li>
+    </ul>
+  </section>
+
+  <section class="st-slide" data-st-slide aria-labelledby="st-slide-title">
+    <div class="st-slide__off">{{ slide_speaker("off") }}</div>
+    <div class="st-slide__on">{{ slide_speaker("on") }}</div>
+    <div class="st-slide__text st-slide__text--off">
+      <h2>{{ t.slide_off_title }}</h2>
+      <p>{{ t.slide_off_text }}</p>
+    </div>
+    <div class="st-slide__text st-slide__text--on">
+      <h2 id="st-slide-title">{{ t.slide_on_title }}</h2>
+      <p>{{ t.slide_on_text }}</p>
+    </div>
+    <span class="st-slide__line" aria-hidden="true"></span>
+    <input class="st-slide__range" type="range" min="0" max="100" value="50" aria-label="{{ t.slide_label }}">
+    <script>
+      // The line follows the slider: silent on its left, playing on its right.
+      (() => {
+        const root = document.currentScript.parentElement;
+        const range = root.querySelector("input");
+        const show = () => {
+          root.style.setProperty("--x", `${range.value}%`);
+          root.classList.toggle("is-off", Number(range.value) > 50);
+        };
+        range.addEventListener("input", show);
+        show(); // a reload may have kept where the slider was
+      })();
+    </script>
+  </section>
+
+  {%- set shelf = [
+    ("st10", "SoundTouch 10", "10", 80, 122, "tested"),
+    ("st20", "SoundTouch 20", "20", 180, 118, "tested"),
+    ("st30", "SoundTouch 30", "30", 236, 138, "untested"),
+    ("portable", "SoundTouch Portable", "Portable", 142, 93, "preview"),
+    ("st300", "SoundTouch 300", "300", 250, 63, "tested"),
+    ("wla", t.wla, "Wireless Link", 112, 77, "tested"),
+    ("sa5", "SoundTouch SA-5", "SA-5", 124, 74, "preview")] %}
+  <section class="st-shelf" id="speakers" data-st-shelf aria-labelledby="st-shelf-title">
+    <h2 class="st-title" id="st-shelf-title">{{ t.shelf_title }}</h2>
+    <div class="st-shelf__scroll">
+      <div class="st-shelf__row" role="tablist" aria-labelledby="st-shelf-title">
+        {%- for id, name, label, w, h, status in shelf %}
+        <button type="button" class="st-shelf__speaker" role="tab" id="st-pick-{{ id }}" aria-controls="st-about-{{ id }}" aria-label="{{ name }}" aria-selected="{{ 'true' if id == 'st20' else 'false' }}"{% if id != "st20" %} tabindex="-1"{% endif %} style="--w: {{ w }}; --h: {{ h }}">
+          <img src="{{ ('assets/shelf/' ~ id ~ '.svg') | url }}" alt="" width="{{ w }}" height="{{ h }}">
+          <span>{{ label }}</span>
+        </button>
+        {%- endfor %}
+      </div>
+    </div>
+    {%- for id, name, label, w, h, status in shelf %}
+    <div class="st-shelf__about" role="tabpanel" id="st-about-{{ id }}" aria-labelledby="st-pick-{{ id }}"{% if id != "st20" %} hidden{% endif %}>
+      <div>
+        <h3>{{ name }}</h3>
+        <p>{{ t["shelf_" ~ id] }}</p>
+        <a class="st-pill" href="{{ 'installer/' | url }}?model={{ id }}">{{ t.shelf_install_preview if status == "preview" else t.shelf_install }}</a>
+      </div>
+      <ul>
+        <li>{{ t["shelf_" ~ status] }}</li>
+        {%- if id == "st20" %}
+        <li>{{ t.shelf_st20_series }}</li>
+        {%- endif %}
+        {%- if status == "tested" %}
+        <li>AirPlay 2 · Apple Home · Spotify Connect</li>
+        <li>{{ t.shelf_multiroom }}</li>
+        <li>{{ t.shelf_back }}</li>
+        {%- else %}
+        <li>{{ t.shelf_preview_back }}</li>
+        {%- endif %}
+      </ul>
+    </div>
+    {%- endfor %}
+    <p class="st-note"><a class="st-more" href="{{ 'owners/compatibility/' | url }}">{{ t.all_models }}</a></p>
+    <script>
+      // A speaker on the shelf shows what you get on it, by pointer or with the arrow keys.
+      (() => {
+        const root = document.querySelector("[data-st-shelf]");
+        const tabs = [...root.querySelectorAll("[role=tab]")];
+        const show = (i, focus) => {
+          tabs.forEach((tab, j) => {
+            const on = i === j;
+            tab.setAttribute("aria-selected", String(on));
+            tab.tabIndex = on ? 0 : -1;
+            document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
+          });
+          if (focus) tabs[i].focus();
+        };
+        tabs.forEach((tab, i) => {
+          tab.addEventListener("click", () => show(i, false));
+          tab.addEventListener("keydown", (e) => {
+            const last = tabs.length - 1;
+            const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: last }[e.key];
+            if (to === undefined) return;
+            e.preventDefault();
+            show((to + tabs.length) % tabs.length, true);
+          });
+        });
+      })();
+    </script>
   </section>
 
   <section class="st-section" id="whats-new" aria-labelledby="st-new-title">
@@ -88,79 +238,6 @@
   <section class="st-band" aria-labelledby="st-still-title">
     <h2 class="st-title" id="st-still-title">{{ t.still_title }}</h2>
     <p class="st-lead">{{ t.still_text }}</p>
-  </section>
-
-  <section class="st-section st-section--white" aria-labelledby="st-app-title">
-    <h2 class="st-title" id="st-app-title">{{ t.app_title }}</h2>
-    <p class="st-lead">{{ t.app_text }}</p>
-    {%- set shots = [("home", "home"), ("now", "now"), ("group", "group"), ("smart", "integrations"), ("sound", "sound")] %}
-    <div class="st-switch" data-st-switch>
-      <div class="st-switch__list" role="tablist" aria-label="{{ t.app_title }}">
-        {%- for key, file in shots %}
-        <button type="button" class="st-switch__tab" role="tab" id="st-tab-{{ key }}" aria-controls="st-shot-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}"{% if not loop.first %} tabindex="-1"{% endif %}>
-          <b>{{ t["shot_" ~ key ~ "_title"] }}</b><span>{{ t["shot_" ~ key ~ "_text"] }}</span>
-        </button>
-        {%- endfor %}
-      </div>
-      <div class="st-switch__phone">
-        {%- for key, file in shots %}
-        <div class="st-switch__screen" role="tabpanel" id="st-shot-{{ key }}" aria-labelledby="st-tab-{{ key }}"{% if not loop.first %} hidden{% endif %}>
-          <img src="{{ ('assets/screens/' ~ file ~ '-light.png') | url }}#only-light" alt="" width="390" height="844"{% if not loop.first %} loading="lazy"{% endif %}>
-          <img src="{{ ('assets/screens/' ~ file ~ '-dark.png') | url }}#only-dark" alt="" width="390" height="844"{% if not loop.first %} loading="lazy"{% endif %}>
-        </div>
-        {%- endfor %}
-      </div>
-    </div>
-    <script>
-      // The app's five screens in one phone: a tab shows its screen; on its own the phone moves
-      // on every five seconds, holds still while a pointer or the keyboard is on it, and not at
-      // all for a visitor who asked for less motion.
-      (() => {
-        const root = document.querySelector("[data-st-switch]");
-        if (!root) return;
-        const tabs = [...root.querySelectorAll("[role=tab]")];
-        let held = false;
-        const show = (i, focus) => {
-          tabs.forEach((tab, j) => {
-            const on = i === j;
-            tab.setAttribute("aria-selected", String(on));
-            tab.tabIndex = on ? 0 : -1;
-            document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
-          });
-          if (focus) tabs[i].focus();
-        };
-        const current = () => tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
-        tabs.forEach((tab, i) => {
-          tab.addEventListener("click", () => show(i, false));
-          tab.addEventListener("keydown", (e) => {
-            const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-            if (e.key === "Home" || e.key === "End" || step) {
-              e.preventDefault();
-              const n = tabs.length;
-              show(e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (i + step + n) % n, true);
-            }
-          });
-        });
-        for (const [on, off] of [["pointerenter", "pointerleave"], ["focusin", "focusout"]]) {
-          root.addEventListener(on, () => (held = true));
-          root.addEventListener(off, () => (held = false));
-        }
-        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-        setInterval(() => {
-          if (!held && !document.hidden) show((current() + 1) % tabs.length, false);
-        }, 5000);
-      })();
-    </script>
-  </section>
-
-  <section class="st-section" id="speakers" aria-labelledby="st-speakers-title">
-    <h2 class="st-title" id="st-speakers-title">{{ t.speakers_title }}</h2>
-    <ul class="st-models">
-      {%- for name, label in [("st10", "SoundTouch 10"), ("st20", "SoundTouch 20"), ("st300", "SoundTouch 300"), ("wla", t.wla)] %}
-      <li><img src="{{ ('assets/models/' ~ name ~ '.svg') | url }}" alt="" width="220" height="220"><span>{{ label }}</span></li>
-      {%- endfor %}
-    </ul>
-    <p class="st-note"><a class="st-more" href="{{ 'owners/compatibility/' | url }}">{{ t.all_models }}</a></p>
   </section>
 
   <section class="st-section st-section--grey" id="install" aria-labelledby="st-install-title">

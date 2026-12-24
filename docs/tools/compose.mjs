@@ -164,20 +164,9 @@ const hero = (t, mode) => {
   const floor = dark
     ? `<div style="position:absolute;inset:380px 0 0;background:radial-gradient(58% 62% at 50% 62%,#3d3e45 0%,#1d1e21 48%,rgba(0,0,0,0) 100%)"></div><div style="position:absolute;inset:1008px 0 0;background:linear-gradient(180deg,rgba(0,0,0,.55),#000 90%)"></div>`
     : `<div style="position:absolute;inset:1008px 0 0;background:linear-gradient(180deg,#e4e4e6,#f9f9f9)"></div><div style="position:absolute;inset:480px 0 72px;background:linear-gradient(180deg,#f9f9f9,#efeff1)"></div>`;
-  const button =
-    "display:inline-flex;align-items:center;height:54px;padding:0 30px;border-radius:7px;font-size:13px;font-weight:700;letter-spacing:.2px;text-transform:uppercase";
-  const solid = dark
-    ? "background:#fff;color:#111"
-    : "background:#111;color:#fff";
-  const line = dark ? "#fff" : "#111";
   return `<style>${base(t)}</style>
-<div style="position:relative;width:1600px;height:1080px;overflow:hidden">${floor}
-  <div style="position:relative;display:flex;flex-direction:column;align-items:center;padding-top:64px;text-align:center">
-    <p style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700">${logo(34, t.ink)}SoundTap</p>
-    <h1 style="margin-top:22px;font-size:80px;line-height:1.02">SoundTouch, the way<br>it should have been.</h1>
-    <p class="sub" style="margin-top:22px;max-width:1000px;font-size:24px;line-height:1.4">New software for the Bose speaker you already own. AirPlay&nbsp;2, Apple Home and multiroom with anything. No cloud, no account, no extra box.</p>
-    <div style="display:flex;gap:28px;margin-top:30px"><span style="${button};${solid}">Install SoundTap</span><span style="${button};color:${line};box-shadow:inset 0 0 0 1px ${line}">See what’s new</span></div>
-  </div>
+<div style="position:relative;width:1600px;height:996px;overflow:hidden">
+  <div style="position:absolute;inset:-84px 0 0">${floor}
   ${standing("st10", { left: 42, width: 118 }, mode)}
   ${standing("st20", { left: 1312, width: 232 }, mode)}
   ${macbook(frame)}
@@ -205,6 +194,12 @@ const hero = (t, mode) => {
     },
     frame,
   )}
+  </div>
+  <div style="position:relative;display:flex;flex-direction:column;align-items:center;padding-top:64px;text-align:center">
+    <p style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700">${logo(34, t.ink)}SoundTap</p>
+    <h1 style="margin-top:22px;font-size:80px;line-height:1.02">SoundTouch, the way<br>it should have been.</h1>
+    <p class="sub" style="margin-top:22px;max-width:1000px;font-size:24px;line-height:1.4">New software for the Bose speaker you already own. AirPlay&nbsp;2, Apple Home and multiroom with anything. No cloud, no account, no extra box.</p>
+  </div>
 </div>`;
 };
 
@@ -342,7 +337,7 @@ const social = (t) => `<style>${base(t)}</style>
 const pages = { "social-preview": [1280, 640, 1, social(THEMES.light)] };
 for (const mode of ["light", "dark"]) {
   const t = THEMES[mode];
-  pages[`hero-${mode}`] = [1600, 1080, 2, hero(t, mode)];
+  pages[`hero-${mode}`] = [1600, 996, 2, hero(t, mode)];
   pages[`features-${mode}`] = [1600, 1240, 2, features(t)];
   pages[mode === "light" ? "screens" : "screens-dark"] = [
     1600,

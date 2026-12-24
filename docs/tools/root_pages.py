@@ -15,13 +15,19 @@ point at the site's copy; a root page's other links are made relative to docs/, 
 github_links.py (the next hook) sends what is not on the site to GitHub. GitHub's alert blocks
 (`> [!NOTE]`) become admonitions.
 
+The demo at /demo/ is the web UI with its speakers in the page: `make demo` leaves it in
+output/demo, and the hook copies it into the site. A build without it warns (and --strict then
+fails) and shows a picture in the landing page's phone.
+
 The functions below the hooks do the rewriting and need no MkDocs; os/tests/docs tests them.
 """
 from __future__ import annotations
 
 import json
+import logging
 import posixpath
 import re
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -49,6 +55,8 @@ HREFLANG = {"af": "af", "cs": "cs", "da": "da", "de": "de", "en": "en", "es": "e
             "it": "it", "hu": "hu", "nl": "nl", "nb": "nb", "pl": "pl", "pt": "pt-BR", "ro": "ro",
             "sl": "sl", "fi": "fi", "sv": "sv", "tr": "tr", "el": "el", "ru": "ru", "th": "th",
             "ja": "ja", "ko": "ko", "zh-hans": "zh-Hans", "zh-hant": "zh-Hant"}
+DEMO = "output/demo"
+log = logging.getLogger("mkdocs.hooks.root_pages")
 LINK = re.compile(r"\]\((?!https?:|mailto:|#|/)([^)\s]+)\)")
 ATTR = re.compile(r'\b(href|src|srcset)="(?!https?:|mailto:|#|/)([^"\s]+)"')
 ALERT = re.compile(r"^> \[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\n((?:>.*(?:\n|$))*)", re.MULTILINE)
@@ -79,7 +87,19 @@ def on_files(files: Files, config: MkDocsConfig) -> Files:
             page = File.generated(config, landing_page(code), content=landing_markdown(code, texts))
             page.inclusion = InclusionLevel.NOT_IN_NAV  # reached through the landing's picker
             files.append(page)
+    if not has_demo(config):
+        log.warning("no demo for the site: run `make demo` first")
     return files
+
+
+def demo_source(config: MkDocsConfig) -> Path:
+    """Return where `make demo` leaves the demo."""
+    return Path(config["config_file_path"]).resolve().parent / DEMO
+
+
+def has_demo(config: MkDocsConfig) -> bool:
+    """Return whether this checkout has a built demo."""
+    return (demo_source(config) / "index.html").is_file()
 
 
 def on_page_context(context: dict, page: Page, config: MkDocsConfig, nav: object) -> dict:
@@ -90,6 +110,7 @@ def on_page_context(context: dict, page: Page, config: MkDocsConfig, nav: object
     texts = landing_texts(Path(config["docs_dir"]))
     code = page.meta.get("landing_lang", "en")
     context["t"] = texts[code]
+    context["demo"] = has_demo(config)
     context["landing_lang"] = code
     context["landing_hreflang"] = HREFLANG[code]
     context["landing_langs"] = [
@@ -112,12 +133,14 @@ def on_post_page(output: str, page: Page, config: MkDocsConfig) -> str:
 
 
 def on_post_build(config: MkDocsConfig) -> None:
-    """Write a sitemap beside each translated landing page.
+    """Put the demo on the site, and a sitemap beside each translated landing page.
 
     The theme looks up <alternate>/sitemap.xml for every hreflang link the landing carries; without
     one each view costs 24 failed requests.
     """
     site = Path(config["site_dir"])
+    if has_demo(config):
+        shutil.copytree(demo_source(config), site / "demo", dirs_exist_ok=True)
     base = config["site_url"] or "/"
     for code in HREFLANG:
         if code != "en":

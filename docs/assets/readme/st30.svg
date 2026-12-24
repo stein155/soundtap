@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="227" height="170" viewBox="0 0 227 170" role="img" aria-label="SoundTouch 30">
+  <title>SoundTouch 30</title>
+  <!-- SoundTap's own drawing of the speaker. -->
+  <defs>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f1f3"/><stop offset="1" stop-color="#dcdce0"/></linearGradient>
+    <linearGradient id="gb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2f32"/><stop offset="1" stop-color="#36373b"/></linearGradient>
+    <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3c3e"/><stop offset="1" stop-color="#0a0a0a"/></linearGradient>
+    <linearGradient id="gs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d8d8d"/><stop offset=".5" stop-color="#e4e4e4"/><stop offset="1" stop-color="#8d8d8d"/></linearGradient>
+    <pattern id="gr" width="1.6" height="1.6" patternUnits="userSpaceOnUse"><circle cx=".8" cy=".8" r=".35" fill="#000" opacity=".35"/></pattern>
+  </defs>
+  <rect width="227" height="170" rx="10" fill="url(#card)"/>
+  <svg x="18.5" y="33" width="190" height="111" viewBox="0 0 100 58.6">
+    <path d="M2.5 7.5L9 2.2Q50 .4 91 2.2L97.5 7.5Q50 11.5 2.5 7.5Z" fill="url(#gp)"/>
+    <path d="M9 2.2Q50 .4 91 2.2L93 3.8Q50 2 7 3.8Z" fill="#fff" opacity=".18"/>
+    <path d="M38.5 4.1h23l1 3.6h-25Z" fill="#a9a9ac"/>
+    <rect x="39.60" y="4.8" width="3.05" height="1.9" rx=".4" fill="#1d1d1f"/>
+    <rect x="43.15" y="4.8" width="3.05" height="1.9" rx=".4" fill="#1d1d1f"/>
+    <rect x="46.70" y="4.8" width="3.05" height="1.9" rx=".4" fill="#1d1d1f"/>
+    <rect x="50.25" y="4.8" width="3.05" height="1.9" rx=".4" fill="#1d1d1f"/>
+    <rect x="53.80" y="4.8" width="3.05" height="1.9" rx=".4" fill="#1d1d1f"/>
+    <rect x="57.35" y="4.8" width="3.05" height="1.9" rx=".4" fill="#1d1d1f"/>
+    <path d="M2.5 7.5Q50 11.5 97.5 7.5L98.4 33L97.6 57Q50 60.5 2.4 57L1.6 33Z" fill="url(#gb)"/>
+    <path d="M2.5 7.5Q50 11.5 97.5 7.5L98.4 33L97.6 57Q50 60.5 2.4 57L1.6 33Z" fill="url(#gr)"/>
+    <path d="M2.5 7.5Q50 11.5 97.5 7.5" fill="none" stroke="#8d8d8d" stroke-width=".5"/>
+    <rect x="43.4" y="15" width="13.2" height="35" rx="1" fill="url(#gp)"/>
+    <rect x="43.4" y="47.8" width="13.2" height="2.2" rx=".5" fill="url(#gs)"/>
+    <circle cx="50" cy="20" r=".7" fill="#cfcfcf"/>
+  </svg>
+</svg>

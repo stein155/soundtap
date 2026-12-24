@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="227" height="170" viewBox="0 0 227 170" role="img" aria-label="SoundTouch Wireless Link adapter">
+  <title>SoundTouch Wireless Link adapter</title>
+  <!-- SoundTap's own drawing of the speaker. -->
+  <defs>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f1f3"/><stop offset="1" stop-color="#dcdce0"/></linearGradient>
+    <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset="1" stop-color="#3a3a3a"/></linearGradient>
+    <linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#121212"/></linearGradient>
+  </defs>
+  <rect width="227" height="170" rx="10" fill="url(#card)"/>
+  <svg x="66.5" y="79" width="94" height="65" viewBox="7 20 86 59.2">
+    <path d="M9 52h82l-.5 17q-.5 10-10 10H19.5q-9.5 0-10-10Z" fill="url(#gf)"/>
+    <path d="M26 21h48q9 0 11 8l6 21q1 5-5 5H14q-6 0-5-5l6-21q2-8 11-8Z" fill="url(#gw)"/>
+    <path d="M26 21h48q9 0 11 8l6 21q1 5-5 5H14q-6 0-5-5l6-21q2-8 11-8Z" fill="none" stroke="#8a8a8a" stroke-opacity=".55" stroke-width=".7"/>
+    <rect x="43" y="36" width="14" height="5" rx="2.5" fill="#2b2b2b"/>
+    <path d="M14 55h72" stroke="#262626" stroke-width=".8"/>
+    <circle cx="50" cy="60.5" r=".8" fill="#e6e6e6"/>
+    <circle cx="50" cy="69" r=".8" fill="#e6e6e6"/>
+  </svg>
+</svg>

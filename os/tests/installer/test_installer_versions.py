@@ -114,6 +114,28 @@ class TableTest(unittest.TestCase):
             for mark in ("supported", "preview", "untested"):
                 self.assertNotIn(mark, rule)
 
+    def test_the_links_to_one_speaker_pick_a_model_of_the_table(self) -> None:
+        """Every ?model= of the README and the website is one the installer knows, by a rule's name.
+
+        The SoundTouch 30 has a rule per series, so its link names the start of both.
+        """
+        page = (ROOT / "docs/installer/index.html").read_text()
+        block = page.partition("const LINKED = {")[2].partition("};")[0]
+        linked = dict(re.findall(r"'([\w-]+)': '([^']+)'", block))
+        models = [rule["model"] for rule in TABLE["supported"] + UNTESTED + PREVIEW]
+        for slug, name in linked.items():
+            with self.subTest(slug=slug):
+                if slug == "st30":
+                    self.assertGreater(sum(m.startswith(name + " ") for m in models), 1)
+                else:
+                    self.assertIn(name, models)
+        readme = set(re.findall(r"installer/\?model=([\w-]+)", (ROOT / "README.md").read_text()))
+        home = (ROOT / "docs/overrides/home.html").read_text()
+        shelf = set(re.findall(r'\("([\w-]+)", ', home.partition("set shelf = [")[2].partition("] %}")[0]))
+        self.assertTrue(shelf)
+        self.assertEqual(readme, set(linked))
+        self.assertLessEqual(shelf, set(linked))
+
     def test_the_untested_models_are_the_boards_marked_so(self) -> None:
         """The untested rules are os/models.json's untested boards, and no other list has one of them."""
         variants = json.loads((ROOT / "os/models.json").read_text())["variants"].values()

@@ -548,8 +548,9 @@ flowchart LR
 - The documentation is also a site, <https://stein155.github.io/soundtap/> (`mkdocs.yml`,
   `.github/workflows/docs.yml`): the installer wizard at `/installer/`, which leads to the install commands or the upload page and starts no install itself (`docs/installer/`,
   which also serves `install.sh` and `install.ps1`; their URLs are public, so they stay where
-  they are), a landing page (`docs/overrides/home.html`, in the web UI's 25 languages from
-  `docs/overrides/landing/`), and the README as its Overview with the changelog, runbook and
+  they are; `?model=st10` picks a speaker beforehand), a landing page (`docs/overrides/home.html`, in the web UI's 25 languages from
+  `docs/overrides/landing/`), the web UI itself on pretend speakers at `/demo/`, also in the
+  landing page's phone, and the README as its Overview with the changelog, runbook and
   security policy beside the pages of `docs/` (`docs/tools/root_pages.py`). The README's images
   in `docs/assets/` (hero, features, screens and speakers, each light and dark, and the
   1280 × 640 `social-preview.png`) come from `docs/tools/`: a fake speaker with invented music,

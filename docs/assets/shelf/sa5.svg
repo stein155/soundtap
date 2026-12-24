@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="124" height="74" viewBox="0 0 100 59.8">
+  <!-- SoundTap's own drawing of the speaker, for a dark page. -->
+  <defs>
+    <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c7c80"/><stop offset="1" stop-color="#6a6a6e"/></linearGradient>
+    <linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56575c"/><stop offset="1" stop-color="#444549"/></linearGradient>
+  </defs>
+  <g>
+    <path d="M22 3Q50 1.2 78 3Q80.5 3.2 81.5 5L98 29.5Q50 33 2 29.5L18.5 5Q19.5 3.2 22 3Z" fill="url(#gw)"/>
+    <path d="M2 29.5Q50 33 98 29.5L97 54Q96.6 57.6 93 58Q50 61.5 7 58Q3.4 57.6 3 54Z" fill="url(#gf)"/>
+    <path d="M2 29.5Q50 33 98 29.5" fill="none" stroke="#8a8a8a" stroke-opacity=".7" stroke-width=".6"/>
+    <ellipse cx="50" cy="26" rx="4" ry="1.7" fill="none" stroke="#c4c4c6" stroke-width=".6"></ellipse><rect x="49.4" y="28.8" width="1.2" height="4.2" rx=".4" fill="#e4e4e4"/>
+    <path d="M2 29.5Q50 33 98 29.5L97 54Q96.6 57.6 93 58Q50 61.5 7 58Q3.4 57.6 3 54Z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/>
+  </g>
+</svg>
