@@ -41,13 +41,14 @@ run together: opening the AP stops the station and clears its addresses.
   setting up is corrected from the phone without the hold. It leaves the marker empty when
   the AP only waits for the next try of a network that worked since. A soundtapd that restarts
   forgets that state, so its next retry AP needs the hold. A setup AP that someone asked for
-  and that closes with no network saved from it ends the state too: when the saved network
-  fails later, the AP that opens by itself needs the hold.
+  and that closes with no network saved from it, idle or with the chord again, ends the state
+  too: when the saved network fails later, the AP that opens by itself needs the hold.
 - `wlan1` holds 192.168.42.1, and no other interface has an address in 192.168.42.0/24.
   Otherwise a network numbered like the AP could reach the AP's address with a source in its
   subnet.
-- Neither `eth0` nor `wlan0` has an address beyond link-local. A speaker on the LAN by cable
-  keeps the hold beside its AP.
+- Neither `eth0` nor `wlan0` has an address beyond link-local, and the cable has no link
+  (`/sys/class/net/eth0/carrier`). A speaker on the LAN by cable keeps the hold beside its AP,
+  before its lease and while its router restarts too.
 
 Every other route that waits for the hold still waits for it from the AP too: reset, backup
 restore, reboot, `POST /api/setup`, forgetting Bluetooth devices, pairing apps, crash reports,
@@ -88,21 +89,24 @@ with them. The next pass removes the marker before it stops hostapd.
   the owner's prompt would confirm that one: so `/api/version` also names the waiting request
   (`confirmAction`), and a Wi-Fi join's prompt shows only while a Wi-Fi join waits. While the
   owner's join goes ahead without the hold, a neighbour's does too, so it is never the one
-  waiting.
+  waiting. A speaker that does not name it, older firmware behind the device proxy, has no
+  join without the hold, so its wait counts as the join's. A pending join keeps the prompt of
+  an earlier request on the page until the speaker waits for the join.
 - The [threat model](0113-threat-model.md) entry for a stranger in Wi-Fi range now names this
   window.
 
 ## Code
 
 - `app/internal/web/confirm.go`: `onDevice`, `setupAPJoin`, `fromSetupAPSubnet`,
-  `setupAPOnlyLink`.
+  `setupAPOnlyLink`, `cablePlugged`.
 - `app/internal/wifi/ap.go`: `SetupAPForSetup`, `openAP` and `startPortal`, which write the
   marker; `app/internal/wifi/manager.go`: the three `openAP` callers and `setupMarker`.
 - `app/cmd/soundtapd/confirm.go`: `state`, which names the waiting request for
   `/api/version`'s `confirmAction`.
 - `app/frontend/src/lib/base.ts`: `whilePress`, whose Wi-Fi join starts `pending`;
   `app/frontend/src/components/molecules/PressPrompt`: shows it once the speaker waits.
-- Tests: `TestSetupAPWifiJoinNeedsNoHold` in `app/internal/web/confirm_internal_test.go`,
+- Tests: `TestSetupAPWifiJoinNeedsNoHold` and `TestSetupAPWifiJoinHeldWhileTheCableHasALink` in
+  `app/internal/web/confirm_internal_test.go`,
   `TestTheSetupAPStaysForSetupUntilAJoinWorks`, `TestAnUnusedSetupAPLeavesTheOutageAPHeld` and
   the marker checks in
   `app/internal/wifi/manager_internal_test.go`, and the Wi-Fi join cases in
