@@ -8,6 +8,7 @@ package podcasts
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -256,7 +257,7 @@ func newest[T any](ours, theirs []T, latest int64, key func(*T) string, updated 
 
 		order := cmp.Compare(updated(their), updated(&out[index]))
 		if order == 0 {
-			order = cmp.Compare(fmt.Sprintf("%v", *their), fmt.Sprintf("%v", out[index]))
+			order = cmp.Compare(encoded(their), encoded(&out[index]))
 		}
 
 		if order > 0 {
@@ -265,6 +266,13 @@ func newest[T any](ours, theirs []T, latest int64, key func(*T) string, updated 
 	}
 
 	return out
+}
+
+// encoded is an entry as it is written down, the same on every speaker.
+func encoded[T any](entry *T) string {
+	text, _ := json.Marshal(entry) //nolint:errchkjson // strings and numbers always encode
+
+	return string(text)
 }
 
 // errUnchanged ends a change that leaves the state as it is, without a write.

@@ -211,15 +211,15 @@ func (s *Service) Unfollow(feed string) error {
 // Feed is a show with its newest episodes. A feed that does not answer now is given as it
 // was read last.
 func (s *Service) Feed(ctx context.Context, address string) (Feed, error) {
-	known, stale := s.cached(address)
-	if stale && time.Since(known.at) < feedFresh {
+	known, found := s.cached(address)
+	if found && time.Since(known.at) < feedFresh {
 		return known.feed, nil
 	}
 
 	select {
 	case s.fetches <- struct{}{}:
 	case <-ctx.Done():
-		return known.feed, orStale(stale, ctx.Err())
+		return known.feed, orStale(found, ctx.Err())
 	}
 
 	defer func() { <-s.fetches }()
@@ -228,7 +228,7 @@ func (s *Service) Feed(ctx context.Context, address string) (Feed, error) {
 	if err != nil {
 		s.log.Info("podcast feed not read", "feed", safehttp.LogURL(address), "err", err)
 
-		return known.feed, orStale(stale, fmt.Errorf("%w: %w", ErrUnread, err))
+		return known.feed, orStale(found, fmt.Errorf("%w: %w", ErrUnread, err))
 	}
 
 	s.remember(address, &feed)

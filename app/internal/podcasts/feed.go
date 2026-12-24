@@ -4,6 +4,7 @@
 package podcasts
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -131,11 +132,11 @@ func fetchFeed(ctx context.Context, client *http.Client, address string) (Feed, 
 	return parseFeed(resp.Body)
 }
 
-// feedParser walks a feed token by token, so it never holds more than the episodes it keeps
-// and the one element it is in.
 // imageTag is a picture: iTunes' own, or RSS's.
 const imageTag = "image"
 
+// feedParser walks a feed token by token, so it never holds more than the episodes it keeps
+// and the one element it is in.
 type feedParser struct {
 	dec  *xml.Decoder
 	feed Feed
@@ -344,7 +345,7 @@ func (p *feedParser) newestFirst() {
 	}
 
 	slices.SortStableFunc(p.feed.Episodes, func(a, b Episode) int {
-		return int(max(-1, min(1, b.Published-a.Published)))
+		return cmp.Compare(b.Published, a.Published)
 	})
 }
 
