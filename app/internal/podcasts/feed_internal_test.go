@@ -221,6 +221,21 @@ func TestParseFeedLatin1(t *testing.T) {
 	}
 }
 
+// A second encoding declaration put a second reader on the first, and every one after it
+// another: the bytes above ASCII grew with each, a kilobyte of feed into gigabytes.
+func TestParseFeedTakesOneEncoding(t *testing.T) {
+	t.Parallel()
+
+	declaration := `<?xml version="1.0" encoding="ISO-8859-1"?>`
+	feed := strings.Replace(feedHead, "UTF-8", "ISO-8859-1", 1) + item(1) + declaration + declaration +
+		strings.Replace(item(2), "Episode 2", "Caf\xe9", 1)
+
+	got, err := parseFeed(strings.NewReader(feed))
+	if err != nil || len(got.Episodes) != 1 || got.Episodes[0].Title != "Episode 1" {
+		t.Fatalf("episodes %+v, %v", got.Episodes, err)
+	}
+}
+
 // A feed from Windows keeps its curly quotes, its dash and its euro sign, also when it calls
 // itself ISO-8859-1.
 func TestParseFeedWindows1252(t *testing.T) {

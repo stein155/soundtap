@@ -154,7 +154,19 @@ func parseFeed(body io.Reader) (Feed, error) {
 	dec := xml.NewDecoder(&tagLimit{src: io.LimitReader(body, longFeedBytes)})
 	dec.Strict = false
 	dec.Entity = xml.HTMLEntity
-	dec.CharsetReader = charsetReader
+	// A feed names its encoding once. The decoder asks for every declaration it meets, and
+	// each reader would go on top of the last: every byte above ASCII doubles or triples
+	// again, and a feed of a kilobyte fills the memory.
+	declared := false
+	dec.CharsetReader = func(label string, input io.Reader) (io.Reader, error) {
+		if declared {
+			return nil, fmt.Errorf("%w: a second encoding", ErrNoFeed)
+		}
+
+		declared = true
+
+		return charsetReader(label, input)
+	}
 	// Notes in HTML outside CDATA leave these open, and each would count as nested deeper.
 	dec.AutoClose = []string{"br", "hr", "img"}
 

@@ -23,6 +23,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - At start the speaker no longer follows a link in the folder where its Spotify player keeps its login. A fault in that player could otherwise have made the speaker close one of its own folders at every start, so that it lost its settings or could no longer update.
 - SoundTap API: `POST /api/devices/{device}/api/update`, sent through another speaker, now waits for the download and the install as `.../update` does. Before, it answered "device unreachable" after 14 seconds while the speaker went on updating.
 - A podcast feed built from tags nested very deep, or from one huge tag, no longer makes a speaker run out of memory. Any web page open on your network could have the speaker read such a feed.
+- A podcast feed that names its encoding many times no longer makes a speaker run out of memory. A feed of a kilobyte was enough.
 - An app from before several alarms changes the alarm it shows. With an earlier alarm added later in the new app, it changed that one instead, and switching off its own alarm silenced another alarm that was ringing.
 - An older app that knows only one alarm now changes the alarm it shows, and that stays the same alarm when you change another one in the new app. Switching it off no longer silences another alarm that is ringing.
 - A scene stamped far in the future, by a speaker with a wrong clock or by another device on your network, no longer stops your speakers from keeping the scenes you make after it.
