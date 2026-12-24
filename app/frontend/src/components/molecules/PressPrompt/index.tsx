@@ -50,8 +50,8 @@ function usePressState({ id, speaker, phase }: PressWait): void {
     if (phase !== 'waiting' && phase !== 'pending') return undefined;
     const timer = setInterval(() => {
       void getVersion(speaker).then((v) => {
-        const ours = phase === 'waiting' || v?.confirmAction === 'POST /api/wifi';
-        if (v?.confirm === 'waiting' && ours) {
+        if (v?.confirm === 'waiting') {
+          if (phase === 'pending' && v.confirmAction !== 'POST /api/wifi') return;
           seen.current = true;
           showPress(id);
         } else if (seen.current && v?.confirm) settlePress(id, v.confirm);
