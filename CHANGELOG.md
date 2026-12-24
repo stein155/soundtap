@@ -23,26 +23,24 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - The app works again with a SoundTouch 300 that still runs SoundTap 0.1.0-alpha.46 or older. Before, when the app reached your speakers through that speaker, it showed nothing of it, none of its controls worked and you could not update it from the app.
 - App: the install keeps looking for a speaker in setup mode for as long as its page is open. Before, it stopped looking after half an hour, also when the phone had slept in between, while the page went on asking for setup mode.
 - App: after an install through setup mode on a model SoundTap has not run on yet, the question whether it works opens by itself once the speaker is on your Wi-Fi. Before, it opened by itself only on a speaker that kept its address; on the others you had to tap the notice.
-- Desktop app: started before the computer was on the network, it now finds your speaker by itself once the network is there. Before, it stayed on *Search again* until you clicked it.
 - Desktop app: started before the computer was on the network, it now finds the speaker you used last by itself once the network is there. Before, it stayed on *Search again* until you clicked it.
 - Android: a tap on a widget that you chose no speaker for goes to the speaker whose presets it shows. Before, when the speaker you last used in the app was off while the widget was drawn, it showed another speaker's presets, and a tap after the first one was back started that preset number on the first one.
 - The installer page's route without internet now offers a preview model the preview package, `SoundTap-X.Y.Z-preview.stu`. Before, it offered the ordinary package and said it works on every model, while that package refuses to install on a preview model.
 - SoundTouch 300: a podcast that played when the bar restarted itself goes on as a podcast, from where it was. Before, the episode started again from its beginning as a plain file: its place was no longer kept, and the next and previous keys no longer went 30 seconds ahead and 15 back.
-- A speaker that plays for other speakers no longer follows a link in the folder its multiroom server writes its state to. A fault in that server could otherwise have made the speaker copy one of its own settings files there, or write a file somewhere else.
 - A preset's number is now written as your language writes it, on an alarm's, a scene's and a podcast's preset list. In Hungarian and Turkish it stood behind the word, as *Programhely 3* where *3. programhely* is meant.
-### Security
-
-- At start the speaker no longer follows a link in the folder where its Spotify player keeps its login. A fault in that player could otherwise have made the speaker close one of its own folders at every start, so that it lost its settings or could no longer update.
 - SoundTap API: `POST /api/devices/{device}/api/update`, sent through another speaker, now waits for the download and the install as `.../update` does. Before, it answered "device unreachable" after 14 seconds while the speaker went on updating.
-- A podcast feed built from tags nested very deep, or from one huge tag, no longer makes a speaker run out of memory. Any web page open on your network could have the speaker read such a feed.
-- A podcast feed that names its encoding many times no longer makes a speaker run out of memory. A feed of a kilobyte was enough.
-- An app from before several alarms changes the alarm it shows. With an earlier alarm added later in the new app, it changed that one instead, and switching off its own alarm silenced another alarm that was ringing.
 - An older app that knows only one alarm now changes the alarm it shows, and that stays the same alarm when you change another one in the new app. Switching it off no longer silences another alarm that is ringing.
 - A scene stamped far in the future, by a speaker with a wrong clock or by another device on your network, no longer stops your speakers from keeping the scenes you make after it.
 - A scene you made or changed reaches your other speakers again when one of them hangs. Before, one speaker that took the request and never answered stopped all scene updates until the speaker that sent them restarted.
 - Podcast names and episode titles keep their curly quotes, dashes and euro signs. Before, shows that publish their feed in a Windows encoding lost them.
-- The *Podcasts* page and the word *Podcast* under an episode, a recent item, a preset, an alarm or a scene are now in your language. They were in English in every language.
 - The *Podcasts* menu item and page, and the word *Podcast* under an episode, a recent item, a preset, an alarm or a scene, are now in your language. Before, they were in English in every language.
+
+### Security
+
+- A speaker that plays for other speakers no longer follows a link in the folder its multiroom server writes its state to. A fault in that server could otherwise have made the speaker copy one of its own settings files there, or write a file somewhere else.
+- At start the speaker no longer follows a link in the folder where its Spotify player keeps its login. A fault in that player could otherwise have made the speaker close one of its own folders at every start, so that it lost its settings or could no longer update.
+- A podcast feed built from tags nested very deep, or from one huge tag, no longer makes a speaker run out of memory. Any web page open on your network could have the speaker read such a feed.
+- A podcast feed that names its encoding many times no longer makes a speaker run out of memory. A feed of a kilobyte was enough.
 
 ## [v0.1.0-alpha.47] - 2026-12-24
 
