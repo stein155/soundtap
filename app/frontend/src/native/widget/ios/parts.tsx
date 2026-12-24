@@ -3,12 +3,12 @@
 
 import { Voltra, type WidgetEnvironment } from '@use-voltra/ios';
 import type { ReactElement } from 'react';
-import { dark, light } from '../../../ui/palette';
+import { dark, liftedDisc, light } from '../../../ui/palette';
 import { darker } from '../darker';
 import { artKey, heldAt, tapId, type Drawn, type Shown, type Station, type Tap } from './shown';
 
 // What the two widgets share. Voltra draws them with SwiftUI from its own few elements, so the
-// app's components cannot be in there (look.tsx has the same for Android).
+// app's components cannot be in there (parts.tsx has the same for Android).
 
 export type Env = WidgetEnvironment<{ speaker?: string } | undefined>;
 
@@ -146,7 +146,7 @@ export function Art({ size, ...look }: Look & { readonly size: number }): ReactE
   const { playing, starting, input } = drawn;
   if (playing === null) {
     const drawing = Math.round(size * 0.74);
-    const round = lifted ? '#3a3a3e' : c.surface2;
+    const round = lifted ? liftedDisc : c.surface2;
     return (
       <Voltra.ZStack
         style={{

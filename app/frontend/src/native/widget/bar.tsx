@@ -7,6 +7,7 @@ import { playbackIcons } from '../../components/atoms/Icon/playback';
 import { settingsIcons } from '../../components/atoms/Icon/settings';
 import { sourcesIcons } from '../../components/atoms/Icon/sources';
 import type { IconSpec } from '../../components/atoms/Icon/svg';
+import { liftedDisc } from '../../ui/palette';
 import { darker } from './darker';
 import { modelText } from './modelText';
 import { Cover, EDGE, FONT, RADIUS, Ring, TAP, hex, ink, type Look } from './parts';
@@ -189,7 +190,7 @@ function Speaker({ size, view, c, lifted }: Look & { readonly size: number }): R
         borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: ink(lifted ? '#3a3a3e' : c.surface2),
+        backgroundColor: ink(lifted ? liftedDisc : c.surface2),
         ...(lifted ? { borderWidth: 1, borderColor: ink('rgba(255, 255, 255, 0.16)') } : {}),
       }}
     >

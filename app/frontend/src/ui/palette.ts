@@ -70,3 +70,22 @@ export const dark: typeof light = {
   warnInk: '#f6dfb6',
   focus: '#ffffff',
 };
+
+// The same in both themes.
+
+// The scenes' cards (organisms/Scenes), dark enough for the white text on them.
+export const sceneCards = [
+  '#a35a12',
+  '#227a5d',
+  '#c43a75',
+  '#3b3f8f',
+  '#1f6f8b',
+  '#8a2f2f',
+  '#6b3fa0',
+  '#5c6b1e',
+] as const;
+export const onSceneCard = '#ffffff';
+
+// The disc under a speaker's drawing on the dark theme: a shade lighter than the surface, so
+// the lifted drawing stands out (molecules/ModelArt, and the widgets' copy of it).
+export const liftedDisc = '#3a3a3e';

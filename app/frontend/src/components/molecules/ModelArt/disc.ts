@@ -2,11 +2,12 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { StyleSheet, type ViewStyle } from 'react-native';
+import { liftedDisc } from '../../../ui/palette';
 import { useDarkScheme } from '../../../ui/scheme';
 
 const s = StyleSheet.create({
   lifted: {
-    backgroundColor: '#3a3a3e',
+    backgroundColor: liftedDisc,
     boxShadow: 'inset 0 0 0 1px rgba(255, 255, 255, 0.16)',
   },
 });

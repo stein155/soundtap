@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import css from '../theme/GlobalStyle?raw';
 import layersCss from '../theme/layers?raw';
+import { onSceneCard, sceneCards } from '../ui/palette';
 
 // Contrast is the one accessibility rule that can be checked without a browser: it
 // is arithmetic on the tokens themselves. Everything else about the UI on a phone
@@ -89,6 +90,11 @@ it('dark slider thumb stands out from the card and the rail', () => {
   for (const surface of ['surface', 'surface-3']) {
     expect(ratio(t('thumb'), t(surface)), `thumb on ${surface}`).toBeGreaterThanOrEqual(3);
   }
+});
+
+// A scene's card keeps its colour in both themes, with its name and line in white on it.
+it.each(sceneCards)('the text on a scene card of %s is readable', (card) => {
+  expect(ratio(onSceneCard, card)).toBeGreaterThanOrEqual(4.5);
 });
 
 // Fixed black text vanishes on the dark theme: the drawer's rows read at 1.1:1. Text takes an ink token.
