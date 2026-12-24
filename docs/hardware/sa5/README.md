@@ -12,7 +12,8 @@ these changes:
 - **Amplifier controller:** an STM32 at 0x1d on I2C1 (`bose,snd_burnspa`), beside the NCP6922.
   `stm32reset` is gpio2_6.
 - **Lamps:** two, the Series III's. White is PWM on DM timer 4, amber is gpio2_17.
-- **Codec scripts:** `burns_sm2_normal.cfg`, plus `burns_sm2_mono.cfg`.
+- **Codec scripts:** `burns_sm2_normal.cfg`, plus `burns_sm2_mono.cfg`. Both have 7740 register
+  writes, against 9976 or more on every other model, so the loader takes a shorter script here.
 - **Infrared receiver:** disabled. Stock keeps the ST10's `bose,shelby-ir` node on UART0 but
   sets it to `disabled`, so the UART0 pads are never muxed. The SA-5 has no remote in SoundTap
   either; what those pads reach on the amplifier board is unknown.

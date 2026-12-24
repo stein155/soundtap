@@ -357,6 +357,14 @@ fail:
  */
 #define CODEC_DIR "/mnt/nv/soundtap/codec/"
 
+/*
+ * The fewest register writes a whole script has; fewer means a truncated copy. The SA-5 has no
+ * speaker of its own to tune, so its script is the short one: 7740 writes in 27.0.6, against
+ * 9976 on the ST10 and more on every other model.
+ */
+#define CONFIG_MIN_WRITES 9000
+#define CONFIG_MIN_WRITES_BURNS 7700
+
 int main(int argc, char **argv)
 {
 	bool spotty;
@@ -364,6 +372,7 @@ int main(int argc, char **argv)
 	const char *spi_device;
 	const char *config_file;
 	const char *gpio_address;
+	unsigned int min_writes;
 	uint32_t speed = 3000000;
 	uint8_t mode = SPI_MODE_1;
 	uint8_t value = 0;
@@ -423,6 +432,7 @@ int main(int argc, char **argv)
 		: spotty3 ? CODEC_DIR "spotty_sm2_normal.cfg"
 		: mojo3 ? CODEC_DIR "mojo_sm2_normal.cfg"
 		: burns ? CODEC_DIR "burns_sm2_normal.cfg" : CODEC_DIR "rhino_sm2_normal.cfg";
+	min_writes = burns ? CONFIG_MIN_WRITES_BURNS : CONFIG_MIN_WRITES;
 	gpio_address = spotty ? "481ae000" : "481ac000";
 
 	if (argc == 3 && !strcmp(argv[1], "--mode")) {
@@ -607,7 +617,7 @@ int main(int argc, char **argv)
 	}
 
 	config = fopen(config_file, "r");
-	if (!config || load_config(fd, config, 9000)) {
+	if (!config || load_config(fd, config, min_writes)) {
 		perror(config_file);
 		return 1;
 	}
