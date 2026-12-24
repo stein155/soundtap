@@ -34,7 +34,7 @@ export async function gatewayIs(id: string): Promise<boolean> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), PROBE_MS);
   const list: unknown = await fetch(`${asked}/api/devices`, { signal: stop.signal })
-    .then(async (r) => r.json())
+    .then(async (r): Promise<unknown> => r.json())
     .catch(() => null)
     .finally(() => clearTimeout(timer));
   const devices: unknown =

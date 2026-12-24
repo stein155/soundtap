@@ -227,10 +227,8 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
     headers.set(REQUEST_HEADER, id);
     return fetch(absolute(url), { ...init, headers });
   };
-  const once = async (): Promise<Response> => {
-    // Refused before it reached a speaker: asking again repeats nothing.
-    return (await unknownToItself(url, await ask())) ?? ask();
-  };
+  // Refused before it reached a speaker: asking again repeats nothing.
+  const once = async (): Promise<Response> => (await unknownToItself(url, await ask())) ?? ask();
   const go = async () => {
     try {
       return await once();

@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch, apiURL } from './base';
-import { setGateway } from './origin';
+import { setGateway } from './origin.native';
 
 vi.mock('./origin', async () => import('./origin.native'));
 
