@@ -24,6 +24,7 @@ import {
   progressOf,
   usualMinutes,
 } from '../../../lib/podcasts';
+import type { RowState } from '../../../lib/station';
 import type { Episode } from '../../../lib/types';
 import type { Playing } from './Home';
 import { Unread } from './parts';
@@ -105,6 +106,12 @@ function Head({
   );
 }
 
+// What the row of the episode that plays or is about to says to a screen reader.
+function saying(state: RowState, title: string, t: ReturnType<typeof useI18n>['t']) {
+  if (state === 'playing') return t('playingWhat', { name: title });
+  return state === 'starting' ? `${t('connecting')} ${title}` : undefined;
+}
+
 // A show: play it as its preset would, follow it, or play one of its newest episodes.
 export function PodcastShowPage({
   show,
@@ -165,6 +172,7 @@ export function PodcastShowPage({
                 faded={progress?.done === true}
                 progress={partOf(progress)}
                 state={on}
+                label={saying(on, episode.title, t)}
                 // The one that is on opens now playing: playing it again would do nothing.
                 onPress={on === 'idle' ? () => playing.play(show, episode) : playing.open}
               />

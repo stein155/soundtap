@@ -45,6 +45,9 @@ interface Props {
   readonly faded?: boolean | undefined;
   // How far it is, from 0 to 1, as a line under its text.
   readonly progress?: number | null | undefined;
+  // What a screen reader says in place of the row's words: that it plays, where only a
+  // picture shows it.
+  readonly label?: string | undefined;
 }
 
 // The design's browse row: white across the page, a rounded square picture, the name in
@@ -140,12 +143,6 @@ const s = StyleSheet.create({
   chevron: { ...asDiv, flexShrink: 0 },
 });
 
-// What a row that plays or is about to says to a screen reader; else its own words do.
-function saying(state: RowState, title: string, t: ReturnType<typeof useI18n>['t']) {
-  if (state === 'playing') return t('playingWhat', { name: title });
-  return state === 'starting' ? `${t('connecting')} ${title}` : undefined;
-}
-
 // How long a press is held before it is a hold, as the presets.
 const HOLD_MS = 550;
 
@@ -204,6 +201,7 @@ export function ListRow({
   bare = false,
   faded,
   progress,
+  label,
 }: Props): ReactElement {
   const { t } = useI18n();
   const after = useAfterRow();
@@ -213,7 +211,7 @@ export function ListRow({
   const more = isTV() && onHold !== undefined;
   const row = (
     <Tap
-      label={saying(state, title, t)}
+      label={label}
       busy={state === 'starting'}
       onPress={onPress}
       onLongPress={onHold}

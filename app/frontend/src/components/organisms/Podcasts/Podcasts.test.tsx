@@ -114,7 +114,7 @@ describe('Podcasts', () => {
     expect(on.play).toHaveBeenCalledExactlyOnceWith(show);
     expect(screen.queryByRole('button', { name: 'Put on a preset' })).not.toBeInTheDocument();
     // The episode that is on opens now playing instead of starting again.
-    await userEvent.click(await screen.findByText('Kerst komt eraan'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Playing Kerst komt eraan' }));
     expect(on.playing).toHaveBeenCalledOnce();
     expect(on.play).toHaveBeenCalledOnce();
   });
