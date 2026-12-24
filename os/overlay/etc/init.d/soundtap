@@ -7,7 +7,7 @@
 #   mounts → busybox applets → audio init → network → open stack.
 #
 # Hardware facts (ST10 / rhino sm2, confirmed by SSH probe):
-#   amp (sm2):    gpio72=mute (1=unmuted), gpio75=amppower (keep 1, always active)
+#   amp (sm2):    gpio72=mute (1=unmuted), gpio75=standby (low; driven on a Series III and SA-5)
 #   BT UART:      /dev/ttyO2 + TIInit_11.8.32.bts, 115200 → 3000000 baud
 set -u
 LOG=/tmp/soundtap.log

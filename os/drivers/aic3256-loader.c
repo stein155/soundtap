@@ -373,6 +373,7 @@ int main(int argc, char **argv)
 	const char *config_file;
 	const char *gpio_address;
 	unsigned int min_writes;
+	bool amp_switched;
 	uint32_t speed = 3000000;
 	uint8_t mode = SPI_MODE_1;
 	uint8_t value = 0;
@@ -432,6 +433,9 @@ int main(int argc, char **argv)
 		: spotty3 ? CODEC_DIR "spotty_sm2_normal.cfg"
 		: mojo3 ? CODEC_DIR "mojo_sm2_normal.cfg"
 		: burns ? CODEC_DIR "burns_sm2_normal.cfg" : CODEC_DIR "rhino_sm2_normal.cfg";
+	/* gpio2_11 is the amplifier's standby line. The ST10 keeps it high; on a Series III and the
+	 * SA-5 it is low from init until soundtapd plays, so the setup below leaves it alone. */
+	amp_switched = spotty3 || mojo3 || burns;
 	min_writes = burns ? CONFIG_MIN_WRITES_BURNS : CONFIG_MIN_WRITES;
 	gpio_address = spotty ? "481ae000" : "481ac000";
 
@@ -578,7 +582,8 @@ int main(int argc, char **argv)
 		if (spotty ? (gpio_set(gpio_address, 16, false) ||
 			      gpio_set(gpio_address, 19, false) ||
 			      gpio_set(gpio_address, 18, false)) :
-		    (gpio_set(gpio_address, 8, false) || gpio_set(gpio_address, 11, true) ||
+		    (gpio_set(gpio_address, 8, false) ||
+			     (!amp_switched && gpio_set(gpio_address, 11, true)) ||
 			     gpio_set(gpio_address, 10, false) || gpio_set(gpio_address, 22, false))) {
 			perror("audio GPIO setup");
 			return 1;

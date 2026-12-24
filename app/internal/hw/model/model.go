@@ -132,7 +132,8 @@ const ledClassDir = "/sys/class/leds"
 // often (2026-10-19). The retries are in docs/hardware/st20/bco-network-card.md.
 const st20Prebuffer = 6 * time.Second
 
-// mojoAmpPowerDelay is APConfig-mojo.xml's ampstby delay; APConfig-spotty.xml says 3000 ms.
+// mojoAmpPowerDelay is APConfig-mojo.xml's ampstby delay, on both modules; APConfig-spotty.xml
+// says 3000 ms.
 const mojoAmpPowerDelay = 4 * time.Second
 
 // st10 (rhino sm2) — the confirmed profile; see docs/hardware/st10/hardware-contract.md.
@@ -270,9 +271,11 @@ func st30() Model {
 
 // seriesIII is the SoundTouch 20 or 30 Series III (spotty3 or mojo3 on SoundTap, spotty or
 // mojo on a Shelby 2 module to stock): the ST10's module in the bigger boxes, so the ST10's
-// amplifier, keypad, IR and Bluetooth. Stock spotty_sm2 lights one lamp, the Wi-Fi lamp,
-// on the ST10's wifi-white and wifi-amber channels; the ST10's other lamp pads drive the
-// ST20's OLED panel here, on the same SPI bus and chip select with its own GPIOs.
+// amplifier lines, keypad, IR and Bluetooth. Unlike on the ST10 stock switches the amplifier
+// with its standby line: init hands it over as AMP_POWER_GPIO (series3_amp_start). Stock
+// spotty_sm2 lights one lamp, the Wi-Fi lamp, on the ST10's wifi-white and wifi-amber
+// channels; the ST10's other lamp pads drive the ST20's OLED panel here, on the same SPI bus
+// and chip select with its own GPIOs.
 func seriesIII(variant string) Model {
 	profile := st10()
 	profile.DefaultVolume = 30
@@ -282,6 +285,7 @@ func seriesIII(variant string) Model {
 	profile.OLED = "spidev:/dev/spidev1.0?ce=gpio0_12&reset=gpio2_9&dc=gpio2_12"
 	if variant == "mojo3" {
 		profile.Type, profile.AICConfig = "SoundTouch 30", "mojo_sm2_normal.cfg"
+		profile.AmpPowerDelay = mojoAmpPowerDelay
 		profile.ChimeVolume = 28 // APConfig-mojo.xml
 	} else {
 		profile.Type, profile.AICConfig = "SoundTouch 20", "spotty_sm2_normal.cfg"

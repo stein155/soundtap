@@ -8,25 +8,28 @@ and in nothing else.
 
 | Value | SoundTouch 20, scm and sm2 | SoundTouch 30, scm and sm2 | SoundTap |
 | --- | --- | --- | --- |
-| `ampstby` `delayEnable` and `delayDisable` (`APConfig`) | 3000 ms | 4000 ms | scm: stock's value (`AmpPowerDelay`). sm2: see below |
+| `ampstby` `delayEnable` and `delayDisable` (`APConfig`) | 3000 ms | 4000 ms | stock's value on both (`AmpPowerDelay`), see below |
 | `chimeVolume` (`APConfig`) | 40 | 28 | stock's value |
-| `delayCompensation` (`APConfig`) | 0 | 5500 µs | not used, see below |
-| `scmmond --usb-sleep` (`Shepherd`) | no | yes | not used, see below |
+| `delayCompensation` (`APConfig`) | 0 | 5500 µs | not needed, see below |
+| `scmmond --usb-sleep` (`Shepherd`) | no | yes | not needed, see below |
 | Codec script | `spotty_*_normal.cfg` | `mojo_*_normal.cfg` | the speaker's own; the volume registers are at the same place in both |
 
 ## Amplifier standby on a Series III
 
-Stock takes the amplifier of a Series III out of standby and back with `ampstby`, with the delays
-above, as on the first series. On the SoundTouch 10, whose module this is, stock has no such rule
-(`APConfig-rhino.xml` names the mute line alone). SoundTap treats a Series III as a SoundTouch 10
-here: the line stays high and only the mute moves. In standby its amplifier is therefore muted but
-powered, where Bose's is off.
+Stock takes the amplifier of a Series III out of standby and back with `ampstby` (gpio2_11, Bose's
+gpio75), with the delays above, as on the first series. On the SoundTouch 10, whose module this is,
+stock has no such rule: `APConfig-rhino.xml` names the mute line alone. There the
+codec loader raises the line once and it stays high, muted in standby but powered. On a Series III
+init puts the line low before the codec's setup (`series3_amp_start`), the loader leaves it alone,
+and soundtapd raises it to play and lowers it after, as on the first series.
 
-## Open
+## Stock values SoundTap has no use for
 
-- **`delayCompensation`.** APServer logs it in microseconds, next to the calibration gains. Whether
-  it is added to or taken from the output latency was not found, so SoundTap does not apply it. In
-  a group a SoundTouch 30 can be up to 5.5 ms off the others.
-- **`--usb-sleep`.** `scmmond` takes the option and sets a flag. What reads the flag was not found.
-- **Amplifier standby on a Series III.** Whether the line works there as on a SoundTouch 20, and what
-  the powered amplifier draws in standby.
+- **`delayCompensation`** (also 5500 µs on the SoundTouch 10). APServer hands it, in milliseconds
+  and with the two calibration gains, to its own signal-processing element (`0x128a60`) and to
+  nothing else. It is not part of the output latency, so it does not move a speaker in a group.
+- **`--usb-sleep`.** `scmmond` sets a flag for it (`0x23240`) that nothing in 27.0.6 reads.
+
+## Open on hardware
+
+- That the amplifier of a Series III starts and stops with the line, and what it draws in standby.

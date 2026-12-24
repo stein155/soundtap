@@ -209,12 +209,12 @@ func TestSourceGainPerModel(t *testing.T) {
 func TestAmpPowerDelayIsStocks(t *testing.T) {
 	t.Parallel()
 
-	if got := st30().AmpPowerDelay; got != 4*time.Second {
-		t.Errorf("st30() waits %v, want 4 s", got)
-	}
-
-	if got := st20().AmpPowerDelay; got != 0 {
-		t.Errorf("st20() waits %v, want the default", got)
+	delays := map[string]time.Duration{"mojo": 4 * time.Second, "mojo3": 4 * time.Second, "spotty": 0, "spotty3": 0}
+	for variant, want := range delays {
+		profile, err := profileFor([]string{variant})
+		if err != nil || profile.AmpPowerDelay != want {
+			t.Errorf("%s waits %v, %v, want %v (0 is the default)", variant, profile.AmpPowerDelay, err, want)
+		}
 	}
 }
 

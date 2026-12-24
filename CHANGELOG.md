@@ -59,6 +59,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - In the SoundTap app for iPhone and iPad (not in the App Store), the question whether the app may use your local network now gives its reason in the language the iPhone or iPad is set to, when that is one of the app's languages. Before, the reason was always in English.
 - The SoundTap app on Android now remembers a speaker it has just found, the first time or after you move to another speaker. Before, it could have forgotten that speaker by its next start and searched the network again.
 - SoundTouch 30 Series I and II (preview): the amplifier now gets four seconds to start before the sound comes on and stays on for four seconds after it stops, as with Bose's software. Before, it got the three seconds of the SoundTouch 20.
+- SoundTouch 30 (preview): the amplifier now gets four seconds to start before the sound comes on and stays on for four seconds after it stops, as with Bose's software. Before, it got the three seconds of the SoundTouch 20.
+- SoundTouch 20 and 30 Series III (preview): SoundTap now switches the amplifier on to play and off afterwards, as Bose's software does. Before, the amplifier stayed on, muted, also in standby.
 - SoundTouch SA-5 (preview): the sound chip now gets its settings. Before, SoundTap took them for incomplete and refused them, which left the SA-5 silent.
 
 ## [v0.1.0-alpha.45] - 2026-12-23

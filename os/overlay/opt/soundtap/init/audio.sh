@@ -74,6 +74,24 @@ sa5_amp_start() {
 		log "ERROR: SA-5 amplifier controller not reset: ${sa5_amp##*/} or ${sa5_reset##*/} cannot be driven"
 	fi
 }
+# series3_amp_start <gpio2 base>: put the amplifier of a Series III in standby for the codec's
+# setup and hand its standby line (ampstby, gpio2_11, Bose's gpio75) to soundtapd as its power
+# line, as st20_codec does on the first series. Bose's APServer drives it on these two boards
+# (PowerAmp in APConfig-spotty.xml and APConfig-mojo.xml) and not on the ST10, where the codec
+# loader raises it once and it stays high. Not seen on a Series III.
+series3_amp_start() {
+	local s3_line s3_amp
+	s3_line=$(($1 + 11))
+	s3_amp="${SYS_DIR}/class/gpio/gpio${s3_line}"
+	echo "${s3_line}" >"${SYS_DIR}/class/gpio/export" 2>/dev/null || true  # already exported (EBUSY)
+	if echo low >"${s3_amp}/direction"; then
+		AMP_POWER_GPIO=${s3_amp}/value
+		export AMP_POWER_GPIO
+		log "Series III amplifier in standby (${s3_amp##*/}=0); soundtapd powers it"
+	else
+		log "ERROR: Series III amplifier standby line ${s3_amp##*/} cannot be driven"
+	fi
+}
 # st30_sync_out: start the ST30's sync-out clock, which stock's sync_out.ko runs on the ST30
 # only (run = 1 in mojo_scm.dtb and mojo_sm2.dtb; 0 in the spotty and rhino trees). The timer
 # and its pad are the sync-out-pwm node of the tree the board boots, the ST20's or the
@@ -155,6 +173,7 @@ select_audio_output() {
 			MUTE_GPIO=/sys/class/gpio/gpio$((gpio2_base + 8))/value
 			export MUTE_GPIO
 			[ "${CMD_VARIANT:-${PROC_VARIANT:-}}" != burns ] || sa5_amp_start "${gpio2_base}"
+			case "${CMD_VARIANT:-${PROC_VARIANT:-}}" in spotty3|mojo3) series3_amp_start "${gpio2_base}" ;; *) ;; esac
 			# gpio2_24, the amplifier's active-low fault line (flat 88 on stock). soundtapd
 			# watches it only where the model has one (not the SA-5 or the adapter).
 			AMP_FAULT_GPIO=$((gpio2_base + 24))

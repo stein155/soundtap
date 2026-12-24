@@ -91,6 +91,15 @@ class CodecLoaderMinWrites(unittest.TestCase):
             with self.subTest(variant=variant):
                 self.assertIn(f"AIC3256_CONFIG_WRITES={writes}\n", self.load(variant, writes))
 
+    def test_the_amplifiers_standby_line_is_the_st10s_only(self) -> None:
+        """Only on the ST10 the loader raises gpio2_11; init and soundtapd switch it on the Series III and the SA-5."""
+        line = self.root / "sys/class/gpio/gpio11/direction"
+        for variant in ("rhino", "spotty3", "mojo3", "burns"):
+            with self.subTest(variant=variant):
+                line.write_text("low")
+                self.load(variant, WRITES[variant])
+                self.assertEqual(line.read_text(), "high" if variant == "rhino" else "low")
+
     def test_a_truncated_script_is_refused(self) -> None:
         """Four fifths of a script is refused on every model."""
         for variant, writes in WRITES.items():
