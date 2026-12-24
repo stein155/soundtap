@@ -49,6 +49,13 @@
  * few seconds after the handoff, and the gadget watch gives up after about 50 s.
  */
 #define ROM_BACK_WAIT_MS 90000
+/*
+ * udev sets a node's group a moment after the device appears, and a new stage's gadget is opened
+ * at once: an access error then is that race. How long to wait for the rule to apply (2 s once
+ * ran out on a busy host), and how often to try the open again meanwhile.
+ */
+#define UDEV_WAIT_MS 10000
+#define UDEV_RETRY_MS 25
 #define USB_COMMAND_TIMEOUT_MS 250
 #define USB_BULK_TIMEOUT_MS 120
 /*
@@ -891,19 +898,15 @@ rndis_open(struct hotplug_session *session, struct rndis_device *rndis)
 	 * is already gone (W45).
 	 */
 	rndis->ctx = session->ctx;
-	/*
-	 * udev sets the node's group a moment after the device appears, and a new stage's gadget is
-	 * opened at once: an access error then is that race, so wait up to 10 s for the rule to apply
-	 * (2 s once ran out on a busy host).
-	 */
+	/* An access error is udev's rule not applied to the node yet: wait for it (UDEV_WAIT_MS). */
 	rc = libusb_open(session->device, &rndis->handle);
 	unsigned waits = 0;
-	for (; rc == LIBUSB_ERROR_ACCESS && waits < 400; waits++) {
-		nanosleep(&(struct timespec){ .tv_nsec = 25000000L }, NULL);
+	for (; rc == LIBUSB_ERROR_ACCESS && waits < UDEV_WAIT_MS / UDEV_RETRY_MS; waits++) {
+		nanosleep(&(struct timespec){ .tv_nsec = UDEV_RETRY_MS * 1000000L }, NULL);
 		rc = libusb_open(session->device, &rndis->handle);
 	}
 	if (waits > 0)
-		log_line("waited %u ms for udev to open up the node", waits * 25);
+		log_line("waited %u ms for udev to open up the node", waits * UDEV_RETRY_MS);
 	if (rc != LIBUSB_SUCCESS) {
 		log_line("cannot open USB device: %s", libusb_error_name(rc));
 		if (rc == LIBUSB_ERROR_ACCESS)

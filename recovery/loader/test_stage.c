@@ -217,16 +217,49 @@ fake_handle_events_timeout(const libusb_context *ctx, const struct timeval *time
 	return LIBUSB_SUCCESS;
 }
 
-/* Access errors before udev's rule applies to the node. */
+/* Access errors before udev's rule applies to the node, and whether the board is still there after them. */
 static unsigned fake_open_access_errors, fake_opens;
+static bool fake_open_succeeds;
+static int fake_open_token;
 
-/* The board left the bus as it was opened, after fake_open_access_errors access errors. */
+/* After fake_open_access_errors access errors the node opens, or the board left the bus as it was opened. */
 static int
 fake_open(libusb_device *device, libusb_device_handle **handle)
 {
 	(void)device;
 	*handle = NULL;
-	return fake_opens++ < fake_open_access_errors ? LIBUSB_ERROR_ACCESS : LIBUSB_ERROR_NO_DEVICE;
+	if (fake_opens++ < fake_open_access_errors)
+		return LIBUSB_ERROR_ACCESS;
+	if (!fake_open_succeeds)
+		return LIBUSB_ERROR_NO_DEVICE;
+	*handle = (libusb_device_handle *)(void *)&fake_open_token;
+	return LIBUSB_SUCCESS;
+}
+
+/* What rndis_open asks of a handle it got: the ROM's one configuration is active and its interfaces are free. */
+static int
+fake_set_auto_detach_kernel_driver(libusb_device_handle *handle, int enable)
+{
+	assert(handle == (libusb_device_handle *)(void *)&fake_open_token && enable == 1);
+	return LIBUSB_SUCCESS;
+}
+
+static int
+fake_get_configuration(libusb_device_handle *handle, int *config)
+{
+	assert(handle == (libusb_device_handle *)(void *)&fake_open_token);
+	*config = 1;
+	return LIBUSB_SUCCESS;
+}
+
+static unsigned fake_claims;
+
+static int
+fake_claim_interface(libusb_device_handle *handle, int interface_number)
+{
+	assert(handle == (libusb_device_handle *)(void *)&fake_open_token && interface_number == (int)fake_claims);
+	fake_claims++;
+	return LIBUSB_SUCCESS;
 }
 
 /* A transfer that moves no data: an IN buffer comes back zeroed, fake_bulk_rc says how it ended. */
@@ -301,6 +334,9 @@ fake_error_name(int error_code)
 #define libusb_handle_events_timeout fake_handle_events_timeout
 #define libusb_bulk_transfer fake_bulk_transfer
 #define libusb_open fake_open
+#define libusb_set_auto_detach_kernel_driver fake_set_auto_detach_kernel_driver
+#define libusb_get_configuration fake_get_configuration
+#define libusb_claim_interface fake_claim_interface
 #define libusb_error_name fake_error_name
 #define libusb_has_capability fake_has_capability
 #define libusb_hotplug_register_callback fake_hotplug_register_callback
@@ -825,19 +861,28 @@ main(void)
 			assert(rndis.ctx == rom.ctx && rndis.ctx != NULL && rndis.control_if == 0 && rndis.data_if == 1);
 		}
 		{
-			/* A node udev has not opened up yet is tried again every 25 ms, for 10 s. */
+			/* A node udev has not opened up yet is tried again every UDEV_RETRY_MS, for UDEV_WAIT_MS. */
 			struct rndis_device rndis;
 			uint64_t started = now_ms();
 
 			fake_opens = 0;
 			fake_open_access_errors = 100;
 			assert(!rndis_open(&rom, &rndis) && fake_opens == 101);
-			assert(now_ms() - started == 100 * 25);
+			assert(now_ms() - started == 100 * UDEV_RETRY_MS);
 			fake_opens = 0;
 			fake_open_access_errors = 1000;
 			started = now_ms();
-			assert(!rndis_open(&rom, &rndis) && fake_opens == 401);
-			assert(now_ms() - started == 10000);
+			assert(!rndis_open(&rom, &rndis) && fake_opens == UDEV_WAIT_MS / UDEV_RETRY_MS + 1);
+			assert(now_ms() - started == UDEV_WAIT_MS);
+			/* The rule applied while it waited: the open that follows is taken, and the interfaces claimed. */
+			fake_opens = 0;
+			fake_open_access_errors = 100;
+			fake_open_succeeds = true;
+			started = now_ms();
+			assert(rndis_open(&rom, &rndis) && fake_opens == 101 && fake_claims == 2);
+			assert(now_ms() - started == 100 * UDEV_RETRY_MS);
+			assert(rndis.handle == (libusb_device_handle *)(void *)&fake_open_token);
+			fake_open_succeeds = false;
 			fake_opens = 0;
 			fake_open_access_errors = 0;
 		}
