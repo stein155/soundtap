@@ -79,6 +79,14 @@ def word(data: bytes, at: int) -> int:
     return struct.unpack_from(">I", data, at)[0]
 
 
+def refused(call: object) -> object:
+    """Return call(); the release checks' refusals become RecoveryError."""
+    try:
+        return call()
+    except R.RefusedError as exc:
+        raise RecoveryError(str(exc)) from exc
+
+
 def modules(data: bytes) -> list[Module]:
     """Return the module chain of a package whose every CRC checks out, or raise RecoveryError."""
     return [Module(*m) for m in refused(lambda: R.stu_chain(data))]
@@ -137,14 +145,6 @@ def ubi_body(data: bytes, module: Module) -> bytes:
             return body
     msg = f"{module.name}: not a UBI image of whole 128 KiB blocks that fits the {ROOTFS_MAX:#x} root filesystem partition"
     raise RecoveryError(msg)
-
-
-def refused(call: object) -> object:
-    """Return call(); the release checks' refusals become RecoveryError."""
-    try:
-        return call()
-    except R.RefusedError as exc:
-        raise RecoveryError(str(exc)) from exc
 
 
 def soundtap_images(name: str, data: bytes, chain: list[Module], model: str) -> Images:

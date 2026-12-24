@@ -861,26 +861,28 @@ main(void)
 			assert(rndis.ctx == rom.ctx && rndis.ctx != NULL && rndis.control_if == 0 && rndis.data_if == 1);
 		}
 		{
-			/* A node udev has not opened up yet is tried again every UDEV_RETRY_MS, for UDEV_WAIT_MS. */
+			/* A node udev has not opened up yet is tried again every 25 ms, for 10 s. */
 			struct rndis_device rndis;
 			uint64_t started = now_ms();
 
 			fake_opens = 0;
 			fake_open_access_errors = 100;
 			assert(!rndis_open(&rom, &rndis) && fake_opens == 101);
-			assert(now_ms() - started == 100 * UDEV_RETRY_MS);
+			assert(now_ms() - started == 100 * 25);
 			fake_opens = 0;
 			fake_open_access_errors = 1000;
 			started = now_ms();
-			assert(!rndis_open(&rom, &rndis) && fake_opens == UDEV_WAIT_MS / UDEV_RETRY_MS + 1);
-			assert(now_ms() - started == UDEV_WAIT_MS);
+			/* In numbers, not the loader's names: a shorter wait has to fail here (2 s once ran out). */
+			assert(!rndis_open(&rom, &rndis) && fake_opens == 401);
+			assert(now_ms() - started == 10000);
 			/* The rule applied while it waited: the open that follows is taken, and the interfaces claimed. */
 			fake_opens = 0;
 			fake_open_access_errors = 100;
 			fake_open_succeeds = true;
+			fake_claims = 0;
 			started = now_ms();
 			assert(rndis_open(&rom, &rndis) && fake_opens == 101 && fake_claims == 2);
-			assert(now_ms() - started == 100 * UDEV_RETRY_MS);
+			assert(now_ms() - started == 100 * 25);
 			assert(rndis.handle == (libusb_device_handle *)(void *)&fake_open_token);
 			fake_open_succeeds = false;
 			fake_opens = 0;
