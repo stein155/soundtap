@@ -15,7 +15,7 @@ const showWith = async (durationMs: number) => {
     seekable: false,
   });
   const out = render(
-    <TrackTime playing={false} nowKey="a">
+    <TrackTime playing={false} track="a" readKey="">
       <i>art</i>
     </TrackTime>
   );
@@ -52,7 +52,7 @@ describe('TrackTime', () => {
       seekable: false,
     });
     const { rerender } = render(
-      <TrackTime playing nowKey="one|PLAY_STATE">
+      <TrackTime playing track="one" readKey="PLAY_STATE">
         <i>art</i>
       </TrackTime>
     );
@@ -60,7 +60,7 @@ describe('TrackTime', () => {
       await Promise.resolve();
     });
     rerender(
-      <TrackTime playing={false} nowKey="one|PAUSE_STATE">
+      <TrackTime playing={false} track="one" readKey="PAUSE_STATE">
         <i>art</i>
       </TrackTime>
     );
@@ -71,12 +71,56 @@ describe('TrackTime', () => {
       })
     );
     rerender(
-      <TrackTime playing nowKey="two|PLAY_STATE">
+      <TrackTime playing track="two" readKey="PLAY_STATE">
         <i>art</i>
       </TrackTime>
     );
     expect(screen.queryByText('−1:55')).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
+  });
+
+  it('keeps the time of a title with a line in it over a pause, under a name of its own', async () => {
+    vi.spyOn(playback, 'trackPosition').mockResolvedValue({
+      positionMs: 65000,
+      durationMs: 180000,
+      seekable: true,
+    });
+    const at = (track: string, playing: boolean) => (
+      <TrackTime playing={playing} track={track} readKey={String(playing)} label="Place">
+        <i>art</i>
+      </TrackTime>
+    );
+    const { rerender } = render(at('One | Two', true));
+    expect(await screen.findByRole('progressbar', { name: 'Place' })).toBeTruthy();
+    rerender(at('One | Two', false));
+    expect(screen.getByText('1:05')).toBeTruthy();
+    rerender(at('One | Three', false));
+    expect(screen.queryByText('1:05')).toBeNull();
+    expect(await screen.findByText('1:05')).toBeTruthy();
+  });
+
+  it('goes along with a skip at once, and reads the place when it is done', async () => {
+    const read = vi.spyOn(playback, 'trackPosition');
+    const answer = (positionMs: number) =>
+      read.mockResolvedValueOnce({ positionMs, durationMs: 180000, seekable: true });
+    const at = (moved: number, done: number) => (
+      <TrackTime playing={false} track="a" readKey={String(done)} moved={moved}>
+        <i>art</i>
+      </TrackTime>
+    );
+    answer(65000);
+    const { rerender } = render(at(0, 0));
+    expect(await screen.findByText('1:05')).toBeTruthy();
+    rerender(at(30000, 0));
+    expect(screen.getByText('1:35')).toBeTruthy();
+    rerender(at(-90000, 0));
+    expect(screen.getByText('0:00')).toBeTruthy();
+    rerender(at(900000, 0));
+    expect(screen.getByText('−0:00')).toBeTruthy();
+    expect(read).toHaveBeenCalledOnce();
+    answer(95000);
+    rerender(at(900000, 1));
+    expect(await screen.findByText('1:35')).toBeTruthy();
   });
 
   it('shows the artwork alone for a stream without an end', async () => {
@@ -97,7 +141,7 @@ describe('TrackTime', () => {
         seekable: false,
       });
       render(
-        <TrackTime playing={false} nowKey="a">
+        <TrackTime playing={false} track="a" readKey="">
           <i>art</i>
         </TrackTime>
       );

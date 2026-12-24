@@ -9,6 +9,7 @@ const targets = () => ({
   onRecent: vi.fn(),
   onSpotify: vi.fn(),
   onTuneIn: vi.fn(),
+  onPodcasts: vi.fn(),
   onMediaServers: vi.fn(),
   onAddSpeaker: vi.fn(),
   onSettings: vi.fn(),

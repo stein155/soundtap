@@ -159,3 +159,25 @@ describe('Spotify modes and the +', () => {
     expect(shuffle).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+describe('the skips of a podcast', () => {
+  it('move within the episode, and say how far', async () => {
+    const skip = vi.fn();
+    render(
+      <TransportControls
+        action="pause"
+        label="Pause"
+        canControl
+        skips
+        jumps
+        onPress={vi.fn()}
+        onSkip={skip}
+        modes={null}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Back 15 seconds' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Forward 30 seconds' }));
+    expect(skip.mock.calls).toEqual([['previous'], ['next']]);
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
+  });
+});

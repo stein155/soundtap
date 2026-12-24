@@ -40,7 +40,11 @@ describe('usePlayback Spotify recent item', () => {
       void result.current.playRecent(item);
     });
     expect(spotify.spotifyPlay).toHaveBeenCalledTimes(1);
-    expect(live.playOptimistic).toHaveBeenCalledWith({ name: 'Mix', logo: 'a.jpg' });
+    expect(live.playOptimistic).toHaveBeenCalledWith({
+      name: 'Mix',
+      logo: 'a.jpg',
+      source: 'SPOTIFY',
+    });
 
     await act(async () => release());
     expect(live.refreshNowPlaying).toHaveBeenCalledTimes(1);
@@ -62,6 +66,7 @@ describe('usePlayback Spotify library', () => {
       logo: 'song.jpg',
       track: 'Song',
       artist: 'Band',
+      source: 'SPOTIFY',
     });
     expect(spotify.spotifyPlay).toHaveBeenCalledWith('spotify:track:1', list.uri, list, 'kitchen');
   });

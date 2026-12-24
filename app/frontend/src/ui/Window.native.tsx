@@ -2,10 +2,11 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useEffect, useEffectEvent, useState, type ReactElement, type ReactNode } from 'react';
-import { Animated, Modal, Platform, StyleSheet, useWindowDimensions } from 'react-native';
+import { Animated, Modal, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { CURVE, MS } from './curves';
 import { useReducedMotion } from './motion';
+import { useNoticesIn } from './notices';
 import { color } from './tokens';
 
 interface Props {
@@ -22,6 +23,7 @@ interface Props {
 const s = StyleSheet.create({
   fill: { flex: 1 },
   solid: { backgroundColor: color.bg },
+  notices: StyleSheet.absoluteFill,
 });
 
 // iOS presents one Modal at a time from a screen: a second one beside it (the presets from
@@ -83,11 +85,21 @@ function IosWindow({
   );
 }
 
-// A window of its own over the app, drawn edge to edge. Android has any number of them.
-export function Window(props: Props): ReactElement {
-  return Platform.OS === 'ios' ? (
-    <IosWindow {...props} />
-  ) : (
-    <Modal {...props} statusBarTranslucent navigationBarTranslucent />
+// Android has any number of them, each over the whole app: the notices come along in the top
+// one.
+function AndroidWindow({ children, ...window }: Props): ReactElement {
+  const notices = useNoticesIn(window.visible);
+  return (
+    <Modal {...window} statusBarTranslucent navigationBarTranslucent>
+      {children}
+      <View pointerEvents="box-none" style={s.notices}>
+        {notices}
+      </View>
+    </Modal>
   );
+}
+
+// A window of its own over the app, drawn edge to edge.
+export function Window(props: Props): ReactElement {
+  return Platform.OS === 'ios' ? <IosWindow {...props} /> : <AndroidWindow {...props} />;
 }

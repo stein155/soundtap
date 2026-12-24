@@ -10,6 +10,7 @@ import { preset, spotifyStatus as status } from '../../../../hooks/testFixtures'
 import { SubPageContext, type SubPage } from '../../../../hooks/useSubPage';
 import type { AlarmHolder } from '../../../../lib/alarms';
 import * as api from '../../../../lib/api';
+import { getPodcasts } from '../../../../lib/api/podcasts';
 import { spotifyStatus } from '../../../../lib/spotify';
 import type { WakeAlarm } from '../../../../lib/types';
 import { renderWithI18n } from '../../../../test/render';
@@ -17,6 +18,7 @@ import { must } from '../../../../test/must';
 import { settingsFixture } from '../../../../test/settings';
 
 vi.mock('../../../../lib/api');
+vi.mock('../../../../lib/api/podcasts');
 vi.mock('../../../../lib/spotify', async (orig) => ({
   ...(await orig<typeof import('../../../../lib/spotify')>()),
   spotifyStatus: vi.fn(),
@@ -38,6 +40,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(api.getSettings).mockResolvedValue(settingsFixture());
   vi.mocked(spotifyStatus).mockResolvedValue(status({ available: true }));
+  vi.mocked(getPodcasts).mockRejectedValue(new Error('older'));
 });
 
 // The header the settings draw over a page: its title and the way back.
@@ -152,6 +155,23 @@ describe('Alarms', () => {
     expect(screen.getByRole('button', { name: 'TuneIn' })).toBeInTheDocument();
     await waitFor(() => expect(spotifyStatus).toHaveBeenCalledWith('kitchen'));
     expect(screen.queryByRole('button', { name: 'Spotify' })).toBeNull();
+  });
+
+  it('wakes with the newest episode of a podcast, where the speaker has them', async () => {
+    const feed = 'https://pod.example/feed';
+    vi.mocked(getPodcasts).mockResolvedValue({
+      shows: [{ feed, name: 'De Ochtend', updated: 1 }],
+      progress: [],
+    });
+    show();
+    await press(/^7:00/u);
+    await press(/^What/u);
+    await userEvent.click(await screen.findByRole('button', { name: 'Podcasts' }));
+    await userEvent.click(await screen.findByRole('button', { name: /De Ochtend/u }));
+    await press('Save');
+    const { slot: _, ...rest } = work;
+    const item = { source: 'PODCAST', name: 'De Ochtend', location: `new:${feed}`, art: '' };
+    expect(api.putAlarm).toHaveBeenLastCalledWith({ ...rest, item, timezone }, 'kitchen');
   });
 
   it('deletes an alarm after asking', async () => {

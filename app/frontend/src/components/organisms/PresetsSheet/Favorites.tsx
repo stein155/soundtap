@@ -26,6 +26,8 @@ export interface FavoriteActions {
   readonly onAdd: () => void;
   readonly onPlay: (item: RecentItem) => void;
   readonly onRemove: (item: RecentItem) => void;
+  // Whether what plays can be the favorite; left out, whatever a preset can hold can.
+  readonly canAdd?: boolean;
 }
 
 interface Props extends FavoriteActions {

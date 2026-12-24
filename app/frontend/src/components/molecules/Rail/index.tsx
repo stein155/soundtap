@@ -87,7 +87,7 @@ export function Rail({
   );
 }
 
-export type CardSize = 'home' | 'ribbon' | 'round';
+export type CardSize = 'home' | 'ribbon' | 'round' | 'cover';
 
 // A tile: the artwork with its name and a second line under it. A tap opens or plays it, a
 // long press does what else it offers; `more` is the same for the keyboard, a ⋯ only it finds.
@@ -109,7 +109,12 @@ export function Card({
   readonly more?: { readonly label: string; readonly onPress: () => void } | undefined;
 }): ReactElement {
   const { t } = useI18n();
-  const look = { home: artLook.card, ribbon: artLook.ribbon, round: artLook.round }[size];
+  const look = {
+    home: artLook.card,
+    ribbon: artLook.ribbon,
+    round: artLook.round,
+    cover: artLook.cover,
+  }[size];
   // A remote cannot hold a tile, so on a TV its long press is the ⋯ too.
   const more =
     given ??
@@ -117,7 +122,12 @@ export function Card({
   return (
     <View
       role="listitem"
-      style={[r.card, size === 'ribbon' && r.small, size === 'round' && r.round]}
+      style={[
+        r.card,
+        size === 'ribbon' && r.small,
+        size === 'round' && r.round,
+        size === 'cover' && r.cover,
+      ]}
     >
       <Tap
         onPress={onPress}
@@ -128,7 +138,10 @@ export function Card({
       >
         <Art src={src} name={name} look={look} />
         <View style={[r.label, size !== 'home' && r.smallLabel]}>
-          <Text numberOfLines={1} style={[r.name, size === 'round' && r.roundName]}>
+          <Text
+            numberOfLines={1}
+            style={[r.name, ['round', 'cover'].includes(size) && r.roundName]}
+          >
             {name}
           </Text>
           {Boolean(sub) && (

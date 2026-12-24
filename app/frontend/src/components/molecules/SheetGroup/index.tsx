@@ -43,7 +43,9 @@ export function SheetGroup({
     <View style={s.group}>
       {title !== undefined && title !== '' && (
         <View style={s.head}>
-          <Text style={s.title}>{title}</Text>
+          <Text role="heading" aria-level={2} style={s.title}>
+            {title}
+          </Text>
         </View>
       )}
       <View style={s.rows}>

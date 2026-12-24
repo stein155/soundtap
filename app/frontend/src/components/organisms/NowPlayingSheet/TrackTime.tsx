@@ -23,21 +23,32 @@ export function clock(ms: number): string {
 
 // Where the speaker is in the track, read every few seconds and counted on in between while
 // it plays; null while it has not said, or for another track it has not said yet.
-function useTrackPosition(
-  speaker: string | undefined,
-  playing: boolean,
-  nowKey: string
-): TrackPosition | null {
+function useTrackPosition({
+  speaker,
+  playing,
+  track,
+  readKey,
+  moved = 0,
+}: Omit<Props, 'label' | 'children'>): TrackPosition | null {
   const [time, setTime] = useState<TrackPosition | null>(null);
   // Another track: the last one's length and place no longer hold, so show nothing until
   // the speaker tells the new ones (a pause or play keeps them).
-  const track = nowKey.split('|')[0];
   const [shownTrack, setShownTrack] = useState(track);
   if (track !== shownTrack) {
     setShownTrack(track);
     setTime(null);
   }
-  // Moves on with every new read: an answer for the speaker or track before does not count.
+  // A skip shows at once, before the speaker has said where it went.
+  const [shownMoved, setShownMoved] = useState(moved);
+  if (moved !== shownMoved) {
+    setShownMoved(moved);
+    setTime((p) => {
+      const at = Math.max(0, (p?.positionMs ?? 0) + moved - shownMoved);
+      return p && { ...p, positionMs: Math.min(at, p.durationMs) };
+    });
+  }
+  // Moves on with every new read: an answer for the speaker or track before, or for the
+  // place before a skip, does not count.
   const reads = useRef(0);
   // A hidden page does not ask; shown again, it reads the place at once.
   const visible = usePageVisible();
@@ -51,12 +62,15 @@ function useTrackPosition(
     );
   }, [speaker]);
   useEffect(() => {
+    reads.current += 1;
+  }, [moved]);
+  useEffect(() => {
     if (!visible) return undefined;
     reads.current += 1;
     load();
     const id = setInterval(load, POLL_MS);
     return () => clearInterval(id);
-  }, [load, nowKey, visible]);
+  }, [load, track, readKey, visible]);
   useEffect(() => {
     if (!playing) return undefined;
     const id = setInterval(() => {
@@ -115,9 +129,12 @@ const s = StyleSheet.create({
 // played and left under it. Only shown, not dragged.
 export function ArtFrame({
   time,
+  label,
   children,
 }: {
   readonly time?: TrackPosition | null | undefined;
+  // What the line is called, when that is not a track's.
+  readonly label?: string | undefined;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useI18n();
@@ -133,7 +150,7 @@ export function ArtFrame({
           {timed && (
             <View
               role="progressbar"
-              aria-label={t('trackPosition')}
+              aria-label={label ?? t('trackPosition')}
               aria-valuenow={timed.positionMs}
               aria-valuemin={0}
               aria-valuemax={timed.durationMs}
@@ -158,15 +175,24 @@ export function ArtFrame({
 interface Props {
   readonly speaker?: string | undefined;
   readonly playing: boolean;
-  // Changes with the track and the play status, to read the position again at once.
-  readonly nowKey: string;
+  // What plays, to tell when something else does.
+  readonly track: string;
+  // Changes with the play status, and when a skip is done, to read the position again at once.
+  readonly readKey: string;
+  // How far skips have moved it in all, in ms.
+  readonly moved?: number;
+  readonly label?: string | undefined;
   // The artwork the line runs under.
   readonly children: ReactNode;
 }
 
 // The artwork with how far the track is, for what has an end: a stream shows the artwork
 // alone.
-export function TrackTime({ speaker, playing, nowKey, children }: Props): ReactElement {
-  const time = useTrackPosition(speaker, playing, nowKey);
-  return <ArtFrame time={time}>{children}</ArtFrame>;
+export function TrackTime({ label, children, ...now }: Props): ReactElement {
+  const time = useTrackPosition(now);
+  return (
+    <ArtFrame time={time} label={label}>
+      {children}
+    </ArtFrame>
+  );
 }

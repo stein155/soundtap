@@ -13,8 +13,9 @@ import { recentSpotifyName } from '../../../lib/spotify';
 import type { RecentItem } from '../../../lib/recent';
 import { Tap } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
-import { RecentActions, recentLine } from './RecentActions';
+import { RecentActions } from './RecentActions';
 import { glyph, rl } from './look';
+import { recentLine } from './recentLine';
 
 interface Props {
   readonly recent: RecentItem[];

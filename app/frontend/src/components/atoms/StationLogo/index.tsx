@@ -5,7 +5,7 @@ import { useState, type ReactElement } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
 import { Picture } from '../../../ui/Picture';
 import { useCrossfade } from '../../../ui/motion';
-import { noWrap, weight } from '../../../ui/tokens';
+import { color, noWrap, weight } from '../../../ui/tokens';
 
 interface Props {
   readonly src: string | null;
@@ -24,6 +24,7 @@ const s = StyleSheet.create({
     ...weight(700),
     fontSize: 14,
     lineHeight: 14,
+    color: color.ink2,
   },
   // Laid over the lettermark in the (relatively positioned) artwork square. A square logo
   // (TuneIn's usually are) fills the tile; any other shape sits whole on the tile's own

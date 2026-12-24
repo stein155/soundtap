@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import type { SearchMode } from '../../components/organisms/SearchSheet';
+import type { ShowRef } from '../../lib/podcastRef';
 import type { FavoriteEntry } from '../../lib/types';
 import type { Section } from '../../components/organisms/settings/SpeakerSettings/groups';
 
@@ -21,6 +22,12 @@ const NONE: Record<Layer, boolean> = {
 interface Saving {
   entry: FavoriteEntry;
   store: (slot: number) => void;
+}
+
+// The slot a podcast goes on, and the show.
+interface PodcastPreset {
+  slot: number;
+  show: ShowRef;
 }
 
 // Where settings opens: at a speaker, at a page of that speaker's, or at the overview.
@@ -46,6 +53,10 @@ export interface Layers {
   mediaServers: boolean;
   setMediaServers: (open: boolean) => void;
   openMediaServers: () => void;
+  // The podcasts, a main page like the media servers.
+  podcasts: boolean;
+  setPodcasts: (open: boolean) => void;
+  openPodcasts: () => void;
   // Adding a speaker: putting SoundTap on another SoundTouch, from the menu. A main page too.
   addSpeaker: boolean;
   setAddSpeaker: (open: boolean) => void;
@@ -53,6 +64,9 @@ export interface Layers {
   saving: Saving | null;
   setSaving: (saving: Saving | null) => void;
   holdForPreset: (entry: FavoriteEntry, store: (slot: number) => void) => void;
+  // A show on its way to a preset: what a press of it starts is asked first.
+  podcastPreset: PodcastPreset | null;
+  setPodcastPreset: (preset: PodcastPreset | null) => void;
   openSearch: (mode: SearchMode) => void;
 }
 
@@ -72,46 +86,40 @@ export function useLayers(): Layers {
   // The whole recently played list, a main page like the sources.
   const [allRecent, setAllRecent] = useState(false);
   const [mediaServers, setMediaServers] = useState(false);
+  const [podcasts, setPodcasts] = useState(false);
   const [addSpeaker, setAddSpeaker] = useState(false);
-  // Settings is a main page too: the other layers close, the bars stay below it.
+  // A main page takes the place of the one there is, and the layers above it close.
+  const leave = () => {
+    setOpen(NONE);
+    setSearch(null);
+    setAllRecent(false);
+    setMediaServers(false);
+    setPodcasts(false);
+    setAddSpeaker(false);
+  };
+  const opener = (set: (open: true) => void) => () => {
+    leave();
+    set(true);
+  };
+  // Settings is a main page too: the bars stay below it.
   const showSettings = (speakerId: string | null, section: Section | null = null) => {
     setSettingsFor(({ visit }) => ({
       speakerId,
       section,
       visit: speakerId === null ? visit : visit + 1,
     }));
-    setOpen({ ...NONE, settings: true });
-    setSearch(null);
-    setAllRecent(false);
-    setMediaServers(false);
-    setAddSpeaker(false);
+    leave();
+    show('settings');
   };
   const [saving, setSaving] = useState<Saving | null>(null);
+  const [podcastPreset, setPodcastPreset] = useState<PodcastPreset | null>(null);
   const holdForPreset = (entry: FavoriteEntry, store: (slot: number) => void) => {
     setSaving({ entry, store });
     show('presets');
   };
-  // A source page is a main page: the layers above it close first.
   const openSearch = (mode: SearchMode) => {
-    setOpen(NONE);
-    setAllRecent(false);
-    setMediaServers(false);
-    setAddSpeaker(false);
+    leave();
     setSearch(mode);
-  };
-  const openMediaServers = () => {
-    setOpen(NONE);
-    setAllRecent(false);
-    setSearch(null);
-    setAddSpeaker(false);
-    setMediaServers(true);
-  };
-  const openAddSpeaker = () => {
-    setOpen(NONE);
-    setAllRecent(false);
-    setSearch(null);
-    setMediaServers(false);
-    setAddSpeaker(true);
   };
   return {
     open,
@@ -125,13 +133,18 @@ export function useLayers(): Layers {
     setAllRecent,
     mediaServers,
     setMediaServers,
-    openMediaServers,
+    openMediaServers: opener(setMediaServers),
+    podcasts,
+    setPodcasts,
+    openPodcasts: opener(setPodcasts),
     addSpeaker,
     setAddSpeaker,
-    openAddSpeaker,
+    openAddSpeaker: opener(setAddSpeaker),
     saving,
     setSaving,
     holdForPreset,
+    podcastPreset,
+    setPodcastPreset,
     openSearch,
   };
 }

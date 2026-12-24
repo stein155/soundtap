@@ -37,12 +37,13 @@ export function transports(c: PlaybackContext): Transports {
     void live.refreshNowPlaying();
   };
 
-  // The selected group's transport button: pause/resume Spotify or a phone's player on
-  // Bluetooth, otherwise stop.
+  // The selected group's transport button: pause/resume Spotify, a podcast or a phone's
+  // player on Bluetooth, otherwise stop.
   const transport = async () => {
     const station = stationOf(lead?.now ?? null);
-    const phone = phonePlayer(lead?.now);
-    if (station?.spotify !== true && !phone) {
+    // A podcast and a phone's player pause through the speaker's own keys.
+    const keys = phonePlayer(lead?.now) || station?.podcast === true;
+    if (station?.spotify !== true && !keys) {
       await stop();
       return;
     }
@@ -55,7 +56,7 @@ export function transports(c: PlaybackContext): Transports {
     roomsState.patch(lead.id, {
       now: { ...was, playStatus: paused ? 'PLAY_STATE' : 'PAUSE_STATE' },
     });
-    await (phone ? pauseKey : setPaused)(!paused, speaker).catch((err: unknown) => {
+    await (keys ? pauseKey : setPaused)(!paused, speaker).catch((err: unknown) => {
       roomsState.patch(lead.id, { now: was });
       leadFailed(err);
     });

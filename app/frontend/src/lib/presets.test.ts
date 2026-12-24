@@ -3,13 +3,21 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from './api';
-import { alarmsAfterCopy, copyable, copyChanges, replacePresets, type Slots } from './presets';
+import {
+  alarmsAfterCopy,
+  copyable,
+  copyChanges,
+  replacePresets,
+  storing,
+  type Slots,
+} from './presets';
 import type { Preset, WakeAlarm } from './types';
 
 vi.mock('./api', () => ({
   getPresets: vi.fn(),
   storePreset: vi.fn(),
   storeSpotifyPreset: vi.fn(),
+  storePodcastPreset: vi.fn(),
   clearPreset: vi.fn(),
 }));
 
@@ -173,5 +181,15 @@ describe('replacePresets', () => {
     const presets = { expected: [null], wanted: [station(1, 's1')] };
     expect((await replacePresets('b', [1], presets)).failed).toEqual([1]);
     expect(api.storePreset).not.toHaveBeenCalled();
+  });
+});
+
+describe('a podcast on a preset', () => {
+  it('is copied with what it starts', async () => {
+    const location = 'new:https://pod.example/feed';
+    const podcast = { ...other(1), source: 'PODCAST', name: 'De Ochtend', location };
+    expect(copyable([podcast]).can).toHaveLength(1);
+    await storing(3, podcast, 'office')?.();
+    expect(api.storePodcastPreset).toHaveBeenCalledWith(3, podcast, 'office');
   });
 });

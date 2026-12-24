@@ -6,6 +6,7 @@
 // disagree about whether something plays.
 
 import type { I18nKey } from './i18n';
+import { PODCAST } from './podcastRef';
 import type { NowPlaying } from './types';
 
 // The design has three sources: the network ones (radio, Spotify, media servers --
@@ -58,18 +59,19 @@ export interface RoomStation {
   art: string;
   tuneInId: string | null;
   spotify: boolean;
+  podcast: boolean; // an episode: it pauses, and next and previous move within it
   skips: boolean; // next and previous do something
   source: string;
   paused: boolean;
 }
 
 // Whether next and previous do something: Spotify's own, or the speaker's keys.
-const canSkip = (np: NowPlaying) => np.source === 'SPOTIFY' || np.canSkip === true;
+const canSkip = (np: NowPlaying) => np.source === 'SPOTIFY' || np.canSkip === true || !!np.podcast;
 
 // Spotify leads with the song, as Stockholm does; the playlist it came from stays the name
-// that presets and recents go by. Radio leads with the station.
-function stationLines(np: NowPlaying, name: string, spotify: boolean) {
-  const title = (spotify && np.track) || name;
+// that presets and recents go by; a podcast with the episode. Radio leads with the station.
+function stationLines(np: NowPlaying, name: string, tracks: boolean) {
+  const title = (tracks && np.track) || name;
   const sub = [np.artist, np.track && np.track !== title ? np.track : '', np.album]
     .filter(Boolean)
     .join(' · ');
@@ -84,7 +86,8 @@ export function stationOf(np: NowPlaying | null | undefined): RoomStation | null
   const name = np.stationName || np.track || '';
   if (!name) return null;
   const spotify = np.source === 'SPOTIFY';
-  const { title, sub } = stationLines(np, name, spotify);
+  const podcast = !!np.podcast;
+  const { title, sub } = stationLines(np, name, spotify || podcast);
   return {
     key: np.tuneInId || name,
     name,
@@ -93,8 +96,9 @@ export function stationOf(np: NowPlaying | null | undefined): RoomStation | null
     art: np.art || '',
     tuneInId: np.tuneInId || null,
     spotify,
+    podcast,
     skips: canSkip(np),
-    source: np.source || 'TUNEIN',
+    source: podcast ? PODCAST : np.source || 'TUNEIN',
     paused: np.playStatus === 'PAUSE_STATE',
   };
 }

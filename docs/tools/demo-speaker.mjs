@@ -4,10 +4,11 @@
 // The demo speakers: four rooms with invented music, and SoundTap's API as the web UI uses it.
 // demo-server.mjs serves them over HTTP for the README screenshots and the end-to-end tests;
 // demo-page.mjs runs them inside the page for the website's demo (/demo/), where there is no
-// server to ask. No dependencies, and nothing of Node's or the browser's.
+// server to ask. No dependencies but demo-podcasts.mjs, and nothing of Node's or the browser's.
 //
 // They keep what the page changes: a preset plays, a volume stays, a setting holds, until
 // reset().
+import { demoPodcasts } from "./demo-podcasts.mjs";
 
 // Where the drawn logos and covers are: the server draws them at /api/demo, the website has
 // them as files beside this one (build-demo.mjs).
@@ -414,6 +415,7 @@ let untested; // speaker id -> true on a model SoundTap was not tested on
 let trials; // speaker id -> when it goes back by itself, while it waits for an answer
 let sounds; // the speakers that played the test sound
 let pressed; // whether somebody holds a key on the speaker when asked
+let podcasts; // the household's, the same on every speaker
 let installs; // what POST /api/stock/{id} was sent
 let alarms; // speaker id -> its alarms
 // The first speaker wakes on workdays, and later at the weekend.
@@ -456,6 +458,7 @@ export function reset() {
   trials = {};
   sounds = [];
   pressed = true;
+  podcasts = demoPodcasts(coverOf);
   installs = [];
   alarms = { [DEVICES[0].id]: startAlarms() };
 }
@@ -619,6 +622,9 @@ function api(path, dev, url) {
   if (path === "/api/wifi/saved")
     return { networks: [{ id: "aG9tZQ==", ssid: "Home" }] };
   const song = now[dev]?.source === "SPOTIFY" ? now[dev] : null;
+  if (path.startsWith("/api/podcasts")) return podcasts.get(path, url);
+  if (path === "/api/position" && now[dev]?.podcast)
+    return podcasts.position(now[dev]);
   if (path === "/api/position") return song && position(dev);
   if (path === "/api/spotify/player") return song && modes[dev];
   if (path === "/api/spotify/liked")
@@ -713,9 +719,9 @@ function put(dev, next) {
   const was = now[dev];
   if (was?.location && was.location !== next.location) {
     const entry = {
-      source: was.source,
+      source: was.podcast ? "PODCAST" : was.source,
       name: was.station,
-      location: was.location,
+      location: was.podcast ? `resume:${was.podcast.feed}` : was.location,
       art: was.logo,
       stoppedAt: new Date().toISOString(),
     };
@@ -790,10 +796,22 @@ function pause(dev, on) {
   now[dev] = { ...now[dev], playStatus: on ? "PAUSE_STATE" : "PLAY_STATE" };
   push(dev);
 }
+function playPodcast(dev, sent) {
+  const next = podcasts.playing(sent);
+  if (next) put(dev, next);
+}
+// A transport key while a podcast plays.
+function podcastKey(dev, key) {
+  now[dev] = podcasts.key(now[dev], key);
+  push(dev);
+}
 function playPreset(dev, slot) {
   const p = presets[dev]?.find((x) => x.slot === slot);
   if (!p) return;
   if (p.source === "SPOTIFY") playSong(dev, p.location, p.name, p.logo);
+  // The show after how it plays, as in new:https://...
+  else if (p.source === "PODCAST")
+    playPodcast(dev, { feed: p.location.replace(/^\w+?:/, "") });
   else playStation(dev, p.stationId, p.name);
 }
 
@@ -819,6 +837,10 @@ function playback(path, dev, sent) {
   else if (path === "/api/spotify/repeat") modes[dev].repeat = sent.mode;
   else if (path === "/api/spotify/liked")
     liked[sent.on ? "add" : "delete"](now[dev]?.uri);
+  else if (path === "/api/podcasts/play") playPodcast(dev, sent);
+  else if (path === "/api/key" && now[dev]?.podcast) podcastKey(dev, sent.key);
+  else if (path === "/api/seek" && now[dev]?.podcast)
+    podcasts.seek(now[dev], sent.positionMs);
   else if (path === "/api/seek" && now[dev]?.source === "SPOTIFY") {
     const running = now[dev].playStatus === "PLAY_STATE";
     place[dev] = { at: sent.positionMs, since: running ? Date.now() : null };
@@ -883,6 +905,7 @@ async function write(method, path, dev, sent) {
   if (path === `/api/stock/${STOCK.deviceID}`) return installStock(sent);
   if (playback(path, dev, sent)) return { status: "ok" };
   if (kept(method, path, dev, sent)) return {};
+  if (path === "/api/podcasts") podcasts.follow(method, sent);
   const alarm = path.match(/^\/api\/alarms(?:\/([^/]+))?$/);
   if (alarm) return setAlarm(dev, alarm[1], method, sent);
   if (path === "/api/wifi/scan") return { networks: SURVEY };
@@ -946,6 +969,9 @@ export function route(path) {
       }
     : { dev: devices.find((d) => d.self).id, path };
 }
+
+// What Apple's podcast search answers, for the page that must not ask Apple.
+export const searchPodcasts = (term) => podcasts.search(term);
 
 // One call to the API: the status and the JSON it answers, or null for one that never answers.
 // `sent` is the body of a write.

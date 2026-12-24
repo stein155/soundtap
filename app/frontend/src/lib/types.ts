@@ -24,6 +24,7 @@ export interface NowPlaying {
   art?: string;
   tuneInId?: string | null;
   canSkip?: boolean; // next and previous work through the transport keys
+  podcast?: { feed: string; episode: string } | undefined; // the episode that plays
   failed?: boolean; // this selection ended without ever playing
   failReason?: string; // why a failed selection failed, in a few words
 }
@@ -81,6 +82,8 @@ export interface PlayerStation {
   tuneInId: string | null;
   track: string;
   artist: string;
+  // The episode it is, of a podcast.
+  podcast?: NowPlaying['podcast'];
   // The speaker's source (SPOTIFY, TUNEIN, ...) once now-playing reports one.
   source?: string | undefined;
 }
@@ -99,6 +102,10 @@ export interface PlayTarget {
   // say that the speaker has reached it.
   track?: string | undefined;
   artist?: string | undefined;
+  // Its source, as the speaker will name it.
+  source?: string | undefined;
+  // An episode by its show's feed and its own id; the id is empty while the speaker picks it.
+  podcast?: NowPlaying['podcast'];
 }
 
 export type BassCaps = Schemas['BassCaps'];
@@ -175,3 +182,15 @@ export interface ApiError extends Error {
 export type UPnPServer = Schemas['UPnPServer'];
 
 export type UPnPItem = Schemas['UPnPItem'];
+
+// The household's podcasts: the shows followed and how far their episodes are.
+export type Podcasts = Schemas['Podcasts'];
+export type PodcastShow = Schemas['PodcastShow'];
+export type PodcastProgress = Schemas['PodcastProgress'];
+// A show with its newest episodes, newest first.
+export type Podcast = Schemas['Podcast'];
+export type Episode = Schemas['Episode'];
+export type NewEpisode = Schemas['NewEpisode'];
+// What a preset or an alarm starts of a show: the newest not heard, where it was left, or
+// always the newest.
+export type PodcastPick = 'new' | 'resume' | 'latest';

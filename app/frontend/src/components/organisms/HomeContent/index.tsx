@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useState, type ReactElement } from 'react';
+import { Suspense, useState, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { Card, Rail, SectionRow } from '../../molecules/Rail';
@@ -11,7 +11,8 @@ import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
 import type { RecentItem } from '../../../lib/recent';
 import type { SearchMode } from '../SearchSheet';
-import { RecentActions, serviceName } from './RecentActions';
+import { RecentActions } from './loadRecentActions';
+import { serviceName } from './recentLine';
 import { Tap } from '../../../ui/Tap';
 import { asDiv, color, inheritFont, radius, weight } from '../../../ui/tokens';
 
@@ -190,6 +191,9 @@ export function HomeContent({
 }: Props): ReactElement {
   const { t } = useI18n();
   const [actionsFor, setActionsFor] = useState<RecentItem | null>(null);
+  // The sheet stays once it was asked for: it slides away after its entry is gone.
+  const [asked, setAsked] = useState(false);
+  if (actionsFor && !asked) setAsked(true);
   return (
     <View style={s.home}>
       {recent.length === 0 && recentLoading && (
@@ -217,14 +221,18 @@ export function HomeContent({
       )}
 
       <Services spotifyReady={spotifyReady} speakerName={speakerName} onSearch={onSearch} />
-      <RecentActions
-        item={actionsFor}
-        speaker={speaker}
-        onClose={() => setActionsFor(null)}
-        onPlay={onPlayRecent}
-        onHold={onHoldRecent}
-        onRemove={onRemoveRecent}
-      />
+      {asked && (
+        <Suspense fallback={null}>
+          <RecentActions
+            item={actionsFor}
+            speaker={speaker}
+            onClose={() => setActionsFor(null)}
+            onPlay={onPlayRecent}
+            onHold={onHoldRecent}
+            onRemove={onRemoveRecent}
+          />
+        </Suspense>
+      )}
     </View>
   );
 }

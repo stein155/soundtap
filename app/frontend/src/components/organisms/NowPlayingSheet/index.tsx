@@ -20,10 +20,12 @@ import {
   failText,
   type PlaybackView,
 } from '../../../lib/playback';
+import { PODCAST } from '../../../lib/podcastRef';
 import { groupName, roomOn } from '../../../lib/rooms';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import type { SleepTimer } from '../../../hooks/useSleepTimer';
 import { LikeButton, ModesFor, TopBar, TransportControls } from './parts';
+import { useMoves, type Moves } from './moves';
 import { ArtFrame, TrackTime } from './TrackTime';
 import { np } from './look';
 import { mark } from '../../../ui/mark';
@@ -41,8 +43,8 @@ interface Props {
   readonly starting: boolean;
   readonly sleepTimer: SleepTimer;
   readonly onTransport: () => void;
-  // Spotify's previous and next track.
-  readonly onSkip: (dir: 'previous' | 'next') => void;
+  // The previous and next track, or 15 seconds back and 30 ahead in a podcast.
+  readonly onSkip: (dir: 'previous' | 'next') => Promise<void>;
   // Nothing plays: start the room's first preset (or ask for a station).
   readonly onStart: () => void;
   readonly onSleep: (minutes: number) => void;
@@ -121,11 +123,15 @@ function Cover({
   lead,
   view,
   starting,
+  moves,
 }: {
   readonly lead: Room;
   readonly view: PlaybackView;
   readonly starting: boolean;
+  readonly moves: Moves;
 }) {
+  const { t } = useI18n();
+  const { track = '', playStatus = '', podcast } = lead.now ?? {};
   const art = (
     <>
       <PlayArt artwork={view.artwork} name={view.title} look={artLook.nowPlaying} />
@@ -136,8 +142,11 @@ function Cover({
   return (
     <TrackTime
       speaker={speakerArg(lead)}
-      playing={lead.now?.playStatus === 'PLAY_STATE'}
-      nowKey={`${String(lead.now?.track)}|${String(lead.now?.playStatus)}`}
+      playing={playStatus === 'PLAY_STATE'}
+      track={podcast?.episode || track}
+      readKey={`${playStatus}|${moves.done}`}
+      moved={moves.ms}
+      label={t(podcast ? 'podPosition' : 'trackPosition')}
     >
       {art}
     </TrackTime>
@@ -201,6 +210,7 @@ export function NowPlayingSheet({
   members,
   starting,
   sleepTimer,
+  onSkip,
   ...cb
 }: Props): ReactElement {
   const { t } = useI18n();
@@ -213,6 +223,8 @@ export function NowPlayingSheet({
   const canControl = controllable(view) || !on;
   const action = on ? view.transport : 'play';
   const skips = on && view.skips;
+  const jumps = on && view.source === PODCAST;
+  const [moves, move] = useMoves(onSkip);
   const track = on && view.artwork.kind === 'station' ? lead.now?.track?.trim() : '';
   return (
     <SheetModal
@@ -227,7 +239,7 @@ export function NowPlayingSheet({
           <WashedBlur src={artSrc(view)} />
           <TopBar view={view} name={name} onClose={close} onPresets={cb.onPresets} />
           <View testID="np-body" {...mark('np-body')} style={np.body}>
-            {on && <Cover lead={lead} view={view} starting={starting} />}
+            {on && <Cover lead={lead} view={view} starting={starting} moves={moves} />}
             <View style={np.head}>
               <View style={np.titles}>
                 <NowTitles lead={lead} view={view} starting={starting} track={track} />
@@ -243,8 +255,11 @@ export function NowPlayingSheet({
                   label={`${t(action)} · ${name}`}
                   canControl={canControl}
                   skips={skips}
+                  jumps={jumps}
                   onPress={on ? cb.onTransport : cb.onStart}
-                  onSkip={cb.onSkip}
+                  onSkip={(dir) => {
+                    void (jumps ? move : onSkip)(dir);
+                  }}
                   modes={modes}
                 />
               )}

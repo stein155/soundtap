@@ -146,6 +146,18 @@ export const np = StyleSheet.create({
     cursor: 'pointer',
   },
   skipNarrow: { width: 52 },
+  // The seconds inside a podcast's arrows.
+  jumpBox: { ...asDiv, position: 'relative', width: 52, height: 52 },
+  jump: {
+    ...asDiv,
+    position: 'absolute',
+    top: 20,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    pointerEvents: 'none',
+  },
+  jumpText: { ...inheritFont, ...weight(700), fontSize: 13, color: '#fff' },
   big: {
     ...asDiv,
     ...easeTransform,

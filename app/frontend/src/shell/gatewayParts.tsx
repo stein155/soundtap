@@ -101,6 +101,7 @@ const nowhere = {
   onRecent: nothing,
   onSpotify: nothing,
   onTuneIn: nothing,
+  onPodcasts: nothing,
   onMediaServers: nothing,
   onAddSpeaker: nothing,
   onSettings: nothing,

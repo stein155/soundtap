@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { getPresets, storePreset, storeSpotifyPreset } from '../../lib/api';
+import { getPresets, storePodcastPreset, storePreset, storeSpotifyPreset } from '../../lib/api';
 import { playingEntry } from '../../lib/favorites';
 import { playsOf, storing } from '../../lib/presets';
-import type { Preset } from '../../lib/types';
+import type { FavoriteEntry, Preset } from '../../lib/types';
 import type { PlaybackContext } from './context';
 
 export interface PresetStores {
@@ -14,6 +14,8 @@ export interface PresetStores {
   ) => Promise<void>;
   canStore: boolean;
   storeCurrent: (slot: number) => Promise<void>;
+  // Rejects when the speaker refuses: the page that asks what starts says why.
+  storePodcast: (slot: number, entry: FavoriteEntry) => Promise<void>;
 }
 
 // Storing on a preset: a Spotify item held onto a slot, or what is playing, with Undo.
@@ -32,9 +34,10 @@ export function presetStores({
     await live.refreshPresets();
   };
 
-  // Store what is playing on a preset: a TuneIn station, the one thing the page knows
-  // how to put back on a key.
-  const canStore = live.player.status === 'playing' && !!live.player.station?.tuneInId;
+  // Store what is playing on a preset: a station or a Spotify list, or a podcast, whose
+  // page asks first what a press starts (PlayerLayers).
+  const { status, station } = live.player;
+  const canStore = status === 'playing' && !!(station?.podcast?.feed ?? station?.tuneInId);
   // Puts a preset back as it was, for "Undo". Only kinds the page can store.
   // `now` is what the edit left in the slot (a station id, null for empty): if the slot
   // holds something else by the time Undo is tapped, someone changed it and it stays.
@@ -75,5 +78,12 @@ export function presetStores({
     await live.refreshPresets();
   };
 
-  return { storeSpotify, canStore, storeCurrent };
+  const storePodcast = async (slot: number, { name, location, art }: FavoriteEntry) => {
+    const prev = live.presets[slot - 1] ?? null;
+    await storePodcastPreset(slot, { name, location, logo: art }, speaker);
+    notify?.(t('presetStored', { slot }), restore(slot, prev, location));
+    await live.refreshPresets();
+  };
+
+  return { storeSpotify, canStore, storeCurrent, storePodcast };
 }

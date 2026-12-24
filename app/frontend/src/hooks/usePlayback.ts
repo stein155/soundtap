@@ -3,6 +3,7 @@
 
 import { useEffect, useEffectEvent } from 'react';
 import { storePreset } from '../lib/api';
+import { failText } from '../lib/playback';
 import { isStreamUrl } from '../lib/station';
 import { statusOf } from '../lib/failure';
 import type { Station } from '../lib/types';
@@ -14,20 +15,25 @@ import type { Block, Notify, ReportFailure } from './useErrorReporter';
 import type { SelectedRoom } from './useSelectedRoom';
 import type { PlaySpotify } from './useSpotifyLibrary';
 import { useSettling, type PlaybackContext } from './playback/context';
-import { presetStores } from './playback/presets';
+import { presetStores, type PresetStores } from './playback/presets';
 import { roomPowerer, roomTransporter, useSourcePicks } from './playback/rooms';
-import { starters } from './playback/starters';
+import { useEpisodeSkips } from './playback/skips';
+import { starters, type PlayShow } from './playback/starters';
 import { transports } from './playback/transport';
 
 export interface Playback {
   playSlot: (slot: number) => Promise<void>;
   pick: (station: Station, slot: number | null) => Promise<void>;
   playRecent: (item: RecentItem) => Promise<void>;
+  playShow: PlayShow;
   playSpotify: PlaySpotify;
   transport: () => Promise<void>;
   skip: (dir: 'previous' | 'next') => Promise<void>;
+  // An episode goes on from another place: its buffering is no start.
+  skipping: boolean;
   canStore: boolean;
   storeCurrent: (slot: number) => Promise<void>;
+  storePodcast: PresetStores['storePodcast'];
   storeSpotify: (
     slot: number,
     item: { uri: string; name: string; artwork?: string | undefined }
@@ -53,7 +59,10 @@ export function usePlayback(
 
   // The request went through but the speaker could not play what it was given.
   const { gaveUp } = live;
-  const reportGaveUp = useEffectEvent(() => block?.(t('playGaveUp')));
+  const reportGaveUp = useEffectEvent(() => {
+    const podcast = gaveUp?.podcast && (failText(live.nowPlaying, t) ?? t('podFailOther'));
+    block?.(podcast ?? t('playGaveUp'));
+  });
   useEffect(() => {
     if (gaveUp) reportGaveUp(); // once per failure: a new language must not replay it
   }, [gaveUp]);
@@ -67,13 +76,14 @@ export function usePlayback(
     failed,
     leadFailed,
     notify,
+    block,
     t,
     begin,
     settle,
   };
-  const { playSlot, playStation, playRecent, playSpotify } = starters(c);
-  const { stop, transport, skip, power } = transports(c);
-  const { storeSpotify, canStore, storeCurrent } = presetStores(c);
+  const { playSlot, playStation, playRecent, playShow, playSpotify } = starters(c);
+  const { stop, transport, skip: send, power } = transports(c);
+  const { skipping, skip } = useEpisodeSkips(live.player, send);
   const setSource = useSourcePicks(c, stop);
   const roomTransport = roomTransporter(c, { transport, playSlot });
   const roomPower = roomPowerer(c, { power });
@@ -99,12 +109,12 @@ export function usePlayback(
     playSlot,
     pick,
     playRecent,
+    playShow,
     playSpotify,
     transport,
     skip,
-    canStore,
-    storeCurrent,
-    storeSpotify,
+    skipping,
+    ...presetStores(c),
     setSource,
     power,
     roomTransport,

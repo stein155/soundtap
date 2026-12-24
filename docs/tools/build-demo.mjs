@@ -41,11 +41,11 @@ writeFileSync(
 );
 
 // As .js, which every web server names JavaScript.
-for (const name of ["demo-page", "demo-speaker"]) {
+for (const name of ["demo-page", "demo-speaker", "demo-podcasts"]) {
   const code = readFileSync(join(here, `${name}.mjs`), "utf8");
   writeFileSync(
     join(out, `${name}.js`),
-    code.replace('from "./demo-speaker.mjs"', 'from "./demo-speaker.js"'),
+    code.replace(/from "\.\/(demo-\w+)\.mjs"/g, 'from "./$1.js"'),
   );
 }
 for (const [kind, name] of drawings()) {

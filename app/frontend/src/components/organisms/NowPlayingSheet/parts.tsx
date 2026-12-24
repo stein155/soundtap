@@ -62,11 +62,44 @@ interface TransportProps {
   readonly canControl: boolean;
   // Previous and next track: Spotify's, a media server folder's or a phone's on Bluetooth.
   readonly skips: boolean;
+  // They move within what plays instead: 15 seconds back and 30 ahead, in a podcast.
+  readonly jumps?: boolean;
   readonly onPress: () => void;
   readonly onSkip: (dir: 'previous' | 'next') => void;
   // Shuffle and repeat of what has them, as the outer two buttons (ModesFor).
   readonly modes?: TransportModes | null | undefined;
 }
+
+const seconds = (n: number) => (
+  <View aria-hidden style={np.jump}>
+    <Text style={np.jumpText}>{n}</Text>
+  </View>
+);
+const SKIPS = {
+  previous: { label: 'prevTrack', glyph: <Icon.skipPrev {...white(28)} /> },
+  next: { label: 'nextTrack', glyph: <Icon.skipNext {...white(28)} /> },
+} as const;
+// How far the speaker's keys move a podcast (internal/podcasts Ahead and Back).
+const JUMPS = {
+  previous: {
+    label: 'podBack',
+    glyph: (
+      <View style={np.jumpBox}>
+        <Icon.jumpBack {...white(52)} />
+        {seconds(15)}
+      </View>
+    ),
+  },
+  next: {
+    label: 'podAhead',
+    glyph: (
+      <View style={np.jumpBox}>
+        <Icon.jumpAhead {...white(52)} />
+        {seconds(30)}
+      </View>
+    ),
+  },
+} as const;
 
 // The big play/stop with the skips beside it, on what can skip, and shuffle and repeat on
 // the outside for what has them.
@@ -75,18 +108,25 @@ export function TransportControls({
   label,
   canControl,
   skips,
+  jumps = false,
   onPress,
   onSkip,
   modes,
 }: TransportProps): ReactElement {
   const { t } = useI18n();
   const skip = [np.skip, modes && np.skipNarrow];
+  const ends = jumps ? JUMPS : SKIPS;
   return (
     <View testID="np-ctl" style={[np.controls, modes && np.withModes]}>
       {modes?.shuffle}
       {skips && (
-        <Tap label={t('prevTrack')} onPress={() => onSkip('previous')} style={skip}>
-          <Icon.skipPrev {...white(28)} />
+        <Tap
+          label={t(ends.previous.label)}
+          onPress={() => onSkip('previous')}
+          style={skip}
+          pressedStyle={np.dim}
+        >
+          {ends.previous.glyph}
         </Tap>
       )}
       {canControl && (
@@ -95,8 +135,13 @@ export function TransportControls({
         </Tap>
       )}
       {skips && (
-        <Tap label={t('nextTrack')} onPress={() => onSkip('next')} style={skip}>
-          <Icon.skipNext {...white(28)} />
+        <Tap
+          label={t(ends.next.label)}
+          onPress={() => onSkip('next')}
+          style={skip}
+          pressedStyle={np.dim}
+        >
+          {ends.next.glyph}
         </Tap>
       )}
       {modes?.repeat}

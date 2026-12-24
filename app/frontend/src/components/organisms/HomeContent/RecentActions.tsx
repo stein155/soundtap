@@ -10,19 +10,11 @@ import { SheetModal } from '../../molecules/SheetModal';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
-import { timeAgo, type RecentItem } from '../../../lib/recent';
+import type { RecentItem } from '../../../lib/recent';
 import { Tap } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
 import { glyph, rl } from './look';
-
-const SERVICE: Record<string, string> = { TUNEIN: 'TuneIn', SPOTIFY: 'Spotify' };
-
-// The quiet line under a recent entry: when it last played and on which service.
-export function recentLine(item: RecentItem, lang: string): string {
-  return [timeAgo(item.stoppedAt, lang), SERVICE[item.source]].filter(Boolean).join(' · ');
-}
-
-export const serviceName = (item: RecentItem): string => SERVICE[item.source] ?? '';
+import { recentLine } from './recentLine';
 
 export interface RecentActionsProps {
   // The entry the sheet is for; null closes it.

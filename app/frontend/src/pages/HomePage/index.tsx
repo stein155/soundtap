@@ -8,7 +8,7 @@ import { TopBar } from '../../components/organisms/TopBar';
 import { useSelectedRoom, type SelectedRoom } from '../../hooks/useSelectedRoom';
 import { useFailedPlay } from '../../hooks/useFailedPlay';
 import { useSpeakerLanguage } from '../../hooks/useSpeakerLanguage';
-import { usePlayback } from '../../hooks/usePlayback';
+import { usePlayback, type Playback } from '../../hooks/usePlayback';
 import { useGrouping } from '../../hooks/useGrouping';
 import { useRoomVolume, type RoomVolume } from '../../hooks/useRoomVolume';
 import { useMute } from '../../hooks/useMute';
@@ -16,6 +16,7 @@ import { useSleepTimer } from '../../hooks/useSleepTimer';
 import { useFavorites } from '../../hooks/useFavorites';
 import { useRecent } from '../../hooks/useRecent';
 import type { RecentItem } from '../../lib/recent';
+import type { Player } from '../../lib/types';
 import { useSpeakerInfo } from '../../hooks/useSpeakerInfo';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { useErrorReporter, type ReportFailure } from '../../hooks/useErrorReporter';
@@ -43,6 +44,7 @@ const mainPage = (layers: Layers): boolean =>
   layers.allRecent ||
   layers.search !== null ||
   layers.mediaServers ||
+  layers.podcasts ||
   layers.addSpeaker ||
   layers.open.settings;
 
@@ -83,6 +85,10 @@ function useVolumeAndMute(
   };
 }
 
+// Whether what plays is on its way. An episode that goes on from another place is not.
+const connecting = ({ status }: Player, { skipping }: Playback): boolean =>
+  !skipping && (status === 'starting' || status === 'buffering');
+
 export function HomePage(): ReactElement {
   const { t } = useI18n();
   const selected = useSelectedRoom();
@@ -109,7 +115,7 @@ export function HomePage(): ReactElement {
   const favorites = useFavorites(speaker, errors.failed(leadName));
   useDocumentTitle(leadName);
 
-  const starting = live.player.status === 'starting' || live.player.status === 'buffering';
+  const starting = connecting(live.player, playback);
   const view = lead ? describePlayback(lead.now, t, speakerArg(lead)) : null;
   const ctx = { layers, selected, playback };
   const ready = !!view;

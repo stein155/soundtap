@@ -4,6 +4,7 @@
 import { initials, logoURL, stationColor } from './artwork';
 import { SOURCE_DESCRIPTION, SOURCE_LABEL, sourceOf, stationOf, type Source } from './rooms';
 import type { TranslateFn } from './i18n';
+import { failKey } from './podcastRef';
 import type { NowPlaying } from './types';
 
 // What the artwork square shows: a station's logo on its colour, an input's glyph, or
@@ -12,13 +13,13 @@ export type Artwork =
   | { kind: 'station'; src: string | null; initials: string; color: string }
   | { kind: 'bluetooth' | 'aux' | 'tv' | 'speaker' };
 
-// The one transport control a room offers: Spotify and a phone's player on Bluetooth can
-// pause and resume, everything else that plays can only stop, and a silent room starts.
+// The one transport control a room offers: Spotify, a podcast and a phone's player on
+// Bluetooth can pause and resume, everything else that plays can only stop, and a silent room starts.
 export type Transport = 'play' | 'pause' | 'resume' | 'stop';
 
-// What plays offers: Spotify (or a phone's player) pauses and resumes, the rest stops.
-function transportOf(station: { spotify: boolean; paused: boolean }): Transport {
-  if (!station.spotify) return 'stop';
+// What plays offers: Spotify, a podcast or a phone's player pauses and resumes, the rest stops.
+function transportOf(station: { spotify: boolean; podcast?: boolean; paused: boolean }): Transport {
+  if (!station.spotify && station.podcast !== true) return 'stop';
   return station.paused ? 'resume' : 'pause';
 }
 
@@ -141,6 +142,7 @@ const SERVICE_NAME: Record<string, string> = {
   SPOTIFY: 'Spotify',
   AIRPLAY: 'AirPlay',
   UPNP: 'UPnP',
+  PODCAST: 'Podcast',
 };
 
 // Which source a view is from, for the heading of the now-playing screen: the service
@@ -168,11 +170,12 @@ export function detailLine(view: PlaybackView, t: TranslateFn): string {
   return view.detail && !pausedRadio ? view.detail : sourceLine(view, t);
 }
 
-// Why a station did not start, in plain words, from the speaker's few words
+// Why a station or an episode did not start, in plain words, from the speaker's few words
 // (internal/player failReason); null while nothing failed.
 export function failText(now: NowPlaying | null | undefined, t: TranslateFn): string | null {
   if (now?.failed !== true) return null;
   const reason = now.failReason ?? '';
+  if (now.podcast) return t(failKey(reason));
   if (reason.startsWith('DNS')) return t('failDNS');
   if (reason.startsWith('TLS')) return t('failTLS');
   if (reason === 'cannot connect') return t('failConnect');

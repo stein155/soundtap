@@ -25,6 +25,13 @@ interface RawNowPlaying {
   canSkip?: unknown;
   failed?: unknown;
   failReason?: unknown;
+  podcast?: unknown;
+}
+
+function podcastOf(raw: unknown): NowPlaying['podcast'] {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const { feed, episode }: { feed?: unknown; episode?: unknown } = raw;
+  return clean(feed) ? { feed: clean(feed), episode: clean(episode) } : undefined;
 }
 
 // Now playing: soundtapd reports {source,track,artist,station,stationId,art,playStatus};
@@ -37,6 +44,7 @@ export function normalizeNowPlaying(np: unknown): NowPlaying | null {
   if (!source || source === 'STANDBY' || source === 'INVALID_SOURCE') {
     return { standby: true };
   }
+  const podcast = podcastOf(raw.podcast);
   return {
     standby: false,
     source,
@@ -46,8 +54,10 @@ export function normalizeNowPlaying(np: unknown): NowPlaying | null {
     album: clean(raw.album),
     playStatus: clean(raw.playStatus),
     art: clean(raw.art),
-    tuneInId: clean(raw.stationId) || null,
+    // For an episode the speaker gives its file's address there, which names no station.
+    tuneInId: podcast ? null : clean(raw.stationId) || null,
     canSkip: raw.canSkip === true,
+    podcast,
     failed: raw.failed === true,
     ...(raw.failed === true ? { failReason: clean(raw.failReason) } : {}),
   };
@@ -124,6 +134,15 @@ export async function playPreset(
     if (preset?.tuneInId) return selectStation(preset.tuneInId, preset.name, speaker);
     throw e;
   }
+}
+
+// Plays an episode, or without one goes on where the show was left.
+export async function playPodcast(
+  feed: string,
+  episode?: string,
+  speaker?: string
+): Promise<unknown> {
+  return send('/api/podcasts/play', 'POST', { feed, episode, pick: 'resume' }, speaker);
 }
 
 export async function stopPlayback(speaker?: string): Promise<unknown> {

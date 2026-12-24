@@ -110,6 +110,15 @@ export async function storeSpotifyPreset(
     speaker
   );
 }
+// A podcast on a preset holds the show's feed and what a press starts of it (lib/podcastRef.ts).
+export async function storePodcastPreset(
+  slot: number,
+  { name, location, logo }: { name: string; location: string; logo: string },
+  speaker?: string
+): Promise<unknown> {
+  const body = { source: 'PODCAST', location, name: clean(name), logo };
+  return send(`/api/presets/${slot}`, 'PUT', body, speaker);
+}
 export async function storePreset(
   slot: number,
   { tuneInId, name, logo }: { tuneInId: string; name: string; logo?: string },

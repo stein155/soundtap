@@ -26,8 +26,9 @@ export const spotifyEntry = (item: {
 
 // What plays now, to save. A Spotify list is stored as Spotify, not as a TuneIn id; only
 // a single track keeps the cover, since a station or list shows the song's cover, not its own.
+// A podcast is no favorite: what the speaker names there is the file of one episode.
 export const playingEntry = (station: PlayerStation | null | undefined): FavoriteEntry | null => {
-  if (!station?.tuneInId) return null;
+  if (!station?.tuneInId || station.podcast) return null;
   if (station.source === 'SPOTIFY') {
     const track = station.tuneInId.startsWith('spotify:track:');
     return spotifyEntry({

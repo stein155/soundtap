@@ -10,7 +10,8 @@ import { color } from '../../../ui/tokens';
 import { m } from './look';
 
 // The main pages the menu goes to, besides the start page (Just for You).
-export type DrawerPage = 'spotify' | 'tunein' | 'mediaservers' | 'addSpeaker' | 'settings';
+export type DrawerPage =
+  'spotify' | 'tunein' | 'podcasts' | 'mediaservers' | 'addSpeaker' | 'settings';
 
 export interface NavTargets {
   // The main page showing: the start page unless a source or the settings are open.
@@ -18,6 +19,7 @@ export interface NavTargets {
   readonly onRecent: () => void;
   readonly onSpotify: () => void;
   readonly onTuneIn: () => void;
+  readonly onPodcasts: () => void;
   // The DLNA/UPnP servers on the network, a source like the others.
   readonly onMediaServers: () => void;
   // Putting SoundTap on another SoundTouch (design: Speaker toevoegen, as in Bose's own menu).
@@ -119,6 +121,21 @@ const runNow = (action: () => void): void => {
   action();
 };
 
+// Written the same in every language.
+const PODCASTS = 'Podcasts';
+
+function PodcastsRow(row: {
+  readonly variant: NavVariant;
+  readonly active: boolean;
+  readonly onPress: () => void;
+}): ReactElement {
+  return (
+    <Row {...row} icon={<Icon.podcast {...mark()} />}>
+      {PODCASTS}
+    </Row>
+  );
+}
+
 // The menu's rows: in the drawer and the sidebar with their names, in the rail as icons whose
 // name shows beside them. pick runs a row's action: the drawer first leaves.
 export function NavList({
@@ -128,6 +145,7 @@ export function NavList({
   onRecent,
   onSpotify,
   onTuneIn,
+  onPodcasts,
   onMediaServers,
   onAddSpeaker,
   onSettings,
@@ -162,6 +180,7 @@ export function NavList({
       >
         TuneIn
       </Row>
+      <PodcastsRow {...row} active={at === 'podcasts'} onPress={() => pick(onPodcasts)} />
       <Row
         {...row}
         icon={<Icon.folder {...mark()} />}

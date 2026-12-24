@@ -12,13 +12,16 @@ import { useEscape } from '../../hooks/useEscape';
 import { expectTrial } from '../../hooks/trials';
 import { useI18n } from '../../lib/i18n';
 import { RecentPage } from '../../components/organisms/HomeContent/RecentPage';
+import { Podcasts } from '../../components/organisms/Podcasts/loadPodcasts';
 import { SearchSheet } from '../../components/organisms/SearchSheet';
 import type { Playback } from '../../hooks/usePlayback';
 import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import { spotifyEntry, stationEntry } from '../../lib/favorites';
 import type { RecentItem } from '../../lib/recent';
-import { holdRecent } from './holdRecent';
+import type { Player } from '../../lib/types';
+import { holdRecent, holdShow } from './holdRecent';
 import { AddSpeaker } from './loadAddSpeaker';
+import { PageLoading } from './PageLoading';
 import type { Layers } from './useLayers';
 
 interface SourcePageProps {
@@ -153,8 +156,37 @@ function AddSpeakerPage({
   );
 }
 
-// The main page the sources open: the whole recently played list, the media servers, or a
-// search / browse.
+// The podcasts as a main page; their code loads when they first open.
+function PodcastsPage({
+  layers,
+  playback,
+  canHold,
+  speaker,
+  player,
+}: Pick<SourcePageProps, 'layers' | 'playback' | 'canHold'> & {
+  readonly speaker: string;
+  readonly player: Player;
+}): ReactElement {
+  return (
+    <Suspense fallback={<PageLoading layers={layers} />}>
+      <Podcasts
+        speaker={speaker}
+        player={player}
+        onMenu={() => layers.show('drawer')}
+        onPresets={() => layers.show('presets')}
+        onBack={() => layers.setPodcasts(false)}
+        onPlay={(show, episode) => {
+          void playback.playShow(show, episode);
+        }}
+        onHold={canHold ? (show) => holdShow(layers, show) : undefined}
+        onPlaying={() => layers.show('nowPlaying')}
+      />
+    </Suspense>
+  );
+}
+
+// The main page the sources open: the whole recently played list, the media servers, the
+// podcasts, or a search / browse.
 export function SourcePage({
   layers,
   selected,
@@ -177,6 +209,8 @@ export function SourcePage({
         speakerName={selected.lead?.name || 'SoundTap'}
       />
     );
+  if (layers.podcasts)
+    return <PodcastsPage {...{ layers, playback, canHold, speaker }} player={live.player} />;
   if (allRecent) {
     return (
       <RecentPage

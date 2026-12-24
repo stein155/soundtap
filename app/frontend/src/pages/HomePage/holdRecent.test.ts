@@ -23,6 +23,7 @@ const setup = () => {
     holdForPreset: vi.fn((_entry: unknown, s: (slot: number) => void) => {
       store = s;
     }),
+    setPodcastPreset: vi.fn(),
   };
   const playback = { pick: vi.fn(), storeSpotify: vi.fn() };
   return { layers, playback, store: (slot: number) => store(slot) };
@@ -48,6 +49,18 @@ describe('holdRecent', () => {
       uri: 'spotify:playlist:x',
       name: 'Radio 1',
       artwork: 'logo.png',
+    });
+  });
+
+  it('asks what a podcast on a preset starts, after the slot', () => {
+    const { layers, playback, store } = setup();
+    const feed = 'https://pod.example/feed';
+    holdRecent(layers, playback, item({ source: 'PODCAST', name: 'De Ochtend', feed }));
+    store(4);
+    expect(playback.pick).not.toHaveBeenCalled();
+    expect(layers.setPodcastPreset).toHaveBeenCalledWith({
+      slot: 4,
+      show: { feed, name: 'De Ochtend', art: 'logo.png' },
     });
   });
 });

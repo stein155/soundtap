@@ -26,6 +26,10 @@ const glyph = (size: number, c: string) =>
     style: { display: 'block', color: c },
   }) as const;
 
+const SERVICE: Partial<Record<string, string>> = { SPOTIFY: 'Spotify', PODCAST: 'Podcast' };
+
+const serviceOf = ({ source = '' }: Preset): string => SERVICE[source] ?? 'TuneIn';
+
 interface RowProps {
   readonly slot: number;
   readonly preset: Preset | null;
@@ -75,9 +79,7 @@ export function PresetRow({
           <Text numberOfLines={1} style={[p.name, active && p.bold, !preset && p.open]}>
             {preset ? name : t('presetOpen')}
           </Text>
-          {preset && (
-            <Text style={p.source}>{preset.source === 'SPOTIFY' ? 'Spotify' : 'TuneIn'}</Text>
-          )}
+          {preset && <Text style={p.source}>{serviceOf(preset)}</Text>}
         </View>
         {state === 'playing' && <EqualizerBars />}
         {state === 'starting' && <Spinner small />}

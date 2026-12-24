@@ -41,6 +41,8 @@ const pendingFor = (station: PlayTarget, shown: Shown): Pending => ({
   track: station.track,
   artist: station.artist,
   prevTrack: shown.track,
+  podcast: station.podcast,
+  source: station.source,
 });
 
 // The playback side of useSpeaker: the raw now-playing, and the optimistic target a tap

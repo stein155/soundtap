@@ -45,6 +45,7 @@ export const r = StyleSheet.create({
   card: { ...asDiv, position: 'relative', flexShrink: 0, width: 140 },
   small: { width: 92 },
   round: { width: 76 },
+  cover: { width: 104 },
   play: { ...asDiv, ...easeTransform, width: '100%', cursor: 'pointer' },
   pressed: { transform: [{ scale: 0.97 }] },
   label: { ...asDiv, marginTop: 8 },

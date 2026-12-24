@@ -4,7 +4,9 @@
 import { describe, it, expect } from 'vitest';
 import { makeT } from './i18n';
 import { likedName, normalizeNowPlaying } from './api/playback';
+import { playingEntry } from './favorites';
 import type { NowPlaying } from './types';
+import { must } from '../test/must';
 import {
   failText,
   describePlayback,
@@ -279,5 +281,48 @@ describe('failText', () => {
     });
     expect(now?.failReason).toBe('cannot connect');
     expect(normalizeNowPlaying({ source: 'TUNEIN', failReason: 'x' })?.failReason).toBeUndefined();
+  });
+});
+
+describe('a podcast', () => {
+  const now = normalizeNowPlaying({
+    source: 'UPNP',
+    playStatus: 'PLAY_STATE',
+    station: 'De Ochtend',
+    track: 'Kerst komt eraan',
+    artist: 'De Ochtend',
+    stationId: 'https://pod.example/2.mp3',
+    podcast: { feed: 'https://pod.example/feed', episode: 'e2' },
+  });
+
+  it('leads with the episode, and pauses and skips', () => {
+    const v = describePlayback(must(now), t, '');
+    expect(v.title).toBe('Kerst komt eraan');
+    expect(v.detail).toBe('De Ochtend');
+    expect(v.source).toBe('PODCAST');
+    expect(v.transport).toBe('pause');
+    expect(v.skips).toBe(true);
+    expect(sourceName(v, t)).toBe('Podcast');
+  });
+
+  it('is no station, though the speaker names its file as one', () => {
+    expect(now?.tuneInId).toBeNull();
+    const station = { name: 'De Ochtend', art: '', track: '', artist: '', tuneInId: 'x' };
+    expect(playingEntry({ ...station, podcast: { feed: 'f', episode: 'e2' } })).toBeNull();
+    expect(playingEntry(station)).not.toBeNull();
+  });
+
+  it('says why it did not start in its own words', () => {
+    const why = (failReason: string) =>
+      failText(must(now && { ...now, failed: true, failReason }), t);
+    expect(why('DNS lookup failed')).toBe(t('podFailAway'));
+    expect(why('cannot connect')).toBe(t('podFailAway'));
+    expect(why('no stream address')).toBe(t('podFailGone'));
+    expect(why('TLS error')).toBe(t('failTLS'));
+    expect(why('HTTP 500')).toBe(t('podFailOther'));
+  });
+
+  it('is no podcast without a feed', () => {
+    expect(normalizeNowPlaying({ source: 'UPNP', podcast: {} })?.podcast).toBeUndefined();
   });
 });

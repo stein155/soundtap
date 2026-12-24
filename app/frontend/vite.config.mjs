@@ -54,6 +54,13 @@ export default defineConfig(({ mode }) => ({
               name: 'rnw',
               test: /node_modules[\\/](?:react-native-web|@react-native[\\/]normalize-colors|inline-style-prefixer|css-in-js-utils|hyphenate-style-name|styleq|postcss-value-parser|fbjs|memoize-one|nullthrows)[\\/]/u,
             },
+            // What the first page and the pages after it share, in one script: a script for
+            // every combination of pages compresses worse, and there are many.
+            {
+              name: 'shared',
+              tags: ['$initial'],
+              test: /src[\\/](?:ui|lib|hooks|components[\\/](?:atoms|molecules|organisms|templates))[\\/]/u,
+            },
           ],
         },
       },

@@ -6,7 +6,14 @@
 // of a server and nothing the visitor does leaves the page. build-demo.mjs puts it there.
 //   ?lang=nl            the UI's language, as the page that links here has it
 //   ?rooms=A,B,C,D      the speakers' names
-import { answer, nameRooms, route, stateOf, watch } from "./demo-speaker.mjs";
+import {
+  answer,
+  nameRooms,
+  route,
+  searchPodcasts,
+  stateOf,
+  watch,
+} from "./demo-speaker.mjs";
 
 const params = new URLSearchParams(location.search);
 const rooms = (params.get("rooms") ?? "").split(",").filter(Boolean);
@@ -40,7 +47,17 @@ function apiAddress(input) {
 
 const LATENCY_MS = 60; // a speaker on the same Wi-Fi
 const realFetch = window.fetch.bind(window);
+// The search for podcasts, which the app asks of Apple: the demo looks among its own.
+function podcastTerm(input) {
+  const url = new URL(input instanceof Request ? input.url : input, location);
+  return url.hostname === "itunes.apple.com"
+    ? (url.searchParams.get("term") ?? "")
+    : null;
+}
 window.fetch = (input, init = {}) => {
+  const term = podcastTerm(input);
+  if (term !== null)
+    return Promise.resolve(Response.json(searchPodcasts(term)));
   const url = apiAddress(input);
   if (!url) return realFetch(input, init);
   return new Promise((resolve, reject) => {

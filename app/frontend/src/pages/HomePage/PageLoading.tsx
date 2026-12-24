@@ -19,6 +19,7 @@ function titleOf(
 } {
   if (layers.open.settings) return { icon: 'settings', title: t('settings') };
   if (layers.mediaServers) return { icon: 'folder', title: t('page_mediaservers') };
+  if (layers.podcasts) return { icon: 'podcast', title: 'Podcasts' };
   if (layers.allRecent) return { title: t('recentlyPlayed') };
   if (layers.search?.service === 'spotify') return { icon: 'spotifyMark', title: 'Spotify' };
   return { icon: 'tuneinMark', title: 'TuneIn' };

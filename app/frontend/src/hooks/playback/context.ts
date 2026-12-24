@@ -3,7 +3,7 @@
 
 import { useRef } from 'react';
 import type { TranslateFn } from '../../lib/i18n';
-import type { Notify, ReportFailure } from '../useErrorReporter';
+import type { Block, Notify, ReportFailure } from '../useErrorReporter';
 import type { SelectedRoom } from '../useSelectedRoom';
 
 // The duplicate-tap guard: begin is false while the same target is still on its way.
@@ -22,6 +22,8 @@ export interface PlaybackContext extends Settling {
   // failed, said of the selected group's lead.
   leadFailed: ReturnType<ReportFailure>;
   notify?: Notify | undefined;
+  // A failure that gets a page of its own.
+  block?: Block | undefined;
   t: TranslateFn;
 }
 

@@ -20,10 +20,15 @@ function liveNowPlaying(raw: NowPlaying | null, player: Player): NowPlaying {
   const { station } = player;
   const reported = raw && !raw.standby ? raw : null;
   if (station) {
+    // What is starting is not from where the speaker still is: its buttons are its own.
+    const source = station.source || reported?.source || 'TUNEIN';
+    const same = reported?.source === source && !!reported.podcast === !!station.podcast;
     return {
       ...reported,
       standby: false,
-      source: reported?.source || station.source || 'TUNEIN',
+      source,
+      podcast: station.podcast,
+      canSkip: same && reported.canSkip === true,
       stationName: station.name,
       art: station.art,
       tuneInId: station.tuneInId,

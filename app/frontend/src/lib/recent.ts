@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+import { feedOf, PODCAST } from './podcastRef';
 import type { RecentEntry } from './types';
 
 // A recently-played entry that can be played again: a station (by its guide id, or its URL
@@ -13,6 +14,8 @@ export interface RecentItem {
   art: string;
   tuneInId: string | null;
   spotifyUri: string | null;
+  // The feed of a podcast.
+  feed?: string | undefined;
   // The speaker's own entries this item stands for, to take them off its list.
   source: string;
   stoppedAt: string;
@@ -34,9 +37,10 @@ export function recentItems(list: RecentEntry[]): RecentItem[] {
     const tuneInId = entry.source === 'TUNEIN' ? stationOf(entry.location) : null;
     const spotifyUri =
       entry.source === 'SPOTIFY' && entry.location.startsWith('spotify:') ? entry.location : null;
+    const feed = entry.source === PODCAST ? feedOf(entry.location) : undefined;
     // What plays, not what it is called: two stations can share a name.
-    if (!tuneInId && !spotifyUri) continue;
-    const key = tuneInId ? `tunein:${tuneInId}` : `spotify:${spotifyUri ?? ''}`;
+    if (!tuneInId && !spotifyUri && !feed) continue;
+    const key = tuneInId ? `tunein:${tuneInId}` : (spotifyUri ?? `podcast:${feed ?? ''}`);
     const known = seen.get(key);
     if (known) {
       known.locations.push(entry.location);
@@ -48,6 +52,7 @@ export function recentItems(list: RecentEntry[]): RecentItem[] {
       art: entry.art,
       tuneInId,
       spotifyUri,
+      feed,
       source: entry.source,
       stoppedAt: entry.stoppedAt,
       locations: [entry.location],

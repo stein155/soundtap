@@ -126,6 +126,32 @@ function useRoom(variant: SheetVariant) {
   };
 }
 
+// What is behind the layer, darkened; a tap on it closes the layer. A page fills a phone; in a
+// wide window it is a column over the page behind it, and a tap beside it (no onPress) does not
+// lose what was filled in.
+function Shade({
+  motion,
+  onPress,
+}: {
+  readonly motion: LayerMotion;
+  readonly onPress: (() => void) | undefined;
+}): ReactElement {
+  const { t } = useI18n();
+  return (
+    <Animated.View style={[s.dim, { opacity: motion.shade }]}>
+      {onPress && (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onPress}
+          aria-label={t('dismiss')}
+          tabIndex={-1}
+          {...tvSkip()}
+        />
+      )}
+    </Animated.View>
+  );
+}
+
 // How the layer moves with its motion: a sheet slides, the drawer comes from the left, a
 // page fades, a dialog pops.
 function moved(variant: SheetVariant, size: number, motion: LayerMotion) {
@@ -179,7 +205,6 @@ export function SheetModal({
   // On the back stack below the pages it holds, so back steps out of a page first and
   // closes the layer last.
   useEscape(open, onClose, true);
-  const { t } = useI18n();
   const { width, height, top, bottom, above } = useRoom(variant);
   const desktop = useDesktop();
   const { menu, beside } = useBesideMenu(variant);
@@ -215,16 +240,8 @@ export function SheetModal({
           !drawn && s.unseen,
         ]}
       >
-        {variant !== 'page' && (
-          <Animated.View style={[s.dim, { opacity: motion.shade }]}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={onClose}
-              aria-label={t('dismiss')}
-              tabIndex={-1}
-              {...tvSkip()}
-            />
-          </Animated.View>
+        {(variant !== 'page' || desktop) && (
+          <Shade motion={motion} onPress={variant === 'page' ? undefined : onClose} />
         )}
         <Animated.View
           role="dialog"

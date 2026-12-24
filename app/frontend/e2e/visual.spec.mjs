@@ -55,6 +55,22 @@ const CRASH = {
 // A new alarm on Woonkamer, up to its first step.
 const NEW_ALARM = [/^Woonkamer/u, /^Alarms/u, 'Add alarm'];
 
+// Apple's podcast search, which the page asks itself.
+const FOUND = [
+  ['The Morning', 'Harbour Radio'],
+  ['Morning Coffee', 'Two Friends'],
+].map(([collectionName, artistName]) => ({
+  collectionName,
+  artistName,
+  feedUrl: `https://podcasts.example/${collectionName.toLowerCase().replace(' ', '-')}`,
+}));
+
+const podcast = async (p, name = /^The Morning/u) => {
+  await menu(p, /^Podcasts/u);
+  await p.getByRole('list', { name: 'Your podcasts' }).getByRole('button', { name }).click();
+  await p.getByText('Episodes').waitFor();
+};
+
 // What each screen takes to reach from the home page.
 const SCENES = {
   home: () => Promise.resolve(),
@@ -88,6 +104,43 @@ const SCENES = {
     await p.getByRole('button', { name: /^Search TuneIn/u }).click();
     await p.waitForTimeout(500);
     await p.getByRole('button', { name: /^Play from a link/u }).click();
+  },
+  podcasts: async (p) => {
+    await menu(p, /^Podcasts/u);
+    await p.getByText('Continue listening').waitFor();
+  },
+  'podcasts-search': async (p) => {
+    await p.route('https://itunes.apple.com/**', (route) =>
+      route.fulfill({
+        headers: { 'access-control-allow-origin': '*' },
+        json: { results: FOUND },
+      })
+    );
+    await menu(p, /^Podcasts/u);
+    await p.getByRole('button', { name: 'Search for a podcast' }).click();
+    await p.getByLabel('Search for a podcast').fill('morning');
+    await p.getByText('Harbour Radio').waitFor();
+  },
+  'podcasts-none': async (p) => {
+    await answer(p, '/api/podcasts', { shows: [], progress: [] });
+    await menu(p, /^Podcasts/u);
+  },
+  podcast: (p) => podcast(p),
+  'podcast-now': async (p) => {
+    await podcast(p, /^Source Code/u);
+    await p.getByRole('button', { name: /^Play Episode 48/u }).click();
+    await p.waitForTimeout(500);
+    await tap(p, /^Open player: /u);
+  },
+  'podcast-preset': async (p) => {
+    await podcast(p);
+    await tap(p, 'Put on a preset');
+    await p
+      .getByRole('dialog', { name: 'Presets & favorites' })
+      .getByRole('button', { name: /Radio 2|FIP/u })
+      .last()
+      .click();
+    await p.getByText(/^Now: /u).waitFor();
   },
   recent: (p) => tap(p, 'Recently played'),
   'media-servers': (p) => menu(p, /^Media servers/u),

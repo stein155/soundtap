@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactElement } from 'react';
+import { Suspense, useState, type ReactElement } from 'react';
 import { NowPlayingSheet } from '../../components/organisms/NowPlayingSheet';
+import { PodcastPreset } from '../../components/organisms/Podcasts/loadPodcasts';
 import { PresetsSheet } from '../../components/organisms/PresetsSheet';
 import { SpeakersSheet } from '../../components/organisms/SpeakersSheet';
 import { GroupSheet } from '../../components/organisms/GroupSheet';
@@ -15,6 +16,7 @@ import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import type { useSleepTimer } from '../../hooks/useSleepTimer';
 import type { Room } from '../../hooks/useRooms';
 import { playingEntry } from '../../lib/favorites';
+import { PODCAST } from '../../lib/podcastRef';
 import type { Layers } from './useLayers';
 
 interface PlayerLayersProps {
@@ -41,6 +43,7 @@ const favoriteActions = (
     const e = entry();
     if (e) void favorites.add(e);
   },
+  canAdd: entry() !== null,
   onPlay: (item: RecentItem) => {
     void playback.playRecent(item);
   },
@@ -56,8 +59,9 @@ function PlayerPresets({
   playback,
   favorites,
 }: Pick<PlayerLayersProps, 'layers' | 'selected' | 'playback' | 'favorites'>): ReactElement {
-  const { open, hide, saving, setSaving } = layers;
+  const { open, hide, saving, setSaving, setPodcastPreset } = layers;
   const { speaker, live, rooms, lead } = selected;
+  const { station } = live.player;
   return (
     <PresetsSheet
       open={open.presets}
@@ -76,15 +80,44 @@ function PlayerPresets({
       saving={saving?.entry.name ?? null}
       onSave={(slot) => saving?.store(slot)}
       onStore={(slot) => {
-        void playback.storeCurrent(slot);
+        // Of a podcast the show goes on the preset, and its page asks what a press starts.
+        if (station?.podcast)
+          setPodcastPreset({
+            slot,
+            show: { feed: station.podcast.feed, name: station.name, art: '' },
+          });
+        else void playback.storeCurrent(slot);
       }}
-      favorites={favoriteActions(
-        favorites,
-        playback,
-        () => saving?.entry ?? playingEntry(live.player.station)
-      )}
+      favorites={
+        saving?.entry.source === PODCAST
+          ? null
+          : favoriteActions(favorites, playback, () => saving?.entry ?? playingEntry(station))
+      }
       others={rooms.filter((r) => r.id !== lead?.id)}
     />
+  );
+}
+
+// What a show on its way to a preset starts. Loaded when first asked for, and kept from then
+// on: it fades away after its show is gone.
+function PodcastOnPreset({
+  layers: { podcastPreset, setPodcastPreset },
+  selected: { speaker, live },
+  playback,
+}: Pick<PlayerLayersProps, 'layers' | 'selected' | 'playback'>): ReactElement | null {
+  const [asked, setAsked] = useState(false);
+  if (podcastPreset && !asked) setAsked(true);
+  if (!asked) return null;
+  return (
+    <Suspense fallback={null}>
+      <PodcastPreset
+        preset={podcastPreset}
+        speaker={speaker}
+        presets={live.presets}
+        onStore={playback.storePodcast}
+        onClose={() => setPodcastPreset(null)}
+      />
+    </Suspense>
   );
 }
 
@@ -121,6 +154,7 @@ export function PlayerLayers({
         playback={playback}
         favorites={favorites}
       />
+      <PodcastOnPreset {...{ layers, selected, playback }} />
       <SpeakersSheet
         open={open.speakers}
         onClose={() => hide('speakers')}
@@ -146,9 +180,7 @@ export function PlayerLayers({
         onTransport={() => {
           void playback.transport();
         }}
-        onSkip={(dir) => {
-          void playback.skip(dir);
-        }}
+        onSkip={playback.skip}
         onStart={start}
         onSleep={(minutes) => {
           void sleep.start(minutes);

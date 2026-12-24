@@ -16,6 +16,8 @@ export interface Pending {
   track?: string | undefined;
   artist?: string | undefined;
   prevTrack?: string | undefined;
+  podcast?: NowPlaying['podcast'];
+  source?: string | undefined;
 }
 export interface Picked {
   name: string;
@@ -103,6 +105,8 @@ function pendingPlayer(pending: Pending, nowPlaying: NowPlaying | null): Player 
       tuneInId: pending.tuneInId,
       track: pending.track ?? '',
       artist: pending.artist ?? '',
+      podcast: pending.podcast,
+      source: pending.source,
     },
   };
 }
@@ -145,6 +149,7 @@ function stationOf(
     tuneInId: np.tuneInId || known?.tuneInId || null,
     track: np.track || '',
     artist: np.artist || '',
+    podcast: np.podcast,
     source: np.source,
   };
 }

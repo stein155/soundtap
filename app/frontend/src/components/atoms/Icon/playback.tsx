@@ -114,6 +114,15 @@ export const playbackIcons = {
       </>
     ),
   },
+  // Back and ahead within a podcast; the seconds stand inside the arrow.
+  jumpBack: {
+    svg: line('1.4'),
+    body: <path d="M12 5a8 8 0 1 1-7.4 5M12 5l3.5-3M12 5l3.5 3.5" />,
+  },
+  jumpAhead: {
+    svg: line('1.4'),
+    body: <path d="M12 5a8 8 0 1 0 7.4 5M12 5L8.5 2M12 5L8.5 8.5" />,
+  },
   skipPrev: {
     svg: {
       viewBox: '0 0 24 24',

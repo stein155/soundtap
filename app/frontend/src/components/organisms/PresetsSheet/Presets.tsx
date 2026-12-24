@@ -27,7 +27,8 @@ export interface PresetsProps {
   readonly saving: string | null;
   readonly onSave: (slot: number) => void;
   readonly onStore: (slot: number) => void;
-  readonly favorites: FavoriteActions;
+  // Left out while something is held that cannot be the favorite (a podcast).
+  readonly favorites: FavoriteActions | null;
   // The other speakers, which these presets can be copied to.
   readonly others?: readonly Room[];
 }
@@ -144,13 +145,13 @@ export function Presets({
           }}
         />
         {!saving && !loading && <CopyPresets presets={presets} rooms={others} />}
-        <Favorites
-          {...favorites}
-          speaker={speaker}
-          canAdd={canStore}
-          saving={!!saving}
-          close={close}
-        />
+        {favorites && (
+          <Favorites
+            {...{ ...favorites, speaker, close }}
+            canAdd={canStore && favorites.canAdd !== false}
+            saving={!!saving}
+          />
+        )}
       </SheetList>
       <EmptyPreset open={emptyTapped} onClose={() => setEmptyTapped(false)} />
     </>

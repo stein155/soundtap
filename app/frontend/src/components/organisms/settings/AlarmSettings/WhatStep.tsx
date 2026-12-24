@@ -8,19 +8,28 @@ import { SetItem } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { SheetModal } from '../../../molecules/SheetModal';
 import { useRadioKeys, type RadioKeys } from '../../../../hooks/useRadioKeys';
+import { getPodcasts } from '../../../../lib/api/podcasts';
 import { alarmPreset } from '../../../../lib/alarms';
 import { logoURL } from '../../../../lib/artwork';
 import { useI18n } from '../../../../lib/i18n';
+import { podcastEntry } from '../../../../lib/podcasts';
 import { spotifyStatus, statusView } from '../../../../lib/spotify';
-import type { AlarmItem, WakeAlarm } from '../../../../lib/types';
+import type { AlarmItem, Player, WakeAlarm } from '../../../../lib/types';
 import { Tap } from '../../../../ui/Tap';
 import { asDiv } from '../../../../ui/tokens';
+import { Podcasts } from '../../Podcasts';
 import { StepPanel } from '../Mqtt/parts';
 import { SearchPick, type Service } from '../../SearchSheet/SearchPick';
 import { a } from './look';
 import { StepEnd, useEyebrow, type StepProps } from './steps';
 
-const SERVICE: Partial<Record<string, string>> = { SPOTIFY: 'Spotify', TUNEIN: 'TuneIn' };
+const SERVICE: Partial<Record<string, string>> = {
+  SPOTIFY: 'Spotify',
+  TUNEIN: 'TuneIn',
+  PODCAST: 'Podcast',
+};
+
+const NOTHING: Player = { status: 'idle', station: null };
 
 interface Choice {
   key: string;
@@ -71,6 +80,22 @@ function useSpotify(speaker: string): boolean {
     let live = true;
     void spotifyStatus(speaker).then(
       (status) => live && setReady(['ready', 'connecting'].includes(statusView(status))),
+      () => live && setReady(false)
+    );
+    return () => {
+      live = false;
+    };
+  }, [speaker]);
+  return ready;
+}
+
+// Whether the speaker has podcasts at all: one with an older SoundTap refuses the alarm.
+function usePodcastsHere(speaker: string): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void getPodcasts(speaker).then(
+      () => live && setReady(true),
       () => live && setReady(false)
     );
     return () => {
@@ -140,7 +165,8 @@ function useChoices({
   };
 }
 
-// What: one of the presets, or something found in TuneIn or Spotify.
+// What: one of the presets, something found in TuneIn or Spotify, or a podcast's newest
+// episode not heard yet.
 export function WhatStep({
   alarm,
   onChange,
@@ -152,13 +178,14 @@ export function WhatStep({
 }: StepProps): ReactElement {
   const { t } = useI18n();
   // Whose page is open; it stays drawn while it closes.
-  const [search, setSearch] = useState<Service>('tunein');
+  const [search, setSearch] = useState<Service | 'podcasts'>('tunein');
   const [open, setOpen] = useState(false);
-  const find = (service: Service) => () => {
+  const find = (service: Service | 'podcasts') => () => {
     setSearch(service);
     setOpen(true);
   };
   const spotify = useSpotify(speaker);
+  const podcasts = usePodcastsHere(speaker);
   const { stored, other, onFound } = useChoices({ alarm, onChange, presets, speaker });
   const all = [...stored, ...other];
   const chosen = all.findIndex((choice) => choice.on);
@@ -175,21 +202,27 @@ export function WhatStep({
           {other.map(row)}
           <SetItem icon="search" label="TuneIn" onPress={find('tunein')} />
           {spotify && <SetItem icon="search" label="Spotify" onPress={find('spotify')} />}
+          {podcasts && <SetItem icon="podcast" label="Podcasts" onPress={find('podcasts')} />}
         </SetMenu>
       </View>
       <StepEnd {...end} disabled={chosen < 0} />
       <SheetModal open={open} onClose={() => setOpen(false)} label={t('alarmElse')} variant="page">
-        {(close) => (
-          <SearchPick
-            service={search}
-            speaker={speaker}
-            onClose={close}
-            onPick={(item) => {
-              onFound(item);
-              close();
-            }}
-          />
-        )}
+        {(close) => {
+          const pick = (item: AlarmItem) => {
+            onFound(item);
+            close();
+          };
+          if (search === 'podcasts')
+            return (
+              <Podcasts
+                speaker={speaker}
+                player={NOTHING}
+                onBack={close}
+                onPick={(show) => pick(podcastEntry(show, 'new'))}
+              />
+            );
+          return <SearchPick service={search} speaker={speaker} onClose={close} onPick={pick} />;
+        }}
       </SheetModal>
     </>
   );

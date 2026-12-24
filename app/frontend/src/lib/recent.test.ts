@@ -131,3 +131,22 @@ describe('timeLeft', () => {
     expect(timeLeft(minutes(-3), 'en', now)).toBe('in 1 minute');
   });
 });
+
+describe('a podcast in the recent list', () => {
+  it('goes by its feed, and once per show', () => {
+    const played = (location: string) => ({
+      source: 'PODCAST',
+      name: 'De Ochtend',
+      location,
+      art: 'o.jpg',
+      stoppedAt: '2026-12-24T08:00:00Z',
+    });
+    const items = recentItems([
+      played('resume:https://pod.example/feed'),
+      played('new:https://pod.example/feed'),
+    ]);
+    expect(items.map(({ key, feed, source }) => [key, feed, source])).toEqual([
+      ['podcast:https://pod.example/feed', 'https://pod.example/feed', 'PODCAST'],
+    ]);
+  });
+});
