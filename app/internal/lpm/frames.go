@@ -324,9 +324,12 @@ func lpmEchoAnswer(ping []byte) []byte {
 }
 
 // lpmVolumeOf reads a 0xb0 frame: the level the processor plays at and whether it is
-// muted.
+// muted. A level past the scale comes out as one past it: as the speaker's 32-bit int the
+// largest ones were below zero, and taken for a level to follow.
 func lpmVolumeOf(frame []byte) (int, bool) {
-	return int(binary.BigEndian.Uint32(frame[4:])), binary.BigEndian.Uint32(frame[8:]) != 0
+	level := min(binary.BigEndian.Uint32(frame[4:]), lpmVolumeMax+1)
+
+	return int(level), binary.BigEndian.Uint32(frame[8:]) != 0
 }
 
 // lpmLatencyOf reads the latency of a 0xb0, in ms: the third field, after level and mute.
