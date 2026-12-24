@@ -35,7 +35,14 @@ type fakeAvahi struct {
 	browsers  []dbus.ObjectPath
 	holders   map[string]string   // ResolveHostName answers
 	services  map[string]resolved // ResolveService answers, by instance
+	resolvers map[dbus.ObjectPath]fakeResolver
 	next      int
+}
+
+// fakeResolver is one live service resolver: the instance it follows and on which interface.
+type fakeResolver struct {
+	iface     int32
+	name, typ string
 }
 
 var errTimeout = dbus.NewError("org.freedesktop.Avahi.TimeoutError", []any{"Timeout reached"})
@@ -45,7 +52,8 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 	fake := &fakeAvahi{
 		t: t, bus: bus, conn: bus.Connect(t), mu: sync.Mutex{}, host: "soundtap.local", calls: nil,
 		groups: map[dbus.ObjectPath][]string{}, committed: map[dbus.ObjectPath]bool{}, browsers: nil,
-		holders: map[string]string{}, services: map[string]resolved{}, next: 0,
+		holders: map[string]string{}, services: map[string]resolved{},
+		resolvers: map[dbus.ObjectPath]fakeResolver{}, next: 0,
 	}
 	path := func(msg dbus.Message) dbus.ObjectPath {
 		objPath, _ := msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath)
@@ -116,6 +124,17 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 
 			return iface, 0, name, typ, "local", svc.host, 0, svc.ip.String(), svc.port, txt, 0, nil
 		},
+		// As avahi does, the resolver answers before the call that made it has returned.
+		"ServiceResolverNew": func(iface, _ int32, name, typ, _ string, _ int32, _ uint32) (dbus.ObjectPath, *dbus.Error) {
+			fake.mu.Lock()
+			fake.next++
+			p := dbus.ObjectPath(fmt.Sprintf("/Client1/ServiceResolver%d", fake.next))
+			fake.resolvers[p] = fakeResolver{iface: iface, name: name, typ: typ}
+			fake.mu.Unlock()
+			fake.answer(p)
+
+			return p, nil
+		},
 		"ServiceBrowserNew": func(_, _ int32, typ, _ string, _ uint32) (dbus.ObjectPath, *dbus.Error) {
 			fake.mu.Lock()
 			defer fake.mu.Unlock()
@@ -173,6 +192,13 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 	}
 
 	browser := map[string]any{"Free": func(dbus.Message) *dbus.Error { return nil }}
+	resolver := map[string]any{"Free": func(msg dbus.Message) *dbus.Error {
+		fake.mu.Lock()
+		delete(fake.resolvers, path(msg))
+		fake.mu.Unlock()
+
+		return nil
+	}}
 	for _, table := range []struct {
 		methods map[string]any
 		path    dbus.ObjectPath
@@ -182,6 +208,7 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 		{server, "/", avahiServer, false},
 		{group, "/Client1", avahiEntryGroup, true},
 		{browser, "/Client1", avahiBrowser, true},
+		{resolver, "/Client1", avahiResolver, true},
 	} {
 		export := fake.conn.ExportMethodTable
 		if table.subtree {
@@ -208,6 +235,72 @@ func (f *fakeAvahi) setService(key string, r resolved) {
 	defer f.mu.Unlock()
 
 	f.services[key] = r
+}
+
+// answer sends what the resolver at p has to say now: Found with the instance's records,
+// or Failure when there are none.
+func (f *fakeAvahi) answer(p dbus.ObjectPath) {
+	f.mu.Lock()
+	rsv := f.resolvers[p]
+	svc, ok := f.services[rsv.name+"."+rsv.typ]
+	f.mu.Unlock()
+
+	if !ok {
+		f.emit(p, avahiResolver+".Failure", "Timeout reached")
+
+		return
+	}
+
+	txt := make([][]byte, 0, len(svc.txt))
+	for k, v := range svc.txt {
+		txt = append(txt, []byte(k+"="+v))
+	}
+
+	f.emit(p, avahiResolver+".Found", rsv.iface, protoIPv4, rsv.name, rsv.typ, "local", svc.host,
+		protoIPv4, svc.ip.String(), svc.port, txt, uint32(0))
+}
+
+// changeService gives "<instance>.<type>" new records and has every resolver that follows
+// it say so, as avahi does when a record in its cache is replaced.
+func (f *fakeAvahi) changeService(key string, r resolved) {
+	f.setService(key, r)
+	f.mu.Lock()
+
+	var paths []dbus.ObjectPath
+
+	for p, rsv := range f.resolvers {
+		if rsv.name+"."+rsv.typ == key {
+			paths = append(paths, p)
+		}
+	}
+	f.mu.Unlock()
+
+	for _, p := range paths {
+		f.answer(p)
+	}
+}
+
+// liveResolvers is how many resolvers were made and not freed.
+func (f *fakeAvahi) liveResolvers() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return len(f.resolvers)
+}
+
+// firstBrowser waits for the speaker's service browser and returns its path.
+func (f *fakeAvahi) firstBrowser() dbus.ObjectPath {
+	f.t.Helper()
+	waitFor(f.t, "a browser", func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+
+		return len(f.browsers) >= 1
+	})
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.browsers[0]
 }
 
 func (f *fakeAvahi) add(p dbus.ObjectPath, what string) {
@@ -534,6 +627,41 @@ func TestBrowseReportsAndDepartsAPeer(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("no departure reported")
 	}
+}
+
+// A speaker that restarts into new firmware comes back as the instance it was, with a new
+// TXT record. avahi then reports no new instance, or reports one while its cache still holds
+// the record of before the restart; either way the record's change is all that tells. The
+// new version must reach the device list from that, without a goodbye or a new browser.
+func TestBrowseReportsAPeersChangedRecord(t *testing.T) {
+	t.Parallel()
+
+	peerIP := onLinkPeer(t)
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	key := "Woonkamer." + serviceType
+	fake.setService(key, res("soundtap-x.local", peerIP, "id=PEER", "name=Woonkamer", "fw=0.2.0"))
+
+	_, peers := responder(t, bus, 0)
+	fake.emit(fake.firstBrowser(), avahiBrowser+".ItemNew", int32(2), protoIPv4, "Woonkamer",
+		serviceType, "local", uint32(0))
+
+	firmware := func(want string) {
+		t.Helper()
+
+		select {
+		case p := <-peers:
+			if p.ID != "PEER" || p.Firmware != want || p.Departure {
+				t.Fatalf("peer %+v, want firmware %s", p, want)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("firmware %s never reported", want)
+		}
+	}
+
+	firmware("0.2.0")
+	fake.changeService(key, res("soundtap-x.local", peerIP, "id=PEER", "name=Woonkamer", "fw=0.3.0"))
+	firmware("0.3.0")
 }
 
 // The browser is replaced after browseRefresh, so a peer's changed TXT (new firmware after

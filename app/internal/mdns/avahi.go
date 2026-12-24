@@ -25,6 +25,7 @@ const (
 	avahiServer      = "org.freedesktop.Avahi.Server"
 	avahiEntryGroup  = "org.freedesktop.Avahi.EntryGroup"
 	avahiBrowser     = "org.freedesktop.Avahi.ServiceBrowser"
+	avahiResolver    = "org.freedesktop.Avahi.ServiceResolver"
 	nameOwnerChanged = "org.freedesktop.DBus.NameOwnerChanged"
 
 	ifaceAny   = int32(-1) // AVAHI_IF_UNSPEC
