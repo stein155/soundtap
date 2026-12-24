@@ -418,14 +418,18 @@ type resumeIntent struct {
 	Location string    `json:"location,omitempty"`
 	Name     string    `json:"name,omitempty"`
 	Art      string    `json:"art,omitempty"`
-	Volume   int       `json:"volume"`
-	Answers  string    `json:"answers,omitempty"` // the 0x51 statuses (activation.trace)
+	// Podcast is the episode when a podcast played, and Position how far it was: its
+	// location is only the file.
+	Podcast  speaker.Podcast `json:"podcast,omitzero"`
+	Position time.Duration   `json:"position,omitempty"`
+	Volume   int             `json:"volume"`
+	Answers  string          `json:"answers,omitempty"` // the 0x51 statuses (activation.trace)
 }
 
-// replayable says whether the intent names something resume can start again: a preset, or
-// a station or media server item by its location.
+// replayable says whether the intent names something resume can start again: a preset, a
+// podcast, or a station or media server item by its location.
 func (i *resumeIntent) replayable() bool {
-	return i.Slot > 0 || (i.Location != "" && (i.Source == "TUNEIN" || i.Source == "UPNP"))
+	return i.Slot > 0 || i.Podcast.Feed != "" || (i.Location != "" && (i.Source == "TUNEIN" || i.Source == "UPNP"))
 }
 
 // saveResume writes what spk plays now as the intent, synced, for after the bar reboot.
@@ -441,6 +445,7 @@ func (l *Link) saveResume(ctx context.Context, spk *speakerstate.Speaker, answer
 		intent.Source, intent.Location = playing.Source, playing.Location
 		intent.Name, intent.Art = playing.Station, playing.Art
 		intent.Slot = spk.SelectedSlot()
+		intent.Podcast, intent.Position = playing.Podcast, spk.Podcast().Position
 	}
 
 	err = atomicjson.Write(l.resumePath, intent, rebootMarkMode)
@@ -609,8 +614,10 @@ func (s *session) play(ctx context.Context, intent *resumeIntent, mark *rebootMa
 		s.l.quietUntil.Store(time.Now().Add(lpmResumeQuiet).UnixNano())
 		s.send("volume", lpmSetVolume(status.Output()))
 
-		played, err := s.spk.ResumeIf(speaker.WithOrigin(ctx, "lpm", ""),
-			intent.Slot, intent.Source, intent.Location, intent.Name, intent.Art, approve)
+		played, err := s.spk.ResumeIf(speaker.WithOrigin(ctx, "lpm", ""), &speakerstate.Resume{
+			Slot: intent.Slot, Source: intent.Source, Location: intent.Location, Name: intent.Name, Art: intent.Art,
+			Podcast: intent.Podcast, Position: intent.Position,
+		}, approve)
 		if played {
 			s.log.Info("lpm resuming after the bar reboot", "slot", intent.Slot, "location", intent.Location)
 

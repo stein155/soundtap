@@ -433,19 +433,32 @@ func (s *Speaker) Key(ctx context.Context, key string) error {
 	return nil
 }
 
-// ResumeIf plays preset slot as its key does, or with slot 0 selects source at location
-// as Select does, only if approve approves the speaker's state: the check and the change share
-// one hold of the lock, so a key, a selection or a volume change cannot come between them.
-// A slot that no longer holds a station or UPnP location (the owner changed or moved that
-// preset since it started) is not pressed: location is selected as with slot 0. It says
-// whether it played.
-func (s *Speaker) ResumeIf(
-	ctx context.Context, slot int, source, location, name, art string, approve func(*StatusSnapshot) bool,
-) (bool, error) {
+// Resume is what ResumeIf starts again, as now playing named it.
+type Resume struct {
+	Slot                        int // the preset key that started it; 0 for none
+	Source, Location, Name, Art string
+	// Podcast is the episode when a podcast played, and Position how far it was.
+	Podcast  speaker.Podcast
+	Position time.Duration
+}
+
+// ResumeIf plays preset what.Slot as its key does, or with slot 0 selects the source at its
+// location as Select does, only if approve approves the speaker's state: the check and the
+// change share one hold of the lock, so a key, a selection or a volume change cannot come
+// between them. A slot that no longer holds a station or UPnP location (the owner changed or
+// moved that preset since it started) is not pressed: location is selected as with slot 0.
+// A podcast goes on as one (resumePodcast). It says whether it played.
+func (s *Speaker) ResumeIf(ctx context.Context, what *Resume, approve func(*StatusSnapshot) bool) (bool, error) {
 	err := live(ctx)
 	if err != nil {
 		return false, err
 	}
+
+	if what.Podcast.Feed != "" {
+		return s.resumePodcast(speaker.OriginOf(ctx), what, approve), nil
+	}
+
+	slot, source, location := what.Slot, what.Source, what.Location
 
 	if slot > 0 {
 		moved := false
@@ -472,7 +485,7 @@ func (s *Speaker) ResumeIf(
 	}
 
 	s.origin = speaker.OriginOf(ctx)
-	s.applySourceLocked(source, location, name, art)
+	s.applySourceLocked(source, location, what.Name, what.Art)
 
 	return true, nil
 }

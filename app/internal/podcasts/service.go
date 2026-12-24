@@ -51,6 +51,9 @@ type Hooks struct {
 	// Ask finds the episode that location means and answers with StartPodcast or
 	// FailPodcast. It runs on its own goroutine: finding it reads the show's feed.
 	Ask func(claim uint64, location string)
+	// Resume finds an episode again and answers as Ask does, with the episode starting at
+	// from: where the speaker itself last had it.
+	Resume func(claim uint64, feed, episode string, from time.Duration)
 	// Left says that TakePodcasts has something new. It runs on whatever changed the
 	// speaker, so it must return at once.
 	Left func()
@@ -107,7 +110,7 @@ func New(store *Store, speaker Speaker, changed func(), log *slog.Logger) *Servi
 		feeds: map[string]cachedFeed{},
 	}
 	if speaker != nil {
-		speaker.SetPodcasts(Hooks{Ask: service.ask, Left: service.nudge})
+		speaker.SetPodcasts(Hooks{Ask: service.ask, Resume: service.resume, Left: service.nudge})
 	}
 
 	return service
@@ -438,8 +441,26 @@ func (s *Service) ask(claim uint64, location string) {
 	}
 
 	track, err := s.pick(ctx, pick)
+	s.answer(claim, track, err, pick.Feed, pick.Kind)
+}
+
+// resume answers the speaker's Hooks.Resume.
+func (s *Service) resume(claim uint64, feed, episode string, from time.Duration) {
+	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
+	defer cancel()
+
+	track, err := s.episode(ctx, feed, episode)
+	if err == nil {
+		track.Start = from
+	}
+
+	s.answer(claim, track, err, feed, "episode")
+}
+
+// answer starts the track found for claim, or shows why there is none.
+func (s *Service) answer(claim uint64, track *Track, err error, feed, pick string) {
 	if err != nil {
-		s.log.Warn("podcast did not start", "feed", safehttp.LogURL(pick.Feed), "pick", pick.Kind, "err", err)
+		s.log.Warn("podcast did not start", "feed", safehttp.LogURL(feed), "pick", pick, "err", err)
 		s.speaker.FailPodcast(claim, reason(err))
 
 		return

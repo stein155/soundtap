@@ -289,6 +289,11 @@ func TestMarkMutedKeepsTheLevelAndSendsNoVolume(t *testing.T) {
 	}
 }
 
+// resumeOf is what played from slot, which was no podcast.
+func resumeOf(slot int, source, location, name string) *speakerstate.Resume {
+	return &speakerstate.Resume{Slot: slot, Source: source, Location: location, Name: name}
+}
+
 // ResumeIf changes nothing when its check refuses the state it reads under the lock, and
 // otherwise plays the preset, or with slot 0 selects the location, from standby.
 func TestResumeIf(t *testing.T) {
@@ -308,7 +313,7 @@ func TestResumeIf(t *testing.T) {
 
 		var seen speakerstate.StatusSnapshot
 
-		played, err := spk.ResumeIf(ctx, slot, "TUNEIN", station, "Radio 538", "",
+		played, err := spk.ResumeIf(ctx, resumeOf(slot, "TUNEIN", station, "Radio 538"),
 			func(status *speakerstate.StatusSnapshot) bool {
 				seen = *status
 
@@ -318,7 +323,7 @@ func TestResumeIf(t *testing.T) {
 			t.Fatalf("slot %d refused: played %v, %v, standby %v, seen %+v", slot, played, err, spk.IsStandby(), seen)
 		}
 
-		played, err = spk.ResumeIf(ctx, slot, "TUNEIN", station, "Radio 538", "",
+		played, err = spk.ResumeIf(ctx, resumeOf(slot, "TUNEIN", station, "Radio 538"),
 			func(status *speakerstate.StatusSnapshot) bool { return status.Standby })
 
 		playing, nowErr := spk.NowPlaying(ctx)
@@ -346,7 +351,7 @@ func TestResumeIfPlaysTheLocationWhenTheSlotChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resumed, err := spk.ResumeIf(ctx, 1, "TUNEIN", played, "Radio 538", "",
+	resumed, err := spk.ResumeIf(ctx, resumeOf(1, "TUNEIN", played, "Radio 538"),
 		func(status *speakerstate.StatusSnapshot) bool { return status.Standby })
 
 	playing, nowErr := spk.NowPlaying(ctx)
@@ -372,7 +377,7 @@ func TestResumeIfPressesASpotifyPreset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resumed, err := spk.ResumeIf(ctx, 1, "SPOTIFY", "spotify:album:4aawyAB9vmqN3uQ7FjRGTy", "Song", "",
+	resumed, err := spk.ResumeIf(ctx, resumeOf(1, "SPOTIFY", "spotify:album:4aawyAB9vmqN3uQ7FjRGTy", "Song"),
 		func(status *speakerstate.StatusSnapshot) bool { return status.Standby })
 
 	playing, nowErr := spk.NowPlaying(ctx)

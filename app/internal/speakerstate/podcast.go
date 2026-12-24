@@ -33,19 +33,57 @@ func (s *Speaker) askPodcastLocked(preset *Preset, slot int) func() {
 		return nil
 	}
 
+	location := preset.Location
+
+	return s.awaitPodcastLocked(preset, slot, func(claim uint64) { ask(claim, location) })
+}
+
+// awaitPodcastLocked takes the amp for the show of preset, and returns the func that has find
+// look its episode up. The caller holds the lock.
+func (s *Speaker) awaitPodcastLocked(preset *Preset, slot int, find func(claim uint64)) func() {
 	// Without a location the player waits.
 	s.applySourceLocked(sourceUPnP, "", preset.Name, preset.Art)
 	s.selectedSlot = slot
 	s.upnp.ask = preset.Location
-	claim, location, changed := s.selectionGen, preset.Location, s.onPlayChange
+	claim, changed := s.selectionGen, s.onPlayChange
 
 	return func() {
 		if changed != nil {
 			changed()
 		}
 
-		safego.Go("speakerstate.podcast", func() { ask(claim, location) })
+		safego.Go("speakerstate.podcast", func() { find(claim) })
 	}
+}
+
+// resumePodcast is ResumeIf for a podcast: the episode that played is looked up again and
+// goes on from what.Position, followed as a podcast. Its key stays the one selected while it
+// still holds the show; otherwise the show goes on as one started from the page does. An
+// episode that was still being looked up is asked for again as it was.
+func (s *Speaker) resumePodcast(origin speaker.Origin, what *Resume, approve func(*StatusSnapshot) bool) bool {
+	var hooks podcasts.Hooks
+
+	return s.change(origin, func(status *StatusSnapshot) bool {
+		hooks = s.podcastHooks // change holds the lock
+
+		return hooks.Ask != nil && hooks.Resume != nil && approve(status)
+	}, func() func() {
+		feed, episode, from, slot := what.Podcast.Feed, what.Podcast.Episode, what.Position, what.Slot
+		show := s.presets[slot]
+
+		// A location that is no pick has no feed, and so is not the show's either.
+		pick, _ := podcasts.ParsePick(show.Location)
+		if show.Source != podcasts.Source || pick.Feed != feed {
+			goOn := podcasts.Pick{Kind: podcasts.PickResume, Feed: feed}
+			show, slot = Preset{Location: goOn.Location(), Name: what.Name, Art: what.Art}, 0
+		}
+
+		if episode == "" {
+			return s.askPodcastLocked(&show, slot)
+		}
+
+		return s.awaitPodcastLocked(&show, slot, func(claim uint64) { hooks.Resume(claim, feed, episode, from) })
+	})
 }
 
 // podcastAgainLocked is PLAY on a podcast that did not start or that ended: what was asked

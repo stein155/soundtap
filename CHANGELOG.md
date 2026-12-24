@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - The installer page's route without internet now offers a preview model the preview package, `SoundTap-X.Y.Z-preview.stu`. Before, it offered the ordinary package and said it works on every model, while that package refuses to install on a preview model.
+- SoundTouch 300: a podcast that played when the bar restarted itself goes on as a podcast, from where it was. Before, the episode started again from its beginning as a plain file: its place was no longer kept, and the next and previous keys no longer went 30 seconds ahead and 15 back.
 - A speaker that plays for other speakers no longer follows a link in the folder its multiroom server writes its state to. A fault in that server could otherwise have made the speaker copy one of its own settings files there, or write a file somewhere else.
 - A preset's number is now written as your language writes it, on an alarm's, a scene's and a podcast's preset list. In Hungarian and Turkish it stood behind the word, as *Programhely 3* where *3. programhely* is meant.
 ### Security

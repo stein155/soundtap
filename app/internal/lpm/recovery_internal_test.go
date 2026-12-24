@@ -20,6 +20,8 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/oplock"
+	"github.com/stein155/soundtap/app/internal/podcasts"
+	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -646,6 +648,83 @@ func TestResumeIntentOnlyFromRefusal(t *testing.T) {
 			intent.Answers != "source 9 status 0" || time.Since(intent.At) > time.Minute) {
 			t.Errorf("%s: intent %+v", test.name, intent)
 		}
+	}
+}
+
+// A podcast that plays is written to the intent as its episode and how far it was, and the
+// resume has that episode looked up again from there: its location alone is a plain file,
+// which would start at its beginning and be followed as no podcast.
+func TestResumeGoesOnWithAPodcast(t *testing.T) {
+	t.Parallel()
+
+	const feed, startedAt = "https://feeds.example.org/a.xml", 20 * time.Minute
+
+	var reboots int
+
+	before, played := refusedSession(t, &reboots)
+	before.l.ResumeAfterReboot = true
+
+	err := played.PlayPodcast(t.Context(), &podcasts.Track{
+		Feed: feed, Episode: "1", URL: "https://media.example.org/1.mp3", Title: "One", Show: "Broncode",
+		Start: startedAt, Duration: time.Hour,
+	}, "resume:"+feed)
+	if err == nil {
+		err = played.SetVolume(t.Context(), 3)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	before.checkSilence(t.Context())
+
+	intent, found := loadIntent(t, before.l)
+	if !found || intent.Podcast != (speaker.Podcast{Feed: feed, Episode: "1"}) || intent.Position < startedAt ||
+		!intent.replayable() {
+		t.Fatalf("intent %+v, found %v", intent, found)
+	}
+
+	sess, spk, _ := resumeSession(t, 0)
+
+	type lookup struct {
+		feed, episode string
+		from          time.Duration
+	}
+
+	asked := make(chan lookup, 1)
+
+	spk.SetPodcasts(podcasts.Hooks{
+		Ask: func(uint64, string) {},
+		Resume: func(_ uint64, show, episode string, from time.Duration) {
+			asked <- lookup{feed: show, episode: episode, from: from}
+		},
+		Left: nil,
+	})
+
+	intent.At = time.Now()
+
+	err = errors.Join(
+		atomicjson.Write(sess.l.resumePath, intent, rebootMarkMode),
+		atomicjson.Write(sess.l.rebootPath, refusalMark(&intent, time.Second), rebootMarkMode),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sess.resume(t.Context())
+
+	select {
+	case got := <-asked:
+		if got != (lookup{feed: feed, episode: "1", from: intent.Position}) {
+			t.Errorf("looked up %+v, want episode 1 from %v", got, intent.Position)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the episode was not looked up")
+	}
+
+	playing, err := spk.NowPlaying(t.Context())
+	if err != nil || playing.Source != "UPNP" || playing.Location != "" || playing.Podcast.Feed != feed {
+		t.Errorf("plays %+v, %v; want the show, waiting for its episode", playing, err)
 	}
 }
 

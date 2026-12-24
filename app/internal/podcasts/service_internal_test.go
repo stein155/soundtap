@@ -81,6 +81,29 @@ func service(t *testing.T, body *string) (*Service, *fakeSpeaker, *atomic.Int32)
 	return made, speaker, asked
 }
 
+// The speaker's own resume names the episode and where it was: that one starts there, whatever
+// a pick of the show would choose and wherever it was last kept.
+func TestResumeStartsTheEpisodeWhereTheSpeakerHadIt(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(3) + item(2) + item(1)
+	_, speaker, _ := service(t, &feed)
+
+	speaker.hooks.Resume(1, feedA, "id-2", 12*time.Minute)
+
+	if speaker.started == nil || speaker.started.Episode != "id-2" || speaker.started.Start != 12*time.Minute ||
+		speaker.failed != "" {
+		t.Fatalf("started %+v, failed %q", speaker.started, speaker.failed)
+	}
+
+	speaker.started = nil
+	speaker.hooks.Resume(2, feedA, "id-9", time.Minute)
+
+	if speaker.started != nil || speaker.failed == "" {
+		t.Errorf("an episode the show does not have: started %+v, failed %q", speaker.started, speaker.failed)
+	}
+}
+
 func TestAPresetGoesOnWhereItWasLeft(t *testing.T) {
 	t.Parallel()
 

@@ -39,7 +39,8 @@ func podSpeaker(t *testing.T) (*speakerstate.Speaker, chan uint64) {
 
 			asked <- claim
 		},
-		Left: nil,
+		Resume: nil,
+		Left:   nil,
 	})
 
 	err := spk.StorePreset(t.Context(), 4, podcasts.Source, "", "new:"+podFeed, "Broncode", podArt)
@@ -308,5 +309,110 @@ func TestStoreAPodcastFromTheKeys(t *testing.T) {
 	if len(presets) != 1 || presets[0].Source != podcasts.Source || presets[0].Location != "resume:"+podFeed ||
 		presets[0].Name != "Broncode" {
 		t.Errorf("stored %+v", presets)
+	}
+}
+
+// resumedPodcast is what the Resume hook was asked for.
+type resumedPodcast struct {
+	claim         uint64
+	feed, episode string
+	from          time.Duration
+}
+
+// A podcast that played goes on through ResumeIf as a podcast, from where it was: the episode
+// is looked up again, not selected as the plain file it is. Its key stays selected only
+// while it holds the show, and an episode that was still looked up is asked for as before.
+func TestResumeIfGoesOnWithAPodcast(t *testing.T) {
+	t.Parallel()
+
+	const leftAt = 20 * time.Minute
+
+	standby := func(status *speakerstate.StatusSnapshot) bool { return status.Standby }
+
+	for _, test := range []struct {
+		name           string
+		slot, wantSlot int
+		episode        string
+	}{
+		{"from its key", 4, 4, "1"},
+		{"without a key", 0, 0, "1"},
+		{"its key holds a station now", 1, 0, "1"},
+		{"still looked up", 4, 4, ""},
+	} {
+		spk, asked := podSpeaker(t)
+		resumes := make(chan resumedPodcast, 1)
+
+		spk.SetPodcasts(podcasts.Hooks{
+			Ask: func(claim uint64, _ string) { asked <- claim },
+			Resume: func(claim uint64, feed, episode string, from time.Duration) {
+				resumes <- resumedPodcast{claim: claim, feed: feed, episode: episode, from: from}
+			},
+			Left: nil,
+		})
+
+		err := spk.StorePreset(t.Context(), 1, "TUNEIN", "stationurl", "http://radio.example/538", "Radio 538", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		what := &speakerstate.Resume{
+			Slot: test.slot, Source: "UPNP", Location: "https://media.example.org/1.mp3", Name: "Broncode", Art: podArt,
+			Podcast: speaker.Podcast{Feed: podFeed, Episode: test.episode}, Position: leftAt,
+		}
+
+		played, err := spk.ResumeIf(t.Context(), what, func(*speakerstate.StatusSnapshot) bool { return false })
+		if played || err != nil || !spk.IsStandby() {
+			t.Fatalf("%s: refused, yet played %v, %v, standby %v", test.name, played, err, spk.IsStandby())
+		}
+
+		played, err = spk.ResumeIf(t.Context(), what, standby)
+		if !played || err != nil {
+			t.Fatalf("%s: played %v, %v", test.name, played, err)
+		}
+
+		var claim uint64
+
+		select {
+		case claim = <-asked:
+			if test.episode != "" {
+				t.Fatalf("%s: asked for as a preset does, not for its episode", test.name)
+			}
+		case got := <-resumes:
+			if got.feed != podFeed || got.episode != test.episode || got.episode == "" || got.from != leftAt {
+				t.Fatalf("%s: looked up %+v", test.name, got)
+			}
+
+			claim = got.claim
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s: no episode was looked up", test.name)
+		}
+
+		if got := now(t, spk); got.Source != "UPNP" || got.Location != "" || got.Station != "Broncode" ||
+			got.Podcast != (speaker.Podcast{Feed: podFeed}) {
+			t.Errorf("%s: while its episode is looked up: %+v", test.name, got)
+		}
+
+		if !spk.StartPodcast(claim, podTrack(leftAt)) {
+			t.Fatalf("%s: the claim was gone", test.name)
+		}
+
+		if got := spk.Podcast(); got.Track == nil || got.Position != leftAt || spk.SelectedSlot() != test.wantSlot {
+			t.Errorf("%s: plays %+v on slot %d", test.name, got, spk.SelectedSlot())
+		}
+	}
+}
+
+// Without the podcasts' hooks nothing can look the episode up, and nothing changes.
+func TestResumeIfLeavesAPodcastWithoutHooks(t *testing.T) {
+	t.Parallel()
+
+	spk := speakerstate.New()
+
+	played, err := spk.ResumeIf(t.Context(), &speakerstate.Resume{
+		Source: "UPNP", Location: "https://media.example.org/1.mp3",
+		Podcast: speaker.Podcast{Feed: podFeed, Episode: "1"},
+	}, func(*speakerstate.StatusSnapshot) bool { return true })
+	if played || err != nil || !spk.IsStandby() {
+		t.Fatalf("played %v, %v, standby %v", played, err, spk.IsStandby())
 	}
 }
