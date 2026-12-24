@@ -4,6 +4,7 @@
 import type { ReactElement } from 'react';
 import { Icon } from '../../atoms/Icon';
 import { FloatingHint } from '../../molecules/FloatingHint';
+import { Hero, playStyle } from '../../molecules/Hero';
 import { Button } from '../../atoms/Button';
 import { Spinner } from '../../atoms/Spinner';
 import { StationLogo } from '../../atoms/StationLogo';
@@ -27,7 +28,7 @@ import type { LoadedPage, SpotifyLibrary as Library } from '../../../hooks/useSp
 import { Episodes } from './Episodes';
 import { Home, Ribbon, type OpenSearch } from './Home';
 import { Results } from './Results';
-import { Hero, Invitation, LinkButton, Sentence, playStyle } from './parts';
+import { Invitation, LinkButton, Sentence } from './parts';
 import { color } from '../../../ui/tokens';
 
 interface Props {
