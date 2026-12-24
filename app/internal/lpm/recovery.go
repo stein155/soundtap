@@ -469,7 +469,14 @@ func (l *Link) saveResume(
 		intent.Source, intent.Location = playing.Source, playing.Location
 		intent.Name, intent.Art = playing.Station, playing.Art
 		intent.Slot = spk.SelectedSlot()
-		intent.Podcast, intent.Position = playing.Podcast, max(0, spk.Podcast().Position-unheard)
+		intent.Podcast = playing.Podcast
+
+		// The episode and its place come from one read: an episode that changed since
+		// NowPlaying must not get the place of the one before it.
+		if played := spk.Podcast(); played.Track != nil {
+			intent.Podcast = speaker.Podcast{Feed: played.Track.Feed, Episode: played.Track.Episode}
+			intent.Position = max(0, played.Position-unheard)
+		}
 	}
 
 	if l.Alarms != nil {
