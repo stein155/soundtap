@@ -3,7 +3,7 @@
 
 name: Version watch
 
-# Dependabot covers actions, Go modules and npm, not the versions Buildroot builds. This
+# Dependabot covers actions, Go modules, npm and cargo, not the versions Buildroot builds. This
 # compares the GitHub-hosted packages in os/package/*/*.mk with their latest release, and
 # the kernel with the newest release of its longterm series, and warns on each one behind.
 # It changes nothing.

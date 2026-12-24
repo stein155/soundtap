@@ -3,6 +3,9 @@
 
 # Version watch. Buildroot packages pin their versions in os/package/*/*.mk, which
 # Dependabot cannot read; those are watched by hand.
+# The digests of the container images (each Dockerfile's FROM, the *_IMAGE pins) are watched
+# by hand too: a new digest changes what a build makes, bootloaders included, so it is taken
+# on purpose and for every image of one base together.
 version: 2
 updates:
   - package-ecosystem: github-actions

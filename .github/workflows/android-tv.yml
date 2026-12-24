@@ -114,11 +114,12 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -list-avds
           nohup "$ANDROID_HOME/emulator/emulator" -avd ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 -verbose >emulator.log 2>&1 &
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          # For the log only: without KVM the boot below fails and says why.
           ls -l /dev/kvm || true
           "$ANDROID_HOME/emulator/emulator" -accel-check || true
-          sleep 60
           pgrep -a qemu || pgrep -a emulator || echo "no emulator process"
           tail -n 40 emulator.log
+          # A device that never shows up fails at the boot_completed test below, after the log.
           timeout 300 adb wait-for-device || true
           for _ in $(seq 1 60); do
             [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
