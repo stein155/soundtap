@@ -104,12 +104,13 @@ describe('the desktop app that found no speaker', () => {
       lateAnswer();
       start();
       await act(async () => vi.advanceTimersByTimeAsync(15_100));
-      expect(screen.getByText('home')).toBeInTheDocument();
+      const shown = screen.getByText('home');
       await act(async () => {
         window.dispatchEvent(new Event('online'));
         await vi.advanceTimersByTimeAsync(100);
       });
-      expect(screen.getByText('home')).toBeInTheDocument();
+      // The same page still, not one drawn again after a new search.
+      expect(screen.getByText('home')).toBe(shown);
     } finally {
       vi.useRealTimers();
     }
