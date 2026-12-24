@@ -327,3 +327,31 @@ func TestResumeIf(t *testing.T) {
 		}
 	}
 }
+
+// A resume whose slot the owner changed since it started plays what played, not what the
+// slot holds now: the ST300's bar reboot (lpm) saves the slot that started the station.
+func TestResumeIfPlaysTheLocationWhenTheSlotChanged(t *testing.T) {
+	t.Parallel()
+
+	const (
+		played = "http://radio.example/538"
+		stored = "http://radio.example/qmusic"
+	)
+
+	ctx := t.Context()
+	spk := speakerstate.New()
+
+	err := spk.StorePreset(ctx, 1, "TUNEIN", "stationurl", stored, "Qmusic", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resumed, err := spk.ResumeIf(ctx, 1, "TUNEIN", played, "Radio 538", "",
+		func(status *speakerstate.StatusSnapshot) bool { return status.Standby })
+
+	playing, nowErr := spk.NowPlaying(ctx)
+	if !resumed || err != nil || nowErr != nil || playing.Location != played || spk.SelectedSlot() != 0 {
+		t.Fatalf("played %v, %v, now %+v, slot %d; want %s without a slot",
+			resumed, err, playing, spk.SelectedSlot(), played)
+	}
+}

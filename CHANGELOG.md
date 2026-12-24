@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - Recently played now also lists a station you switched away from on the speaker itself: with a preset button, the power button, the AUX or Bluetooth button or the remote, and when the app picks AUX or Bluetooth on a speaker other than the SoundTouch 300. Before, only a change made in the app or web page put it there.
+- SoundTouch 300: after its sound bar restarts, the speaker plays the station it played before again, also when you changed or moved that station's preset while it played. Before, it played whatever that preset button held by then.
 - The Bluetooth, AirPlay or Spotify player could crash as its stream ended, when the stop came while it was still handing audio on. It now finishes handing it on and stops cleanly.
 - While a speaker that still runs Bose's software installs SoundTap, only Bose's software on that speaker can hand the installer its package. Before, another device on the network that called the installer first could send its own.
 - When the SoundTap app puts SoundTap on a speaker that still runs Bose's software, it now takes the newest stable release once there is one (until then the newest alpha), as the install script does, and never a release that was withdrawn. Before, it took the release published last, even a withdrawn one.
