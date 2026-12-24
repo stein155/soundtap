@@ -327,6 +327,43 @@ func TestOlderAppSwitchingOffItsAlarmLeavesAnotherRinging(t *testing.T) {
 	}
 }
 
+// An alarm that goes off once is switched off as it starts ringing. An older app setting its
+// own alarm leaves it ringing all the same.
+func TestOlderAppSettingItsAlarmLeavesAOneOffRinging(t *testing.T) {
+	t.Parallel()
+
+	once := settings.WakeAlarm{ID: "b", Enabled: false, Time: "06:00", Slot: 2}
+	srv, _ := wakeServer(t, wake("a", 1), once)
+	run := srv.newAlarmRun(context.Background(), "b")
+
+	body := `{"alarm":{"enabled":true,"time":"07:30","slot":2}}`
+	if rec := radioDo(t, srv.Handler(), http.MethodPut, "/api/settings", body); rec.Code != http.StatusOK {
+		t.Fatalf("PUT /api/settings = %d %s", rec.Code, rec.Body)
+	}
+
+	if run.Err() != nil {
+		t.Fatal("an older app setting its own alarm dismissed the one that goes off once")
+	}
+}
+
+// What an older app shows stays the alarm it set when the new app changes another one, even
+// one that goes off earlier.
+func TestOlderAppKeepsItsAlarmWhenAnotherChanges(t *testing.T) {
+	t.Parallel()
+
+	weekend := settings.WakeAlarm{ID: "b", Enabled: true, Time: "06:00", Days: []int{6, 7}, Slot: 2}
+	srv, _ := wakeServer(t, wake("a", 1), weekend)
+
+	body := `{"enabled":true,"time":"06:00","days":[6,7],"slot":2,"volume":30}`
+	if rec := radioDo(t, srv.Handler(), http.MethodPut, "/api/alarms/b", body); rec.Code != http.StatusOK {
+		t.Fatalf("PUT /api/alarms/b = %d %s", rec.Code, rec.Body)
+	}
+
+	if shown := srv.settings.Get().AlarmConfig(); shown.Time != "07:00" {
+		t.Fatalf("an older app shows the alarm at %s, want its own at 07:00", shown.Time)
+	}
+}
+
 // Of a scene on a preset an alarm takes the music, for this speaker alone.
 func TestAlarmOnASceneWakesThisSpeakerOnly(t *testing.T) {
 	t.Parallel()
