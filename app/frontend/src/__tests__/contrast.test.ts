@@ -52,8 +52,9 @@ describe.each([
 ])('%s theme', (_name, block) => {
   const t = tokens(block);
 
+  // An error hint stands on any of them, at 12 px.
   it('danger is readable where it is used', () => {
-    for (const surface of ['bg-grey', 'surface']) {
+    for (const surface of surfaces) {
       expect(ratio(t('danger'), t(surface)), `danger on ${surface}`).toBeGreaterThanOrEqual(4.5);
     }
   });

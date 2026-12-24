@@ -18,7 +18,7 @@ const s = StyleSheet.create({
   },
   onPage: { marginTop: 0 },
   followed: { marginBottom: 14 },
-  error: { color: '#d44030' },
+  error: { color: color.danger },
 });
 
 // A one-line explanation under a control, or an error when `error`.
