@@ -4,7 +4,6 @@
 package mdns
 
 import (
-	"context"
 	"net"
 	"strconv"
 	"strings"
@@ -12,104 +11,284 @@ import (
 	"time"
 
 	"github.com/godbus/dbus/v5"
+
+	"github.com/stein155/soundtap/app/internal/dbustest"
 )
 
-// A host that announces and withdraws names over and over cannot start resolves without
-// end: they stop at maxPeers in flight, and every one hands its outcome back.
-func TestFlappingNamesCannotPileUpResolves(t *testing.T) {
+// A host that announces and withdraws names over and over cannot pile up resolvers: each
+// withdrawn name frees its own, and names that stay stop at maxPeers.
+func TestFlappingNamesCannotPileUpResolvers(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-
-	brw := &browser{
-		r: new(Responder), c: nil, t: &table{self: "", known: map[string]map[string]Peer{}, why: ""},
-		updates: make(chan Peer, 1), path: "/b", pending: map[instanceKey]uint64{}, gen: 0,
-		results: make(chan lookup), slots: make(chan struct{}), // no slot ever frees: every resolve waits
-		inflight: 0, cancels: map[instanceKey]context.CancelFunc{}, tries: map[instanceKey]int{},
-	}
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	speaker, _ := responder(t, bus, 0)
+	browserPath := fake.firstBrowser()
 
 	report := func(what, name string) {
-		err := brw.signal(ctx, &dbus.Signal{
-			Sender: "", Sequence: 0, Path: "/b", Name: avahiBrowser + "." + what,
-			Body: []any{int32(2), protoIPv4, name, serviceType, "local", uint32(0)},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
+		fake.emit(browserPath, avahiBrowser+"."+what, int32(2), protoIPv4, name, serviceType, "local", uint32(0))
+	}
+	noted := func(line string) func() bool {
+		return func() bool { return strings.Contains(strings.Join(speaker.Recent(), "\n"), line) }
 	}
 
 	for count := range 3 * maxPeers {
 		name := "flap-" + strconv.Itoa(count)
 		report("ItemNew", name)
 		report("ItemRemove", name)
-
-		if brw.inflight > maxPeers {
-			t.Fatalf("%d resolves in flight after %d names", brw.inflight, count+1)
-		}
+		waitFor(t, name+" withdrawn", noted("gone, was not known: "+name+" on "))
 	}
 
-	if !strings.Contains(strings.Join(brw.r.Recent(), "\n"), "too many instances resolving") {
-		t.Fatal("the flood was never held back")
+	waitFor(t, "every resolver of a withdrawn name freed", func() bool { return fake.liveResolvers() == 0 })
+
+	// Names that stay, each a speaker with its records: no more than maxPeers get a resolver.
+	peerIP := onLinkPeer(t)
+
+	for count := range maxPeers {
+		name := "stay-" + strconv.Itoa(count)
+		fake.setService(name+"."+serviceType, res("soundtap-x.local", peerIP, "id=PEER"+strconv.Itoa(count)))
+		report("ItemNew", name)
+		waitFor(t, name+" listed", noted("peer: "+name+" on "))
 	}
 
-	deadline := time.After(5 * time.Second)
+	report("ItemNew", "one-more")
 
-	for brw.inflight > 0 {
-		select {
-		case result := <-brw.results:
-			brw.inflight--
-			brw.resolved(ctx, &result)
-		case <-deadline:
-			t.Fatalf("%d superseded resolves never handed back", brw.inflight)
-		}
+	waitFor(t, "the flood held back", noted("too many instances resolving: one-more"))
+
+	if live := fake.liveResolvers(); live != maxPeers {
+		t.Fatalf("%d resolvers live, want no more than %d", live, maxPeers)
 	}
 }
 
-// A resolve that times out is tried again while avahi still reports the instance, up to
-// resolveTries times; a success ends the tries, and a new report starts them over.
-func TestAFailedResolveIsTriedAgain(t *testing.T) {
+// Names whose records never come, which any host can announce, do not keep a speaker out:
+// when every place is taken, one of them gives its place up.
+func TestNamesWithoutRecordsDoNotKeepASpeakerOut(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
+	peerIP := onLinkPeer(t)
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	fake.setService("Woonkamer."+serviceType, res("soundtap-x.local", peerIP, "id=PEER", "name=Woonkamer"))
 
-	brw := &browser{
-		r: new(Responder), c: nil, t: &table{self: "", known: map[string]map[string]Peer{}, why: ""},
-		updates: make(chan Peer, 1), path: "/b", pending: map[instanceKey]uint64{}, gen: 0,
-		results: make(chan lookup), slots: make(chan struct{}), // no slot frees: a retry only waits
-		inflight: 0, cancels: map[instanceKey]context.CancelFunc{}, tries: map[instanceKey]int{},
+	speaker, peers := responder(t, bus, 0)
+	browserPath := fake.firstBrowser()
+
+	report := func(name string) {
+		fake.emit(browserPath, avahiBrowser+".ItemNew", int32(2), protoIPv4, name, serviceType, "local", uint32(0))
 	}
-	key := instanceKey{iface: 2, name: "Keuken"}
-	timeout := context.DeadlineExceeded
-	none := resolved{host: "", ip: nil, port: 0, txt: nil}
 
-	brw.resolve(ctx, key, time.Hour)
+	for count := range maxPeers {
+		name := "ghost-" + strconv.Itoa(count)
+		report(name)
+		waitFor(t, name+" unresolved", func() bool {
+			return strings.Contains(strings.Join(speaker.Recent(), "\n"), "not resolved: "+name+":")
+		})
+	}
 
-	for try := 1; try <= resolveTries; try++ {
-		brw.resolved(ctx, &lookup{key: key, gen: brw.pending[key], browser: "/b", res: none, err: timeout})
+	report("Woonkamer")
 
-		if _, retrying := brw.pending[key]; !retrying || brw.tries[key] != try {
-			t.Fatalf("after failure %d: pending %v, tries %d; want a retry", try, retrying, brw.tries[key])
+	select {
+	case p := <-peers:
+		if p.ID != "PEER" {
+			t.Fatalf("peer %+v", p)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the speaker was kept out")
+	}
+
+	waitFor(t, "the ghost's resolver freed", func() bool { return fake.liveResolvers() == maxPeers })
+}
+
+// An instance that goes and is reported again while the browser waits for avahi gets a new
+// resolver, and so is listed again: the one it had says nothing while no record changes.
+func TestAnInstanceGoneAndBackIsListedAgain(t *testing.T) {
+	t.Parallel()
+
+	peerIP := onLinkPeer(t)
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	fake.setService("Woonkamer."+serviceType, res("soundtap-x.local", peerIP, "id=PEER", "name=Woonkamer"))
+
+	_, peers := responder(t, bus, 0)
+	browserPath := fake.firstBrowser()
+
+	report := func(what, name string) {
+		fake.emit(browserPath, avahiBrowser+"."+what, int32(2), protoIPv4, name, serviceType, "local", uint32(0))
+	}
+	next := func(what string) Peer {
+		t.Helper()
+
+		select {
+		case p := <-peers:
+			return p
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s never reported", what)
+
+			return Peer{}
 		}
 	}
 
-	brw.resolved(ctx, &lookup{key: key, gen: brw.pending[key], browser: "/b", res: none, err: timeout})
+	report("ItemNew", "Woonkamer")
 
-	if _, retrying := brw.pending[key]; retrying {
-		t.Fatal("tried again after every retry failed")
+	if p := next("the peer"); p.Departure {
+		t.Fatalf("peer %+v", p)
 	}
 
-	if got := strings.Join(brw.r.Recent(), "\n"); !strings.Contains(got, "(try 4 of 4)") {
-		t.Fatalf("the bundle does not count the tries:\n%s", got)
+	hold := make(chan struct{})
+
+	fake.mu.Lock()
+	fake.hold = hold
+	fake.mu.Unlock()
+
+	report("ItemNew", "other") // the browser now waits for avahi to make this one's resolver
+
+	waitFor(t, "the other resolver asked for", func() bool { return fake.liveResolvers() == 2 })
+	report("ItemRemove", "Woonkamer")
+	report("ItemNew", "Woonkamer")
+
+	fake.mu.Lock()
+	fake.hold = nil
+	fake.mu.Unlock()
+
+	close(hold)
+
+	if p := next("the departure"); !p.Departure {
+		t.Fatalf("want the departure first, got %+v", p)
 	}
 
-	brw.resolve(ctx, key, time.Hour)
-	brw.resolved(ctx, &lookup{key: key, gen: brw.pending[key], browser: "/b", res: none, err: timeout})
-	brw.resolved(ctx, &lookup{key: key, gen: brw.pending[key], browser: "/b", res: none, err: nil})
+	if p := next("the peer again"); p.Departure || p.ID != "PEER" {
+		t.Fatalf("peer %+v", p)
+	}
+}
 
-	if len(brw.tries) != 0 || len(brw.pending) != 0 {
-		t.Fatalf("a success left tries %v, pending %v", brw.tries, brw.pending)
+// A browser that starts in a house full of speakers gets all of them reported at once, more
+// than an ordinary connection holds waiting. None may be lost: every one is listed, by the
+// one browser.
+func TestABurstOfInstancesIsAllListed(t *testing.T) {
+	t.Parallel()
+
+	peerIP := onLinkPeer(t)
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+
+	const burst = maxPeers - 4
+
+	for count := range burst {
+		name := "Kamer " + strconv.Itoa(count)
+		fake.setService(name+"."+serviceType, res("soundtap-x.local", peerIP, "id=PEER"+strconv.Itoa(count)))
+	}
+
+	_, peers := responder(t, bus, 0)
+	browserPath := fake.firstBrowser()
+
+	for count := range burst {
+		// IPv6 too, as avahi reports each instance: those only take a place in the queue.
+		fake.emit(browserPath, avahiBrowser+".ItemNew", int32(2), int32(1), "Kamer "+strconv.Itoa(count),
+			serviceType, "local", uint32(0))
+		fake.emit(browserPath, avahiBrowser+".ItemNew", int32(2), protoIPv4, "Kamer "+strconv.Itoa(count),
+			serviceType, "local", uint32(0))
+	}
+
+	listed := map[string]bool{}
+	deadline := time.After(10 * time.Second)
+
+	for len(listed) < burst {
+		select {
+		case p := <-peers:
+			listed[p.ID] = true
+		case <-deadline:
+			t.Fatalf("%d of %d peers listed", len(listed), burst)
+		}
+	}
+
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+
+	if len(fake.browsers) != 1 {
+		t.Fatalf("%d browsers made for one burst", len(fake.browsers))
+	}
+}
+
+// Signals that come faster than the browser reads them are dropped, and avahi says nothing
+// twice: a peer's records or its departure may be among them. The next browser lists what
+// there is, and the trace says why it was needed.
+func TestLostSignalsStartANewBrowser(t *testing.T) {
+	t.Parallel()
+
+	peerIP := onLinkPeer(t)
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	fake.setService("Woonkamer."+serviceType, res("soundtap-x.local", peerIP, "id=PEER", "name=Woonkamer"))
+
+	hold := make(chan struct{})
+
+	fake.mu.Lock()
+	fake.hold = hold
+	fake.mu.Unlock()
+
+	speaker, peers := responder(t, bus, 0)
+	browserPath := fake.firstBrowser()
+
+	report := func(path dbus.ObjectPath, name string) {
+		fake.emit(path, avahiBrowser+".ItemNew", int32(2), protoIPv4, name, serviceType, "local", uint32(0))
+	}
+
+	// The first makes the browser wait for avahi; the rest then find the queue full.
+	report(browserPath, "first")
+
+	waitFor(t, "the resolver asked for", func() bool { return fake.liveResolvers() == 1 })
+
+	for count := range 2 * browseQueue {
+		report(browserPath, "burst-"+strconv.Itoa(count))
+	}
+
+	fake.mu.Lock()
+	fake.hold = nil
+	fake.mu.Unlock()
+
+	close(hold)
+
+	report(fake.browser(2), "Woonkamer")
+
+	select {
+	case p := <-peers:
+		if p.ID != "PEER" {
+			t.Fatalf("peer %+v", p)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no peer listed by the browser after the loss")
+	}
+
+	if got := strings.Join(speaker.Recent(), "\n"); !strings.Contains(got, errSignalsLost.Error()) {
+		t.Fatalf("the trace does not say why:\n%s", got)
+	}
+}
+
+// A speaker whose records come late (an ST20 off-channel for a scan) is listed once they
+// are there: the resolver that failed at first is the one that reports it.
+func TestALateAnswerIsStillReported(t *testing.T) {
+	t.Parallel()
+
+	peerIP := onLinkPeer(t)
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	speaker, peers := responder(t, bus, 0)
+
+	fake.emit(fake.firstBrowser(), avahiBrowser+".ItemNew", int32(2), protoIPv4, "Keuken",
+		serviceType, "local", uint32(0))
+	waitFor(t, "the failure noted", func() bool {
+		return strings.Contains(strings.Join(speaker.Recent(), "\n"), "not resolved: Keuken: Timeout reached")
+	})
+
+	fake.changeService("Keuken."+serviceType, res("soundtap-x.local", peerIP, "id=PEER", "name=Keuken"))
+
+	select {
+	case p := <-peers:
+		if p.ID != "PEER" || p.Departure {
+			t.Fatalf("peer %+v", p)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the late answer was never reported")
 	}
 }
 
@@ -120,9 +299,9 @@ func TestTheTraceLeavesOutAPhonesHostName(t *testing.T) {
 
 	brw := &browser{
 		r: new(Responder), c: nil, t: &table{self: "", known: map[string]map[string]Peer{}, why: ""},
-		updates: make(chan Peer, 1), path: "/b", pending: map[instanceKey]uint64{}, gen: 0,
-		results: make(chan lookup), slots: make(chan struct{}, 1),
-		inflight: 0, cancels: map[instanceKey]context.CancelFunc{}, tries: map[instanceKey]int{},
+		updates: make(chan Peer, 1), path: "/b", want: map[instanceKey]struct{}{},
+		listed: map[instanceKey]struct{}{}, resolvers: map[instanceKey]dbus.ObjectPath{},
+		keys: map[dbus.ObjectPath]instanceKey{}, free: nil,
 	}
 	phone := resolved{host: "Telefoon-van-Jan.local", ip: net.IPv4(192, 168, 1, 5), port: 63430, txt: nil}
 	speaker := resolved{
@@ -130,9 +309,7 @@ func TestTheTraceLeavesOutAPhonesHostName(t *testing.T) {
 	}
 
 	for name, res := range map[string]resolved{"rnzeroconf-4A6A8551": phone, "Keuken": speaker} {
-		key := instanceKey{iface: 2, name: name}
-		brw.pending[key] = 1
-		brw.resolved(t.Context(), &lookup{key: key, gen: 1, browser: "/b", res: res, err: nil})
+		brw.resolved(instanceKey{iface: 2, name: name}, &res)
 	}
 
 	got := strings.Join(brw.r.Recent(), "\n")

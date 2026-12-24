@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -36,6 +37,7 @@ type fakeAvahi struct {
 	holders   map[string]string   // ResolveHostName answers
 	services  map[string]resolved // ResolveService answers, by instance
 	resolvers map[dbus.ObjectPath]fakeResolver
+	hold      chan struct{} // when set, ServiceResolverNew answers only once it is closed
 	next      int
 }
 
@@ -53,7 +55,7 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 		t: t, bus: bus, conn: bus.Connect(t), mu: sync.Mutex{}, host: "soundtap.local", calls: nil,
 		groups: map[dbus.ObjectPath][]string{}, committed: map[dbus.ObjectPath]bool{}, browsers: nil,
 		holders: map[string]string{}, services: map[string]resolved{},
-		resolvers: map[dbus.ObjectPath]fakeResolver{}, next: 0,
+		resolvers: map[dbus.ObjectPath]fakeResolver{}, hold: nil, next: 0,
 	}
 	path := func(msg dbus.Message) dbus.ObjectPath {
 		objPath, _ := msg.Headers[dbus.FieldPath].Value().(dbus.ObjectPath)
@@ -125,15 +127,23 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 			return iface, 0, name, typ, "local", svc.host, 0, svc.ip.String(), svc.port, txt, 0, nil
 		},
 		// As avahi does, the resolver answers before the call that made it has returned.
-		"ServiceResolverNew": func(iface, _ int32, name, typ, _ string, _ int32, _ uint32) (dbus.ObjectPath, *dbus.Error) {
+		"ServiceResolverNew": func(iface, _ int32, name, typ, _ string, _ int32, _ uint32) (
+			dbus.ObjectPath, *dbus.Error,
+		) {
 			fake.mu.Lock()
 			fake.next++
-			p := dbus.ObjectPath(fmt.Sprintf("/Client1/ServiceResolver%d", fake.next))
-			fake.resolvers[p] = fakeResolver{iface: iface, name: name, typ: typ}
+			made := dbus.ObjectPath(fmt.Sprintf("/Client1/ServiceResolver%d", fake.next))
+			fake.resolvers[made] = fakeResolver{iface: iface, name: name, typ: typ}
+			hold := fake.hold
 			fake.mu.Unlock()
-			fake.answer(p)
 
-			return p, nil
+			if hold != nil {
+				<-hold
+			}
+
+			fake.answer(made)
+
+			return made, nil
 		},
 		"ServiceBrowserNew": func(_, _ int32, typ, _ string, _ uint32) (dbus.ObjectPath, *dbus.Error) {
 			fake.mu.Lock()
@@ -192,6 +202,7 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 	}
 
 	browser := map[string]any{"Free": func(dbus.Message) *dbus.Error { return nil }}
+
 	resolver := map[string]any{"Free": func(msg dbus.Message) *dbus.Error {
 		fake.mu.Lock()
 		delete(fake.resolvers, path(msg))
@@ -237,16 +248,16 @@ func (f *fakeAvahi) setService(key string, r resolved) {
 	f.services[key] = r
 }
 
-// answer sends what the resolver at p has to say now: Found with the instance's records,
+// answer sends what the resolver at path has to say now: Found with the instance's records,
 // or Failure when there are none.
-func (f *fakeAvahi) answer(p dbus.ObjectPath) {
+func (f *fakeAvahi) answer(path dbus.ObjectPath) {
 	f.mu.Lock()
-	rsv := f.resolvers[p]
+	rsv := f.resolvers[path]
 	svc, ok := f.services[rsv.name+"."+rsv.typ]
 	f.mu.Unlock()
 
 	if !ok {
-		f.emit(p, avahiResolver+".Failure", "Timeout reached")
+		f.emit(path, avahiResolver+".Failure", "Timeout reached")
 
 		return
 	}
@@ -256,7 +267,7 @@ func (f *fakeAvahi) answer(p dbus.ObjectPath) {
 		txt = append(txt, []byte(k+"="+v))
 	}
 
-	f.emit(p, avahiResolver+".Found", rsv.iface, protoIPv4, rsv.name, rsv.typ, "local", svc.host,
+	f.emit(path, avahiResolver+".Found", rsv.iface, protoIPv4, rsv.name, rsv.typ, "local", svc.host,
 		protoIPv4, svc.ip.String(), svc.port, txt, uint32(0))
 }
 
@@ -289,18 +300,21 @@ func (f *fakeAvahi) liveResolvers() int {
 }
 
 // firstBrowser waits for the speaker's service browser and returns its path.
-func (f *fakeAvahi) firstBrowser() dbus.ObjectPath {
+func (f *fakeAvahi) firstBrowser() dbus.ObjectPath { return f.browser(1) }
+
+// browser waits for the speaker's nth service browser and returns its path.
+func (f *fakeAvahi) browser(nth int) dbus.ObjectPath {
 	f.t.Helper()
-	waitFor(f.t, "a browser", func() bool {
+	waitFor(f.t, "browser "+strconv.Itoa(nth), func() bool {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 
-		return len(f.browsers) >= 1
+		return len(f.browsers) >= nth
 	})
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	return f.browsers[0]
+	return f.browsers[nth-1]
 }
 
 func (f *fakeAvahi) add(p dbus.ObjectPath, what string) {
@@ -643,6 +657,7 @@ func TestBrowseReportsAPeersChangedRecord(t *testing.T) {
 	fake.setService(key, res("soundtap-x.local", peerIP, "id=PEER", "name=Woonkamer", "fw=0.2.0"))
 
 	_, peers := responder(t, bus, 0)
+
 	fake.emit(fake.firstBrowser(), avahiBrowser+".ItemNew", int32(2), protoIPv4, "Woonkamer",
 		serviceType, "local", uint32(0))
 
@@ -660,7 +675,9 @@ func TestBrowseReportsAPeersChangedRecord(t *testing.T) {
 	}
 
 	firmware("0.2.0")
+
 	fake.changeService(key, res("soundtap-x.local", peerIP, "id=PEER", "name=Woonkamer", "fw=0.3.0"))
+
 	firmware("0.3.0")
 }
 

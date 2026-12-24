@@ -56,10 +56,8 @@ type timings struct {
 	// not being up yet right after boot.
 	restartDelay time.Duration
 	// browseRefresh is how long one avahi service browser runs before a fresh one replaces
-	// it. avahi resolves a service once, when it appears, and never reports it again: a
-	// speaker that rebooted into new firmware without a goodbye kept its old fw= on every
-	// other speaker until they restarted (2026-11-11). A new browser lists every peer from
-	// avahi's cache again.
+	// it, which lists every peer from avahi's cache again. Each instance has a resolver that
+	// reports its records' changes (browser), so this only catches what avahi never said.
 	browseRefresh time.Duration
 }
 

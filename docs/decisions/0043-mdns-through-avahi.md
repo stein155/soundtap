@@ -27,7 +27,7 @@ make:
 | own name | `Server.SetHostName soundtap-<device id>` (lowercase; "redundant" when avahi has it already); the name avahi settled on is read back with `GetHostNameFqdn` every 30 s |
 | service | an entry group with `AddService <name> _soundtap._tcp <port>` and the TXT strings `id= name= model= fw= api=`, in the order `avahi-publish -s` passes them; on a collision avahi's `GetAlternativeServiceName` ("Keuken #2") |
 | shared name | an entry group with `AddAddress soundtap.local <ip>` and no reverse record, only while `ResolveHostName soundtap.local` (IPv4) finds no other speaker; withdrawn on a collision, never renamed; checked again every 30 s |
-| other speakers | `ServiceBrowserNew _soundtap._tcp`; each IPv4 `ItemNew` resolved with `ResolveService`, `ItemRemove` a departure |
+| other speakers | `ServiceBrowserNew _soundtap._tcp`; each IPv4 `ItemNew` gets a `ServiceResolverNew` that stays until its `ItemRemove`, which is a departure; every `Found` of the resolver is the peer's records as they are now |
 
 Only `soundtap.local` is for people: every speaker competes for it and the winner serves the
 whole household. The own host name exists only because avahi needs a host for the
@@ -39,8 +39,14 @@ speaker does not change it. One particular speaker is reached by its IP address,
 Everything is published over one bus connection: closing it, or a new name or address, withdraws
 the groups (with goodbyes) and publishes them again, as does avahi's server running again after a
 host name change, or a new connection after avahi-daemon or the bus restarts. The browser runs on
-a connection of its own, and is replaced every 10 minutes so that a peer that rebooted into new
-firmware without a goodbye is resolved again (avahi resolves an instance once, when it appears).
+a connection of its own. Each instance keeps its resolver for as long as avahi reports it, and the
+resolver says `Found` again when a record changes: a peer that rebooted into new firmware sends no
+goodbye for its old TXT record, so a single resolve when the instance is reported again is
+answered from avahi's cache with the version of before the reboot. A peer's records and its
+departure now come as signals, each said once, so the browser's connection holds 512 that wait
+and makes or frees a resolver only when none does. The browser and its connection are still
+replaced every 10 minutes for what avahi never said, and after `restartDelay` when signals were
+lost all the same.
 avahi reports a peer once, but the registry ages entries out, so every known peer is re-reported
 every `MaxBrowseDelay`. soundtapd stays a static Go binary: no cgo, no libavahi-client, and none
 of avahi's command-line tools.

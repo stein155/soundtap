@@ -13,23 +13,8 @@ import (
 
 	"github.com/godbus/dbus/v5"
 
-	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/sysbus"
 )
-
-// resolveRetries are the waits before each new try at a resolve that failed while avahi still
-// reports the instance. A speaker whose answer is late once (an ST20 off-channel for a scan)
-// would otherwise be missing from the device list until the next browser refresh.
-func resolveRetries() [resolveTries]time.Duration {
-	return [...]time.Duration{2 * time.Second, 5 * time.Second, 15 * time.Second}
-}
-
-// resolveTries is how many retries resolveRetries holds.
-const resolveTries = 3
-
-// maxResolving bounds the resolves in flight: each new instance avahi reports is resolved
-// on its own, and a flood of names must not become a flood of goroutines.
-const maxResolving = 4
 
 // browse follows avahi's service browser and reports peers, re-reporting known ones every
 // MaxBrowseDelay so a quiet but healthy speaker never goes stale.
@@ -51,9 +36,14 @@ func (r *Responder) browse(ctx context.Context) {
 			return
 		}
 
+		if errors.Is(err, errRefresh) {
+			continue
+		}
+
 		if now := errText(err); now != last {
 			last = now
 
+			r.note("avahi browser stopped: " + now)
 			r.log.Info("avahi browser stopped", "err", err, "retry", r.restartDelay)
 		}
 
@@ -70,60 +60,50 @@ type instanceKey struct {
 	name  string
 }
 
-// lookup is the outcome of one resolve.
-type lookup struct {
-	key     instanceKey
-	gen     uint64
-	browser dbus.ObjectPath
-	res     resolved
-	err     error
-}
+// browseQueue is how many signals may wait on the browser's connection. A new browser
+// reports every instance at once, per interface and for IPv4 and IPv6 each, and each
+// resolver then answers: a full house of maxPeers is some four signals a peer. More than
+// this at once is no household, and ends the session (errSignalsLost).
+const browseQueue = 8 * maxPeers
 
-// browseSession browses over one bus connection, replacing its browser every
-// browseRefresh, until ctx ends or the bus or avahi-daemon goes away.
+// browseSession browses over one bus connection until browseRefresh has passed (errRefresh),
+// ctx ends, signals were lost, or the bus or avahi-daemon goes away. The connection ends
+// with it, and avahi then frees the browser and every resolver made over it.
 func (r *Responder) browseSession(ctx context.Context, tbl *table, updates chan<- Peer, tick <-chan time.Time) error {
-	conn, err := sysbus.Dial(ctx, r.bus, callWait)
+	conn, err := sysbus.DialQueue(ctx, r.bus, callWait, browseQueue)
 	if err != nil {
 		return fmt.Errorf("mdns: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
 	// Before the browser exists: avahi may report the first instances before the call
-	// that made the browser has returned its path.
-	err = watchAvahi(ctx, conn, avahiBrowser)
+	// that made the browser has returned its path. The same holds for each resolver.
+	err = watchAvahi(ctx, conn, avahiBrowser, avahiResolver)
 	if err != nil {
 		return err
 	}
 
-	// The session's context: cancelling it on the way out ends the resolves of this session.
-	sctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
 	brw := &browser{
-		r: r, c: conn, t: tbl, updates: updates,
-		results: make(chan lookup), slots: make(chan struct{}, maxResolving),
-		cancels: map[instanceKey]context.CancelFunc{}, tries: map[instanceKey]int{},
+		r: r, c: conn, t: tbl, updates: updates, path: "", want: map[instanceKey]struct{}{},
+		listed: map[instanceKey]struct{}{}, resolvers: map[instanceKey]dbus.ObjectPath{},
+		keys: map[dbus.ObjectPath]instanceKey{}, free: nil,
 	}
-	for {
-		err = brw.start(ctx)
-		if err != nil {
-			return err
-		}
 
-		refresh := time.NewTimer(r.browseRefresh)
-		err = brw.follow(sctx, refresh.C, tick)
-		refresh.Stop()
-
-		if !errors.Is(err, errRefresh) {
-			return err
-		}
-
-		_ = call(ctx, conn, brw.path, avahiBrowser, "Free").Err
+	err = brw.start(ctx)
+	if err != nil {
+		return err
 	}
+
+	refresh := time.NewTimer(r.browseRefresh)
+	defer refresh.Stop()
+
+	return brw.follow(ctx, refresh.C, tick)
 }
 
 var (
 	// errRefresh ends one browser's run so the next one starts.
 	errRefresh = errors.New("refresh")
+	// errSignalsLost ends a session whose signals came faster than they were read.
+	errSignalsLost = errors.New("signals from avahi were lost")
 	// errBusClosed ends a session whose bus connection went away.
 	errBusClosed = errors.New("bus connection closed")
 	// errBrowserFailed is avahi's Failure signal for our browser.
@@ -134,29 +114,32 @@ var (
 // protocol and name.
 const itemMinFields = 3
 
-// browser is one session's service browser and the resolves it has asked for.
+// browser is one session's service browser and the resolver of each instance it reported.
+//
+// A resolver stays for as long as avahi reports its instance, and says Found again whenever
+// one of the instance's records changes. A single resolve at ItemNew is not enough: a
+// speaker that restarts into new firmware sends no goodbye for its old TXT record, so
+// avahi's cache still holds that record when the instance is reported again, and a resolve
+// at that moment answers with the version of before the restart (2026-12-24: three updated
+// speakers stayed listed with their old version until the next browser).
 type browser struct {
 	r       *Responder
 	c       *sysbus.Conn
 	t       *table
 	updates chan<- Peer
 
-	path    dbus.ObjectPath
-	pending map[instanceKey]uint64
-	gen     uint64
-	results chan lookup
-	slots   chan struct{}
-	// inflight counts the resolves started and not yet handed back, superseded ones too, so a
-	// host that announces and withdraws names over and over cannot start them without end.
-	inflight int
-	// cancels ends a key's resolve once it is reported again or removed, so a superseded one
-	// gives its slot back at once.
-	cancels map[instanceKey]context.CancelFunc
-	// tries counts the failed resolves of a key since avahi reported it (resolveRetries).
-	tries map[instanceKey]int
+	path dbus.ObjectPath
+	// want is the instances avahi reports now, listed those of them the table took, and
+	// resolvers those that have a resolver. A signal changes these without calling avahi;
+	// step then makes or frees one resolver at a time.
+	want      map[instanceKey]struct{}
+	listed    map[instanceKey]struct{}
+	resolvers map[instanceKey]dbus.ObjectPath
+	keys      map[dbus.ObjectPath]instanceKey // resolvers, the other way round
+	free      []dbus.ObjectPath               // resolvers of instances that went, to free
 }
 
-// start makes a new browser. A new browser lists the peers there are now; one that left
+// start makes the browser. A new browser lists the peers there are now; one that left
 // while no browser ran never sends its departure. So the table starts over, or the tick
 // keeps reporting a vanished peer as online forever.
 func (b *browser) start(ctx context.Context) error {
@@ -167,75 +150,115 @@ func (b *browser) start(ctx context.Context) error {
 	}
 
 	b.t.known = map[string]map[string]Peer{}
-	b.pending = map[instanceKey]uint64{}
-	b.tries = map[instanceKey]int{}
-
-	for key, cancel := range b.cancels { // a browser of before the refresh: its results are dropped
-		cancel()
-		delete(b.cancels, key)
-	}
 
 	b.r.note("avahi browser started")
 
 	return nil
 }
 
-// follow handles the browser's reports until refresh fires (errRefresh), ctx ends (nil),
-// or the bus, avahi or the browser fails. ctx is the session's: it also ends the resolves.
+// follow handles the browser's and the resolvers' reports until refresh fires (errRefresh),
+// ctx ends (nil), or the bus, avahi or the browser fails.
+//
+// Signals go before everything else. The connection holds only a few that wait and drops
+// the rest, and a peer's records and its departure come as signals now, each said once. So
+// no signal waits behind a call to avahi: a resolver is made or freed (step) only when none
+// is waiting. If one is dropped all the same, the session ends and the next browser lists
+// what there is, after browse's wait, so that a flood of names cannot make this spin.
 func (b *browser) follow(ctx context.Context, refresh, tick <-chan time.Time) error {
-	for {
+	for ctx.Err() == nil {
+		// Before the signals, or a host that keeps them coming would hold these two off.
+		select {
+		case <-refresh:
+			return errRefresh
+		case <-tick:
+			b.report()
+		default:
+		}
+
+		busy, err := b.next(ctx)
+		if err != nil {
+			return err
+		}
+
+		if busy {
+			continue
+		}
+
 		select {
 		case <-ctx.Done():
-			return nil
 		case <-b.c.Done():
 			return errBusClosed
 		case sig := <-b.c.Signals():
-			err := b.signal(ctx, sig)
+			err = b.signal(sig)
 			if err != nil {
 				return err
 			}
 		case <-refresh:
 			return errRefresh
-		case result := <-b.results:
-			b.inflight--
-			b.resolved(ctx, &result)
 		case <-tick:
-			peers := b.t.all()
-			for i := range peers {
-				send(b.updates, &peers[i])
-			}
+			b.report()
 		}
+	}
+
+	return nil
+}
+
+// report sends every known peer again, see MaxBrowseDelay.
+func (b *browser) report() {
+	peers := b.t.all()
+	for i := range peers {
+		send(b.updates, &peers[i])
 	}
 }
 
-// signal handles one signal: avahi leaving ends the session, a report of this browser's
-// starts a resolve or departs a peer.
-func (b *browser) signal(ctx context.Context, sig *dbus.Signal) error {
+// next handles a signal that waits, or else makes the one call to avahi that is due
+// (step). It reports whether it did either.
+func (b *browser) next(ctx context.Context) (bool, error) {
+	if b.c.Dropped() != 0 {
+		return false, errSignalsLost
+	}
+
+	select {
+	case sig := <-b.c.Signals():
+		return true, b.signal(sig)
+	default:
+		return b.step(ctx)
+	}
+}
+
+// signal handles one signal without calling avahi: avahi leaving ends the session, a
+// resolver's report updates its peer, a report of the browser's adds or departs an instance.
+func (b *browser) signal(sig *dbus.Signal) error {
 	if avahiLeft(sig) {
 		return errAvahiGone
 	}
 
+	if key, ok := b.keys[sig.Path]; ok {
+		b.answer(key, sig)
+
+		return nil
+	}
+
 	if sig.Path != b.path {
-		return nil // a browser of before the refresh
+		return nil // a resolver freed since
 	}
 
 	switch sig.Name {
 	case avahiBrowser + ".ItemNew":
 		key, ok := item(sig)
+		_, known := b.want[key]
+
 		switch {
 		case !ok:
 			b.r.note("skipped: not an IPv4 instance")
-		case len(b.pending) >= maxPeers || b.inflight >= maxPeers:
+		case !known && len(b.want) >= maxPeers && !b.makeRoom():
 			b.r.note("ignored: too many instances resolving: " + key.name)
 		default:
-			delete(b.tries, key)
-			b.resolve(ctx, key, 0)
+			b.want[key] = struct{}{}
 		}
 	case avahiBrowser + ".ItemRemove":
 		if key, ok := item(sig); ok {
-			delete(b.pending, key)
-			delete(b.tries, key)
-			b.stopResolve(key)
+			b.forget(key)
 
 			gone := b.t.removed(interfaceName(key.iface), key.name)
 			for i := range gone {
@@ -253,67 +276,145 @@ func (b *browser) signal(ctx context.Context, sig *dbus.Signal) error {
 	return nil
 }
 
-// resolve starts a resolve of key after wait, superseding the one running for it.
-func (b *browser) resolve(ctx context.Context, key instanceKey, wait time.Duration) {
-	b.stopResolve(key)
+// forget drops an instance avahi no longer reports. Its resolver goes too, also when the
+// instance is reported again before step has freed it: the new report gets a new one,
+// which answers with the records as they are then.
+func (b *browser) forget(key instanceKey) {
+	delete(b.want, key)
+	delete(b.listed, key)
 
-	rctx, cancel := context.WithCancel(ctx)
-	b.cancels[key] = cancel
-	b.gen++
-	b.pending[key] = b.gen
-	b.inflight++
-	b.resolveAsync(ctx, rctx, key, wait)
-}
+	if path, ok := b.resolvers[key]; ok {
+		delete(b.resolvers, key)
+		delete(b.keys, path)
 
-// stopResolve ends the resolve running for key, if any.
-func (b *browser) stopResolve(key instanceKey) {
-	if cancel, ok := b.cancels[key]; ok {
-		cancel()
-		delete(b.cancels, key)
+		b.free = append(b.free, path)
 	}
 }
 
-// resolved applies a resolve unless the instance was removed, or reported again, since. A
-// failed one is tried again after each of resolveRetries while avahi still reports it.
-func (b *browser) resolved(ctx context.Context, result *lookup) {
-	if result.browser != b.path || b.pending[result.key] != result.gen {
-		return
+// makeRoom forgets one instance that is not in the table: one whose records never came, or
+// a phone with the app. Names like that, which any host can announce, would otherwise hold
+// every place for as long as avahi reports them and keep a real speaker out. Forgotten, it
+// is back with the next browser. It reports whether there was one.
+func (b *browser) makeRoom() bool {
+	for key := range b.want {
+		if _, ok := b.listed[key]; !ok {
+			b.forget(key)
+
+			return true
+		}
 	}
 
-	delete(b.pending, result.key)
-	b.stopResolve(result.key)
+	return false
+}
 
-	if result.err != nil {
-		tries := b.tries[result.key]
-		b.r.note("not resolved: " + result.key.name + ": " + result.err.Error() +
-			" (try " + strconv.Itoa(tries+1) + " of " + strconv.Itoa(resolveTries+1) + ")")
+// step makes the one call to avahi that is due: it frees the resolver of an instance that
+// went, or else makes one for an instance that has none. It reports whether there was one.
+// An error is avahi not answering: the session ends, and its resolvers with the connection.
+func (b *browser) step(ctx context.Context) (bool, error) {
+	if last := len(b.free) - 1; last >= 0 {
+		path := b.free[last]
+		b.free = b.free[:last]
 
-		if tries < resolveTries && ctx.Err() == nil {
-			b.tries[result.key] = tries + 1
-			b.resolve(ctx, result.key, resolveRetries()[tries])
+		err := call(ctx, b.c, path, avahiResolver, "Free").Err
+		if err != nil && sysbus.ErrorName(err) == "" {
+			return true, fmt.Errorf("mdns: free service resolver: %w", err)
 		}
 
-		return
+		return true, nil
 	}
 
-	delete(b.tries, result.key)
+	for key := range b.want {
+		if _, ok := b.resolvers[key]; !ok {
+			return true, b.resolve(ctx, key)
+		}
+	}
 
-	iface := interfaceName(result.key.iface)
+	return false, nil
+}
 
-	changed := b.t.resolved(iface, result.key.name, result.res, onLink)
+// resolve makes the resolver of key. Its answers come as signals, the first maybe before
+// this call returns: it waits in the queue meanwhile.
+func (b *browser) resolve(ctx context.Context, key instanceKey) error {
+	var path dbus.ObjectPath
+
+	err := call(ctx, b.c, "/", avahiServer, "ServiceResolverNew",
+		key.iface, protoIPv4, key.name, serviceType, anyDomain, protoIPv4, noFlags).Store(&path)
+
+	switch {
+	case err == nil:
+		b.resolvers[key] = path
+		b.keys[path] = key
+	case sysbus.ErrorName(err) != "":
+		// avahi refused: the instance waits for the next browser rather than be asked for
+		// over and over.
+		b.forget(key)
+		b.r.note("not resolved: " + key.name + ": " + err.Error())
+	default:
+		// No answer: avahi may have made a resolver this side does not know the path of.
+		return fmt.Errorf("mdns: new service resolver: %w", err)
+	}
+
+	return nil
+}
+
+// answer handles what the resolver of key says. Failure is avahi finding no complete set of
+// records within its wait, at first or after one expired. The resolver keeps asking and
+// says Found once they are there, so a speaker whose answer is late (an ST20 off-channel
+// for a scan) is listed when it comes. The table keeps what it has meanwhile: whether a
+// peer is still there is avahi's ItemRemove and the registry's probe to say.
+func (b *browser) answer(key instanceKey, sig *dbus.Signal) {
+	switch sig.Name {
+	case avahiResolver + ".Found":
+		if res, ok := found(sig); ok {
+			b.resolved(key, &res)
+		}
+	case avahiResolver + ".Failure":
+		b.r.note("not resolved: " + key.name + ": " + firstString(sig.Body))
+	default:
+	}
+}
+
+// resolved applies an instance's records and reports the peer.
+func (b *browser) resolved(key instanceKey, res *resolved) {
+	iface := interfaceName(key.iface)
+
+	changed := b.t.resolved(iface, key.name, *res, onLink)
 	for i := range changed {
 		send(b.updates, &changed[i])
 	}
 
+	if len(changed) > 0 {
+		b.listed[key] = struct{}{}
+	}
+
 	// Without an id in TXT it is no speaker but a phone with the app, whose host name its
 	// owner chose, such as "Telefoon-van-Jan": that name stays out of the support bundle.
-	host := result.res.host + " "
+	host := res.host + " "
 	if b.t.why == whyNoID {
 		host = ""
 	}
 
-	b.r.note(b.t.why + ": " + result.key.name + " on " + iface + " (" + host +
-		result.res.ip.String() + ":" + strconv.Itoa(int(result.res.port)) + ")")
+	b.r.note(b.t.why + ": " + key.name + " on " + iface + " (" + host +
+		res.ip.String() + ":" + strconv.Itoa(int(res.port)) + ")")
+}
+
+// found reads a resolver's Found: interface, protocol, name, type, domain, host, address
+// protocol, address, port, TXT, flags.
+func found(sig *dbus.Signal) (resolved, bool) {
+	var (
+		iface, proto, aproto          int32
+		name, typ, domain, host, addr string
+		port                          uint16
+		txt                           [][]byte
+		flags                         uint32
+	)
+
+	err := dbus.Store(sig.Body, &iface, &proto, &name, &typ, &domain, &host, &aproto, &addr, &port, &txt, &flags)
+	if err != nil {
+		return resolved{}, false
+	}
+
+	return resolved{host: host, ip: net.ParseIP(addr).To4(), port: port, txt: parseTXT(txt)}, true
 }
 
 // item reads an ItemNew or ItemRemove of an IPv4 instance: interface, protocol, name,
@@ -340,42 +441,6 @@ func firstString(body []any) string {
 	}
 
 	return ""
-}
-
-// resolveAsync resolves key after wait, once a slot is free, and hands the outcome back. rctx
-// ends this resolve alone, when it is superseded; its outcome still goes back, so the
-// browser's count of resolves in flight stays true. Only the session's end (ctx) drops it.
-func (b *browser) resolveAsync(ctx, rctx context.Context, key instanceKey, wait time.Duration) {
-	conn, gen, browser, slots, results := b.c, b.gen, b.path, b.slots, b.results
-
-	safego.Go("mdns.resolve", func() {
-		var (
-			res resolved
-			err error
-		)
-
-		delay := time.NewTimer(wait)
-		defer delay.Stop()
-
-		select {
-		case <-delay.C:
-		case <-rctx.Done():
-		}
-
-		select {
-		case slots <- struct{}{}:
-			res, err = resolveInstance(rctx, conn, key.iface, key.name, serviceType)
-
-			<-slots
-		case <-rctx.Done():
-			err = rctx.Err()
-		}
-
-		select {
-		case results <- lookup{key: key, gen: gen, browser: browser, res: res, err: err}:
-		case <-ctx.Done():
-		}
-	})
 }
 
 func send(updates chan<- Peer, peer *Peer) {

@@ -34,7 +34,8 @@ type Conn struct {
 }
 
 // Signals delivers the signals the connection's match rules let through, in the order
-// the bus sent them. When the reader falls signalBuffer behind, new signals are dropped.
+// the bus sent them. When the reader falls signalBuffer behind (DialQueue: what it was
+// given), new signals are dropped.
 func (c *Conn) Signals() <-chan *dbus.Signal { return c.signals.ch }
 
 // Dropped counts the signals dropped so far because the reader had fallen behind.
@@ -75,9 +76,15 @@ var ErrTimeout = errors.New("dbus: no answer from the bus")
 // says Hello, all within timeout. The connection lives until Close, the bus hanging up, or
 // ctx ending.
 func Dial(ctx context.Context, addr string, timeout time.Duration) (*Conn, error) {
+	return DialQueue(ctx, addr, timeout, signalBuffer)
+}
+
+// DialQueue is Dial with room for waiting signals of its caller's choosing, for a
+// reader whose signals come in bursts and are each sent once.
+func DialQueue(ctx context.Context, addr string, timeout time.Duration, waiting int) (*Conn, error) {
 	life, cancel := context.WithCancel(ctx)
 	timer := time.AfterFunc(timeout, cancel) // closes the connection a stalled handshake holds
-	signals := &queue{ch: make(chan *dbus.Signal, signalBuffer)}
+	signals := &queue{ch: make(chan *dbus.Signal, waiting)}
 
 	conn, err := dbus.Connect(addr, dbus.WithContext(life), dbus.WithSignalHandler(signals))
 	if !timer.Stop() {
