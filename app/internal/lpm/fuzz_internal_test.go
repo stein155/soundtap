@@ -60,40 +60,40 @@ type cutLine struct {
 	clock  time.Time
 }
 
+func (l *cutLine) Read(dst []byte) (int, error) {
+	if len(l.chunks) == 0 {
+		return 0, io.EOF
+	}
+
+	l.clock = l.clock.Add(l.gaps[0])
+	got := copy(dst, l.chunks[0])
+
+	if got < len(l.chunks[0]) {
+		l.chunks[0], l.gaps[0] = l.chunks[0][got:], 0
+	} else {
+		l.chunks, l.gaps = l.chunks[1:], l.gaps[1:]
+	}
+
+	return got, nil
+}
+
 // add splits b into chunks as cuts says (FuzzLPMFrames), the rest in one.
 func (l *cutLine) add(b, cuts []byte) {
-	for _, c := range cuts {
-		n := min(int(c&0x7f)+1, len(b))
-		if n == 0 {
+	for _, cut := range cuts {
+		size := min(int(cut&0x7f)+1, len(b))
+		if size == 0 {
 			return
 		}
 
-		l.chunks = append(l.chunks, b[:n])
-		l.gaps = append(l.gaps, time.Duration(c>>7)*time.Second)
-		b = b[n:]
+		l.chunks = append(l.chunks, b[:size])
+		l.gaps = append(l.gaps, time.Duration(cut>>7)*time.Second)
+		b = b[size:]
 	}
 
 	if len(b) > 0 {
 		l.chunks = append(l.chunks, b)
 		l.gaps = append(l.gaps, 0)
 	}
-}
-
-func (l *cutLine) Read(p []byte) (int, error) {
-	if len(l.chunks) == 0 {
-		return 0, io.EOF
-	}
-
-	l.clock = l.clock.Add(l.gaps[0])
-	n := copy(p, l.chunks[0])
-
-	if n < len(l.chunks[0]) {
-		l.chunks[0], l.gaps[0] = l.chunks[0][n:], 0
-	} else {
-		l.chunks, l.gaps = l.chunks[1:], l.gaps[1:]
-	}
-
-	return n, nil
 }
 
 func (l *cutLine) now() time.Time { return l.clock }

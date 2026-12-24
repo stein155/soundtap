@@ -214,8 +214,12 @@ func lpmForModule(f []byte) bool {
 }
 
 // lpmIdle is a pause on the line that no frame spans: at 921600 baud a frame takes 1.4 ms,
-// and the processor's health asks come seconds apart.
-const lpmIdle = 20 * time.Millisecond
+// and the processor's health asks come seconds apart. lpmReadLen is the most one read
+// takes off the tty.
+const (
+	lpmIdle    = 20 * time.Millisecond
+	lpmReadLen = 2 * lpmFrameLen
+)
 
 // lpmFrames reads frames off src, sliding one byte at a time past anything that is not a
 // frame for the module (lpmForModule), so a start mid-frame resynchronises. A frame ends
@@ -225,68 +229,82 @@ const lpmIdle = 20 * time.Millisecond
 // at the checksum is a valid health ask that, read whole, keeps the reader on it, each ask
 // read only when the next one came. A frame split by a held-up reader (or a late push of
 // the tty) is kept, unless it came right after another frame: then it is lost, and a
-// health ask comes again within a second. skipped gets how many bytes went before each frame found after
-// such a loss: a lost or garbled byte on the line.
+// health ask comes again within a second. skipped gets how many bytes went before each
+// frame found after such a loss: a lost or garbled byte on the line.
 func lpmFrames(src io.Reader, now func() time.Time, frame func([]byte), skipped func(int)) error {
-	store := make([]byte, 0, 4*lpmFrameLen)
-	chunk := make([]byte, 2*lpmFrameLen)
-	buf := store
-
-	var (
-		idle       []int // offsets in buf of bytes that came after the line was idle
-		afterFrame bool  // buf starts right after a frame, with no pause since
-		last       time.Time
-		skip       int
-	)
+	line := lpmLine{store: make([]byte, 0, lpmReadLen+lpmFrameLen), frame: frame, skipped: skipped}
+	line.buf = line.store
+	chunk := make([]byte, lpmReadLen)
 
 	for {
-		n, err := src.Read(chunk)
-		if n > 0 {
-			t := now()
-			if t.Sub(last) >= lpmIdle {
-				if afterFrame {
-					skip, buf = skip+len(buf), buf[:0]
-				} else if len(buf) > 0 {
-					idle = append(idle, len(buf))
-				}
-
-				afterFrame = false
-			}
-
-			last = t
-			buf = append(buf, chunk[:n]...)
+		got, err := src.Read(chunk)
+		if got > 0 {
+			line.add(chunk[:got], now())
 		}
-
-		for len(buf) >= lpmFrameLen {
-			drop := lpmFrameLen
-
-			afterFrame = lpmForModule(buf[:lpmFrameLen])
-			if afterFrame {
-				if skip > 0 {
-					skipped(skip)
-				}
-
-				frame(bytes.Clone(buf[:lpmFrameLen]))
-
-				skip = 0
-			} else {
-				drop = 1
-				if len(idle) > 0 && idle[0] < lpmFrameLen {
-					drop = idle[0]
-				}
-
-				skip += drop
-			}
-
-			buf, idle = buf[drop:], shiftOffsets(idle, drop)
-		}
-
-		buf = append(store[:0], buf...)
 
 		if err != nil {
 			return fmt.Errorf("lpm read: %w", err)
 		}
 	}
+}
+
+// lpmLine is lpmFrames' state between reads.
+type lpmLine struct {
+	store, buf []byte // buf holds what is not read yet, in store
+	idle       []int  // offsets in buf of bytes that came after the line was idle
+	afterFrame bool   // buf starts right after a frame, with no pause since
+	last       time.Time
+	skip       int
+	frame      func([]byte)
+	skipped    func(int)
+}
+
+// add takes the bytes of one read, which returned at, and reads the frames they complete.
+func (l *lpmLine) add(chunk []byte, at time.Time) {
+	if at.Sub(l.last) >= lpmIdle {
+		if l.afterFrame {
+			l.skip, l.buf = l.skip+len(l.buf), l.buf[:0]
+		} else if len(l.buf) > 0 {
+			l.idle = append(l.idle, len(l.buf))
+		}
+
+		l.afterFrame = false
+	}
+
+	l.last = at
+	l.buf = append(l.buf, chunk...)
+
+	for len(l.buf) >= lpmFrameLen {
+		drop := l.next()
+		l.buf, l.idle = l.buf[drop:], shiftOffsets(l.idle, drop)
+	}
+
+	l.buf = append(l.store[:0], l.buf...)
+}
+
+// next reads the frame at the start of buf, or counts what to skip, and says how many
+// bytes to drop.
+func (l *lpmLine) next() int {
+	l.afterFrame = lpmForModule(l.buf[:lpmFrameLen])
+	if !l.afterFrame {
+		drop := 1
+		if len(l.idle) > 0 && l.idle[0] < lpmFrameLen {
+			drop = l.idle[0]
+		}
+
+		l.skip += drop
+
+		return drop
+	}
+
+	if l.skip > 0 {
+		l.skipped(l.skip)
+	}
+
+	l.frame(bytes.Clone(l.buf[:lpmFrameLen]))
+	l.skip = 0
+
+	return lpmFrameLen
 }
 
 // shiftOffsets moves offsets into a buffer that lost its first drop bytes, dropping those

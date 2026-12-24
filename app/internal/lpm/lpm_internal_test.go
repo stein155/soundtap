@@ -89,13 +89,13 @@ type pausedLine struct {
 	gap    time.Duration
 }
 
-func (l *pausedLine) Read(p []byte) (int, error) {
+func (l *pausedLine) Read(dst []byte) (int, error) {
 	if len(l.chunks) == 0 {
 		return 0, io.EOF
 	}
 
 	l.clock = l.clock.Add(l.gap)
-	n := copy(p, l.chunks[0])
+	n := copy(dst, l.chunks[0])
 
 	l.chunks = l.chunks[1:]
 

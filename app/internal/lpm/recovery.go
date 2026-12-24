@@ -177,6 +177,7 @@ func (l *Link) saveLog(log *slog.Logger) {
 	// if that ever costs a cause.
 	safego.Go("lpmSaveLog", func() {
 		time.Sleep(lpmLogDrain)
+
 		done <- copyTail(l.ramLog, l.bootLog, lpmLogKeep)
 	})
 
@@ -209,9 +210,9 @@ func copyTail(src, dst string, keep int64) error {
 	}
 
 	err = atomicjson.WriteStream(dst, rebootMarkMode, func(w io.Writer) error {
-		_, err := io.Copy(w, io.LimitReader(file, keep))
+		_, copyErr := io.Copy(w, io.LimitReader(file, keep))
 
-		return err //nolint:wrapcheck // WriteStream wraps it
+		return copyErr //nolint:wrapcheck // WriteStream wraps it
 	})
 	if err != nil {
 		return fmt.Errorf("lpm log: %w", err)
