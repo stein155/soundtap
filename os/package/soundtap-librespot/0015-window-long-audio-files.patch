@@ -9,18 +9,18 @@ there and so would playback, and nothing else could write to /tmp (a
 firmware install was refused) until librespot let go of the file.
 
 For a file over 16 MiB, fetch only 4 MiB past the read position, top
-that up once a second, and punch out what was played more than 1 MiB
-ago. A seek back fetches it again. Smaller files are fetched whole, as
-before.
+that up once a second, and punch out what lies more than 1 MiB behind
+it or more than 8 MiB past it (left there by a seek). A seek there
+fetches it again. Smaller files are fetched whole, as before.
 
 Upstream: Not submitted
 Signed-off-by: Stein Milder <info@steinmilder.nl>
 
 ---
-  Cargo.lock                 |    1 +
-  audio/Cargo.toml           |    3 +-
-  audio/src/fetch/receive.rs |   86 +++++++++++++++++++++++++++++++++++++++++---
-  3 files changed, 83 insertions(+), 7 deletions(-)
+  Cargo.lock                 |    1 
+  audio/Cargo.toml           |    3 +
+  audio/src/fetch/receive.rs |  102 +++++++++++++++++++++++++++++++++++++++++---
+  3 files changed, 99 insertions(+), 7 deletions(-)
 
 diff --git a/Cargo.lock b/Cargo.lock
 index c135de1..7d2a1a7 100644
@@ -49,7 +49,7 @@ index fc3cdc9..27b00f0 100644
 -tokio = { version = "1", features = ["macros", "sync"] }
 +tokio = { version = "1", features = ["macros", "sync", "time"] }
 diff --git a/audio/src/fetch/receive.rs b/audio/src/fetch/receive.rs
-index 4c894cf..194b937 100644
+index 4c894cf..f5624c0 100644
 --- a/audio/src/fetch/receive.rs
 +++ b/audio/src/fetch/receive.rs
 @@ -1,6 +1,7 @@
@@ -60,14 +60,15 @@ index 4c894cf..194b937 100644
      sync::Arc,
      time::{Duration, Instant},
  };
-@@ -35,6 +36,14 @@ enum ReceivedData {
+@@ -35,6 +36,15 @@ enum ReceivedData {
  const ONE_SECOND: Duration = Duration::from_secs(1);
  const DOWNLOAD_STATUS_POISON_MSG: &str = "audio download status mutex should not be poisoned";
  
 +// SoundTap: the file being played lives in the speaker's 32 MiB tmpfs, and a podcast episode
 +// runs to hundreds of MiB. For a file larger than WINDOWED_FILE_SIZE only WINDOW_AHEAD past
-+// the read position is fetched, and what lies more than KEEP_BEHIND before it is given back.
-+// A track stays below the size and is fetched whole, as before.
++// the read position is fetched, and what lies more than KEEP_BEHIND before it, or more than
++// twice WINDOW_AHEAD past it (left there by a seek), is given back. A track stays below the
++// size and is fetched whole, as before.
 +const WINDOWED_FILE_SIZE: usize = 16 * 1024 * 1024;
 +const WINDOW_AHEAD: usize = 4 * 1024 * 1024;
 +const KEEP_BEHIND: usize = 1024 * 1024;
@@ -75,7 +76,16 @@ index 4c894cf..194b937 100644
  async fn receive_data(
      shared: Arc<AudioFileShared>,
      file_data_tx: mpsc::UnboundedSender<ReceivedData>,
-@@ -171,6 +180,54 @@ impl AudioFileFetch {
+@@ -155,6 +165,8 @@ struct AudioFileFetch {
+     file_data_tx: mpsc::UnboundedSender<ReceivedData>,
+     complete_tx: Option<oneshot::Sender<NamedTempFile>>,
+     network_response_times: Vec<Duration>,
++    // SoundTap: punching out played audio failed once and was logged.
++    punch_failed: bool,
+ 
+     params: AudioFetchParams,
+ }
+@@ -171,6 +183,65 @@ impl AudioFileFetch {
          self.shared.download_slots.available_permits() > 0
      }
  
@@ -83,26 +93,31 @@ index 4c894cf..194b937 100644
 +        self.shared.file_size > WINDOWED_FILE_SIZE
 +    }
 +
-+    // Punches out what was played more than KEEP_BEHIND ago, so the temp file of a long
-+    // episode takes no more of the tmpfs than the window around the read position. The range
-+    // leaves both `downloaded` and `requested`: a seek back fetches it again.
-+    fn release_played_data(&self) {
++    // Punches out what lies outside the window around the read position, so the temp file of
++    // a long episode takes no more of the tmpfs than that window. The range leaves both
++    // `downloaded` and `requested`: a seek there fetches it again.
++    fn release_played_data(&mut self) {
 +        let Some(output) = self.output.as_ref() else {
 +            return;
 +        };
-+        let end = self.shared.read_position().saturating_sub(KEEP_BEHIND);
-+        if end == 0 {
-+            return;
-+        }
-+        let mut behind = RangeSet::new();
-+        behind.add_range(&Range::new(0, end));
-+
++        // The lock first: a seek stores the read position before its read takes this lock,
++        // so the position read under it is never ahead of what that read is about to use.
 +        let mut download_status = self
 +            .shared
 +            .download_status
 +            .lock()
 +            .expect(DOWNLOAD_STATUS_POISON_MSG);
-+        let played = download_status.downloaded.intersection(&behind);
++        let read_position = self.shared.read_position();
++        let mut outside = RangeSet::new();
++        let behind = read_position.saturating_sub(KEEP_BEHIND);
++        if behind > 0 {
++            outside.add_range(&Range::new(0, behind));
++        }
++        let ahead = read_position.saturating_add(2 * WINDOW_AHEAD);
++        if ahead < self.shared.file_size {
++            outside.add_range(&Range::new(ahead, self.shared.file_size - ahead));
++        }
++        let played = download_status.downloaded.intersection(&outside);
 +        for range in played.iter() {
 +            let (Ok(offset), Ok(length)) = (
 +                libc::off_t::try_from(range.start),
@@ -111,7 +126,7 @@ index 4c894cf..194b937 100644
 +                continue;
 +            };
 +            // SAFETY: the descriptor is our own open temp file; punching a hole only frees
-+            // its blocks, and the reader never reads behind the read position unasked.
++            // its blocks, and a read outside the window seeks first, which moves the window.
 +            let freed = unsafe {
 +                libc::fallocate(
 +                    output.as_file().as_raw_fd(),
@@ -123,6 +138,12 @@ index 4c894cf..194b937 100644
 +            if freed {
 +                download_status.downloaded.subtract_range(range);
 +                download_status.requested.subtract_range(range);
++            } else if !self.punch_failed {
++                warn!(
++                    "Cannot give back played audio: {}",
++                    std::io::Error::last_os_error()
++                );
++                self.punch_failed = true;
 +            }
 +        }
 +    }
@@ -130,13 +151,14 @@ index 4c894cf..194b937 100644
      fn download_range(&mut self, offset: usize, mut length: usize) -> AudioFileResult {
          if length < self.params.minimum_download_size {
              length = self.params.minimum_download_size;
-@@ -181,7 +238,12 @@ impl AudioFileFetch {
+@@ -181,7 +252,13 @@ impl AudioFileFetch {
          // still being reasonably responsive (~1 second) in case we want to seek.
          if self.shared.is_download_streaming() {
              let throughput = self.shared.throughput();
 -            length = max(length, throughput);
 +            let chunk = if self.windowed() {
-+                min(throughput, WINDOW_AHEAD)
++                let window_end = self.shared.read_position().saturating_add(WINDOW_AHEAD);
++                min(throughput, window_end.saturating_sub(offset))
 +            } else {
 +                throughput
 +            };
@@ -144,7 +166,7 @@ index 4c894cf..194b937 100644
          }
  
          if offset + length > self.shared.file_size {
-@@ -247,10 +309,13 @@ impl AudioFileFetch {
+@@ -247,10 +324,13 @@ impl AudioFileFetch {
          // download data from after the current read position first
          let mut tail_end = RangeSet::new();
          let read_position = self.shared.read_position();
@@ -162,7 +184,7 @@ index 4c894cf..194b937 100644
          let tail_end = tail_end.intersection(&missing_data);
  
          if !tail_end.is_empty() {
-@@ -258,7 +323,7 @@ impl AudioFileFetch {
+@@ -258,7 +338,7 @@ impl AudioFileFetch {
              let offset = range.start;
              let length = min(range.length, bytes);
              self.download_range(offset, length)?;
@@ -171,7 +193,12 @@ index 4c894cf..194b937 100644
              // ok, the tail is downloaded, download something fom the beginning.
              let range = missing_data.get_range(0);
              let offset = range.start;
-@@ -458,6 +523,10 @@ pub(super) async fn audio_file_fetch(
+@@ -454,10 +534,15 @@ pub(super) async fn audio_file_fetch(
+         file_data_tx,
+         complete_tx: Some(complete_tx),
+         network_response_times: Vec::with_capacity(3),
++        punch_failed: false,
+ 
          params: params.clone(),
      };
  
@@ -182,7 +209,7 @@ index 4c894cf..194b937 100644
      loop {
          tokio::select! {
              cmd = stream_loader_command_rx.recv() => {
-@@ -480,9 +549,14 @@ pub(super) async fn audio_file_fetch(
+@@ -480,9 +565,14 @@ pub(super) async fn audio_file_fetch(
                      None => break,
                  }
              },

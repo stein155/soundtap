@@ -100,7 +100,8 @@ Alternatives that lost:
   does not take them).
 - librespot streams the file it plays into a temp file in the speaker's 32 MiB tmpfs. A track
   fits whole; an episode can be hundreds of MiB, so for a file over 16 MiB only a window around
-  the read position is kept: 4 MiB ahead is fetched and what was played is given back.
+  the read position is kept: 4 MiB ahead is fetched, and what was played, or what a seek left
+  far ahead, is given back.
 - SoundTap's librespot carries patches (control API, volume follow and more), so it is built from a
   pinned version and the patches are rebased on every upgrade.
 - Natural track tails are complete, but gapless albums are not promised: upstream ALSA pads the
