@@ -10,13 +10,32 @@ The Bose SoundTouch models SoundTap installs on. Check the series as well as the
 | SoundTouch 20 Series II | Tested on hardware |
 | SoundTouch 300 | Tested on hardware |
 | Wireless Link adapter | Tested on hardware |
-| SoundTouch 20 Series III | Preview, not validated |
-| SoundTouch 30 Series I, II and III | Preview, not validated |
+| SoundTouch 20 Series III | Not tested yet |
+| SoundTouch 30 Series I, II and III | Not tested yet |
 | SoundTouch Portable | Preview, not validated |
 | SoundTouch SA-5 | Preview, not validated |
 | SoundTouch adapter for SA-4, Stereo JC, Wave, CineMate, VideoWave and Lifestyle 135, 235, 525 and 535 (on a Lifestyle, the older adapter only) | Preview, not validated |
 
-A preview model installs only from the release's preview package, `SoundTap-X.Y.Z-preview.stu`,
+<a id="not-tested-yet"></a>
+
+**Not tested yet** means that SoundTap installs on the model from the same package as on the tested
+ones, but that nobody has run it on one. It was worked out from Bose's own software, and only the
+installation itself has been tried, in a simulator. Sound, radio, buttons, lamps or the display may
+be wrong. So the installers say this first and ask once more, and SoundTap stays on trial until you
+approve it:
+
+- After the installation, open the speaker's page or the SoundTap app and answer whether sound
+  and network work. Say that they do, and SoundTap stays, also after later updates.
+- Say that they do not, confirm it with a button on the speaker, and it goes back to the software it ran
+  before: after a first installation that is Bose's.
+- Without an answer within 24 hours, or without a network for an hour, it goes back by itself.
+  That also happens when only your router was off.
+
+Tell us how it went, good or bad, with a
+[device report](https://github.com/stein155/soundtap/issues/new?template=device.yml): a model
+is called tested only once someone has shown that it works.
+
+A **preview** model installs only from the release's preview package, `SoundTap-X.Y.Z-preview.stu`,
 when it is picked by name and confirmed as a preview ([installing](install.md#1-which-speaker-you-have)).
 
 SoundTap does not install on the Lifestyle 600/650 module or on the newer Lifestyle Bluetooth

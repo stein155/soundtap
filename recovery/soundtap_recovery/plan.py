@@ -44,7 +44,7 @@ BOARDS = {
     "ginger": ("st300", "sm2"),
     "spotty": ("st20", "scm"),
 }
-# The boards nobody here owns (os/models.json "preview"), as the RAM U-Boot's board code names
+# The boards nobody here owns (os/models.json "preview" and "untested"), as the RAM U-Boot's board code names
 # them: the tested model whose boot chain each takes, its module, the name its manufacturing
 # data carries, and what it is. They are read and backed up like any board. Their SYSBOOT
 # straps are not known, so a strap is reported and not held against a read; nothing is written

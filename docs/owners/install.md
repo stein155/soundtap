@@ -55,7 +55,17 @@ software does not start, update Bose in the Bose app and try again.
 | SoundTouch 300 | 27.0.6 |
 
 The SoundTouch 20 Series II uses the Series I instructions.
-Installers identify Series III by the module reported by Bose software and offer it as a preview.
+Installers identify Series III by the module reported by Bose software.
+
+<a id="not-tested-yet"></a>
+
+**Not tested yet: SoundTouch 20 Series III and every SoundTouch 30.** SoundTap installs on these
+from the ordinary package, but [nobody has run it on one yet](compatibility.md#not-tested-yet).
+Update Bose's software to 27.0.6 first. In the install scripts, type the number of the speaker in the
+list, then type `untested`. After the installation the speaker asks you whether sound and network
+work, and it goes back to Bose's software without an answer: see [What happens next](#5-what-happens-next).
+If an installer says that the newest release does not install on your model yet, wait for the next one;
+nothing was changed on the speaker.
 
 **Previews.** Check the [compatibility list](compatibility.md) before continuing.
 SoundTap for these models is worked out from Bose's software, and a preview may have no working
@@ -63,7 +73,7 @@ way back. Previews require Bose software 27.0.6. In the install scripts, type th
 
 Once confirmed, the installers send the speaker to the preview feed, which names the release's
 preview package, `SoundTap-X.Y.Z-preview.stu`: the same system with an installer that also
-installs on previews, while the plain package refuses them.
+installs on previews, while the ordinary package refuses them.
 
 The installers refuse the Lifestyle 600/650 module. The code carries it, but it has no
 recovery gesture at all, in Bose's software or SoundTap's. A Lifestyle with the newer (Bluetooth)
@@ -263,12 +273,20 @@ the power while it is busy**, and do not send the package again. A SoundTouch 20
 SoundTap on its display a few seconds after it restarts, then updates its network chip
 and restarts once more, so allow extra time; a SoundTouch 10 sweeps its lights from side to
 side while it starts.
-If it has not come back after ten minutes (twenty on a SoundTouch 20), keep it powered and see
+If it has not come back after ten minutes (twenty on a SoundTouch 20 or 30), keep it powered and see
 [When something goes wrong](#when-something-goes-wrong).
 
 The speaker can come back with a different IP address than it had under Bose's software; a
 SoundTouch 20 often does, because its network chip is replaced. The install scripts look for it on your network by themselves. If you cannot find it, look for the
 speaker's name in your router's list of devices, or open `http://soundtap.local`.
+
+### Answer the question: SoundTouch 20 Series III and SoundTouch 30
+
+SoundTap has [not been tested on these models yet](compatibility.md#not-tested-yet), so it stays on
+trial until you approve it. Get the speaker on your network within the hour (below). Then play
+something, open the speaker's page or the SoundTap app, and answer whether sound and network work.
+Without an answer within 24 hours, or without a network for an hour, the speaker goes back to
+Bose's software by itself. Until you have answered it installs no update.
 
 ### Put the speaker on your Wi-Fi
 

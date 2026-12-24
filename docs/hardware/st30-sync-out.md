@@ -1,6 +1,6 @@
 # ST30 sync-out clock
 
-Preview. Nothing on this page was seen on a SoundTouch 30. It comes from the stock packages
+Untested. Nothing on this page was seen on a SoundTouch 30. It comes from the stock packages
 ([source register](../../os/stock/PROVENANCE.md#reverse-engineering-source-register)).
 
 ## What stock does

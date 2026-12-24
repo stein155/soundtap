@@ -11,6 +11,7 @@
 [What can I expect from the project?](#what-can-i-expect-from-the-project)
 
 **Speakers:** [Which speakers are supported?](#which-speakers-are-supported) ·
+[What does "not tested yet" mean for my speaker?](#what-does-not-tested-yet-mean-for-my-speaker) ·
 [What if my model is a preview or missing?](#what-if-my-model-is-a-preview-or-missing) ·
 [I want to buy a used SoundTouch for this. Which one?](#i-want-to-buy-a-used-soundtouch-for-this-which-one)
 
@@ -152,8 +153,16 @@ under its licence, and every supported model keeps its
 ### Which speakers are supported?
 
 SoundTap is firmware for Bose SoundTouch speakers and adapters. The
-[compatibility page](compatibility.md) lists the models, the previews among them and the
+[compatibility page](compatibility.md) lists the models, the ones not tested yet, the previews and the
 models the installers block. Check the series on your speaker before choosing a package.
+
+### What does "not tested yet" mean for my speaker?
+
+SoundTap installs on the SoundTouch 20 Series III and the SoundTouch 30, but nobody has run it on one
+yet. The installers tell you so and ask once more. After the installation, open the speaker's page or
+the SoundTap app and answer whether sound and network work. If you say that they do, SoundTap stays.
+Without an answer within 24 hours, or without a network for an hour, the speaker goes back to Bose's
+software by itself. More on the [compatibility page](compatibility.md#not-tested-yet).
 
 ### What if my model is a preview or missing?
 
@@ -165,7 +174,7 @@ Start with read-only information from the speaker while it still runs Bose firmw
 ### I want to buy a used SoundTouch for this. Which one?
 
 Check the [compatibility page](compatibility.md) before you buy: it lists which models SoundTap
-installs on as supported and which as a preview.
+has been tested on, which have not been tested yet and which are previews.
 
 ---
 

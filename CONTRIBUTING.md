@@ -171,7 +171,7 @@ See the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 SoundTap replaces the Bose SoundTouch software with one Go daemon (`soundtapd`) and an OS it builds
 itself: its own SPL, U-Boot, mainline kernel and rootfs. The [compatibility matrix](docs/owners/compatibility.md)
-lists tested models, previews and exclusions for the [universal STU](docs/decisions/0008-one-universal-stu.md).
+lists tested models, untested ones, previews and exclusions for the [universal STU](docs/decisions/0008-one-universal-stu.md).
 
 These are the rules every contributor follows. They are a contract, not documentation: the
 reasons and details are in the linked ADRs and docs. The design starts at
@@ -403,13 +403,16 @@ read-only hardware evidence for that model exists.
   The stick's remote combo has never run on a bar and no ROM-USB entry is known: no bootloader
   work beyond those routes.
 
-#### Previews from the stock packages ([ADR 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md))
+#### Untested models and previews from the stock packages ([ADR 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md))
 
-`mojo` (ST30 Series I/II), `spotty3`/`mojo3` (Series III), `taigan` (Portable), `burns` (SA-5)
-and `lisa`/`lisa2` (the SoundTouch adapter) boot as previews. The code also carries `bardeen`
+`mojo` (ST30 Series I/II) and `spotty3`/`mojo3` (Series III) are untested: the ordinary package
+installs on them and stays on trial until the owner approves it
+([ADR 0144](docs/decisions/0144-untested-models-in-the-ordinary-package.md)). Never call one tested or
+supported without its hardware record. `taigan` (Portable), `burns` (SA-5)
+and `lisa`/`lisa2` (the SoundTouch adapter) boot as previews, from a package of their own. The code also carries `bardeen`
 (Lifestyle 600/650 module), which is not a preview: the installers and the STU installer refuse
-it. No hardware evidence exists for any of them (see [the preview
-checklist](docs/hardware/hardware-test.md#previews)), and safety on one is never inferred from
+it. No hardware evidence exists for any of them (see [their
+checklist](docs/hardware/hardware-test.md#untested-models-and-previews)), and safety on one is never inferred from
 the board it resembles.
 
 - Portable: gauge writes are SHIP only, on stock's three conditions (pack fault, critical

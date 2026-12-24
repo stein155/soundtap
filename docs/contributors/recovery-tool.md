@@ -229,7 +229,8 @@ those take a speaker.
 
 ## Preview boards
 
-`plan.PREVIEW` holds the boards nobody here owns, by the RAM U-Boot's board code: the tested
+`plan.PREVIEW` holds the boards nobody here owns, `untested` and `preview` in `os/models.json`
+alike, by the RAM U-Boot's board code: the tested
 model whose boot chain each takes, its module, the name in its manufacturing data and its title.
 They are identified, read and backed up like the four tested boards, but their SYSBOOT straps are
 unknown, so `identify` reports the strap and does not hold it against a read. `writable_board`

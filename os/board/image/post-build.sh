@@ -46,7 +46,7 @@ kver=$(sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="\(.*\)"$/\1/p' "${BR2_C
 install -m 0644 "${target}/boot/am335x-soundtap-st10.dtb" "${target}/boot/rhino_sm2.dtb"
 # SoundTouch 300: its U-Boot boots /boot/ginger_sm2.dtb (variant ginger, module sm2).
 install -m 0644 "${BINARIES_DIR}/am335x-soundtap-st300.dtb" "${target}/boot/ginger_sm2.dtb"
-# SoundTouch 20/30 Series III preview: the ST10's module under its own tree, whose lamp
+# SoundTouch 20/30 Series III (untested): the ST10's module under its own tree, whose lamp
 # pads are other things on these boards. Same 4 KiB headroom as the ST10's.
 "${BUILD_DIR:?}/linux-${kver}/scripts/dtc/dtc" -q -I dtb -O dtb -p 4096 \
 	-o "${target}/boot/spotty3_sm2.dtb" "${BINARIES_DIR}/am335x-soundtap-st20-iii.dtb"

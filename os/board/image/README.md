@@ -13,7 +13,7 @@ with the packager and dry runs of `os/installer/build-universal-stu.sh`.
   `uImage-st20`, because the packager checks each uImage's name against the model it is for.
 - **Rootfs /boot**: `uImage-rhino`, `uImage-binky`, `uImage-ginger` (the same kernel, hard
   links), `uImage-spotty`, `rhino_sm2.dtb` (with 4 KiB headroom), `binky_sm2.dtb`,
-  `ginger_sm2.dtb`, `spotty_scm.dtb`, and the preview trees `spotty3_sm2.dtb` (Series III),
+  `ginger_sm2.dtb`, `spotty_scm.dtb`, the untested `spotty3_sm2.dtb` (Series III), and the preview trees
   `taigan_scm.dtb` (Portable), `burns_sm2.dtb` (SA-5), `lisa_scm.dtb` and `lisa_sm2.dtb`
   (the adapter; [ADR 0133](../../../docs/decisions/0133-more-soundtouch-models-from-stock.md)).
   Each speaker's U-Boot boots `/boot/uImage-${variant}` and `/boot/${variant}_${module_type}.dtb`.

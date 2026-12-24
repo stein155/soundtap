@@ -34,6 +34,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Desktop app: links, such as the one to the Home Assistant integration, now open in your browser. Before, a click on one did nothing.
 
 ## [v0.1.0-alpha.46] - 2026-12-24
+### Added
+
+- SoundTap now installs on the SoundTouch 20 Series III and on every SoundTouch 30, with the same package and the same installers as the other models. Nobody has run it on one of these speakers yet: the installers say so and ask once more before they start. After the installation the speaker's page and the app ask whether sound and network work. Say yes and SoundTap stays. Say no, or give no answer within 24 hours, and the speaker goes back to Bose's software by itself; it also does so when it has no network for an hour. Before, these models were previews with a package of their own.
+- A SoundTouch 20 Series III or SoundTouch 30 that already runs SoundTap asks the same after this update. Without an answer within 24 hours it goes back to the version it ran before.
 
 ### Fixed
 
@@ -62,11 +66,14 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - SoundTouch 20 and 30 Series III (preview): if SoundTap does not start after the installation, the speaker now goes back to Bose's software by itself. Before, it kept restarting until you used a USB stick. The SoundTouch 30 Series I/II now goes back with its own sound settings instead of the SoundTouch 20's.
 - SoundTouch 30 Series I/II and SoundTouch Portable (preview): a phone can now open the setup page on the speaker's own network. Before, SoundTap set that network up as on a SoundTouch 10, which a phone next to a speaker with this Wi-Fi chip hardly gets through.
 - SoundTouch 20 and 30 Series III (preview): restoring a backup now brings the speaker's sound settings back too. Before, SoundTap looked for them under another name and left them out.
+- SoundTouch 20 and 30 Series III (not tested yet): if SoundTap does not start after the installation, the speaker now goes back to Bose's software by itself. Before, it kept restarting until you used a USB stick. The SoundTouch 30 Series I/II now goes back with its own sound settings instead of the SoundTouch 20's.
+- SoundTouch 30 Series I/II (not tested yet) and SoundTouch Portable (preview): a phone can now open the setup page on the speaker's own network. Before, SoundTap set that network up as on a SoundTouch 10, which a phone next to a speaker with this Wi-Fi chip hardly gets through.
+- SoundTouch 20 and 30 Series III (not tested yet): restoring a backup now brings the speaker's sound settings back too. Before, SoundTap looked for them under another name and left them out.
 - A speaker nobody has named, and its setup network, are now called what the app and the manual say: "SoundTap ST10 A1B2C3", with spaces and the model on the label. Before, the name had dashes, and a SoundTouch 30 or a Series III named another model.
 - The SoundTap app now draws a SoundTouch 30 as a speaker with a display and tells you to look at that display during the installation. Before, it took it for a SoundTouch 10.
-- SoundTouch 30 and SoundTouch Portable (preview): the install script now waits as long for these as for a SoundTouch 20. Before, it could say after ten minutes that SoundTap was not confirmed while the speaker was still busy.
-- SoundTouch 30 (preview): the amplifier now gets four seconds to start before the sound comes on and stays on for four seconds after it stops, as with Bose's software. Before, it got the three seconds of the SoundTouch 20.
-- SoundTouch 20 and 30 Series III (preview): SoundTap now switches the amplifier on to play and off afterwards, as Bose's software does. Before, the amplifier stayed on, muted, also in standby.
+- SoundTouch 30 (not tested yet) and SoundTouch Portable (preview): the install script now waits as long for these as for a SoundTouch 20. Before, it could say after ten minutes that SoundTap was not confirmed while the speaker was still busy.
+- SoundTouch 30 (not tested yet): the amplifier now gets four seconds to start before the sound comes on and stays on for four seconds after it stops, as with Bose's software. Before, it got the three seconds of the SoundTouch 20.
+- SoundTouch 20 and 30 Series III (not tested yet): SoundTap now switches the amplifier on to play and off afterwards, as Bose's software does. Before, the amplifier stayed on, muted, also in standby.
 - SoundTouch SA-5 (preview): the sound chip now gets its settings. Before, SoundTap took them for incomplete and refused them, which left the SA-5 silent.
 - SoundTouch SA-5 (preview): a warm amplifier now turns the sound down a little, as with Bose's software. Before, it went almost silent until the amplifier had cooled.
 - SoundTouch SA-5 (preview): AUX now plays its first input. Before, no input was chosen, so AUX stayed silent.

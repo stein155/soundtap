@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 /*
  * SoundTouch 20 and 30 Series III: the ST10's Shelby 2 module in the ST20 and ST30 boxes.
- * Preview, never booted. Compared with the stock spotty_sm2 and mojo_sm2 trees, which are
+ * Untested, never booted. Compared with the stock spotty_sm2 and mojo_sm2 trees, which are
  * one tree apart from the codec script's name and the sync-out timer: the amplifier, mute,
  * codec and DSP reset lines, the keypad matrix, the IR receiver, Bluetooth's enable and the
  * NAND are all the ST10's, so this is the ST10's tree with what stock changes:

@@ -684,7 +684,7 @@ tracks the inputs and gaps behind the model notes.
 | Status LEDs | Observed | Built | Built | Built | ST20 Wi-Fi PWM lamps are implemented alongside the OLED; ST300 sends network status to its lamp-owning processor. These are code paths, not new hardware passes. | ST10: Missing run; WLA: [2026-09-19, sysfs sample](wla/led-behaviour.md#what-soundtap-does-with-it) (partial: colour labels unconfirmed) |
 | OLED standby screen (clock) | No | Observed | No | No | Userspace `/dev/spidev1.0`; no `/dev/fb0`. Clock seen on the panel (2026-11-20, then still with a weather line, since removed); reported working on 0.1.0-alpha.34, 2026-12-17. | ST20: Missing run |
 | IR remote | Observed | Observed | No | Observed | ST10 and ST20: rc-core `/dev/lirc0`; the linked run covers preset, power and volume. ST300: through the processor; reported working on 2026-12-19. | ST10: [2026-09-23, key log](st10/remote-control.md#proven-on-hardware-2026-09-23) (excerpt only; candidate hash missing); ST20: [2026-10-10](#passed-on-hardware), confirmed on the bench 2026-11-20 (build/capture missing); ST300: Missing run |
-| Wired Ethernet | No | Built | No | Built | ST20: the BCO's port, DHCP at boot and after a BCO reset, seen on hardware 2026-11-10. ST20 Series III (preview): its rear port is enabled in the device tree as stock wires it, untested; nothing on that board has been seen. ST300: the CPSW rear port, with the wired state reported to the bar's processor (ADR 0109); a DHCP lease and traffic over the cable were seen on the bar 2026-11-16, cable pull and the lamp not yet | ST20: 2026-11-10 hardware report (DHCP at boot and after BCO reflash; exact build/hash missing, cable replug untested) |
+| Wired Ethernet | No | Built | No | Built | ST20: the BCO's port, DHCP at boot and after a BCO reset, seen on hardware 2026-11-10. ST20 Series III (untested model): its rear port is enabled in the device tree as stock wires it; nothing on that board has been seen. ST300: the CPSW rear port, with the wired state reported to the bar's processor (ADR 0109); a DHCP lease and traffic over the cable were seen on the bar 2026-11-16, cable pull and the lamp not yet | ST20: 2026-11-10 hardware report (DHCP at boot and after BCO reflash; exact build/hash missing, cable replug untested) |
 | Wi-Fi setup AP | Observed | Built | Built | Built | ST20: the AP runs on SoundTap's own BCO app, driven by hostapd as on the ST10 (ADR 0031). With SoundTap's own BCO core it never went on air (the core has no beacon timer); the app now sends the beacons itself. On 2026-11-27, after 0.1.0-alpha.7's setup-AP fixes, a phone joined it and got an address; saving the home network through it was not recorded, so the feature stays Built | ST10: Missing run; ST20: [2026-11-27, main after 0.1.0-alpha.7](install-records.md#wi-fi-security-runs) (partial: phone joined and got an address) |
 | Wi-Fi security | Built | Built | Built | Built | Open, WEP (40/104-bit, open system and shared key), WPA and WPA2 with TKIP or AES on every model ([ADR 0136](../decisions/0136-every-network-stock-joined-and-wpa3.md)). No WPA3, by decision of 2026-12-01: a WPA2/WPA3 mixed network joins over WPA2, a WPA3-only network does not, and the settings say it only accepts WPA3 and to set the router to WPA2 or WPA2/WPA3. Management frame protection is optional where the radio supports it: the ST20 has it, WLA, ST10 and ST300 do not (the WL1835's mainline driver has no BIP), so a PMF-required network does not join there. ST20, saved through the API on a test access point: WPA2 (CCMP or TKIP), WPA/WPA2 mixed, WPA with TKIP, PSK-SHA256 with PMF required, channel 13 and WEP (open system and shared key) joined and stayed 5 minutes; a hidden network has no verdict, an open network was not run. A partial pass, so the feature stays Built; none of it has run on the other models | ST20: [2026-11-27/28, main between 0.1.0-alpha.7 and alpha.8](install-records.md#wi-fi-security-runs) (partial: join and 5 minutes only); others: no run |
 | Backup / restore / factory reset | Observed | Built | Built | Built |  | ST10: Missing run |
@@ -911,7 +911,7 @@ statements:
 | Bluetooth and AUX | Bluetooth played on the ST10, WLA and ST300; AUX on the ST10, ST20 and WLA; no end-to-end pass on any model. ST10 with an iPhone, reported 2026-12-21: volume follows both ways between the web app and the phone, next and play/pause work; after a pause about 3 s of music played again a second later, and after the phone disconnected the speaker stayed on Bluetooth instead of going to standby (0.1.0-alpha.40 goes to standby about 5 s after a disconnect; not yet rerun on the ST10). On the Wireless Link on 0.1.0-alpha.41 (2026-12-22), with the Pi standing in for the phone: standby 5.4 s after a disconnect, reconnect, volume from the phone side, and pairing only in the window |
 | Stereo pair | no hardware run |
 | Music Assistant | [Music Assistant checks](#music-assistant-checks) |
-| Preview models | Nothing has run on any preview board, recovery included ([Previews](#previews)) |
+| Untested and preview models | Nothing has run on any of these boards, recovery included ([Untested models and previews](#untested-models-and-previews)) |
 
 ## Open hardware checks
 
@@ -1231,13 +1231,15 @@ prohibited and historical results are not silently counted as pending executable
 | Init boots the mainline kernel only (no stock-kernel branch): the speaker boots to the confirm, the init log (`/tmp/soundtap.log`) has no missing-variable stop under `set -u`, and the audio path and Wi-Fi come up, volume at most 3, standby afterwards | pass 0.1.0-alpha.44 sha256:fb5ea3ef 2026-12-23: booted to the confirm after the update, after 20 reboots and after 5 installs, no missing-variable stop in the init log, Wi-Fi up (no cable: `eth0 has no link`), the audio path up (a silent LAN stream, TuneIn and DLNA played muted at volume 0), standby afterwards |
 
 
-### Previews
+### Untested models and previews
 
 The boards of [ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md), worked out from
-the stock packages. Nothing has run on any of them, so every cell is open. They are not release
-models: the release checklist and the counts above leave them out, and a pass here makes a
-preview a candidate for support, not a release. Each row needs that board's own owner and
-recovery plan under [the contract](../../CONTRIBUTING.md#the-contract); one preview proves nothing
+the stock packages. Nothing has run on any of them, so every cell is open. The SoundTouch 30 and the
+Series III are untested models, which take the ordinary package and stay on trial until their owner
+approves ([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md)); the others are previews. None is a release
+model: the release checklist and the counts above leave them out, an owner's approval of the trial is
+not a record, and a pass here makes a board a candidate for support, not a release. Each row needs that board's own owner and
+recovery plan under [the contract](../../CONTRIBUTING.md#the-contract); one board proves nothing
 about another, nor about the model it runs as. The Lifestyle 600/650 module (`bardeen`) is refused
 by the installers: its column stays read-only until a way back exists. The installers also refuse
 an SM2 Lifestyle adapter (`lisa2`), which they cannot tell apart from it.
@@ -1247,6 +1249,7 @@ an SM2 Lifestyle adapter (`lisa2`), which they cannot tell apart from it.
 | Read only, under stock: the variant SoundTap's U-Boot would pick (`variant_raw` on the SCM, the name at 0x170 of `NAND.Manufacturing-Data` on the SM2) | open | open | open | open | open | open |
 | A full per-partition NAND backup with OOB and the ROM-USB route checked with `rom-usb-restore.py --dry-run`, before any write | open | open | open | open | open | open: no ROM-USB route known |
 | Install from stock (update feed), with the actual bootloader write set shown first | open | open | open | open | open | not offered |
+| The trial ([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md)): the web page and the app ask; an approval confirms the boot and holds after an update; "it does not work", no answer for 24 hours and no address for an hour each start the slot that ran before | n/a | n/a | n/a | open | open | n/a |
 | U-Boot loads the board's own tree and Linux runs `/init` | open | open | open | open | open | not offered |
 | Recovery gesture at power-on with a stick (ADR 0130, no `.sig`): a SoundTap `Update.stu` installs and boots the other slot; a file for another board, or one with a broken CRC, writes nothing | open: Volume Down + Preset 4 | open: the one button | open: the one button | open: Volume Down + Preset 4 | open: Volume Down + Preset 4 | none: no gesture in stock or SoundTap |
 | After a first install that never confirms, U-Boot starts Bose's software from the other slot. In QEMU, with our U-Boot on a stock ST10's NAND, it does so by itself after four failed boots for `mojo`, `spotty3` and `mojo3` (2026-12-24, ADR 0133); nothing has run on a board | open | open | open | open | open | not offered |

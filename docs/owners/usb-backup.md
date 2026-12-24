@@ -103,11 +103,11 @@ the speaker: the tool then runs `CMD off` and `CMD on` itself for the first sess
 | The speaker did not get as far as telling who it is | On a speaker that might be an ST20, hold the BUSY pad first. Otherwise switch it off and try again. |
 | A piece failed its checksum | Run `backup` again with the same folder. A second fail points at the cable or the port. |
 
-## Preview models
+## Untested and preview models
 
-The tool also reads the models SoundTap carries as previews: the SoundTouch 20 and 30 Series
-III, the SoundTouch 30, the SA-5, the Portable and the SoundTouch adapters. `detect` names the
-model and says it is a preview; `backup` takes its NAND as for any other speaker. `install`
+The tool also reads the models SoundTap has [not been tested on yet](compatibility.md#not-tested-yet)
+and the previews: the SoundTouch 20 and 30 Series III, the SoundTouch 30, the SA-5, the Portable and
+the SoundTouch adapters. It treats them alike. `detect` names the model and calls it a preview; `backup` takes its NAND as for any other speaker. `install`
 refuses them, and `rescue` and `restore` write one only with `--preview-board`, and only from
 that speaker's own backup.
 

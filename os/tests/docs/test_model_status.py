@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""Keep supported models, previews and installation exclusions distinct."""
+"""Keep supported models, untested ones, previews and installation exclusions distinct."""
+import json
 import pathlib
+import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/release"))
+import release_approval  # noqa: E402
+
 RELEASE_NAMES = {"ST10": "SoundTouch 10", "ST20": "SoundTouch 20 Series I",
                 "WLA": "Wireless Link adapter", "ST300": "SoundTouch 300"}
 
@@ -36,17 +41,29 @@ class ModelStatus(unittest.TestCase):
         self.assertNotIn(", ".join(RELEASE_NAMES.values()), readme)
 
     def test_model_status(self) -> None:
-        """Release models and Series II are Tested on hardware; every other model is a labelled preview."""
+        """Release models and Series II are Tested on hardware; every other model is labelled untested or a preview."""
         text = (ROOT / "docs/owners/compatibility.md").read_text()
         rows = [cells(line) for line in text.splitlines()
                 if line.startswith(("| SoundTouch", "| Wireless"))]
         supported = [row[0] for row in rows if row[1] == "Tested on hardware"]
         expected = [RELEASE_NAMES[key] for key in release_models()] + ["SoundTouch 20 Series II"]
         self.assertCountEqual(supported, expected)
-        previews = [row for row in rows if row[1] != "Tested on hardware"]
+        untested = [row[0] for row in rows if row[1] == "Not tested yet"]
+        self.assertCountEqual(untested, ["SoundTouch 20 Series III", "SoundTouch 30 Series I, II and III"])
+        previews = [row for row in rows if row[1] not in {"Tested on hardware", "Not tested yet"}]
         self.assertTrue(previews)
         self.assertEqual({row[1] for row in previews}, {"Preview, not validated"})
-        self.assertIn("SoundTouch 30 Series I, II and III", [row[0] for row in previews])
+
+    def test_the_untested_models_are_the_boards_marked_so(self) -> None:
+        """What the matrix calls Not tested yet is what os/models.json marks untested, and no release model is."""
+        variants = json.loads((ROOT / "os/models.json").read_text())["variants"]
+        untested = {name: v for name, v in variants.items() if v.get("untested")}
+        self.assertEqual({(v["product"], v["module_type"]) for v in untested.values()},
+                         {("SoundTouch 20", "sm2"), ("SoundTouch 30", "sm2"), ("SoundTouch 30", "scm")})
+        approved = {spec["device"]["variant"] for spec in release_approval.MODELS.values()}
+        self.assertFalse(approved & set(untested), "an untested board has no hardware report to approve a release")
+        text = (ROOT / "docs/owners/compatibility.md").read_text()
+        self.assertIn("Without an answer within 24 hours, or without a network for an hour", text)
 
     def test_blocked_models_are_not_in_the_table(self) -> None:
         """The Lifestyle 600/650 module is named as refused, never listed as installable."""

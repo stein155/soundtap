@@ -58,14 +58,22 @@ has one definition: [ADR 0049](../decisions/0049-no-stock-bytes.md).
 | SoundTouch 20 (ST20) | `spotty` / scm | fully SoundTap incl. SPL/U-Boot; BCO runs SoundTap's app and WiLD core (its BFL/BSL stay stock) |
 | SoundTouch 300 | `ginger` / sm2 | fully SoundTap incl. SPL/U-Boot; the soundbar processor (LPM) keeps its own firmware and drives the bass module, rears and HDMI |
 
-Previews ([ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md)), worked out from the
-stock packages alone and never run on hardware. The installers offer them only after an
-explicit preview confirmation, and their recovery gestures are implemented, not proven:
+Untested ([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md)), worked out from
+the stock packages ([ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md)) and never run on hardware. The
+ordinary package installs on them, after a confirmation of their own, and stays only once the
+owner says that sound and network work:
 
 | Model | Stock variant | Runs as |
 |---|---|---|
 | SoundTouch 30 Series I/II | `mojo` / scm | the ST20 |
 | SoundTouch 20/30 Series III | `spotty3`, `mojo3` (stock `spotty`, `mojo`) / sm2 | the ST10, with its panel and rear Ethernet port |
+
+Previews (ADR 0133), worked out the same way and never run either. They have a package of their own,
+which the installers offer only after an explicit preview confirmation, and their recovery gestures
+are implemented, not proven:
+
+| Model | Stock variant | Runs as |
+|---|---|---|
 | SoundTouch Portable | `taigan` / scm | the ST20, with its smart battery (`hw/battery`) |
 | SoundTouch SA-5 | `burns` / sm2 | the ST10, with its amplifier controller (`hw/stm32amp`) |
 | SoundTouch adapter (SA-4, Stereo JC, Wave, CineMate, Lifestyle, VideoWave) | `lisa` / scm, `lisa2` / sm2 | the ST20 or the ST10, master of the Bose link to the host (`abl`); the installers refuse an sm2 Lifestyle, so on a Lifestyle only `lisa` is offered |
@@ -206,7 +214,10 @@ flowchart LR
     PT[Portable: ST20 board + smart battery on I2C0]
     SA[SA-5: ST10 module + STM32 amplifier controller]
     AD[SoundTouch adapter: SCM or SM2 + Bose link UART to the host]
+  end
+  subgraph Untested["Untested (ADR 0144, never run)"]
     S3[Series III: ST10 module + panel + rear Ethernet]
+    S30[ST30 Series I/II: ST20 board]
   end
   W1 --- LAN
   W2 --- LAN
@@ -289,7 +300,7 @@ into the speaker:
 flowchart LR
   CI[build.yml] --> STU[SoundTap-X.Y.Z.stu]
   CI --> PRE["SoundTap-X.Y.Z-preview.stu<br/>same payloads, preview installer"]
-  STU -->|first install| S17[stock updater :17008] --> INST[soundtap-installer]
+  STU -->|"first install, untested models too"| S17[stock updater :17008] --> INST[soundtap-installer]
   PRE -->|first install, preview models only| S17
   STU -->|upload, key held on the speaker| API["POST /api/firmware"] --> TRIAL{"running slot<br/>on trial?"}
   STU -->|newer signed release, one confirmation, no key| CORE["POST /api/update<br/>downloads and streams"] --> TRIAL
@@ -311,6 +322,9 @@ and its kept log names the caller ([ADR 0113](../decisions/0113-threat-model.md)
 [hardware test](../hardware/hardware-test.md) check that line on each model.
 A preview model installs only from the preview package, which differs from the main one in its
 installer (module 0) alone and has its own `.sig` and feed ([ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md)).
+An untested model takes the main package and is in the main feed, from the first release whose
+installer takes it; `install.sh` and `install.ps1` look for the model's device in the release's feed
+before they offer it, since the site they come from is published from `main` ([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md)).
 On an untested model (`untested` in `os/models.json`) a trial boot also waits for its owner
 ([ADR 0144](../decisions/0144-untested-models-in-the-ordinary-package.md); `ownerTrial` in
 `app/cmd/soundtapd`): `POST /api/trial` keeps the approval in `trial-approved` on `/mnt/nv`, and this
@@ -528,7 +542,7 @@ flowchart LR
   build published as a GitHub prerelease and signed without the per-model hardware reports. Only a
   speaker that runs an alpha is offered one; it moves on to newer alphas and to the release.
 - `install.sh` and `install.ps1` admit a stock speaker by one table,
-  `docs/installer/versions.json`: the supported models, the previews and the models not
+  `docs/installer/versions.json`: the supported models, the untested ones, the previews and the models not
   supported yet, whatever their Bose software version
   ([ADR 0008](../decisions/0008-one-universal-stu.md)).
 - The documentation is also a site, <https://stein155.github.io/soundtap/> (`mkdocs.yml`,

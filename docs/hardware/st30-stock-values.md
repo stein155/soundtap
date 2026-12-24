@@ -1,6 +1,6 @@
 # ST30 and Series III: stock's own values
 
-Preview. Nothing on this page was seen on a SoundTouch 30 or on a Series III. It compares what
+Untested. Nothing on this page was seen on a SoundTouch 30 or on a Series III. It compares what
 Bose's 27.0.6 packages give the SoundTouch 30 (`mojo`) and the SoundTouch 20 (`spotty`), on the
 scm and the sm2 module ([source register](../../os/stock/PROVENANCE.md#reverse-engineering-source-register)).
 The device trees differ in the codec script's name and in the [sync-out clock](st30-sync-out.md),
