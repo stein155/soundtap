@@ -1286,7 +1286,7 @@ func TestARestartedDaemonKeepsTheNetwork(t *testing.T) {
 
 // A Wi-Fi restart after a restarted soundtapd kept the station closes the kept control
 // session. Left open, each one held a socket, its reader and a client socket file in
-// /run/soundtap, and stayed attached to wpa_supplicant's events until soundtapd ended.
+// /run/soundtap until soundtapd ended.
 func TestARestartAfterAKeptStationClosesItsSession(t *testing.T) {
 	t.Parallel()
 
@@ -1314,6 +1314,10 @@ func TestARestartAfterAKeptStationClosesItsSession(t *testing.T) {
 
 	// The new daemon clears the problem once it has found the station joined and kept it.
 	bench.eventually("the new daemon kept the station", func() bool { return problems() > problemsBefore })
+
+	if n := countPrefix(bench.sys.Calls(), "wpa_supplicant "); n != 1 {
+		t.Fatalf("wpa_supplicant ran %d times; want it kept", n)
+	}
 
 	next.Restart()
 	bench.eventually("the join after the restart", func() bool { return bench.joinCount() == 2 })

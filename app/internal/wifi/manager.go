@@ -408,7 +408,7 @@ func (m *Manager) adoptStation(ctx context.Context) (adoption, bool) {
 	m.problem("")
 
 	// Closed on either way out: a transition cut short (a Wi-Fi restart, the setup AP) left
-	// it open, attached to wpa_supplicant, until soundtapd ended.
+	// its socket, reader and client socket file behind until soundtapd ended.
 	lost := m.watch(ctx, sess, nil)
 	sess.close()
 
