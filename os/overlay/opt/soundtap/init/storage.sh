@@ -24,8 +24,8 @@ nv_dir() {
 # a failed redirection on a special built-in ends a non-interactive shell, and read-only flash
 # is the case this has to survive.
 nv_writable() {
-	rm -rf "$1/.writable.$$" 2>/dev/null || return 1
-	true >"$1/.writable.$$" 2>/dev/null || return 1
+	rm -rf "$1/.writable.$$" 2>/dev/null || return 1  # read-only flash: the caller says what follows
+	true >"$1/.writable.$$" 2>/dev/null || return 1  # read-only flash: the caller says what follows
 	rm -f "$1/.writable.$$" 2>/dev/null || true  # it was made, which was the question
 }
 
