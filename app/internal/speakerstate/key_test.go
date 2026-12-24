@@ -355,3 +355,29 @@ func TestResumeIfPlaysTheLocationWhenTheSlotChanged(t *testing.T) {
 			resumed, err, playing, spk.SelectedSlot(), played)
 	}
 }
+
+// A Spotify preset is pressed even when the location played moved on from it: the phone
+// moves Spotify's location on, and only the key starts Spotify itself.
+func TestResumeIfPressesASpotifyPreset(t *testing.T) {
+	t.Parallel()
+
+	const stored = "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"
+
+	ctx := t.Context()
+	spk := speakerstate.New()
+	spk.OnSpotifyPreset(func(string) {}) // librespot
+
+	err := spk.StorePreset(ctx, 1, "SPOTIFY", "uri", stored, "Road trip", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resumed, err := spk.ResumeIf(ctx, 1, "SPOTIFY", "spotify:album:4aawyAB9vmqN3uQ7FjRGTy", "Song", "",
+		func(status *speakerstate.StatusSnapshot) bool { return status.Standby })
+
+	playing, nowErr := spk.NowPlaying(ctx)
+	if !resumed || err != nil || nowErr != nil || playing.Location != stored || spk.SelectedSlot() != 1 {
+		t.Fatalf("played %v, %v, now %+v, slot %d; want preset 1 pressed",
+			resumed, err, playing, spk.SelectedSlot())
+	}
+}

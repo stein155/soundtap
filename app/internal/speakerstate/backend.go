@@ -435,8 +435,9 @@ func (s *Speaker) Key(ctx context.Context, key string) error {
 // ResumeIf plays preset slot as its key does, or with slot 0 selects source at location
 // as Select does, only if approve approves the speaker's state: the check and the change share
 // one hold of the lock, so a key, a selection or a volume change cannot come between them.
-// A slot that no longer holds location (the owner changed or moved that preset since it
-// started) is not pressed: location is selected as with slot 0. It says whether it played.
+// A slot that no longer holds a station or UPnP location (the owner changed or moved that
+// preset since it started) is not pressed: location is selected as with slot 0. It says
+// whether it played.
 func (s *Speaker) ResumeIf(
 	ctx context.Context, slot int, source, location, name, art string, approve func(*StatusSnapshot) bool,
 ) (bool, error) {
@@ -448,7 +449,11 @@ func (s *Speaker) ResumeIf(
 	if slot > 0 {
 		moved := false
 		played := s.pressKey("PRESET_"+strconv.Itoa(slot), speaker.OriginOf(ctx), func(status *StatusSnapshot) bool {
-			moved = s.presets[slot].Location != location // pressKey holds the lock
+			// pressKey holds the lock. Only a station or a UPnP item can be played by its
+			// location; a Spotify preset is pressed, since the phone moves its location on.
+			held := s.presets[slot]
+			moved = (source == sourceTuneIn || source == sourceUPnP) &&
+				(held.Source != source || held.Location != location)
 
 			return !moved && approve(status)
 		})
