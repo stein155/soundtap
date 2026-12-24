@@ -1254,7 +1254,7 @@ an SM2 Lifestyle adapter (`lisa2`), which they cannot tell apart from it.
 | Keypad, lamps and display as mapped from stock | open | open | open | open | open: panel, Wi-Fi lamp | not offered |
 | Wired Ethernet takes a lease, where the board has a port | unknown: not mapped | open | open: rear port (`lisa2`); unknown: not mapped (`lisa`) | unknown: not mapped | open: rear port | not offered |
 | Board-specific: the gauge reads, the charger polarity, charging by stock's rules, standby after 20 idle minutes on battery; SHIP only on DC above 13 V or a pack that stays at 1 % | open | n/a | n/a | n/a | n/a | n/a |
-| Board-specific: the amplifier controller's state and faults read, writes only at 0x06 and 0x11 | n/a | open | n/a | n/a | n/a | n/a |
+| Board-specific: the amplifier controller's state and faults read, writes only at 0x06 and 0x11; AUX plays, and from which socket; the one button held for ten seconds starts setup mode | n/a | open | n/a | n/a | n/a | n/a |
 | Board-specific: the Bose link master selects the adapter, hands the volume over and takes the host remote's keys | n/a | n/a | open | n/a | n/a | n/a |
 | Board-specific: the sync-out clock runs and the speaker plays cleanly with it ([sync-out](st30-sync-out.md)); in a group its sound is not audibly ahead of or behind the others ([values](st30-stock-values.md)) | n/a | n/a | n/a | open | open (`mojo3`) | n/a |
 

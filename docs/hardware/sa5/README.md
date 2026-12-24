@@ -39,8 +39,8 @@ inverted). The STM32 is not in the digital audio path.
 | 0x01 | 64 | Firmware version | read |
 | 0x04 | 1 | ampState, 1 = on | polled every 100 ms |
 | 0x06 | 1 | i2sClocksValid | **written**: 1 after the clocks run, 0 before they stop |
-| 0x10 | 4 | Thermal attenuation, an IEEE-754 single | polled every second; the host applies it |
-| 0x11 | 1 | sourceSelect, `'1'`..`'3'` | **written** |
+| 0x10 | 4 | Thermal attenuation in dB, 24 fraction bits, at most 12 | polled every second; the host applies it |
+| 0x11 | 1 | sourceSelect, 1..3; 0 (no input) after a reset | **written** when AUX starts |
 | 0x12 | 1 | Interrupt status: bit 0 state changed, bit 4 fault | polled |
 
 The interrupt line (gpio0_16) sits on a pad stock muxes elsewhere, so stock polls instead.
@@ -60,10 +60,13 @@ Stopping runs the other way: mute, wait 1 s, standby, wait 1 s, clocks valid = 0
 **SoundTap** (`os/overlay/opt/soundtap/init/audio.sh`, `app/internal/hw/stm32amp`, `app/cmd/soundtapd/sa5.go`):
 - runs stock's boot sequence once in init (`sa5_amp_start`), then hands ampstby to soundtapd
   as its amplifier power line, so the line goes high when the speaker plays, as stock's;
-- sets clocks valid when it starts;
+- selects input 1 and sets clocks valid when it starts, and again every second while the
+  amplifier is off: a controller that missed either starts no amplifier or plays no AUX;
 - polls the state and fault, and mutes on a fault;
 - unmutes only 100 ms after ampState reads 1, as stock;
-- trims the source bus by the thermal gain, as stock did in the miniDSP.
+- trims the source bus by the thermal attenuation, as stock did in the miniDSP;
+- starts setup mode when the one button is held for ten seconds. Stock does so on a hold too; a tap
+  is SoundTap's own source key.
 
 `Write` refuses every register except 0x06 and 0x11.
 
@@ -83,7 +86,7 @@ SoundTap's U-Boot, as stock's does: two reads 50 ms apart must agree (`rt_single
 ## Open on hardware
 
 - That the button reads low when held, and that the gesture runs.
-- Which input sourceSelect 1–3 picks.
+- Which socket sourceSelect 1 to 3 picks. SoundTap offers only the first.
 - The amplifier start: that init's sequence (ampstby low, the reset pulse, ampstby raised
   later by soundtapd) brings the controller up and the amplifier on. The sequence and the
   lines are stock's; nobody has run it on an SA-5.
@@ -91,5 +94,5 @@ SoundTap's U-Boot, as stock's does: two reads 50 ms apart must agree (`rt_single
   stock ampstby is high while the controller is held in reset, until this sequence runs. On
   SoundTap stm32reset is an undriven input from power-on until the init step, at whatever
   level the board gives it.
-- ampstby as soundtapd's power line. SoundTap puts the amplifier in standby 50 ms after the
-  mute (100 ms at shutdown) where stock waits 1 s. Whether that pops is not known.
+- ampstby as soundtapd's power line. SoundTap puts the amplifier in standby 1 s after the mute, as
+  stock, but 100 ms after it at shutdown. Whether that pops is not known.

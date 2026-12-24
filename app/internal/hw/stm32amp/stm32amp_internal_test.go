@@ -4,11 +4,14 @@
 package stm32amp
 
 import (
+	"context"
+	"encoding/binary"
 	"errors"
 	"log/slog"
 	"math"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -16,6 +19,7 @@ var errNack = errors.New("nack")
 
 // fakeBus is amp controller: [0x00, reg] sets the read pointer, [reg, v] writes.
 type fakeBus struct {
+	mu     sync.Mutex
 	regs   map[byte][]byte
 	ptr    byte
 	writes [][]byte
@@ -23,6 +27,9 @@ type fakeBus struct {
 }
 
 func (b *fakeBus) Write(msg []byte) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
 	if b.fail > 0 {
 		b.fail--
 
@@ -42,23 +49,50 @@ func (b *fakeBus) Write(msg []byte) error {
 }
 
 func (b *fakeBus) Read(p []byte) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
 	copy(p, b.regs[b.ptr])
 
 	return nil
 }
 
+// set writes registers behind the supervisor's back; one byte each.
+func (b *fakeBus) set(value byte, regs ...byte) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	for _, reg := range regs {
+		b.regs[reg] = []byte{value}
+	}
+}
+
+// ready reports whether the controller has its input and its clocks.
+func (b *fakeBus) ready() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.regs[RegSourceSelect][0] == 1 && b.regs[RegI2SClocksValid][0] == 1
+}
+
+func (b *fakeBus) written() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return len(b.writes)
+}
+
 func newAmp(regs map[byte][]byte) (*Amp, *fakeBus) {
-	bus := &fakeBus{regs: regs, ptr: 0, writes: nil, fail: 0}
+	bus := &fakeBus{mu: sync.Mutex{}, regs: regs, ptr: 0, writes: nil, fail: 0}
 	amp := New(bus)
 	amp.sleep = func(time.Duration) {}
 
 	return amp, bus
 }
 
-func float(g float32) []byte {
-	u := math.Float32bits(g)
-
-	return []byte{byte(u), byte(u >> 8), byte(u >> 16), byte(u >> 24)}
+// decibels is the thermal register's bytes for db: 2^24 units a decibel, little endian.
+func decibels(db float64) []byte {
+	return binary.LittleEndian.AppendUint32(nil, uint32(db*unitsPerDecibel))
 }
 
 func TestReadSetsThePointerFirst(t *testing.T) {
@@ -118,7 +152,13 @@ func TestAttenuation(t *testing.T) {
 	for _, testCase := range []struct {
 		raw  []byte
 		want float64
-	}{{float(0.5), 0.5}, {float(1), 1}, {float(1.7), 1}, {[]byte{0, 0, 0, 0}, 1}, {float(-0.2), 0}} {
+	}{
+		{decibels(0), 1},
+		{[]byte{0, 0, 0, 1}, 0.891251}, // 1 dB, as the controller's firmware stores it
+		{decibels(6), 0.501187},
+		{decibels(12), 0.251189},
+		{[]byte{0xff, 0xff, 0xff, 0xff}, 0.251189}, // more than it ever asks for
+	} {
 		amp, _ := newAmp(map[byte][]byte{RegThermalAttenuation: testCase.raw})
 
 		gain, _ := amp.Attenuation()
@@ -170,7 +210,7 @@ func TestUnmuteWaitsForTheAmplifier(t *testing.T) {
 func TestSupervisorFaultAndThermal(t *testing.T) {
 	t.Parallel()
 
-	amp, _ := newAmp(map[byte][]byte{RegAmpState: {1}, RegInterruptStatus: {0}, RegThermalAttenuation: float(1)})
+	amp, _ := newAmp(map[byte][]byte{RegAmpState: {1}, RegInterruptStatus: {0}, RegThermalAttenuation: decibels(0)})
 	faults, gains := 0, []float64{}
 	sup := &Supervisor{
 		Amp: amp, OnFault: func() { faults++ }, OnAttenuation: func(gain float64) { gains = append(gains, gain) },
@@ -186,14 +226,67 @@ func TestSupervisorFaultAndThermal(t *testing.T) {
 	}
 
 	amp.bus.(*fakeBus).regs[RegInterruptStatus] = []byte{0x11}
-	amp.bus.(*fakeBus).regs[RegThermalAttenuation] = float(0.25)
+	amp.bus.(*fakeBus).regs[RegThermalAttenuation] = decibels(6)
 
 	sup.Step()
 	sup.StepThermal()
 	sup.Step()
 	sup.StepThermal()
 
-	if faults != 1 || len(gains) != 1 || gains[0] != 0.25 {
-		t.Fatalf("faults %d gains %v, want one fault and one 0.25", faults, gains)
+	if faults != 1 || len(gains) != 1 || math.Abs(gains[0]-0.501187) > 1e-6 {
+		t.Fatalf("faults %d gains %v, want one fault and one of 6 dB", faults, gains)
 	}
+}
+
+// Until its amplifier is on the controller is told its input and the clocks again: one lost
+// write must not leave the speaker silent until soundtapd restarts.
+func TestAControllerThatMissedItsSetUpIsToldAgain(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		amp, bus := newAmp(map[byte][]byte{
+			RegAmpState: {0}, RegInterruptStatus: {0}, RegThermalAttenuation: decibels(0),
+		})
+		sup := &Supervisor{
+			Amp: amp, OnFault: nil, OnAttenuation: nil, Log: slog.New(slog.DiscardHandler),
+			mu: sync.Mutex{}, on: false, onSince: time.Time{}, fault: false, thermal: 0, now: nil,
+		}
+		done := make(chan struct{})
+
+		go func() { sup.Run(ctx); close(done) }()
+
+		time.Sleep(50 * time.Millisecond)
+		synctest.Wait()
+
+		if !bus.ready() {
+			t.Fatal("not set up at the start")
+		}
+
+		bus.set(0, RegSourceSelect, RegI2SClocksValid) // it restarted
+
+		time.Sleep(1200 * time.Millisecond)
+		synctest.Wait()
+
+		if !bus.ready() {
+			t.Fatal("not set up again")
+		}
+
+		bus.set(1, RegAmpState)
+
+		time.Sleep(200 * time.Millisecond)
+		synctest.Wait()
+
+		writes := bus.written()
+
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+
+		if bus.written() != writes {
+			t.Fatal("set up again while the amplifier is on")
+		}
+
+		cancel()
+		<-done
+	})
 }

@@ -34,8 +34,8 @@ const (
 	RegVersion            = 0x01 // 64-byte string
 	RegAmpState           = 0x04 // 1 = the amplifier is on
 	RegI2SClocksValid     = 0x06 // the host's McASP clocks run (1) or are about to stop (0)
-	RegThermalAttenuation = 0x10 // IEEE-754 single: the gain the host must apply
-	RegSourceSelect       = 0x11 // analogue input, '1'..'3'
+	RegThermalAttenuation = 0x10 // decibels the host must take off, unsigned with 24 fraction bits
+	RegSourceSelect       = 0x11 // analogue input, 1..3; 0 after a reset, no input
 	RegInterruptStatus    = 0x12 // bit 0 amp state changed, bit 4 amp fault
 )
 
@@ -45,12 +45,23 @@ const (
 	maxRounds      = 5
 	ampPoll        = 100 * time.Millisecond
 	thermalPoll    = time.Second
+	// setUpAgain is how often a controller whose amplifier is off is told its set-up again.
+	setUpAgain = time.Second
+
+	// auxInput is the analogue input AUX plays: stock's aux://1, the first of its three.
+	auxInput = 1
+
+	// The thermal attenuation's scale: raw units per decibel, and the most the controller
+	// asks for.
+	unitsPerDecibel  = 1 << 24
+	maxThermalDB     = 12
+	decibelsPerTenth = 20 // an amplitude ratio of ten
 )
 
 // Register sizes in bytes (stock snd-burnspa's register table).
 const (
 	versionLen     = 64 // RegVersion: the version string
-	attenuationLen = 4  // RegThermalAttenuation: an IEEE-754 single
+	attenuationLen = 4  // RegThermalAttenuation
 	byteLen        = 1  // every other register
 )
 
@@ -179,20 +190,18 @@ func (a *Amp) Faulted() (bool, error) {
 	return err == nil && raw[0]&interruptFault != 0, err
 }
 
-// Attenuation is the thermal gain the controller asks for, clamped to 0..1 (1: none).
+// Attenuation is the gain that takes off the decibels the controller asks for while the
+// amplifier is hot, 1 for none. Its firmware stores decibels times 2^24, and stock's APServer
+// reads them back as such.
 func (a *Amp) Attenuation() (float64, error) {
 	raw, err := a.Read(RegThermalAttenuation)
 	if err != nil {
 		return 1, err
 	}
 
-	gain := float64(math.Float32frombits(binary.LittleEndian.Uint32(raw)))
-	if math.IsNaN(gain) || gain > 1 || gain == 0 && raw[0]|raw[1]|raw[2]|raw[3] == 0 {
-		// An unset register reads 0: no attenuation rather than silence.
-		return 1, nil
-	}
+	decibels := min(float64(binary.LittleEndian.Uint32(raw))/unitsPerDecibel, maxThermalDB)
 
-	return math.Max(gain, 0), nil
+	return math.Pow(10, -decibels/decibelsPerTenth), nil //nolint:mnd // decibels are powers of ten
 }
 
 // Supervisor tells the controller the clocks run, then watches its state, fault and thermal
@@ -247,10 +256,8 @@ func (s *Supervisor) Run(ctx context.Context) {
 		s.Log.Warn("SA-5 amplifier controller does not answer", "err", err)
 	}
 
-	err = s.Amp.Write(RegI2SClocksValid, 1)
-	if err != nil {
-		s.Log.Warn("SA-5: i2sClocksValid", "err", err)
-	}
+	s.setUp()
+
 	defer func() {
 		err := s.Amp.Write(RegI2SClocksValid, 0)
 		if err != nil {
@@ -265,7 +272,7 @@ func (s *Supervisor) Run(ctx context.Context) {
 	amp := time.NewTicker(ampPoll)
 	defer amp.Stop()
 
-	lastThermal := time.Time{}
+	lastThermal, lastSetUp := time.Time{}, time.Now()
 
 	for {
 		s.Step()
@@ -274,6 +281,14 @@ func (s *Supervisor) Run(ctx context.Context) {
 			s.StepThermal()
 
 			lastThermal = time.Now()
+		}
+
+		// A controller that missed the set-up, or restarted, never starts the amplifier. Told
+		// twice, it does nothing new.
+		if ampOn, _, _ := s.State(); !ampOn && time.Since(lastSetUp) >= setUpAgain {
+			s.setUp()
+
+			lastSetUp = time.Now()
 		}
 
 		select {
@@ -324,6 +339,15 @@ func (s *Supervisor) StepThermal() {
 
 	if changed && s.OnAttenuation != nil {
 		s.OnAttenuation(gain)
+	}
+}
+
+// setUp tells the controller which input AUX plays and that the clocks run, without which it
+// does not start the amplifier.
+func (s *Supervisor) setUp() {
+	err := errors.Join(s.Amp.Write(RegSourceSelect, auxInput), s.Amp.Write(RegI2SClocksValid, 1))
+	if err != nil {
+		s.Log.Warn("SA-5: setting up the amplifier controller", "err", err)
 	}
 }
 

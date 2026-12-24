@@ -39,6 +39,10 @@ The module keeps its symbols. Its register table gives, per register, the number
 - A read sends `[0x00, register]` and then receives in a separate message. A write sends
   `[register, value]`, the value little endian.
 - `i2c_delay` is 200 µs and `max_retry` is 5.
+- thermalAttenuation is decibels times 2^24, unsigned, 12 dB at most. The controller's own firmware
+  (`STM32_Burns_v1.0.2.182.hex`, 0x0800373c) stores it so, and APServer reads it back so (0x12e44c)
+  and takes it off as 10^(dB/20).
+- sourceSelect is a number, 1 to 3. The controller starts at 0, which picks no input.
 - In interruptStatus, bit 0 is the amplifier-state notice and bit 4 the amplifier fault.
 - The probe drives gpio75 low, waits 200 ms, drives gpio70 low, waits 200 ms and drives gpio70
   high.

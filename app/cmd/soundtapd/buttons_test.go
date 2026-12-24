@@ -639,6 +639,39 @@ func TestSourceToggleHoldSelectsBluetooth(t *testing.T) {
 	})
 }
 
+// The SA-5 and the adapter have one key. Held for ten seconds it starts setup mode, once, and
+// let go before that it does not.
+func TestTheOnlyKeyHeldStartsSetupMode(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		handler, _ := testHandler()
+		handler.auxHoldBT = true
+
+		var setups atomic.Int32
+
+		handler.setupHold = func() { setups.Add(1) }
+
+		handler.Handle(12, true, "SOURCE_TOGGLE")
+		time.Sleep(chordHold - time.Second)
+		handler.Handle(12, false, "SOURCE_TOGGLE")
+		time.Sleep(chordHold)
+
+		if got := setups.Load(); got != 0 {
+			t.Fatalf("setup mode started %d times after nine seconds", got)
+		}
+
+		handler.Handle(12, true, "SOURCE_TOGGLE")
+		time.Sleep(3 * chordHold)
+		handler.Handle(12, false, "SOURCE_TOGGLE")
+		synctest.Wait()
+
+		if got := setups.Load(); got != 1 {
+			t.Fatalf("setup mode started %d times after a long hold, want once", got)
+		}
+	})
+}
+
 // Without Bluetooth, SOURCE_TOGGLE uses the simple press behaviour.
 func TestSourceToggleWithoutBluetoothStillWorks(t *testing.T) {
 	t.Parallel()

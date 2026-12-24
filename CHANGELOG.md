@@ -62,6 +62,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - SoundTouch 30 (preview): the amplifier now gets four seconds to start before the sound comes on and stays on for four seconds after it stops, as with Bose's software. Before, it got the three seconds of the SoundTouch 20.
 - SoundTouch 20 and 30 Series III (preview): SoundTap now switches the amplifier on to play and off afterwards, as Bose's software does. Before, the amplifier stayed on, muted, also in standby.
 - SoundTouch SA-5 (preview): the sound chip now gets its settings. Before, SoundTap took them for incomplete and refused them, which left the SA-5 silent.
+- SoundTouch SA-5 (preview): a warm amplifier now turns the sound down a little, as with Bose's software. Before, it went almost silent until the amplifier had cooled.
+- SoundTouch SA-5 (preview): AUX now plays its first input. Before, no input was chosen, so AUX stayed silent.
+- SoundTouch SA-5 (preview): sound now starts within about a second after standby. Before, it took three.
+- SoundTouch SA-5 and SoundTouch adapter (preview): hold the button for ten seconds to start or stop the setup network. Before, a speaker whose Wi-Fi had changed could only be reached with a cable or a USB stick.
 - SoundTouch Portable (preview): a report from the battery, such as too hot or too cold, no longer switches the speaker off. A serious battery fault now stops charging and nothing else, as with Bose's software.
 - SoundTouch Portable (preview): a battery that switched itself off is now woken when you plug in the charger. Before, the speaker waited for the battery to answer and never charged it.
 - SoundTouch Portable (preview): one wrong reading of an empty battery no longer switches the speaker off.

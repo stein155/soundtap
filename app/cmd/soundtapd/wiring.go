@@ -632,7 +632,12 @@ func startPanel(ctx context.Context, wiring *audioWiring, pack *batteryPack) {
 	goSafe("buttons", func() {
 		buttonsLog := log.With("comp", "buttons")
 		keys := func(btPair func()) *buttonHandler {
-			return panelKeys(speaker, wiring.keys, chords, feedback, chime, btPair, auxHoldBT, buttonsLog)
+			handler := panelKeys(speaker, wiring.keys, chords, feedback, chime, btPair, auxHoldBT, buttonsLog)
+			if board.SingleButton {
+				handler.setupHold = chordAction(chords, chordSetup)
+			}
+
+			return handler
 		}
 		runButtons(ctx, layoutFor(wiring.home).buttonsUserMap, speaker, keys, btPair, buttonsLog)
 	})

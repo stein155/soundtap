@@ -49,8 +49,22 @@ const (
 	chordMeant = time.Second
 )
 
-// chordUpdate names the runtime update chord.
-const chordUpdate = "update"
+// The names of the runtime update chord and the setup mode one.
+const (
+	chordUpdate = "update"
+	chordSetup  = "setup-mode"
+)
+
+// chordAction is what the chord called name does, nil without one.
+func chordAction(chords []chord, name string) func() {
+	for _, c := range chords {
+		if c.name == name {
+			return c.action
+		}
+	}
+
+	return nil
+}
 
 // recoveryChords are front-panel escape hatches for when the network is unreachable, and
 // stock's runtime update check. A nil update leaves that chord out: the Wireless Link has
@@ -60,7 +74,7 @@ func recoveryChords(factoryReset, setupMode, update func()) []chord {
 		// Stock: preset 1 + volume down, ten seconds.
 		{name: "factory-reset", keys: []string{"PRESET_1", keyVolumeDown}, hold: chordHold, action: factoryReset},
 		// Stock: preset 2 + volume down, held until the light turns amber.
-		{name: "setup-mode", keys: []string{"PRESET_2", keyVolumeDown}, hold: chordHold, action: setupMode},
+		{name: chordSetup, keys: []string{"PRESET_2", keyVolumeDown}, hold: chordHold, action: setupMode},
 		// The Wireless Link has only these two keys, and a network that went away left it
 		// with no way into setup short of a USB update. Our gesture, see docs/hardware/wla/buttons.md.
 		{
@@ -141,6 +155,8 @@ type buttonHandler struct {
 	feedback  func(string)
 	chime     func()                // fires once after a successful preset store (nil = no tone)
 	auxHoldBT bool                  // SOURCE_TOGGLE held for holdToStore selects Bluetooth
+	setupHold func()                // fires after SOURCE_TOGGLE held for chordHold on a one-key box (nil = none)
+	setupTime *time.Timer           // running while that key is down
 	btPair    func()                // fires after BLUETOOTH held for holdToStore (nil = disabled)
 	holds     map[int]*time.Timer   // preset hold-to-store, keyed by device index
 	repeats   map[int]chan struct{} // volume auto-repeat, closed on release
@@ -355,6 +371,10 @@ func (h *buttonHandler) chordReleased(action string) bool {
 
 // dispatchRelease acts on a release that is neither a confirmation nor part of a chord.
 func (h *buttonHandler) dispatchRelease(index int, action string) {
+	if action == keySourceToggle && h.setupTime != nil {
+		h.setupTime.Stop()
+	}
+
 	switch {
 	case strings.HasPrefix(action, "PRESET_"):
 		h.presetReleased(index, action)
@@ -370,6 +390,10 @@ func (h *buttonHandler) dispatchRelease(index int, action string) {
 
 // dispatchPress acts on a press that is neither a confirmation nor part of a chord.
 func (h *buttonHandler) dispatchPress(index int, action string) {
+	if action == keySourceToggle && h.setupHold != nil {
+		h.armSetupHold()
+	}
+
 	switch {
 	case strings.HasPrefix(action, "PRESET_"):
 		h.presetPressed(index, action)
@@ -872,6 +896,20 @@ func (h *buttonHandler) sourceTogglePressed(index int) {
 	h.armHold(index, func() {
 		h.log.Info("source hold: selecting Bluetooth")
 		h.sp.ApplyKey(sourceBluetooth)
+	})
+}
+
+// armSetupHold starts setup mode once the speaker's only key is held as long as the others'
+// setup keys (recoveryChords). It is also the source key, so the hold passes Bluetooth on the
+// way.
+func (h *buttonHandler) armSetupHold() {
+	if h.setupTime != nil {
+		h.setupTime.Stop() // a release that was missed
+	}
+
+	h.setupTime = time.AfterFunc(chordHold, func() {
+		h.log.Warn("source key held: setup mode")
+		h.setupHold()
 	})
 }
 

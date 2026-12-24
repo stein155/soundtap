@@ -58,6 +58,9 @@ type Model struct {
 	KeypadDev      string // one-byte ASCII press/release event device
 	IRDev          string // Bose infrared receiver char device ("" = model has none)
 	BTUart         string // Bluetooth HCI UART
+	// SingleButton is a box whose one key is the source key: held, it starts setup mode, for
+	// which every other model has two keys (stock hasSingleButton, on burns and lisa).
+	SingleButton bool
 	// Battery is a smart battery pack and charger (internal/hw/battery): the Portable only.
 	Battery bool
 	// STM32Amp is the SA-5's amplifier controller on I2C1 (internal/hw/stm32amp).
@@ -135,6 +138,11 @@ const st20Prebuffer = 6 * time.Second
 // mojoAmpPowerDelay is APConfig-mojo.xml's ampstby delay, on both modules; APConfig-spotty.xml
 // says 3000 ms.
 const mojoAmpPowerDelay = 4 * time.Second
+
+// sa5AmpPowerDelay is what stock waits between the SA-5's mute and its standby. On the way up
+// stock waits for the controller's own word (stm32amp.Supervisor.MayUnmute), which holds the
+// mute here as well.
+const sa5AmpPowerDelay = time.Second
 
 // st10 (rhino sm2) — the confirmed profile; see docs/hardware/st10/hardware-contract.md.
 func st10() Model {
@@ -311,6 +319,8 @@ func sa5() Model {
 	profile.AICConfig = "burns_sm2_normal.cfg"
 	profile.LEDDir = ledClassDir
 	profile.STM32Amp = true
+	profile.AmpPowerDelay = sa5AmpPowerDelay
+	profile.SingleButton = true
 	profile.ChimeVolume = 25 // APConfig-burns.xml
 	// Shepherd-burns.xml starts scmmond without --amp-faults: the controller reports the
 	// amplifier's faults (sa5.go), not the ST10's fault line.
@@ -339,6 +349,7 @@ func adapter() Model {
 	profile.IRDev = ""
 	profile.LEDDir = ledClassDir
 	profile.HostLink, profile.HostLinkDev = true, "/dev/ttyS0"
+	profile.SingleButton = true
 	profile.DefaultVolume = 30
 	profile.WakeVolumeMax, profile.WakeVolumeMin = 100, 0
 
