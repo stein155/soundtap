@@ -13,12 +13,12 @@ other hardware workers.
 
 | variable | read in | meaning | unset |
 |---|---|---|---|
-| `MODEL` | `internal/hw/model/model.go` | model key (`st10`, `st20`, `wla`, ...), used only when the board reports no variant | `st10` |
+| `MODEL` | `internal/hw/model/model.go` | model key (`st10`, `st20`, `wla`, ...), used only when the board reports no variant | the unknown profile, which drives no hardware (so does a name that is not a model); init sets it from the board |
 | `MUTE_GPIO` | `cmd/soundtapd/hardware.go`, `internal/hw/amp.go` | sysfs value file of the amplifier mute line | model table |
 | `AMP_POWER_GPIO` | `cmd/soundtapd/hardware.go`, `internal/hw/amp.go` | sysfs value file of the amplifier power line | model table |
 | `AMP_FAULT_GPIO` | `internal/hw/ampfault.go` | GPIO number of the amplifier fault input; ignored on a model without one | model table (`88` for ST10, `56` for ST20); `0` disables |
 | `AIC_GPIO_SPI` | `cmd/soundtapd/codec_gain.go` | `1`: the codec is reached over bit-banged GPIO SPI, not spidev | spidev |
-| `AUDIO_NOINIT` | `internal/hw/amp.go`, `cmd/soundtapd/codec_gain.go`, `cmd/soundtapd/player_setup.go` | `1`: skip daemon codec initialisation/gain setup and mute/amp-power writes | hardware is driven |
+| `AUDIO_NOINIT` | `internal/hw/amp.go`, `cmd/soundtapd/codec_gain.go`, `cmd/soundtapd/hardware.go`, `cmd/soundtapd/player_setup.go` | `1`: skip daemon codec initialisation/gain setup and mute, amp-power and amp-standby writes | hardware is driven |
 | `AUDIO_EXTERNAL_INIT` | `cmd/soundtapd/player_setup.go` | `1`: the init script already brought the codec up | soundtapd does it |
 | `AUDIO_DEV` | `cmd/soundtapd/audio_mix.go`, `cmd/soundtapd/codec_gain.go` | playback device, `alsa:<card>` | model default |
 | `AUDIO_BUS` | `cmd/soundtapd/audio_mix.go`, `internal/web/debug.go` | the source bus FIFO (debug bundle) | `/run/soundtap/source.pcm` |
@@ -56,4 +56,4 @@ The defaults above follow the daemon readers, especially
 [`procs.go`](../../app/cmd/soundtapd/procs.go). The firmware-provided values come from
 [`os/overlay/etc/init.d/soundtap`](../../os/overlay/etc/init.d/soundtap) and its modules in
 [`os/overlay/opt/soundtap/init/`](../../os/overlay/opt/soundtap/init/). The documentation
-check covers variable names, not the meanings or defaults in this table.
+check covers variable names and the *read in* column, not the meanings or defaults in this table.
