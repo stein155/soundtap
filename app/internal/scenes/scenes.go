@@ -44,6 +44,12 @@ const (
 	// maxRev is the highest revision taken from another speaker: far past any clock, and low
 	// enough that the next change still counts up from it.
 	maxRev = 1 << 52
+	// aheadLimit is how far past this speaker's clock another one's change may be stamped. One
+	// further ahead came from a wrong clock or no speaker at all, and every change after it
+	// would count up from it, past maxRev, where the speakers drop it.
+	aheadLimit = 24 * time.Hour
+	// clockYear: before it, this speaker's clock is not set yet.
+	clockYear = 2026
 	// fileMode matches the favorites': what the user listens to is theirs.
 	fileMode = 0o600
 	// idRandom is how many random bytes end an id, against two speakers making one in the
@@ -264,6 +270,11 @@ func (s *Store) Remove(sceneID string) error {
 func (s *Store) Merge(theirs []Record) ([]Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	if now := s.now(); now.Year() >= clockYear {
+		latest := now.Add(aheadLimit).UnixMilli()
+		theirs = slices.DeleteFunc(slices.Clone(theirs), func(r Record) bool { return r.Rev > latest })
+	}
 
 	next, changed := merged(s.records, theirs)
 	if len(changed) == 0 {
