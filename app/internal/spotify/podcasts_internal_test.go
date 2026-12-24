@@ -4,13 +4,18 @@
 package spotify
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The fixtures in testdata/ are answers a Wireless Link's session got from Spotify on
@@ -244,6 +249,73 @@ func TestFollowedShowsLatestFirstAcrossPages(t *testing.T) {
 
 	if len(ctl.calls) != 2 || ctl.calls[1] != "/shows?token=p2" {
 		t.Fatalf("calls = %v", ctl.calls)
+	}
+}
+
+// One show's metadata that does not come before the deadline fails the list: the shows read
+// by then are not all the user follows, and the page would show them as that.
+func TestFollowedShowsCutShortIsAnError(t *testing.T) {
+	t.Parallel()
+
+	const (
+		quick   = "00000000000000000000000000000001"
+		stalled = "00000000000000000000000000000002"
+	)
+
+	page := str(pageItem, str(itemURI, "spotify:show:"+b62ID(quick)), num(itemAddedAt, 2)) +
+		str(pageItem, str(itemURI, "spotify:show:"+b62ID(stalled)), num(itemAddedAt, 1))
+	release := make(chan struct{})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/shows":
+			_, _ = w.Write([]byte(page))
+		case r.URL.Query().Get("uri") == "hm://metadata/4/show/"+quick:
+			_, _ = w.Write([]byte(showProto(quick, "Quick")))
+		default:
+			<-release
+		}
+	}))
+
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+
+	client := New()
+	client.Ctl = srv.URL
+
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+
+	// On a slow machine the quick show may miss the deadline too, and the error is another.
+	shows, err := client.FollowedShows(ctx)
+	if err == nil || shows != nil {
+		t.Fatalf("shows = %+v, err = %v; want none and an error", shows, err)
+	}
+}
+
+// A collection that never ends is asked for maxShowPages pages, and what those hold is listed.
+func TestFollowedShowsStopAtThePageBound(t *testing.T) {
+	t.Parallel()
+
+	const only = "00000000000000000000000000000001"
+
+	ctl := newCtl("connected", "listener", nil)
+	ctl.shows = map[string]string{}
+	ctl.mercury = map[string]string{"hm://metadata/4/show/" + only: showProto(only, "Only")}
+
+	for page := range 2 * maxShowPages {
+		token := map[bool]string{true: "", false: "p" + strconv.Itoa(page)}[page == 0]
+		ctl.shows[token] = str(pageItem, str(itemURI, "spotify:show:"+b62ID(only)), num(itemAddedAt, 1)) +
+			str(pageNext, "p"+strconv.Itoa(page+1))
+	}
+
+	shows, err := newTest(t, ctl).FollowedShows(t.Context())
+	if err != nil || len(shows) != 1 || shows[0].Name != "Only" {
+		t.Fatalf("shows = %+v, err = %v", shows, err)
+	}
+
+	if len(ctl.calls) != maxShowPages || ctl.calls[maxShowPages-1] != "/shows?token=p"+strconv.Itoa(maxShowPages-1) {
+		t.Fatalf("calls = %v, want %d pages", ctl.calls, maxShowPages)
 	}
 }
 

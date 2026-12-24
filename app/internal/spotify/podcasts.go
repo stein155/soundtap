@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -431,14 +432,15 @@ func (c *Client) Episode(ctx context.Context, episodeID string) (Episode, error)
 }
 
 // FollowedShows returns the shows the user follows, the latest followed first, without
-// their descriptions or episodes.
+// their descriptions or episodes. A list that ctx ended in the middle of is an error, not
+// the shows read until then: the page would show it as all there is.
 func (c *Client) FollowedShows(ctx context.Context) ([]Show, error) {
 	var (
 		followed []followedShow
 		token    string
 	)
 
-	for range maxShowPages {
+	for page := 1; ; page++ {
 		query := url.Values{}
 		if token != "" {
 			query.Set("token", token)
@@ -449,14 +451,20 @@ func (c *Client) FollowedShows(ctx context.Context) ([]Show, error) {
 			return nil, err
 		}
 
-		page, next, err := readShowsPage(body)
+		shows, next, err := readShowsPage(body)
 		if err != nil {
 			return nil, fmt.Errorf("%w: followed shows: %w", ErrUnavailable, err)
 		}
 
-		followed = append(followed, page...)
+		followed = append(followed, shows...)
 
 		if next == "" || next == token {
+			break
+		}
+
+		if page == maxShowPages {
+			slog.Info("spotify: more followed shows than are read", "pages", maxShowPages, "shows", len(followed))
+
 			break
 		}
 
@@ -473,11 +481,21 @@ func (c *Client) FollowedShows(ctx context.Context) ([]Show, error) {
 		}
 	}
 
-	return each(ctx, ids, func(ctx context.Context, showID string) (Show, error) {
+	shows, err := each(ctx, ids, func(ctx context.Context, showID string) (Show, error) {
 		meta, err := c.showMeta(ctx, showID)
 		show := meta.show
 		show.Description = ""
 
 		return show, err
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	// each leaves out what failed, and a call the deadline ended fails like any other.
+	if len(shows) < len(ids) && ctx.Err() != nil {
+		return nil, fmt.Errorf("followed shows: %d of %d read: %w", len(shows), len(ids), ctx.Err())
+	}
+
+	return shows, nil
 }
