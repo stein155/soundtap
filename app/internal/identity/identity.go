@@ -419,8 +419,8 @@ func publishName(path, name string) error {
 // Of is what this speaker is called by anything that has to remember it
 // across a rename or a new DHCP lease: a device list, a group, a proxy route, a snapcast
 // host id. The factory serial when the manufacturing partition could be read, and the
-// MAC-derived device id when it could not -- the same rule web.Server.Identity applies,
-// so /api/devices and the audio layer cannot disagree about what this box is called.
+// MAC-derived device id when it could not. web.Server.Identity is this, so /api/devices and
+// the audio layer cannot disagree about what this box is called.
 func Of(serial, deviceID string) string {
 	if serial != "" {
 		return serial

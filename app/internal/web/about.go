@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/update"
 	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
@@ -135,28 +136,24 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 // deviceID is the legacy MAC, kept as the fallback for a board whose manufacturing
 // partition cannot be read.
 func (s *Server) Identity(deviceID string) string {
-	if s.serial != "" {
-		return s.serial
-	}
-
-	return deviceID
+	return identity.Of(s.serial, deviceID)
 }
 
 // ownID is Identity for code that has no Info at hand: "" while the speaker cannot say.
 func (s *Server) ownID(ctx context.Context) string {
-	if s.serial != "" || s.backend == nil {
-		return s.serial
+	var deviceID string
+
+	if s.serial == "" && s.backend != nil {
+		infoCtx, cancel := context.WithTimeout(ctx, infoTimeout)
+		defer cancel()
+
+		info, err := s.backend.Info(infoCtx)
+		if err == nil {
+			deviceID = info.DeviceID
+		}
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, infoTimeout)
-	defer cancel()
-
-	info, err := s.backend.Info(ctx)
-	if err != nil {
-		return ""
-	}
-
-	return info.DeviceID
+	return identity.Of(s.serial, deviceID)
 }
 
 // isSelf reports whether id names this speaker, a board without a readable serial included:
