@@ -22,13 +22,7 @@ from pathlib import Path
 from ._restore import R
 from .bundle import RecoveryError
 
-HDR = 0x138
-OVERLAP = 0x14
-NAME, NAME_END = 0x18, 0x40
-SIZE_AT = 0x98
-TAG_AT, IMGCRC_AT, HCRC_AT = 0xA8, 0x12C, 0x134
-PKG_SIZE_AT, PKG_HCRC_AT = 0x08, 0x10
-MAGIC = b"BOSE"
+OVERLAP = R.STU_OVERLAP
 UIMAGE_HEADER = 64
 KERNEL_MAX = R.PART["NAND.Kernel-Ping"][1]
 ROOTFS_MAX = R.PART["NAND.File-System-Ping"][1]
@@ -87,32 +81,7 @@ def word(data: bytes, at: int) -> int:
 
 def modules(data: bytes) -> list[Module]:
     """Return the module chain of a package whose every CRC checks out, or raise RecoveryError."""
-    if len(data) < HDR or data[4:8] != MAGIC:
-        msg = "this is not a .stu: it does not start with the BOSE container header"
-        raise RecoveryError(msg)
-    if word(data, PKG_SIZE_AT) != len(data) or word(data, PKG_HCRC_AT) != crc(data[:PKG_HCRC_AT]):
-        msg = "the .stu's own header does not check out (size or CRC): the file is incomplete or damaged"
-        raise RecoveryError(msg)
-    found, header = [], 0
-    while header + HDR <= len(data):
-        size = word(data, header + SIZE_AT)
-        image = header + HDR
-        if size <= OVERLAP or image + size > len(data):
-            break
-        name = data[header + NAME:header + NAME_END].split(b"\0", 1)[0].decode("latin1")
-        tag = data[header + TAG_AT:header + IMGCRC_AT].split(b"\0", 1)[0].decode("latin1")
-        if word(data, header + HCRC_AT) != crc(data[header + OVERLAP:header + HCRC_AT]):
-            msg = f"module {name}: its header CRC does not check out; the file is damaged"
-            raise RecoveryError(msg)
-        if word(data, header + IMGCRC_AT) != crc(data[image:image + size]):
-            msg = f"module {name}: its image CRC does not check out; the file is damaged"
-            raise RecoveryError(msg)
-        found.append(Module(name, header, image, size, tag))
-        header = image + size - OVERLAP
-    if not found or found[-1].image + found[-1].size != len(data):
-        msg = "the .stu's module chain does not end where the file does: incomplete or damaged"
-        raise RecoveryError(msg)
-    return found
+    return [Module(*m) for m in refused(lambda: R.stu_chain(data))]
 
 
 def chain_is(names: list[str], chain: tuple[str, ...]) -> bool:

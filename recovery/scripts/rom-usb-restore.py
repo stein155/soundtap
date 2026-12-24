@@ -119,7 +119,9 @@ UBOOT_BUILDER = REPO / "os/bootloader/build-uboot.sh"
 
 STU_HDR = 0x138
 STU_OVERLAP = 0x14
+STU_NAME_OFF, STU_NAME_END = 0x18, 0x40
 STU_SIZE_OFF = 0x98
+STU_TAG_OFF = 0xA8
 STU_IMGCRC_OFF, STU_HCRC_OFF = 0x12C, 0x134
 STU_PKG_SIZE_OFF, STU_PKG_HCRC_OFF = 0x08, 0x10
 
@@ -256,13 +258,21 @@ def images_from_dir(directory: Path, model: Model) -> tuple[bytes, bytes, dict]:
                                            "uboot": IMAGE_PATHS["uboot"]}
 
 
-def stu_modules(data: bytes) -> dict[str, bytes]:
-    """Map each module name to its payload, following the chain internal/stu reads; every CRC must check out."""
+def stu_chain(data: bytes) -> list[tuple[str, int, int, int, str]]:
+    """Return the chain internal/stu reads, as (name, header, image, size, version tag) per module; every CRC must check out.
+
+    This is the one walk of a .stu on the recovery side: the package's stu.modules is this list, as its Module rows.
+    """
     def word(at: int) -> int:
         return struct.unpack_from(">I", data, at)[0]
-    if len(data) < STU_HDR or data[4:8] != b"BOSE" or word(STU_PKG_SIZE_OFF) != len(data) or \
-            word(STU_PKG_HCRC_OFF) != crc32(data[:STU_PKG_HCRC_OFF]):
-        msg = "the STU's own header does not check out (size or CRC): the file is incomplete or damaged"
+
+    def text(start: int, end: int) -> str:
+        return data[start:end].split(b"\0", 1)[0].decode("latin1")
+    if len(data) < STU_HDR or data[4:8] != b"BOSE":
+        msg = "this is not a .stu: it does not start with the BOSE container header"
+        raise RefusedError(msg)
+    if word(STU_PKG_SIZE_OFF) != len(data) or word(STU_PKG_HCRC_OFF) != crc32(data[:STU_PKG_HCRC_OFF]):
+        msg = "the .stu's own header does not check out (size or CRC): the file is incomplete or damaged"
         raise RefusedError(msg)
     found, header = [], 0
     while header + STU_HDR <= len(data):
@@ -270,21 +280,26 @@ def stu_modules(data: bytes) -> dict[str, bytes]:
         image = header + STU_HDR
         if size <= STU_OVERLAP or image + size > len(data):
             break
-        name = data[header + 0x18:header + 0x40].split(b"\0", 1)[0].decode("ascii", "replace")
-        if word(header + STU_HCRC_OFF) != crc32(data[header + STU_OVERLAP:header + STU_HCRC_OFF]) or \
-                word(header + STU_IMGCRC_OFF) != crc32(data[image:image + size]):
-            msg = f"STU module {name}: its CRC does not check out; the file is damaged"
+        name = text(header + STU_NAME_OFF, header + STU_NAME_END)
+        if word(header + STU_HCRC_OFF) != crc32(data[header + STU_OVERLAP:header + STU_HCRC_OFF]):
+            msg = f"module {name}: its header CRC does not check out; the file is damaged"
             raise RefusedError(msg)
-        found.append((name, image, size))
+        if word(header + STU_IMGCRC_OFF) != crc32(data[image:image + size]):
+            msg = f"module {name}: its image CRC does not check out; the file is damaged"
+            raise RefusedError(msg)
+        found.append((name, header, image, size, text(header + STU_TAG_OFF, header + STU_IMGCRC_OFF)))
         header = image + size - STU_OVERLAP
-    if not found or found[-1][1] + found[-1][2] != len(data):
-        msg = "the STU's module chain does not end where the file does: incomplete or damaged"
+    if not found or found[-1][2] + found[-1][3] != len(data):
+        msg = "the .stu's module chain does not end where the file does: incomplete or damaged"
         raise RefusedError(msg)
-    modules = {}
-    for index, (name, image, size) in enumerate(found):
-        last = index == len(found) - 1
-        modules[name] = data[image:image + size - (0 if last else STU_OVERLAP)]
-    return modules
+    return found
+
+
+def stu_payloads(data: bytes) -> dict[str, bytes]:
+    """Map each module name of a checked .stu to its payload: its image without the bytes the next header takes."""
+    chain = stu_chain(data)
+    return {name: data[image:image + size - (0 if index == len(chain) - 1 else STU_OVERLAP)]
+            for index, (name, _header, image, size, _tag) in enumerate(chain)}
 
 
 def images_from_stu(path: Path, model: Model) -> tuple[bytes, bytes, dict]:
@@ -297,7 +312,7 @@ def images_from_stu(path: Path, model: Model) -> tuple[bytes, bytes, dict]:
 
 def images_from_stu_bytes(data: bytes, model: Model, source: str) -> tuple[bytes, bytes, dict]:
     """Return the model's SPL, the U-Boot and their source from the bytes of the release's STU."""
-    modules = stu_modules(data)
+    modules = stu_payloads(data)
     # Releases up to 1.0 name the boot modules soundtap-spl.<suffix> and soundtap-uboot.binky (the
     # names are frozen for alpha.12 and older); a later release may call them soundtap-spl and
     # soundtap-uboot. The bare SPL is taken only for a model whose SPL is the shared one.
