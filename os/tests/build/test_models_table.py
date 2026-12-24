@@ -280,13 +280,12 @@ class UBootTable(unittest.TestCase):
         The default bootcmd, compiled into the SPL's environment as well, loads
         /boot/${rt_v}_${rt_m}.dtb and /boot/uImage-${rt_v}: every row's stem is a model's own
         variant, whose files have exactly those names. rt_set_recipes writes the board's own
-        files (rt_dtb, rt_kernel), its variant (rt_b) and Bose's name for it (rt_stock).
+        files (rt_dtb, rt_kernel) and its variant (rt_b).
         """
         recovery = uboot_tests.patch_function(uboot_tests.PATCH, "static int rt_set_recipes(void)")
         self.assertIn('env_get("rt_dtb")', recovery)
         self.assertIn('env_get("rt_kernel")', recovery)
         self.assertIn('env_get("rt_b")', recovery)
-        self.assertIn('env_get("rt_stock")', recovery)
         bootcmd = (ROOT / "os/bootloader/build-uboot.sh").read_text()
         self.assertIn("/boot/${rt_v}_${rt_m}.dtb", bootcmd)
         self.assertIn("/boot/uImage-${rt_v};", bootcmd)
@@ -345,7 +344,6 @@ class UBootTable(unittest.TestCase):
                     self.assertEqual(r["env"].get("rt_m"), v["module_type"])
                     self.assertEqual(r["env"].get("rt_dtb"), v["dtb"])
                     self.assertEqual(r["env"].get("rt_kernel"), v["kernel"])
-                    self.assertEqual(r["env"].get("rt_stock"), models_gen.stock_name(name, v))
 
     def test_an_scm_count_no_row_knows_stays_an_st20(self) -> None:
         """An SCM count no row knows stays an ST20.

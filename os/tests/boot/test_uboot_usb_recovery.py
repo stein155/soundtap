@@ -2992,7 +2992,7 @@ ST10_STOCK_ENV = {
 # What our U-Boot adds at every boot and its saves store, as a Wireless Link's saved environment
 # held them on 2026-12-02 (addresses and serial number invented, as long as the real ones).
 DERIVED_ENV = {
-    "rt_v": "rhino", "rt_b": "rhino", "rt_m": "sm2", "rt_dtb": "rhino_sm2.dtb", "rt_kernel": "uImage-rhino", "rt_stock": "rhino",
+    "rt_v": "rhino", "rt_b": "rhino", "rt_m": "sm2", "rt_dtb": "rhino_sm2.dtb", "rt_kernel": "uImage-rhino",
     "ver": "U-Boot 2026.07+ (Sep 18 2026 - 21:18:14 +0000)", "fdtcontroladdr": "85f5c2f0", "ice_mii": "mii",
     "eth1addr": "02:00:00:00:00:01", "eth2addr": "02:00:00:00:00:02", "eth3addr": "02:00:00:00:00:03",
     "serial#": "0000000000000000",
@@ -3222,8 +3222,7 @@ class UsbRecoveryEnvFit(unittest.TestCase):
         entries.pop("nand_boot2")
         entries.update({k: "x" * n for k, n in extra.items()})
         entries.update(DERIVED_ENV | {"rt_v": variant, "rt_b": variant, "rt_m": module,
-                                      "rt_dtb": f"{variant}_{module}.dtb", "rt_kernel": f"uImage-{variant}",
-                                              "rt_stock": variant})
+                                      "rt_dtb": f"{variant}_{module}.dtb", "rt_kernel": f"uImage-{variant}"})
         return entries
 
     def assert_fits(self, entries: dict[str, str], left_out: list[str]) -> dict[str, str]:
@@ -3265,15 +3264,15 @@ class UsbRecoveryEnvFit(unittest.TestCase):
         """The Series III and the SoundTouch 30 fit too: their recipes load two device trees."""
         extra = {k: n for k, n in ST20_STOCK_ENV.items() if k.startswith(("r_", "retouch"))}
         st20 = {k: n for k, n in ST20_STOCK_ENV.items() if k not in extra}
-        for variant, module, stock, env, more in (
-                ("spotty3", "sm2", "spotty", ST10_STOCK_ENV, ST10_LEFTOVERS),
-                ("mojo3", "sm2", "mojo", ST10_STOCK_ENV, ST10_LEFTOVERS),
-                ("mojo", "scm", "mojo", st20, extra)):
+        for variant, module, env, more in (
+                ("spotty3", "sm2", ST10_STOCK_ENV, ST10_LEFTOVERS),
+                ("mojo3", "sm2", ST10_STOCK_ENV, ST10_LEFTOVERS),
+                ("mojo", "scm", st20, extra)):
             with self.subTest(variant=variant):
                 entries = self.installed(env, variant, module, more)
                 model = "spotty" if module == "scm" else "rhino"
                 entries |= {"rt_v": model, "rt_dtb": f"{'spotty' if module == 'scm' else 'spotty3'}_{module}.dtb",
-                            "rt_kernel": f"uImage-{model}", "rt_stock": stock}
+                            "rt_kernel": f"uImage-{model}"}
                 r = self.assert_fits(entries, [*DERIVED_ENV, *more])
                 self.assertLessEqual(int(r["preflight_used"]) + 128, define("RT_ENV_LEGACY"), r)
 
@@ -3305,8 +3304,7 @@ class UsbRecoveryEnvFit(unittest.TestCase):
                                 "bootlimit": "4", "upgrade_available": "1", "bootcount": "1",
                                 "nand_args": stock["nand_args"] + markers})
                 entries.update(DERIVED_ENV | {"rt_v": variant, "rt_b": variant, "rt_m": module,
-                                              "rt_dtb": f"{variant}_{module}.dtb", "rt_kernel": f"uImage-{variant}",
-                                              "rt_stock": variant})
+                                              "rt_dtb": f"{variant}_{module}.dtb", "rt_kernel": f"uImage-{variant}"})
                 r = self.run_probe(entries, list(DERIVED_ENV))
                 self.assertEqual((r["preflight"], r["ours"], r["bose"]), ("0", "0", "0"))
                 want = {k: v for k, v in stock.items() if k not in retired_keys()}

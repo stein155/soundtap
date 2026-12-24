@@ -347,7 +347,7 @@ type LegacyFit struct {
 // devices after the first and the serial number.
 func ubootRuntimeKeys() []string {
 	return []string{
-		"rt_v", "rt_b", "rt_m", "rt_dtb", "rt_kernel", "rt_stock", "ver", "fdtcontroladdr", "ice_mii",
+		"rt_v", "rt_b", "rt_m", "rt_dtb", "rt_kernel", "ver", "fdtcontroladdr", "ice_mii",
 		"eth1addr", "eth2addr", "eth3addr", "serial#",
 	}
 }

@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1383,3 +1383,2030 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,2020 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -1054,7 +1054,7 @@ index 40f3f73ce..468db0c20 100644
 + * The slot recipes our installers write: mainline_env_templates in
 + * os/installer/module/installer.c and mainlineTemplates in internal/flash/recipes.go, byte for
 + * byte (os/tests/installer/test_installer_env_recipes.py). Index 2 takes the device tree and the
-+ * kernel, 3 the variant and the module type, 4 what Bose's software calls the board.
++ * kernel, 3 the variant and the module type, 4 the variant.
 + */
 +static const char *const rt_env_templates[] = {
 +	"nand_boot=setenv slot Ping; setenv rmtd 8; setenv kaddr 0x280000; run slot_boot",
@@ -1079,17 +1079,16 @@ index 40f3f73ce..468db0c20 100644
 +/*
 + * A torn environment leaves U-Boot on its built-in one, which holds none of the recipes a
 + * saved bootcmd names, and Bose's names nboot.e. So when any is missing the whole
-+ * set goes in for this board (rt_b, rt_m, rt_dtb, rt_kernel and rt_stock, as rt_board_setup set them), with the
++ * set goes in for this board (rt_b, rt_m, rt_dtb and rt_kernel, as rt_board_setup set them), with the
 + * nand_args pair soundtapd needs to select a slot (rebuiltEnv in internal/flash): the
 + * environment this saves is complete on its own. One that has them all keeps them; its
 + * installer knew the model's variant (a Series III, say) better than the board does.
 + */
 +static int rt_set_recipes(void)
 +{
-+	static char line[2048], trees[160];
++	static char line[2048];
 +	const char *v = env_get("rt_b"), *m = env_get("rt_m");
 +	const char *dtb = env_get("rt_dtb"), *kernel = env_get("rt_kernel");
-+	const char *stock = env_get("rt_stock");
 +	char *eq;
 +	int i, n;
 +
@@ -1102,23 +1101,14 @@ index 40f3f73ce..468db0c20 100644
 +	}
 +	if (i == ARRAY_SIZE(rt_env_templates))
 +		return 0;
-+	if (!v || !m || !dtb || !kernel || !stock)
++	if (!v || !m || !dtb || !kernel)
 +		return -ENODEV;
-+	/* Bose's slot has the board's tree under Bose's own name for it, and so has ours. Our own
-+	 * name only when no tree came of that: a load that finds no file writes zeros and counts
-+	 * as done. */
-+	n = snprintf(trees, sizeof(trees), "%s_%s.dtb", stock, m);
-+	if (strcmp(trees, dtb))
-+		n = snprintf(trees, sizeof(trees), "%s_%s.dtb; itest.l *0x83000000 == 0xedfe0dd0 || "
-+			     "ubifsload 0x83000000 /boot/%s", stock, m, dtb);
-+	if (n < 0 || n >= sizeof(trees))
-+		return -EINVAL;
 +	for (i = 0; i < ARRAY_SIZE(rt_env_templates); i++) {
 +		const char *t = rt_env_templates[i];
 +
-+		n = i == 2 ? snprintf(line, sizeof(line), t, trees, kernel) :
++		n = i == 2 ? snprintf(line, sizeof(line), t, dtb, kernel) :
 +		    i == 3 ? snprintf(line, sizeof(line), t, v, m) :
-+		    i == 4 ? snprintf(line, sizeof(line), t, stock) :
++		    i == 4 ? snprintf(line, sizeof(line), t, v) :
 +			     snprintf(line, sizeof(line), "%s", t);
 +		eq = strchr(line, '=');
 +		if (n < 0 || n >= sizeof(line) || !eq)

@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index bd1587c1..e89bc36a 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1206,3 +1206,160 @@ U_BOOT_DRVINFO(am335x_mmc1) = {
+@@ -1206,3 +1206,159 @@ U_BOOT_DRVINFO(am335x_mmc1) = {
  	.plat = &am335x_mmc1_plat,
  };
  #endif
@@ -31,8 +31,8 @@ index bd1587c1..e89bc36a 100644
 + * default environment too, so it stays as it was: rt_v is the row's stem, a model whose tree
 + * and kernel both exist under those names (rhino, spotty, binky, ginger), and a preview board
 + * boots its model's files from it, as it did before it had a row. rt_b is the board itself,
-+ * rt_dtb and rt_kernel its own files, and rt_stock what Bose's software calls it: the slot
-+ * recipes rt_set_recipes writes and the USB-stick recovery go by those. A count or a name no row knows keeps the old fallback:
++ * and rt_dtb and rt_kernel its own files: the slot recipes rt_set_recipes writes and the
++ * USB-stick recovery go by those. A count or a name no row knows keeps the old fallback:
 + * spotty on the SCM, and on the SM2 rhino from variant_raw 0x3100 up and binky below,
 + * compared in hex as the bootcmd's itest did. They are set here rather than in the bootcmd
 + * because the default environment is full.
@@ -152,7 +152,6 @@ index bd1587c1..e89bc36a 100644
 +	env_set("rt_m", b->m);
 +	env_set("rt_dtb", b->dtb);
 +	env_set("rt_kernel", b->kernel);
-+	env_set("rt_stock", b->mfg ? b->mfg : b->v);
 +	/* The ST300's UART0 is its link to the soundbar processor, the Lifestyle 650's to its
 +	 * console and the SoundTouch adapter's to its host's Bose link: a byte seen there
 +	 * during bootdelay would stop autoboot. The installed environment says -2 as well. */
