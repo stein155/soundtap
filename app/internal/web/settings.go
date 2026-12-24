@@ -219,10 +219,15 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		var (
 			refusal string
 			invalid error
+			off     string // the older app's alarm, when the patch leaves it off
 		)
 
 		err := s.settings.Update(func(next *settings.Settings) error {
 			refusal, invalid = patch.apply(next)
+
+			if first, ok := next.FirstAlarm(); patch.Alarm != nil && ok && !first.Enabled {
+				off = first.ID
+			}
 
 			return invalid
 		})
@@ -237,8 +242,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if first, ok := s.settings.Get().FirstAlarm(); patch.Alarm != nil && ok && !first.Enabled {
-			s.dismissAlarmID(r.Context(), first.ID)
+		if off != "" {
+			s.dismissAlarmID(r.Context(), off)
 		}
 	}
 
