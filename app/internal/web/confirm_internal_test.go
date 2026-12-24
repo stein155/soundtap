@@ -309,6 +309,52 @@ func TestSetupAPWifiJoinNeedsNoHold(t *testing.T) {
 	}
 }
 
+// A cabled ST20 or ST300 is on the LAN while its cable has a link, before its lease or while
+// its router restarts too: a phone on its setup AP still needs the hold then.
+func TestSetupAPWifiJoinHeldWhileTheCableHasALink(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range []struct {
+		carrier  string
+		wantHold bool
+	}{{"1\n", true}, {"0\n", false}} {
+		srv := testServer()
+		srv.sysRoot, srv.log = t.TempDir(), slog.New(slog.DiscardHandler)
+		srv.ifaceAddrs = func() (map[string][]net.Addr, error) {
+			return map[string][]net.Addr{"wlan1": {ipNet(t, "192.168.42.1/24")}}, nil
+		}
+
+		for path, body := range map[string]string{
+			setupAPMarkerFile: wifi.SetupAPForSetup,
+			eth0CarrierFile:   testCase.carrier,
+		} {
+			file := sysPath(srv.sysRoot, path)
+
+			err := os.MkdirAll(filepath.Dir(file), 0o755)
+			if err == nil {
+				err = os.WriteFile(file, []byte(body), 0o644)
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		local, err := net.ResolveTCPAddr("tcp", "192.168.42.1:80")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		ctx := context.WithValue(context.Background(), http.LocalAddrContextKey, local)
+		r := httptest.NewRequestWithContext(ctx, http.MethodPost, wifiPath, nil)
+		r.RemoteAddr = "192.168.42.23:51000"
+
+		if got := !srv.setupAPJoin(r); got != testCase.wantHold {
+			t.Errorf("carrier %q: hold %v, want %v", testCase.carrier, got, testCase.wantHold)
+		}
+	}
+}
+
 func ipNet(t *testing.T, cidr string) *net.IPNet {
 	t.Helper()
 

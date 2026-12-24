@@ -93,6 +93,9 @@ const setupAPMarkerFile = "/run/soundtap/setup-ap"
 // setupAPIface is the setup AP's interface, as the Wi-Fi manager and the firewall name it.
 const setupAPIface = "wlan1"
 
+// eth0CarrierFile says 1 while the cable has a link, a system path (sysPath).
+const eth0CarrierFile = "/sys/class/net/eth0/carrier"
+
 // setupAPPrefixLen is the length of the setup AP's subnet, 192.168.42.0/24 (ADR 0063).
 const setupAPPrefixLen = 24
 
@@ -117,13 +120,21 @@ func (s *Server) setupAPJoin(r *http.Request) bool {
 	}
 
 	marker, err := os.ReadFile(sysPath(s.sysRoot, setupAPMarkerFile))
-	if err != nil || string(marker) != wifi.SetupAPForSetup || !s.setupAPOnlyLink() {
+	if err != nil || string(marker) != wifi.SetupAPForSetup || s.cablePlugged() || !s.setupAPOnlyLink() {
 		return false
 	}
 
 	s.log.Info("Wi-Fi join from a phone on the setup AP; no hold needed", "from", r.RemoteAddr)
 
 	return true
+}
+
+// cablePlugged reports whether eth0 has a link: a cabled ST20 or ST300 is on the LAN before
+// its lease and while its router restarts too, with no address to show for it.
+func (s *Server) cablePlugged() bool {
+	carrier, err := os.ReadFile(sysPath(s.sysRoot, eth0CarrierFile))
+
+	return err == nil && strings.TrimSpace(string(carrier)) == "1"
 }
 
 // fromSetupAPSubnet reports whether r arrived on the setup AP's address from another address
