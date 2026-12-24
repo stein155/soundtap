@@ -18,6 +18,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - An app from before several alarms changes the alarm it shows. With an earlier alarm added later in the new app, it changed that one instead, and switching off its own alarm silenced another alarm that was ringing.
 - An older app that knows only one alarm now changes the alarm it shows, and that stays the same alarm when you change another one in the new app. Switching it off no longer silences another alarm that is ringing.
 - A scene stamped far in the future, by a speaker with a wrong clock or by another device on your network, no longer stops your speakers from keeping the scenes you make after it.
+- A scene you made or changed reaches your other speakers again when one of them hangs. Before, one speaker that took the request and never answered stopped all scene updates until the speaker that sent them restarted.
 
 ## [v0.1.0-alpha.47] - 2026-12-24
 

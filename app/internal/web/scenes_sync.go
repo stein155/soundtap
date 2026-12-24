@@ -102,47 +102,77 @@ func (s *Server) runScenes(ctx context.Context, every time.Duration) {
 // now. told is what each was told last; a speaker that went away is told again when it is
 // back, which is also how it hears what was deleted meanwhile.
 func (s *Server) syncScenes(ctx context.Context, told map[string]uint64) {
-	peers := s.peerAddresses(maxDevices)
+	// eachPeerOnce calls now before every trade, so a trade sends the list its mark is of.
+	var ours []scenes.Record
 
-	for deviceID := range told {
-		if peers[deviceID] == "" {
-			delete(told, deviceID)
+	now := func() uint64 {
+		ours = s.scenes.Records()
+
+		return scenes.Digest(ours)
+	}
+
+	eachPeerOnce(ctx, s, "scenes", told, now, func(ctx context.Context, base string) error {
+		return s.exchangeScenes(ctx, base, ours)
+	})
+}
+
+// eachPeerOnce trades with every speaker in the house that was not yet told what this one
+// has now, and keeps told, what each was told last, to the speakers that are there: one that
+// went away may have missed something, and is told again when it is back. Each speaker gets
+// peerTimeout, so one that takes the request and never answers cannot hold up the rest.
+func eachPeerOnce[T comparable](
+	ctx context.Context, srv *Server, what string, told map[string]T,
+	now func() T, trade func(ctx context.Context, base string) error,
+) {
+	peers := srv.peerAddresses(maxDevices)
+
+	for id := range told {
+		if peers[id] == "" {
+			delete(told, id)
 		}
 	}
 
 	for deviceID, base := range peers {
-		ours := s.scenes.Records()
-
-		now := scenes.Digest(ours)
-		if held, heard := told[deviceID]; heard && held == now {
+		mark := now()
+		if held, heard := told[deviceID]; heard && held == mark {
 			continue
 		}
 
-		err := s.exchangeScenes(ctx, deviceID, base, ours)
+		err := srv.tradeWith(ctx, deviceID, base, trade)
 
 		var answered *peerAnswerError
 		if err != nil && !errors.As(err, &answered) {
-			s.log.Debug("scenes: not exchanged", "device", deviceID, "err", err)
+			srv.log.Debug("household: not exchanged", "what", what, "device", deviceID, "err", err)
 
 			continue // not there; the next round asks again
 		}
-		// One on an older SoundTap has no scenes, and is not asked again until these change.
-		told[deviceID] = now
+		// One that answers something else runs a SoundTap from before this, and is not asked
+		// again until there is something new.
+		told[deviceID] = mark
 	}
 }
 
-// exchangeScenes sends the scenes to one speaker and takes over what it has newer.
-func (s *Server) exchangeScenes(ctx context.Context, id, base string, ours []scenes.Record) error {
+// tradeWith runs trade with the speaker at base once that is known to be the speaker id:
+// only a speaker hears what the household keeps.
+func (s *Server) tradeWith(
+	ctx context.Context, id, base string, trade func(ctx context.Context, base string) error,
+) error {
+	ctx, cancel := context.WithTimeout(ctx, peerTimeout)
+	defer cancel()
+
 	err := s.peerVerified(ctx, id, base)
 	if err != nil {
 		return err
 	}
 
-	peer := sceneSpeaker{base: base}
+	return trade(ctx, base)
+}
 
+// exchangeScenes sends the scenes to one speaker and takes over what it has newer.
+func (s *Server) exchangeScenes(ctx context.Context, base string, ours []scenes.Record) error {
 	var theirs scenesBody
 
-	err = s.ask(ctx, &peer, http.MethodPost, scenesSyncPath, scenesBody{Scenes: ours}, &theirs)
+	err := s.ask(ctx, &sceneSpeaker{base: base}, http.MethodPost, scenesSyncPath, scenesBody{Scenes: ours}, &theirs)
 	if err != nil {
 		return err
 	}

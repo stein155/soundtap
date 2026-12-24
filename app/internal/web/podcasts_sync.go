@@ -4,12 +4,8 @@
 package web
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -28,9 +24,11 @@ const (
 	// podcastAll is how often every speaker is asked again, for one that was updated since,
 	// or restored from a backup.
 	podcastAll = time.Hour
-	// podcastPeers is more speakers than a house has.
-	podcastPeers = 16
 )
+
+// ask reads an answer up to scenesMaxBytes; this does not compile once a household's podcasts
+// may be larger than that.
+const _ = uint(scenesMaxBytes - podcastStateMax)
 
 // podcastSync tells the other speakers what changed.
 type podcastSync struct {
@@ -82,70 +80,18 @@ func (s *Server) syncPodcasts(ctx context.Context) {
 // exchangePodcasts trades with every speaker in the house not in upToDate, and keeps
 // upToDate to those that are there.
 func (s *Server) exchangePodcasts(ctx context.Context, upToDate map[string]bool) {
-	peers := s.peerAddresses(podcastPeers)
-
-	for id := range upToDate {
-		if _, here := peers[id]; !here {
-			delete(upToDate, id) // back later, it may have missed something
-		}
-	}
-
-	for peerID, base := range peers {
-		if upToDate[peerID] {
-			continue
-		}
-
-		// Only a speaker hears what the household listens to.
-		err := s.peerVerified(ctx, peerID, base)
-		if err == nil {
-			err = s.tradePodcasts(ctx, base)
-		}
-
-		var answer *peerAnswerError
-		if err != nil && !errors.As(err, &answer) {
-			s.log.Debug("podcasts not traded", "peer", peerID, "err", err)
-
-			continue // tried again at the next look
-		}
-
-		// A speaker that answers something else runs a build from before podcasts.
-		upToDate[peerID] = true
-	}
+	eachPeerOnce(ctx, s, "podcasts", upToDate, func() bool { return true }, s.tradePodcasts)
 }
 
 // tradePodcasts gives the speaker at base all this one knows and takes in its answer.
 func (s *Server) tradePodcasts(ctx context.Context, base string) error {
-	payload, err := json.Marshal(withLists(s.podcasts.Store().State()))
-	if err != nil {
-		return fmt.Errorf("podcasts: %w", err)
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, peerTimeout)
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+podcastMergePath, bytes.NewReader(payload))
-	if err != nil {
-		return fmt.Errorf("podcasts: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := s.peerNet.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("podcasts: %w", err)
-	}
-
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return &peerAnswerError{request: "POST " + podcastMergePath, status: resp.Status}
-	}
-
 	var theirs podcasts.State
 
-	err = json.NewDecoder(io.LimitReader(resp.Body, podcastStateMax)).Decode(&theirs)
+	ours := withLists(s.podcasts.Store().State())
+
+	err := s.ask(ctx, &sceneSpeaker{base: base}, http.MethodPost, podcastMergePath, ours, &theirs)
 	if err != nil {
-		return fmt.Errorf("podcasts: %w", err)
+		return err
 	}
 
 	err = s.podcasts.Merge(theirs)
