@@ -70,11 +70,14 @@ class EnvironmentDoc(unittest.TestCase):
         a helper process).
         """
         sources = go_sources()
+        rows = read_in()
+        self.assertEqual(set(rows), listed(), "the read in parser missed rows")
         wrong = []
-        for name, files in sorted(read_in().items()):
+        for name, files in sorted(rows.items()):
+            token = re.compile(rf"(?<![A-Z0-9_]){name}(?![A-Z0-9_])")
             readers = {path for path, text in sources.items() if name in READ.findall(text)}
             missing = sorted(readers - files)
-            stale = sorted(path for path in files if name not in sources.get(path, ""))
+            stale = sorted(path for path in files if not token.search(sources.get(path, "")))
             if missing or stale:
                 wrong.append(f"{name}: not listed {missing}, listed but not using it {stale}")
         self.assertEqual(wrong, [], "fix the read in column of docs/contributors/environment.md")

@@ -3,7 +3,8 @@
 The init script `os/overlay/etc/init.d/soundtap` and the modules it sources
 (`os/overlay/opt/soundtap/init/`) hand configuration to `soundtapd` through the environment. The table lists every variable the daemon reads, plus the ones it sets for
 helper processes. `os/tests/docs/test_environment_doc.py` fails when Go code reads a variable
-that is not in this table, or when the init script exports one that is not.
+that is not in this table, when the init script exports one that is not, or when a row's
+*read in* column misses or wrongly names a Go file that reads it.
 
 Most of these are set by the init script per model; the rest are debug and test knobs.
 The *unset* column gives the behaviour when the variable is absent; where the init script
@@ -13,7 +14,7 @@ other hardware workers.
 
 | variable | read in | meaning | unset |
 |---|---|---|---|
-| `MODEL` | `internal/hw/model/model.go` | model key (`st10`, `st20`, `wla`, ...), used only when the board reports no variant | the unknown profile, which drives no hardware (so does a name that is not a model); init sets it from the board |
+| `MODEL` | `internal/hw/model/model.go` | model key (`st10`, `st20`, `wla`, ...), used only when the board reports no variant | no hardware: soundtapd runs the unknown profile and serves the API only, as for a name that is not a model; init sets it from the board |
 | `MUTE_GPIO` | `cmd/soundtapd/hardware.go`, `internal/hw/amp.go` | sysfs value file of the amplifier mute line | model table |
 | `AMP_POWER_GPIO` | `cmd/soundtapd/hardware.go`, `internal/hw/amp.go` | sysfs value file of the amplifier power line | model table |
 | `AMP_FAULT_GPIO` | `internal/hw/ampfault.go` | GPIO number of the amplifier fault input; ignored on a model without one | model table (`88` for ST10, `56` for ST20); `0` disables |
