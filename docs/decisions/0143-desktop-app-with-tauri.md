@@ -29,6 +29,13 @@ release through `release-all.yml`, beside the speaker release and not before it:
 build never holds back a speaker release (owner decision, 2026-12-18). They are not signed yet;
 macOS gets an ad-hoc signature.
 
+A link opens in the system's browser. The web view asks for a new window for one, which Tauri
+refuses by default; `src/links.rs` answers that request and hands http and https addresses, and
+nothing else, to the system through the `open` crate (MIT). One place in Rust covers every link the
+web UI has, without a desktop version of any component, and the page gets no permission to open
+things. `tauri-plugin-opener` does the same with a script in the page and such a permission, but
+react-native-web stops the clicks that script waits for.
+
 Alternatives that lost: react-native-windows and react-native-macos (two more native targets,
 no Linux, no Expo); Electron (the same web build with a whole Chromium in every download, over
 100 MB); only the browser (no app in the Dock or Start menu, and no network search,
@@ -52,7 +59,8 @@ so `soundtap.local` has to work).
 ## Code
 
 - `app/desktop/src-tauri/`: the Tauri app; `src/discovery.rs`: the speaker search
-  (`find_speakers`); `tauri.*.conf.json`: the window per system.
+  (`find_speakers`); `src/links.rs`: links to the browser; `tauri.*.conf.json`: the window per
+  system, which `src/lib.rs` makes (`"create": false`).
 - `app/frontend/src/shell/Gateway.desktop.tsx`, `app/frontend/src/shell/gatewayParts.tsx`: the
   way in, shared with the phone app's.
 - `app/frontend/src/ui/useNav.ts`, `app/frontend/src/components/organisms/DrawerMenu/`: the

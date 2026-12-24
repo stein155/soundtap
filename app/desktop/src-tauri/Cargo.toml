@@ -24,6 +24,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 mdns-sd = "0.23.1"
+# Opens a link in the system's browser (src/links.rs); on Windows through the shell's own call
+# instead of a PowerShell.
+open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }

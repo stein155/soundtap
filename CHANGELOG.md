@@ -30,6 +30,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - *Add speaker* in the SoundTap app now says to hold the buttons for ten seconds to open setup mode, and that the light then stays on in orange. Before, it said five seconds, which is too short on a speaker that runs SoundTap.
+- Desktop app: links, such as the one to the Home Assistant integration, now open in your browser. Before, a click on one did nothing.
 
 ## [v0.1.0-alpha.46] - 2026-12-24
 

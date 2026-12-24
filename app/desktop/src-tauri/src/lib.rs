@@ -2,6 +2,9 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 mod discovery;
+mod links;
+
+use tauri::WebviewWindowBuilder;
 
 // The web view sends its requests to speakers through the HTTP plugin (src/desktop/http.ts in
 // app/frontend), so they leave from here, and finds speakers through mDNS (discovery.rs).
@@ -14,6 +17,16 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![discovery::find_speakers])
+        .setup(|app| {
+            // The windows tauri.conf.json describes, made here: only a builder takes the handler
+            // for links (links.rs).
+            for window in &app.config().app.windows {
+                WebviewWindowBuilder::from_config(app, window)?
+                    .on_new_window(|url, features| links::in_browser(&url, &features))
+                    .build()?;
+            }
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("SoundTap could not start");
 }
