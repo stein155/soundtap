@@ -64,6 +64,9 @@ func ClearAmbient() error { return nil }
 // ClearInheritable is a no-op off Linux.
 func ClearInheritable() error { return nil }
 
+// DenyRoot is a no-op off Linux: there is no seccomp.
+func DenyRoot() error { return nil }
+
 // ExecAs only works on Linux.
 func ExecAs(string, []string, []uintptr, string, []string, []string) error {
 	return errNoExecAs
