@@ -1297,6 +1297,13 @@ func TestARestartAfterAKeptStationClosesItsSession(t *testing.T) {
 	bench.eventually("the join", func() bool { return bench.joinCount() == 1 })
 	bench.stop()
 
+	problems := func() int {
+		bench.mu.Lock()
+		defer bench.mu.Unlock()
+
+		return len(bench.problems)
+	}
+	problemsBefore := problems()
 	next := New(bench.m.cfg)
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -1305,9 +1312,8 @@ func TestARestartAfterAKeptStationClosesItsSession(t *testing.T) {
 
 	defer func() { cancel(); <-done }()
 
-	bench.eventually("the new daemon attached", func() bool {
-		return bench.sys.supServer().Attached() >= 1 && countPrefix(bench.sys.supServer().Commands(), "STATUS") > 0
-	})
+	// The new daemon clears the problem once it has found the station joined and kept it.
+	bench.eventually("the new daemon kept the station", func() bool { return problems() > problemsBefore })
 
 	next.Restart()
 	bench.eventually("the join after the restart", func() bool { return bench.joinCount() == 2 })
@@ -1317,6 +1323,7 @@ func TestARestartAfterAKeptStationClosesItsSession(t *testing.T) {
 
 		return m
 	}
+
 	bench.eventually("one control session left open", func() bool { return len(sessions()) == 1 })
 }
 
