@@ -277,6 +277,19 @@ describe('prepare', () => {
     expect(out.phases.at(-1)).toMatchObject({ kind: 'done' });
   });
 
+  it('stops looking for setup mode once the owner left', async () => {
+    vi.mocked(uploadOpen).mockResolvedValue(false);
+    const { out, sink: s } = sink();
+    const ready = prepare(s, t, packageOnce());
+    const sent = install(SPEAKER, s, t);
+    await vi.advanceTimersByTimeAsync(31 * 60_000);
+    out.left = true;
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await ready).toBe(false);
+    await sent;
+    expect(sendStu).not.toHaveBeenCalled();
+  });
+
   it('says there is no internet instead of asking for setup mode', async () => {
     vi.mocked(fetchStu).mockRejectedValue(new TypeError('Network request failed'));
     const { out, sink: s } = sink();
