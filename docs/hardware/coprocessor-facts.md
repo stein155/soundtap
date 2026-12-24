@@ -59,7 +59,7 @@ uses, the two sizes, the delay, the retry count and SoundTap's two writable regi
 
 The binary is stripped C++, so functions are named here by address and by the log line next to
 them. The two pack personalities, `BOSE_ICC` and `BOSE_SANYO`, each have a table of functions;
-the values below are the same in both.
+the values below are the same in both, except the fault codes ([list](portable/README.md)).
 
 - **Over-voltage.** `MonitorVoltage` asks the personality whether the voltage is too high; that
   function (0x2b4c8, 0x2b5e8) answers yes above 13000 mV, and not at 13000.

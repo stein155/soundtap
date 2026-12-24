@@ -46,11 +46,11 @@ func TestStockBoundaries(t *testing.T) {
 		mon := monitor(bus, line(edge.dc), line(0), true)
 		mon.cfg.Now = func() time.Time { return now }
 
-		mon.Step("BOSE_ICC")
+		for range criticalReadings {
+			mon.Step("BOSE_ICC")
 
-		now = now.Add(overVoltageHold)
-
-		mon.Step("BOSE_ICC")
+			now = now.Add(overVoltageHold)
+		}
 
 		if shipped := len(bus.writes) > 0; shipped != edge.ships {
 			t.Errorf("%d mV, %d %%, DC line %d: shipped %v, want %v",

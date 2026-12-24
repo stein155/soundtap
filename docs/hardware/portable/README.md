@@ -30,7 +30,7 @@ read up to four times, 5 ms apart.
 | 0x0a | Current | mA, signed |
 | 0x0d | RSOC | % |
 | 0x16 | Status | 0x20 full, 0x40 discharging, low nibble an error |
-| 0x36 | Bose fault code | |
+| 0x36 | Bose fault code | by maker, see below |
 | 0x20 | Manufacturer name | block |
 | 0x3f–0x3d | Cell voltages | three cells |
 
@@ -45,11 +45,19 @@ read up to four times, 5 ms apart.
 stock writes when the file is missing, or `0` on some units.
 
 **Stock's rules:**
-- Charging stops on a pack fault, on any read failure and when the pack is full.
-- SHIP follows a pack fault, DC above 13.000 V for one second, or a critically discharged pack
-  (1 % or less) on battery.
-- In deep sleep (30-minute RTC naps), stock ships after 8 days on battery, or after a day when
-  the voltage is below 10.300 V.
+- The charger is turned on for 1.4 s before the pack is first read, so a pack that shut itself
+  off answers.
+- Charging stops on a critical fault and on any read failure. At full, stock leaves it on.
+- A critical fault is an error bit in the status word, or a fault code by maker (0x2b518, 0x2b644):
+  - `BOSE_ICC`: any code but 7 and 8, bit 15 aside.
+  - `BOSE_SANYO`: 0x70, 0x90, 0xa0, 0xb0, 0xd0 or 0xf0 in the high byte, or 0x10 to 0x60 or 0xa0
+    under the mask 0xf0f0.
+- The other codes (too hot or too cold, a flat pack that charges slowly at first) are only reported.
+- SHIP follows DC above 13.000 V for one second, and a pack that no longer answers. Stock checks
+  that the pack is gone and sends it again, up to ten times.
+- In deep sleep (30-minute RTC naps), stock also ships after 8 days on battery, after a day when
+  the voltage is below 10.300 V, and on a fault that lasts.
+- At 1 % or less on battery stock only tells the user.
 - Low-battery warning at 20 %.
 
 **SoundTap** (`internal/hw/battery`, `cmd/soundtapd/battery.go`, `battery_ui.go`) follows the
@@ -60,9 +68,12 @@ charge rules and reports the pack on `/api/health` (`battery`).
   low NN%".
 - Idle on battery for stock's 20 minutes (OnBatteryTimeout), it goes to standby.
 - It follows stock's battery protection by default, with no file to turn it on: it sends the
-  pack to SHIP on a pack fault, on DC above 13.000 V for one second, and on a critically
-  discharged pack (1 % or less) on battery. SHIP is the only gauge write.
-- There is no deep sleep, so the 8-day rule does not apply.
+  pack to SHIP on DC above 13.000 V for one second. SHIP is the only gauge write.
+- There is no deep sleep, so the rules above that belong to it do not apply. In their place it
+  sends the pack to SHIP after ten readings in a row at 1 % or less on battery.
+- A pack that stops answering is not charged, and not sent to SHIP as on stock.
+- It wakes a silent pack with stock's 1.4 s at the start, and again when the charger is plugged in.
+- It stops charging when the pack is full.
 
 ## Amplifiers and audio
 

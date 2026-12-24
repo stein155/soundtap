@@ -11,14 +11,16 @@
 // /mnt/nv/charger_active_level).
 //
 // The charge enable follows stock's rules: on with DC present until the pack says it is full,
-// off when the pack faults, cannot be read or is over-voltage. SHIP mode, a block write that
-// cuts the speaker's power until DC comes back, is off unless the owner allowed it: stock
-// ships the pack on a pack fault, a critically discharged pack on battery and DC above 13 V.
+// off when the pack reports a critical fault, cannot be read or is over-voltage. SHIP mode is
+// a block write that cuts the speaker's power until DC comes back. It follows DC above 13 V,
+// as on stock, and a pack that stays at 1 % on battery: stock ships that one from its deep
+// sleep, which SoundTap does not have.
 // Nothing here writes any other gauge register: not BatteryMode (0x03), not
 // ManufacturerAccess (0x00), not PEC.
 package battery
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -58,11 +60,26 @@ const (
 	overVoltageMV    = 13000 // with DC present, for overVoltageHold: ship
 	overVoltageHold  = time.Second
 	criticalRSOC     = 1  // % and below on battery: CriticallyDischarged
+	criticalReadings = 10 // in a row before SHIP: one bad reading must not cut the power
 	lowRSOC          = 20 // % and below on battery: the low-battery warning
 	pollInterval     = time.Second
 	readTries        = 4
 	readRetryBackoff = 5 * time.Millisecond
 	makerRetry       = 5 * time.Second
+	unknownTries     = 5 // a wrong name may be a garbled one
+
+	// wakePulse is how long stock turns the charger on before it first reads the pack: one
+	// that shut itself off answers only then.
+	wakePulse = 1400 * time.Millisecond
+	// shipSettle is the wait before a SHIP is checked, and shipTries how often it is sent.
+	shipSettle = 100 * time.Millisecond
+	shipTries  = 10
+)
+
+// The pack makers stock knows.
+const (
+	makerICC   = "BOSE_ICC"
+	makerSanyo = "BOSE_SANYO"
 )
 
 // The pack reports its temperature in tenths of a kelvin.
@@ -72,10 +89,13 @@ const (
 )
 
 // Personalities are the pack makers stock knows; with any other name it does not monitor.
-func Personalities() []string { return []string{"BOSE_ICC", "BOSE_SANYO"} }
+func Personalities() []string { return []string{makerICC, makerSanyo} }
 
 // ErrUnknownPack says the pack's manufacturer name is none of Personalities.
 var ErrUnknownPack = errors.New("battery: unknown pack")
+
+// errNoMaker is a pack that answers without a name.
+var errNoMaker = errors.New("battery: the pack gives no maker")
 
 // Bus is the pack's SMBus, at address 0x0b.
 type Bus interface {
@@ -102,7 +122,7 @@ type Status struct {
 	Charging   bool    `json:"charging"`   // the charge enable line is on
 	Full       bool    `json:"full"`       // the pack says FullyCharged
 	Low        bool    `json:"low"`        // on battery at or below 20 %
-	Fault      uint16  `json:"fault"`      // the pack's fault code, 0 for none
+	Fault      uint16  `json:"fault"`      // the critical fault that stops charging, 0 for none
 }
 
 // Config wires a Monitor to its hardware.
@@ -116,9 +136,10 @@ type Config struct {
 	// sets it. Off (tests), it only logs.
 	AllowShip bool
 	Log       *slog.Logger
-	// Now and Sleep are for tests.
-	Now   func() time.Time
-	Sleep func(time.Duration)
+	// Now, Sleep and MakerRetry are for tests.
+	Now        func() time.Time
+	Sleep      func(time.Duration)
+	MakerRetry time.Duration
 }
 
 // Monitor polls the pack once a second and applies stock's charge rules when allowed.
@@ -127,6 +148,9 @@ type Monitor struct {
 	mu        sync.Mutex
 	status    Status
 	overSince time.Time
+	flat      int    // readings in a row at criticalRSOC on battery
+	lastCode  uint16 // the fault code last logged
+	shipSent  int
 	shipped   bool
 }
 
@@ -143,6 +167,10 @@ func New(cfg Config) *Monitor { //nolint:gocritic // hugeParam: a copy on purpos
 
 	if cfg.Sleep == nil {
 		cfg.Sleep = time.Sleep
+	}
+
+	if cfg.MakerRetry == 0 {
+		cfg.MakerRetry = makerRetry
 	}
 
 	// The rest starts at its zero value: no reading yet, nothing shipped.
@@ -163,24 +191,8 @@ func (m *Monitor) Status() Status {
 // Run polls until ctx ends. It returns ErrUnknownPack, as stock stops, when the pack names
 // no known maker; the charge enable is left off then.
 func (m *Monitor) Run(ctx context.Context) error {
-	maker, err := m.maker()
-	// A read that fails is tried again; only a pack that names another maker stops it.
-	for err != nil && !errors.Is(err, ErrUnknownPack) {
-		m.charge(false)
-		m.cfg.Log.Warn("battery: no answer from the pack yet", "err", err)
-
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(makerRetry):
-		}
-
-		maker, err = m.maker()
-	}
-
-	if err != nil {
-		m.charge(false)
-
+	maker, err := m.findMaker(ctx)
+	if err != nil || maker == "" {
 		return err
 	}
 
@@ -218,11 +230,9 @@ func (m *Monitor) Step(maker string) {
 		Maker: maker,
 	}
 
-	dcKnown := false
-
 	dcLevel, dcErr := m.cfg.DCPresent.Read()
 	if dcErr == nil {
-		reading.OnDC, dcKnown = dcLevel == 0, true
+		reading.OnDC = dcLevel == 0
 	}
 
 	var temp, volt, cur, rsoc, status, fault uint16
@@ -240,7 +250,7 @@ func (m *Monitor) Step(maker string) {
 		// Stock turns the charger off when the pack cannot be read; it never charges blind.
 		m.cfg.Log.Warn("battery: pack unreadable, charger off", "err", err)
 		reading.Charging = m.charge(false)
-		m.overSince = time.Time{}
+		m.overSince, m.flat = time.Time{}, 0
 		m.set(reading)
 
 		return
@@ -253,14 +263,68 @@ func (m *Monitor) Step(maker string) {
 	reading.Level = int(rsoc)
 	reading.Full = status&statusFullyCharged != 0
 
-	reading.Fault = fault
-	if status&statusErrorMask != 0 && reading.Fault == 0 {
-		reading.Fault = status & statusErrorMask
+	reading.Fault = criticalFault(maker, status, fault)
+	if fault != m.lastCode {
+		m.lastCode = fault
+		m.cfg.Log.Warn("battery: pack fault code",
+			"code", fmt.Sprintf("0x%04x", fault), "critical", reading.Fault != 0, "celsius", reading.Celsius)
 	}
 
 	reading.Low = !reading.OnDC && reading.Level <= lowRSOC
-	m.apply(&reading, fault != 0, dcKnown)
+	m.countFlat(&reading, dcErr)
+	m.apply(&reading)
 	m.set(reading)
+}
+
+// findMaker reads the pack's maker, "" when ctx ended first. A read that fails is tried again;
+// only a pack that keeps naming another maker is given up. The charger is off on return.
+func (m *Monitor) findMaker(ctx context.Context) (string, error) {
+	m.wake()
+
+	onDC, unknown := m.onDC(), 0
+
+	for {
+		maker, err := m.maker()
+		m.charge(false)
+
+		if errors.Is(err, ErrUnknownPack) {
+			unknown++
+		}
+
+		if err == nil || unknown == unknownTries {
+			return maker, err
+		}
+
+		m.cfg.Log.Warn("battery: no answer from the pack yet", "err", err)
+
+		select {
+		case <-ctx.Done():
+			return "", nil
+		case <-time.After(m.cfg.MakerRetry):
+		}
+
+		// Again when the charger is plugged in, and only then: a pack that stays silent is
+		// not charged blind.
+		before := onDC
+
+		onDC = m.onDC()
+		if onDC && !before {
+			m.wake()
+		}
+	}
+}
+
+// wake turns the charger on for as long as stock does before it first reads the pack.
+func (m *Monitor) wake() {
+	m.charge(true)
+	m.cfg.Sleep(wakePulse)
+}
+
+// onDC reports whether the charger is plugged in; a line that cannot be read says no.
+func (m *Monitor) onDC() bool {
+	level, err := m.cfg.DCPresent.Read()
+
+	return err == nil && level == 0
 }
 
 func (m *Monitor) maker() (string, error) {
@@ -281,6 +345,10 @@ func (m *Monitor) maker() (string, error) {
 	}
 
 	name := strings.TrimRight(string(raw), "\x00 ")
+	if name == "" {
+		return "", errNoMaker
+	}
+
 	if slices.Contains(Personalities(), name) {
 		return name, nil
 	}
@@ -288,11 +356,53 @@ func (m *Monitor) maker() (string, error) {
 	return name, fmt.Errorf("%w %q", ErrUnknownPack, name)
 }
 
-// apply is stock's charge and SHIP rules for one reading. Only Bose's own fault code
-// (packFault) ships the pack; an error bit in the status word alone stops charging, since a
-// transient one would otherwise cut the power until DC returns. A reading whose DC line could
-// not be read never ships for low charge: the speaker may well be on DC.
-func (m *Monitor) apply(reading *Status, packFault, dcKnown bool) {
+// criticalFault is the fault stock stops charging for, 0 for none: an error bit in the status
+// word, or a code the pack's maker uses for a critical fault. Bose's other codes (too hot or
+// too cold, a flat pack that charges slowly at first) are reports, and charging goes on.
+func criticalFault(maker string, status, code uint16) uint16 {
+	if statusError := status & statusErrorMask; statusError != 0 {
+		return cmp.Or(code, statusError)
+	}
+
+	const (
+		highByte  = 0xff00 // the fault, of which the low byte gives details
+		oneNibble = 0xf0f0 // the fault, where it is in the low byte
+	)
+
+	critical := false
+
+	switch maker {
+	case makerICC:
+		const flag, notCritical7, temperature = 0x8000, 7, 8
+
+		bare := code &^ flag
+		critical = bare != 0 && bare != notCritical7 && bare != temperature
+	case makerSanyo:
+		critical = slices.Contains([]uint16{0x7000, 0x9000, 0xa000, 0xb000, 0xd000, 0xf000}, code&highByte) ||
+			slices.Contains([]uint16{0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0xa0}, code&oneNibble)
+	default:
+		// Run stops at any other maker.
+	}
+
+	if critical {
+		return code
+	}
+
+	return 0
+}
+
+// countFlat counts the readings in a row at criticalRSOC on battery. A reading whose DC line
+// could not be read is none: the speaker may well be on DC.
+func (m *Monitor) countFlat(reading *Status, dcErr error) {
+	if dcErr == nil && !reading.OnDC && reading.Level <= criticalRSOC {
+		m.flat++
+	} else {
+		m.flat = 0
+	}
+}
+
+// apply is stock's charge rules for one reading, and SHIP. A fault only stops charging.
+func (m *Monitor) apply(reading *Status) {
 	now := m.cfg.Now()
 	if !reading.OnDC || reading.MilliVolts <= overVoltageMV {
 		// The one second is of over-voltage without a break: a reading from minutes ago
@@ -301,11 +411,8 @@ func (m *Monitor) apply(reading *Status, packFault, dcKnown bool) {
 	}
 
 	switch {
-	case packFault:
-		reading.Charging = m.charge(false)
-		m.ship(fmt.Sprintf("pack fault 0x%04x", reading.Fault))
 	case reading.Fault != 0:
-		reading.Charging = m.charge(false) // the status word's error bits: no charging, no SHIP
+		reading.Charging = m.charge(false)
 	case reading.OnDC && reading.MilliVolts > overVoltageMV:
 		reading.Charging = m.charge(false)
 		if m.overSince.IsZero() {
@@ -313,7 +420,7 @@ func (m *Monitor) apply(reading *Status, packFault, dcKnown bool) {
 		} else if now.Sub(m.overSince) >= overVoltageHold {
 			m.ship(fmt.Sprintf("%d mV with DC present", reading.MilliVolts))
 		}
-	case dcKnown && !reading.OnDC && reading.Level <= criticalRSOC:
+	case m.flat >= criticalReadings:
 		reading.Charging = m.charge(false)
 		m.ship(fmt.Sprintf("critically discharged at %d %%", reading.Level))
 	default:
@@ -378,10 +485,11 @@ func (m *Monitor) charge(enable bool) bool {
 	return enable
 }
 
-// ship sends the pack to SHIP mode once, with the charger off, when the owner allowed it.
-// Otherwise it only logs what stock would have done.
+// ship sends the pack to SHIP mode, with the charger off, when the owner allowed it. A pack
+// that still answers afterwards did not take it and gets it again at the next reading, as on
+// stock. Without permission it only logs what stock would have done.
 func (m *Monitor) ship(why string) {
-	if m.shipped {
+	if m.shipped || m.shipSent == shipTries {
 		return
 	}
 
@@ -393,6 +501,8 @@ func (m *Monitor) ship(why string) {
 
 	m.cfg.Log.Warn("battery: shipping the pack", "why", why)
 
+	m.shipSent++
+
 	err := m.cfg.Bus.WriteBlock(ShipCommand, []byte(ShipPayload))
 	if err != nil {
 		m.cfg.Log.Error("battery: SHIP write", "err", err)
@@ -400,5 +510,8 @@ func (m *Monitor) ship(why string) {
 		return
 	}
 
-	m.shipped = true
+	m.cfg.Sleep(shipSettle)
+
+	_, err = m.cfg.Bus.ReadWord(RegStatus)
+	m.shipped = err != nil
 }

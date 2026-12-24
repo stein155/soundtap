@@ -70,12 +70,12 @@ func runBattery(ctx context.Context, pack *batteryPack, log *slog.Logger) {
 
 	cfg := battery.Config{
 		Bus: bus, DCPresent: dcPresent, ChargeEn: nil, ChargeActiveHigh: activeHigh,
-		// Stock's protection is the baseline: SHIP on a pack fault, a critically discharged
-		// pack and DC above 13 V (docs/hardware/portable/README.md).
+		// Stock's protection is the baseline: SHIP on DC above 13 V and on a flat pack
+		// (docs/hardware/portable/README.md).
 		AllowShip: true, Log: log,
-		Now: nil, Sleep: nil, // the monitor's defaults: the wall clock and time.Sleep
+		Now: nil, Sleep: nil, MakerRetry: 0, // the monitor's defaults
 	}
-	// Opened at the "off" level, so charging starts only once the pack has been read.
+	// Opened at the "off" level: the monitor decides when to charge.
 	off := "low"
 	if !activeHigh {
 		off = "high"

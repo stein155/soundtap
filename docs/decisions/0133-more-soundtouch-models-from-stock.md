@@ -1,6 +1,6 @@
 # 0133. More SoundTouch models, worked out from the stock packages alone
 
-Status: accepted — 2026-11-24
+Status: accepted — 2026-11-24 (amended 2026-12-24: the Portable's SHIP conditions, corrected from stock)
 
 ## Context
 
@@ -42,8 +42,10 @@ rows live in `os/models.json` (`detect`) and in `rt_boards`.
 
 **Writes are bounded by what stock writes.**
 - The Portable's monitor drives the charge enable by stock's rules. It follows stock's battery
-  protection by default: it sends the pack to SHIP on a pack fault, on DC above 13.000 V for one
-  second, and on a critically discharged pack (1 % or less) on battery. There is no opt-in
+  protection by default: it sends the pack to SHIP on DC above 13.000 V for one second, and on a
+  pack that stays critically discharged (1 % or less, ten readings in a row) on battery, which
+  stock does from the deep sleep SoundTap lacks. A pack fault only stops charging, as on stock:
+  until 2026-12-24 this said, wrongly, that stock ships the pack then. There is no opt-in
   file. The SHIP request is the only gauge register it writes. It reads stock's
   `/mnt/nv/charger_active_level` for the charge enable's level and never writes it.
 - The SA-5's controller is written at two registers only (0x06, 0x11). Its bootloader
@@ -142,11 +144,11 @@ The new trees differ from stock only in those same places. Ethernet, UART0 (the 
   name or number and confirms it as a preview (typing `preview`, or ticking the page's second
   box). No installer offers a preview by itself. A confirmed preview is sent to the preview
   feed; the plain package's installer refuses a Preview board even when it reaches one.
-- **The Portable follows stock's battery protection by default**: SHIP on a critically
-  discharged pack, a pack fault or overvoltage on DC, as stock does. Leaving the pack to drain
-  or a faulty pack charging would be the larger risk.
+- **The Portable follows stock's battery protection by default**: SHIP on overvoltage on DC and on
+  a critically discharged pack, no charging on a pack fault. Leaving the pack to drain or a faulty
+  pack charging would be the larger risk.
 - Things that must not be done:
-  - SHIP the Portable's pack on anything but stock's three conditions, or write any other gauge
+  - SHIP the Portable's pack on anything but those two conditions, or write any other gauge
     register.
   - Write any SA-5 controller register other than 0x06 and 0x11, or talk to 0x1e.
   - Send a Lifestyle console op 0x08, 0x0c or 0x8c=1, or any of its STP/ASOC updates.

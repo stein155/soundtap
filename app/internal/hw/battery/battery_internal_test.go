@@ -21,6 +21,7 @@ type fakeBus struct {
 	words  map[byte]uint16
 	name   string
 	fail   bool
+	deaf   int // SHIP requests it ignores before it takes one and is gone
 	writes [][]byte
 }
 
@@ -42,6 +43,7 @@ func (b *fakeBus) ReadBlock(cmd byte) ([]byte, error) {
 
 func (b *fakeBus) WriteBlock(cmd byte, data []byte) error {
 	b.writes = append(b.writes, append([]byte{cmd}, data...))
+	b.fail = len(b.writes) > b.deaf
 
 	return nil
 }
@@ -57,7 +59,7 @@ func (l *fakeLine) Write(v int) error {
 }
 
 func pack(volt, rsoc, status, fault uint16) *fakeBus {
-	return &fakeBus{name: "BOSE_ICC", fail: false, writes: nil, words: map[byte]uint16{
+	return &fakeBus{name: "BOSE_ICC", fail: false, deaf: 0, writes: nil, words: map[byte]uint16{
 		RegTemperature: 2982, RegVoltage: volt, RegCurrent: 0xff9c, RegRSOC: rsoc,
 		RegStatus: status, RegFault: fault,
 	}}
@@ -69,7 +71,7 @@ func line(level int) *fakeLine { return &fakeLine{v: level, writes: 0} }
 func monitor(bus Bus, dcLine, enable *fakeLine, ship bool) *Monitor {
 	return New(Config{
 		Bus: bus, DCPresent: dcLine, ChargeEn: enable, ChargeActiveHigh: true, AllowShip: ship,
-		Log: slog.New(slog.DiscardHandler), Now: nil, Sleep: func(time.Duration) {},
+		Log: slog.New(slog.DiscardHandler), Now: nil, Sleep: func(time.Duration) {}, MakerRetry: time.Millisecond,
 	})
 }
 
@@ -138,17 +140,70 @@ func TestActiveLowChargeEnable(t *testing.T) {
 	}
 }
 
-func TestAFaultStopsChargingAndShips(t *testing.T) {
+// The codes are stock's tests per maker (BatteryMonitor 0x2b518 and 0x2b644).
+func TestOnlyACriticalFaultStopsChargingAndNoneShips(t *testing.T) {
 	t.Parallel()
 
-	bus, enable := pack(12000, 50, 0, 0x0042), line(1)
-	mon := monitor(bus, line(0), enable, true)
-	mon.Step("BOSE_ICC")
-	mon.Step("BOSE_ICC")
-
-	if enable.v != 0 {
-		t.Fatal("charging with a pack fault")
+	critical := map[string]map[uint16]bool{
+		makerICC: {0: false, 7: false, 8: false, 0x8000: false, 0x8008: false, 1: true, 0x42: true, 0x8001: true},
+		makerSanyo: {
+			0: false, 0x4000: false, 0x5000: false, 0x0100: false,
+			0x0010: true, 0x00a0: true, 0x7000: true, 0x9001: true, 0xf000: true,
+		},
 	}
+	for maker, codes := range critical {
+		for code, stops := range codes {
+			bus, enable := pack(12000, 50, 0, code), line(1)
+			mon := monitor(bus, line(0), enable, true)
+			mon.Step(maker)
+
+			if charging := enable.v == 1; charging == stops || (mon.Status().Fault != 0) != stops {
+				t.Errorf("%s code 0x%04x: charging %v, status %+v", maker, code, charging, mon.Status())
+			}
+
+			if len(bus.writes) != 0 {
+				t.Errorf("%s code 0x%04x shipped the pack", maker, code)
+			}
+		}
+	}
+}
+
+func TestAFlatPackOnBatteryShipsButNotOnDC(t *testing.T) {
+	t.Parallel()
+
+	bus := pack(10000, 1, statusDischarging, 0)
+	dcLine := line(0)
+	mon := monitor(bus, dcLine, line(0), true)
+
+	for range criticalReadings {
+		mon.Step(makerICC)
+	}
+
+	if len(bus.writes) != 0 {
+		t.Fatal("shipped on DC")
+	}
+
+	dcLine.v = 1
+
+	for range criticalReadings - 1 {
+		mon.Step(makerICC)
+	}
+
+	bus.words[RegRSOC] = 40 // the readings before were wrong
+
+	mon.Step(makerICC)
+
+	bus.words[RegRSOC] = 1
+
+	for range criticalReadings - 1 {
+		mon.Step(makerICC)
+	}
+
+	if len(bus.writes) != 0 {
+		t.Fatal("shipped before ten readings in a row")
+	}
+
+	mon.Step(makerICC)
 
 	want := append([]byte{ShipCommand}, ShipPayload...)
 	if len(bus.writes) != 1 || !bytes.Equal(bus.writes[0], want) {
@@ -156,22 +211,73 @@ func TestAFaultStopsChargingAndShips(t *testing.T) {
 	}
 }
 
-func TestCriticalOnBatteryShipsButNotOnDC(t *testing.T) {
+func TestSHIPIsSentAgainUntilThePackIsGone(t *testing.T) {
 	t.Parallel()
 
-	bus := pack(10000, 1, statusDischarging, 0)
-	mon := monitor(bus, line(0), line(0), true) // DC present
-	mon.Step("BOSE_ICC")
+	for deaf, want := range map[int]int{0: 1, 2: 3, 99: shipTries} {
+		bus := pack(10000, 1, statusDischarging, 0)
+		bus.deaf = deaf
+		mon := monitor(bus, line(1), line(0), true)
 
-	if len(bus.writes) != 0 {
-		t.Fatal("shipped on DC")
+		for range criticalReadings + 20 {
+			mon.Step(makerICC)
+		}
+
+		if len(bus.writes) != want {
+			t.Errorf("a pack deaf to %d requests got %d, want %d", deaf, len(bus.writes), want)
+		}
+	}
+}
+
+// sleeper is a pack that answers only after the charger was on, as one that shut itself off.
+type sleeper struct {
+	*fakeBus
+
+	charger *fakeLine
+	awake   bool
+	reads   int
+	garbled int // names it gets wrong once awake
+}
+
+func (b *sleeper) ReadBlock(cmd byte) ([]byte, error) {
+	b.reads++
+
+	b.awake = b.awake || b.charger.v == 1
+	if !b.awake {
+		return nil, errNack
 	}
 
-	mon.cfg.DCPresent = line(1)
-	mon.Step("BOSE_ICC")
+	if b.garbled > 0 {
+		b.garbled--
 
-	if len(bus.writes) != 1 {
-		t.Fatal("did not ship a critically discharged pack on battery")
+		return []byte("BOSE_IC?"), nil
+	}
+
+	return b.fakeBus.ReadBlock(cmd)
+}
+
+func TestTheChargerWakesThePackBeforeItIsRead(t *testing.T) {
+	t.Parallel()
+
+	enable := line(0)
+	bus := &sleeper{fakeBus: pack(12000, 50, 0, 0), charger: enable, awake: false, reads: 0, garbled: 3}
+	mon := monitor(bus, line(0), enable, true)
+
+	var slept []time.Duration
+
+	mon.cfg.Sleep = func(d time.Duration) { slept = append(slept, d) }
+
+	maker, err := mon.findMaker(t.Context())
+	if err != nil || maker != makerICC {
+		t.Fatalf("maker %q, %v: the pack was not woken", maker, err)
+	}
+
+	if len(slept) != 1 || slept[0] != wakePulse {
+		t.Fatalf("waited %v with the charger on, want %v once", slept, wakePulse)
+	}
+
+	if bus.reads != 4 || enable.v != 0 {
+		t.Fatalf("%d reads, charger line %d, want 4 and off", bus.reads, enable.v)
 	}
 }
 
@@ -312,8 +418,7 @@ func TestOverVoltageSecondStartsAgainAfterABreak(t *testing.T) {
 	}
 }
 
-// An error bit in the status word alone stops charging but never ships: a transient one
-// would cut the power until DC returns. Only Bose's fault code ships.
+// An error bit in the status word stops charging but never ships.
 func TestAStatusErrorAloneDoesNotShip(t *testing.T) {
 	t.Parallel()
 
@@ -342,7 +447,7 @@ func TestAnUnreadableDCLineNeverShipsForLowCharge(t *testing.T) {
 	bus := pack(10000, 1, statusDischarging, 0)
 	mon := New(Config{
 		Bus: bus, DCPresent: brokenLine{}, ChargeEn: line(0), ChargeActiveHigh: false, AllowShip: true,
-		Log: m0().cfg.Log, Now: m0().cfg.Now, Sleep: m0().cfg.Sleep,
+		Log: m0().cfg.Log, Now: m0().cfg.Now, Sleep: m0().cfg.Sleep, MakerRetry: 0,
 	})
 	mon.Step("BOSE_ICC")
 
