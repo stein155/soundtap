@@ -553,14 +553,7 @@ func (m *Manager) bringUp(ctx context.Context, pass kind) (bool, error) {
 		if err == nil {
 			m.problem("")
 
-			back := m.holdAP(ctx, m.cfg.Timing.LongPause)
-			// Closed with no network saved from it (a save restarts the transition, which
-			// ends ctx): what it allowed ends with it, and an outage's AP keeps the hold.
-			if ctx.Err() == nil {
-				m.setupMarker = ""
-			}
-
-			return back, nil
+			return m.holdSetupAP(ctx), nil
 		}
 
 		m.log.Warn("setup AP unavailable; back to the saved network", "err", err)
@@ -719,6 +712,18 @@ func (m *Manager) othersInRange(ctx context.Context, sess *session, confPath str
 	}
 
 	return len(m.others) > 0
+}
+
+// holdSetupAP holds the setup AP someone asked for (OpenSetup) as holdAP does. One that
+// closes with no network saved from it (a save restarts the transition, which ends ctx) ends
+// the setup state with it: an outage's AP after it keeps the hold (ADR 0144).
+func (m *Manager) holdSetupAP(ctx context.Context) bool {
+	back := m.holdAP(ctx, m.cfg.Timing.LongPause)
+	if ctx.Err() == nil {
+		m.setupMarker = ""
+	}
+
+	return back
 }
 
 // apUntilRetry opens the setup AP until the saved network's next try. An AP that does not

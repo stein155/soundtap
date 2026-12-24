@@ -787,7 +787,10 @@ func TestTheSetupAPStaysForSetupUntilAJoinWorks(t *testing.T) {
 		return strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-join-failed")))
 	}
 
-	bench.eventually("the setup AP", func() bool { return marker() == SetupAPForSetup })
+	// Up and handing out leases, as before a phone can save anything on it.
+	bench.eventually("the setup AP", func() bool {
+		return marker() == SetupAPForSetup && bench.exists("network-ready")
+	})
 	bench.save("home", "typo-pass")
 	bench.m.Restart()
 	// That AP gives way to the next try after Timing.LongPause: read it while it is up,
