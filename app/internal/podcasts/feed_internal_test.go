@@ -125,6 +125,12 @@ func TestParseFeedStopsAtWhatNoFeedHas(t *testing.T) {
 
 	deep := strings.Repeat("<a>", longFeedBytes/len("<a>"))
 	attributes := "<item" + strings.Repeat(" c", longFeedBytes/2) + ">"
+
+	var namespaces strings.Builder
+	for n := range 2000 {
+		fmt.Fprintf(&namespaces, ` xmlns:p%d=""`, n)
+	}
+
 	whole := feedHead + item(2) + item(1)
 
 	for name, feed := range map[string]string{
@@ -138,6 +144,8 @@ func TestParseFeedStopsAtWhatNoFeedHas(t *testing.T) {
 		"a tag after a directive": whole + "<!DOCTYPE x <y> <![CDATA[ > >" + attributes,
 		// <!--> opens a comment that the > does not close.
 		"a tag after <!-->": whole + "<!--> <x ' --> <item b='>'" + attributes[len("<item"):],
+		// The decoder keeps a tag's namespaces until the element closes.
+		"namespaces": whole + strings.Repeat("<a"+namespaces.String()+">", 1000),
 	} {
 		src := &counter{src: strings.NewReader(feed), read: 0}
 		got, _ := parseFeed(src)
