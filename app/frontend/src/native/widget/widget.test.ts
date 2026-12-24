@@ -267,6 +267,16 @@ describe('a widget on the home screen', () => {
     expect(said(last(1))).toContain('Attic · TuneIn');
   });
 
+  it('sends a tap to the speaker chosen for it, whatever stood in for the usual one', async () => {
+    // Kitchen stands in for the Attic, and its view is kept as the usual speaker's.
+    localStorage.setItem('soundtap.device', 'b');
+    await send({ widgetAction: 'WIDGET_ADDED' });
+    attic = true;
+    await chooseSpeaker(SMALL.widgetId, 'b');
+    await send({ clickAction: 'PRESET', clickActionData: { index: 3 } }, SMALL);
+    expect(asked.filter((a) => a.startsWith('POST'))).toEqual(['POST /api/devices/b/api/play/4']);
+  });
+
   it('asks to open the app before that has found a speaker', async () => {
     localStorage.clear();
     await send({ widgetAction: 'WIDGET_ADDED' });

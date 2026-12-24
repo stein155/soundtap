@@ -110,8 +110,8 @@ async function act(
   await drawAll(speaker, now(before, t), t);
   // The speaker the widget shows takes the tap. For a widget nobody chose one for, the usual
   // speaker can be another one by now: the one last used in the app was away when the widget
-  // was drawn, and another stood in.
-  await Promise.resolve(before.id || addressOf(speaker))
+  // was drawn, and another stood in. A widget with a speaker chosen for it is of that one.
+  await Promise.resolve(speaker || before.id || addressOf(speaker))
     .then(async (address) => ask(before, address))
     .catch(() => undefined);
   if (mine()) await settle(speaker, { t, mine, times: AGAIN_TIMES });

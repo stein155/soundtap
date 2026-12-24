@@ -144,8 +144,10 @@ export async function askSpeaker(
     model: device?.model ?? before.model,
   };
   if (presets === null || now === null) {
-    const id = before.id || address;
-    return { ...before, ...known, id, active: -1, state: 'idle', playing: false, offline: true };
+    // What is kept may be of the speaker that stood in: then it keeps that one's name too.
+    const id = speaker || before.id || address;
+    const named = id === address ? known : {};
+    return { ...before, ...named, id, active: -1, state: 'idle', playing: false, offline: true };
   }
   return {
     ...playing(now, presets, t, address),
