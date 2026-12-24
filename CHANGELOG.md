@@ -17,6 +17,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A SoundTouch 20 Series III or SoundTouch 30 that already runs SoundTap asks the same after this update. Without an answer within 24 hours it goes back to the version it ran before.
 - The website has a demo: the SoundTap app with a demo speaker, on the front page and full screen at https://stein155.github.io/soundtap/demo/. Nothing to download, and it makes no sound.
 - On the website and in the README you can now pick your speaker. You see whether it is tested, not tested yet or a preview, and the installer opens with that speaker already chosen.
+- The website now links the app for each system: Android, Windows, macOS and Linux.
 
 ### Changed
 

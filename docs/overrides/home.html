@@ -253,9 +253,15 @@
       <a class="st-pill" href="{{ 'installer/' | url }}"><svg class="st-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>{{ t.start_installer }}</a>
       <a class="st-more" href="{{ 'owners/install/' | url }}">{{ t.install_guide }}</a>
     </p>
-    <p class="st-actions st-actions--center st-stores">
-      <a href="https://play.google.com/store/apps/details?id=app.soundtap"><img src="{{ 'assets/google-play.svg' | url }}" alt="{{ t.google_play_alt }}" width="182" height="54" loading="lazy"></a>
-      <a href="https://apps.microsoft.com/detail/9p9xnv4phv3n"><img src="{{ 'assets/microsoft-store.svg' | url }}" alt="{{ t.microsoft_store_alt }}" width="198" height="54" loading="lazy"></a>
+    {%- set releases = "https://github.com/stein155/soundtap/releases" %}
+    <p class="st-actions st-actions--center st-apps">
+      {%- for system, from, href in [
+        ("Android", "Google Play", "https://play.google.com/store/apps/details?id=app.soundtap"),
+        ("Windows", "Microsoft Store", "https://apps.microsoft.com/detail/9p9xnv4phv3n"),
+        ("macOS", ".dmg", releases),
+        ("Linux", ".AppImage, .deb", releases)] %}
+      <a class="st-app" href="{{ href }}"><strong>{{ system }}</strong> <span>{{ from }}</span></a>
+      {%- endfor %}
     </p>
     <p class="st-note"><strong>{{ t.alpha_label }}</strong> {{ t.alpha_text }}</p>
   </section>
