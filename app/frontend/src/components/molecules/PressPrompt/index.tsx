@@ -6,7 +6,7 @@ import { StyleSheet, Text } from 'react-native';
 import { useSpeakerResource } from '../../../hooks/speaker/resource';
 import { ensureResource } from '../../../hooks/speaker/store';
 import { getVersion } from '../../../lib/api';
-import { onPressWait, settlePress, type PressWait } from '../../../lib/base';
+import { onPressWait, settlePress, showPress, type PressWait } from '../../../lib/base';
 import { modelIcon } from '../../../lib/format';
 import { useI18n } from '../../../lib/i18n';
 import { Above } from '../../../ui/Above';
@@ -41,22 +41,25 @@ export function PressPrompt(): ReactElement | null {
 
 // The request answers only when its work is done, an install minutes after the press, so
 // the speaker is asked meanwhile. Only a state that follows "waiting" is this request's:
-// what an earlier one left behind says nothing.
+// what an earlier one left behind says nothing. A pending request shows once the speaker
+// says it waits.
 function usePressState({ id, speaker, phase }: PressWait): void {
   const seen = useRef(false);
   useEffect(() => {
-    if (phase !== 'waiting') return undefined;
+    if (phase !== 'waiting' && phase !== 'pending') return undefined;
     const timer = setInterval(() => {
       void getVersion(speaker).then((v) => {
-        if (v?.confirm === 'waiting') seen.current = true;
-        else if (seen.current && v?.confirm) settlePress(id, v.confirm);
+        if (v?.confirm === 'waiting') {
+          seen.current = true;
+          showPress(id);
+        } else if (seen.current && v?.confirm) settlePress(id, v.confirm);
       });
     }, PRESS_POLL_MS);
     return () => clearInterval(timer);
   }, [id, speaker, phase]);
 }
 
-function Prompt({ wait }: { readonly wait: PressWait }): ReactElement {
+function Prompt({ wait }: { readonly wait: PressWait }): ReactElement | null {
   const { t } = useI18n();
   const { speaker, phase } = wait;
   const settings = useSpeakerResource('settings', speaker);
@@ -67,6 +70,7 @@ function Prompt({ wait }: { readonly wait: PressWait }): ReactElement {
   const remote = modelIcon(settings?.model) === 'st300';
   const asking = remote ? 'pressToConfirmRemote' : 'pressToConfirm';
   const key = { waiting: asking, confirmed: 'pressConfirmed', expired: 'pressExpired' } as const;
+  if (phase === 'pending') return null;
   return (
     // Pinned to the window rather than the TopLayer: it has to show on the setup page too.
     <Above>

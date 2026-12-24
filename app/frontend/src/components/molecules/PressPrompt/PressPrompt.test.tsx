@@ -185,6 +185,50 @@ describe('PressPrompt', () => {
     });
   });
 
+  // A Wi-Fi join from a phone on the setup network goes ahead without the press (ADR 0144):
+  // the prompt waits until the speaker says it waits.
+  it('asks for a Wi-Fi join only once the speaker waits for the press', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
+    vi.mocked(api.getVersion)
+      // What an earlier request left behind shows nothing.
+      .mockResolvedValueOnce(speakerSays('confirmed'))
+      .mockResolvedValue(speakerSays('waiting'));
+    renderWithI18n(<PressPrompt />);
+    let end: (answer?: unknown) => void = vi.fn();
+    await act(async () => {
+      end = waitOn('/api/wifi');
+    });
+    expect(status()).toBeUndefined();
+    await pass(1000);
+    expect(status()).toBeUndefined();
+    await pass(1000);
+    expect(status()).toBe('Hold a button on the speaker, not volume, for two seconds to confirm');
+    await act(async () => {
+      end(new Response('{}'));
+    });
+    expect(status()).toBe('Confirmed');
+  });
+
+  it('says nothing about a Wi-Fi join the speaker did not hold', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
+    vi.mocked(api.getVersion).mockResolvedValue(speakerSays());
+    renderWithI18n(<PressPrompt />);
+    let end: (answer?: unknown) => void = vi.fn();
+    await act(async () => {
+      end = waitOn('/api/wifi');
+    });
+    await pass(3000);
+    expect(status()).toBeUndefined();
+    await act(async () => {
+      end(new Response('{}'));
+    });
+    expect(status()).toBeUndefined();
+    await pass(5000);
+    expect(status()).toBeUndefined();
+  });
+
   it('names the speaker a request goes to', () => {
     expect(pressSpeaker('/api/reboot')).toBe('');
     expect(pressSpeaker(`/api/devices/${ST300}/api/reboot`)).toBe(ST300);

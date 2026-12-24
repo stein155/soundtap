@@ -67,12 +67,22 @@ const PRESS_ROUTES = [
 export const PRESS_WINDOW_MS = 60000;
 export const PRESS_TIMEOUT_MS = PRESS_WINDOW_MS + 15000;
 
+const routeOf = (method: string, url: string): string =>
+  `${method.toUpperCase()} ${url.replace(/^\/api\/devices\/[^/]+(?=\/api\/)/u, '')}`;
+
 export function needsPress(method: string, url: string): boolean {
-  const path = url.replace(/^\/api\/devices\/[^/]+(?=\/api\/)/u, '');
-  return PRESS_ROUTES.some((re) => re.test(`${method.toUpperCase()} ${path}`));
+  const route = routeOf(method, url);
+  return PRESS_ROUTES.some((re) => re.test(route));
 }
 
-export type PressPhase = 'waiting' | 'confirmed' | 'expired';
+// A Wi-Fi join from a phone on the setup network goes ahead without the press (ADR 0144), and
+// only the speaker knows whether this one does: its prompt waits until the speaker says so.
+const mayGoWithoutPress = (method: string, url: string): boolean =>
+  routeOf(method, url) === 'POST /api/wifi';
+
+// pending: the request may need no press, and the speaker has not said it waits for one yet;
+// nothing shows.
+export type PressPhase = 'pending' | 'waiting' | 'confirmed' | 'expired';
 
 // One request that asks for a press: the speaker it goes to ('' is the one that served the
 // page, any other id one reached through its proxy, apiURL) and where its press stands.
@@ -117,8 +127,17 @@ function dropPress(id: number): void {
   notifyPress();
 }
 
+// showPress says a pending request waits for the press after all: the speaker said so.
+export function showPress(id: number): void {
+  const at = pressWaits.findIndex((w) => w.id === id);
+  const wait = pressWaits[at];
+  if (wait?.phase !== 'pending') return;
+  pressWaits[at] = { ...wait, phase: 'waiting' };
+  notifyPress();
+}
+
 // settlePress says how a waiting request's press ended, for a moment, and then drops it.
-export function settlePress(id: number, phase: Exclude<PressPhase, 'waiting'>): void {
+export function settlePress(id: number, phase: 'confirmed' | 'expired'): void {
   const at = pressWaits.findIndex((w) => w.id === id);
   const wait = pressWaits[at];
   if (wait?.phase !== 'waiting') return;
@@ -153,12 +172,18 @@ export async function whilePress<T>(
   if (!needsPress(method, url)) return run();
   pressCount += 1;
   const id = pressCount;
-  pressWaits.push({ id, speaker: pressSpeaker(url), phase: 'waiting' });
+  pressWaits.push({
+    id,
+    speaker: pressSpeaker(url),
+    phase: mayGoWithoutPress(method, url) ? 'pending' : 'waiting',
+  });
   notifyPress();
+  const stillOpen = () =>
+    pressWaits.some((w) => w.id === id && (w.phase === 'waiting' || w.phase === 'pending'));
   // Nothing heard by then: stop asking, and claim nothing about a request still open. The
   // speaker's window starts after this one, so its answer gets a moment to arrive.
   const timer = setTimeout(() => {
-    if (pressWaits.some((w) => w.id === id && w.phase === 'waiting')) dropPress(id);
+    if (stillOpen()) dropPress(id);
   }, PRESS_WINDOW_MS + PRESS_SLACK_MS);
   let result: 'confirmed' | 'expired' | null = null;
   try {
@@ -167,10 +192,12 @@ export async function whilePress<T>(
     return answer;
   } finally {
     clearTimeout(timer);
-    if (result) settlePress(id, result);
-    // Ended without saying how: a prompt still waiting goes, one already settled stays
-    // its moment.
-    else if (pressWaits.some((w) => w.id === id && w.phase === 'waiting')) dropPress(id);
+    // A pending request the speaker never held went ahead without the press: nothing to say.
+    const shown = pressWaits.some((w) => w.id === id && w.phase === 'waiting');
+    if (result && shown) settlePress(id, result);
+    // Ended without saying how: a prompt still open goes, one already settled stays its
+    // moment.
+    else if (stillOpen()) dropPress(id);
   }
 }
 
