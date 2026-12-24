@@ -28,6 +28,9 @@ from types import ModuleType
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "os/support"))
 import models_gen  # noqa: E402
+import stu_check  # noqa: E402
+import uboot_env  # noqa: E402
+import uboot_recipes  # noqa: E402
 
 SOURCE = ROOT / "os/installer/module"
 GATE = ROOT / "os" / "tests" / "installer" / "test_installer_offline.py"
@@ -39,21 +42,12 @@ ENV_SIZE = 0x2000
 UIMAGE_MAGIC = b"\x27\x05\x19\x56"
 
 
-def load_uboot_env() -> ModuleType:
-    """Load os/support/uboot_env.py."""
-    spec = importlib.util.spec_from_file_location("uboot_env", ROOT / "os" / "support" / "uboot_env.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def written_env(flash: Path, *, bootloaders: bool) -> tuple[list[bytes], list[str]]:
     """Return the entries the install left and the problems with their format.
 
     With our boot chain the redundant environment, both copies (ADR 0010); without it Bose's
     single 8 KiB copy.
     """
-    uboot_env = load_uboot_env()
     primary = (flash / "NAND.U-Boot-Env").read_bytes()
     try:
         entries, flag = uboot_env.parse(primary)
@@ -88,17 +82,8 @@ def load_gate() -> ModuleType:
     return module
 
 
-def load_stu_check() -> ModuleType:
-    """Load os/support/stu_check.py."""
-    spec = importlib.util.spec_from_file_location("stu_check", ROOT / "os/support/stu_check.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def stock_stream(package: Path) -> bytes:
     """Return everything stock hands the installer: the package after module 1's header and payload."""
-    stu_check = load_stu_check()
     data = package.read_bytes()
     first = stu_check.modules(data)[0]
     return data[stu_check.HDR + first[2] - stu_check.OVERLAP:]
@@ -212,7 +197,9 @@ def check_board(flash: Path, log: str, package: Path, variant: str, board: dict)
     bootcmd with recipes that boot the board's kernel and tree under its own name. On an
     untested board (ADR 0146) the log has to say that it is one.
     """
+    installed = (flash / "NAND.Kernel-Pong").read_bytes()
     entries, problems = written_env(flash, bootloaders=True)
+    problems += install_problems(installed, (flash / "NAND.File-System-Pong").read_bytes(), entries, log)
     recipes = b"\0".join(entries)
     trees = {board["dtb"], f"{models_gen.stock_name(variant, board)}_{board['module_type']}.dtb"}
     problems.extend(f"the environment does not name {want}" for want in (
@@ -220,20 +207,13 @@ def check_board(flash: Path, log: str, package: Path, variant: str, board: dict)
         f"variant={variant} module_type={board['module_type']}") if want.encode() not in recipes)
     suffix = models_gen.load()["models"][board["model"]]["module_suffix"]
     data = package.read_bytes()
-    stu_check = load_stu_check()
     # A module's size counts the bytes it shares with the next header; the image ends before them.
     kernel = next(data[start:start + size - stu_check.OVERLAP] for _, start, size, name in stu_check.modules(data)
                   if name == f"soundtap-kernel.{suffix}")
-    if (flash / "NAND.Kernel-Pong").read_bytes()[64:len(kernel)] != kernel[64:]:
+    if installed[64:len(kernel)] != kernel[64:]:
         problems.append(f"the installed kernel is not soundtap-kernel.{suffix}")
     if ("untested board" in log) != bool(board.get("untested")):
         problems.append("the log does not tell an untested board from a tested one")
-    if b"bootcmd=run nand_boot2;" not in entries:
-        problems.append("bootcmd does not select the candidate slot")
-    if (flash / "NAND.Kernel-Pong").read_bytes()[:4] != UIMAGE_MAGIC:
-        problems.append("the installed kernel does not start with a uImage header")
-    if (flash / "NAND.File-System-Pong").read_bytes()[:4] != b"UBI#":
-        problems.append("the installed rootfs is not a UBI image")
     spl = (flash / "NAND.SPL").read_bytes()
     if spl[:4] != b"\x40\x00\x00\x00":
         problems.append("NAND.SPL does not hold an MLO")
@@ -258,10 +238,6 @@ def check_result(flash: Path, log: str, *, bootloaders: bool) -> list[str]:
     entries, problems = written_env(flash, bootloaders=bootloaders)
     problems += install_problems(kernel, rootfs, entries, log)
     # The recipes and the boot chain are one decision, and it has to hold in both directions.
-    spec = importlib.util.spec_from_file_location(
-        "uboot_recipes", Path(__file__).resolve().parents[2] / "os" / "support" / "uboot_recipes.py")
-    uboot_recipes = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(uboot_recipes)
     ours_args, stock_args, slot = uboot_recipes.ARGS
     mainline = (uboot_recipes.PING, uboot_recipes.PONG, slot, ours_args, stock_args,
                 uboot_recipes.MTDIDS, uboot_recipes.MTDPARTS)

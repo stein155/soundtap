@@ -75,33 +75,25 @@ if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
 	# The runs share nothing (each has its own flash files and listening port), so they
 	# run side by side.
 	dryrun() { python3 -B "${REPO}/os/support/installer_dryrun.py" --bootloaders "$@" >/dev/null; }
-	dryrun --variant binky "${DIST}" &
-	binky=$!
-	dryrun --variant spotty "${DIST}" &
-	spotty=$!
 	# The untested boards (ADR 0146) take this package too: the Series III as Bose's software
-	# names them, on the ST10's module, and the SoundTouch 30 on the ST20's.
-	dryrun --variant spotty3 "${DIST}" &
-	spotty3=$!
-	dryrun --variant mojo3 "${DIST}" &
-	mojo3=$!
-	dryrun --variant mojo "${DIST}" &
-	mojo=$!
+	# names them, on the ST10's module, and the SoundTouch 30 on the ST20's. The list is
+	# os/models.json's, which test_universal_stu_target.py holds it to.
+	untested="spotty3 mojo3 mojo"
+	runs=
+	for variant in binky spotty ${untested}; do
+		dryrun --variant "${variant}" "${DIST}" &
+		runs="${runs} ${variant}:$!"
+	done
 	# The preview package's installer on a supported model: it installs there as the main
 	# one does. Its payloads are the main package's (same-payloads above); the Preview
 	# boards themselves are the offline gate's (test_installer_offline.py).
 	dryrun --preview --variant binky "${PREVIEW_DIST}" &
 	preview=$!
-	wait "${binky}"
-	echo "stock-route dry run on binky: installs cleanly"
-	wait "${spotty}"
-	echo "stock-route dry run on spotty: installs cleanly"
-	wait "${spotty3}"
-	echo "stock-route dry run on spotty3 (untested): installs cleanly"
-	wait "${mojo3}"
-	echo "stock-route dry run on mojo3 (untested): installs cleanly"
-	wait "${mojo}"
-	echo "stock-route dry run on mojo (untested): installs cleanly"
+	for run in ${runs}; do
+		wait "${run#*:}"
+		case " ${untested} " in *" ${run%:*} "*) mark=" (untested)" ;; *) mark= ;; esac
+		echo "stock-route dry run on ${run%:*}${mark}: installs cleanly"
+	done
 	wait "${preview}"
 	echo "preview package, stock-route dry run on binky: installs cleanly"
 fi

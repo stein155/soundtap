@@ -711,10 +711,18 @@ static const char *const *mainline_env(void)
      * counts as done and writes zeros (measured in QEMU, on a stock ST10's NAND). */
     const char *stock = m->stock ? m->stock : m->variant;
     char stock_dtb[32], trees[160];
-    snprintf(stock_dtb, sizeof stock_dtb, "%s_%s.dtb", stock, m->module_type);
-    if (!strcmp(stock_dtb, m->dtb)) snprintf(trees, sizeof trees, "%s", m->dtb);
-    else snprintf(trees, sizeof trees, "%s; itest.l *0x83000000 == 0xedfe0dd0 || "
-                  "ubifsload 0x83000000 /boot/%s", stock_dtb, m->dtb);
+    int fit = snprintf(stock_dtb, sizeof stock_dtb, "%s_%s.dtb", stock, m->module_type);
+    if (fit < 0 || (unsigned)fit >= sizeof stock_dtb) {
+        swu_log("the device tree's name under %s does not fit its buffer", stock);
+        return NULL;
+    }
+    if (!strcmp(stock_dtb, m->dtb)) fit = snprintf(trees, sizeof trees, "%s", m->dtb);
+    else fit = snprintf(trees, sizeof trees, "%s; itest.l *0x83000000 == 0xedfe0dd0 || "
+                        "ubifsload 0x83000000 /boot/%s", stock_dtb, m->dtb);
+    if (fit < 0 || (unsigned)fit >= sizeof trees) {
+        swu_log("the device trees of %s do not fit their buffer", m->variant);
+        return NULL;
+    }
     for (unsigned i = 0; i < MAINLINE_ENV_COUNT; i++) {
         const char *t = mainline_env_templates[i];
         int n;
