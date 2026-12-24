@@ -21,7 +21,9 @@ Unreleased alpha builds before it remain mutable.
 registered routes equal, so a route is either documented or listed as internal in the
 document's own `x-soundtap-internal`, where clients can read it too. The internal set is the loopback hooks for the co-located player and receivers
 (`POST /api/source`, `POST /api/nowplaying`, `POST /api/position`,
-`POST /api/bluetooth/connected`, `GET /api/speaker/audio/{name}`) and the UI itself (`GET /`).
+`POST /api/bluetooth/connected`, `POST /api/bluetooth/volume`, `GET /api/speaker/audio/{name}`),
+the probe a joining follower sends its leader (`GET /api/multiroom/listen-capabilities`) and the
+UI itself (`GET /`, `GET /manifest.webmanifest`).
 Internal routes may change or vanish in any release. `GET /api/debug` is documented, but its text
 is a diagnostic for people, not a format to parse.
 
