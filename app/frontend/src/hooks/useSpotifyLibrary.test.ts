@@ -3,6 +3,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { useSpotifyHome } from './spotify/home';
 import { useSpotifyLibrary } from './useSpotifyLibrary';
 import * as spotify from '../lib/spotify';
 import { DEFAULT_LANG, makeT } from '../lib/i18n';
@@ -14,6 +15,7 @@ vi.mock('../lib/spotify', async (orig) => ({
   spotifyMyPlaylists: vi.fn(),
   spotifyLiked: vi.fn(),
   spotifyShow: vi.fn(),
+  spotifyFollowedShows: vi.fn().mockResolvedValue([]),
 }));
 
 const pl = spotifyPlaylist;
@@ -196,5 +198,20 @@ describe('useSpotifyLibrary podcast', () => {
     expect(spotify.spotifyShow).toHaveBeenLastCalledWith('s1', 1);
     expect(result.current.page?.episodes?.map((e) => e.name)).toEqual(['a', 'b']);
     expect(result.current.page?.next).toBeUndefined();
+  });
+
+  it('drops the shows it had when they cannot be read again', async () => {
+    vi.mocked(spotify.spotifyMyPlaylists).mockResolvedValue({ items: [], total: 0 });
+    const mine = { uri: 'spotify:show:s1', name: 'A show', publisher: 'Someone' };
+    vi.mocked(spotify.spotifyFollowedShows).mockResolvedValueOnce([mine]);
+    const { result, rerender } = renderHook(({ ready }) => useSpotifyHome(ready), {
+      initialProps: { ready: true },
+    });
+    await waitFor(() => expect(result.current.shows).toEqual([mine]));
+    // Another account is linked in the open sheet, and its shows cannot be read.
+    vi.mocked(spotify.spotifyFollowedShows).mockRejectedValueOnce(new Error('no'));
+    rerender({ ready: false });
+    rerender({ ready: true });
+    await waitFor(() => expect(result.current.shows).toEqual([]));
   });
 });

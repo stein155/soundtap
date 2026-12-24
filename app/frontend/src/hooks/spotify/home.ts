@@ -98,7 +98,8 @@ export function useSpotifyHome(ready: boolean): SpotifyHome {
     );
     void spotifyFollowedShows().then(
       (followed) => alive && setShows(followed),
-      () => undefined
+      // Another account may have been linked since: its shows are not the ones last read.
+      () => alive && setShows([])
     );
     return () => {
       alive = false;
