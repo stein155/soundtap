@@ -165,7 +165,7 @@ const tr: Messages = {
   sceneAnd: '{first} ve {last}',
   sceneFailed: '{name} başlatılamadı',
   sceneDeleteFailed: '{name} silinemedi',
-  sceneSlot: 'Ön ayar {slot}, şu anda {name}',
+  sceneSlot: '{slot}. ön ayar, şu anda {name}',
   sceneTakes: 'Bu durumda {name}, {slot}. ön ayardan kalkar.',
   sceneAgain: 'Vazgeçmek için tekrar dokunun.',
   sceneOnPreset: '{slot}. ön ayara kaydet',
