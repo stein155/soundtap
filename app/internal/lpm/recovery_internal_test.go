@@ -88,7 +88,7 @@ func TestCheckSilenceRebootsTheBarOncePerRun(t *testing.T) {
 
 			var mark rebootMark
 
-			err := atomicjson.Load(link.rebootPath, &mark)
+			err = atomicjson.Load(link.rebootPath, &mark)
 			if err != nil || mark.Sent.IsZero() || mark.Answered || mark.Talked != talked {
 				t.Errorf("mark before the frame = %+v, %v", mark, err)
 			}

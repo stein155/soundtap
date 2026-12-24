@@ -223,9 +223,9 @@ const lpmIdle = 20 * time.Millisecond
 // before one go at once when they make no frame, or when they directly followed a frame:
 // sliding into the next frame could stop on a rotation of it, and a rotation that starts
 // at the checksum is a valid health ask that, read whole, keeps the reader on it, each ask
-// read only when the next one came. A frame split by a held-up reader is kept, unless the
-// reader was held up right after another frame: then it is lost, and a health ask comes
-// again within a second. skipped gets how many bytes went before each frame found after
+// read only when the next one came. A frame split by a held-up reader (or a late push of
+// the tty) is kept, unless it came right after another frame: then it is lost, and a
+// health ask comes again within a second. skipped gets how many bytes went before each frame found after
 // such a loss: a lost or garbled byte on the line.
 func lpmFrames(src io.Reader, now func() time.Time, frame func([]byte), skipped func(int)) error {
 	store := make([]byte, 0, 4*lpmFrameLen)

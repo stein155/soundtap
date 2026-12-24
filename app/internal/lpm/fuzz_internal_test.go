@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"io"
+	"slices"
 	"testing"
 	"time"
 )
@@ -46,7 +47,7 @@ func FuzzLPMFrames(f *testing.F) {
 			_, _ = lpmContentOf(frame)
 		}
 		// A frame that came before it and ran into it can hide it; nothing else can.
-		if !found && !holdsValidFrame(append(noise, want[:lpmFrameLen-1]...)) {
+		if !found && !holdsValidFrame(slices.Concat(noise, want[:lpmFrameLen-1])) {
 			t.Fatalf("the frame after %d bytes of noise in %d reads was not found", len(noise), len(cuts))
 		}
 	})
