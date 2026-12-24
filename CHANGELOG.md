@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- A speaker that plays for other speakers no longer follows a link in the folder its multiroom server writes its state to. A fault in that server could otherwise have made the speaker copy one of its own settings files there, or write a file somewhere else.
+
 ## [v0.1.0-alpha.47] - 2026-12-24
 
 ### Added

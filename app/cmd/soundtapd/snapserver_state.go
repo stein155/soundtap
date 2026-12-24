@@ -9,11 +9,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
+	"syscall"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
@@ -67,22 +69,40 @@ func seedSnapserverState(run, keep string, log *slog.Logger) {
 		return
 	}
 
-	_, err = os.Stat(dst)
-	if err == nil {
+	// The folder is snapserver's too (snapcast:soundtapd 2770), and snapserver parses what
+	// a follower sends: whatever it left under the name is looked at, never followed.
+	info, err := os.Lstat(dst)
+	if err == nil && info.Mode().IsRegular() {
 		return
 	}
 
-	err = os.WriteFile(dst, data, snapserverFileMode) //nolint:gosec // dst is a fixed path under /run
+	if err == nil {
+		rmErr := os.Remove(dst)
+		if rmErr != nil {
+			log.Warn("seed snapserver state", "err", rmErr)
+
+			return
+		}
+	}
+
+	// O_EXCL makes the file or fails: it never opens a link put there in between.
+	file, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, snapserverFileMode) //nolint:gosec // dst is a fixed path under /run
 	if err != nil {
 		log.Warn("seed snapserver state", "err", err)
 
 		return
 	}
 
-	if !mayChown() {
+	_, err = file.Write(data)
+	if err == nil && !mayChown() {
 		// ownTree cannot hand it to snapserver's user, which rewrites it in place. The
 		// directory (snapcast:soundtapd 2770, init.d/soundtap) keeps everyone else out.
-		_ = os.Chmod(dst, snapserverSharedMode) // reachable only through that directory
+		err = file.Chmod(snapserverSharedMode) // reachable only through that directory
+	}
+
+	err = errors.Join(err, file.Close())
+	if err != nil {
+		log.Warn("seed snapserver state", "err", err)
 	}
 }
 
@@ -117,7 +137,7 @@ var errSnapserverStatePartial = errors.New("snapserver state is not whole JSON y
 // keepSnapserverOnce writes run's server.json to keep when it differs from last, the
 // kept copy without snapserverChurn, and returns the new last.
 func keepSnapserverOnce(run, keep string, last []byte) ([]byte, error) {
-	data, err := os.ReadFile(filepath.Join(run, snapserverState))
+	data, err := readSnapserverState(filepath.Join(run, snapserverState))
 	if errors.Is(err, fs.ErrNotExist) {
 		return last, nil
 	}
@@ -148,4 +168,42 @@ func keepSnapserverOnce(run, keep string, last []byte) ([]byte, error) {
 	}
 
 	return now, nil
+}
+
+// snapserverStateMax bounds the server.json soundtapd reads: a few hundred bytes per client
+// snapserver ever saw, and it forgets the old ones (multiroom.forgetAfter).
+const snapserverStateMax = 1 << 20
+
+// errSnapserverStateNotAFile is a server.json that is a link, a FIFO or larger than any real one.
+var errSnapserverStateNotAFile = errors.New("snapserver state is not a regular file of a sane size")
+
+// readSnapserverState reads snapserver's server.json from the folder snapserver's user
+// owns too. Only a regular file is read, and not through a link: a link there would have
+// soundtapd copy any file it may read to flash, and seed it back to snapserver after the
+// next boot; a FIFO would hold the keeper for good.
+func readSnapserverState(path string) ([]byte, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0) //nolint:gosec // a fixed path under /run
+	if errors.Is(err, syscall.ELOOP) {
+		return nil, errSnapserverStateNotAFile
+	} else if err != nil {
+		return nil, err //nolint:wrapcheck // the caller tells a missing file from an unreadable one
+	}
+
+	defer func() { _ = file.Close() }()
+
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, errSnapserverStateNotAFile
+	}
+
+	data, err := io.ReadAll(io.LimitReader(file, snapserverStateMax+1))
+	if err != nil {
+		return nil, fmt.Errorf("read snapserver state: %w", err)
+	}
+
+	if len(data) > snapserverStateMax {
+		return nil, errSnapserverStateNotAFile
+	}
+
+	return data, nil
 }
