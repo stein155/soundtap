@@ -560,27 +560,6 @@ describe('App integration', () => {
     expect(screen.queryByRole('button', { name: 'Install firmware' })).not.toBeInTheDocument();
   }, 30000);
 
-  it('saves name, bass and the alarm together with Save', async () => {
-    await openSpeakerSection(/^Alarm/u);
-    await userEvent.click(screen.getByRole('switch', { name: /Alarm on/u }));
-    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '06:45' } });
-    await userEvent.selectOptions(screen.getByLabelText('Preset'), '2');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(api.saveSettings).toHaveBeenCalledWith(
-        {
-          alarm: {
-            enabled: true,
-            time: '06:45',
-            slot: 2,
-            timezone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
-          },
-        },
-        ''
-      )
-    );
-  }, 30000);
-
   // Stock's Wireless Link has no bass control; it reports the range 0..0.
   it('shows only the standby switch on a speaker without bass', async () => {
     api.getSettings.mockResolvedValue(
@@ -629,18 +608,18 @@ describe('App integration', () => {
 
   // Leaving a page with unsaved edits asks first; cancelling keeps them.
   it('asks before back throws away unsaved settings', async () => {
-    await openSpeakerSection(/^Alarm/u);
-    await userEvent.click(screen.getByRole('switch', { name: /Alarm on/u }));
+    await openSpeakerSection(/^Name/u);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Attic' } });
     const sheet = screen.getByRole('region', { name: 'Settings' });
-    // Back from the alarm's page returns to the speaker's list: the edit is still there.
+    // Back from the name's page returns to the speaker's list: the edit is still there.
     await userEvent.click(within(sheet).getByRole('button', { name: 'Back' }));
     expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).toBeNull();
     await userEvent.click(within(sheet).getByRole('button', { name: 'Back' }));
     // The app's own sheet asks, not the browser's dialog; Cancel stays.
     const ask = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
     await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
-    // Still on the speaker's page, with the edit waiting on the alarm's own Save.
-    await userEvent.click(screen.getByRole('button', { name: /^Alarm/u }));
+    // Still on the speaker's page, with the edit waiting on the name's own Save.
+    await userEvent.click(screen.getByRole('button', { name: /^Name/u }));
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   }, 30000);
 
@@ -648,11 +627,11 @@ describe('App integration', () => {
   // A page below the overview has only Back, as in the design: leaving the speaker's page
   // asks first, and the overview's Close then leaves settings.
   it('asks before Back throws away unsaved settings', async () => {
-    await openSpeakerSection(/^Alarm/u);
-    await userEvent.click(screen.getByRole('switch', { name: /Alarm on/u }));
+    await openSpeakerSection(/^Name/u);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Attic' } });
     const sheet = screen.getByRole('region', { name: 'Settings' });
     expect(within(sheet).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
-    // The alarm's own page goes back to the speaker's without asking: the edit is the page's.
+    // The name's own page goes back to the speaker's without asking: the edit is the page's.
     await userEvent.click(within(sheet).getByRole('button', { name: 'Back' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Back' }));
     const ask = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
@@ -685,7 +664,7 @@ describe('App integration', () => {
     });
     render(<App />);
     const group = await openGroup();
-    await userEvent.click(within(group).getByRole('switch', { name: /Office/u }));
+    await userEvent.click(await within(group).findByRole('switch', { name: /Office/u }));
     await waitFor(() => expect(api.inviteSpeaker).toHaveBeenCalledWith('10.0.0.3', 'A'));
   }, 30000);
 

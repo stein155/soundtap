@@ -8,6 +8,9 @@ import { PresetsSheet } from '.';
 import type { Preset } from '../../../lib/types';
 import { room } from '../../../hooks/testFixtures';
 
+// The list as the app has it, on board; the browser tests load it on demand.
+vi.mock('./loadPresets', async () => import('./Presets'));
+
 const preset = (slot: number, name: string): Preset => ({
   slot,
   source: 'TUNEIN',
