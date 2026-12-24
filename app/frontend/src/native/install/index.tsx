@@ -27,7 +27,9 @@ import { packageOnce, type Phase } from './flow';
 import { installT, type InstallT } from './messages';
 import { firstSpeaker, screenOf, stoppable, type InstallTarget } from './phase';
 import { StayAwake } from './StayAwake';
-import { Confirm, Heading, PhaseView } from './screens';
+import { Confirm } from './Confirm';
+import { Heading, PhaseView } from './screens';
+import { useSubject } from './Untested';
 import { useInstall, usePrepare } from './useInstall';
 
 export type { InstallTarget } from './phase';
@@ -235,9 +237,9 @@ export function InstallWizard({
   const [agreed, setAgreed] = useState(false);
   const { phase: installing, run } = useInstall(t, stuOf);
   const phase = installing ?? before.phase;
-  const go = (): void => {
-    run(unseen ? null : a.ip.trim());
-  };
+  const { speaker, note, go, ask, sheet } = useSubject(a.speaker ?? null, before.speaker, t, (on) =>
+    run(unseen ? null : a.ip.trim(), on)
+  );
   const next = (): void => {
     void a.next();
   };
@@ -270,11 +272,9 @@ export function InstallWizard({
         <Animated.View style={pushIn}>
           {asking && <AddressField ip={a.ip} onChange={a.setIp} onNext={next} t={t} />}
           {confirming && (
-            <Confirm speaker={a.speaker ?? null} t={t} agreed={agreed} onAgree={setAgreed} />
+            <Confirm speaker={speaker} note={note} t={t} agreed={agreed} onAgree={setAgreed} />
           )}
-          {phase !== null && (
-            <PhaseView phase={phase} speaker={a.speaker ?? null} unseen={unseen} t={t} />
-          )}
+          {phase !== null && <PhaseView phase={phase} speaker={speaker} unseen={unseen} t={t} />}
         </Animated.View>
         <View style={o.actions}>
           {asking && (
@@ -282,7 +282,7 @@ export function InstallWizard({
               <Text style={o.primaryText}>{t('next')}</Text>
             </Tap>
           )}
-          {confirming && <ConfirmActions agreed={agreed} t={t} onStart={go} onBack={back} />}
+          {confirming && <ConfirmActions agreed={agreed} t={t} onStart={ask} onBack={back} />}
           <PhaseActions
             phase={phase}
             t={t}
@@ -292,6 +292,7 @@ export function InstallWizard({
           />
         </View>
       </ScrollView>
+      {sheet}
     </Window>
   );
 }

@@ -80,6 +80,34 @@ const en = {
     'SoundTap is an independent project, not affiliated with Bose. Bose and SoundTouch are trademarks of Bose Corporation.',
   previewModel:
     'Preview, not validated. Some things may not work, and the way back to the Bose software may not work either.',
+  untestedModel: 'SoundTap was not tested on this model yet.',
+  trialTitle: 'Does SoundTap work?',
+  trialIntro:
+    'SoundTap was not tested on this model yet. Do you hear sound from {name}, and does the Wi-Fi work?',
+  trialDeadline:
+    'Without an answer, {name} goes back by itself {when} to the software it had before.',
+  trialSound: 'Play test sound',
+  trialSoundFailed: 'The test sound couldn’t be played.',
+  trialWorks: 'It works, keep SoundTap',
+  trialFails: 'It doesn’t work, go back',
+  trialBackTitle: 'Go back from SoundTap?',
+  trialBackBody:
+    'The speaker restarts with the software it had before: Bose’s after a first installation. It then disappears from SoundTap. You confirm with a button on the speaker.',
+  trialBackConfirm: 'Go back',
+  trialBackFailed: 'The speaker did not go back.',
+  trialBackAlone:
+    'Do the buttons on the speaker do nothing? Then leave the question unanswered: {name} goes back by itself {when}.',
+  trialLeaving:
+    '{name} is going back. It restarts with the software it had before: Bose’s after a first installation. It then disappears from SoundTap.',
+  trialKept: 'SoundTap stays on {name}',
+  trialFailed: 'Couldn’t save your answer.',
+  trialSoundMuted:
+    'The speaker is muted or its volume is at 0. Turn it up and play the test sound again.',
+  trialSoundNone: 'The speaker could not play the test sound. That counts as no sound.',
+  trialSaved: 'Your answer is saved. The speaker finishes it at its next restart.',
+  trialWaiting: 'Do sound and Wi-Fi work on this speaker? SoundTap stays only if you say so.',
+  trialUpdates: 'Updates wait until you say whether sound and Wi-Fi work on this speaker.',
+  trialCheck: 'Answer',
   yourStations: 'Presets',
   windowMinimize: 'Minimize',
   windowMaximize: 'Maximize',

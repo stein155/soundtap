@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { beforeEach, expect, it, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithI18n } from '../../../test/render';
 import { getJSON, sendWithin } from '../../../lib/api/http';
@@ -114,6 +114,45 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
   expect(view.queryByText(/Study/u)).toBeNull();
   await user.click(view.getByText('Go to Zolder'));
   expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ deviceID: 'A0F6FD000001' }));
+});
+
+// A model SoundTap has not run on yet (ADR 0144): the list says so, and one more question comes
+// before the install. Only its yes reaches the speaker as untested.
+it('asks once more before it installs on an untested model', async () => {
+  const user = userEvent.setup();
+  const onOpen = vi.fn();
+  const attic = { ...study, name: 'Attic', type: 'SoundTouch 30', untested: true };
+  vi.mocked(getJSON)
+    .mockResolvedValueOnce({ id: self.id })
+    .mockResolvedValueOnce([attic])
+    .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
+    .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
+    .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
+    .mockResolvedValueOnce({ done: true, name: 'Attic' });
+  const view = renderWithI18n(<AddSpeaker rooms={[self]} onOpen={onOpen} />);
+  await user.click(view.getByText('Scan'));
+  expect(await view.findByText('Not tested on this model yet')).toBeVisible();
+  await user.click(view.getByText('Install'));
+  await user.click(view.getByRole('checkbox'));
+  await user.click(view.getByText('Install SoundTap'));
+  const ask = await view.findByRole('dialog', { name: 'Not tested on this model yet' });
+  expect(ask).toHaveTextContent('Without an answer within 24 hours');
+  expect(ask).toHaveTextContent('goes back to Bose’s software by itself');
+  expect(sendWithin).not.toHaveBeenCalled();
+  // Cancel installs nothing.
+  await user.click(within(ask).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(view.queryByRole('dialog')).toBeNull());
+  expect(sendWithin).not.toHaveBeenCalled();
+  await user.click(view.getByText('Install SoundTap'));
+  await user.click(await view.findByRole('button', { name: 'Install anyway' }));
+  expect(await view.findByText(/SoundTap then asks whether sound and Wi-Fi work/u)).toBeVisible();
+  expect(sendWithin).toHaveBeenCalledWith(
+    '/api/stock/A0F6FD000001',
+    'POST',
+    expect.objectContaining({ body: { confirm: true, untested: true } })
+  );
+  await user.click(view.getByText('Go to Attic'));
+  expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ untested: true }));
 });
 
 // A web page says nothing of setup mode. (The app's own way through

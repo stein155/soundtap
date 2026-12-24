@@ -9,17 +9,22 @@ vi.mock('../../lib/install/stock', async (actual) => ({
   startInstall: vi.fn(),
   uploadOpen: vi.fn(),
 }));
-vi.mock('./stu', () => ({ fetchStu: vi.fn(), newestFeed: vi.fn(), sendStu: vi.fn() }));
+vi.mock('./stu', () => ({
+  fetchStu: vi.fn(),
+  newestBoards: vi.fn(),
+  newestFeed: vi.fn(),
+  sendStu: vi.fn(),
+}));
 vi.mock('../../lib/install/network', async (actual) => ({
   ...(await actual<typeof import('../../lib/install/network')>()),
   viaNetwork: vi.fn(),
 }));
 
-import { install, packageOnce, prepare, type Phase } from './flow';
+import { install, packageOnce, prepare, takes, type Phase } from './flow';
 import { installT } from './messages';
 import { runsSoundTap, startInstall, uploadOpen } from '../../lib/install/stock';
 import { RESTART_WAIT_MS, viaNetwork } from '../../lib/install/network';
-import { fetchStu, newestFeed, sendStu } from './stu';
+import { fetchStu, newestBoards, newestFeed, sendStu } from './stu';
 
 const SPEAKER = '10.0.0.20';
 const SOUNDTAP_AP = '192.168.42.1';
@@ -268,5 +273,56 @@ describe('prepare', () => {
     out.left = true;
     expect(await prepare(s, t, packageOnce())).toBe(false);
     expect(kinds(out.phases)).not.toContain('ap');
+  });
+});
+
+// The app can be out before the first release for an untested model (ADR 0144).
+describe('takes', () => {
+  const st30 = {
+    name: 'Zolder',
+    type: 'SoundTouch 30',
+    deviceID: 'A0F6FD000030',
+    moduleType: 'sm2',
+    untested: true,
+  };
+
+  it('asks nothing for a tested model, or one that is not known', async () => {
+    const { sink: s } = sink();
+    expect(await takes({ ...st30, type: 'SoundTouch 10', untested: false }, s, t, null)).toBe(true);
+    expect(await takes(null, s, t, null)).toBe(true);
+    expect(newestBoards).not.toHaveBeenCalled();
+  });
+
+  it('goes on once the newest release names the speaker', async () => {
+    vi.mocked(newestBoards).mockResolvedValue(['0x0920', '0x093C']);
+    const { out, sink: s } = sink();
+    expect(await takes(st30, s, t, null)).toBe(true);
+    expect(out.phases).toEqual([]);
+  });
+
+  it('says that the newest version does not go onto this model yet', async () => {
+    vi.mocked(newestBoards).mockResolvedValue(['0x0920', '0x0924']);
+    const { out, sink: s } = sink();
+    expect(await takes(st30, s, t, null)).toBe(false);
+    expect(out.phases).toEqual([{ kind: 'failed', why: t('whyNotYet') }]);
+  });
+
+  it('says that there is no internet rather than that it does not fit', async () => {
+    vi.mocked(newestBoards).mockRejectedValue(new TypeError('Network request failed'));
+    const { out, sink: s } = sink();
+    expect(await takes(st30, s, t, null)).toBe(false);
+    expect(out.phases).toEqual([{ kind: 'failed', why: t('whyRelease') }]);
+  });
+
+  it('knows it in setup mode from what came with the package', async () => {
+    const stu = { uri: 'file:///a.stu', name: 'a.stu', size: 1 };
+    vi.mocked(fetchStu).mockResolvedValue({ ...stu, boards: ['0x0920'] });
+    const { out, sink: s } = sink();
+    expect(await takes(st30, s, t, packageOnce())).toBe(false);
+    expect(out.phases).toEqual([{ kind: 'failed', why: t('whyNotYet') }]);
+    // Not known: the package itself refuses a speaker it is not for.
+    vi.mocked(fetchStu).mockResolvedValue(stu);
+    expect(await takes(st30, s, t, packageOnce())).toBe(true);
+    expect(newestBoards).not.toHaveBeenCalled();
   });
 });

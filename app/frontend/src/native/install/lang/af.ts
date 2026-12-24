@@ -19,6 +19,14 @@ const af: Record<InstallKey, string> = {
   confirmBack: 'Wil jy later tog terug na die oorspronklike Bose-sagteware? Dit is moontlik.',
   confirmBackLink: 'Lees hoe op die SoundTap-webwerf',
   confirmCheck: 'Ek verstaan dat SoundTap die Bose-sagteware op hierdie luidspreker vervang.',
+  untestedNote: 'Nog nie op hierdie model getoets nie',
+  untestedText:
+    'SoundTap is nog nie op hierdie model getoets nie. Ná die installasie vra SoundTap of klank en Wi-Fi werk. Sonder ’n antwoord binne 24 uur, of ná ’n uur sonder netwerk, gaan die luidspreker vanself terug na die Bose-sagteware.',
+  untestedStart: 'Installeer tog',
+  untestedModels:
+    'SoundTap is nog nie op die SoundTouch 30 en die SoundTouch 20 Series III getoets nie. Daar vra SoundTap agterna of klank en Wi-Fi werk. Sonder ’n antwoord binne 24 uur, of ná ’n uur sonder netwerk, gaan die luidspreker vanself terug na die Bose-sagteware.',
+  untestedDone:
+    'Die luidspreker herbegin. Daarna vra SoundTap of klank en Wi-Fi werk. Sonder jou antwoord gaan die luidspreker terug na die Bose-sagteware.',
   start: 'Installeer SoundTap',
   runText: 'Jy hoef niks te doen nie. Hou die luidspreker ingeprop. Dit neem ’n paar minute.',
   preparing: 'Berei voor…',
@@ -30,6 +38,8 @@ const af: Record<InstallKey, string> = {
   whyRelease: 'SoundTap kon nie nagegaan word nie. Werk die internet?',
   whyChanged: 'Die luidspreker het opgehou antwoord voordat die installasie begin het. Soek weer.',
   whyNotBack: 'SoundTap het nie ná die herbegin geantwoord nie. Soek weer.',
+  whyNotYet:
+    'Die nuutste weergawe van SoundTap ondersteun nog nie hierdie model nie. Niks is op die luidspreker verander nie. Probeer weer wanneer daar ’n nuwer weergawe is.',
   apEyebrow: '{name} · nog een stap',
   apTitle: 'Sit die luidspreker in opstelmodus',
   apText: 'Vir hierdie luidspreker gaan die installasie deur sy eie Wi-Fi-netwerk.',

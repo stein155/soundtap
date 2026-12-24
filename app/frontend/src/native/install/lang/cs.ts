@@ -19,6 +19,14 @@ const cs: Record<InstallKey, string> = {
   confirmBack: 'Budete se chtít později vrátit k původnímu softwaru Bose? Je to možné.',
   confirmBackLink: 'Jak na to, si přečtěte na webu SoundTap',
   confirmCheck: 'Rozumím, že SoundTap nahradí software Bose na tomto reproduktoru.',
+  untestedNote: 'Na tomto modelu zatím nevyzkoušeno',
+  untestedText:
+    'SoundTap na tomto modelu zatím nebyl vyzkoušen. Po instalaci se zeptá, zda funguje zvuk a Wi-Fi. Bez odpovědi do 24 hodin nebo po hodině bez sítě se reproduktor sám vrátí k softwaru Bose.',
+  untestedStart: 'Přesto nainstalovat',
+  untestedModels:
+    'SoundTap zatím nebyl vyzkoušen na modelech SoundTouch 30 a SoundTouch 20 Series III. U nich se po instalaci zeptá, zda funguje zvuk a Wi-Fi. Bez odpovědi do 24 hodin nebo po hodině bez sítě se reproduktor sám vrátí k softwaru Bose.',
+  untestedDone:
+    'Reproduktor se restartuje. SoundTap se pak zeptá, zda funguje zvuk a Wi-Fi. Bez vaší odpovědi se reproduktor vrátí k softwaru Bose.',
   start: 'Nainstalovat SoundTap',
   runText: 'Nemusíte nic dělat. Nechte reproduktor zapojený. Potrvá to několik minut.',
   preparing: 'Příprava…',
@@ -30,6 +38,8 @@ const cs: Record<InstallKey, string> = {
   whyRelease: 'SoundTap se nepodařilo zkontrolovat. Funguje internet?',
   whyChanged: 'Reproduktor přestal odpovídat dříve, než instalace začala. Hledejte znovu.',
   whyNotBack: 'SoundTap po restartu neodpověděl. Hledejte znovu.',
+  whyNotYet:
+    'Nejnovější verze SoundTap tento model zatím nepodporuje. Na reproduktoru se nic nezměnilo. Zkuste to znovu, až vyjde novější verze.',
   apEyebrow: '{name} · ještě jeden krok',
   apTitle: 'Přepněte reproduktor do režimu nastavení',
   apText: 'U tohoto reproduktoru probíhá instalace přes jeho vlastní síť Wi-Fi.',

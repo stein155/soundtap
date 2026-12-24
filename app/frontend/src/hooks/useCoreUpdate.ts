@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { getVersion, startCoreUpdate } from '../lib/api';
-import { failureText, reportReason } from '../lib/failure';
+import { reportReason } from '../lib/failure';
+import { updateFailure } from './trials';
 import { useI18n } from '../lib/i18n';
 import {
   isCurrentRun,
@@ -114,16 +115,11 @@ export function useCoreUpdate(speaker: string, target: string): CoreUpdate {
       const said = reportReason(res, t) || t('coreInstallFailed');
       report(res.installed === true ? 'done' : 'error', said);
     } catch (err) {
-      if (isCurrentRun(speaker, attempt))
-        report('error', failureText(err, t('coreInstallFailed'), t));
+      const why = await updateFailure(err, speaker, t('coreInstallFailed'), t);
+      if (isCurrentRun(speaker, attempt)) report('error', why);
     }
   };
 
-  return {
-    phase: run.phase,
-    stage: run.stage,
-    text: run.text,
-    install,
-    progress: shownProgress(run),
-  };
+  const { phase, stage, text } = run;
+  return { phase, stage, text, install, progress: shownProgress(run) };
 }

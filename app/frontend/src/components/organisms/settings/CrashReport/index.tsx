@@ -4,6 +4,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { Button, ButtonLink } from '../../../atoms/Button';
 import { Hint } from '../../../atoms/Hint';
+import { NoticeCard } from '../../../molecules/NoticeCard';
 import { SetSwitch } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { SheetHead } from '../../../molecules/SheetHead';
@@ -13,8 +14,6 @@ import { useSpeakerResource } from '../../../../hooks/speaker/resource';
 import { ensureResource } from '../../../../hooks/speaker/store';
 import { enableCrashReports, recordCrashReport, saveSettings } from '../../../../lib/api';
 import type { CrashReport } from '../../../../lib/types';
-import { placed } from '../../../../ui/placed';
-import { PageBoxesContext, usePageBox } from '../../../../ui/pageSlot';
 import { paragraph } from '../../../../ui/roles';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
@@ -24,7 +23,6 @@ import {
   inheritFont,
   leading,
   mono,
-  radius,
   radiusSm,
   safeBottom,
   weight,
@@ -32,15 +30,6 @@ import {
 } from '../../../../ui/tokens';
 
 const s = StyleSheet.create({
-  notice: {
-    ...asDiv,
-    flexDirection: 'column',
-    gap: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: radius,
-    backgroundColor: color.surface2,
-  },
   // The action, with the way out of it under it, outlined and as wide.
   actions: { ...asDiv, gap: 8 },
   full: { width: '100%' },
@@ -202,7 +191,6 @@ export function CrashNotice({
   }, [speaker, enabled]);
   const [handled, setHandled] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
-  const { own, margin, onY } = usePageBox('card');
   const crash = held?.report;
   if (!enabled || !crash) return null;
   const offered = crash.id !== handled;
@@ -215,24 +203,17 @@ export function CrashNotice({
   return (
     <>
       {offered && (
-        <View
-          role="region"
-          {...placed(onY)}
-          aria-label={t('crashReportAction')}
-          style={[s.notice, own && { marginTop: margin }]}
-        >
-          <PageBoxesContext.Provider value={null}>
-            <Hint role="status">{t('crashReportFound')}</Hint>
-            <View style={s.actions}>
-              <Button variant="stockholm" onPress={() => setPreviewing(true)}>
-                {t('crashReportAction')}
-              </Button>
-              <Button variant="ghost" style={s.full} onPress={() => done('dismissed')}>
-                {t('crashReportDismiss')}
-              </Button>
-            </View>
-          </PageBoxesContext.Provider>
-        </View>
+        <NoticeCard label={t('crashReportAction')}>
+          <Hint role="status">{t('crashReportFound')}</Hint>
+          <View style={s.actions}>
+            <Button variant="stockholm" onPress={() => setPreviewing(true)}>
+              {t('crashReportAction')}
+            </Button>
+            <Button variant="ghost" style={s.full} onPress={() => done('dismissed')}>
+              {t('crashReportDismiss')}
+            </Button>
+          </View>
+        </NoticeCard>
       )}
       <ReportSheet
         crash={crash}

@@ -19,6 +19,14 @@ const nb: Record<InstallKey, string> = {
   confirmBack: 'Vil du senere tilbake til den opprinnelige Bose-programvaren? Det er mulig.',
   confirmBackLink: 'Les hvordan på nettsiden til SoundTap',
   confirmCheck: 'Jeg forstår at SoundTap erstatter Boses programvare på denne høyttaleren.',
+  untestedNote: 'Ikke testet på denne modellen ennå',
+  untestedText:
+    'SoundTap er ikke testet på denne modellen ennå. Etter installasjonen spør SoundTap om lyd og Wi-Fi virker. Uten svar innen 24 timer, eller etter en time uten nettverk, går høyttaleren av seg selv tilbake til Bose-programvaren.',
+  untestedStart: 'Installer likevel',
+  untestedModels:
+    'SoundTap er ikke testet på SoundTouch 30 og SoundTouch 20 Series III ennå. Der spør SoundTap etterpå om lyd og Wi-Fi virker. Uten svar innen 24 timer, eller etter en time uten nettverk, går høyttaleren av seg selv tilbake til Bose-programvaren.',
+  untestedDone:
+    'Høyttaleren starter på nytt. Deretter spør SoundTap om lyd og Wi-Fi virker. Uten svar fra deg går høyttaleren tilbake til Bose-programvaren.',
   start: 'Installer SoundTap',
   runText: 'Du trenger ikke gjøre noe. Ikke trekk ut støpselet. Dette tar noen minutter.',
   preparing: 'Forbereder …',
@@ -30,6 +38,8 @@ const nb: Record<InstallKey, string> = {
   whyRelease: 'SoundTap kunne ikke kontrolleres. Virker internett?',
   whyChanged: 'Høyttaleren sluttet å svare før installasjonen begynte. Søk på nytt.',
   whyNotBack: 'SoundTap svarte ikke etter omstarten. Søk på nytt.',
+  whyNotYet:
+    'Den nyeste versjonen av SoundTap støtter ikke denne modellen ennå. Ingenting er endret på høyttaleren. Prøv igjen når det kommer en nyere versjon.',
   apEyebrow: '{name} · ett steg til',
   apTitle: 'Sett høyttaleren i oppsettmodus',
   apText: 'For denne høyttaleren går installasjonen via dens eget Wi-Fi-nettverk.',

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useState, type ReactNode, type ReactElement } from 'react';
+import { Suspense, useState, type ReactNode, type ReactElement } from 'react';
 import { ConnectionBanner } from '../../components/molecules/ConnectionBanner';
 import { ErrorPage } from '../../components/molecules/ErrorPage';
 import { OfflineCard } from '../../components/organisms/OfflinePage';
@@ -10,12 +10,14 @@ import { Toast } from '../../components/molecules/Toast';
 import { TopLayer } from '../../components/molecules/TopLayer';
 import { DrawerMenu } from '../../components/organisms/DrawerMenu';
 import { UpdateScreen } from '../../components/organisms/settings/UpdateSettings/UpdateScreen';
+import { useGoingBack, useShownTrial, useTrials, useTrialWatch } from '../../hooks/trials';
 import type { useErrorReporter } from '../../hooks/useErrorReporter';
 import { NotifyContext } from '../../hooks/useNotify';
 import { useRoomUpdate } from '../../hooks/updates';
 import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import { useI18n } from '../../lib/i18n';
 import { useNav } from '../../ui/useNav';
+import { TrialSheet } from './loadTrialSheet';
 import { navTargets } from './navTargets';
 import type { Layers } from './useLayers';
 
@@ -30,7 +32,7 @@ interface HomeOverlaysProps {
 // The banner when the speaker is out of reach, the card over the faded page once it stays
 // away, and the toast. The speakers sheet opened from that card covers it: the card waits
 // behind. A speaker away while it updates is not lost: the update's notice on the dock says
-// so.
+// so. Nor is one that goes back to the software it had, while its sheet says so.
 function Notices({
   lead,
   lost,
@@ -43,8 +45,9 @@ function Notices({
   readonly errors: ReturnType<typeof useErrorReporter>;
 }) {
   const { t } = useI18n();
-  const updating = useRoomUpdate(lead) !== null;
-  const since = useLostSince(lost && !updating);
+  const leaving = useGoingBack(lead);
+  const away = useRoomUpdate(lead) !== null || leaving;
+  const since = useLostSince(lost && !away);
   // Closed by hand: the banner stands in until the speaker answers, and the next loss shows
   // the card again.
   const [dismissed, setDismissed] = useState(false);
@@ -61,7 +64,7 @@ function Notices({
           onOther={() => layers.show('speakers')}
         />
       )}
-      {lost && !updating && !card && <ConnectionBanner message={t('connectionLost', { name })} />}
+      {lost && !away && !card && <ConnectionBanner message={t('connectionLost', { name })} />}
       {errors.message !== '' && (
         <Toast
           message={errors.message}
@@ -70,6 +73,26 @@ function Notices({
         />
       )}
     </TopLayer>
+  );
+}
+
+// The question of an untested model (ADR 0144). Once there was one the sheet stays: an answer on
+// its way outlives it.
+function Trial({ selected, errors, layers }: Omit<HomeOverlaysProps, 'children'>) {
+  useTrialWatch(selected.rooms);
+  const waiting = useTrials().size > 0;
+  const asked = useShownTrial() !== null;
+  const [wanted, setWanted] = useState(false);
+  if (!wanted && (waiting || asked)) setWanted(true);
+  if (!wanted) return null;
+  return (
+    <Suspense fallback={null}>
+      <TrialSheet
+        rooms={selected.rooms}
+        notify={errors.notify}
+        onOther={() => layers.show('speakers')}
+      />
+    </Suspense>
   );
 }
 
@@ -99,6 +122,7 @@ export function HomeOverlays({
       />
       <NotifyContext.Provider value={errors.notify}>{children}</NotifyContext.Provider>
       <UpdateScreen rooms={selected.rooms} onOther={() => layers.show('speakers')} />
+      <Trial selected={selected} errors={errors} layers={layers} />
     </>
   );
 }

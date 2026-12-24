@@ -34,7 +34,7 @@ vi.mock('expo-file-system/legacy', () => ({
 }));
 
 import { FEED } from '../../lib/install/stock';
-import { fetchStu, newestFeed, sendStu, type Stu } from './stu';
+import { fetchStu, newestBoards, newestFeed, sendStu, type Stu } from './stu';
 
 const asset = (name: string, size = 100) => ({
   name,
@@ -268,6 +268,49 @@ describe('newestFeed', () => {
   it('keeps the feed on main when GitHub refuses', async () => {
     releases({}, 403);
     expect(await newestFeed()).toBe(FEED);
+  });
+});
+
+// Which speakers a release is for, from its own feed: an untested model is only installed with a
+// release that names it.
+describe('newestBoards', () => {
+  const feed = 'https://example.invalid/soundtouch';
+  const web = (feedAnswer: () => Response) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === feed
+          ? feedAnswer()
+          : new Response(
+              JSON.stringify([
+                {
+                  tag_name: 'v1.0.0',
+                  assets: [asset('SoundTap-1.0.0.stu'), asset('SoundTap-1.0.0-preview.stu')].concat(
+                    asset('soundtouch')
+                  ),
+                },
+              ])
+            )
+      )
+    );
+
+  it('reads them from the feed of the newest release', async () => {
+    web(() => new Response('<DEVICE ID="0x0920"/><DEVICE ID="0x093C"/>'));
+    expect(await newestBoards()).toEqual(['0x0920', '0x093C']);
+  });
+
+  it('come with the ordinary package, for the setup network without internet', async () => {
+    web(() => new Response('<DEVICE ID="0x0924"/>'));
+    expect(await fetchStu(() => undefined)).toMatchObject({
+      name: 'SoundTap-1.0.0.stu',
+      boards: ['0x0924'],
+    });
+  });
+
+  it('are not known when the feed cannot be read', async () => {
+    web(() => new Response('', { status: 503 }));
+    expect((await fetchStu(() => undefined)).boards).toBeUndefined();
+    await expect(newestBoards()).rejects.toThrow('GitHub 503');
   });
 });
 

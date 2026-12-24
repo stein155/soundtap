@@ -19,6 +19,14 @@ const pt: Record<InstallKey, string> = {
   confirmBack: 'Quer voltar depois ao software original da Bose? É possível.',
   confirmBackLink: 'Veja como no site do SoundTap',
   confirmCheck: 'Entendo que o SoundTap substitui o software da Bose neste alto-falante.',
+  untestedNote: 'Ainda não testado neste modelo',
+  untestedText:
+    'O SoundTap ainda não foi testado neste modelo. Depois da instalação, ele pergunta se o som e o Wi-Fi funcionam. Sem resposta em 24 horas, ou após uma hora sem rede, o alto-falante volta sozinho para o software da Bose.',
+  untestedStart: 'Instalar mesmo assim',
+  untestedModels:
+    'O SoundTap ainda não foi testado no SoundTouch 30 nem no SoundTouch 20 Series III. Neles, ele pergunta depois se o som e o Wi-Fi funcionam. Sem resposta em 24 horas, ou após uma hora sem rede, o alto-falante volta sozinho para o software da Bose.',
+  untestedDone:
+    'O alto-falante está reiniciando. Em seguida, o SoundTap pergunta se o som e o Wi-Fi funcionam. Sem a sua resposta, o alto-falante volta para o software da Bose.',
   start: 'Instalar o SoundTap',
   runText: 'Você não precisa fazer nada. Mantenha-o na tomada. Isso leva alguns minutos.',
   preparing: 'Preparando…',
@@ -31,6 +39,8 @@ const pt: Record<InstallKey, string> = {
   whyChanged:
     'O alto-falante parou de responder antes de a instalação começar. Pesquise novamente.',
   whyNotBack: 'O SoundTap não respondeu depois da reinicialização. Pesquise novamente.',
+  whyNotYet:
+    'A versão mais recente do SoundTap ainda não é compatível com este modelo. Nada foi alterado no alto-falante. Tente novamente quando sair uma versão mais nova.',
   apEyebrow: '{name} · só mais um passo',
   apTitle: 'Coloque o alto-falante no modo de configuração',
   apText: 'Neste alto-falante, a instalação é feita pela rede Wi-Fi própria dele.',

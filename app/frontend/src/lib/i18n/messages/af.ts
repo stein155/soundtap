@@ -81,6 +81,34 @@ const af: Messages = {
     'SoundTap is ’n onafhanklike projek, nie verbonde aan Bose nie. Bose en SoundTouch is handelsmerke van Bose Corporation.',
   previewModel:
     'Voorskou, nie gevalideer nie. Sommige dinge werk dalk nie, en die pad terug na die Bose-sagteware werk dalk ook nie.',
+  untestedModel: 'SoundTap is nog nie op hierdie model getoets nie.',
+  trialTitle: 'Werk SoundTap?',
+  trialIntro:
+    'SoundTap is nog nie op hierdie model getoets nie. Hoor jy klank uit {name}, en werk die Wi-Fi?',
+  trialDeadline:
+    'Sonder ’n antwoord gaan {name} {when} vanself terug na die sagteware wat voorheen daarop was.',
+  trialSound: 'Speel toetsklank',
+  trialSoundFailed: 'Die toetsklank kon nie gespeel word nie.',
+  trialWorks: 'Dit werk, hou SoundTap',
+  trialFails: 'Dit werk nie, gaan terug',
+  trialBackTitle: 'Terug van SoundTap af?',
+  trialBackBody:
+    'Die luidspreker herbegin met die sagteware wat voorheen daarop was: ná ’n eerste installasie is dit Bose s’n. Daarna verdwyn dit uit SoundTap. Jy bevestig met ’n knoppie op die luidspreker.',
+  trialBackConfirm: 'Gaan terug',
+  trialBackFailed: 'Die luidspreker het nie teruggegaan nie.',
+  trialBackAlone:
+    'Doen die knoppies op die luidspreker niks nie? Laat die vraag dan onbeantwoord: {name} gaan {when} vanself terug.',
+  trialLeaving:
+    '{name} gaan terug. Dit herbegin met die sagteware wat voorheen daarop was: ná ’n eerste installasie is dit Bose s’n. Daarna verdwyn dit uit SoundTap.',
+  trialKept: 'SoundTap bly op {name}',
+  trialFailed: 'Jou antwoord kon nie gestoor word nie.',
+  trialSoundMuted:
+    'Die luidspreker is gedemp of sy volume is op 0. Stel dit harder en speel die toetsklank weer.',
+  trialSoundNone: 'Die luidspreker kon nie die toetsklank speel nie. Dit tel as geen klank nie.',
+  trialSaved: 'Jou antwoord is gestoor. Die luidspreker handel dit af wanneer dit weer herbegin.',
+  trialWaiting: 'Werk klank en Wi-Fi op hierdie luidspreker? SoundTap bly net as jy so sê.',
+  trialUpdates: 'Opdaterings wag totdat jy sê of klank en Wi-Fi op hierdie luidspreker werk.',
+  trialCheck: 'Antwoord',
   yourStations: 'Voorinstellings',
   windowMinimize: 'Minimeer',
   windowMaximize: 'Maksimeer',

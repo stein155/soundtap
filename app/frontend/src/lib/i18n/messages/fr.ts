@@ -80,6 +80,37 @@ const fr: Messages = {
     'SoundTap est un projet indépendant, sans lien avec Bose. Bose et SoundTouch sont des marques de Bose Corporation.',
   previewModel:
     'Préversion, non validée. Certaines choses peuvent ne pas fonctionner, et le retour au logiciel Bose peut ne pas fonctionner non plus.',
+  untestedModel: 'SoundTap n’a pas encore été testé sur ce modèle.',
+  trialTitle: 'SoundTap fonctionne-t-il ?',
+  trialIntro:
+    'SoundTap n’a pas encore été testé sur ce modèle. Entendez-vous du son sur {name}, et le Wi-Fi fonctionne-t-il ?',
+  trialDeadline: 'Sans réponse, {name} revient de lui-même {when} au logiciel précédent.',
+  trialSound: 'Lire un son de test',
+  trialSoundFailed: 'Impossible de lire le son de test.',
+  trialWorks: 'Ça marche, garder SoundTap',
+  trialFails: 'Ça ne marche pas, revenir',
+  trialBackTitle: 'Quitter SoundTap ?',
+  trialBackBody:
+    'L’enceinte redémarre avec le logiciel précédent : celui de Bose après une première installation. Elle disparaît ensuite de SoundTap. Vous confirmez avec un bouton de l’enceinte.',
+  trialBackConfirm: 'Revenir en arrière',
+  trialBackFailed: 'L’enceinte n’est pas revenue au logiciel précédent.',
+  trialBackAlone:
+    'Les boutons de l’enceinte ne font rien ? Laissez alors la question sans réponse : {name} revient de lui-même {when}.',
+  trialLeaving:
+    '{name} revient en arrière et redémarre avec le logiciel précédent : celui de Bose après une première installation. L’enceinte disparaît ensuite de SoundTap.',
+  trialKept: 'SoundTap reste sur {name}',
+  trialFailed: 'Impossible d’enregistrer votre réponse.',
+  trialSoundMuted:
+    'L’enceinte est en sourdine ou son volume est à 0. Montez le volume et relancez le son de test.',
+  trialSoundNone:
+    'L’enceinte n’a pas pu lire le son de test. Cela compte comme une absence de son.',
+  trialSaved:
+    'Votre réponse est enregistrée. L’enceinte terminera l’opération à son prochain redémarrage.',
+  trialWaiting:
+    'Le son et le Wi-Fi fonctionnent-ils sur cette enceinte ? SoundTap ne reste que si vous le confirmez.',
+  trialUpdates:
+    'Les mises à jour attendent que vous disiez si le son et le Wi-Fi fonctionnent sur cette enceinte.',
+  trialCheck: 'Répondre',
   yourStations: 'Présélections',
   windowMinimize: 'Réduire',
   windowMaximize: 'Agrandir',

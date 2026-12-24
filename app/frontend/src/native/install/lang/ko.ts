@@ -19,6 +19,14 @@ const ko: Record<InstallKey, string> = {
   confirmBack: '나중에 원래 Bose 소프트웨어로 돌아가고 싶으십니까? 가능합니다.',
   confirmBackLink: 'SoundTap 웹사이트에서 방법 보기',
   confirmCheck: 'SoundTap이 이 스피커의 Bose 소프트웨어를 대체한다는 것을 이해했습니다.',
+  untestedNote: '이 모델에서는 아직 테스트하지 않음',
+  untestedText:
+    '이 모델에서는 아직 SoundTap을 테스트하지 않았습니다. 설치 후 SoundTap이 소리와 Wi-Fi가 작동하는지 묻습니다. 24시간 안에 응답이 없거나 한 시간 동안 네트워크에 연결되지 않으면 스피커가 자동으로 Bose 소프트웨어로 돌아갑니다.',
+  untestedStart: '그래도 설치',
+  untestedModels:
+    'SoundTouch 30과 SoundTouch 20 Series III에서는 아직 SoundTap을 테스트하지 않았습니다. 이 모델에서는 설치 후 소리와 Wi-Fi가 작동하는지 묻습니다. 24시간 안에 응답이 없거나 한 시간 동안 네트워크에 연결되지 않으면 스피커가 자동으로 Bose 소프트웨어로 돌아갑니다.',
+  untestedDone:
+    '스피커가 다시 시작됩니다. 그런 다음 SoundTap이 소리와 Wi-Fi가 작동하는지 묻습니다. 응답하지 않으면 스피커가 Bose 소프트웨어로 돌아갑니다.',
   start: 'SoundTap 설치',
   runText: '아무것도 하지 않아도 됩니다. 전원을 연결한 채로 두십시오. 몇 분 정도 걸립니다.',
   preparing: '준비 중…',
@@ -30,6 +38,8 @@ const ko: Record<InstallKey, string> = {
   whyRelease: 'SoundTap을 확인할 수 없습니다. 인터넷이 작동하나요?',
   whyChanged: '설치가 시작되기 전에 스피커가 응답하지 않았습니다. 다시 검색하세요.',
   whyNotBack: '다시 시작한 후 SoundTap이 응답하지 않았습니다. 다시 검색하세요.',
+  whyNotYet:
+    'SoundTap 최신 버전은 아직 이 모델을 지원하지 않습니다. 스피커에서 변경된 것은 없습니다. 새 버전이 나오면 다시 시도하십시오.',
   apEyebrow: '{name} · 한 단계 남음',
   apTitle: '스피커를 설정 모드로 전환하십시오',
   apText: '이 스피커는 자체 Wi-Fi 네트워크를 통해 설치합니다.',

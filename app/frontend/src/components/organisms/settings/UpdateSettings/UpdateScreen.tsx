@@ -96,6 +96,10 @@ function useUpdateLine(): (name: string, run: UpdateRun) => string {
   };
 }
 
+// Whether the notice below has an update to show: it goes before any other over the dock.
+export const useUpdateNotice = (rooms: readonly Room[]): boolean =>
+  followed(rooms, useUpdateRuns()).length > 0;
+
 // The way back to the update screen while it is closed: a small notice over the dock with
 // the speaker and how far it is, on every page. A tap opens the screen again.
 export function UpdateNotice({ rooms }: { readonly rooms: readonly Room[] }): ReactElement | null {

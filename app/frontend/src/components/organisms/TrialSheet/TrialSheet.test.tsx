@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { act, renderWithI18n, screen, waitFor, within } from '../../../test/render';
+import { room } from '../../../hooks/testFixtures';
+import {
+  expectTrial,
+  openTrial,
+  readTrial,
+  resetTrials,
+  useTrialWatch,
+} from '../../../hooks/trials';
+import type { Room } from '../../../hooks/useRooms';
+import { endTrial, getTrial, keepTrial, playTrialSound } from '../../../lib/api';
+import { TrialSheet } from '.';
+import { TrialCard, TrialNotice } from './notice';
+
+vi.mock('../../../lib/api', () => ({
+  getTrial: vi.fn(),
+  keepTrial: vi.fn(),
+  endTrial: vi.fn(),
+  playTrialSound: vi.fn(),
+}));
+
+const kitchen = room({ id: 'kitchen', name: 'Kitchen', self: true });
+const attic = room({ id: 'attic', name: 'Attic', ip: '192.0.2.30' });
+const rooms = [kitchen, attic];
+const waiting = { active: true, secondsLeft: 23.5 * 3600 };
+const over = { active: false, secondsLeft: 0 };
+const refused = (status: number, code: string) => Object.assign(new Error(code), { status, code });
+
+const notify = vi.fn();
+const onOther = vi.fn();
+function Page({ all }: { readonly all: readonly Room[] }) {
+  useTrialWatch(all);
+  return (
+    <>
+      <TrialNotice rooms={all} lead={kitchen} />
+      <TrialCard speaker="attic" updates />
+      <TrialSheet rooms={all} notify={notify} onOther={onOther} />
+    </>
+  );
+}
+const page = () => renderWithI18n(<Page all={rooms} />);
+const dialog = async () => screen.findByRole('dialog', { name: 'Does SoundTap work?' });
+// The question, opened from the notice.
+async function ask() {
+  const user = userEvent.setup();
+  page();
+  await user.click(await screen.findByRole('button', { name: 'Attic · Does SoundTap work?' }));
+  return { user, sheet: within(await dialog()) };
+}
+const closed = async () =>
+  waitFor(() => expect(screen.queryByRole('dialog', { name: 'Does SoundTap work?' })).toBeNull());
+
+beforeEach(() => {
+  resetTrials();
+  vi.mocked(getTrial).mockImplementation(async (id) => (id === 'attic' ? waiting : over));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
+
+describe('a speaker on trial', () => {
+  it('asks its owner, says until when, and stays once it works', async () => {
+    const { user, sheet } = await ask();
+    expect(sheet.getByText(/Do you hear sound from Attic/u)).toBeVisible();
+    expect(sheet.getByText(/Attic goes back by itself in 23 hours/u)).toBeVisible();
+    await user.click(sheet.getByRole('button', { name: 'Play test sound' }));
+    expect(playTrialSound).toHaveBeenCalledWith('attic');
+    await user.click(sheet.getByRole('button', { name: 'It works, keep SoundTap' }));
+    expect(keepTrial).toHaveBeenCalledWith('attic');
+    await closed();
+    expect(notify).toHaveBeenCalledWith('SoundTap stays on Attic');
+    expect(screen.queryByText(/Does SoundTap work/u)).toBeNull();
+  });
+
+  it('goes back only after one more question, and says what happens then', async () => {
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'It doesn’t work, go back' }));
+    const sure = await screen.findByRole('dialog', { name: 'Go back from SoundTap?' });
+    expect(endTrial).not.toHaveBeenCalled();
+    await user.click(within(sure).getByRole('button', { name: 'Go back' }));
+    expect(endTrial).toHaveBeenCalledWith('attic');
+    expect(await sheet.findByText(/Attic is going back/u)).toBeVisible();
+    expect(sheet.getByText(/disappears from SoundTap/u)).toBeVisible();
+    // No notice left to answer.
+    expect(screen.queryByRole('button', { name: /Attic · /u })).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Choose another speaker' }));
+    expect(onOther).toHaveBeenCalled();
+  });
+
+  // The keys of such a model were never tried: without them there is another way.
+  it('tells the way back without a key when nobody held one', async () => {
+    vi.mocked(endTrial).mockRejectedValue(refused(403, 'not_confirmed'));
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'It doesn’t work, go back' }));
+    await user.click(await screen.findByRole('button', { name: 'Go back' }));
+    expect(await sheet.findByRole('alert')).toHaveTextContent('nobody held a button');
+    expect(sheet.getByText(/leave the question unanswered: Attic goes back/u)).toBeVisible();
+  });
+
+  it('does not promise that where the speaker cannot go back', async () => {
+    vi.mocked(endTrial).mockRejectedValue(refused(501, 'unsupported'));
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'It doesn’t work, go back' }));
+    await user.click(await screen.findByRole('button', { name: 'Go back' }));
+    expect(await sheet.findByRole('alert')).toHaveTextContent('this speaker cannot do that');
+    expect(sheet.queryByText(/leave the question unanswered/u)).toBeNull();
+  });
+
+  it('closes when the answer was already given on another phone', async () => {
+    vi.mocked(keepTrial).mockRejectedValue(refused(409, 'conflict'));
+    const { user, sheet } = await ask();
+    vi.mocked(getTrial).mockResolvedValue(over);
+    await user.click(sheet.getByRole('button', { name: 'It works, keep SoundTap' }));
+    await closed();
+    expect(notify).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Does SoundTap work/u)).toBeNull();
+  });
+
+  it.each([
+    [412, 'precondition_failed', /muted or its volume is at 0/u],
+    [503, 'unavailable', /That counts as no sound/u],
+    [409, 'busy', /busy with another task/u],
+  ])('says why there was no test sound: %i %s', async (status, code, text) => {
+    vi.mocked(playTrialSound).mockRejectedValue(refused(status, code));
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'Play test sound' }));
+    expect(await sheet.findByRole('alert')).toHaveTextContent(text);
+  });
+
+  it('says that an answer is kept when only the speaker’s own part failed', async () => {
+    vi.mocked(keepTrial).mockRejectedValue(refused(500, 'internal'));
+    const { user, sheet } = await ask();
+    await user.click(sheet.getByRole('button', { name: 'It works, keep SoundTap' }));
+    expect(await sheet.findByRole('alert')).toHaveTextContent('Your answer is saved.');
+  });
+
+  it('is asked on the Updates page too', async () => {
+    const user = userEvent.setup();
+    page();
+    expect(await screen.findByText(/^Updates wait until you say/u)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Answer' }));
+    expect(await dialog()).toBeInTheDocument();
+  });
+});
+
+describe('asking the speakers', () => {
+  it('opens the question by itself on the speaker SoundTap was just put on', async () => {
+    expectTrial({ ip: '192.0.2.30', deviceID: 'A0F6FD000030' });
+    page();
+    expect(await dialog()).toBeInTheDocument();
+  });
+
+  it('waits for that speaker to be there', async () => {
+    expectTrial({ ip: '192.0.2.30', deviceID: 'A0F6FD000030' });
+    const view = renderWithI18n(<Page all={[kitchen]} />);
+    await waitFor(() => expect(getTrial).toHaveBeenCalledWith(''));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    view.rerender(<Page all={rooms} />);
+    expect(await dialog()).toBeInTheDocument();
+  });
+
+  it('asks again every minute only where a question is open, and lets it go once answered', async () => {
+    vi.useFakeTimers();
+    page();
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    act(() => openTrial('attic'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    vi.mocked(getTrial).mockClear();
+    vi.mocked(getTrial).mockResolvedValue(over);
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(vi.mocked(getTrial).mock.calls).toEqual([['attic']]);
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.queryByText(/Does SoundTap work/u)).toBeNull();
+  });
+
+  it('keeps the question while the speaker does not answer', async () => {
+    page();
+    await screen.findByRole('button', { name: 'Attic · Does SoundTap work?' });
+    vi.mocked(getTrial).mockResolvedValue(null);
+    await act(async () => {
+      expect(await readTrial('attic')).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: 'Attic · Does SoundTap work?' })).toBeVisible();
+  });
+});

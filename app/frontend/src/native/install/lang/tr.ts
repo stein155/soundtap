@@ -19,6 +19,14 @@ const tr: Record<InstallKey, string> = {
   confirmBack: 'Daha sonra orijinal Bose yazılımına dönmek ister misiniz? Bu mümkün.',
   confirmBackLink: 'Nasıl yapılacağını SoundTap web sitesinde okuyun',
   confirmCheck: 'SoundTap’in bu hoparlördeki Bose yazılımının yerini aldığını anlıyorum.',
+  untestedNote: 'Bu modelde henüz denenmedi',
+  untestedText:
+    'SoundTap bu modelde henüz denenmedi. Kurulumdan sonra SoundTap, sesin ve Wi-Fi’nin çalışıp çalışmadığını sorar. 24 saat içinde yanıt vermezseniz veya hoparlör bir saat ağsız kalırsa kendiliğinden Bose yazılımına döner.',
+  untestedStart: 'Yine de kur',
+  untestedModels:
+    'SoundTap, SoundTouch 30 ve SoundTouch 20 Series III modellerinde henüz denenmedi. Bu modellerde kurulumdan sonra sesin ve Wi-Fi’nin çalışıp çalışmadığını sorar. 24 saat içinde yanıt vermezseniz veya hoparlör bir saat ağsız kalırsa kendiliğinden Bose yazılımına döner.',
+  untestedDone:
+    'Hoparlör yeniden başlıyor. Ardından SoundTap, sesin ve Wi-Fi’nin çalışıp çalışmadığını sorar. Yanıt vermezseniz hoparlör Bose yazılımına döner.',
   start: 'SoundTap’i kur',
   runText: 'Hiçbir şey yapmanıza gerek yok. Hoparlörü prizde bırakın. Bu birkaç dakika sürer.',
   preparing: 'Hazırlanıyor…',
@@ -30,6 +38,8 @@ const tr: Record<InstallKey, string> = {
   whyRelease: 'SoundTap denetlenemedi. İnternet çalışıyor mu?',
   whyChanged: 'Hoparlör kurulum başlamadan önce yanıt vermeyi bıraktı. Yeniden arayın.',
   whyNotBack: 'SoundTap yeniden başlatmadan sonra yanıt vermedi. Yeniden arayın.',
+  whyNotYet:
+    'SoundTap’in en yeni sürümü bu modeli henüz desteklemiyor. Hoparlörde hiçbir şey değişmedi. Daha yeni bir sürüm çıkınca yeniden deneyin.',
   apEyebrow: '{name} · bir adım daha',
   apTitle: 'Hoparlörü kurulum moduna alın',
   apText: 'Bu hoparlörde kurulum, hoparlörün kendi Wi-Fi ağı üzerinden yapılır.',

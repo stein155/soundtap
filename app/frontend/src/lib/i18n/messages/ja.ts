@@ -81,6 +81,35 @@ const ja: Messages = {
     'SoundTapは独立したプロジェクトであり、Boseとは関係ありません。BoseおよびSoundTouchはBose Corporationの商標です。',
   previewModel:
     'プレビュー版（未検証）。動作しない機能があるかもしれません。Boseのソフトウェアに戻せない可能性もあります。',
+  untestedModel: 'SoundTapは、このモデルではまだテストされていません。',
+  trialTitle: 'SoundTapは動作していますか？',
+  trialIntro:
+    'SoundTapは、このモデルではまだテストされていません。{name}から音は出ますか？Wi-Fiは使えますか？',
+  trialDeadline: '回答がない場合、{name}は{when}に自動的に以前のソフトウェアに戻ります。',
+  trialSound: 'テスト音を再生',
+  trialSoundFailed: 'テスト音を再生できませんでした。',
+  trialWorks: '動作する（SoundTapを残す）',
+  trialFails: '動作しない（元に戻す）',
+  trialBackTitle: 'SoundTapから元に戻しますか？',
+  trialBackBody:
+    'スピーカーは以前のソフトウェアで再起動します。初めてのインストールの後なら、Boseのソフトウェアです。その後、SoundTapには表示されなくなります。確認にはスピーカーのボタンを使います。',
+  trialBackConfirm: '元に戻す',
+  trialBackFailed: 'スピーカーは元に戻りませんでした。',
+  trialBackAlone:
+    'スピーカーのボタンが反応しませんか？その場合は回答しないでください。{name}は{when}に自動的に元に戻ります。',
+  trialLeaving:
+    '{name}を元に戻しています。以前のソフトウェアで再起動します。初めてのインストールの後なら、Boseのソフトウェアです。その後、SoundTapには表示されなくなります。',
+  trialKept: '{name}にSoundTapを残しました',
+  trialFailed: '回答を保存できませんでした。',
+  trialSoundMuted:
+    'スピーカーがミュートされているか、音量が0です。音量を上げて、もう一度テスト音を再生してください。',
+  trialSoundNone:
+    'スピーカーはテスト音を再生できませんでした。音が出ないものとして扱ってください。',
+  trialSaved: '回答は保存されました。次回の再起動時に、スピーカーで処理が完了します。',
+  trialWaiting:
+    'このスピーカーで音とWi-Fiは使えますか？使えると回答した場合だけ、SoundTapが残ります。',
+  trialUpdates: 'このスピーカーで音とWi-Fiが使えるかどうか回答するまで、更新はできません。',
+  trialCheck: '回答する',
   yourStations: 'プリセット',
   windowMinimize: '最小化',
   windowMaximize: '最大化',

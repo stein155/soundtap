@@ -10,6 +10,7 @@ import { version } from './testFixtures';
 import type { VersionInfo } from '../lib/types';
 
 vi.mock('../lib/api', () => ({
+  getTrial: vi.fn(),
   getVersion: vi.fn(),
   startCoreUpdate: vi.fn(),
 }));
@@ -26,6 +27,20 @@ afterEach(() => {
 // Once started (the card asks first): the speaker installs the release it fetched, restarts into it on its own, and the
 // page follows it away and back (ADR 0048).
 describe('useCoreUpdate', () => {
+  // On an untested model the start is confirmed by its owner (ADR 0144).
+  it('points to the question while the speaker waits for its answer', async () => {
+    const refused = Object.assign(new Error('x'), { status: 409, code: 'boot_unconfirmed' });
+    vi.mocked(api.startCoreUpdate).mockRejectedValue(refused);
+    vi.mocked(api.getTrial).mockResolvedValueOnce({ active: true, secondsLeft: 3600 });
+    const { result } = renderHook(() => useCoreUpdate('Attic', '0.2.0'));
+    await act(async () => result.current.install());
+    expect(result.current).toMatchObject({ phase: 'error', text: 'trialUpdates' });
+    // Not on trial: it is only still checking its last update.
+    vi.mocked(api.getTrial).mockResolvedValueOnce({ active: false, secondsLeft: 0 });
+    await act(async () => result.current.install());
+    expect(result.current.text).toBe('coreInstallFailed (errBootUnconfirmed)');
+  });
+
   it('follows the install, the restart and the new Core', async () => {
     vi.useFakeTimers();
     vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({

@@ -80,6 +80,36 @@ const hu: Messages = {
     'A SoundTap független projekt, nem áll kapcsolatban a Bose-zal. A Bose és a SoundTouch a Bose Corporation védjegye.',
   previewModel:
     'Előzetes változat, nem validált. Előfordulhat, hogy nem minden működik, és a Bose szoftveréhez való visszatérés sem.',
+  untestedModel: 'A SoundTapet ezen a modellen még nem próbálták ki.',
+  trialTitle: 'Működik a SoundTap?',
+  trialIntro:
+    'A SoundTapet ezen a modellen még nem próbálták ki. Hall hangot ebből: {name}, és működik a Wi-Fi?',
+  trialDeadline: 'Válasz nélkül {name} {when} magától visszatér a korábbi szoftveréhez.',
+  trialSound: 'Teszthang lejátszása',
+  trialSoundFailed: 'A teszthangot nem sikerült lejátszani.',
+  trialWorks: 'Működik, maradjon a SoundTap',
+  trialFails: 'Nem működik, vissza',
+  trialBackTitle: 'Visszatér a SoundTapről?',
+  trialBackBody:
+    'A hangszóró a korábbi szoftverével indul újra: első telepítés után ez a Bose szoftvere. Utána eltűnik a SoundTapből. A megerősítéshez a hangszóró egyik gombját kell használnia.',
+  trialBackConfirm: 'Visszatérés',
+  trialBackFailed: 'A hangszóró nem tért vissza a korábbi szoftveréhez.',
+  trialBackAlone:
+    'A hangszóró gombjai nem csinálnak semmit? Akkor hagyja megválaszolatlanul a kérdést: {name} {when} magától visszatér.',
+  trialLeaving:
+    '{name} visszatér a korábbi szoftveréhez, és újraindul: első telepítés után ez a Bose szoftvere. Utána eltűnik a SoundTapből.',
+  trialKept: 'A SoundTap marad: {name}',
+  trialFailed: 'A válaszát nem sikerült menteni.',
+  trialSoundMuted:
+    'A hangszóró el van némítva, vagy a hangereje 0. Hangosítsa fel, és játssza le újra a teszthangot.',
+  trialSoundNone:
+    'A hangszóró nem tudta lejátszani a teszthangot. Ez azt jelenti, hogy nincs hang.',
+  trialSaved: 'A válaszát mentettük. A hangszóró a következő újraindításkor fejezi be a műveletet.',
+  trialWaiting:
+    'Működik a hang és a Wi-Fi ezen a hangszórón? A SoundTap csak akkor marad, ha Ön megerősíti.',
+  trialUpdates:
+    'A frissítések addig várnak, amíg meg nem mondja, hogy működik-e a hang és a Wi-Fi ezen a hangszórón.',
+  trialCheck: 'Válasz',
   yourStations: 'Programhelyek',
   windowMinimize: 'Kis méret',
   windowMaximize: 'Teljes méret',

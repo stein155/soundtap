@@ -80,11 +80,14 @@ export function Row({
   model,
   name,
   sub,
+  note,
   children,
 }: {
   readonly model: string | undefined;
   readonly name: string;
   readonly sub: string;
+  // What to know before a choice, under the model.
+  readonly note?: string | undefined;
   readonly children?: ReactNode;
 }): ReactElement {
   return (
@@ -101,6 +104,7 @@ export function Row({
             {sub}
           </Text>
         )}
+        {note !== undefined && <Text style={a.model}>{note}</Text>}
       </View>
       {children}
     </View>
@@ -148,10 +152,13 @@ export function Steps({
 export function FoundList({
   found,
   rooms,
+  it,
   onInstall,
 }: {
   readonly found: Found[];
   readonly rooms: Room[];
+  // The install wizard's own words (native/install/messages).
+  readonly it: InstallT;
   readonly onInstall: (p: Found) => void;
 }): ReactElement {
   const { t } = useI18n();
@@ -164,7 +171,13 @@ export function FoundList({
           <Section title={t('addWithBose')} />
           <View role="list">
             {bose.map((p) => (
-              <Row key={p.deviceID} model={p.type} name={p.name} sub={p.type}>
+              <Row
+                key={p.deviceID}
+                model={p.type}
+                name={p.name}
+                sub={p.type}
+                note={p.untested === true ? it('untestedNote') : undefined}
+              >
                 <Button small onPress={() => onInstall(p)} label={`${t('addInstall')} · ${p.name}`}>
                   {t('addInstall')}
                 </Button>
@@ -209,6 +222,7 @@ export function Confirm({
       />
       <Section title={t('confirmChanges')} />
       <View style={a.list}>
+        {speaker.untested === true && <Text style={a.item}>{`• ${t('untestedNote')}`}</Text>}
         <Text style={a.item}>{`• ${t('confirmOverwrite')}`}</Text>
         <Text style={a.item}>{`• ${t('confirmControl')}`}</Text>
         <Text style={a.item}>

@@ -19,6 +19,14 @@ const pl: Record<InstallKey, string> = {
   confirmBack: 'Chcesz później wrócić do oryginalnego oprogramowania Bose? To możliwe.',
   confirmBackLink: 'Przeczytaj, jak to zrobić, na stronie SoundTap',
   confirmCheck: 'Rozumiem, że SoundTap zastąpi oprogramowanie Bose na tym głośniku.',
+  untestedNote: 'Jeszcze nie testowano na tym modelu',
+  untestedText:
+    'SoundTap nie był jeszcze testowany na tym modelu. Po instalacji zapyta, czy działają dźwięk i Wi-Fi. Bez odpowiedzi w ciągu 24 godzin lub po godzinie bez sieci głośnik sam wróci do oprogramowania Bose.',
+  untestedStart: 'Zainstaluj mimo to',
+  untestedModels:
+    'SoundTap nie był jeszcze testowany na SoundTouch 30 i SoundTouch 20 Series III. Na nich po instalacji zapyta, czy działają dźwięk i Wi-Fi. Bez odpowiedzi w ciągu 24 godzin lub po godzinie bez sieci głośnik sam wróci do oprogramowania Bose.',
+  untestedDone:
+    'Głośnik uruchamia się ponownie. Potem SoundTap zapyta, czy działają dźwięk i Wi-Fi. Bez Twojej odpowiedzi głośnik wróci do oprogramowania Bose.',
   start: 'Zainstaluj SoundTap',
   runText: 'Nie musisz nic robić. Nie odłączaj głośnika od zasilania. To potrwa kilka minut.',
   preparing: 'Przygotowywanie…',
@@ -30,6 +38,8 @@ const pl: Record<InstallKey, string> = {
   whyRelease: 'Nie udało się sprawdzić SoundTap. Czy internet działa?',
   whyChanged: 'Głośnik przestał odpowiadać przed rozpoczęciem instalacji. Wyszukaj ponownie.',
   whyNotBack: 'SoundTap nie odpowiedział po ponownym uruchomieniu. Wyszukaj ponownie.',
+  whyNotYet:
+    'Najnowsza wersja SoundTap nie obsługuje jeszcze tego modelu. Na głośniku nic się nie zmieniło. Spróbuj ponownie, gdy ukaże się nowsza wersja.',
   apEyebrow: '{name} · jeszcze jeden krok',
   apTitle: 'Włącz w głośniku tryb konfiguracji',
   apText: 'W przypadku tego głośnika instalacja odbywa się przez jego własną sieć Wi-Fi.',

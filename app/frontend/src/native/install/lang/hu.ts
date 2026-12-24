@@ -19,6 +19,14 @@ const hu: Record<InstallKey, string> = {
   confirmBack: 'Később mégis visszatérne az eredeti Bose-szoftverhez? Lehetséges.',
   confirmBackLink: 'Olvassa el a módját a SoundTap webhelyén',
   confirmCheck: 'Tudomásul veszem, hogy a SoundTap lecseréli a Bose szoftverét ezen a hangszórón.',
+  untestedNote: 'Ezen a modellen még nem próbálták ki',
+  untestedText:
+    'A SoundTapet ezen a modellen még nem próbálták ki. A telepítés után megkérdezi, hogy működik-e a hang és a Wi-Fi. Ha 24 órán belül nem érkezik válasz, vagy egy óráig nincs hálózat, a hangszóró magától visszatér a Bose szoftveréhez.',
+  untestedStart: 'Telepítés mégis',
+  untestedModels:
+    'A SoundTapet a SoundTouch 30 és a SoundTouch 20 Series III modellen még nem próbálták ki. Ezeken utólag megkérdezi, hogy működik-e a hang és a Wi-Fi. Ha 24 órán belül nem érkezik válasz, vagy egy óráig nincs hálózat, a hangszóró magától visszatér a Bose szoftveréhez.',
+  untestedDone:
+    'A hangszóró újraindul. Ezután a SoundTap megkérdezi, hogy működik-e a hang és a Wi-Fi. A válasza nélkül a hangszóró visszatér a Bose szoftveréhez.',
   start: 'SoundTap telepítése',
   runText: 'Önnek nincs teendője. Hagyja bedugva a hangszórót. Ez néhány percig tart.',
   preparing: 'Előkészítés…',
@@ -30,6 +38,8 @@ const hu: Record<InstallKey, string> = {
   whyRelease: 'A SoundTap nem ellenőrizhető. Működik az internet?',
   whyChanged: 'A hangszóró a telepítés kezdete előtt nem válaszolt többé. Keressen újra.',
   whyNotBack: 'A SoundTap nem válaszolt az újraindítás után. Keressen újra.',
+  whyNotYet:
+    'A SoundTap legújabb verziója még nem támogatja ezt a modellt. A hangszórón semmi sem változott. Próbálja újra, ha megjelent egy újabb verzió.',
   apEyebrow: '{name} · még egy lépés',
   apTitle: 'Kapcsolja a hangszórót beállítási módba',
   apText: 'Ennél a hangszórónál a telepítés a hangszóró saját Wi-Fi-hálózatán keresztül történik.',

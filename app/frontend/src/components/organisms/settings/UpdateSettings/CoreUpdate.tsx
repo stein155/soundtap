@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { Button } from '../../../atoms/Button';
 import { Hint } from '../../../atoms/Hint';
 import { useCoreUpdate } from '../../../../hooks/useCoreUpdate';
+import { useTrial } from '../../../../hooks/trials';
 import { useReleases } from '../../../../hooks/useReleases';
 import { useI18n } from '../../../../lib/i18n';
 import { shortVersionLabel } from '../../../../lib/version';
@@ -57,6 +58,9 @@ export function CoreUpdate({
     void update.install();
   });
   const now = shortVersionLabel(version);
+  // The speaker takes no update before its owner said that SoundTap works on it (ADR 0144):
+  // the card above asks.
+  const waits = useTrial(speaker) !== null;
   const following = update.phase === 'busy' || update.phase === 'updated';
 
   return (
@@ -70,7 +74,7 @@ export function CoreUpdate({
           .join(' · ')}
         notes={latest.notes}
       >
-        {update.text !== '' && (
+        {update.text !== '' && !waits && (
           <Hint
             error={update.phase === 'error'}
             role={update.phase === 'error' ? 'alert' : 'status'}
@@ -78,7 +82,7 @@ export function CoreUpdate({
             {update.text}
           </Hint>
         )}
-        {update.phase !== 'done' && (
+        {update.phase !== 'done' && !waits && (
           <Button variant="stockholm" wide disabled={following} onPress={confirm.ask}>
             {t('updateInstall')}
           </Button>

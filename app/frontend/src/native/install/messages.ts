@@ -43,6 +43,14 @@ const en = {
   confirmBack: 'Want to go back to the original Bose software later? That is possible.',
   confirmBackLink: 'Read how on the SoundTap website',
   confirmCheck: 'I understand that SoundTap replaces Bose’s software on this speaker.',
+  untestedNote: 'Not tested on this model yet',
+  untestedText:
+    'SoundTap was not tested on this model yet. After the installation it asks whether sound and Wi-Fi work. Without an answer within 24 hours, or without a network for an hour, the speaker goes back to Bose’s software by itself.',
+  untestedStart: 'Install anyway',
+  untestedModels:
+    'SoundTap was not tested on the SoundTouch 30 and the SoundTouch 20 Series III yet. On those it asks afterwards whether sound and Wi-Fi work. Without an answer within 24 hours, or without a network for an hour, the speaker goes back to Bose’s software by itself.',
+  untestedDone:
+    'The speaker restarts. SoundTap then asks whether sound and Wi-Fi work. Without your answer the speaker goes back to Bose’s software.',
   start: 'Install SoundTap',
   runText: 'You do not need to do anything. Keep it plugged in. This takes a few minutes.',
   preparing: 'Preparing…',
@@ -54,6 +62,8 @@ const en = {
   whyRelease: 'SoundTap could not be checked. Is the internet working?',
   whyChanged: 'The speaker stopped answering before the install began. Search again.',
   whyNotBack: 'SoundTap did not answer after the restart. Search again.',
+  whyNotYet:
+    'The newest version of SoundTap does not support this model yet. Nothing was changed on the speaker. Try again once a newer version is out.',
   apEyebrow: '{name} · one more step',
   apTitle: 'Put the speaker in setup mode',
   apText: 'For this speaker, the install goes through its own Wi-Fi network.',
@@ -134,6 +144,14 @@ const nl: Record<InstallKey, string> = {
   confirmBack: 'Wil je later toch terug naar de originele Bose-software? Dat is mogelijk.',
   confirmBackLink: 'Lees hoe op de SoundTap-website',
   confirmCheck: 'Ik begrijp dat SoundTap de Bose-software op deze speaker vervangt.',
+  untestedNote: 'Nog niet op dit model getest',
+  untestedText:
+    'SoundTap is nog niet op dit model getest. Na de installatie vraagt SoundTap of geluid en wifi werken. Zonder antwoord binnen 24 uur, of na een uur zonder netwerk, gaat de speaker vanzelf terug naar de Bose-software.',
+  untestedStart: 'Toch installeren',
+  untestedModels:
+    'SoundTap is nog niet getest op de SoundTouch 30 en de SoundTouch 20 Series III. Daar vraagt SoundTap na afloop of geluid en wifi werken. Zonder antwoord binnen 24 uur, of na een uur zonder netwerk, gaat de speaker vanzelf terug naar de Bose-software.',
+  untestedDone:
+    'De speaker start opnieuw. Daarna vraagt SoundTap of geluid en wifi werken. Zonder je antwoord gaat de speaker terug naar de Bose-software.',
   start: 'SoundTap installeren',
   runText: 'Je hoeft niets te doen. Laat de stekker erin. Dit duurt een paar minuten.',
   preparing: 'Voorbereiden…',
@@ -145,6 +163,8 @@ const nl: Record<InstallKey, string> = {
   whyRelease: 'SoundTap kon niet worden gecontroleerd. Werkt het internet?',
   whyChanged: 'De speaker antwoordde niet meer voordat de installatie begon. Zoek opnieuw.',
   whyNotBack: 'SoundTap antwoordde niet na de herstart. Zoek opnieuw.',
+  whyNotYet:
+    'De nieuwste versie van SoundTap ondersteunt dit model nog niet. Er is niets veranderd op de speaker. Probeer het opnieuw als er een nieuwere versie is.',
   apEyebrow: '{name} · nog één stap',
   apTitle: 'Zet de speaker in instelmodus',
   apText: 'Bij deze speaker gaat het installeren via zijn eigen wifi-netwerk.',

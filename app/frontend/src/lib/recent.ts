@@ -89,6 +89,18 @@ export function timeAgo(stoppedAt: string, lang: string, now = Date.now()): stri
   return new Intl.RelativeTimeFormat(lang, { numeric }).format(ago, unit);
 }
 
+// "in 23 hours", or in minutes in the last one: how long something still waits, rounded down so
+// that it never promises more than there is.
+export function timeLeft(endsAt: number, lang: string, now = Date.now()): string {
+  const minutes = Math.max(1, Math.floor((endsAt - now) / 60_000));
+  if (typeof Intl.RelativeTimeFormat !== 'function')
+    return clockTime(new Date(endsAt).toISOString(), lang, 0);
+  const words = new Intl.RelativeTimeFormat(lang, { numeric: 'always' });
+  return minutes >= 60
+    ? words.format(Math.floor(minutes / 60), 'hour')
+    : words.format(minutes, 'minute');
+}
+
 function clockTime(stoppedAt: string, lang: string, seconds: number): string {
   const options: Intl.DateTimeFormatOptions =
     seconds < 86400 ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short' };

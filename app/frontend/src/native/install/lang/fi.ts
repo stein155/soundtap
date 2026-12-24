@@ -19,6 +19,14 @@ const fi: Record<InstallKey, string> = {
   confirmBack: 'Haluatko myöhemmin palata Bosen alkuperäiseen ohjelmistoon? Se on mahdollista.',
   confirmBackLink: 'Lue ohjeet SoundTapin verkkosivustolta',
   confirmCheck: 'Ymmärrän, että SoundTap korvaa tämän kaiuttimen Bosen ohjelmiston.',
+  untestedNote: 'Ei vielä testattu tällä mallilla',
+  untestedText:
+    'SoundTapia ei ole vielä testattu tällä mallilla. Asennuksen jälkeen SoundTap kysyy, toimivatko ääni ja Wi-Fi. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon.',
+  untestedStart: 'Asenna silti',
+  untestedModels:
+    'SoundTapia ei ole vielä testattu malleilla SoundTouch 30 ja SoundTouch 20 Series III. Niissä SoundTap kysyy jälkeenpäin, toimivatko ääni ja Wi-Fi. Jos vastausta ei tule 24 tunnin kuluessa tai kaiutin on tunnin ilman verkkoa, se palaa itsestään Bosen ohjelmistoon.',
+  untestedDone:
+    'Kaiutin käynnistyy uudelleen. Sitten SoundTap kysyy, toimivatko ääni ja Wi-Fi. Ilman vastaustasi kaiutin palaa Bosen ohjelmistoon.',
   start: 'Asenna SoundTap',
   runText:
     'Sinun ei tarvitse tehdä mitään. Pidä kaiutin kytkettynä virtaan. Tämä kestää muutaman minuutin.',
@@ -31,6 +39,8 @@ const fi: Record<InstallKey, string> = {
   whyRelease: 'SoundTapia ei voitu tarkistaa. Toimiiko internet?',
   whyChanged: 'Kaiutin lakkasi vastaamasta ennen asennuksen alkua. Hae uudelleen.',
   whyNotBack: 'SoundTap ei vastannut uudelleenkäynnistyksen jälkeen. Hae uudelleen.',
+  whyNotYet:
+    'SoundTapin uusin versio ei vielä tue tätä mallia. Kaiuttimeen ei tehty muutoksia. Yritä uudelleen, kun uudempi versio on julkaistu.',
   apEyebrow: '{name} · vielä yksi vaihe',
   apTitle: 'Laita kaiutin asetustilaan',
   apText: 'Tähän kaiuttimeen asennus tehdään sen oman Wi-Fi-verkon kautta.',

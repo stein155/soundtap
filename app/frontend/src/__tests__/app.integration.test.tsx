@@ -612,6 +612,21 @@ describe('App integration', () => {
     expect(await screen.findByText(/Preview, not validated/u)).toBeInTheDocument();
   }, 30000);
 
+  // A model with the ordinary package that nobody has tried says it shorter (ADR 0144).
+  it('says that a model was not tested yet', async () => {
+    api.getSettings.mockResolvedValue(
+      settingsFixture({ name: 'Kitchen', model: 'SoundTouch 30', untested: true })
+    );
+    render(<App />);
+    await openSettings();
+    const sheet = await screen.findByRole('region', { name: 'Settings' });
+    await userEvent.click(within(sheet).getByRole('button', { name: /Kitchen/u }));
+    expect(
+      await screen.findByText('SoundTap was not tested on this model yet.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Preview, not validated/u)).toBeNull();
+  }, 30000);
+
   // Leaving a page with unsaved edits asks first; cancelling keeps them.
   it('asks before back throws away unsaved settings', async () => {
     await openSpeakerSection(/^Alarm/u);

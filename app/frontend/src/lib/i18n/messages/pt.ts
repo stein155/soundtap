@@ -81,6 +81,37 @@ const pt: Messages = {
     'O SoundTap é um projeto independente, sem vínculo com a Bose. Bose e SoundTouch são marcas registradas da Bose Corporation.',
   previewModel:
     'Prévia, não validada. Algumas coisas podem não funcionar, e a volta para o software da Bose também pode não funcionar.',
+  untestedModel: 'O SoundTap ainda não foi testado neste modelo.',
+  trialTitle: 'O SoundTap funciona?',
+  trialIntro:
+    'O SoundTap ainda não foi testado neste modelo. Você ouve som em {name}, e o Wi-Fi funciona?',
+  trialDeadline: 'Sem resposta, {name} volta sozinho {when} para o software que tinha antes.',
+  trialSound: 'Tocar som de teste',
+  trialSoundFailed: 'Não foi possível tocar o som de teste.',
+  trialWorks: 'Funciona, manter o SoundTap',
+  trialFails: 'Não funciona, voltar',
+  trialBackTitle: 'Voltar do SoundTap?',
+  trialBackBody:
+    'O alto-falante reinicia com o software que tinha antes: o da Bose, depois de uma primeira instalação. Em seguida, ele some do SoundTap. Você confirma com um botão do alto-falante.',
+  trialBackConfirm: 'Voltar ao anterior',
+  trialBackFailed: 'O alto-falante não voltou ao software anterior.',
+  trialBackAlone:
+    'Os botões do alto-falante não fazem nada? Então deixe a pergunta sem resposta: {name} volta sozinho {when}.',
+  trialLeaving:
+    '{name} está voltando. Ele reinicia com o software que tinha antes: o da Bose, depois de uma primeira instalação. Em seguida, ele some do SoundTap.',
+  trialKept: 'O SoundTap continua em {name}',
+  trialFailed: 'Não foi possível salvar sua resposta.',
+  trialSoundMuted:
+    'O alto-falante está sem som ou com o volume em 0. Aumente o volume e toque o som de teste de novo.',
+  trialSoundNone:
+    'O alto-falante não conseguiu tocar o som de teste. Isso conta como falta de som.',
+  trialSaved:
+    'Sua resposta foi salva. O alto-falante conclui o processo na próxima vez que reiniciar.',
+  trialWaiting:
+    'O som e o Wi-Fi funcionam neste alto-falante? O SoundTap só fica se você confirmar.',
+  trialUpdates:
+    'As atualizações esperam até você dizer se o som e o Wi-Fi funcionam neste alto-falante.',
+  trialCheck: 'Responder',
   yourStations: 'Predefinições',
   windowMinimize: 'Minimizar',
   windowMaximize: 'Maximizar',

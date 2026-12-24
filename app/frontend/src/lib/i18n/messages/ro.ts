@@ -79,6 +79,36 @@ const ro: Messages = {
     'SoundTap este un proiect independent, fără legătură cu Bose. Bose și SoundTouch sunt mărci comerciale ale Bose Corporation.',
   previewModel:
     'Versiune preliminară, nevalidată. Unele lucruri s-ar putea să nu funcționeze, iar revenirea la software-ul Bose s-ar putea să nu funcționeze nici ea.',
+  untestedModel: 'SoundTap nu a fost încă testat pe acest model.',
+  trialTitle: 'Funcționează SoundTap?',
+  trialIntro:
+    'SoundTap nu a fost încă testat pe acest model. Auziți sunet din {name} și funcționează rețeaua Wi-Fi?',
+  trialDeadline:
+    'Fără răspuns, {name} revine singur {when} la software-ul pe care îl avea înainte.',
+  trialSound: 'Redați sunetul de test',
+  trialSoundFailed: 'Sunetul de test nu a putut fi redat.',
+  trialWorks: 'Funcționează, păstrați SoundTap',
+  trialFails: 'Nu funcționează, reveniți',
+  trialBackTitle: 'Reveniți de la SoundTap?',
+  trialBackBody:
+    'Difuzorul repornește cu software-ul pe care îl avea înainte: cel de la Bose, după o primă instalare. Apoi dispare din SoundTap. Confirmați cu un buton al difuzorului.',
+  trialBackConfirm: 'Reveniți',
+  trialBackFailed: 'Difuzorul nu a revenit la software-ul anterior.',
+  trialBackAlone:
+    'Butoanele difuzorului nu fac nimic? Atunci lăsați întrebarea fără răspuns: {name} revine singur {when}.',
+  trialLeaving:
+    '{name} revine la software-ul pe care îl avea înainte și repornește: cel de la Bose, după o primă instalare. Apoi dispare din SoundTap.',
+  trialKept: 'SoundTap rămâne pe {name}',
+  trialFailed: 'Răspunsul dvs. nu a putut fi salvat.',
+  trialSoundMuted:
+    'Difuzorul este dezactivat sau are volumul la 0. Dați-l mai tare și redați din nou sunetul de test.',
+  trialSoundNone: 'Difuzorul nu a putut reda sunetul de test. Asta înseamnă că nu există sunet.',
+  trialSaved: 'Răspunsul dvs. este salvat. Difuzorul finalizează operația la următoarea repornire.',
+  trialWaiting:
+    'Funcționează sunetul și rețeaua Wi-Fi pe acest difuzor? SoundTap rămâne numai dacă confirmați.',
+  trialUpdates:
+    'Actualizările așteaptă până spuneți dacă sunetul și rețeaua Wi-Fi funcționează pe acest difuzor.',
+  trialCheck: 'Răspundeți',
   yourStations: 'Presetări',
   windowMinimize: 'Minimizează',
   windowMaximize: 'Maximizează',

@@ -150,11 +150,12 @@ async function restart(
 }
 
 // The speaker answers at once and goes on verifying SoundTap; true when it says so.
-async function startOnce(path: string, via: string): Promise<boolean> {
+// untested: the owner said yes to the extra question about a model SoundTap has not run on yet.
+async function startOnce(path: string, via: string, untested: boolean): Promise<boolean> {
   try {
     // A speaker on an older build answers only once Bose took the request.
     const reply = await sendWithin(path, 'POST', {
-      body: { confirm: true },
+      body: { confirm: true, ...(untested && { untested }) },
       speaker: via,
       timeoutMs: RESTART_WAIT_MS,
     });
@@ -229,7 +230,7 @@ export async function install(
       parseClock((await getJSON<{ xml: string }>(`${path}?clock=true`, via)).xml),
     startInstall: async () => {
       // An older speaker answers only once Bose took the request.
-      if (await startOnce(path, via)) await started(await read());
+      if (await startOnce(path, via, p.untested === true)) await started(await read());
       return true;
     },
     updateStatus: async () => {

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { createDownloadResumable, cacheDirectory } from 'expo-file-system/legacy';
-import { FEED, uploadURL } from '../../lib/install/stock';
+import { FEED, feedBoards, uploadURL } from '../../lib/install/stock';
 
 // The package of the newest release, SoundTap-<version>.stu (not a preview), from GitHub, chosen
 // as install.sh and a speaker's peer install choose (RELEASING.md): never a draft or a withdrawn
@@ -20,6 +20,8 @@ export interface Stu {
   uri: string;
   name: string;
   size: number;
+  // The speakers this release is for, by their ids in its feed; not known without one.
+  boards?: readonly string[] | undefined;
 }
 
 interface Release {
@@ -71,21 +73,28 @@ const newer = (a: number[], b: number[]): boolean => {
   return i >= 0 && (a[i] ?? 0) > (b[i] ?? 0);
 };
 
-async function releasePage(query: string): Promise<Release[]> {
+async function gitHub<T>(url: string, accept: string, read: (r: Response) => Promise<T>) {
   const c = new AbortController();
   const timer = setTimeout(() => c.abort(), PAGE_MS);
   try {
-    const r = await fetch(`${RELEASES}${RELEASES.includes('?') ? '&' : '?'}${query}`, {
-      headers: { Accept: 'application/vnd.github+json' },
-      signal: c.signal,
-    });
+    const r = await fetch(url, { headers: { Accept: accept }, signal: c.signal });
     if (!r.ok) throw new Error(`GitHub ${r.status}`);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- GitHub's REST API fixes this shape, and every field read is optional or tested
-    return (await r.json()) as Release[];
+    return await read(r);
   } finally {
     clearTimeout(timer);
   }
 }
+
+const releasePage = async (query: string): Promise<Release[]> =>
+  gitHub(
+    `${RELEASES}${RELEASES.includes('?') ? '&' : '?'}${query}`,
+    'application/vnd.github+json',
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- GitHub's REST API fixes this shape, and every field read is optional or tested
+    async (r) => (await r.json()) as Release[]
+  );
+
+const boardsIn = async (feed: string): Promise<string[]> =>
+  gitHub(feed, '*/*', async (r) => feedBoards(await r.text()));
 
 async function newestPackage(): Promise<Candidate> {
   const best: { stable?: Candidate; alpha?: Candidate } = {};
@@ -118,6 +127,11 @@ export async function newestFeed(): Promise<string> {
   }
 }
 
+// The speakers the newest release is for, by their ids in its feed. Throws when GitHub does not
+// answer: not knowing is no reason to say that a speaker is not among them.
+export const newestBoards = async (): Promise<readonly string[]> =>
+  boardsIn((await newestPackage()).feed ?? FEED);
+
 export async function fetchStu(onPercent: (p: number) => void): Promise<Stu> {
   const pkg = await newestPackage();
   const dest = `${cacheDirectory ?? ''}${pkg.name}`;
@@ -129,7 +143,10 @@ export async function fetchStu(onPercent: (p: number) => void): Promise<Stu> {
   if (!done) throw new Error('download stopped');
   // An error page is saved as the file too, and must not go to the speaker.
   if (done.status !== 200) throw new Error(`GitHub ${done.status}`);
-  return { uri: done.uri, name: pkg.name, size: pkg.size };
+  // Now, as the setup network the phone goes to next has no internet.
+  const boards =
+    pkg.feed === undefined ? undefined : await boardsIn(pkg.feed).catch(() => undefined);
+  return { uri: done.uri, name: pkg.name, size: pkg.size, boards };
 }
 
 // Sends the package as the update page's form does (field "filename"), reporting the bytes

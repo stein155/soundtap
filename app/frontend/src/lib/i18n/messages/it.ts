@@ -81,6 +81,36 @@ const it: Messages = {
     'SoundTap è un progetto indipendente, non affiliato a Bose. Bose e SoundTouch sono marchi di Bose Corporation.',
   previewModel:
     'Anteprima, non convalidata. Alcune cose potrebbero non funzionare, e nemmeno il ritorno al software Bose.',
+  untestedModel: 'SoundTap non è ancora stato provato su questo modello.',
+  trialTitle: 'SoundTap funziona?',
+  trialIntro:
+    'SoundTap non è ancora stato provato su questo modello. Senti l’audio da {name}, e il Wi-Fi funziona?',
+  trialDeadline: 'Senza risposta, {name} torna da solo {when} al software che aveva prima.',
+  trialSound: 'Riproduci suono di prova',
+  trialSoundFailed: 'Impossibile riprodurre il suono di prova.',
+  trialWorks: 'Funziona, tieni SoundTap',
+  trialFails: 'Non funziona, torna indietro',
+  trialBackTitle: 'Tornare indietro da SoundTap?',
+  trialBackBody:
+    'Il diffusore si riavvia con il software che aveva prima: quello di Bose dopo una prima installazione. Poi scompare da SoundTap. Confermi con un tasto del diffusore.',
+  trialBackConfirm: 'Torna indietro',
+  trialBackFailed: 'Il diffusore non è tornato indietro.',
+  trialBackAlone:
+    'I tasti del diffusore non fanno nulla? Allora lascia la domanda senza risposta: {name} torna indietro da solo {when}.',
+  trialLeaving:
+    '{name} sta tornando indietro. Si riavvia con il software che aveva prima: quello di Bose dopo una prima installazione. Poi scompare da SoundTap.',
+  trialKept: 'SoundTap resta su {name}',
+  trialFailed: 'Impossibile salvare la tua risposta.',
+  trialSoundMuted:
+    'Il diffusore è silenziato o ha il volume a 0. Alzalo e riproduci di nuovo il suono di prova.',
+  trialSoundNone:
+    'Il diffusore non è riuscito a riprodurre il suono di prova. Vale come assenza di audio.',
+  trialSaved:
+    'La tua risposta è salvata. Il diffusore completerà l’operazione al prossimo riavvio.',
+  trialWaiting: 'Audio e Wi-Fi funzionano su questo diffusore? SoundTap resta solo se lo confermi.',
+  trialUpdates:
+    'Gli aggiornamenti aspettano finché non dici se audio e Wi-Fi funzionano su questo diffusore.',
+  trialCheck: 'Rispondi',
   yourStations: 'Preset',
   windowMinimize: 'Riduci a icona',
   windowMaximize: 'Ingrandisci',

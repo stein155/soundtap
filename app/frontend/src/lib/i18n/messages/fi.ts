@@ -78,6 +78,37 @@ const fi: Messages = {
     'SoundTap on itsenäinen projekti, jolla ei ole yhteyttä Boseen. Bose ja SoundTouch ovat Bose Corporationin tavaramerkkejä.',
   previewModel:
     'Esiversio, ei validoitu. Kaikki ei ehkä toimi, eikä paluu Bosen ohjelmistoon ehkä toimi.',
+  untestedModel: 'SoundTapia ei ole vielä testattu tällä mallilla.',
+  trialTitle: 'Toimiiko SoundTap?',
+  trialIntro:
+    'SoundTapia ei ole vielä testattu tällä mallilla. Kuuluuko kaiuttimesta {name} ääntä, ja toimiiko Wi-Fi?',
+  trialDeadline:
+    'Ilman vastausta {name} palaa {when} itsestään ohjelmistoon, joka siinä oli aiemmin.',
+  trialSound: 'Toista testiääni',
+  trialSoundFailed: 'Testiääntä ei voitu toistaa.',
+  trialWorks: 'Toimii, pidä SoundTap',
+  trialFails: 'Ei toimi, palaa takaisin',
+  trialBackTitle: 'Palataanko SoundTapista takaisin?',
+  trialBackBody:
+    'Kaiutin käynnistyy uudelleen ohjelmistolla, joka siinä oli aiemmin: ensimmäisen asennuksen jälkeen se on Bosen. Sen jälkeen se katoaa SoundTapista. Vahvistat kaiuttimen painikkeella.',
+  trialBackConfirm: 'Palaa takaisin',
+  trialBackFailed: 'Kaiutin ei palannut takaisin.',
+  trialBackAlone:
+    'Eivätkö kaiuttimen painikkeet tee mitään? Jätä silloin kysymykseen vastaamatta: {name} palaa itsestään {when}.',
+  trialLeaving:
+    '{name} palaa takaisin. Se käynnistyy uudelleen ohjelmistolla, joka siinä oli aiemmin: ensimmäisen asennuksen jälkeen se on Bosen. Sen jälkeen se katoaa SoundTapista.',
+  trialKept: 'SoundTap pysyy kaiuttimessa {name}',
+  trialFailed: 'Vastaustasi ei voitu tallentaa.',
+  trialSoundMuted:
+    'Kaiutin on mykistetty tai sen äänenvoimakkuus on 0. Lisää ääntä ja toista testiääni uudelleen.',
+  trialSoundNone: 'Kaiutin ei voinut toistaa testiääntä. Se tarkoittaa, että ääni ei toimi.',
+  trialSaved:
+    'Vastauksesi on tallennettu. Kaiutin viimeistelee asian seuraavassa uudelleenkäynnistyksessä.',
+  trialWaiting:
+    'Toimivatko ääni ja Wi-Fi tässä kaiuttimessa? SoundTap pysyy vain, jos vahvistat sen.',
+  trialUpdates:
+    'Päivitykset odottavat, kunnes kerrot, toimivatko ääni ja Wi-Fi tässä kaiuttimessa.',
+  trialCheck: 'Vastaa',
   yourStations: 'Esiasetukset',
   windowMinimize: 'Pienennä',
   windowMaximize: 'Suurenna',

@@ -18,6 +18,14 @@ const zhhans: Record<InstallKey, string> = {
   confirmBack: '以后想恢复原来的 Bose 软件？可以恢复。',
   confirmBackLink: '在 SoundTap 网站上了解方法',
   confirmCheck: '我了解 SoundTap 将替换此扬声器上的 Bose 软件。',
+  untestedNote: '尚未在此型号上测试',
+  untestedText:
+    'SoundTap 尚未在此型号上测试过。安装后，SoundTap 会询问声音和 Wi-Fi 是否正常。如果 24 小时内没有回答，或一小时没有网络，扬声器会自动恢复到 Bose 软件。',
+  untestedStart: '仍要安装',
+  untestedModels:
+    'SoundTap 尚未在 SoundTouch 30 和 SoundTouch 20 Series III 上测试过。在这些型号上，安装后会询问声音和 Wi-Fi 是否正常。如果 24 小时内没有回答，或一小时没有网络，扬声器会自动恢复到 Bose 软件。',
+  untestedDone:
+    '扬声器正在重新启动。随后 SoundTap 会询问声音和 Wi-Fi 是否正常。如果您不回答，扬声器会恢复到 Bose 软件。',
   start: '安装 SoundTap',
   runText: '您无需进行任何操作。请保持扬声器通电。这需要几分钟。',
   preparing: '正在准备…',
@@ -29,6 +37,7 @@ const zhhans: Record<InstallKey, string> = {
   whyRelease: '无法检查 SoundTap。互联网是否正常？',
   whyChanged: '扬声器在安装开始前停止响应。请重新搜索。',
   whyNotBack: '重新启动后 SoundTap 没有响应。请重新搜索。',
+  whyNotYet: 'SoundTap 的最新版本尚不支持此型号。扬声器上没有任何更改。请在新版本发布后重试。',
   apEyebrow: '{name} · 还差一步',
   apTitle: '让扬声器进入设置模式',
   apText: '此扬声器需要通过它自己的 Wi-Fi 网络进行安装。',

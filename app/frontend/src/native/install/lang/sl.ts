@@ -19,6 +19,14 @@ const sl: Record<InstallKey, string> = {
   confirmBack: 'Se želite pozneje vrniti na izvirno programsko opremo Bose? To je mogoče.',
   confirmBackLink: 'Preberite, kako, na spletni strani SoundTap',
   confirmCheck: 'Razumem, da SoundTap nadomesti programsko opremo Bose na tem zvočniku.',
+  untestedNote: 'Na tem modelu še ni preizkušeno',
+  untestedText:
+    'SoundTap na tem modelu še ni bil preizkušen. Po namestitvi vas vpraša, ali zvok in Wi-Fi delujeta. Brez odgovora v 24 urah ali po eni uri brez omrežja se zvočnik sam vrne na programsko opremo Bose.',
+  untestedStart: 'Vseeno namesti',
+  untestedModels:
+    'SoundTap še ni bil preizkušen na modelih SoundTouch 30 in SoundTouch 20 Series III. Pri njiju vas po namestitvi vpraša, ali zvok in Wi-Fi delujeta. Brez odgovora v 24 urah ali po eni uri brez omrežja se zvočnik sam vrne na programsko opremo Bose.',
+  untestedDone:
+    'Zvočnik se znova zažene. Nato vas SoundTap vpraša, ali zvok in Wi-Fi delujeta. Brez vašega odgovora se zvočnik vrne na programsko opremo Bose.',
   start: 'Namesti SoundTap',
   runText: 'Ničesar vam ni treba storiti. Pustite zvočnik priključen. To traja nekaj minut.',
   preparing: 'Priprava …',
@@ -30,6 +38,8 @@ const sl: Record<InstallKey, string> = {
   whyRelease: 'SoundTap ni bilo mogoče preveriti. Ali internet deluje?',
   whyChanged: 'Zvočnik se je nehal odzivati, preden se je namestitev začela. Poiščite znova.',
   whyNotBack: 'SoundTap se po ponovnem zagonu ni odzval. Poiščite znova.',
+  whyNotYet:
+    'Najnovejša različica SoundTap tega modela še ne podpira. Na zvočniku se ni nič spremenilo. Poskusite znova, ko izide novejša različica.',
   apEyebrow: '{name} · še en korak',
   apTitle: 'Preklopite zvočnik v način nastavitve',
   apText: 'Pri tem zvočniku namestitev poteka prek njegovega lastnega omrežja Wi-Fi.',

@@ -81,6 +81,36 @@ const es: Messages = {
     'SoundTap es un proyecto independiente, sin relación con Bose. Bose y SoundTouch son marcas de Bose Corporation.',
   previewModel:
     'Versión preliminar, sin validar. Puede que algunas cosas no funcionen, y puede que tampoco funcione la vuelta al software de Bose.',
+  untestedModel: 'SoundTap aún no se ha probado en este modelo.',
+  trialTitle: '¿Funciona SoundTap?',
+  trialIntro:
+    'SoundTap aún no se ha probado en este modelo. ¿Se oye sonido en {name} y funciona el Wi-Fi?',
+  trialDeadline: 'Sin respuesta, {name} vuelve solo {when} al software que tenía antes.',
+  trialSound: 'Reproducir sonido de prueba',
+  trialSoundFailed: 'No se pudo reproducir el sonido de prueba.',
+  trialWorks: 'Funciona, conservar SoundTap',
+  trialFails: 'No funciona, volver atrás',
+  trialBackTitle: '¿Volver atrás desde SoundTap?',
+  trialBackBody:
+    'El altavoz se reinicia con el software que tenía antes: el de Bose tras una primera instalación. Después desaparece de SoundTap. Lo confirmas con un botón del altavoz.',
+  trialBackConfirm: 'Volver atrás',
+  trialBackFailed: 'El altavoz no ha vuelto atrás.',
+  trialBackAlone:
+    '¿Los botones del altavoz no hacen nada? Entonces deja la pregunta sin responder: {name} vuelve solo {when}.',
+  trialLeaving:
+    '{name} está volviendo atrás. Se reinicia con el software que tenía antes: el de Bose tras una primera instalación. Después desaparece de SoundTap.',
+  trialKept: 'SoundTap se queda en {name}',
+  trialFailed: 'No se pudo guardar tu respuesta.',
+  trialSoundMuted:
+    'El altavoz está silenciado o tiene el volumen a 0. Súbelo y reproduce de nuevo el sonido de prueba.',
+  trialSoundNone:
+    'El altavoz no pudo reproducir el sonido de prueba. Eso cuenta como que no hay sonido.',
+  trialSaved: 'Tu respuesta está guardada. El altavoz lo completará en el próximo reinicio.',
+  trialWaiting:
+    '¿Funcionan el sonido y el Wi-Fi en este altavoz? SoundTap solo se queda si tú lo dices.',
+  trialUpdates:
+    'Las actualizaciones esperan hasta que digas si el sonido y el Wi-Fi funcionan en este altavoz.',
+  trialCheck: 'Responder',
   yourStations: 'Preselecciones',
   windowMinimize: 'Minimizar',
   windowMaximize: 'Maximizar',

@@ -79,6 +79,34 @@ const nb: Messages = {
     'SoundTap er et uavhengig prosjekt uten tilknytning til Bose. Bose og SoundTouch er varemerker tilhørende Bose Corporation.',
   previewModel:
     'Forhåndsversjon, ikke validert. Noe virker kanskje ikke, og veien tilbake til Bose-programvaren virker kanskje heller ikke.',
+  untestedModel: 'SoundTap er ikke testet på denne modellen ennå.',
+  trialTitle: 'Virker SoundTap?',
+  trialIntro:
+    'SoundTap er ikke testet på denne modellen ennå. Hører du lyd fra {name}, og virker Wi-Fi?',
+  trialDeadline: 'Uten svar går {name} {when} tilbake av seg selv til programvaren den hadde før.',
+  trialSound: 'Spill av testlyd',
+  trialSoundFailed: 'Testlyden kunne ikke spilles av.',
+  trialWorks: 'Det virker, behold SoundTap',
+  trialFails: 'Det virker ikke, gå tilbake',
+  trialBackTitle: 'Gå tilbake fra SoundTap?',
+  trialBackBody:
+    'Høyttaleren starter på nytt med programvaren den hadde før: etter en første installasjon er det Boses. Deretter forsvinner den fra SoundTap. Du bekrefter med en knapp på høyttaleren.',
+  trialBackConfirm: 'Gå tilbake',
+  trialBackFailed: 'Høyttaleren gikk ikke tilbake.',
+  trialBackAlone:
+    'Skjer det ingenting når du bruker knappene på høyttaleren? La da spørsmålet stå ubesvart: {name} går {when} tilbake av seg selv.',
+  trialLeaving:
+    '{name} går tilbake. Den starter på nytt med programvaren den hadde før: etter en første installasjon er det Boses. Deretter forsvinner den fra SoundTap.',
+  trialKept: 'SoundTap blir på {name}',
+  trialFailed: 'Svaret ditt kunne ikke lagres.',
+  trialSoundMuted:
+    'Høyttaleren er dempet eller volumet er på 0. Skru opp og spill av testlyden på nytt.',
+  trialSoundNone: 'Høyttaleren kunne ikke spille av testlyden. Det teller som ingen lyd.',
+  trialSaved: 'Svaret ditt er lagret. Høyttaleren gjør det ferdig neste gang den starter på nytt.',
+  trialWaiting: 'Virker lyd og Wi-Fi på denne høyttaleren? SoundTap blir bare hvis du sier det.',
+  trialUpdates:
+    'Oppdateringer venter til du har svart på om lyd og Wi-Fi virker på denne høyttaleren.',
+  trialCheck: 'Svar',
   yourStations: 'Forhåndsinnstillinger',
   windowMinimize: 'Minimer',
   windowMaximize: 'Maksimer',

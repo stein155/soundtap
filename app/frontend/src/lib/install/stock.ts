@@ -34,7 +34,37 @@ export interface StockSpeaker {
   name: string;
   type: string;
   deviceID: string;
+  // The network chip as /info names it: "sm2" on a Series III. A speaker's own search
+  // (GET /api/stock) does not give it.
+  moduleType?: string | undefined;
+  // SoundTap has not run on this model yet (ADR 0144): it asks once more before the install.
+  untested?: boolean | undefined;
 }
+
+// Which models SoundTap goes onto, as a speaker's own search decides it
+// (app/internal/web/stock.go): the tested ones and, with a question more, the untested ones of
+// ADR 0144. Any other model is offered nothing.
+const isSm2 = (moduleType = ''): boolean => moduleType.toLowerCase() === 'sm2';
+const isUntested = (type: string, moduleType: string): boolean =>
+  type === 'SoundTouch 30' || (type === 'SoundTouch 20' && isSm2(moduleType));
+export const installable = ({ type }: StockSpeaker): boolean =>
+  ['SoundTouch 10', 'SoundTouch 20', 'SoundTouch 30', 'SoundTouch 300'].includes(type) ||
+  type.includes('Wireless Link');
+
+// The ids an untested speaker can have in an update feed; none for a tested one. A SoundTouch 30
+// whose network chip is not known is either of two.
+export function untestedBoards({ type, moduleType, untested }: StockSpeaker): readonly string[] {
+  if (untested !== true) return [];
+  if (type === 'SoundTouch 20') return ['0x093B'];
+  if (moduleType === undefined) return ['0x0924', '0x093C'];
+  return [isSm2(moduleType) ? '0x093C' : '0x0924'];
+}
+
+// The ids of the speakers an update feed is for.
+export const feedBoards = (xml: string): string[] =>
+  [...xml.matchAll(/<DEVICE\s[^>]*\bID="(?<id>0x[0-9A-Fa-f]+)"/gu)].map(
+    (m) => `0x${(m.groups?.['id'] ?? '').slice(2).toUpperCase()}`
+  );
 
 const STATES: readonly UpdateState[] = [
   'idle',
@@ -72,12 +102,20 @@ export function parseUpdate(xml: string): UpdateStatus | null {
   return { state, percent: Math.min(100, Math.max(0, pct)) };
 }
 
-// An /info reply: the speaker's name, model and board id.
+// An /info reply: the speaker's name, model, network chip and board id.
 export function parseInfo(xml: string): StockSpeaker | null {
   const deviceID = /deviceID\s*=\s*"(?<id>[^"]+)"/u.exec(xml)?.groups?.['id'] ?? '';
   const name = tag(xml, 'name');
   if (!deviceID && !name) return null;
-  return { name, type: tag(xml, 'type'), deviceID };
+  const type = tag(xml, 'type');
+  const moduleType = tag(xml, 'moduleType');
+  return {
+    name,
+    type,
+    deviceID,
+    ...(moduleType && { moduleType }),
+    ...(isUntested(type, moduleType) && { untested: true }),
+  };
 }
 
 // A /clockTime reply's UTC seconds, or null.

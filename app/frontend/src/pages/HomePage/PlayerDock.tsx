@@ -4,7 +4,11 @@
 import type { ReactElement } from 'react';
 import { Dock } from '../../components/organisms/Dock';
 import { VolumePanel } from '../../components/organisms/VolumePanel';
-import { UpdateNotice } from '../../components/organisms/settings/UpdateSettings/UpdateScreen';
+import {
+  UpdateNotice,
+  useUpdateNotice,
+} from '../../components/organisms/settings/UpdateSettings/UpdateScreen';
+import { TrialNotice } from '../../components/organisms/TrialSheet/notice';
 import { useRoomUpdate } from '../../hooks/updates';
 import { groupName } from '../../lib/rooms';
 import type { Room } from '../../hooks/useRooms';
@@ -33,6 +37,10 @@ export function PlayerDock({
 }: PlayerDockProps): ReactElement | null {
   const { lead, members, live, rooms } = selected;
   const update = useRoomUpdate(lead);
+  const following = useUpdateNotice(rooms);
+  // A page with a button of its own at the bottom keeps it in sight; the speaker's settings ask
+  // the question themselves.
+  const asks = !following && !layers.open.settings && !layers.addSpeaker;
   if (!lead) return null;
   return (
     <>
@@ -43,7 +51,7 @@ export function PlayerDock({
         waiting={waitingFor(live)}
         unreachable={live.unreachable}
         update={update}
-        notice={<UpdateNotice rooms={rooms} />}
+        notice={asks ? <TrialNotice rooms={rooms} lead={lead} /> : <UpdateNotice rooms={rooms} />}
         onTransport={() => {
           void playback.transport();
         }}

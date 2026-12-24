@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, renderWithI18n, screen } from '../test/render';
 import { Gateway } from '../shell/Gateway.native';
-import type { browse } from './discovery';
+import type { browse, browseStock } from './discovery';
 
 // The phone app's start (shell/Gateway.native.tsx). The searches find nothing; only the
 // speaker used last is asked, through fetch. The desktop app's: desktop/gateway.test.tsx.
@@ -15,12 +15,17 @@ vi.mock('expo-network', () => ({
 }));
 type Handlers = Parameters<typeof browse>[0];
 let handlers: Handlers | undefined;
+type StockHandlers = Parameters<typeof browseStock>[0];
+let stockHandlers: StockHandlers | undefined;
 vi.mock('./discovery', () => ({
   browse: (h: Handlers) => {
     handlers = h;
     return () => undefined;
   },
-  browseStock: () => () => undefined,
+  browseStock: (h: StockHandlers) => {
+    stockHandlers = h;
+    return () => undefined;
+  },
   scanNetwork: async () => Promise.resolve(),
 }));
 vi.mock('./install', () => ({ InstallWizard: () => null }));
@@ -135,5 +140,37 @@ describe('the very first start', () => {
     ask();
     act(() => handlers?.onAccess?.('denied'));
     expect(screen.getByText('denied')).toBeInTheDocument();
+  });
+});
+
+// The app's own search reads each speaker's model itself.
+describe('a speaker with Bose software', () => {
+  const info = (id: string, type: string, moduleType: string) =>
+    `<info deviceID="${id}"><name>${type}</name><type>${type}</type><moduleType>${moduleType}</moduleType></info>`;
+
+  it('is offered with a note on an untested model, and not at all on a preview', async () => {
+    const speakers = new Map([
+      ['192.0.2.30', info('A0F6FD000030', 'SoundTouch 30', 'sm2')],
+      ['192.0.2.10', info('A0F6FD000010', 'SoundTouch 10', 'sm2')],
+      ['192.0.2.40', info('A0F6FD000040', 'SoundTouch Portable', 'sm2')],
+    ]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const { hostname } = new URL(url);
+        return new Response(speakers.get(hostname) ?? '', {
+          status: speakers.has(hostname) ? 200 : 404,
+        });
+      })
+    );
+    start();
+    await act(async () => {
+      for (const ip of speakers.keys()) stockHandlers?.onFound({ service: ip, ip });
+      await Promise.resolve();
+    });
+    expect(await screen.findByLabelText('Install SoundTouch 30')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Install SoundTouch 10')).toBeInTheDocument();
+    expect(screen.queryByText('SoundTouch Portable')).toBeNull();
+    expect(screen.getAllByText('Not tested on this model yet')).toHaveLength(1);
   });
 });

@@ -98,4 +98,13 @@ describe('needsPress', () => {
     expect(needsPress('POST', '/api/crash-report')).toBe(false);
     expect(needsPress('GET', '/api/crash-report')).toBe(false);
   });
+
+  // The keys of an untested model were never tried: only going back waits for one.
+  it('asks for the press to go back from a trial, not to answer it or hear the sound', () => {
+    expect(needsPress('POST', '/api/trial/back')).toBe(true);
+    expect(needsPress('POST', '/api/devices/SERIAL0000000010A/api/trial/back')).toBe(true);
+    expect(needsPress('POST', '/api/trial')).toBe(false);
+    expect(needsPress('POST', '/api/trial/sound')).toBe(false);
+    expect(needsPress('GET', '/api/trial')).toBe(false);
+  });
 });

@@ -7,7 +7,8 @@ import { o } from '../components/organisms/OfflinePage/look';
 import { addNetworkStateListener, getIpAddressAsync } from 'expo-network';
 import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
-import { stockInfo } from '../lib/install/stock';
+import { installable, stockInfo } from '../lib/install/stock';
+import { expectTrial } from '../hooks/trials';
 import { browse, browseStock, scanNetwork, type Access } from '../native/discovery';
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
@@ -115,7 +116,8 @@ function search(tell: Tell): () => void {
         },
       });
   const add = (item: Stock): void => {
-    if (done || !item.speaker) return;
+    // A model whose package is not the ordinary one is not offered (ADR 0133).
+    if (done || !item.speaker || !installable(item.speaker)) return;
     tell.stock((list) => withStock(list, item));
   };
   const stopStock = noMdns
@@ -284,6 +286,7 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
           onClose={() => setInstalling(null)}
           onDone={(origin) => {
             setInstalling(null);
+            expectTrial('self');
             connect(origin);
           }}
         />

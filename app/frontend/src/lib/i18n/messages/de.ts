@@ -83,6 +83,36 @@ const de: Messages = {
     'SoundTap ist ein unabhängiges Projekt und nicht mit Bose verbunden. Bose und SoundTouch sind Marken der Bose Corporation.',
   previewModel:
     'Vorabversion, nicht validiert. Manches funktioniert möglicherweise nicht, und auch der Weg zurück zur Bose-Software funktioniert möglicherweise nicht.',
+  untestedModel: 'SoundTap wurde auf diesem Modell noch nicht getestet.',
+  trialTitle: 'Funktioniert SoundTap?',
+  trialIntro:
+    'SoundTap wurde auf diesem Modell noch nicht getestet. Hören Sie Ton aus {name}, und funktioniert das WLAN?',
+  trialDeadline: 'Ohne Antwort kehrt {name} {when} von selbst zur vorherigen Software zurück.',
+  trialSound: 'Testton abspielen',
+  trialSoundFailed: 'Der Testton konnte nicht abgespielt werden.',
+  trialWorks: 'Es funktioniert, SoundTap behalten',
+  trialFails: 'Es funktioniert nicht, zurück',
+  trialBackTitle: 'SoundTap wieder verlassen?',
+  trialBackBody:
+    'Der Lautsprecher startet mit der vorherigen Software neu: Nach einer ersten Installation ist das die von Bose. Danach verschwindet er aus SoundTap. Sie bestätigen mit einer Taste am Lautsprecher.',
+  trialBackConfirm: 'Zurückkehren',
+  trialBackFailed: 'Der Lautsprecher ist nicht zurückgekehrt.',
+  trialBackAlone:
+    'Die Tasten am Lautsprecher bewirken nichts? Dann lassen Sie die Frage offen: {name} kehrt {when} von selbst zurück.',
+  trialLeaving:
+    '{name} kehrt zurück. Der Lautsprecher startet mit der vorherigen Software neu: Nach einer ersten Installation ist das die von Bose. Danach verschwindet er aus SoundTap.',
+  trialKept: 'SoundTap bleibt auf {name}',
+  trialFailed: 'Ihre Antwort konnte nicht gespeichert werden.',
+  trialSoundMuted:
+    'Der Lautsprecher ist stummgeschaltet oder steht auf Lautstärke 0. Stellen Sie ihn lauter und spielen Sie den Testton noch einmal ab.',
+  trialSoundNone: 'Der Lautsprecher konnte den Testton nicht abspielen. Das zählt als kein Ton.',
+  trialSaved:
+    'Ihre Antwort ist gespeichert. Der Lautsprecher schließt das beim nächsten Neustart ab.',
+  trialWaiting:
+    'Funktionieren Ton und WLAN auf diesem Lautsprecher? SoundTap bleibt nur, wenn Sie das bestätigen.',
+  trialUpdates:
+    'Updates warten, bis Sie sagen, ob Ton und WLAN auf diesem Lautsprecher funktionieren.',
+  trialCheck: 'Antworten',
   yourStations: 'Presets',
   windowMinimize: 'Minimieren',
   windowMaximize: 'Maximieren',

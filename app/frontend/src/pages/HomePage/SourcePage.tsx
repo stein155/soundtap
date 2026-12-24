@@ -3,12 +3,12 @@
 
 import { Sheet } from '../../components/molecules/Sheet';
 import { MediaServers } from '../../components/organisms/settings/MediaServers';
-import { AddSpeaker } from '../../components/organisms/AddSpeaker';
 import { SettingsSheet } from '../../components/organisms/settings/SettingsSheet';
 import { useDiscardConfirm } from '../../components/molecules/ConfirmSheet';
-import { useCallback, useState, type ReactElement } from 'react';
+import { Suspense, useCallback, useState, type ReactElement } from 'react';
 import { TopBar } from '../../components/organisms/TopBar';
 import { useEscape } from '../../hooks/useEscape';
+import { expectTrial } from '../../hooks/trials';
 import { useI18n } from '../../lib/i18n';
 import { RecentPage } from '../../components/organisms/HomeContent/RecentPage';
 import { SearchSheet } from '../../components/organisms/SearchSheet';
@@ -17,6 +17,7 @@ import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import { spotifyEntry, stationEntry } from '../../lib/favorites';
 import type { RecentItem } from '../../lib/recent';
 import { holdRecent } from './holdRecent';
+import { AddSpeaker } from './loadAddSpeaker';
 import type { Layers } from './useLayers';
 
 interface SourcePageProps {
@@ -134,16 +135,19 @@ function AddSpeakerPage({
         />
       }
     >
-      <AddSpeaker
-        rooms={selected.rooms}
-        onDeeper={onDeeper}
-        onOpen={(p) => {
-          const id = p.deviceID.toUpperCase();
-          const room = selected.rooms.find((r) => r.id.toUpperCase() === id || r.ip === p.ip);
-          if (room) selected.select(room.id);
-          back();
-        }}
-      />
+      <Suspense fallback={null}>
+        <AddSpeaker
+          rooms={selected.rooms}
+          onDeeper={onDeeper}
+          onOpen={(p) => {
+            const id = p.deviceID.toUpperCase();
+            const room = selected.rooms.find((r) => r.id.toUpperCase() === id || r.ip === p.ip);
+            if (room) selected.select(room.id);
+            if (p.untested === true) expectTrial(p);
+            back();
+          }}
+        />
+      </Suspense>
     </Sheet>
   );
 }

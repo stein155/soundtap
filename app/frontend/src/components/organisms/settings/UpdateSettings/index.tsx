@@ -11,6 +11,7 @@ import { CoreUpdate, useCoreLatest } from './CoreUpdate';
 import { FirmwareUpload } from '../FirmwareUpload';
 import { Accordion, useAccordionGroup } from '../../../molecules/Accordion';
 import { SetMenu } from '../../../molecules/SetMenu';
+import { TrialCard } from '../../TrialSheet/notice';
 import { following, openUpdateScreen, runOf } from '../../../../hooks/updates';
 import { useI18n, type TranslateFn } from '../../../../lib/i18n';
 import { versionLabel } from '../../../../lib/version';
@@ -100,6 +101,7 @@ export function UpdateSettings({
   return (
     <>
       <Note intro>{t('updatesIntro')}</Note>
+      <TrialCard speaker={speaker} updates />
       {core && <CoreUpdate key={speaker} speaker={speaker} latest={core} version={version} />}
       {asking && <VersionCardLoading />}
       {!core && !asking && (

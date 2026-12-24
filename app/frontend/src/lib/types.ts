@@ -114,6 +114,9 @@ export type Tone = Schemas['Tone'];
 
 export type NetworkInfo = Schemas['NetworkInfo'];
 
+// The question an untested model asks its owner (ADR 0144).
+export type Trial = Schemas['Trial'];
+
 // DisplayConfig is the ST20 standby screen; its timezone is the browser's.
 export type DisplayConfig = Schemas['Display'];
 

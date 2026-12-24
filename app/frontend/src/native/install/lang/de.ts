@@ -19,6 +19,14 @@ const de: Record<InstallKey, string> = {
   confirmBack: 'Möchten Sie später doch zur originalen Bose-Software zurück? Das ist möglich.',
   confirmBackLink: 'Wie das geht, lesen Sie auf der SoundTap-Website',
   confirmCheck: 'Ich verstehe, dass SoundTap die Bose-Software auf diesem Lautsprecher ersetzt.',
+  untestedNote: 'Auf diesem Modell noch nicht getestet',
+  untestedText:
+    'SoundTap wurde auf diesem Modell noch nicht getestet. Nach der Installation fragt SoundTap, ob Ton und WLAN funktionieren. Ohne Antwort innerhalb von 24 Stunden oder nach einer Stunde ohne Netzwerk kehrt der Lautsprecher von selbst zur Bose-Software zurück.',
+  untestedStart: 'Trotzdem installieren',
+  untestedModels:
+    'SoundTap wurde auf dem SoundTouch 30 und dem SoundTouch 20 Series III noch nicht getestet. Dort fragt SoundTap danach, ob Ton und WLAN funktionieren. Ohne Antwort innerhalb von 24 Stunden oder nach einer Stunde ohne Netzwerk kehrt der Lautsprecher von selbst zur Bose-Software zurück.',
+  untestedDone:
+    'Der Lautsprecher startet neu. Danach fragt SoundTap, ob Ton und WLAN funktionieren. Ohne Ihre Antwort kehrt der Lautsprecher zur Bose-Software zurück.',
   start: 'SoundTap installieren',
   runText:
     'Sie müssen nichts tun. Lassen Sie den Lautsprecher am Strom. Das dauert ein paar Minuten.',
@@ -32,6 +40,8 @@ const de: Record<InstallKey, string> = {
   whyChanged:
     'Der Lautsprecher hat nicht mehr geantwortet, bevor die Installation begann. Suchen Sie erneut.',
   whyNotBack: 'SoundTap hat nach dem Neustart nicht geantwortet. Suchen Sie erneut.',
+  whyNotYet:
+    'Die neueste Version von SoundTap unterstützt dieses Modell noch nicht. Am Lautsprecher wurde nichts geändert. Versuchen Sie es erneut, sobald es eine neuere Version gibt.',
   apEyebrow: '{name} · noch ein Schritt',
   apTitle: 'Lautsprecher in den Einrichtungsmodus versetzen',
   apText: 'Bei diesem Lautsprecher läuft die Installation über sein eigenes WLAN-Netzwerk.',

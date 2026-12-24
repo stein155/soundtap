@@ -79,6 +79,35 @@ const da: Messages = {
     'SoundTap er et uafhængigt projekt uden tilknytning til Bose. Bose og SoundTouch er varemærker tilhørende Bose Corporation.',
   previewModel:
     'Forhåndsversion, ikke valideret. Noget virker måske ikke, og vejen tilbage til Bose-softwaren virker måske heller ikke.',
+  untestedModel: 'SoundTap er ikke testet på denne model endnu.',
+  trialTitle: 'Virker SoundTap?',
+  trialIntro:
+    'SoundTap er ikke testet på denne model endnu. Kan du høre lyd fra {name}, og virker Wi-Fi?',
+  trialDeadline:
+    'Uden et svar går {name} {when} af sig selv tilbage til den software, den havde før.',
+  trialSound: 'Afspil testlyd',
+  trialSoundFailed: 'Testlyden kunne ikke afspilles.',
+  trialWorks: 'Det virker, behold SoundTap',
+  trialFails: 'Det virker ikke, gå tilbage',
+  trialBackTitle: 'Gå tilbage fra SoundTap?',
+  trialBackBody:
+    'Højttaleren genstarter med den software, den havde før: efter en første installation er det Boses. Derefter forsvinder den fra SoundTap. Du bekræfter med en knap på højttaleren.',
+  trialBackConfirm: 'Gå tilbage',
+  trialBackFailed: 'Højttaleren gik ikke tilbage.',
+  trialBackAlone:
+    'Sker der ikke noget, når du bruger knapperne på højttaleren? Så lad spørgsmålet stå: {name} går {when} tilbage af sig selv.',
+  trialLeaving:
+    '{name} går tilbage. Den genstarter med den software, den havde før: efter en første installation er det Boses. Derefter forsvinder den fra SoundTap.',
+  trialKept: 'SoundTap bliver på {name}',
+  trialFailed: 'Dit svar kunne ikke gemmes.',
+  trialSoundMuted:
+    'Højttaleren er på lydløs, eller lydstyrken er 0. Skru op, og afspil testlyden igen.',
+  trialSoundNone: 'Højttaleren kunne ikke afspille testlyden. Det tæller som ingen lyd.',
+  trialSaved: 'Dit svar er gemt. Højttaleren gør det færdigt, næste gang den genstarter.',
+  trialWaiting: 'Virker lyd og Wi-Fi på denne højttaler? SoundTap bliver kun, hvis du siger det.',
+  trialUpdates:
+    'Opdateringer venter, til du har svaret på, om lyd og Wi-Fi virker på denne højttaler.',
+  trialCheck: 'Svar',
   yourStations: 'Forvalg',
   windowMinimize: 'Minimer',
   windowMaximize: 'Maksimer',

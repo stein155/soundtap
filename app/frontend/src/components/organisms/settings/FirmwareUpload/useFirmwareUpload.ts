@@ -5,6 +5,7 @@ import { useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import { failureText } from '../../../../lib/failure';
 import { useI18n, type I18nKey, type TranslateFn } from '../../../../lib/i18n';
 import { reboot, uploadFirmware } from '../../../../lib/api';
+import { updateFailure } from '../../../../hooks/trials';
 import { useSignedPick } from '../../../../hooks/useSignedPick';
 import type { FirmwareReport } from '../../../../lib/types';
 
@@ -76,8 +77,8 @@ export function useFirmwareUpload(speaker: string): FirmwareUploadState {
         setReport(answer);
       }
     } catch (err) {
-      if (current())
-        setOutcome({ text: `${failureText(err, t(failure[0]), t)} ${t(failure[1])}`, error: true });
+      const why = await updateFailure(err, speaker, t(failure[0]), t);
+      if (current()) setOutcome({ text: `${why} ${t(failure[1])}`, error: true });
     } finally {
       setProgress(null);
     }
@@ -114,8 +115,6 @@ export function useFirmwareUpload(speaker: string): FirmwareUploadState {
       });
   };
 
-  const restart = restartInto(speaker, t, setOutcome);
-
   // Whether the picked .stu came with its .sig: without one, the press is all it installs on.
   const signed = !!signature;
 
@@ -129,6 +128,6 @@ export function useFirmwareUpload(speaker: string): FirmwareUploadState {
     inputRef,
     onChange,
     install,
-    restart,
+    restart: restartInto(speaker, t, setOutcome),
   };
 }

@@ -78,6 +78,36 @@ const cs: Messages = {
     'SoundTap je nezávislý projekt, který není nijak spojen se společností Bose. Bose a SoundTouch jsou ochranné známky společnosti Bose Corporation.',
   previewModel:
     'Předběžná verze, neověřeno. Něco nemusí fungovat a návrat k softwaru Bose také nemusí fungovat.',
+  untestedModel: 'SoundTap na tomto modelu zatím nebyl vyzkoušen.',
+  trialTitle: 'Funguje SoundTap?',
+  trialIntro:
+    'SoundTap na tomto modelu zatím nebyl vyzkoušen. Slyšíte z reproduktoru {name} zvuk a funguje Wi-Fi?',
+  trialDeadline:
+    'Bez odpovědi se reproduktor {name} {when} sám vrátí k softwaru, který měl předtím.',
+  trialSound: 'Přehrát zkušební zvuk',
+  trialSoundFailed: 'Zkušební zvuk se nepodařilo přehrát.',
+  trialWorks: 'Funguje, ponechat SoundTap',
+  trialFails: 'Nefunguje, vrátit zpět',
+  trialBackTitle: 'Vrátit se od SoundTapu?',
+  trialBackBody:
+    'Reproduktor se restartuje se softwarem, který měl předtím: po první instalaci je to software Bose. Pak ze SoundTapu zmizí. Potvrdíte to tlačítkem na reproduktoru.',
+  trialBackConfirm: 'Vrátit zpět',
+  trialBackFailed: 'Reproduktor se nevrátil zpět.',
+  trialBackAlone:
+    'Tlačítka na reproduktoru nic nedělají? Nechte otázku bez odpovědi: reproduktor {name} se {when} vrátí sám.',
+  trialLeaving:
+    'Reproduktor {name} se vrací zpět. Restartuje se se softwarem, který měl předtím: po první instalaci je to software Bose. Pak ze SoundTapu zmizí.',
+  trialKept: 'SoundTap zůstává na reproduktoru {name}',
+  trialFailed: 'Vaši odpověď se nepodařilo uložit.',
+  trialSoundMuted:
+    'Reproduktor je ztlumený nebo má hlasitost 0. Zesilte ho a přehrajte zkušební zvuk znovu.',
+  trialSoundNone: 'Reproduktor nemohl zkušební zvuk přehrát. To znamená, že zvuk nefunguje.',
+  trialSaved: 'Vaše odpověď je uložena. Reproduktor vše dokončí při příštím restartu.',
+  trialWaiting:
+    'Funguje na tomto reproduktoru zvuk a Wi-Fi? SoundTap zůstane, jen když to potvrdíte.',
+  trialUpdates:
+    'Aktualizace počkají, dokud neodpovíte, zda na tomto reproduktoru funguje zvuk a Wi-Fi.',
+  trialCheck: 'Odpovědět',
   yourStations: 'Předvolby',
   windowMinimize: 'Minimalizovat',
   windowMaximize: 'Maximalizovat',

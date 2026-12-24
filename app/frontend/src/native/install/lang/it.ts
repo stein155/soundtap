@@ -20,6 +20,14 @@ const it: Record<InstallKey, string> = {
   confirmBack: 'Vuoi tornare in seguito al software Bose originale? È possibile.',
   confirmBackLink: 'Scopri come sul sito di SoundTap',
   confirmCheck: 'Ho capito che SoundTap sostituisce il software Bose su questo diffusore.',
+  untestedNote: 'Non ancora provato su questo modello',
+  untestedText:
+    'SoundTap non è ancora stato provato su questo modello. Dopo l’installazione ti chiede se audio e Wi-Fi funzionano. Senza risposta entro 24 ore, o dopo un’ora senza rete, il diffusore torna da solo al software Bose.',
+  untestedStart: 'Installa comunque',
+  untestedModels:
+    'SoundTap non è ancora stato provato su SoundTouch 30 e SoundTouch 20 Series III. Su questi modelli ti chiede poi se audio e Wi-Fi funzionano. Senza risposta entro 24 ore, o dopo un’ora senza rete, il diffusore torna da solo al software Bose.',
+  untestedDone:
+    'Il diffusore si riavvia. Poi SoundTap ti chiede se audio e Wi-Fi funzionano. Senza la tua risposta il diffusore torna al software Bose.',
   start: 'Installa SoundTap',
   runText:
     'Non devi fare nulla. Lascia il diffusore collegato alla corrente. Ci vorranno alcuni minuti.',
@@ -33,6 +41,8 @@ const it: Record<InstallKey, string> = {
   whyChanged:
     'Il diffusore ha smesso di rispondere prima dell’inizio dell’installazione. Cerca di nuovo.',
   whyNotBack: 'SoundTap non ha risposto dopo il riavvio. Cerca di nuovo.',
+  whyNotYet:
+    'La versione più recente di SoundTap non supporta ancora questo modello. Sul diffusore non è cambiato nulla. Riprova quando uscirà una versione più recente.',
   apEyebrow: '{name} · ancora un passaggio',
   apTitle: 'Metti il diffusore in modalità di configurazione',
   apText: 'Per questo diffusore l’installazione passa dalla sua rete Wi-Fi.',

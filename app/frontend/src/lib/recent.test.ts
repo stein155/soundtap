@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect } from 'vitest';
-import { recentItems, timeAgo } from './recent';
+import { recentItems, timeAgo, timeLeft } from './recent';
 
 describe('recentItems', () => {
   it('keeps replayable entries once, newest first', () => {
@@ -117,5 +117,17 @@ describe('timeAgo', () => {
   });
   it('says nothing about an unreadable time', () => {
     expect(timeAgo('', 'en', now)).toBe('');
+  });
+});
+
+describe('timeLeft', () => {
+  const now = Date.parse('2026-10-04T12:00:00Z');
+  const minutes = (n: number) => now + n * 60_000;
+  it('counts hours, and minutes in the last one, never more than there is', () => {
+    expect(timeLeft(minutes(24 * 60), 'en', now)).toBe('in 24 hours');
+    expect(timeLeft(minutes(23 * 60 + 59), 'en', now)).toBe('in 23 hours');
+    expect(timeLeft(minutes(60), 'en', now)).toBe('in 1 hour');
+    expect(timeLeft(minutes(59.9), 'nl', now)).toBe('over 59 minuten');
+    expect(timeLeft(minutes(-3), 'en', now)).toBe('in 1 minute');
   });
 });

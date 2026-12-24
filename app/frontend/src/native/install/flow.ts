@@ -7,11 +7,13 @@ import {
   startInstall,
   stockClock,
   stockInfo,
+  untestedBoards,
   updateStatus,
   uploadOpen,
+  type StockSpeaker,
 } from '../../lib/install/stock';
 import { noConnection } from '../../lib/base';
-import { fetchStu, newestFeed, sendStu, type Stu } from './stu';
+import { fetchStu, newestBoards, newestFeed, sendStu, type Stu } from './stu';
 import type { InstallT } from './messages';
 import {
   until,
@@ -64,6 +66,37 @@ export function packageOnce(): Package {
 function reason(e: unknown, t: InstallT): string {
   if (noConnection(e)) return t('whyRelease');
   return e instanceof Error ? e.message : String(e);
+}
+
+// Whether the newest release goes onto this speaker. The app can be out before the first release
+// for an untested model (ADR 0144), and an older package refuses such a speaker before it writes
+// anything: the owner would wait for a restart that never comes. So the release's own feed has to
+// name the speaker first. In setup mode there is no internet, and what came with the package
+// says it; when nothing says it, the package itself still refuses.
+export async function takes(
+  speaker: StockSpeaker | null,
+  sink: Pick<Sink, 'cancelled' | 'phase'>,
+  t: InstallT,
+  stuOf: Package | null
+): Promise<boolean> {
+  const ids = speaker === null ? [] : untestedBoards(speaker);
+  if (ids.length === 0) return true;
+  try {
+    const boards = stuOf === null ? await newestBoards() : (await stuOf(() => undefined)).boards;
+    if (sink.cancelled()) return false;
+    if (boards === undefined || ids.some((id) => boards.includes(id))) return true;
+    sink.phase({ kind: 'failed', why: t('whyNotYet') });
+  } catch (e) {
+    sink.phase({ kind: 'failed', why: reason(e, t) });
+  }
+  return false;
+}
+
+// What Bose's software tells about the speaker whose setup network the phone is on; null when it
+// tells nothing.
+export async function setupSpeaker(): Promise<StockSpeaker | null> {
+  const answers = await Promise.all(SETUP_GATEWAYS.map(async (ip) => stockInfo(ip)));
+  return answers.find((speaker) => speaker !== null) ?? null;
 }
 
 // The speaker's update page, on its setup network or at its own address.

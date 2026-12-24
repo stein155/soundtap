@@ -11,6 +11,7 @@ import { o } from '../components/organisms/OfflinePage/look';
 import { useI18n } from '../lib/i18n';
 import type { StockSpeaker } from '../lib/install/stock';
 import { appT } from './appMessages';
+import { installT } from './install/messages';
 import { Tap } from '../ui/Tap';
 import { color, inheritFont, radius, weight } from '../ui/tokens';
 
@@ -138,6 +139,9 @@ function StockRow({
           {name}
         </Text>
         {item.speaker?.type ? <Text style={s.rowSub}>{item.speaker.type}</Text> : null}
+        {item.speaker?.untested === true && (
+          <Text style={s.rowSub}>{installT(lang)('untestedNote')}</Text>
+        )}
       </View>
       <Tap label={`${at('install')} ${name}`} onPress={onInstall} style={s.install}>
         <Text style={s.installText}>{at('install')}</Text>

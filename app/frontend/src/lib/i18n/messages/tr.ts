@@ -78,6 +78,35 @@ const tr: Messages = {
     'SoundTap bağımsız bir projedir, Bose ile bağlantılı değildir. Bose ve SoundTouch, Bose Corporation’ın ticari markalarıdır.',
   previewModel:
     'Önizleme, doğrulanmadı. Bazı şeyler çalışmayabilir ve Bose yazılımına geri dönmek de mümkün olmayabilir.',
+  untestedModel: 'SoundTap bu modelde henüz denenmedi.',
+  trialTitle: 'SoundTap çalışıyor mu?',
+  trialIntro:
+    'SoundTap bu modelde henüz denenmedi. {name} hoparlöründen ses geliyor mu, Wi-Fi çalışıyor mu?',
+  trialDeadline: 'Yanıt vermezseniz {name} {when} kendiliğinden önceki yazılımına döner.',
+  trialSound: 'Deneme sesi çal',
+  trialSoundFailed: 'Deneme sesi çalınamadı.',
+  trialWorks: 'Çalışıyor, SoundTap kalsın',
+  trialFails: 'Çalışmıyor, geri dön',
+  trialBackTitle: 'SoundTap’ten geri dönülsün mü?',
+  trialBackBody:
+    'Hoparlör önceki yazılımıyla yeniden başlar: ilk kurulumdan sonra bu, Bose yazılımıdır. Ardından SoundTap’ten kaybolur. Hoparlördeki bir düğmeyle onaylarsınız.',
+  trialBackConfirm: 'Geri dön',
+  trialBackFailed: 'Hoparlör önceki yazılımına dönmedi.',
+  trialBackAlone:
+    'Hoparlördeki düğmeler işe yaramıyor mu? O zaman soruyu yanıtsız bırakın: {name} {when} kendiliğinden geri döner.',
+  trialLeaving:
+    '{name} geri dönüyor. Önceki yazılımıyla yeniden başlar: ilk kurulumdan sonra bu, Bose yazılımıdır. Ardından SoundTap’ten kaybolur.',
+  trialKept: 'SoundTap {name} üzerinde kalıyor',
+  trialFailed: 'Yanıtınız kaydedilemedi.',
+  trialSoundMuted:
+    'Hoparlörün sesi kapalı veya ses düzeyi 0. Sesi açın ve deneme sesini yeniden çalın.',
+  trialSoundNone: 'Hoparlör deneme sesini çalamadı. Bu, ses yok demektir.',
+  trialSaved: 'Yanıtınız kaydedildi. Hoparlör işlemi bir sonraki yeniden başlatmada tamamlar.',
+  trialWaiting:
+    'Bu hoparlörde ses ve Wi-Fi çalışıyor mu? SoundTap yalnızca siz onaylarsanız kalır.',
+  trialUpdates:
+    'Güncellemeler, bu hoparlörde ses ve Wi-Fi’nin çalışıp çalışmadığını söylemenizi bekliyor.',
+  trialCheck: 'Yanıtla',
   yourStations: 'Ön ayarlar',
   windowMinimize: 'Simge durumuna küçült',
   windowMaximize: 'Ekranı kapla',

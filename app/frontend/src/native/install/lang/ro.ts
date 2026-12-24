@@ -19,6 +19,14 @@ const ro: Record<InstallKey, string> = {
   confirmBack: 'Doriți să reveniți mai târziu la software-ul Bose original? Este posibil.',
   confirmBackLink: 'Aflați cum pe site-ul SoundTap',
   confirmCheck: 'Înțeleg că SoundTap înlocuiește software-ul Bose de pe acest difuzor.',
+  untestedNote: 'Încă netestat pe acest model',
+  untestedText:
+    'SoundTap nu a fost încă testat pe acest model. După instalare vă întreabă dacă sunetul și rețeaua Wi-Fi funcționează. Fără răspuns în 24 de ore sau după o oră fără rețea, difuzorul revine singur la software-ul Bose.',
+  untestedStart: 'Instalați oricum',
+  untestedModels:
+    'SoundTap nu a fost încă testat pe SoundTouch 30 și SoundTouch 20 Series III. Pe acestea vă întreabă apoi dacă sunetul și rețeaua Wi-Fi funcționează. Fără răspuns în 24 de ore sau după o oră fără rețea, difuzorul revine singur la software-ul Bose.',
+  untestedDone:
+    'Difuzorul repornește. Apoi SoundTap vă întreabă dacă sunetul și rețeaua Wi-Fi funcționează. Fără răspunsul dvs., difuzorul revine la software-ul Bose.',
   start: 'Instalați SoundTap',
   runText: 'Nu trebuie să faceți nimic. Lăsați-l în priză. Durează câteva minute.',
   preparing: 'Se pregătește…',
@@ -30,6 +38,8 @@ const ro: Record<InstallKey, string> = {
   whyRelease: 'SoundTap nu a putut fi verificat. Funcționează internetul?',
   whyChanged: 'Difuzorul nu a mai răspuns înainte de începerea instalării. Căutați din nou.',
   whyNotBack: 'SoundTap nu a răspuns după repornire. Căutați din nou.',
+  whyNotYet:
+    'Cea mai nouă versiune SoundTap nu acceptă încă acest model. Nu s-a schimbat nimic pe difuzor. Încercați din nou când apare o versiune mai nouă.',
   apEyebrow: '{name} · încă un pas',
   apTitle: 'Treceți difuzorul în modul de configurare',
   apText: 'Pentru acest difuzor, instalarea se face prin propria lui rețea Wi-Fi.',

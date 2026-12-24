@@ -10,6 +10,8 @@ import { SaveBar } from '../../../molecules/SaveBar';
 import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { FactoryReset } from '../SystemSettings';
 import { CrashNotice } from '../CrashReport';
+import { TrialCard } from '../../TrialSheet/notice';
+import { useTrial } from '../../../../hooks/trials';
 import { useSpeakerSettings } from '../../../../hooks/useSpeakerSettings';
 import { useI18n } from '../../../../lib/i18n';
 import type { BassCaps } from '../../../../lib/types';
@@ -82,6 +84,31 @@ function useSpeakerActions(page: Page, onRenamed: () => void) {
   return { error, commit, onBass, saveBar };
 }
 
+// A model SoundTap was not tested on, or one it only runs on as a preview.
+function ModelNotes({
+  untested,
+  preview,
+}: {
+  readonly untested: boolean;
+  readonly preview: boolean;
+}): ReactElement {
+  const { t } = useI18n();
+  return (
+    <>
+      {untested && (
+        <Hint role="status" followed>
+          {t('untestedModel')}
+        </Hint>
+      )}
+      {preview && (
+        <Hint error role="status" followed>
+          {t('previewModel')}
+        </Hint>
+      )}
+    </>
+  );
+}
+
 // One speaker's settings, laid out as Stockholm's Speaker Details in groups: the speaker
 // itself (its name opens a page to change it), Speaker (Sound first), Connection and Maintenance,
 // with the factory reset apart at the bottom. A switch, slider or choice goes to the
@@ -94,7 +121,6 @@ export function SpeakerSettings({
   onReady,
   section: at,
 }: Props): ReactElement {
-  const { t } = useI18n();
   const speaker = speakerArg(room);
   const page = useSpeakerSettings(speaker, room.name);
   const section = useAccordionGroup<Section>(at);
@@ -103,6 +129,8 @@ export function SpeakerSettings({
   // Switched on the developer page; the notice above the name follows at once.
   const [crashOn, setCrashOn] = useState<boolean | null>(null);
   const { error, commit, onBass, saveBar } = useSpeakerActions(page, onRenamed);
+  // One question at a time: whether SoundTap works at all goes before a crash to report.
+  const trial = useTrial(speaker) !== null;
 
   const loaded = settings === null || !!(settings && form && saved);
   const ready = useEffectEvent(() => onReady?.());
@@ -119,12 +147,9 @@ export function SpeakerSettings({
   const model = settings.model || room.model;
   return (
     <>
-      <CrashNotice speaker={speaker} enabled={crashOn ?? settings.crashReports} />
-      {settings.preview === true && (
-        <Hint error role="status" followed>
-          {t('previewModel')}
-        </Hint>
-      )}
+      <TrialCard speaker={speaker} />
+      <CrashNotice speaker={speaker} enabled={!trial && (crashOn ?? settings.crashReports)} />
+      <ModelNotes untested={settings.untested === true} preview={settings.preview === true} />
       {error !== '' && (
         <Hint error role="alert" followed>
           {error}

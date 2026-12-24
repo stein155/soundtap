@@ -19,6 +19,14 @@ const fr: Record<InstallKey, string> = {
   confirmBack: 'Vous voulez revenir plus tard au logiciel Bose d’origine ? C’est possible.',
   confirmBackLink: 'Découvrez comment sur le site de SoundTap',
   confirmCheck: 'Je comprends que SoundTap remplace le logiciel Bose sur cette enceinte.',
+  untestedNote: 'Pas encore testé sur ce modèle',
+  untestedText:
+    'SoundTap n’a pas encore été testé sur ce modèle. Après l’installation, il vous demande si le son et le Wi-Fi fonctionnent. Sans réponse dans les 24 heures, ou après une heure sans réseau, l’enceinte revient d’elle-même au logiciel Bose.',
+  untestedStart: 'Installer quand même',
+  untestedModels:
+    'SoundTap n’a pas encore été testé sur la SoundTouch 30 ni sur la SoundTouch 20 Series III. Sur celles-ci, il vous demande ensuite si le son et le Wi-Fi fonctionnent. Sans réponse dans les 24 heures, ou après une heure sans réseau, l’enceinte revient d’elle-même au logiciel Bose.',
+  untestedDone:
+    'L’enceinte redémarre. SoundTap vous demande ensuite si le son et le Wi-Fi fonctionnent. Sans votre réponse, l’enceinte revient au logiciel Bose.',
   start: 'Installer SoundTap',
   runText: 'Vous n’avez rien à faire. Laissez l’enceinte branchée. Cela prend quelques minutes.',
   preparing: 'Préparation…',
@@ -31,6 +39,8 @@ const fr: Record<InstallKey, string> = {
   whyChanged:
     'L’enceinte a cessé de répondre avant le début de l’installation. Recherchez à nouveau.',
   whyNotBack: 'SoundTap n’a pas répondu après le redémarrage. Recherchez à nouveau.',
+  whyNotYet:
+    'La dernière version de SoundTap ne prend pas encore en charge ce modèle. Rien n’a été modifié sur l’enceinte. Réessayez lorsqu’une version plus récente sera disponible.',
   apEyebrow: '{name} · encore une étape',
   apTitle: 'Passez l’enceinte en mode configuration',
   apText: 'Pour cette enceinte, l’installation passe par son propre réseau Wi-Fi.',

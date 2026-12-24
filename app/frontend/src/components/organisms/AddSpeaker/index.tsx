@@ -15,6 +15,7 @@ import { useEscape } from '../../../hooks/useEscape';
 import { usePush } from '../../../ui/motion';
 import { Consent, Installed } from '../../../native/install/parts';
 import type { InstallT } from '../../../native/install/messages';
+import { useUntestedConfirm } from '../../../native/install/Untested';
 import { AppInstall } from './appInstall';
 import type { AppTarget } from './appTarget';
 import { a } from './look';
@@ -34,6 +35,8 @@ interface Ctx {
   onOpen: (p: Found) => void;
   find: () => void;
   start: (p: Found, recheck?: boolean) => void;
+  // The install the owner agreed to; one more question first on an untested model.
+  ask: () => void;
   confirm: (p: Found) => void;
   setup: () => void;
 }
@@ -83,6 +86,7 @@ const views: Views = {
         <FoundList
           found={step.found}
           rooms={c.rooms}
+          it={c.it}
           onInstall={(p) => {
             c.setAgreed(false);
             c.confirm(p);
@@ -115,7 +119,7 @@ const views: Views = {
         <View style={a.consent}>
           <Consent checked={c.agreed} label={c.it('confirmCheck')} onChange={c.setAgreed} />
         </View>
-        <Button disabled={!c.agreed} onPress={() => c.start(step.speaker)}>
+        <Button disabled={!c.agreed} onPress={c.ask}>
           {c.it('start')}
         </Button>
       </>
@@ -142,7 +146,7 @@ const views: Views = {
         art={<Installed model={speaker.type} />}
         eyebrow={speaker.name}
         title={c.it('doneTitle')}
-        text={c.it('doneText')}
+        text={c.it(speaker.untested === true ? 'untestedDone' : 'doneText')}
       />
     ),
     actions: (
@@ -281,6 +285,10 @@ export function AddSpeaker({
   const deeper = DEEPER.has(step.kind);
   useEscape(deeper, find);
   useEffect(() => onDeeper?.(deeper ? find : null), [deeper, find, onDeeper]);
+  const chosen = step.kind === 'confirm' ? step.speaker : null;
+  const untested = useUntestedConfirm(chosen?.untested === true, it, () => {
+    if (chosen) start(chosen);
+  });
   const ctx: Ctx = {
     t,
     it,
@@ -291,6 +299,7 @@ export function AddSpeaker({
     onOpen,
     find,
     start,
+    ask: untested.ask,
     confirm,
     setup,
   };
@@ -300,6 +309,7 @@ export function AddSpeaker({
     <>
       <Animated.View style={[a.page, pushIn]}>{body}</Animated.View>
       {actions !== undefined && <Frame gap={8}>{actions}</Frame>}
+      {untested.sheet}
       {app !== null && (
         <AppInstall
           target={app}

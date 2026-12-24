@@ -19,6 +19,14 @@ const es: Record<InstallKey, string> = {
   confirmBack: '¿Quieres volver más adelante al software original de Bose? Es posible.',
   confirmBackLink: 'Lee cómo en el sitio web de SoundTap',
   confirmCheck: 'Entiendo que SoundTap sustituye el software de Bose en este altavoz.',
+  untestedNote: 'Aún no probado en este modelo',
+  untestedText:
+    'SoundTap aún no se ha probado en este modelo. Después de la instalación te pregunta si el sonido y el Wi-Fi funcionan. Sin respuesta en 24 horas, o tras una hora sin red, el altavoz vuelve solo al software de Bose.',
+  untestedStart: 'Instalar de todos modos',
+  untestedModels:
+    'SoundTap aún no se ha probado en el SoundTouch 30 ni en el SoundTouch 20 Series III. En ellos te pregunta después si el sonido y el Wi-Fi funcionan. Sin respuesta en 24 horas, o tras una hora sin red, el altavoz vuelve solo al software de Bose.',
+  untestedDone:
+    'El altavoz se reinicia. Después SoundTap te pregunta si el sonido y el Wi-Fi funcionan. Sin tu respuesta, el altavoz vuelve al software de Bose.',
   start: 'Instalar SoundTap',
   runText: 'No tienes que hacer nada. Deja el altavoz enchufado. Tarda unos minutos.',
   preparing: 'Preparando…',
@@ -30,6 +38,8 @@ const es: Record<InstallKey, string> = {
   whyRelease: 'No se pudo comprobar SoundTap. ¿Funciona internet?',
   whyChanged: 'El altavoz dejó de responder antes de que empezara la instalación. Busca de nuevo.',
   whyNotBack: 'SoundTap no respondió después del reinicio. Busca de nuevo.',
+  whyNotYet:
+    'La versión más reciente de SoundTap aún no es compatible con este modelo. No se ha cambiado nada en el altavoz. Inténtalo de nuevo cuando haya una versión más nueva.',
   apEyebrow: '{name} · un paso más',
   apTitle: 'Pon el altavoz en modo de configuración',
   apText: 'En este altavoz, la instalación se hace a través de su propia red Wi-Fi.',
