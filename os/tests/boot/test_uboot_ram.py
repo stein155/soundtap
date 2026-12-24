@@ -46,6 +46,26 @@ CONFIG_BOOTCOMMAND="%s"
 """
 
 
+def build_inputs(knobs: dict[str, str]) -> tuple[str, str]:
+    """Run build-uboot.sh with ``knobs`` up to its docker run; return the bootcmd and the container script it passed."""
+    with tempfile.TemporaryDirectory() as tmp:
+        # A copy: the builder makes its cache beside itself.
+        builder = Path(tmp) / "archive/os/bootloader/build-uboot.sh"
+        builder.parent.mkdir(parents=True)
+        shutil.copy2(ROOT / "os/bootloader/build-uboot.sh", builder)
+        fake_docker = Path(tmp) / "docker"
+        fake_docker.write_text('#!/bin/sh\ncase "$1" in build) exit 0;; image) printf fake;; '
+                               'run) printf %s "$BOOTCOMMAND" > "$OUT_CMD"; for last; do :; done; printf %s "$last" > "$OUT_SCRIPT"; exit 47;; esac\n')
+        fake_docker.chmod(0o755)
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("SOUNDTAP_UBOOT_", "ST10_UBOOT_"))}
+        env = {**clean, "PATH": f"{tmp}:{os.environ['PATH']}", "SOUNDTAP_REPO_REVISION": "a" * 40, "SOURCE_DATE_EPOCH": "1784143890",
+               "SOUNDTAP_UBOOT_OUT": f"{tmp}/out", "OUT_CMD": f"{tmp}/cmd", "OUT_SCRIPT": f"{tmp}/script", **knobs}
+        result = subprocess.run(["sh", str(builder)], check=False, env=env, text=True, capture_output=True, timeout=60)
+        if result.returncode != 47:  # noqa: PLR2004 -- the fake docker run's own status
+            raise AssertionError(result.stderr)
+        return Path(tmp, "cmd").read_text(), Path(tmp, "script").read_text()
+
+
 class UBootRamCheckTest(unittest.TestCase):
     """The lab U-Boot's builder, patches and checker helpers."""
 
@@ -72,6 +92,28 @@ class UBootRamCheckTest(unittest.TestCase):
                                     env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 2)
             self.assertIn("SOUNDTAP_REPO_REVISION must be exactly 40 hexadecimal characters", result.stderr)
+
+    def test_builder_takes_no_install_config_from_the_callers_environment(self) -> None:
+        """Only the install knobs add install flags: a caller's own INSTALL_CONFIG never reaches the build's config."""
+        _bootcmd, script = build_inputs({"INSTALL_CONFIG": "--enable CMD_FROM_THE_CALLER"})
+        self.assertNotIn("CMD_FROM_THE_CALLER", script)
+        _bootcmd, script = build_inputs({"SOUNDTAP_UBOOT_NAND_INSTALL": "1", "INSTALL_CONFIG": "--enable CMD_FROM_THE_CALLER"})
+        self.assertNotIn("CMD_FROM_THE_CALLER", script)
+        self.assertIn("./scripts/config --file .config --enable CMD_MEMORY --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT", script)
+
+    def test_builder_drops_a_cached_archive_with_the_wrong_bytes(self) -> None:
+        """An archive in the cache that fails its checksum stops the build and is removed, so the next build fetches it again."""
+        _bootcmd, script = build_inputs({})
+        fetch, check, _rest = script.partition("sha256sum -c -")
+        self.assertTrue(check)
+        with tempfile.TemporaryDirectory() as tmp:
+            step = (fetch + check + _rest.split("\n", 1)[0]).replace("/cache/", f"{tmp}/")
+            archive = next(Path(tmp, name) for name in re.findall(rf"archive={re.escape(tmp)}/(\S+)", step))
+            archive.write_bytes(b"not the archive")
+            result = subprocess.run(["sh", "-euc", step + "\necho went on"], check=False, text=True, capture_output=True, timeout=60)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertNotIn("went on", result.stdout)
+            self.assertFalse(archive.exists())
 
     def test_builder_selects_the_legacy_handoff(self) -> None:
         """The SPL hands over to a legacy uImage at 0x80100000, and the build stops when olddefconfig drops the parser.
@@ -464,16 +506,13 @@ class CheckerRunTest(unittest.TestCase):
 
     def test_the_generic_restore_bootcmd_is_the_one_the_builder_makes(self) -> None:
         """The bootcmd in build-uboot.sh and the one the checker expects are the same string."""
-        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; then setexpr[^']*)'$", script, re.MULTILINE)
-        self.assertIsNotNone(built)
-        code, out = self.blob_build(built.group(1))
+        built, _script = build_inputs({"SOUNDTAP_UBOOT_NAND_BLOB": "1"})
+        code, out = self.blob_build(built)
         self.assertEqual(code, 0, out)
 
     def test_the_generic_restore_refuses_a_bootcmd_that_sources_before_checking(self) -> None:
         """A blob build whose bootcmd differs from the expected one, or knobs that exclude each other, fail."""
-        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; then setexpr[^']*)'$", script, re.MULTILINE).group(1)
+        built, _script = build_inputs({"SOUNDTAP_UBOOT_NAND_BLOB": "1"})
         code, _ = self.blob_build(built.replace("crc32 -v", "crc32"))
         self.assertNotEqual(code, 0)
         code, _ = self.blob_build(built, {"SOUNDTAP_UBOOT_NAND_SCRIPT": "0x100:00000000"})
@@ -485,19 +524,13 @@ class CheckerRunTest(unittest.TestCase):
         After a warm reset DDR can still hold an earlier boot's image, which a crc32 after a failed
         tftpboot would pass, and the RAM U-Boot's 60 s reset would then cut that write off.
         """
-        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        for env, pattern, gate, kind, then in (
-            ({"ST10_UBOOT_KERNEL_INSTALL": "1234abcd"}, r'\] && BOOTCOMMAND="(setenv ethact[^"]*st10-kernel-pong[^"]*)"',
-             "if tftpboot 0x82000000 st10-kernel-pong; then mark 7; if crc32 -v", "KI", ""),
-            ({"SOUNDTAP_UBOOT_NAND_SCRIPT": "0x100:1234abcd"}, r'^  BOOTCOMMAND="(setenv ethact[^"]*soundtap-rom-usb; then if crc32[^"]*)"$',
-             "if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v", "RU", "; sleep 2; reset"),
+        for env, gate, kind, then in (
+            ({"ST10_UBOOT_KERNEL_INSTALL": "1234abcd"}, "if tftpboot 0x82000000 st10-kernel-pong; then mark 7; if crc32 -v", "KI", ""),
+            ({"SOUNDTAP_UBOOT_NAND_SCRIPT": "0x100:1234abcd"}, "if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v", "RU", "; sleep 2; reset"),
         ):
             with self.subTest(env=env):
-                built = re.search(pattern, script, re.MULTILINE)
-                self.assertIsNotNone(built)
+                built, _script = build_inputs(env)
                 name, value = next(iter(env.items()))
-                built = built.group(1).replace("${ST10_UBOOT_KERNEL_INSTALL}", value)
-                built = built.replace("${sc_len} ${sc_crc}", "0x100 1234abcd")
                 clean = {k: v for k, v in os.environ.items() if not k.startswith(("SOUNDTAP_UBOOT_", "ST10_UBOOT_"))}
                 checker = subprocess.run([sys.executable, "-c", "import runpy,sys; "
                                           "print(runpy.run_path(sys.argv[1])['BOOTCOMMAND'], end='')", str(CHECK)],
@@ -510,8 +543,7 @@ class CheckerRunTest(unittest.TestCase):
 
     def test_the_generic_restore_must_gate_its_checks_on_the_transfer(self) -> None:
         """The checker refuses a generic restore bootcmd that checks its blob without `if tftpboot` or the ${filesize} comparison."""
-        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        built = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; then setexpr[^']*)'$", script, re.MULTILINE).group(1)
+        built, _script = build_inputs({"SOUNDTAP_UBOOT_NAND_BLOB": "1"})
         self.assertIn("if tftpboot 0x81000000 soundtap-rom-usb; then setexpr", built)
         self.assertTrue(built.endswith("else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi"))
         ungated = built.replace("if tftpboot 0x81000000 soundtap-rom-usb; then ", "tftpboot 0x81000000 soundtap-rom-usb; ")

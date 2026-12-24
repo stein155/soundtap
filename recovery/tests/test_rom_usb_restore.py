@@ -592,11 +592,10 @@ class RomUsbRestoreTest(unittest.TestCase):
         self.assertNotIn(f"{R.DATA:#x} ", script_generic)
 
     def generic_bootcmd(self) -> str:
-        """Return the bootcmd the builder bakes into the generic RAM U-Boot, as written in build-uboot.sh."""
-        script = (ROOT / "os/bootloader/build-uboot.sh").read_text()
-        found = re.search(r"^  BOOTCOMMAND='(setenv ethact[^']*soundtap-rom-usb; then setexpr[^']*)'$", script, re.MULTILINE)
-        self.assertIsNotNone(found)
-        return found.group(1)
+        """Return the bootcmd the builder bakes into the generic RAM U-Boot, as build-uboot.sh hands it to its build."""
+        _run, bootcmd, _config = BuildKnobTest.build_env(self, "1", "SOUNDTAP_UBOOT_NAND_BLOB")
+        self.assertIn("soundtap-rom-usb; then setexpr", bootcmd or "")
+        return bootcmd
 
     def generic_board(self, blob: bytes) -> Board:
         """Boot the generic bootcmd on a fake board with an old chain, the loader serving blob."""

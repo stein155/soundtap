@@ -40,16 +40,8 @@ export SOURCE_DATE_EPOCH
 [ "${SOUNDTAP_UBOOT_CLEAN:-}" != 1 ] || { mkdir -p "${CACHE}" && rm -rf "${CACHE:?}"/* "${CACHE}"/.[!.]* "${CACHE}"/..?*; }
 BOOTCOMMAND=true
 BOOTDELAY=0
-# The only build meant to change NAND. It never autoboots -- it drops straight to the
-# prompt -- and adds exactly what an install needs and nothing else: memory and crc32 to
-# verify, TFTP in to fetch MLO/u-boot.img, TFTP out to carry a backup off the board
-# before anything is erased. Writing the environment stays impossible: CMD_SAVEENV is off
-# and ENV_IS_NOWHERE, so Bose's mtd5 cannot steer this U-Boot either.
-# The product build, and the only one that lets NAND steer it. Every other build here
-# keeps ENV_IS_NOWHERE on purpose: an install or restore U-Boot must do exactly what its
-# compiled-in bootcmd says, and must not be steerable by whatever is in mtd5. A product
-# U-Boot is the opposite -- the environment in mtd5 is this board's slot selector, which
-# is what makes A/B switching work at all, so it has to read it.
+# How every netconsole bootcmd starts: the USB gadget's addresses, and the console on it.
+NC_PREFIX='setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc;'
 # Diagnostic. This board boots NAND only with the cable out, so a NAND-booting U-Boot has
 # no console; markers into mtd11 are the only way to see how far it got, and the only way
 # to tell a build that never ran from a boot that happened not to come up.
@@ -58,6 +50,11 @@ UBOOT_MARKERS=
 # patches applied, so asking for that install asks for them too.
 [ -z "${ST10_UBOOT_KERNEL_INSTALL:-}" ] || UBOOT_MARKERS=1
 
+# The product build, and the only one that lets NAND steer it. Every other build here
+# keeps ENV_IS_NOWHERE on purpose: an install or restore U-Boot must do exactly what its
+# compiled-in bootcmd says, and must not be steerable by whatever is in mtd5. A product
+# U-Boot is the opposite -- the environment in mtd5 is this board's slot selector, which
+# is what makes A/B switching work at all, so it has to read it.
 ENV_IN_NAND=${SOUNDTAP_UBOOT_ENV_IN_NAND:-}
 ENV_CONFIG=
 if [ "${ENV_IN_NAND}" = 1 ]; then
@@ -72,10 +69,6 @@ if [ "${ENV_IN_NAND}" = 1 ]; then
   # "not possible", and the USB recovery could never select the slot it wrote.
   # One line: this is interpolated unquoted as a flag list, so a newline in it becomes
   # the end of the command and the rest becomes a command of its own.
-  # Deliberately narrow. The first attempt at this also turned off ENV_IS_IN_FAT and
-  # ENV_IS_NOWHERE, which took FAT support with them and moved ENV_SIZE, and the board
-  # then did not boot with 21 config differences to choose from. Change where the
-  # environment can live and nothing else; let olddefconfig settle the rest.
   # CMD_RUN back on. The lean configuration below strips it, and nothing noticed while
   # the bootcmd was compiled in -- but this board's environment selects its slot with
   # `bootcmd=run nand_boot;` or `run nand_boot2;`, which is what an install rewrites.
@@ -104,15 +97,21 @@ if [ "${ENV_IN_NAND}" = 1 ]; then
   ENV_CONFIG='--enable ENV_IS_IN_NAND --disable ENV_IS_IN_FAT --disable ENV_IS_NOWHERE --enable CMD_RUN --enable CMD_MEMORY --enable CMD_ITEST --enable CMD_SAVEENV --enable ENV_REDUNDANT --enable ENV_REDUNDANT_UPGRADE --set-val ENV_OFFSET 0x260000 --set-val ENV_OFFSET_REDUND 0x240000 --set-val ENV_SIZE 0x8000 --set-val ENV_RANGE 0x20000'
 fi
 
+INSTALL_CONFIG=
 NAND_INSTALL=${SOUNDTAP_UBOOT_NAND_INSTALL:-}
 if [ "${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}" = 1 ]; then
-  # No -1 here: it was copied in from the NAND install block, where it stops a
-  # half-installed board sitting at a prompt nobody can see; here it buys nothing and the
-  # checker is right to refuse it. Like every netconsole build this one boots at -2.
+  # Bootdelay stays at the -2 of every netconsole build: the install block's -1 stops a
+  # half-installed board sitting at a prompt nobody can see, which buys nothing here, and
+  # the checker refuses it.
   INSTALL_CONFIG='--enable CMD_MEMORY --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_SLEEP --disable ENV_IS_IN_FAT --enable ENV_IS_NOWHERE'
 fi
 if [ "${NAND_INSTALL}" = 1 ]; then
   BOOTDELAY=-1
+  # The install build. It never autoboots -- it drops straight to the prompt -- and adds
+  # exactly what an install needs and nothing else: memory and crc32 to verify, TFTP in to
+  # fetch MLO/u-boot.img, TFTP out to carry a backup off the board before anything is
+  # erased. Writing the environment stays impossible: CMD_SAVEENV is off and
+  # ENV_IS_NOWHERE, so Bose's mtd5 cannot steer this U-Boot either.
   # olddefconfig turns ENV_IS_IN_FAT back on once FAT support is reachable; keep every
   # env backing store off so the built-in bootcmd is the only one there is.
   INSTALL_CONFIG='--enable CMD_MEMORY --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable CMD_DHCP --enable CMD_SLEEP --disable ENV_IS_IN_FAT --enable ENV_IS_NOWHERE'
@@ -122,8 +121,7 @@ fi
 # into a line saying which step it reached. It also makes the build a diagnostic one by
 # the checker's own definition, which is correct -- its config differs from the
 # production SPL by construction and it is served with an explicit --mlo-sha256.
-# shellcheck disable=SC2016 # a U-Boot command line: U-Boot expands it, not this shell
-[ "${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}" = 1 ] && BOOTCOMMAND='setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 5; echo FIT-start; setenv stdout nulldev; setenv stderr nulldev; tftpboot ${loadaddr} soundtap-ram-nand.itb; bootm ${loadaddr}'
+#
 # tftpboot, not dhcp, and netconsole silenced across it. Measured on an ST10 on 2026-09-19: the chain reached U-Boot and
 # printed FIT-start over netconsole, then dhcp never returned -- no FIT-fetched, and the
 # loader never saw a request for the payload. The addresses are already set two commands
@@ -135,11 +133,8 @@ fi
 # bus shows it: with the restore in place U-Boot's own 0451:d022 gadget was still there
 # 90 s later and bootm had never run. Nothing after the transfer needs a console; what
 # happens next is visible on the bus, as Linux's gadget replacing U-Boot's.
-#
-# Previously the console was turned off for the transfer and back on after,
-# which is what every WLA probe that moves real data does. Without it the payload and
-# the console share one RNDIS link and fight: measured on the ST10, the request was
-# accepted and the transfer died at block 2 with bulk-write timeouts.
+# shellcheck disable=SC2016 # a U-Boot command line: U-Boot expands it, not this shell
+[ "${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}" = 1 ] && BOOTCOMMAND=${NC_PREFIX}' sleep 5; echo FIT-start; setenv stdout nulldev; setenv stderr nulldev; tftpboot ${loadaddr} soundtap-ram-nand.itb; bootm ${loadaddr}'
 # Product U-Boot for every model. Only a blank or corrupt mtd5 runs this; a
 # good environment brings the slot recipes. The board code sets rt_v/rt_m from variant_raw
 # (WLA 2518-2618, ST10 3630) and the chip package (ST20); see uboot-2026.07-scm-nand-wp.patch. Both slots
@@ -157,7 +152,7 @@ fi
 # data length and a whole number of 2 KiB pages; what is uploaded is 2112 bytes per page. The
 # board identity goes out first: rt_b and rt_m from the board code, and the SYSBOOT word.
 if [ -n "${SOUNDTAP_UBOOT_NAND_DUMP:-}" ]; then
-  BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo DP-start;"
+  BOOTCOMMAND="${NC_PREFIX} sleep 10; echo DP-start;"
   [ "${SOUNDTAP_UBOOT_NAND_DUMP_OOB:-}" = 1 ] && BOOTCOMMAND="${BOOTCOMMAND} echo DP-board; printenv rt_b rt_m; md.l 0x44e10040 1; echo DP-board-end;"
   BOOTCOMMAND="${BOOTCOMMAND} nand info; nand bad;"
   for piece in ${SOUNDTAP_UBOOT_NAND_DUMP}; do
@@ -232,7 +227,7 @@ if [ -n "${SOUNDTAP_UBOOT_NAND_SCRIPT:-}" ]; then
   case ${sc_crc} in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;; *) sc_ok= ;; esac
   [ -n "${sc_ok}" ] || {
     printf '%s\n' "SOUNDTAP_UBOOT_NAND_SCRIPT must be 0xLENGTH:crc32, the crc32 as eight hex digits" >&2; exit 2; }
-  BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v 0x81000000 ${sc_len} ${sc_crc}; then source 0x81000000; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi"
+  BOOTCOMMAND="${NC_PREFIX} sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; if tftpboot 0x81000000 soundtap-rom-usb; then if crc32 -v 0x81000000 ${sc_len} ${sc_crc}; then source 0x81000000; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi"
 fi
 # The generic blob build. The blob starts with a 32-byte header: "SRB1", the blob's total length
 # (u32), the length of its body (u32), a reserved word, and the crc32 of the body as eight hex
@@ -245,7 +240,7 @@ fi
 # so every itest operand gets its 0x here.
 if [ -n "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ]; then
   # shellcheck disable=SC2016 # a U-Boot command line: U-Boot expands it, not this shell
-  BOOTCOMMAND='setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; setenv bl_ok 0; if tftpboot 0x81000000 soundtap-rom-usb; then setexpr.l bl_magic *0x81000000; setexpr.l bl_total *0x81000004; setexpr.l bl_len *0x81000008; setexpr.s bl_crc *0x81000010; setexpr bl_sum ${bl_len} + 0x20; if itest 0x${bl_magic} -eq 0x31425253; then if itest 0x${filesize} -eq 0x${bl_total}; then if itest 0x${bl_total} -eq 0x${bl_sum}; then if itest 0x${bl_total} -le 0x1000000; then if crc32 -v 0x81000020 ${bl_len} bl_crc; then setenv bl_ok 1; fi; fi; fi; fi; fi; if itest ${bl_ok} -eq 1; then source 0x81000020; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi'
+  BOOTCOMMAND=${NC_PREFIX}' sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; setenv bl_ok 0; if tftpboot 0x81000000 soundtap-rom-usb; then setexpr.l bl_magic *0x81000000; setexpr.l bl_total *0x81000004; setexpr.l bl_len *0x81000008; setexpr.s bl_crc *0x81000010; setexpr bl_sum ${bl_len} + 0x20; if itest 0x${bl_magic} -eq 0x31425253; then if itest 0x${filesize} -eq 0x${bl_total}; then if itest 0x${bl_total} -eq 0x${bl_sum}; then if itest 0x${bl_total} -le 0x1000000; then if crc32 -v 0x81000020 ${bl_len} bl_crc; then setenv bl_ok 1; fi; fi; fi; fi; fi; if itest ${bl_ok} -eq 1; then source 0x81000020; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi'
 fi
 # Read-only, and the reason the loader learned to receive files. mtd6 and mtd8 are the
 # stock Ping slot -- the only factory copy of Bose's kernel and rootfs on this board, and
@@ -254,7 +249,7 @@ fi
 # crc32, and uploads it with tftpput to the loader started with --upload-dir. mtd8 goes in
 # six 16 MiB pieces at fixed offsets, because the board only has 128 MiB of RAM; a restore
 # has to write the pieces back at those same offsets.
-[ "${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}" = 1 ] && BOOTCOMMAND='setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo PB-start; nand info; nand bad; nand read 0x82000000 0x280000 0x500000; crc32 0x82000000 0x500000; echo PB-mtd6-crc; tftpput 0x82000000 0x500000 mtd6; echo PB-mtd6-sent; nand read 0x82000000 0xc80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-0-crc; tftpput 0x82000000 0x1000000 mtd8.0; echo PB-mtd8-0-sent; nand read 0x82000000 0x1c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-1-crc; tftpput 0x82000000 0x1000000 mtd8.1; echo PB-mtd8-1-sent; nand read 0x82000000 0x2c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-2-crc; tftpput 0x82000000 0x1000000 mtd8.2; echo PB-mtd8-2-sent; nand read 0x82000000 0x3c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-3-crc; tftpput 0x82000000 0x1000000 mtd8.3; echo PB-mtd8-3-sent; nand read 0x82000000 0x4c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-4-crc; tftpput 0x82000000 0x1000000 mtd8.4; echo PB-mtd8-4-sent; nand read 0x82000000 0x5c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-5-crc; tftpput 0x82000000 0x1000000 mtd8.5; echo PB-mtd8-5-sent; echo PB-end'
+[ "${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}" = 1 ] && BOOTCOMMAND=${NC_PREFIX}' sleep 10; echo PB-start; nand info; nand bad; nand read 0x82000000 0x280000 0x500000; crc32 0x82000000 0x500000; echo PB-mtd6-crc; tftpput 0x82000000 0x500000 mtd6; echo PB-mtd6-sent; nand read 0x82000000 0xc80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-0-crc; tftpput 0x82000000 0x1000000 mtd8.0; echo PB-mtd8-0-sent; nand read 0x82000000 0x1c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-1-crc; tftpput 0x82000000 0x1000000 mtd8.1; echo PB-mtd8-1-sent; nand read 0x82000000 0x2c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-2-crc; tftpput 0x82000000 0x1000000 mtd8.2; echo PB-mtd8-2-sent; nand read 0x82000000 0x3c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-3-crc; tftpput 0x82000000 0x1000000 mtd8.3; echo PB-mtd8-3-sent; nand read 0x82000000 0x4c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-4-crc; tftpput 0x82000000 0x1000000 mtd8.4; echo PB-mtd8-4-sent; nand read 0x82000000 0x5c80000 0x1000000; crc32 0x82000000 0x1000000; echo PB-mtd8-5-crc; tftpput 0x82000000 0x1000000 mtd8.5; echo PB-mtd8-5-sent; echo PB-end'
 # Write one kernel into the ST10's Pong slot and reset. This is the smallest thing that
 # breaks the circle: the device tree deciding which partitions are writable is appended
 # to the kernel, so a kernel from flash can never open the slots that hold it -- but a
@@ -273,7 +268,7 @@ fi
 # transfer also tries to say KI-fetch-failed; no marker 7 says the same). The
 # first attempt came back with Kernel-Pong untouched and no way to say whether the crc32
 # rejected the image or the erase never ran.
-[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && BOOTCOMMAND="setenv ethact usb_ether; setenv ipaddr 192.168.2.2; setenv netmask 255.255.255.0; setenv serverip 192.168.2.1; setenv ncip 192.168.2.1; setenv stdout nc; setenv stderr nc; sleep 10; echo KI-start; setenv stdout nulldev; setenv stderr nulldev; if tftpboot 0x82000000 st10-kernel-pong; then mark 7; if crc32 -v 0x82000000 0x500000 ${ST10_UBOOT_KERNEL_INSTALL}; then mark 8; if nand erase 0x780000 0x500000; then mark 9; if nand write 0x82000000 0x780000 0x500000; then mark 10; reset; fi; fi; fi; else setenv stdout nc; setenv stderr nc; echo KI-fetch-failed; fi"
+[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && BOOTCOMMAND="${NC_PREFIX} sleep 10; echo KI-start; setenv stdout nulldev; setenv stderr nulldev; if tftpboot 0x82000000 st10-kernel-pong; then mark 7; if crc32 -v 0x82000000 0x500000 ${ST10_UBOOT_KERNEL_INSTALL}; then mark 8; if nand erase 0x780000 0x500000; then mark 9; if nand write 0x82000000 0x780000 0x500000; then mark 10; reset; fi; fi; fi; else setenv stdout nc; setenv stderr nc; echo KI-fetch-failed; fi"
 export BOOTCOMMAND
 GADGET_CONFIG='--enable USB_GADGET_DOWNLOAD --enable USB_FUNCTION_ACM'
 MINIMAL_INIT_CONFIG=
@@ -284,12 +279,14 @@ export MINIMAL_INIT_CONFIG
 # U-Boot never resets (as on 2026-09-27). The SPL's 120 s timer runs through U-Boot and
 # the kernel takes it over with omap_wdt.early_enable.
 [ "${SOUNDTAP_UBOOT_NAND_BOOT:-}" = 1 ] && MINIMAL_INIT_CONFIG="--enable USB_HOST --enable USB_STORAGE --enable FS_FAT --disable FAT_WRITE --disable WATCHDOG_AUTOSTART"
-[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable NETCONSOLE --enable CMD_SLEEP --enable CMD_MEMORY"
+# Not empty in a netconsole build: one whose bootcmd starts with NC_PREFIX.
+NETCONSOLE_BUILD=${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}
+[ -n "${NETCONSOLE_BUILD}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable NETCONSOLE --enable CMD_SLEEP --enable CMD_MEMORY"
 # A netconsole build is a ROM-USB session: nobody is at the other end of UART0 on any model
 # (ADR 0009), and it has no environment to say -2. At bootdelay 0 one stray byte there stops
 # autoboot at a prompt, where WATCHDOG_AUTOSTART feeds WDT1 for good and the gadget never
 # comes up until the power is cut (W45). Boot without reading the console.
-[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}" ] && [ "${NAND_INSTALL}" != 1 ] && BOOTDELAY=-2
+[ -n "${NETCONSOLE_BUILD}" ] && [ "${NAND_INSTALL}" != 1 ] && BOOTDELAY=-2
 # Netconsole comes up so the loader has a gadget to attach to and we hear RU-start, and
 # goes to nulldev for the transfer itself. Three shapes were tried on the board:
 #
@@ -305,9 +302,6 @@ export MINIMAL_INIT_CONFIG
 # The restore script is a legacy script image run with `source`.
 [ -n "${NAND_WRITE}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_NAND_TRIMFFS --enable CMD_SOURCE --enable LEGACY_IMAGE_FORMAT"
 [ -n "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_SETEXPR --enable CMD_ITEST"
-# The shell build needs netconsole for the same reason the probes do -- it *is* the console
-# -- and the SPL-hash gate reads CONFIG_NETCONSOLE to tell a diagnostic build from the
-# production one, so leaving it out made this pair claim to be the production SPL.
 # The markers need the command, and the write needs to outlive the 60 s warm reset: a
 # 5 MiB crc32 plus a 5 MiB erase and write does not fit inside it, and a reset landing in
 # the middle of that leaves half a kernel. The install run is its own observable -- a
@@ -316,8 +310,8 @@ export MINIMAL_INIT_CONFIG
 # bootdelay -2, so an install that fails after the loader answered (crc32 refused, tftp
 # failed) now sits at the U-Boot prompt until the power is cut instead of being reset.
 [ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_SOUNDTAPMARK --disable WATCHDOG_AUTOSTART"
-# The backup probe is the only netconsole build that also has to checksum what it read.
-[ -n "${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable SYS_DEVICE_NULLDEV --enable CMD_ITEST --enable CRC32_VERIFY"
+# Every netconsole build moves its data over TFTP with the console on nulldev, and checksums it.
+[ -n "${NETCONSOLE_BUILD}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable SYS_DEVICE_NULLDEV --enable CMD_ITEST --enable CRC32_VERIFY"
 # Separate knob, because the watchdog is the only NEGATIVE indicator this board gives us.
 # The 2026-08-27 14:42 rerun saw a fresh mask ROM 50.4 s after TFTP completion, which is
 # 16% short of the configured 60 s. So
@@ -362,7 +356,7 @@ mkdir -p "${OUT}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 mkdir -p "${CACHE}"
 CACHE=$(CDPATH= cd -- "${CACHE}" && pwd)
-# Docker layer cache retains pinned build dependencies; CACHE retains verified source and tree.
+# Docker's layer cache retains the pinned build dependencies; CACHE retains the source archive.
 BUILD_IMAGE=${SOUNDTAP_UBOOT_BUILD_IMAGE:-soundtap-uboot:bookworm-2026.07}
 if [ "${SOUNDTAP_REPO_REVISION+x}" = x ]; then
   REPO_REV=${SOUNDTAP_REPO_REVISION}
@@ -391,7 +385,8 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
     [ -f "$archive" ] || curl -fsSL --connect-timeout 20 "$site/u-boot-'"${VERSION}"'.tar.bz2" -o "$archive" ||
       rm -f "$archive"
   done
-  printf "%s  %s\n" '"${SHA256}"' "$archive" | sha256sum -c -
+  # A cached archive with the wrong bytes goes, or every later build would fail on it too.
+  printf "%s  %s\n" '"${SHA256}"' "$archive" | sha256sum -c - || { rm -f "$archive"; exit 1; }
   rm -rf "$source"
   tar -xjf "$archive" -C /cache
   rm -rf /work && cp -a "$source" /work
@@ -526,7 +521,7 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
   # U-Boot builds its timestamp header from SOURCE_DATE_EPOCH itself when that is set --
   # filechk_timestamp.h in its Makefile -- so nothing more is needed here for the time. The
   # git hash beside it comes from LOCALVERSION_AUTO and is turned off in the config step.
-  make -j${SOUNDTAP_UBOOT_JOBS:-2}
+  make -j2
   # MLO wraps SPL+DTB with 512-byte config and 8-byte GP headers. Its input is
   # removed as a make intermediate, so strip wrapper from retained MLO instead.
   dd if=MLO of=/out/MLO bs=1 skip=520 status=none
