@@ -285,9 +285,9 @@ describe('the last question before going back', () => {
     await doubt();
     vi.mocked(getTrial).mockResolvedValue(waiting);
     await act(async () => {
-      await readTrial('');
+      await readTrial('kitchen');
     });
-    act(() => openTrial(''));
+    act(() => openTrial('kitchen'));
     await sureGone();
     expect(screen.getByText(/Do you hear sound from Kitchen/u)).toBeVisible();
     expect(endTrial).not.toHaveBeenCalled();
@@ -333,7 +333,7 @@ describe('asking the speakers', () => {
   it('waits for that speaker to be there', async () => {
     expectTrial({ ip: '192.0.2.30', deviceID: 'A0F6FD000030' });
     const view = renderWithI18n(<Page all={[kitchen]} />);
-    await waitFor(() => expect(getTrial).toHaveBeenCalledWith(''));
+    await waitFor(() => expect(getTrial).toHaveBeenCalledWith('kitchen'));
     expect(screen.queryByRole('dialog')).toBeNull();
     view.rerender(<Page all={rooms} />);
     expect(await dialog()).toBeInTheDocument();
@@ -373,7 +373,7 @@ describe('asking the speakers', () => {
     page();
     await tick(0);
     act(() => {
-      openTrial('');
+      openTrial('kitchen');
       expectTrial({ ip: '192.0.2.30', deviceID: 'A0F6FD000030' });
     });
     await tick(60_000);
