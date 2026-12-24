@@ -105,7 +105,7 @@ System Settings › Privacy & Security; on Windows choose **More info › Run an
 > SoundTap is **alpha** software. Its web page has no login: anyone on your network can control
 > the speaker. Use it on a network you trust.
 
-SoundTap is free. Donations through [GitHub Sponsors](https://github.com/sponsors/stein155) keep SoundTap and its apps developing. Planned next: an iOS app, in the App Store after SoundTap 1.0.
+SoundTap is free. Donations through [GitHub Sponsors](https://github.com/sponsors/stein155) keep SoundTap and its apps developing. An iOS app is planned; whether and when it reaches the App Store depends on sponsors.
 
 ## For developers
 
