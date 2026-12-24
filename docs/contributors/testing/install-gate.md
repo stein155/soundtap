@@ -105,7 +105,9 @@ Run any other cell locally with `SCENARIOS="wla/8/none/cut" os/tests/installer/n
 package job, and those of the untested boards in the `boot-test` job beside it: the guest is built
 once and one guest per cell boots, all side by side; nothing decides per change whether it runs. The hosted x64 runner has `/dev/kvm` (ADR 0011),
 and the script uses it when it is there. Without KVM, as on the self-hosted runner the Build
-used before, a cell takes 8 to 13 minutes (measured 2026-10-26). A pull request builds the
+used before, a cell takes 8 to 13 minutes (measured 2026-10-26), and an upload can meet the boot
+confirm, which holds the install lock a minute after soundtapd starts: the guest then sends that
+upload again, at most five times, and says so in the log. A pull request builds the
 image and the package but runs no layer 1; run the cells of the models a change is about
 locally before merging a change to the installer, the environment handling or the flash
 code.

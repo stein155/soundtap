@@ -221,7 +221,7 @@ def main() -> int:
         return 1 if missing else 0
     cases = [FAULTS[args.must_fail][1]] if args.must_fail else list(CASES)
     results = []
-    with tempfile.TemporaryDirectory(prefix="chips.") as tmp, ThreadPoolExecutor(os.cpu_count()) as pool:
+    with tempfile.TemporaryDirectory(prefix="chips.") as tmp, ThreadPoolExecutor(len(os.sched_getaffinity(0))) as pool:
         speakers = [(path.stem, *prepare(path, args.package, board, Path(tmp))) for path, board in chips]
         nand.learn([speaker.export for _name, speaker, _problems in speakers])
         for _name, speaker, _problems in speakers:

@@ -77,3 +77,8 @@ QEMU is compiled once and kept in the Actions cache as a `docker save` tarball o
 (`SLOT_BOOT_IMAGE_CACHE`), under the hash of everything in `os/tests/boot/qemu/`: the machine, the
 patch, the version with its checksum, and the Dockerfile with its base image. A Build on `main` saves
 it, so every later Build of `main` finds it. Only a change there compiles QEMU again.
+
+Measured on 2026-12-24 on an Apple silicon Mac with other work running: the six chips with their
+three cases each take 59 s in a container held to four processors, and compiling QEMU takes just
+under five minutes. The installs before it take 10 to 12 minutes there, without KVM; with KVM they
+take what the [install gate](install-gate.md) says.
