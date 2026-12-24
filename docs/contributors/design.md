@@ -157,7 +157,8 @@ flowchart TB
   `mdns` (avahi over D-Bus, [ADR 0043](../decisions/0043-mdns-through-avahi.md)), `mqtt` (Eclipse
   Paho's client, [ADR 0110](../decisions/0110-mqtt-bridge.md)), `mqttbridge`, `display`, `bluez`
   (the pairing agent) and `btctl` over `sysbus` (D-Bus through godbus,
-  [ADR 0114](../decisions/0114-bluetooth-agent-in-soundtapd.md)), `tunein`, `radiobrowser` (the
+  [ADR 0114](../decisions/0114-bluetooth-agent-in-soundtapd.md)), `podcasts` (feeds, shows followed
+  and places, [ADR 0148](../decisions/0148-podcasts-by-feed-on-every-speaker.md)), `tunein`, `radiobrowser` (the
   station lookup by uuid and by name for stock's Radio Browser presets, [ADR 0129](../decisions/0129-first-install-keeps-settings.md)), `hw` (keypad, remote, lamps,
   amplifier lines and the hardware watchdog behind small interfaces) with `hw/model` (the
   hardware profile per model), `modeltable` (the model table, generated from `os/models.json`), `player` (radio and UPnP through ffmpeg), `panel` (the ST20 panel), `lpm` (the ST300's
@@ -423,6 +424,7 @@ Announcements duck the bus.
 | Spotify Connect, browse and search | librespot + control API on loopback | [ADR 0014](../decisions/0014-spotify-through-librespot.md) |
 | AirPlay 2 | shairport-sync + nqptp | Apple Home through AirPlay ([ADR 0139](../decisions/0139-home-tile-through-mediaremote-relay.md)); ST20: SoundTap's BCO app forwards multicast; discovery needs model-specific validation |
 | TuneIn / internet radio | soundtapd + SoundTap's shared ffmpeg package (ADR 0041) | presets 1-6 |
+| Podcasts | soundtapd `podcasts` + the UPnP player | the show's own RSS feed; shows and places on every speaker ([ADR 0148](../decisions/0148-podcasts-by-feed-on-every-speaker.md)) |
 | UPnP/DLNA renderer | soundtapd `upnp` | |
 | Bluetooth | bluealsa | ST10 and WLA; the ST300's Bluetooth is the processor's input, picked over its link; not on the ST20 Series I/II; results in the [checklist](../hardware/hardware-test.md#open-hardware-checks) |
 | Multiroom | Snapcast | [ADR 0013](../decisions/0013-multiroom-through-snapcast.md) |

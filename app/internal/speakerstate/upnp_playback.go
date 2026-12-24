@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/upnp"
 )
 
@@ -17,6 +18,10 @@ type localUPnPPlayback struct {
 	ended     bool
 	duration  time.Duration
 	startedAt time.Time
+	// podcast is the episode this file is, nil for one from a media server; ask is what was
+	// asked for to get it (podcast.go).
+	podcast *podcasts.Track
+	ask     string
 }
 
 // SelectUPnP starts a track from the media browser and returns the selection generation
@@ -65,12 +70,9 @@ func (s *Speaker) SeekLocalUPnP(ctx context.Context, target time.Duration) (bool
 		return false, nil
 	}
 
-	if s.upnp.duration == 0 {
-		return true, upnp.ErrNoSeek
-	}
-
-	if target < 0 || target >= s.upnp.duration {
-		return true, upnp.ErrSeekTarget
+	err = s.checkSeekLocked(target)
+	if err != nil {
+		return true, err
 	}
 
 	s.startAt = target
@@ -85,15 +87,31 @@ func (s *Speaker) SeekLocalUPnP(ctx context.Context, target time.Duration) (bool
 	return true, nil
 }
 
+func (s *Speaker) checkSeekLocked(target time.Duration) error {
+	if s.upnp.podcast != nil {
+		return s.checkPodcastSeekLocked(target)
+	}
+
+	if s.upnp.duration == 0 {
+		return upnp.ErrNoSeek
+	}
+
+	if target < 0 || target >= s.upnp.duration {
+		return upnp.ErrSeekTarget
+	}
+
+	return nil
+}
+
 // captureUPnPPauseLocked keeps the offset for the decoder when the track resumes.
 func (s *Speaker) captureUPnPPauseLocked() {
-	if s.source == sourceUPnP && s.upnp.active && s.upnp.duration > 0 {
+	if s.source == sourceUPnP && s.upnp.active && (s.upnp.duration > 0 || s.upnp.podcast != nil) {
 		s.startAt = s.localUPnPPositionLocked()
 	}
 }
 
 func (s *Speaker) localUPnPPositionLocked() time.Duration {
-	if s.upnp.ended {
+	if s.upnp.ended && s.upnp.podcast == nil {
 		return s.upnp.duration
 	}
 
@@ -102,7 +120,7 @@ func (s *Speaker) localUPnPPositionLocked() time.Duration {
 		position += time.Since(s.upnp.startedAt)
 	}
 
-	if s.upnp.duration > 0 {
+	if s.upnp.duration > 0 && s.upnp.podcast == nil {
 		position = min(position, s.upnp.duration)
 	}
 

@@ -57,6 +57,7 @@ func factoryReset(
 		filepath.Join(home, "presets.json.settings.tmp"),
 		filepath.Join(home, "recent.json"), // listening history is the owner's
 		filepath.Join(home, "favorites.json"),
+		filepath.Join(home, "podcasts.json"),
 		filepath.Join(home, stockPendingName), // stock's presets must not come back after a reset
 		filepath.Join(home, ".sessions"),
 		filepath.Join(home, ".sessions.tmp"),
@@ -172,7 +173,9 @@ func removeResetPaths(paths []string, log *slog.Logger) {
 // removeResetQuarantine removes the corrupt copies Open moved aside: they hold the same
 // data as the stores themselves.
 func removeResetQuarantine(home string, log *slog.Logger) {
-	for _, name := range []string{"presets.json.settings", "presets.json", "recent.json", "favorites.json"} {
+	for _, name := range []string{
+		"presets.json.settings", "presets.json", "recent.json", "favorites.json", "podcasts.json",
+	} {
 		err := atomicjson.RemoveQuarantine(filepath.Join(home, name))
 		if err != nil {
 			log.Error("factory reset: remove corrupt copies", "store", name, "err", err)

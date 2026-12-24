@@ -10,6 +10,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/display"
 	"github.com/stein155/soundtap/app/internal/panel"
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/spotify"
 	"github.com/stein155/soundtap/app/internal/web"
@@ -77,6 +78,17 @@ func transportHook(
 	}
 }
 
+// skipPodcast moves the podcast that plays for a next or previous key; it reports false when
+// none does.
+func skipPodcast(ctx context.Context, speaker *speakerstate.Speaker, arg string) (bool, error) {
+	step := map[string]time.Duration{argNext: podcasts.Ahead, argPrev: podcasts.Back}[arg]
+	if step == 0 {
+		return false, nil
+	}
+
+	return speaker.SkipPodcast(ctx, step) //nolint:wrapcheck // the hook logs it with the key
+}
+
 // runBTCtl invokes the AVRCP shell with a deadline: bluetoothctl waits on D-Bus, and a
 // wedged bluetoothd must not leave a button press hanging.
 func runBTCtl(arg string) error {
@@ -97,6 +109,10 @@ func wireTransport(
 		sourceUPnP: func(arg string) error {
 			sctx, cancel := context.WithTimeout(ctx, transportCommandTimeout)
 			defer cancel()
+
+			if podcast, err := skipPodcast(sctx, speaker, arg); podcast {
+				return err
+			}
 
 			switch arg {
 			case argNext:

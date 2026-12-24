@@ -58,7 +58,7 @@ func (s *Server) position(w http.ResponseWriter, _ *http.Request) {
 		var source string
 
 		source, out.PositionMs, out.DurationMs = p.Position()
-		out.Seekable = s.seeker(source) != nil && out.DurationMs > 0
+		out.Seekable = s.seeker(source) != nil && (out.DurationMs > 0 || s.podcastOn())
 	}
 
 	writeJSON(w, http.StatusOK, out)

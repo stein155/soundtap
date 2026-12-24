@@ -8,6 +8,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
@@ -308,10 +309,17 @@ func (s *Speaker) StoreCurrentAsPreset(key string) (bool, error) {
 	default: // a station
 	}
 	// Spotify picked on a phone has no list name here: the track names it.
-	p := Preset{Source: s.source, Type: itemType, Location: s.location, Name: cmp.Or(s.station, s.track), Art: s.art}
+	name := cmp.Or(s.station, s.track)
+	preset := Preset{Source: s.source, Type: itemType, Location: s.location, Name: name, Art: s.art}
+
+	if s.source == sourceUPnP && s.upnp.podcast != nil {
+		// The show, not the file this episode is.
+		preset.Source, preset.Type, preset.Location = podcasts.Source, "", s.upnp.ask
+	}
+
 	s.unlock()
 
-	err := s.savePreset(slot, &p)
+	err := s.savePreset(slot, &preset)
 	if err != nil {
 		return false, err
 	}

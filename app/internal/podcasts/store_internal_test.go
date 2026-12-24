@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package podcasts
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"testing"
+	"time"
+)
+
+const (
+	feedA = "https://feeds.example.org/a.xml"
+	feedB = "https://feeds.example.org/b.xml"
+)
+
+// storeAt is a store whose clock says at, and moves on when at does.
+func storeAt(t *testing.T, at *time.Time) *Store {
+	t.Helper()
+
+	store := Open(filepath.Join(t.TempDir(), "podcasts.json"))
+	store.now = func() time.Time { return *at }
+
+	return store
+}
+
+func christmas() time.Time { return time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC) }
+
+func must(t *testing.T, err error) {
+	t.Helper()
+
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func merge(t *testing.T, into, from *Store) bool {
+	t.Helper()
+
+	changed, err := into.Merge(from.State())
+	must(t, err)
+
+	return changed
+}
+
+func TestStoreKeepsItsStateOverARestart(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	store := storeAt(t, &now)
+	must(t, store.Follow(Show{Feed: feedA, Name: "A", Art: "", Gone: false, Updated: 0}))
+	must(t, store.Heard(&Progress{Feed: feedA, ID: "1", Title: "One", PositionMs: 60000, DurationMs: 120000}))
+
+	again := Open(store.path)
+	if got := again.State(); !reflect.DeepEqual(got, store.State()) || len(got.Shows) != 1 || len(got.Progress) != 1 {
+		t.Errorf("after a restart %+v", got)
+	}
+}
+
+func TestStoreWritesOnlyChanges(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	store := storeAt(t, &now)
+	must(t, store.Follow(Show{Feed: feedA, Name: "A"}))
+
+	must(t, os.Remove(store.path))
+	must(t, store.Follow(Show{Feed: feedA, Name: "A"}))
+	must(t, store.Unfollow(feedB))
+
+	if merge(t, store, store) {
+		t.Error("its own state changed it")
+	}
+
+	_, err := os.Stat(store.path)
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("written without a change: %v", err)
+	}
+}
+
+// Two speakers that each heard and followed something apart end up the same, whichever asks
+// first, and the newest change of each thing wins.
+func TestMergeNewestWins(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	kitchen, bedroom := storeAt(t, &now), storeAt(t, &now)
+	must(t, kitchen.Follow(Show{Feed: feedA, Name: "A"}))
+	must(t, kitchen.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 1000}))
+	merge(t, bedroom, kitchen)
+
+	now = now.Add(time.Minute)
+
+	must(t, bedroom.Unfollow(feedA))
+	must(t, bedroom.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 5000}))
+	must(t, kitchen.Follow(Show{Feed: feedB, Name: "B"}))
+
+	merge(t, kitchen, bedroom)
+	merge(t, bedroom, kitchen)
+
+	got := kitchen.State()
+	if !reflect.DeepEqual(got, bedroom.State()) {
+		t.Fatalf("they differ:\n%+v\n%+v", got, bedroom.State())
+	}
+
+	if shows := followed(got.Shows); len(shows) != 1 || shows[0].Feed != feedB {
+		t.Errorf("followed %+v", shows)
+	}
+
+	if len(got.Progress) != 1 || got.Progress[0].PositionMs != 5000 {
+		t.Errorf("progress %+v", got.Progress)
+	}
+}
+
+func TestMergeSettlesATieAlike(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	one, two := storeAt(t, &now), storeAt(t, &now)
+	must(t, one.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 1000}))
+	must(t, two.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 2000}))
+
+	was := one.State()
+
+	merge(t, one, two)
+
+	_, err := two.Merge(was)
+	must(t, err)
+
+	if !reflect.DeepEqual(one.State(), two.State()) {
+		t.Errorf("they differ: %+v %+v", one.State(), two.State())
+	}
+}
+
+// A speaker has no clock of its own: before the network gives it one it is 1970.
+func TestAChangeBeforeTheClockIsSetStillWins(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	store := storeAt(t, &now)
+	must(t, store.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 1000}))
+
+	was := store.State()
+	now = time.Unix(60, 0)
+
+	must(t, store.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 2000}))
+
+	_, err := store.Merge(was)
+	must(t, err)
+
+	if got := store.State().Progress[0].PositionMs; got != 2000 {
+		t.Errorf("position %d", got)
+	}
+}
+
+func TestMergeLeavesOutTheFuture(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	store := storeAt(t, &now)
+	ahead := now.Add(48 * time.Hour).UnixMilli()
+
+	changed, err := store.Merge(State{Shows: []Show{{Feed: feedA, Name: "A", Updated: ahead}}, Progress: nil})
+	if changed || err != nil {
+		t.Errorf("changed %v, %v", changed, err)
+	}
+}
+
+func TestStoreLimits(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	store := storeAt(t, &now)
+
+	for n := range MaxShows {
+		must(t, store.Follow(Show{Feed: fmt.Sprintf("https://feeds.example.org/%d", n), Name: "x"}))
+	}
+
+	err := store.Follow(Show{Feed: feedA, Name: "A"})
+	if !errors.Is(err, ErrFull) {
+		t.Errorf("one too many: %v", err)
+	}
+
+	for n := range maxProgress + 5 {
+		now = now.Add(time.Second)
+
+		must(t, store.Heard(&Progress{Feed: feedA, ID: strconv.Itoa(n), PositionMs: 1}))
+	}
+
+	got := store.State()
+	if len(got.Progress) != maxProgress || got.Progress[0].ID != strconv.Itoa(maxProgress+4) {
+		t.Errorf("%d episodes, first %s", len(got.Progress), got.Progress[0].ID)
+	}
+
+	must(t, got.Check())
+}
+
+func TestStoreClosedAndUnreadable(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	store := storeAt(t, &now)
+	must(t, store.Close())
+
+	err := store.Follow(Show{Feed: feedA, Name: "A"})
+	if !errors.Is(err, ErrClosed) {
+		t.Errorf("after Close: %v", err)
+	}
+
+	unreadable := Open(t.TempDir()) // a directory
+	if unreadable.LoadErr() == nil || unreadable.Follow(Show{Feed: feedA, Name: "A"}) == nil {
+		t.Error("a file that cannot be read was written over")
+	}
+}
+
+func TestCheckRefusesWhatNoSpeakerMakes(t *testing.T) {
+	t.Parallel()
+
+	for name, state := range map[string]State{
+		"private feed":  {Shows: []Show{{Feed: "http://192.168.1.2/a.xml", Name: "A"}}},
+		"no name":       {Shows: []Show{{Feed: feedA}}},
+		"local episode": {Progress: []Progress{{Feed: feedA, ID: "2", URL: "file:///x"}}},
+		"no id":         {Progress: []Progress{{Feed: feedA}}},
+		"before zero":   {Progress: []Progress{{Feed: feedA, ID: "1", PositionMs: -1}}},
+	} {
+		if state.Check() == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
+func TestPick(t *testing.T) {
+	t.Parallel()
+
+	episodes := []Episode{{ID: "3"}, {ID: "2"}, {ID: "1"}}
+	left := func(id string, done bool, updated int64) Progress {
+		return Progress{ID: id, Done: done, Updated: updated}
+	}
+
+	for _, test := range []struct {
+		kind  string
+		heard []Progress
+		want  string
+	}{
+		{PickNew, nil, "3"},
+		{PickNew, []Progress{left("3", true, 5)}, "2"},
+		{PickNew, []Progress{left("3", false, 5)}, "3"},
+		{PickNew, []Progress{left("3", true, 5), left("2", true, 6), left("1", true, 7)}, "3"},
+		{PickResume, nil, "3"},
+		{PickResume, []Progress{left("1", false, 5), left("2", false, 4)}, "1"},
+		{PickResume, []Progress{left("3", true, 9)}, "2"},
+		{PickLatest, []Progress{left("3", true, 5), left("2", false, 6)}, "3"},
+	} {
+		heard := map[string]Progress{}
+		for _, at := range test.heard {
+			heard[at.ID] = at
+		}
+
+		if got := choose(test.kind, episodes, heard); got.ID != test.want {
+			t.Errorf("%s with %+v: %s, want %s", test.kind, test.heard, got.ID, test.want)
+		}
+	}
+
+	for _, location := range []string{"", "new", "old:" + feedA, "new:ftp://x.org/a", "new:http://10.0.0.1/a"} {
+		_, err := ParsePick(location)
+		if err == nil {
+			t.Errorf("%q is a pick", location)
+		}
+	}
+
+	pick, err := ParsePick("new:" + feedA)
+	if err != nil || pick != (Pick{Kind: PickNew, Feed: feedA}) || pick.Location() != "new:"+feedA {
+		t.Errorf("%+v %v", pick, err)
+	}
+}
+
+func TestDone(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		length, at time.Duration
+		ended      bool
+		want       bool
+	}{
+		{time.Hour, 59*time.Minute + 30*time.Second, false, true}, // the credits
+		{time.Hour, 58 * time.Minute, false, false},
+		{5 * time.Minute, 4 * time.Minute, false, false},
+		{time.Hour, 55 * time.Minute, true, true},  // shorter than its feed says
+		{time.Hour, 10 * time.Minute, true, false}, // cut off by its server
+		{0, 10 * time.Minute, true, true},
+		{0, 10 * time.Minute, false, false},
+	} {
+		played := Played{Track: &Track{Duration: test.length}, Position: test.at, Ended: test.ended}
+		if got := played.progress().Done; got != test.want {
+			t.Errorf("%+v: done %v", test, got)
+		}
+	}
+}

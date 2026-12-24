@@ -822,6 +822,10 @@ var errNotMedia = errors.New("not a media URL")
 // result is false when the selection moved on meanwhile.
 func (l *loop) streamURL(ctx context.Context, src, loc string, pick picker, wanted func() bool,
 ) (string, bool, error) {
+	if src == sourceUPnP && l.podcastOn() {
+		return loc, true, nil // its address leads to one file, found in followRedirects
+	}
+
 	if src == sourceUPnP {
 		// Defence in depth: /api/upnp/play validates this, but a DLNA controller on
 		// the LAN can also set the location, and ffmpeg would open file:, concat: or
@@ -886,6 +890,10 @@ func (l *loop) playlistHTTP() *http.Client {
 func (l *loop) followRedirects(ctx context.Context, url string) (string, error) {
 	if l.cfg.resolve != nil {
 		return l.cfg.resolve(ctx, url), nil
+	}
+
+	if l.cur.src == sourceUPnP && l.podcastOn() {
+		return podcastFile(ctx, podcastClient, url)
 	}
 
 	err := upnp.MediaErr(ctx, url)

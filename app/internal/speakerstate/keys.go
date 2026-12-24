@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
@@ -219,6 +220,10 @@ func (s *Speaker) transportKeyLocked(key string) func() {
 		return nil
 	}
 
+	if again := s.podcastAgainLocked(key); again != nil {
+		return again
+	}
+
 	pause := key == keyPause || key == keyStop || (key == keyPlayPause && s.playStatus != statePause)
 	// Radio has nothing to pause: the player stops the stream on PAUSE_STATE and
 	// tunes in again on play. Spotify and Bluetooth pause in their own daemon.
@@ -334,6 +339,10 @@ func (s *Speaker) presetKeyLocked(key string) func() {
 // playLocked starts preset; slot is the key it is on, 0 for none. The caller holds the lock.
 func (s *Speaker) playLocked(preset *Preset, slot int) func() {
 	s.emptyPresetUntil = time.Time{} // clear any pending empty-slot feedback
+	if preset.Source == podcasts.Source {
+		return s.askPodcastLocked(preset, slot)
+	}
+
 	if preset.Source != sourceSpotify {
 		s.applySourceLocked(preset.Source, preset.Location, preset.Name, preset.Art)
 		s.selectedSlot = slot

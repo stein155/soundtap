@@ -33,6 +33,9 @@
       "name": "Media servers"
     },
     {
+      "name": "Podcasts"
+    },
+    {
       "name": "Notifications"
     },
     {
@@ -68,6 +71,7 @@
         "Groups",
         "Spotify",
         "Media servers",
+        "Podcasts",
         "Notifications",
         "Sound",
         "Settings",
@@ -1025,7 +1029,7 @@
       "post": {
         "tags": ["Playback"],
         "summary": "Send a transport key",
-        "description": "What a grouped follower sends its leader for PLAY, PAUSE, PLAY_PAUSE, STOP, NEXT_TRACK and PREV_TRACK. Half of a stereo pair (channel left or right) also sends POWER and PRESET_1 to PRESET_6. Any other key is refused.",
+        "description": "What a grouped follower sends its leader for PLAY, PAUSE, PLAY_PAUSE, STOP, NEXT_TRACK and PREV_TRACK. Half of a stereo pair (channel left or right) also sends POWER and PRESET_1 to PRESET_6. Any other key is refused. While a podcast plays, NEXT_TRACK goes 30 seconds ahead and PREV_TRACK 15 seconds back.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1121,7 +1125,7 @@
       "put": {
         "tags": ["Presets and favorites"],
         "summary": "Store a preset",
-        "description": "Puts a station or Spotify playlist on a preset button.",
+        "description": "Puts a station, a Spotify playlist or a podcast on a preset button. A podcast has source PODCAST and as location what a press starts, new: (the newest not heard yet), resume: (where it was left) or latest: (always the newest), followed by its feed's address.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -1247,6 +1251,285 @@
             "$ref": "#/components/parameters/Device"
           }
         ]
+      }
+    },
+    "/api/devices/{device}/podcasts": {
+      "get": {
+        "tags": ["Podcasts"],
+        "summary": "Get your podcasts",
+        "description": "The shows the household follows and how far it got in their episodes, the last heard first. The episode that plays now is in it with its place of this moment. Every speaker keeps all of it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Podcasts"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Podcasts"],
+        "summary": "Follow a podcast",
+        "description": "At most 50. The other speakers of the household follow along.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "feed": {
+                    "type": "string",
+                    "description": "The address of the show's RSS feed, on the public internet."
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "art": {
+                    "type": "string",
+                    "description": "The address of its picture."
+                  }
+                },
+                "required": ["feed", "name"]
+              },
+              "example": {
+                "feed": "https://feeds.example.org/broncode.xml",
+                "name": "Broncode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Followed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Podcasts"],
+        "summary": "Stop following a podcast",
+        "description": "What was heard of it stays known.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "feed": {
+                    "type": "string"
+                  }
+                },
+                "required": ["feed"]
+              },
+              "example": {
+                "feed": "https://feeds.example.org/broncode.xml"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No longer followed"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/podcasts/new": {
+      "get": {
+        "tags": ["Podcasts"],
+        "summary": "Get the newest episodes",
+        "description": "The newest episode of every show followed, the newest first. A show whose feed does not answer in time is left out.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NewEpisode"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/podcasts/episodes": {
+      "get": {
+        "tags": ["Podcasts"],
+        "summary": "Get a podcast's episodes",
+        "description": "Reads the show's feed and answers its newest episodes, at most 30. The show does not have to be followed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "feed",
+            "in": "query",
+            "required": true,
+            "description": "The address of the show's RSS feed.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "https://feeds.example.org/broncode.xml"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Podcast"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/podcasts/play": {
+      "post": {
+        "tags": ["Podcasts"],
+        "summary": "Play a podcast",
+        "description": "Plays one episode, or the one that pick means, from where it was left. It plays on the UPNP source; seek, pause and position work as for any track with an end. A 404 means that the feed is no podcast or no longer has the episode; feed_failed that its server did not answer.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "feed": {
+                    "type": "string"
+                  },
+                  "episode": {
+                    "type": "string",
+                    "description": "The episode's id. Without it, pick chooses."
+                  },
+                  "pick": {
+                    "type": "string",
+                    "enum": ["new", "resume", "latest"],
+                    "description": "new: the newest not heard yet. resume (the default): the one listened to last. latest: always the newest."
+                  }
+                },
+                "required": ["feed"]
+              },
+              "example": {
+                "feed": "https://feeds.example.org/broncode.xml",
+                "pick": "new"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/podcasts/merge": {
+      "post": {
+        "tags": ["Podcasts"],
+        "summary": "Exchange podcasts with another speaker",
+        "description": "What the speakers of a household use to stay the same: of each show and episode the newest change wins. Answers all this speaker knows afterwards.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Podcasts"
+              },
+              "example": {
+                "shows": [],
+                "progress": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Podcasts"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/api/devices/{device}/favorites": {
@@ -5469,6 +5752,7 @@
               "clock_not_set",
               "boot_unconfirmed",
               "upstream_failed",
+              "feed_failed",
               "storage_full",
               "low_memory",
               "internal"
@@ -5477,7 +5761,7 @@
           }
         },
         "required": ["error", "code"],
-        "description": "The one error shape. Status says whose fault: 4xx the caller's, 5xx the speaker's. code says what went wrong: invalid_request (400), not_found (404), method_not_allowed (405), forbidden (403), signature_invalid (403, an upload's signature is missing or does not verify), confirm_required (428, or 400 for an app upload, the X-SoundTap-Confirm it needs), not_confirmed (403, nobody held a button on the speaker in time), confirm_superseded (409, a newer request took this one's place in the wait for the button), busy (409 or 503, another operation is running), conflict (409, the speaker's state does not allow it), timeout (408, 504), too_large (413, a request body past the route's limit), package_rejected (400, 415), precondition_failed (412), unsupported (501), unavailable (503), clock_not_set (503, the update check waits until NTP has set the clock since boot), boot_unconfirmed (409, an install waits until the running slot, which an install selected, has confirmed its boot: until then the slot it would write is the only one known to start), upstream_failed (502), storage_full (507), low_memory (503, an app install refused before its first byte: the new app would not fit in RAM next to the running one), internal (500)."
+        "description": "The one error shape. Status says whose fault: 4xx the caller's, 5xx the speaker's. code says what went wrong: invalid_request (400), not_found (404), method_not_allowed (405), forbidden (403), signature_invalid (403, an upload's signature is missing or does not verify), confirm_required (428, or 400 for an app upload, the X-SoundTap-Confirm it needs), not_confirmed (403, nobody held a button on the speaker in time), confirm_superseded (409, a newer request took this one's place in the wait for the button), busy (409 or 503, another operation is running), conflict (409, the speaker's state does not allow it), timeout (408, 504), too_large (413, a request body past the route's limit), package_rejected (400, 415), precondition_failed (412), unsupported (501), unavailable (503), clock_not_set (503, the update check waits until NTP has set the clock since boot), boot_unconfirmed (409, an install waits until the running slot, which an install selected, has confirmed its boot: until then the slot it would write is the only one known to start), upstream_failed (502), feed_failed (502, a podcast's own server failed or did not answer), storage_full (507), low_memory (503, an app install refused before its first byte: the new app would not fit in RAM next to the running one), internal (500)."
       },
       "Preset": {
         "type": "object",
@@ -5849,6 +6133,20 @@
             "type": "boolean",
             "description": "Next and previous work through the transport keys: a media server's folder, or a phone on Bluetooth that offers a player, which also takes PLAY and PAUSE."
           },
+          "podcast": {
+            "type": "object",
+            "description": "The podcast episode that plays, on the UPNP source; absent for anything else. It is there from the moment the podcast is asked for, also when it then fails.",
+            "properties": {
+              "feed": {
+                "type": "string"
+              },
+              "episode": {
+                "type": "string",
+                "description": "The episode's id; empty while it is looked up, and when that failed."
+              }
+            },
+            "required": ["feed", "episode"]
+          },
           "failed": {
             "type": "boolean",
             "description": "This selection ended without ever playing."
@@ -5917,6 +6215,154 @@
           }
         },
         "required": ["source", "name", "location", "art", "stoppedAt"]
+      },
+      "Podcasts": {
+        "type": "object",
+        "properties": {
+          "shows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PodcastShow"
+            }
+          },
+          "progress": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PodcastProgress"
+            }
+          }
+        },
+        "required": ["shows", "progress"]
+      },
+      "PodcastShow": {
+        "type": "object",
+        "properties": {
+          "feed": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "art": {
+            "type": "string"
+          },
+          "gone": {
+            "type": "boolean",
+            "description": "No longer followed; only between speakers."
+          },
+          "updated": {
+            "type": "integer",
+            "description": "When it was followed or unfollowed, in milliseconds since 1970."
+          }
+        },
+        "required": ["feed", "name", "updated"]
+      },
+      "PodcastProgress": {
+        "type": "object",
+        "description": "How far the household got in one episode.",
+        "properties": {
+          "feed": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "The episode's id."
+          },
+          "title": {
+            "type": "string",
+            "description": "Like show, art and url only of an unfinished episode."
+          },
+          "show": {
+            "type": "string",
+            "description": "The show's name."
+          },
+          "art": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "positionMs": {
+            "type": "integer"
+          },
+          "durationMs": {
+            "type": "integer"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "Heard to the end."
+          },
+          "updated": {
+            "type": "integer",
+            "description": "When it was last heard, in milliseconds since 1970."
+          }
+        },
+        "required": ["feed", "id", "updated"]
+      },
+      "Podcast": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "art": {
+            "type": "string"
+          },
+          "episodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Episode"
+            }
+          }
+        },
+        "required": ["name", "art", "episodes"]
+      },
+      "Episode": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The episode's guid, or its address."
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "art": {
+            "type": "string",
+            "description": "Absent when the episode has no picture of its own."
+          },
+          "published": {
+            "type": "integer",
+            "description": "Milliseconds since 1970; absent when the feed does not say."
+          },
+          "durationMs": {
+            "type": "integer",
+            "description": "Absent when the feed does not say."
+          }
+        },
+        "required": ["id", "title", "url"]
+      },
+      "NewEpisode": {
+        "type": "object",
+        "properties": {
+          "feed": {
+            "type": "string"
+          },
+          "show": {
+            "type": "string",
+            "description": "The show's name."
+          },
+          "art": {
+            "type": "string"
+          },
+          "episode": {
+            "$ref": "#/components/schemas/Episode"
+          }
+        },
+        "required": ["feed", "show", "art", "episode"]
       },
       "Favorite": {
         "type": "object",
@@ -6453,14 +6899,14 @@
         "properties": {
           "source": {
             "type": "string",
-            "description": "TUNEIN or SPOTIFY."
+            "description": "TUNEIN, SPOTIFY or PODCAST."
           },
           "name": {
             "type": "string"
           },
           "location": {
             "type": "string",
-            "description": "A TuneIn guide id, a stream URL or a Spotify URI."
+            "description": "A TuneIn guide id, a stream URL, a Spotify URI, or for a podcast new:, resume: or latest: and its feed's address."
           },
           "art": {
             "type": "string"

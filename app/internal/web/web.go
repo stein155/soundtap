@@ -29,6 +29,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/install"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/nowplaying"
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/recent"
 	"github.com/stein155/soundtap/app/internal/release"
 	"github.com/stein155/soundtap/app/internal/safego"
@@ -231,6 +232,8 @@ type Server struct {
 	recentArtTried sync.Map              // recent station locations whose logo was looked up
 	presetArtTried sync.Map              // preset station ids whose logo was looked up
 	favoritesStore *favorites.Store      // saved favorites
+	podcasts       *podcasts.Service     // the household's podcasts
+	podcastSync    *podcastSync          // tells the other speakers what changed of them
 	pairs          *pairedClients        // API clients paired with a press (POST /api/pair)
 	presetsLoadErr func() error          // what opening presets.json found; nil = not wired
 
@@ -295,6 +298,8 @@ func (s *Server) Run(ctx context.Context) {
 
 	safego.Go("web.alarm", func() { s.runAlarm(ctx, alarmEvery) })
 	safego.Go("web.household", func() { s.household.Run(ctx) })
+	safego.Go("web.podcasts", func() { s.podcasts.Run(ctx) })
+	safego.Go("web.podcastSync", func() { s.syncPodcasts(ctx) })
 	s.hub.run(ctx)
 }
 

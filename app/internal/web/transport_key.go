@@ -67,7 +67,11 @@ func (s *Server) postKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = s.backend.Key(r.Context(), body.Key)
+	skipped, err := s.skipPodcast(r.Context(), body.Key)
+	if !skipped {
+		err = s.backend.Key(r.Context(), body.Key)
+	}
+
 	if err != nil {
 		s.fail(w, "key failed", err)
 

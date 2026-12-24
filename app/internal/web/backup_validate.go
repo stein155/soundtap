@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/stein155/soundtap/app/internal/favorites"
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/store"
@@ -72,6 +73,13 @@ func (b *backup) validate() error {
 	err = validateFavorites(b.Favorites)
 	if err != nil {
 		return err
+	}
+
+	if b.Podcasts != nil {
+		err = b.Podcasts.Check()
+		if err != nil {
+			return fmt.Errorf("podcasts: %w", err)
+		}
 	}
 
 	return validatePresets(b.Presets)
@@ -234,6 +242,11 @@ func checkBackupPresetSource(preset *store.Preset) error {
 		u, err := url.Parse(preset.Location)
 		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 			return fmt.Errorf("preset %d %w", preset.Slot, errNoUPnPLocation)
+		}
+	case podcasts.Source:
+		_, err := podcasts.ParsePick(preset.Location)
+		if err != nil {
+			return fmt.Errorf("preset %d: %w", preset.Slot, err)
 		}
 	case sourceSpotify:
 		if !validSpotifyPreset(preset.Location) {

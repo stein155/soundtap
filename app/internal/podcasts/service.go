@@ -1,0 +1,551 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package podcasts
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/safehttp"
+)
+
+const (
+	// feedFresh is how long a feed read before is good enough: shows add an episode a day
+	// at most, and a page asks several times.
+	feedFresh = 15 * time.Minute
+	// maxFeeds is how many feeds stay in memory, about 15 KB each.
+	maxFeeds = MaxShows
+	// maxFetches is how many feeds are read at once.
+	maxFetches = 3
+	// checkpointEvery is how often the place in a playing episode is written: often enough
+	// for a power cut, seldom enough for the flash. A pause or a stop writes it at once.
+	checkpointEvery = 10 * time.Minute
+	// askTimeout bounds finding the episode a preset asks for.
+	askTimeout = feedTimeout + 5*time.Second
+)
+
+// ErrNoEpisode: the show does not list the episode asked for.
+var ErrNoEpisode = errors.New("no such episode")
+
+// ErrUnread: the show's server did not give its feed, which is not the speaker failing.
+var ErrUnread = errors.New("feed not read")
+
+// How far the next and previous keys move a podcast, as the page's own buttons do.
+const (
+	Ahead = 30 * time.Second
+	Back  = -15 * time.Second
+)
+
+// Hooks connect the podcasts to the speaker.
+type Hooks struct {
+	// Ask finds the episode that location means and answers with StartPodcast or
+	// FailPodcast. It runs on its own goroutine: finding it reads the show's feed.
+	Ask func(claim uint64, location string)
+	// Left says that TakePodcasts has something new. It runs on whatever changed the
+	// speaker, so it must return at once.
+	Left func()
+}
+
+// Speaker is what plays the episodes (speakerstate.Speaker).
+type Speaker interface {
+	SetPodcasts(hooks Hooks)
+	StartPodcast(claim uint64, track *Track) bool
+	FailPodcast(claim uint64, reason string)
+	PlayPodcast(ctx context.Context, track *Track, ask string) error
+	Podcast() Played
+	TakePodcasts() []Played
+}
+
+// Fresh is the newest episode of a followed show.
+type Fresh struct {
+	Feed    string  `json:"feed"`
+	Show    string  `json:"show"`
+	Art     string  `json:"art"`
+	Episode Episode `json:"episode"`
+}
+
+// Service plays podcasts on a speaker and keeps how far they got.
+type Service struct {
+	store   *Store
+	speaker Speaker // nil without one: only the lists work then
+	client  *http.Client
+	log     *slog.Logger
+	// changed hears a change made here, for the other speakers of the household. One that
+	// came from another speaker is not passed on.
+	changed func()
+
+	left    chan struct{}
+	fetches chan struct{}
+	// absorbing keeps what was heard in the order it was heard in.
+	absorbing sync.Mutex
+
+	mu    sync.Mutex
+	feeds map[string]cachedFeed
+}
+
+type cachedFeed struct {
+	feed Feed
+	at   time.Time
+}
+
+// New is the podcasts of store on speaker; changed is called after each change made here.
+func New(store *Store, speaker Speaker, changed func(), log *slog.Logger) *Service {
+	service := &Service{
+		store: store, speaker: speaker, changed: changed, log: log,
+		client: &http.Client{Transport: safehttp.SafeTransport()},
+		left:   make(chan struct{}, 1), fetches: make(chan struct{}, maxFetches),
+		feeds: map[string]cachedFeed{},
+	}
+	if speaker != nil {
+		speaker.SetPodcasts(Hooks{Ask: service.ask, Left: service.nudge})
+	}
+
+	return service
+}
+
+// Run keeps how far the episodes get, until ctx ends.
+func (s *Service) Run(ctx context.Context) {
+	if s.speaker == nil {
+		return
+	}
+
+	checkpoint := time.NewTicker(checkpointEvery)
+	defer checkpoint.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.left:
+			s.absorb()
+		case <-checkpoint.C:
+			s.absorb()
+			s.checkpoint()
+		}
+	}
+}
+
+// Store is the shows and positions themselves.
+func (s *Service) Store() *Store { return s.store }
+
+// State is the shows followed and how far the episodes are, the one that plays included.
+func (s *Service) State() State {
+	state := s.store.State()
+	state.Shows = followed(state.Shows)
+
+	if s.speaker == nil {
+		return state
+	}
+
+	played := s.speaker.Podcast()
+	if played.Track == nil {
+		return state
+	}
+
+	now := played.progress()
+	now.Updated = time.Now().UnixMilli()
+	state.Progress = slices.DeleteFunc(state.Progress, func(x Progress) bool { return same(&x, &now) })
+	state.Progress = slices.Insert(state.Progress, 0, now)
+
+	return state
+}
+
+// ErrRefused is a state no speaker would have made.
+var ErrRefused = errors.New("podcasts refused")
+
+// Merge takes in what another speaker knows. It is not passed on: that speaker tells the
+// others itself.
+func (s *Service) Merge(theirs State) error {
+	err := theirs.Check()
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrRefused, err)
+	}
+
+	s.absorb()
+
+	_, err = s.store.Merge(theirs)
+
+	return err
+}
+
+// Restore takes in the podcasts of a backup, and tells the other speakers.
+func (s *Service) Restore(state State) error {
+	err := s.store.Restore(state)
+	if err == nil {
+		s.changed()
+	}
+
+	return err
+}
+
+// Follow follows a show for the household.
+func (s *Service) Follow(show Show) error {
+	err := s.store.Follow(show)
+	if err == nil {
+		s.changed()
+	}
+
+	return err
+}
+
+// Unfollow stops following a show for the household.
+func (s *Service) Unfollow(feed string) error {
+	err := s.store.Unfollow(feed)
+	if err == nil {
+		s.changed()
+	}
+
+	return err
+}
+
+// Feed is a show with its newest episodes. A feed that does not answer now is given as it
+// was read last.
+func (s *Service) Feed(ctx context.Context, address string) (Feed, error) {
+	known, stale := s.cached(address)
+	if stale && time.Since(known.at) < feedFresh {
+		return known.feed, nil
+	}
+
+	select {
+	case s.fetches <- struct{}{}:
+	case <-ctx.Done():
+		return known.feed, orStale(stale, ctx.Err())
+	}
+
+	defer func() { <-s.fetches }()
+
+	feed, err := fetchFeed(ctx, s.client, address)
+	if err != nil {
+		s.log.Info("podcast feed not read", "feed", safehttp.LogURL(address), "err", err)
+
+		return known.feed, orStale(stale, fmt.Errorf("%w: %w", ErrUnread, err))
+	}
+
+	s.remember(address, &feed)
+
+	return feed, nil
+}
+
+// orStale forgets err when there is an older answer to give.
+//
+//nolint:revive // flag-parameter: whether there is one is what decides.
+func orStale(known bool, err error) error {
+	if known {
+		return nil
+	}
+
+	return err
+}
+
+// News is the newest episode of every show followed, the newest first. A show whose feed
+// does not answer before ctx ends is left out.
+func (s *Service) News(ctx context.Context) []Fresh {
+	shows := followed(s.store.State().Shows)
+	found := make([]*Fresh, len(shows))
+
+	var wait sync.WaitGroup
+
+	for index := range shows {
+		show := &shows[index]
+
+		wait.Add(1)
+		safego.Go("podcasts.news", func() {
+			defer wait.Done()
+
+			feed, err := s.Feed(ctx, show.Feed)
+			if err != nil {
+				return
+			}
+
+			found[index] = &Fresh{
+				Feed: show.Feed, Show: show.Name, Art: cmp.Or(show.Art, feed.Art), Episode: feed.Episodes[0],
+			}
+		})
+	}
+
+	wait.Wait()
+
+	out := make([]Fresh, 0, len(shows))
+
+	for _, fresh := range found {
+		if fresh != nil {
+			out = append(out, *fresh)
+		}
+	}
+
+	slices.SortStableFunc(out, func(a, b Fresh) int {
+		return cmp.Compare(b.Episode.Published, a.Episode.Published)
+	})
+
+	return out
+}
+
+// Play plays an episode, or with an empty one what kind picks, from where it was left.
+func (s *Service) Play(ctx context.Context, feed, episode, kind string) error {
+	var (
+		track *Track
+		err   error
+	)
+
+	if episode == "" {
+		track, err = s.pick(ctx, Pick{Kind: kind, Feed: feed})
+	} else {
+		track, err = s.episode(ctx, feed, episode)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	goOn := Pick{Kind: PickResume, Feed: feed}
+
+	return s.speaker.PlayPodcast(ctx, track, goOn.Location()) //nolint:wrapcheck // its own words
+}
+
+func (s *Service) nudge() {
+	select {
+	case s.left <- struct{}{}:
+	default: // already told
+	}
+}
+
+// absorb keeps how far the podcasts got that stopped.
+func (s *Service) absorb() {
+	if s.speaker == nil {
+		return
+	}
+
+	s.absorbing.Lock()
+	defer s.absorbing.Unlock()
+
+	kept := false
+
+	for _, played := range s.speaker.TakePodcasts() {
+		kept = s.keep(&played) || kept
+	}
+
+	if kept {
+		s.changed()
+	}
+}
+
+// checkpoint keeps the place in the episode that plays, for a power cut. The other speakers
+// hear of it once it stops.
+func (s *Service) checkpoint() {
+	played := s.speaker.Podcast()
+	if played.Track != nil && played.Running {
+		_ = s.keep(&played)
+	}
+}
+
+// keep writes how far an episode got; it reports whether there was something to write.
+func (s *Service) keep(played *Played) bool {
+	progress := played.progress()
+	if played.Position < nothingHeard && s.heard(progress.Feed)[progress.ID].Updated == 0 {
+		return false
+	}
+
+	err := s.store.Heard(&progress)
+	if err != nil {
+		if !errors.Is(err, ErrClosed) {
+			s.log.Warn("podcast position not saved", "err", err)
+		}
+
+		return false
+	}
+
+	return true
+}
+
+// known is heard with the place of this moment for the episode that plays: asked for again,
+// it goes on from there, not from where it was left the time before.
+func (s *Service) known(feed string) map[string]Progress {
+	played := s.speaker.Podcast()
+
+	s.absorb()
+
+	heard := s.heard(feed)
+	if played.Track != nil && played.Track.Feed == feed {
+		now := played.progress()
+		now.Updated = time.Now().UnixMilli()
+		heard[now.ID] = now
+	}
+
+	return heard
+}
+
+// heard is what is kept of a show's episodes, by their id.
+func (s *Service) heard(feed string) map[string]Progress {
+	out := map[string]Progress{}
+
+	state := s.store.State()
+	for i := range state.Progress {
+		if state.Progress[i].Feed == feed {
+			out[state.Progress[i].ID] = state.Progress[i]
+		}
+	}
+
+	return out
+}
+
+func (s *Service) cached(address string) (cachedFeed, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	known, ok := s.feeds[address]
+
+	return known, ok
+}
+
+func (s *Service) remember(address string, feed *Feed) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, known := s.feeds[address]; !known && len(s.feeds) >= maxFeeds {
+		oldest := ""
+		for key, entry := range s.feeds {
+			if oldest == "" || entry.at.Before(s.feeds[oldest].at) {
+				oldest = key
+			}
+		}
+
+		delete(s.feeds, oldest)
+	}
+
+	s.feeds[address] = cachedFeed{feed: *feed, at: time.Now()}
+}
+
+// ask answers the speaker's Hooks.Ask.
+func (s *Service) ask(claim uint64, location string) {
+	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
+	defer cancel()
+
+	pick, err := ParsePick(location)
+	if err != nil {
+		s.speaker.FailPodcast(claim, reason(err))
+
+		return
+	}
+
+	track, err := s.pick(ctx, pick)
+	if err != nil {
+		s.log.Warn("podcast did not start", "feed", safehttp.LogURL(pick.Feed), "pick", pick.Kind, "err", err)
+		s.speaker.FailPodcast(claim, reason(err))
+
+		return
+	}
+
+	if s.speaker.StartPodcast(claim, track) {
+		s.log.Info("play podcast", "show", track.Show, "episode", track.Title, "from", track.Start)
+	}
+}
+
+// pick finds the episode a Pick means.
+func (s *Service) pick(ctx context.Context, pick Pick) (*Track, error) {
+	heard := s.known(pick.Feed)
+
+	feed, err := s.Feed(ctx, pick.Feed)
+	if err == nil {
+		episode := choose(pick.Kind, feed.Episodes, heard)
+
+		return s.track(pick.Feed, &feed, &episode, heard), nil
+	}
+
+	if last := lastUnfinished(heard); pick.Kind == PickResume && last != nil {
+		return last.track(), nil
+	}
+
+	return nil, err
+}
+
+// episode finds an episode by its id. One the feed no longer lists is still known while it
+// is unfinished.
+func (s *Service) episode(ctx context.Context, address, episodeID string) (*Track, error) {
+	heard := s.known(address)
+
+	feed, err := s.Feed(ctx, address)
+	if err == nil {
+		at := slices.IndexFunc(feed.Episodes, func(x Episode) bool { return x.ID == episodeID })
+		if at >= 0 {
+			return s.track(address, &feed, &feed.Episodes[at], heard), nil
+		}
+
+		err = ErrNoEpisode
+	}
+
+	if known := heard[episodeID]; known.URL != "" {
+		return known.track(), nil
+	}
+
+	return nil, err
+}
+
+// track is episode, from where it was left.
+func (s *Service) track(address string, feed *Feed, episode *Episode, heard map[string]Progress) *Track {
+	track := &Track{
+		Feed: address, Episode: episode.ID, URL: episode.URL, Title: episode.Title,
+		Show: feed.Name, Art: cmp.Or(episode.Art, feed.Art), Start: 0,
+		Duration: time.Duration(episode.DurationMs) * time.Millisecond,
+	}
+
+	for _, show := range s.store.State().Shows {
+		if show.Feed == address && !show.Gone {
+			track.Show = show.Name
+		}
+	}
+
+	if at := heard[episode.ID]; !at.Done {
+		track.Start = time.Duration(at.PositionMs) * time.Millisecond
+	}
+
+	return track
+}
+
+// track is the episode as its progress remembers it.
+func (p *Progress) track() *Track {
+	return &Track{
+		Feed: p.Feed, Episode: p.ID, URL: p.URL, Title: p.Title, Show: p.Show, Art: p.Art,
+		Start:    time.Duration(p.PositionMs) * time.Millisecond,
+		Duration: time.Duration(p.DurationMs) * time.Millisecond,
+	}
+}
+
+func lastUnfinished(heard map[string]Progress) *Progress {
+	var last *Progress
+
+	for id := range heard {
+		left := heard[id]
+		if !left.Done && left.URL != "" && (last == nil || left.Updated > last.Updated) {
+			last = &left
+		}
+	}
+
+	return last
+}
+
+// reason says in a few words why a podcast did not start, as the player does for a station.
+func reason(err error) string {
+	if _, ok := errors.AsType[*net.DNSError](err); ok {
+		return "DNS lookup failed"
+	}
+
+	if errors.Is(err, ErrNoFeed) || errors.Is(err, ErrNoEpisode) || errors.Is(err, ErrLocation) {
+		return "no stream address"
+	}
+
+	if _, ok := errors.AsType[safehttp.HTTPStatusError](err); ok {
+		return "no stream address"
+	}
+
+	return "cannot connect"
+}

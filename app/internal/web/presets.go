@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/safehttp"
 	"github.com/stein155/soundtap/app/internal/speaker"
@@ -149,27 +150,14 @@ func (s *Server) setPreset(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), presetWriteTimeout)
 	defer cancel()
 
+	if preset.Source == podcasts.Source {
+		s.setPodcastPreset(ctx, w, &preset)
+
+		return
+	}
+
 	if preset.Source == sourceSpotify {
-		// A Spotify URI is all a Spotify preset holds: no account data, no token.
-		// The stock cloud mirror has no way to play it, so it is not mirrored.
-		if !validSpotifyPreset(preset.Location) {
-			s.badRequest(w, "valid spotify uri required", nil)
-
-			return
-		}
-
-		preset.StationID, preset.Type = "", "uri"
-
-		storeErr := s.backend.StorePreset(ctx, slot, sourceSpotify, "uri", preset.Location, preset.Name, preset.Logo)
-		if storeErr != nil {
-			s.fail(w, "save failed", storeErr)
-
-			return
-		}
-
-		s.log.Info("store preset", "slot", slot, "spotify", preset.Location, "name", preset.Name)
-		s.hub.nudge()
-		writeJSON(w, http.StatusOK, preset)
+		s.setSpotifyPreset(ctx, w, &preset)
 
 		return
 	}
@@ -203,6 +191,30 @@ func (s *Server) setPreset(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.log.Info("store preset", "slot", slot, "station", safehttp.LogURL(preset.StationID), "name", preset.Name)
+	s.hub.nudge()
+	writeJSON(w, http.StatusOK, preset)
+}
+
+// setSpotifyPreset puts a Spotify URI on a preset. It is all such a preset holds: no
+// account data, no token. The stock cloud mirror has no way to play it, so it is not
+// mirrored.
+func (s *Server) setSpotifyPreset(ctx context.Context, w http.ResponseWriter, preset *store.Preset) {
+	if !validSpotifyPreset(preset.Location) {
+		s.badRequest(w, "valid spotify uri required", nil)
+
+		return
+	}
+
+	preset.StationID, preset.Type = "", "uri"
+
+	err := s.backend.StorePreset(ctx, preset.Slot, sourceSpotify, "uri", preset.Location, preset.Name, preset.Logo)
+	if err != nil {
+		s.fail(w, "save failed", err)
+
+		return
+	}
+
+	s.log.Info("store preset", "slot", preset.Slot, "spotify", preset.Location, "name", preset.Name)
 	s.hub.nudge()
 	writeJSON(w, http.StatusOK, preset)
 }

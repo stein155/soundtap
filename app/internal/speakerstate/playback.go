@@ -78,6 +78,7 @@ func (s *Speaker) BeginBuffering(source string) uint64 {
 		return 0
 	}
 
+	s.holdPodcastLocked()
 	s.playGen++
 	s.playStatus = stateBuffering
 	s.upnp.ended = false
@@ -109,6 +110,7 @@ func (s *Speaker) StallPlayback(gen uint64) bool {
 		return false
 	}
 
+	s.holdPodcastLocked()
 	s.playStatus = stateBuffering
 	notify := s.onPlayChange
 	s.unlock()
@@ -173,6 +175,7 @@ func (s *Speaker) EndPlayback(gen uint64) {
 		return
 	}
 
+	s.holdPodcastLocked()
 	s.playStatus = stateStop
 	s.upnp.ended = s.upnp.active
 
@@ -334,7 +337,12 @@ func (s *Speaker) Position() (string, int, int) {
 	defer s.unlock()
 
 	if s.source == sourceUPnP && s.upnp.active {
-		return s.source, int(s.localUPnPPositionLocked().Milliseconds()), int(s.upnp.duration.Milliseconds())
+		position, duration := s.localUPnPPositionLocked(), s.upnp.duration
+		if duration > 0 {
+			duration = max(duration, position) // a podcast can outlast the length its feed gives
+		}
+
+		return s.source, int(position.Milliseconds()), int(duration.Milliseconds())
 	}
 
 	if s.source == sourceStandby || s.source != s.posSource || s.durationMs == 0 {

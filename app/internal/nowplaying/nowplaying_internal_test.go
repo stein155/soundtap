@@ -48,6 +48,32 @@ func TestEnrichAppliesCachedTrack(t *testing.T) {
 	}
 }
 
+// An episode is a file at an http address, as a station of the user's own is. Its title and
+// cover come from its feed and stay, and the file is not opened to look for others.
+func TestEnrichLeavesAPodcastAlone(t *testing.T) {
+	t.Parallel()
+
+	const file = "https://media.example.org/1.mp3"
+
+	enricher := New(nil, nil)
+
+	now := playing(file, "Broncode", "One", "PLAY_STATE")
+	now.Podcast = speaker.Podcast{Feed: "https://feeds.example.org/a.xml", Episode: "1"}
+	now.Art = "https://img.example.org/a.jpg"
+	enricher.Enrich(now)
+
+	if _, asked := enricher.cache[file]; asked {
+		t.Error("the episode's file was opened for a song")
+	}
+
+	seed(enricher, file, "Song", "Artist", "http://cover")
+	enricher.Enrich(now)
+
+	if now.Track != "One" || now.Artist != "" || now.Art != "https://img.example.org/a.jpg" {
+		t.Errorf("enriched = %q/%q/%q", now.Track, now.Artist, now.Art)
+	}
+}
+
 // Tuning back to a station must not show the song it played yesterday.
 func TestEnrichIgnoresAnOldEntry(t *testing.T) {
 	t.Parallel()

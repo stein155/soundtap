@@ -49,8 +49,16 @@ type NowPlaying struct {
 	// FailReason is a few words on why a Failed selection failed (DNS, connect, TLS, no stream
 	// address); the player may still be retrying it in the background.
 	FailReason string `json:"failReason,omitempty"`
+	// Podcast is the episode that plays, on the UPNP source; empty for anything else.
+	Podcast Podcast `json:"podcast,omitzero"`
 	// Unheard: this selection has not played a sample yet, paused or not.
 	Unheard bool `json:"-"`
+}
+
+// Podcast names an episode: its show's feed and its own id in it.
+type Podcast struct {
+	Feed    string `json:"feed"`
+	Episode string `json:"episode"`
 }
 
 // Preset is one of the speaker's native preset buttons, as reported by /presets.

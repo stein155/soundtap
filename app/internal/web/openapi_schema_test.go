@@ -46,9 +46,14 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 		t.Fatalf("add alarm: %d %s", rec.Code, rec.Body)
 	}
 
+	const show = `{"feed":"https://feeds.example.org/a.xml","name":"Broncode"}`
+	if rec := do(t, handler, "POST", "/api/podcasts", show); rec.Code != 204 {
+		t.Fatalf("follow podcast: %d %s", rec.Code, rec.Body)
+	}
+
 	for _, path := range []string{
 		"/api/info", "/api/version", "/api/settings", "/api/now", "/api/presets", "/api/recent",
-		"/api/favorites", "/api/alarms",
+		"/api/favorites", "/api/alarms", "/api/podcasts",
 		"/api/volume", "/api/sleep", "/api/devices", "/api/channel", "/api/position", "/api/health",
 	} {
 		checkResponse(t, spec, path, do(t, handler, "GET", path, ""))

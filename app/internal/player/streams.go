@@ -22,6 +22,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/readahead"
+	"github.com/stein155/soundtap/app/internal/safehttp"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/tunein"
 	"github.com/stein155/soundtap/app/internal/upnp"
@@ -393,6 +394,10 @@ func failReason(err error) string {
 		invalid x509.CertificateInvalidError
 		opErr   *net.OpError
 	)
+
+	if _, ok := errors.AsType[safehttp.HTTPStatusError](err); ok {
+		return reasonNoStream
+	}
 
 	switch {
 	case errors.Is(err, tunein.ErrNoStreams), errors.Is(err, tunein.ErrNoPlayable), errors.Is(err, errNoMediaIn):

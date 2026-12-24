@@ -480,7 +480,7 @@ func panelChords(ctx context.Context, wiring *audioWiring, feedback func(string)
 	disp, shutdown, log := wiring.disp, wiring.shutdown, wiring.log
 	stores := []io.Closer{
 		wiring.lookups, wiring.set, wiring.st, // the lookups first: they write presets
-		closerFunc(wiring.web.CloseHistory), // the recent list and the favorites
+		closerFunc(wiring.web.CloseHistory), // the recent list, the favorites and the podcasts
 		tuneinStreams,
 	}
 	wifiConf := filepath.Join(filepath.Dir(wiring.home), "wifi.conf")

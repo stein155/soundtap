@@ -161,6 +161,10 @@ func (e *Enricher) Enrich(playing *speaker.NowPlaying) {
 		return
 	}
 
+	if playing.Podcast.Feed != "" {
+		return // its feed names the episode and its cover: nothing to look for in the file
+	}
+
 	if playing.Art == speaker.InternetRadioIcon {
 		playing.Art = ""
 	}

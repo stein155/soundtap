@@ -1059,7 +1059,7 @@ export interface paths {
         put?: never;
         /**
          * Send a transport key
-         * @description What a grouped follower sends its leader for PLAY, PAUSE, PLAY_PAUSE, STOP, NEXT_TRACK and PREV_TRACK. Half of a stereo pair (channel left or right) also sends POWER and PRESET_1 to PRESET_6. Any other key is refused.
+         * @description What a grouped follower sends its leader for PLAY, PAUSE, PLAY_PAUSE, STOP, NEXT_TRACK and PREV_TRACK. Half of a stereo pair (channel left or right) also sends POWER and PRESET_1 to PRESET_6. Any other key is refused. While a podcast plays, NEXT_TRACK goes 30 seconds ahead and PREV_TRACK 15 seconds back.
          */
         post: {
             parameters: {
@@ -1158,7 +1158,7 @@ export interface paths {
         get?: never;
         /**
          * Store a preset
-         * @description Puts a station or Spotify playlist on a preset button.
+         * @description Puts a station, a Spotify playlist or a podcast on a preset button. A podcast has source PODCAST and as location what a press starts, new: (the newest not heard yet), resume: (where it was left) or latest: (always the newest), followed by its feed's address.
          */
         put: {
             parameters: {
@@ -1275,6 +1275,335 @@ export interface paths {
                         "application/json": {
                             status?: string;
                         };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/podcasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get your podcasts
+         * @description The shows the household follows and how far it got in their episodes, the last heard first. The episode that plays now is in it with its place of this moment. Every speaker keeps all of it.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Podcasts"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Follow a podcast
+         * @description At most 50. The other speakers of the household follow along.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "feed": "https://feeds.example.org/broncode.xml",
+                     *       "name": "Broncode"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description The address of the show's RSS feed, on the public internet. */
+                        feed: string;
+                        name: string;
+                        /** @description The address of its picture. */
+                        art?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Followed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        /**
+         * Stop following a podcast
+         * @description What was heard of it stays known.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "feed": "https://feeds.example.org/broncode.xml"
+                     *     }
+                     */
+                    "application/json": {
+                        feed: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description No longer followed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/podcasts/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the newest episodes
+         * @description The newest episode of every show followed, the newest first. A show whose feed does not answer in time is left out.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewEpisode"][];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/podcasts/episodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a podcast's episodes
+         * @description Reads the show's feed and answers its newest episodes, at most 30. The show does not have to be followed.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /**
+                     * @description The address of the show's RSS feed.
+                     * @example https://feeds.example.org/broncode.xml
+                     */
+                    feed: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Podcast"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/podcasts/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Play a podcast
+         * @description Plays one episode, or the one that pick means, from where it was left. It plays on the UPNP source; seek, pause and position work as for any track with an end. A 404 means that the feed is no podcast or no longer has the episode; feed_failed that its server did not answer.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "feed": "https://feeds.example.org/broncode.xml",
+                     *       "pick": "new"
+                     *     }
+                     */
+                    "application/json": {
+                        feed: string;
+                        /** @description The episode's id. Without it, pick chooses. */
+                        episode?: string;
+                        /**
+                         * @description new: the newest not heard yet. resume (the default): the one listened to last. latest: always the newest.
+                         * @enum {string}
+                         */
+                        pick?: "new" | "resume" | "latest";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/podcasts/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange podcasts with another speaker
+         * @description What the speakers of a household use to stay the same: of each show and episode the newest change wins. Answers all this speaker knows afterwards.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "shows": [],
+                     *       "progress": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Podcasts"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Podcasts"];
                     };
                 };
                 default: components["responses"]["Error"];
@@ -5978,7 +6307,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description The one error shape. Status says whose fault: 4xx the caller's, 5xx the speaker's. code says what went wrong: invalid_request (400), not_found (404), method_not_allowed (405), forbidden (403), signature_invalid (403, an upload's signature is missing or does not verify), confirm_required (428, or 400 for an app upload, the X-SoundTap-Confirm it needs), not_confirmed (403, nobody held a button on the speaker in time), confirm_superseded (409, a newer request took this one's place in the wait for the button), busy (409 or 503, another operation is running), conflict (409, the speaker's state does not allow it), timeout (408, 504), too_large (413, a request body past the route's limit), package_rejected (400, 415), precondition_failed (412), unsupported (501), unavailable (503), clock_not_set (503, the update check waits until NTP has set the clock since boot), boot_unconfirmed (409, an install waits until the running slot, which an install selected, has confirmed its boot: until then the slot it would write is the only one known to start), upstream_failed (502), storage_full (507), low_memory (503, an app install refused before its first byte: the new app would not fit in RAM next to the running one), internal (500). */
+        /** @description The one error shape. Status says whose fault: 4xx the caller's, 5xx the speaker's. code says what went wrong: invalid_request (400), not_found (404), method_not_allowed (405), forbidden (403), signature_invalid (403, an upload's signature is missing or does not verify), confirm_required (428, or 400 for an app upload, the X-SoundTap-Confirm it needs), not_confirmed (403, nobody held a button on the speaker in time), confirm_superseded (409, a newer request took this one's place in the wait for the button), busy (409 or 503, another operation is running), conflict (409, the speaker's state does not allow it), timeout (408, 504), too_large (413, a request body past the route's limit), package_rejected (400, 415), precondition_failed (412), unsupported (501), unavailable (503), clock_not_set (503, the update check waits until NTP has set the clock since boot), boot_unconfirmed (409, an install waits until the running slot, which an install selected, has confirmed its boot: until then the slot it would write is the only one known to start), upstream_failed (502), feed_failed (502, a podcast's own server failed or did not answer), storage_full (507), low_memory (503, an app install refused before its first byte: the new app would not fit in RAM next to the running one), internal (500). */
         Error: {
             /** @description What went wrong, in English, for a person. Its wording may change in any release. */
             error: string;
@@ -5986,7 +6315,7 @@ export interface components {
              * @description What went wrong, for a program: stable across releases, so a client says it in its own language. The list is open: treat a code you do not know as the generic failure the status says.
              * @enum {string}
              */
-            code: "invalid_request" | "not_found" | "method_not_allowed" | "forbidden" | "signature_invalid" | "confirm_required" | "not_confirmed" | "confirm_superseded" | "busy" | "conflict" | "timeout" | "too_large" | "package_rejected" | "precondition_failed" | "unsupported" | "unavailable" | "clock_not_set" | "boot_unconfirmed" | "upstream_failed" | "storage_full" | "low_memory" | "internal";
+            code: "invalid_request" | "not_found" | "method_not_allowed" | "forbidden" | "signature_invalid" | "confirm_required" | "not_confirmed" | "confirm_superseded" | "busy" | "conflict" | "timeout" | "too_large" | "package_rejected" | "precondition_failed" | "unsupported" | "unavailable" | "clock_not_set" | "boot_unconfirmed" | "upstream_failed" | "feed_failed" | "storage_full" | "low_memory" | "internal";
         };
         Preset: {
             slot: number;
@@ -6136,6 +6465,12 @@ export interface components {
             playStatus: string;
             /** @description Next and previous work through the transport keys: a media server's folder, or a phone on Bluetooth that offers a player, which also takes PLAY and PAUSE. */
             canSkip?: boolean;
+            /** @description The podcast episode that plays, on the UPNP source; absent for anything else. It is there from the moment the podcast is asked for, also when it then fails. */
+            podcast?: {
+                feed: string;
+                /** @description The episode's id; empty while it is looked up, and when that failed. */
+                episode: string;
+            };
             /** @description This selection ended without ever playing. */
             failed?: boolean;
             /** @description A few words on why a failed selection failed (DNS lookup failed, cannot connect, TLS failed, no stream address); the speaker may still be retrying it in the background. */
@@ -6159,6 +6494,61 @@ export interface components {
             art: string;
             /** Format: date-time */
             stoppedAt: string;
+        };
+        Podcasts: {
+            shows: components["schemas"]["PodcastShow"][];
+            progress: components["schemas"]["PodcastProgress"][];
+        };
+        PodcastShow: {
+            feed: string;
+            name: string;
+            art?: string;
+            /** @description No longer followed; only between speakers. */
+            gone?: boolean;
+            /** @description When it was followed or unfollowed, in milliseconds since 1970. */
+            updated: number;
+        };
+        /** @description How far the household got in one episode. */
+        PodcastProgress: {
+            feed: string;
+            /** @description The episode's id. */
+            id: string;
+            /** @description Like show, art and url only of an unfinished episode. */
+            title?: string;
+            /** @description The show's name. */
+            show?: string;
+            art?: string;
+            url?: string;
+            positionMs?: number;
+            durationMs?: number;
+            /** @description Heard to the end. */
+            done?: boolean;
+            /** @description When it was last heard, in milliseconds since 1970. */
+            updated: number;
+        };
+        Podcast: {
+            name: string;
+            art: string;
+            episodes: components["schemas"]["Episode"][];
+        };
+        Episode: {
+            /** @description The episode's guid, or its address. */
+            id: string;
+            title: string;
+            url: string;
+            /** @description Absent when the episode has no picture of its own. */
+            art?: string;
+            /** @description Milliseconds since 1970; absent when the feed does not say. */
+            published?: number;
+            /** @description Absent when the feed does not say. */
+            durationMs?: number;
+        };
+        NewEpisode: {
+            feed: string;
+            /** @description The show's name. */
+            show: string;
+            art: string;
+            episode: components["schemas"]["Episode"];
         };
         Favorite: {
             source: string;
@@ -6350,10 +6740,10 @@ export interface components {
         };
         /** @description What an alarm plays that is on no preset. */
         AlarmItem: {
-            /** @description TUNEIN or SPOTIFY. */
+            /** @description TUNEIN, SPOTIFY or PODCAST. */
             source: string;
             name: string;
-            /** @description A TuneIn guide id, a stream URL or a Spotify URI. */
+            /** @description A TuneIn guide id, a stream URL, a Spotify URI, or for a podcast new:, resume: or latest: and its feed's address. */
             location: string;
             art: string;
         };

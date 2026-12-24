@@ -30,6 +30,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/lpm"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/player"
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/recent"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
@@ -60,6 +61,7 @@ func nvFileReasons() map[string]string {
 		"soundtap/presets.json.settings":      "",
 		"soundtap/presets.json":               "",
 		"soundtap/favorites.json":             "",
+		"soundtap/podcasts.json":              "",
 		"soundtap/recent.json":                "",
 		"soundtap/tunein-streams.json":        "",
 		"soundtap/multiroom-server":           "", // loaded in app/internal/web/nvstate_test.go
@@ -180,6 +182,32 @@ func nvFavoritesFixture() []favorites.Entry {
 	}
 }
 
+// nvPodcastsFixture is the podcasts file of the fixtures, the newest change first.
+func nvPodcastsFixture() podcasts.State {
+	const (
+		feed = "https://feeds.example.com/broncode.xml"
+		art  = "https://example.com/broncode.jpg"
+	)
+
+	return podcasts.State{
+		Shows: []podcasts.Show{
+			{Feed: feed, Name: "Broncode", Art: art, Gone: false, Updated: 1766563200000},
+			{Feed: "https://feeds.example.com/old.xml", Name: "Old", Art: "", Gone: true, Updated: 1766476800000},
+		},
+		Progress: []podcasts.Progress{
+			{
+				Feed: feed, ID: "episode-2", Title: "The second", Show: "Broncode",
+				Art: art, URL: "https://example.com/2.mp3",
+				PositionMs: 1491000, DurationMs: 2573000, Done: false, Updated: 1766563200000,
+			},
+			{
+				Feed: feed, ID: "episode-1", Title: "", Show: "", Art: "", URL: "",
+				PositionMs: 0, DurationMs: 0, Done: true, Updated: 1766476800000,
+			},
+		},
+	}
+}
+
 // nvRecentFixture is the recent file of the fixtures, newest first, as the store keeps it.
 func nvRecentFixture() []recent.Entry {
 	return []recent.Entry{
@@ -263,6 +291,9 @@ func writeNV(t *testing.T, nvDir string) {
 	}
 
 	must(t, favorites.Open(filepath.Join(home, "favorites.json")).Replace(nvFavoritesFixture()))
+
+	_, mergeErr := podcasts.Open(filepath.Join(home, "podcasts.json")).Merge(nvPodcastsFixture())
+	must(t, mergeErr)
 
 	rec := recent.Open(filepath.Join(home, "recent.json"))
 	for _, n := range slices.Backward(nvRecentFixture()) {
@@ -384,6 +415,8 @@ func TestNVRollbackLeavesNewerFilesInPlace(t *testing.T) {
 	for _, name := range []string{"presets.json", "favorites.json", "recent.json", "tunein-streams.json"} {
 		addLaterFieldToEach(t, filepath.Join(home, name))
 	}
+
+	addLaterField(t, filepath.Join(home, "podcasts.json"))
 
 	newer := nvSettingsFixture()
 	newer.SchemaVersion = settings.SchemaVersion + 1
@@ -545,6 +578,9 @@ func loadNV(t *testing.T, nvDir string, wantSettings *settings.Settings) {
 	fav := favorites.Open(filepath.Join(home, "favorites.json"))
 	check("favorites", []any{fav.All(), fav.LoadErr()}, []any{nvFavoritesFixture(), nil})
 
+	pods := podcasts.Open(filepath.Join(home, "podcasts.json"))
+	check("podcasts", []any{pods.State(), pods.LoadErr()}, []any{nvPodcastsFixture(), nil})
+
 	rec := recent.Open(filepath.Join(home, "recent.json"))
 	check("recent", []any{rec.All(), rec.LoadErr()}, []any{nvRecentFixture(), nil})
 
@@ -643,6 +679,9 @@ func saveNV(t *testing.T, nv string) {
 
 	fav := favorites.Open(filepath.Join(home, "favorites.json"))
 	must(t, fav.Replace(fav.All()))
+
+	pods := podcasts.Open(filepath.Join(home, "podcasts.json"))
+	must(t, atomicjson.Write(filepath.Join(home, "podcasts.json"), pods.State(), 0o600))
 
 	rec := recent.Open(filepath.Join(home, "recent.json"))
 	must(t, rec.Record(rec.All()[0]))

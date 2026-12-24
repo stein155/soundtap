@@ -1,0 +1,292 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package podcasts
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// fakeSpeaker records what it is asked to play.
+type fakeSpeaker struct {
+	hooks   Hooks
+	started *Track
+	ask     string
+	failed  string
+	now     Played
+	left    []Played
+}
+
+func (f *fakeSpeaker) SetPodcasts(hooks Hooks) { f.hooks = hooks }
+
+func (f *fakeSpeaker) StartPodcast(_ uint64, track *Track) bool {
+	f.started = track
+
+	return true
+}
+
+func (f *fakeSpeaker) FailPodcast(_ uint64, reason string) { f.failed = reason }
+
+func (f *fakeSpeaker) PlayPodcast(_ context.Context, track *Track, ask string) error {
+	f.started, f.ask = track, ask
+
+	return nil
+}
+
+func (f *fakeSpeaker) Podcast() Played { return f.now }
+
+func (f *fakeSpeaker) TakePodcasts() []Played {
+	left := f.left
+	f.left = nil
+
+	return left
+}
+
+// roundTrip is a feed's server without a network.
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+var errOffline = errors.New("offline")
+
+// service is a service whose feeds all answer with body, and how often one was asked for. An
+// empty body is a network that is away.
+func service(t *testing.T, body *string) (*Service, *fakeSpeaker, *atomic.Int32) {
+	t.Helper()
+
+	now := christmas()
+	speaker, asked, changes := &fakeSpeaker{}, &atomic.Int32{}, &atomic.Int32{}
+	made := New(storeAt(t, &now), speaker, func() { changes.Add(1) }, slog.New(slog.DiscardHandler))
+	made.client = &http.Client{Transport: roundTrip(func(req *http.Request) (*http.Response, error) {
+		asked.Add(1)
+
+		if *body == "" {
+			return nil, errOffline
+		}
+
+		return &http.Response{
+			StatusCode: http.StatusOK, Header: http.Header{}, Request: req,
+			Body: io.NopCloser(strings.NewReader(*body)),
+		}, nil
+	})}
+
+	return made, speaker, asked
+}
+
+func TestAPresetGoesOnWhereItWasLeft(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(3) + item(2) + item(1)
+	made, speaker, asked := service(t, &feed)
+
+	speaker.hooks.Ask(1, "new:"+feedA)
+
+	if speaker.started == nil || speaker.started.Episode != "id-3" || speaker.started.Start != 0 ||
+		speaker.started.Show != "Broncode" {
+		t.Fatalf("started %+v", speaker.started)
+	}
+
+	// Left halfway, and asked for again before the service heard of it.
+	speaker.left = []Played{{Track: speaker.started, Position: 7 * time.Minute, Ended: false, Running: false}}
+	speaker.hooks.Ask(2, "new:"+feedA)
+
+	if speaker.started.Episode != "id-3" || speaker.started.Start != 7*time.Minute {
+		t.Errorf("went on with %+v", speaker.started)
+	}
+
+	speaker.left = []Played{{Track: speaker.started, Position: 22 * time.Minute, Ended: true, Running: false}}
+	speaker.hooks.Ask(3, "new:"+feedA)
+
+	if speaker.started.Episode != "id-2" {
+		t.Errorf("after the newest was heard: %+v", speaker.started)
+	}
+
+	speaker.hooks.Ask(4, "latest:"+feedA)
+
+	if speaker.started.Episode != "id-3" || speaker.started.Start != 0 {
+		t.Errorf("always the newest: %+v", speaker.started)
+	}
+
+	if asked.Load() != 1 {
+		t.Errorf("the feed was read %d times", asked.Load())
+	}
+
+	if len(made.State().Progress) != 1 {
+		t.Errorf("state %+v", made.State())
+	}
+}
+
+// The episode that plays, asked for again, goes on from this moment and not from where it was
+// left the time before.
+func TestWhatPlaysGoesOnFromWhereItIs(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(3) + item(2)
+	made, speaker, _ := service(t, &feed)
+	must(t, made.store.Heard(&Progress{Feed: feedA, ID: "id-2", PositionMs: 60000, DurationMs: 1320000}))
+
+	speaker.now = Played{
+		Track:    &Track{Feed: feedA, Episode: "id-2", Duration: 22 * time.Minute},
+		Position: 9 * time.Minute, Ended: false, Running: true,
+	}
+
+	for name, play := range map[string]func() error{
+		"its row":  func() error { return made.Play(t.Context(), feedA, "id-2", "") },
+		"its show": func() error { return made.Play(t.Context(), feedA, "", PickResume) },
+	} {
+		must(t, play())
+
+		if speaker.started.Episode != "id-2" || speaker.started.Start != 9*time.Minute {
+			t.Errorf("%s: started %+v", name, speaker.started)
+		}
+	}
+
+	// Another show's place is its own.
+	must(t, made.Play(t.Context(), feedB, "id-2", ""))
+
+	if speaker.started.Start != 0 {
+		t.Errorf("another show starts at %v", speaker.started.Start)
+	}
+}
+
+func TestAFeedNotReadIsNotTheSpeakersFault(t *testing.T) {
+	t.Parallel()
+
+	feed := ""
+	made, _, _ := service(t, &feed)
+
+	err := made.Play(t.Context(), feedA, "", PickNew)
+	if !errors.Is(err, ErrUnread) || !errors.Is(err, errOffline) {
+		t.Errorf("failed with %v", err)
+	}
+}
+
+func TestResumeWorksWithoutTheFeed(t *testing.T) {
+	t.Parallel()
+
+	feed := ""
+	made, speaker, _ := service(t, &feed)
+	must(t, made.store.Heard(&Progress{
+		Feed: feedA, ID: "9", Title: "Nine", Show: "A", URL: "https://media.example.org/9.mp3", PositionMs: 60000,
+	}))
+
+	speaker.hooks.Ask(1, "resume:"+feedA)
+
+	if speaker.started == nil || speaker.started.Episode != "9" || speaker.started.Start != time.Minute {
+		t.Errorf("started %+v", speaker.started)
+	}
+
+	speaker.hooks.Ask(2, "new:"+feedA)
+
+	if speaker.failed != "cannot connect" {
+		t.Errorf("failed with %q", speaker.failed)
+	}
+}
+
+func TestPlayAnEpisode(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(3) + item(2)
+	made, speaker, _ := service(t, &feed)
+	must(t, made.Follow(Show{Feed: feedA, Name: "My name for it"}))
+	must(t, made.Play(t.Context(), feedA, "id-2", ""))
+
+	if speaker.started.Episode != "id-2" || speaker.ask != "resume:"+feedA || speaker.started.Show != "My name for it" {
+		t.Errorf("started %+v, ask %s", speaker.started, speaker.ask)
+	}
+
+	err := made.Play(t.Context(), feedA, "gone", "")
+	if !errors.Is(err, ErrNoEpisode) {
+		t.Errorf("an episode that is not there: %v", err)
+	}
+}
+
+func TestATapIsNotListening(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(1)
+	made, speaker, _ := service(t, &feed)
+	track := &Track{Feed: feedA, Episode: "id-1", Duration: time.Hour}
+
+	speaker.left = []Played{{Track: track, Position: 3 * time.Second, Ended: false, Running: false}}
+
+	made.absorb()
+
+	if got := made.State().Progress; len(got) != 0 {
+		t.Errorf("kept %+v", got)
+	}
+}
+
+func TestStateShowsThePlaceOfThisMoment(t *testing.T) {
+	t.Parallel()
+
+	feed := ""
+	made, speaker, _ := service(t, &feed)
+	must(t, made.store.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 60000}))
+
+	speaker.now = Played{
+		Track:    &Track{Feed: feedA, Episode: "1", Duration: time.Hour},
+		Position: 2 * time.Minute, Ended: false, Running: true,
+	}
+
+	if got := made.State().Progress; len(got) != 1 || got[0].PositionMs != 120000 {
+		t.Errorf("progress %+v", got)
+	}
+}
+
+func TestNewsIsTheNewestOfEachShow(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(3) + item(2)
+	made, _, _ := service(t, &feed)
+	must(t, made.Follow(Show{Feed: feedA, Name: "A"}))
+	must(t, made.Follow(Show{Feed: feedB, Name: "B"}))
+	must(t, made.Unfollow(feedB))
+
+	news := made.News(t.Context())
+	if len(news) != 1 || news[0].Show != "A" || news[0].Episode.ID != "id-3" || news[0].Art == "" {
+		t.Errorf("news %+v", news)
+	}
+}
+
+// A feed that stops answering is shown as it was read last.
+func TestFeedStaysWhenItsServerIsAway(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(1)
+	made, _, _ := service(t, &feed)
+
+	_, err := made.Feed(t.Context(), feedA)
+	must(t, err)
+
+	made.feeds[feedA] = cachedFeed{feed: made.feeds[feedA].feed, at: time.Now().Add(-time.Hour)}
+	feed = ""
+
+	got, err := made.Feed(t.Context(), feedA)
+	if err != nil || len(got.Episodes) != 1 {
+		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// The real client never reaches the home network, whatever a name resolves to.
+func TestFeedsComeFromThePublicInternetOnly(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	made := New(storeAt(t, &now), nil, func() {}, slog.New(slog.DiscardHandler))
+
+	for _, address := range []string{"http://127.0.0.1:1/a.xml", "http://localhost:1/a.xml"} {
+		_, err := made.Feed(t.Context(), address)
+		if err == nil || strings.Contains(err.Error(), "connection refused") {
+			t.Errorf("%s: %v", address, err)
+		}
+	}
+}

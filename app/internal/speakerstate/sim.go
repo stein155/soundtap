@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
@@ -130,7 +131,13 @@ type Speaker struct {
 	selectionGen uint64        // each explicit selection, even when source and URL are unchanged
 	startAt      time.Duration // how far into location the selection starts (UPnP seek)
 	upnp         localUPnPPlayback
-	onPlayChange func() // fired outside the lock when UI-visible state changes
+	// The podcasts' side (podcast.go): lockedPodcast is what lock found playing,
+	// podcastSaved the position last kept of it, podcastsLeft what TakePodcasts hands over.
+	podcastHooks  podcasts.Hooks
+	lockedPodcast podcasts.Played
+	podcastSaved  time.Duration
+	podcastsLeft  []podcasts.Played
+	onPlayChange  func() // fired outside the lock when UI-visible state changes
 	// onSpotifyPreset starts a stored Spotify URI when its preset key is pressed.
 	// librespot claims the SPOTIFY source itself once playback starts.
 	onSpotifyPreset func(uri string)
@@ -540,8 +547,8 @@ func (s *Speaker) boundWakeVolumeLocked(incomingSource string) {
 // wakeIntoPresetLocked loads the lowest-numbered preset into a wake that has no station
 // to replay, so a speaker that has presets but has not played anything yet wakes into
 // preset 1 instead of waking silent. With no preset it changes nothing and the
-// speaker wakes idle, pointing the user to the app. A Spotify preset returns the func
-// that starts it, as powerToggleLocked does. Caller holds s.mu.
+// speaker wakes idle, pointing the user to the app. A Spotify or podcast preset returns
+// the func that starts it, as powerToggleLocked does. Caller holds s.mu.
 func (s *Speaker) wakeIntoPresetLocked() func() {
 	for slot := 1; slot <= speaker.PresetSlots; slot++ {
 		preset, ok := s.presets[slot]
@@ -555,6 +562,10 @@ func (s *Speaker) wakeIntoPresetLocked() func() {
 			uri := preset.Location
 
 			return func() { safego.Go("speakerstate.spotifyPreset", func() { fn(uri) }) }
+		}
+
+		if preset.Source == podcasts.Source {
+			return s.askPodcastLocked(&preset, slot)
 		}
 
 		if preset.Source == sourceTuneIn {

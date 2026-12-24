@@ -75,7 +75,7 @@ func runDevPlayer(ctx context.Context, speaker *speakerstate.Speaker) {
 
 		status := speaker.StatusSnapshot()
 		switch {
-		case status.PlayStatus != playBuffering:
+		case status.PlayStatus != playBuffering, !hasLocation(speaker):
 			since = time.Time{}
 		case since.IsZero():
 			since = time.Now()
@@ -86,4 +86,12 @@ func runDevPlayer(ctx context.Context, speaker *speakerstate.Speaker) {
 		default: // still buffering, not yet for devPlayDelay
 		}
 	}
+}
+
+// hasLocation: a podcast preset buffers without one while its episode is looked up; there
+// is nothing to play yet.
+func hasLocation(speaker *speakerstate.Speaker) bool {
+	source, location, _, _ := speaker.PlaybackState()
+
+	return source != sourceUPnP || location != ""
 }

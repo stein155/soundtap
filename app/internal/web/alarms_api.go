@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/favorites"
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/settings"
 )
 
@@ -163,7 +164,7 @@ func (s *Server) alarmDate(alarm *settings.WakeAlarm) string {
 const noonHour = 12
 
 // checkWakeAlarm checks an alarm whole: its own fields, and that the speaker can play what it
-// names, the same things a favorite holds.
+// names: what a favorite holds, or a podcast.
 func checkWakeAlarm(alarm *settings.WakeAlarm) error {
 	err := alarm.Validate()
 	if err != nil {
@@ -171,6 +172,10 @@ func checkWakeAlarm(alarm *settings.WakeAlarm) error {
 	}
 
 	if item := alarm.Item; item != nil {
+		if item.Source == podcasts.Source {
+			return podcastEntry(item.Name, item.Art, item.Location)
+		}
+
 		return checkFavorite(favorites.Entry{
 			Source: item.Source, Name: item.Name, Location: item.Location, Art: item.Art,
 		})

@@ -14,6 +14,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/favorites"
 	"github.com/stein155/soundtap/app/internal/multiroom"
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/recent"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
@@ -24,7 +25,7 @@ import (
 )
 
 // jsonFields lists the JSON names of a struct's fields, and the ones it always writes:
-// those without omitempty.
+// those without omitempty or omitzero.
 func jsonFields(rt reflect.Type) ([]string, []string) {
 	var all, always []string
 
@@ -35,7 +36,7 @@ func jsonFields(rt reflect.Type) ([]string, []string) {
 		}
 
 		all = append(all, tag)
-		if !strings.Contains(opts, "omitempty") {
+		if !strings.Contains(opts, "omit") {
 			always = append(always, tag)
 		}
 	}
@@ -57,6 +58,12 @@ func schemaContract() map[string]reflect.Type {
 		"StoredPreset":      reflect.TypeFor[store.Preset](),
 		"RecentEntry":       reflect.TypeFor[recent.Entry](),
 		"Favorite":          reflect.TypeFor[favorites.Entry](),
+		"Podcasts":          reflect.TypeFor[podcasts.State](),
+		"PodcastShow":       reflect.TypeFor[podcasts.Show](),
+		"PodcastProgress":   reflect.TypeFor[podcasts.Progress](),
+		"Podcast":           reflect.TypeFor[podcasts.Feed](),
+		"Episode":           reflect.TypeFor[podcasts.Episode](),
+		"NewEpisode":        reflect.TypeFor[podcasts.Fresh](),
 		"BassCaps":          reflect.TypeFor[speaker.Bass](),
 		"ToneControl":       reflect.TypeFor[speaker.ToneControl](),
 		"Tone":              reflect.TypeFor[speaker.Tone](),

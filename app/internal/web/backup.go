@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/favorites"
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/store"
@@ -30,9 +31,10 @@ const (
 	// backupMaxBytes bounds an upload, so a restore cannot be used to exhaust RAM on a
 	// 128 MiB speaker. It is what the largest valid export can be: a full list of
 	// favorites, each as large as addFavorite takes and doubled for the JSON escaping of
-	// quotes and backslashes, plus an ordinary request's worth for presets and settings.
+	// quotes and backslashes, the podcasts, plus an ordinary request's worth for presets and
+	// settings.
 	// The guard uses the same number (bodyLimit), so the two cannot disagree.
-	backupMaxBytes = maxRequestBody + 2*favorites.MaxStored*favoriteMaxBytes
+	backupMaxBytes = maxRequestBody + 2*favorites.MaxStored*favoriteMaxBytes + podcastStateMax
 )
 
 // backup is the export format. Credentials are deliberately absent: the Wi-Fi PSK
@@ -47,6 +49,8 @@ type backup struct {
 	Settings   backupSettings    `json:"settings"`
 	Presets    []store.Preset    `json:"presets"`
 	Favorites  []favorites.Entry `json:"favorites"`
+	// Absent in files from before podcasts.
+	Podcasts *podcasts.State `json:"podcasts,omitempty"`
 	// Absent on models without a codec script and in files from before it.
 	CodecScript *backupCodec `json:"codecScript,omitempty"`
 	Note        string       `json:"note"`
@@ -153,6 +157,10 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 
 	doc.Presets = presets
 	doc.Favorites = s.favoritesStore.All()
+
+	heard := withLists(s.podcasts.State())
+	doc.Podcasts = &heard
+
 	doc.CodecScript = exportCodec(s.codecDir())
 
 	w.Header().Set("Content-Disposition", `attachment; filename="soundtap-backup.json"`)
@@ -228,6 +236,10 @@ func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
 	// Absent from a file exported before favorites: the speaker's own list stays.
 	if parsed.Favorites != nil {
 		try("favorites", s.favoritesStore.Replace(parsed.Favorites))
+	}
+
+	if parsed.Podcasts != nil {
+		try("podcasts", s.podcasts.Restore(*parsed.Podcasts))
 	}
 
 	restored := s.restorePresets(ctx, parsed.Presets, try)
@@ -485,7 +497,7 @@ func (s *Server) factoryReset(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "reset"})
 }
 
-// CloseHistory closes the recent list and the favorites, which a factory reset removes:
+// CloseHistory closes the recent list, the favorites and the podcasts, which a factory reset removes:
 // a write after it is refused instead of bringing their files back.
 func (s *Server) CloseHistory() error {
 	if s == nil {
@@ -499,6 +511,10 @@ func (s *Server) CloseHistory() error {
 
 	if s.favoritesStore != nil {
 		errs = append(errs, s.favoritesStore.Close())
+	}
+
+	if s.podcasts != nil {
+		errs = append(errs, s.podcasts.Store().Close())
 	}
 
 	return errors.Join(errs...)
@@ -562,7 +578,7 @@ func (s *Server) movePreset(w http.ResponseWriter, r *http.Request) {
 // It returns the source, the item type and the location, in that order.
 func presetContent(preset *store.Preset) (string, string, string) {
 	switch preset.Source {
-	case sourceUPnP:
+	case sourceUPnP, podcasts.Source:
 		return preset.Source, preset.Type, preset.Location
 	case sourceSpotify:
 		return preset.Source, "uri", preset.Location

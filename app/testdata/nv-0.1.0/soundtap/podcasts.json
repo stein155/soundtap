@@ -1,0 +1,35 @@
+{
+  "shows": [
+    {
+      "feed": "https://feeds.example.com/broncode.xml",
+      "name": "Broncode",
+      "art": "https://example.com/broncode.jpg",
+      "updated": 1766563200000
+    },
+    {
+      "feed": "https://feeds.example.com/old.xml",
+      "name": "Old",
+      "gone": true,
+      "updated": 1766476800000
+    }
+  ],
+  "progress": [
+    {
+      "feed": "https://feeds.example.com/broncode.xml",
+      "id": "episode-2",
+      "title": "The second",
+      "show": "Broncode",
+      "art": "https://example.com/broncode.jpg",
+      "url": "https://example.com/2.mp3",
+      "positionMs": 1491000,
+      "durationMs": 2573000,
+      "updated": 1766563200000
+    },
+    {
+      "feed": "https://feeds.example.com/broncode.xml",
+      "id": "episode-1",
+      "done": true,
+      "updated": 1766476800000
+    }
+  ]
+}

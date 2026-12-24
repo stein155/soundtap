@@ -91,6 +91,7 @@ func (s *Speaker) nowPlayingLocked() *speaker.NowPlaying {
 		FailReason: reason,
 		Unheard:    s.unheard,
 		CanSkip:    s.source == sourceBT && s.phonePlayer,
+		Podcast:    s.podcastRefLocked(),
 	}
 }
 

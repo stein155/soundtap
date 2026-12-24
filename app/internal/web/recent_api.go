@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/recent"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/speaker"
@@ -75,8 +76,14 @@ func (s *Server) RecordLeft(playing *speaker.NowPlaying) {
 		loc = playing.Location
 	}
 
+	source := playing.Source
+	if show := playing.Podcast.Feed; show != "" {
+		// The show, to go on with; the file this episode is means nothing later.
+		source, loc = podcasts.Source, podcasts.Pick{Kind: podcasts.PickResume, Feed: show}.Location()
+	}
+
 	err := s.recentStore.Record(recent.Entry{
-		Source:    playing.Source,
+		Source:    source,
 		Name:      name,
 		Location:  loc,
 		Art:       browserArt(playing.Art),

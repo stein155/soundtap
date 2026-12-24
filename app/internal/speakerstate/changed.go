@@ -33,7 +33,7 @@ func (s *Speaker) stateKey() playKey {
 
 func (s *Speaker) lock() {
 	s.mu.Lock()
-	s.lockedKey = s.stateKey()
+	s.lockedKey, s.lockedPodcast = s.stateKey(), s.podcastLocked()
 }
 
 func (s *Speaker) unlock() {
@@ -44,6 +44,7 @@ func (s *Speaker) unlock() {
 	was, now, origin, log := s.lockedKey, s.stateKey(), s.origin, s.log
 	s.origin = speaker.Origin{}
 	moved := now != was
+	podcastLeft := s.leftPodcastLocked(&s.lockedPodcast)
 	s.mu.Unlock()
 
 	if moved {
@@ -53,6 +54,10 @@ func (s *Speaker) unlock() {
 			s.changed = nil
 		}
 		s.sigMu.Unlock()
+	}
+
+	if podcastLeft != nil {
+		podcastLeft()
 	}
 
 	// Last: a log write that stalls must not hold up the loops waiting on Changed.

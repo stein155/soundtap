@@ -134,6 +134,10 @@ func (s *Server) writeDebugStores(out *strings.Builder) {
 		line("favorites", s.favoritesStore.LoadErr())
 	}
 
+	if s.podcasts != nil {
+		line("podcasts", s.podcasts.Store().LoadErr())
+	}
+
 	if s.pairs != nil {
 		line("paired", s.pairs.LoadErr())
 	}

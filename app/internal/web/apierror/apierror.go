@@ -65,6 +65,8 @@ const (
 	BootUnconfirmed Code = "boot_unconfirmed"
 	// UpstreamFailed is another speaker or an outside service that failed or did not answer.
 	UpstreamFailed Code = "upstream_failed"
+	// FeedFailed is a podcast's own server that failed or did not answer.
+	FeedFailed Code = "feed_failed"
 	// StorageFull is a write that failed because the speaker's storage is full.
 	StorageFull Code = "storage_full"
 	// LowMemory is an install the speaker has too little free RAM for at the moment.
@@ -79,7 +81,7 @@ func Codes() []Code {
 		InvalidRequest, NotFound, MethodNotAllowed, Forbidden, SignatureInvalid,
 		ConfirmRequired, NotConfirmed, ConfirmSuperseded, Busy, Conflict, Timeout, TooLarge,
 		PackageRejected, PreconditionFailed, Unsupported, Unavailable, ClockNotSet, BootUnconfirmed,
-		UpstreamFailed, StorageFull, LowMemory, Internal,
+		UpstreamFailed, FeedFailed, StorageFull, LowMemory, Internal,
 	}
 }
 

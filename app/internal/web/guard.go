@@ -156,6 +156,8 @@ func bodyLimit(path string) int64 {
 		return stu.MaxSize // a firmware package, streamed and never stored; stu.ScanBoard caps it too
 	case restorePath:
 		return backupMaxBytes
+	case podcastMergePath:
+		return podcastStateMax
 	case "/api/speaker/notify":
 		return notifyAudioMax // may carry an uploaded audio clip; JSON URL requests stay well under
 	}
