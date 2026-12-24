@@ -221,6 +221,21 @@ func TestParseFeedLatin1(t *testing.T) {
 	}
 }
 
+// A feed from Windows keeps its curly quotes, its dash and its euro sign, also when it calls
+// itself ISO-8859-1.
+func TestParseFeedWindows1252(t *testing.T) {
+	t.Parallel()
+
+	for _, label := range []string{"windows-1252", "ISO-8859-1"} {
+		feed := strings.Replace(feedHead, "UTF-8", label, 1)
+		feed = strings.Replace(feed, "Broncode", "\x93Caf\xe9\x94 \x96 \x805", 1) + item(1)
+
+		if got := parse(t, feed); got.Name != "“Café” – €5" {
+			t.Errorf("%s: name %q", label, got.Name)
+		}
+	}
+}
+
 func TestParseFeedRefusesAPage(t *testing.T) {
 	t.Parallel()
 

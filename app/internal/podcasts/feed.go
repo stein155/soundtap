@@ -559,7 +559,22 @@ func charsetReader(label string, input io.Reader) (io.Reader, error) {
 	}
 }
 
-// latin1Reader turns ISO-8859-1 into UTF-8.
+// cp1252 is what Windows-1252 has where ISO-8859-1 has its second row of control codes:
+// the curly quotes, the dashes and the euro sign. A feed that says ISO-8859-1 means these
+// too, as a browser reads it. The five bytes Windows-1252 leaves open stay as they are.
+//
+//nolint:gochecknoglobals // a constant table
+var cp1252 = [...]rune{
+	0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+	0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+	0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+	0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+}
+
+// cp1252From is the first byte cp1252 is for.
+const cp1252From = 0x80
+
+// latin1Reader turns ISO-8859-1 and Windows-1252 into UTF-8.
 type latin1Reader struct {
 	src io.Reader
 	buf []byte // read, not handed out yet
@@ -573,7 +588,12 @@ func (r *latin1Reader) Read(out []byte) (int, error) {
 
 		n, err := r.src.Read(raw)
 		for _, b := range raw[:n] {
-			r.buf = utf8.AppendRune(r.buf, rune(b))
+			char := rune(b)
+			if b >= cp1252From && int(b-cp1252From) < len(cp1252) {
+				char = cp1252[b-cp1252From]
+			}
+
+			r.buf = utf8.AppendRune(r.buf, char)
 		}
 
 		if len(r.buf) == 0 {
