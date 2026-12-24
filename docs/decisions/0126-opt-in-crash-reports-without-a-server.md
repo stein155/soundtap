@@ -39,7 +39,7 @@ the speaker's settings page; *Report this crash* shows the title and body word f
 and only *Open the report on GitHub* lets them leave, as a link the owner opens in their own
 browser and submits there, signed in to GitHub as themselves. The speaker contacts nothing.
 
-**What the report says.** What happened (a sentence), the app version, the Core version and
+**What the report says.** What happened (a sentence), the app version, the system's version and
 commit, the model, the speaker's and soundtapd's uptime, the crash id, and the trace: the panic
 and its stack, the end of the kernel record, or the daemon's last exit and the agent log's lines
 about it. The title, the sentence and the trace go through the support bundle's redactor

@@ -30,7 +30,7 @@ alpha version is offered nothing.
 speaker fetches it itself and it is signed ([ADR 0048](0048-signed-updates.md)). Home
 Assistant's update entity, MQTT and the panel's update chord start the same install. It writes
 the spare slot and the boot chain. The speaker fetches the release's `.sig`, refuses it unless
-it is production Core at the tag's version, then streams the `.stu` from GitHub straight into
+it says kind `core`, profile production and the tag's version, then streams the `.stu` from GitHub straight into
 the install of `POST /api/firmware?install=1` with the plain `install` confirmation. There is
 one install path, whichever way the package arrived. Nothing is stored whole, and a browser
 that closes halfway does not stop it. The answer is the install's report. Once the new slot is

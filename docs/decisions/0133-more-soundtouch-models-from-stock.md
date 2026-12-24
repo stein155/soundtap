@@ -57,7 +57,7 @@ needed if userspace timing proves too loose on hardware.
 - Stock calls the adapter `lisa` on both modules; SoundTap's SM2 adapter is `lisa2`, as the
   Series III are spotty3 and mojo3.
 
-**Previews install from a preview package of their own.** Every Core release carries two
+**Previews install from a preview package of their own.** Every release carries two
 packages, built together by `os/installer/build-universal-stu.sh`:
 - `SoundTap-X.Y.Z.stu`, the universal package. Its installer (module 0) refuses a
   Preview board before it opens NAND.

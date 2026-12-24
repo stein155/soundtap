@@ -9,7 +9,7 @@ environment code the installer must match live in `os/support/`, not here.
 | Tool | What it does |
 | --- | --- |
 | `run-ci.sh` | The checks of every pull request, by step: `make lint`, `make test`, `make vuln`. |
-| `run-build.sh` | Builds Core and packages the STU (`os stu` by default); `run gate` adds the install gate. |
+| `run-build.sh` | Builds the system and packages the STU (`os stu` by default); `run gate` adds the install gate. |
 | `buildroot-reuse.sh` | Decides how much of a previous Buildroot tree a build may keep. |
 | `fake_speaker.py` | A fake speaker that the `hil/` scripts are tested against. |
 | `go_licenses.py`, `npm_licenses.py`, `license_hashes.py` | Licence checks for Go modules, npm packages and local packages ([ADR 0124](../docs/decisions/0124-third-party-code.md)). |
@@ -50,7 +50,7 @@ The order is in [`RELEASING.md`](../RELEASING.md).
 | --- | --- |
 | `dry-run.sh` | Every pre-publish check on one machine, stopping before anything is published. |
 | `changelog.py`, `notes.py`, `screenshots.py` | The changelog section, the release notes and the README screenshots. |
-| `os_cves.py` | Known CVEs of the packages in Core, from the SBOM. |
+| `os_cves.py` | Known CVEs of the packages in the system image, from the SBOM. |
 | `draft.sh`, `build-wait.sh` | The bash of `release.yml`'s draft step and of `release-all.yml`'s wait for the production Build. |
 | `release_guard.py` | Refuses a release that GitHub would refuse or that would meet a stranded draft. |
 | `release_approval.py`, `hardware_evidence.py`, `release_gate.py` | Refuse to sign without passing hardware reports for every model against the exact asset. |

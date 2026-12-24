@@ -169,7 +169,7 @@ The first install from stock goes through Bose's updater on `:17008`, which chec
 STU's structure, length and CRC; its trust is the owner's hands on the speaker. The update
 feed the installers name (`updates/soundtouch` on `main`) is held to a signed release outside
 the speaker: code-owner review, and `tools/release/feed_check.py`, which requires the index to
-name a published, not withdrawn Core release asset whose `.sig` verifies
+name a published, not withdrawn release asset whose `.sig` verifies
 ([RELEASING.md](../../RELEASING.md#the-first-install-feed)). The preview feed
 (`updates/soundtouch-preview`) is held the same way to the release's preview package, which
 carries its own `.sig` in this format ([ADR 0133](0133-more-soundtouch-models-from-stock.md)).
