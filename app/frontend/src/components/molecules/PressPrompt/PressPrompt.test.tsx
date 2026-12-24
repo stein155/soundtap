@@ -208,6 +208,8 @@ describe('PressPrompt', () => {
       end(new Response('{}'));
     });
     expect(status()).toBe('Confirmed');
+    await pass(5000);
+    expect(status()).toBeUndefined();
   });
 
   it('says nothing about a Wi-Fi join the speaker did not hold', async () => {
