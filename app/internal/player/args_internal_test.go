@@ -303,11 +303,11 @@ func TestPlaybackSeekDoesNotReadFromTheStart(t *testing.T) {
 	args := playbackFFmpegArgs("https://example.org/episode.mp3", "volume=1", "s16le", "48000", "-")
 
 	got := strings.Join(playbackSeek(args, 3070*time.Second), " ")
+	// With its "+": without it the flag replaces nobuffer, set earlier in the command.
 	if !strings.Contains(got, "-fflags +fastseek -ss 3070.000 -i https://example.org/episode.mp3") {
 		t.Fatalf("args = %s", got)
 	}
 
-	// Added to the flags the command already has, not in their place.
 	if !strings.Contains(got, "-fflags nobuffer ") {
 		t.Fatalf("args = %s", got)
 	}
