@@ -26,8 +26,6 @@ interface Props {
   readonly onPlay?: Playing['play'] | undefined;
   // Opens now playing, from the episode that is on.
   readonly onPlaying?: (() => void) | undefined;
-  // Puts a show on a preset; left out while there is no room to store it on.
-  readonly onHold?: ((show: ShowRef) => void) | undefined;
   // Choosing a show (what an alarm plays) instead of playing one.
   readonly onPick?: ((show: ShowRef) => void) | undefined;
 }
@@ -118,7 +116,6 @@ export function Podcasts({
   onBack,
   onPlay,
   onPlaying,
-  onHold,
   onPick,
 }: Props): ReactElement {
   const { t, lang } = useI18n();
@@ -151,13 +148,7 @@ export function Podcasts({
       }
     >
       {show !== null && (
-        <PodcastShowPage
-          show={show}
-          speaker={speaker}
-          household={household}
-          playing={playing}
-          onHold={onHold && (() => onHold(show))}
-        />
+        <PodcastShowPage show={show} speaker={speaker} household={household} playing={playing} />
       )}
       {inSearch && <PodcastResults search={search} onOpen={open} />}
       {show === null && !inSearch && (

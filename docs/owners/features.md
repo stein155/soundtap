@@ -7,7 +7,7 @@ ST20 means the SoundTouch 20 Series I and II.
 | --- | --- | --- | --- | --- | --- |
 | Web app and JSON API | Yes | Yes | Yes | Yes | |
 | Internet radio (TuneIn, Radio Browser, your own links) | Yes | Yes | Yes | Yes | |
-| Podcasts | Yes | Yes | Yes | Yes | Any show with a public feed: follow it, go on where you were on any speaker, put it on a preset. Spotify's own podcasts are under Spotify |
+| Podcasts | Yes | Yes | Yes | Yes | Any show with a public feed: follow it, go on where you were on any speaker, and hold a preset while it plays to keep the show there. Spotify's own podcasts are under Spotify |
 | Spotify Connect | Yes | Yes | Yes | Yes | Needs Spotify Premium. Search, your playlists, liked songs and the podcasts you follow on the speaker's page |
 | AirPlay 2 | Yes | Yes | Yes | Yes | |
 | Apple Home | Yes | Yes | Yes | Yes | As an AirPlay speaker, with volume |

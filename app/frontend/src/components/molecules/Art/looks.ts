@@ -30,10 +30,9 @@ export const artLook = {
   preset: tile(56, radius, 20),
   row: tile(56, radius, 24),
   favourite: tile(48, radius, 24),
-  // An episode's in a list, a followed show's, and the one a show's page starts with.
+  // An episode's in a list, and a followed show's.
   episode: tile(52, radius, 18),
   cover: tile('100%', radius, 28),
-  show: tile(92, radius, 26),
   // A choice's: what an alarm plays.
   choice: tile(40, radius, 13),
   // What a scene plays, and a preset to put one on.

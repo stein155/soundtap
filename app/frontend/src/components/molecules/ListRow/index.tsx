@@ -39,6 +39,12 @@ interface Props {
   readonly small?: boolean;
   // It plays or is about to: marked as a preset that does.
   readonly state?: RowState | undefined;
+  // A row without a picture that is no folder: an episode that has no cover of its own.
+  readonly bare?: boolean;
+  // Done with (an episode heard to its end): its title steps back.
+  readonly faded?: boolean | undefined;
+  // How far it is, from 0 to 1, as a line under its text.
+  readonly progress?: number | null | undefined;
 }
 
 // The design's browse row: white across the page, a rounded square picture, the name in
@@ -96,6 +102,16 @@ const s = StyleSheet.create({
     color: color.ink,
   },
   plain: weight(400),
+  faded: { color: color.ink3 },
+  track: {
+    ...asDiv,
+    height: 3,
+    marginTop: 8,
+    borderRadius: 2,
+    overflow: 'hidden',
+    backgroundColor: color.surface3,
+  },
+  part: { height: 3, borderRadius: 2, backgroundColor: color.ink },
   subtitle: {
     ...inheritFont,
     ...noWrap,
@@ -139,8 +155,38 @@ function Tail({ folder, state }: { readonly folder: boolean; readonly state: Row
   );
 }
 
+// A row's words: its name, a line about it, and how far it is.
+function Words({
+  title,
+  subtitle,
+  plain,
+  faded,
+  progress,
+}: Pick<Props, 'title' | 'faded' | 'progress'> & {
+  readonly subtitle: string | undefined;
+  readonly plain: boolean;
+}) {
+  return (
+    <View style={s.text}>
+      <Text numberOfLines={1} style={[s.title, plain && s.plain, faded === true && s.faded]}>
+        {title}
+      </Text>
+      {subtitle !== undefined && subtitle !== '' && (
+        <Text numberOfLines={1} style={s.subtitle}>
+          {subtitle}
+        </Text>
+      )}
+      {typeof progress === 'number' && (
+        <View aria-hidden style={s.track}>
+          <View style={[s.part, { width: `${Math.round(progress * 100)}%` }]} />
+        </View>
+      )}
+    </View>
+  );
+}
+
 // A row in a browse list: a station, a category, a playlist, a track. A row without a
-// picture is a folder: plain, with a chevron to what it opens.
+// picture is a folder: plain, with a chevron to what it opens, unless it is bare.
 export function ListRow({
   art,
   title,
@@ -149,11 +195,14 @@ export function ListRow({
   onHold,
   small = false,
   state = 'idle',
+  bare = false,
+  faded,
+  progress,
 }: Props): ReactElement {
   const { t } = useI18n();
   const after = useAfterRow();
   const hasArt = Boolean(art);
-  const folder = !hasArt;
+  const folder = !hasArt && !bare;
   // A remote cannot hold a row: on a TV the hold's action is a button beside it.
   const more = isTV() && onHold !== undefined;
   const row = (
@@ -172,16 +221,7 @@ export function ListRow({
       hoveredStyle={s.hovered}
     >
       {hasArt && <View style={[s.art, small && s.smallArt]}>{art}</View>}
-      <View style={s.text}>
-        <Text numberOfLines={1} style={[s.title, folder && s.plain]}>
-          {title}
-        </Text>
-        {subtitle !== undefined && subtitle !== '' && (
-          <Text numberOfLines={1} style={s.subtitle}>
-            {subtitle}
-          </Text>
-        )}
-      </View>
+      <Words {...{ title, subtitle, faded, progress }} plain={folder} />
       <Tail folder={folder} state={state} />
     </Tap>
   );

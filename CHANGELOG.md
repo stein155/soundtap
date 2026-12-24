@@ -11,6 +11,11 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Spotify podcasts, in the Spotify part of the app. A search now also finds podcasts and episodes, the podcasts you follow on Spotify show up under the artists you follow, and a podcast opens with its episodes, newest first. Tap an episode to play it on the speaker; it plays on its own, as Spotify does. These are not in the Podcasts menu item, which keeps your own podcasts, and they cannot go on a preset, in an alarm or in a scene.
 
+### Changed
+
+- A podcast's page now looks and works like an artist's page under Spotify: the cover, the name and one *Play* button, with the episodes as a list under it. *Play* goes on where you were in the show, or starts the newest episode you have not heard; a tap on an episode plays that one. *Follow* is next to it.
+- The *Put on a preset* button on a podcast's page is gone. A podcast goes on a preset as everything else does: play it, then hold a preset on the speaker or in the app. The preset keeps the show, not the one episode.
+
 ### Fixed
 
 - Resuming a podcast episode far in, or skipping 30 seconds ahead or 15 back at that point, now starts within a few seconds. The same goes for moving far into a long MP3 from a media server. Before, the speaker read the whole file up to that place first: the further in, the longer the silence, and past about half an hour into an episode it never played on.

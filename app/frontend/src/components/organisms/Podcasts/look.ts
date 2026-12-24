@@ -51,15 +51,6 @@ export const pc = StyleSheet.create({
   pressed: { opacity: 0.6 },
   text: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
   title: { ...line, ...weight(600), fontSize: 15, color: color.ink },
-  // An episode's own title is all a show's page has to tell them apart: two lines of it.
-  two: {
-    ...inheritFont,
-    ...weight(600),
-    fontSize: 15,
-    lineHeight: leading(15, 1.3),
-    color: color.ink,
-  },
-  heard: { color: color.ink3 },
   sub: { ...line, ...weight(400), marginTop: 2, fontSize: 12, color: color.ink3 },
   // How far it is.
   track: {
@@ -80,20 +71,7 @@ export const pc = StyleSheet.create({
     justifyContent: 'center',
   },
   white: { ...asDiv, marginHorizontal: bleed, backgroundColor: color.surface },
-  // A show's page: its cover beside its name, with the buttons under them.
-  head: { ...asDiv, flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 20 },
   inset: { paddingHorizontal: gutter },
-  headText: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
-  name: {
-    ...asTextBlock,
-    ...inheritFont,
-    ...weight(600),
-    fontSize: 20,
-    lineHeight: leading(20, 1.25),
-    color: color.ink,
-  },
-  about: { ...asTextBlock, ...inheritFont, marginTop: 6, fontSize: 12, color: color.ink3 },
-  buttons: { ...asDiv, flexDirection: 'row', gap: 10, paddingBottom: 20 },
   // What a preset starts: three choices with what each comes down to now.
   choice: {
     ...asDiv,

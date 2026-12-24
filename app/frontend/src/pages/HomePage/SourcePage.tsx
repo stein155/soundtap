@@ -21,7 +21,7 @@ import type { SelectedRoom } from '../../hooks/useSelectedRoom';
 import { spotifyEntry, stationEntry } from '../../lib/favorites';
 import type { RecentItem } from '../../lib/recent';
 import type { Player } from '../../lib/types';
-import { holdRecent, holdShow } from './holdRecent';
+import { holdRecent } from './holdRecent';
 import { AddSpeaker } from './loadAddSpeaker';
 import { PageLoading } from './PageLoading';
 import type { Layers } from './useLayers';
@@ -162,10 +162,9 @@ function AddSpeakerPage({
 function PodcastsPage({
   layers,
   playback,
-  canHold,
   speaker,
   player,
-}: Pick<SourcePageProps, 'layers' | 'playback' | 'canHold'> & {
+}: Pick<SourcePageProps, 'layers' | 'playback'> & {
   readonly speaker: string;
   readonly player: Player;
 }): ReactElement {
@@ -180,7 +179,6 @@ function PodcastsPage({
         onPlay={(show, episode) => {
           void playback.playShow(show, episode);
         }}
-        onHold={canHold ? (show) => holdShow(layers, show) : undefined}
         onPlaying={() => layers.show('nowPlaying')}
       />
     </Suspense>
@@ -232,7 +230,7 @@ export function SourcePage({
       />
     );
   if (layers.podcasts)
-    return <PodcastsPage {...{ layers, playback, canHold, speaker }} player={live.player} />;
+    return <PodcastsPage {...{ layers, playback, speaker }} player={live.player} />;
   if (allRecent) {
     return (
       <RecentPage

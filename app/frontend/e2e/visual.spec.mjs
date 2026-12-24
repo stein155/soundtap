@@ -167,18 +167,22 @@ const SCENES = {
   podcast: (p) => podcast(p),
   'podcast-now': async (p) => {
     await podcast(p, /^Source Code/u);
-    await p.getByRole('button', { name: /^Play Episode 48/u }).click();
+    await p.getByText(/^Episode 48/u).click();
     await p.waitForTimeout(500);
     await tap(p, /^Open player: /u);
   },
+  // A preset held while an episode plays, as a keyboard holds it: the show goes on it.
   'podcast-preset': async (p) => {
     await podcast(p);
-    await tap(p, 'Put on a preset');
-    await p
+    await p.getByText('A cold start').click();
+    await p.waitForTimeout(500);
+    await tap(p, 'Presets');
+    const preset = p
       .getByRole('dialog', { name: 'Presets & favorites' })
       .getByRole('button', { name: /Radio 2|FIP/u })
-      .last()
-      .click();
+      .last();
+    await preset.focus();
+    await preset.press('Shift+F10');
     await p.getByText(/^Now: /u).waitFor();
   },
   recent: (p) => tap(p, 'Recently played'),

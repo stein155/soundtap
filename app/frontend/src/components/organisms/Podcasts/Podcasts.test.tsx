@@ -69,7 +69,7 @@ beforeEach(() => {
 });
 
 const open = (over: Partial<Parameters<typeof Podcasts>[0]> = {}, lang = 'en') => {
-  const on = { back: vi.fn(), play: vi.fn(), hold: vi.fn(), playing: vi.fn() };
+  const on = { back: vi.fn(), play: vi.fn(), playing: vi.fn() };
   renderWithI18n(
     <Podcasts
       speaker="kitchen"
@@ -77,7 +77,6 @@ const open = (over: Partial<Parameters<typeof Podcasts>[0]> = {}, lang = 'en') =
       onBack={on.back}
       onPlay={on.play}
       onPlaying={on.playing}
-      onHold={on.hold}
       {...over}
     />,
     { lang }
@@ -100,13 +99,24 @@ describe('Podcasts', () => {
     await userEvent.click(within(rail).getByRole('button', { name: /De Ochtend/u }));
     expect(await screen.findByText('Usually about 22 minutes')).toBeInTheDocument();
     expect(screen.getByText('Played')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Play Kerst komt eraan' }));
+    await userEvent.click(screen.getByText('Kerst komt eraan'));
     expect(on.play).toHaveBeenCalledWith(show, today);
-    await userEvent.click(screen.getByRole('button', { name: 'Put on a preset' }));
-    expect(on.hold).toHaveBeenCalledWith(show);
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(on.back).not.toHaveBeenCalled();
     expect(await screen.findByRole('list', { name: 'Your podcasts' })).toBeInTheDocument();
+  });
+
+  it('plays the show as a whole, and offers no preset: a held preset stores it', async () => {
+    const on = open({ player: on1('playing') });
+    const rail = await screen.findByRole('list', { name: 'Your podcasts' });
+    await userEvent.click(within(rail).getByRole('button', { name: /De Ochtend/u }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Play' }));
+    expect(on.play).toHaveBeenCalledExactlyOnceWith(show);
+    expect(screen.queryByRole('button', { name: 'Put on a preset' })).not.toBeInTheDocument();
+    // The episode that is on opens now playing instead of starting again.
+    await userEvent.click(await screen.findByText('Kerst komt eraan'));
+    expect(on.playing).toHaveBeenCalledOnce();
+    expect(on.play).toHaveBeenCalledOnce();
   });
 
   it.each([

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactElement } from 'react';
-import { Text, View } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
 import { Button } from '../../atoms/Button';
 import { Hint } from '../../atoms/Hint';
-import { Art, artLook } from '../../molecules/Art';
+import { Icon } from '../../atoms/Icon';
+import { StationLogo } from '../../atoms/StationLogo';
+import { Hero, HeroActions, playStyle } from '../../molecules/Hero';
+import { ListRow } from '../../molecules/ListRow';
 import { SheetGroup } from '../../molecules/SheetGroup';
 import { ListLoading } from '../../molecules/SheetLoading';
 import { usePodcast, type Household } from '../../../hooks/usePodcasts';
 import { useRun } from '../../../hooks/useRun';
+import { initials } from '../../../lib/artwork';
 import { useI18n } from '../../../lib/i18n';
 import type { ShowRef } from '../../../lib/podcastRef';
 import {
@@ -23,117 +26,139 @@ import {
 } from '../../../lib/podcasts';
 import type { Episode } from '../../../lib/types';
 import type { Playing } from './Home';
-import { pc } from './look';
-import { EpisodeRow, Unread } from './parts';
+import { Unread } from './parts';
 
-// A show's cover beside its name and how long its episodes are.
+// A show's cover beside its name and how long its episodes are, as a Spotify page's.
 export function ShowHead({
   show: { name, art },
   episodes,
+  children,
 }: {
   readonly show: ShowRef;
   readonly episodes: readonly Episode[];
+  readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useI18n();
   const usual = usualMinutes(episodes);
   return (
-    <View style={[pc.white, pc.inset, pc.head]}>
-      <Art src={art} name={name} look={artLook.show} />
-      <View style={pc.headText}>
-        <Text role="heading" aria-level={2} style={pc.name}>
-          {name}
-        </Text>
-        {usual !== null && <Text style={pc.about}>{t('podUsual', { n: usual })}</Text>}
-      </View>
-    </View>
+    <Hero
+      cover={art || undefined}
+      title={name}
+      sub={usual === null ? undefined : t('podUsual', { n: usual })}
+    >
+      {children}
+    </Hero>
   );
 }
 
-function Buttons({
+// The head with what the show as a whole does: play it, and follow it.
+function Head({
   show,
+  episodes,
   household,
-  onHold,
+  onPlay,
 }: {
   readonly show: ShowRef;
+  readonly episodes: readonly Episode[];
   readonly household: Household;
-  readonly onHold: (() => void) | undefined;
+  readonly onPlay: () => void;
 }): ReactElement {
   const { t } = useI18n();
   const { busy, error, run } = useRun();
   const followed = follows(household.value?.shows ?? [], show.feed);
   return (
-    <View style={[pc.white, pc.inset]}>
-      <View style={pc.buttons}>
-        <Button
-          small
-          variant={followed ? 'ghost' : 'primary'}
-          disabled={busy || household.value === undefined}
-          busy={busy}
-          onPress={() => {
-            run(async () => household.follow(show, !followed));
-          }}
-        >
-          {t(followed ? 'podUnfollow' : 'podFollow')}
-        </Button>
-        {onHold && (
-          <Button small variant="ghost" onPress={onHold}>
-            {t('presetPut')}
+    <>
+      <ShowHead show={show} episodes={episodes}>
+        <HeroActions>
+          <Button variant="primary" small style={playStyle} onPress={onPlay}>
+            <Icon.play width="12" height="12" aria-hidden="true" />
+            {t('play')}
           </Button>
-        )}
-      </View>
+          <Button
+            small
+            variant="ghost"
+            style={playStyle}
+            disabled={busy || household.value === undefined}
+            busy={busy}
+            onPress={() => {
+              run(async () => household.follow(show, !followed));
+            }}
+          >
+            {t(followed ? 'podUnfollow' : 'podFollow')}
+          </Button>
+        </HeroActions>
+      </ShowHead>
       {error !== '' && (
         <Hint error followed role="alert">
           {error}
         </Hint>
       )}
-    </View>
+    </>
   );
 }
 
-// A show: follow it, put it on a preset, or play one of its newest episodes.
+// A show: play it as its preset would, follow it, or play one of its newest episodes.
 export function PodcastShowPage({
   show,
   speaker,
   household,
   playing,
-  onHold,
 }: {
   readonly show: ShowRef;
   readonly speaker: string;
   readonly household: Household;
   readonly playing: Playing;
-  readonly onHold: (() => void) | undefined;
 }): ReactElement {
   const { t, lang } = useI18n();
   const { state, value, retry } = usePodcast(speaker, show.feed);
   const heard = household.value?.progress ?? [];
   // It stays open when another speaker is chosen, and that one may be from before podcasts.
   if (household.state === 'old') return <Unread state="old" onRetry={household.retry} />;
+  const episodes = value?.episodes ?? [];
+  // Covers only where episodes have their own: the show's is in the head already. One
+  // without then gets the show's, so the titles stay in line.
+  const covers = episodes.some((episode) => Boolean(episode.art));
   return (
     <>
-      <ShowHead show={show} episodes={value?.episodes ?? []} />
       {/* Also without its episodes: a show whose feed is gone can still be unfollowed. */}
-      <Buttons key={speaker} show={show} household={household} onHold={onHold} />
+      <Head
+        key={speaker}
+        show={show}
+        episodes={episodes}
+        household={household}
+        onPlay={() => playing.play(show)}
+      />
       {state === 'loading' && <ListLoading />}
       {/* The speaker has podcasts, so a 404 here is a feed with no podcast in it. */}
       {state !== 'loading' && !value && <Unread state="failed" onRetry={retry} />}
       {value && (
         <SheetGroup title={t('podEpisodes')}>
-          {value.episodes.map((episode) => {
+          {episodes.map((episode) => {
             const progress = progressOf(heard, show.feed, episode.id);
+            const on = playing.stateOf(show.feed, episode.id);
             return (
-              <EpisodeRow
+              <ListRow
                 key={episode.id}
+                art={
+                  covers && (
+                    <StationLogo
+                      src={(episode.art ?? show.art) || null}
+                      initials={initials(episode.title)}
+                    />
+                  )
+                }
+                small
+                bare
                 title={episode.title}
-                sub={line(
+                subtitle={line(
                   dayText(episode.published, lang),
                   leftText(progress, episode.durationMs, t)
                 )}
-                part={partOf(progress)}
-                heard={progress?.done === true}
-                state={playing.stateOf(show.feed, episode.id)}
-                onPlay={() => playing.play(show, episode)}
-                onPlaying={playing.open}
+                faded={progress?.done === true}
+                progress={partOf(progress)}
+                state={on}
+                // The one that is on opens now playing: playing it again would do nothing.
+                onPress={on === 'idle' ? () => playing.play(show, episode) : playing.open}
               />
             );
           })}

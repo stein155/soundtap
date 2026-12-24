@@ -52,13 +52,13 @@ function End({
   );
 }
 
-// An episode, among those of other shows (with its cover) or of its own.
+// An episode among those of other shows, with its cover: the row opens its show, the
+// button plays it. A show's own page lists its episodes as ListRow.
 export function EpisodeRow({
   title,
   sub,
   cover,
   part = null,
-  heard = false,
   state,
   onOpen,
   onPlay,
@@ -66,11 +66,10 @@ export function EpisodeRow({
 }: {
   readonly title: string;
   readonly sub: string;
-  // The picture and the show's name; left out on the show's own page.
-  readonly cover?: { src: string; name: string } | undefined;
+  // The picture and the show's name.
+  readonly cover: { src: string; name: string };
   // How far it is, from 0 to 1.
   readonly part?: number | null;
-  readonly heard?: boolean;
   readonly state: RowState;
   // What the row itself does while the episode is not on, when that is not to play.
   readonly onOpen?: (() => void) | undefined;
@@ -88,12 +87,9 @@ export function EpisodeRow({
         hoveredStyle={pc.hovered}
         pressedStyle={pc.pressed}
       >
-        {cover && <Art src={cover.src} name={cover.name} look={artLook.episode} />}
+        <Art src={cover.src} name={cover.name} look={artLook.episode} />
         <View style={pc.text}>
-          <Text
-            numberOfLines={cover ? 1 : 2}
-            style={[cover ? pc.title : pc.two, heard && pc.heard]}
-          >
+          <Text numberOfLines={1} style={pc.title}>
             {title}
           </Text>
           <Text numberOfLines={1} style={pc.sub}>

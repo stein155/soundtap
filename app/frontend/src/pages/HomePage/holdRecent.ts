@@ -8,7 +8,7 @@ import { PODCAST, type ShowRef } from '../../lib/podcastRef';
 import type { Layers } from './useLayers';
 
 // A podcast held for a preset: the slot first, then what a press of it starts.
-export function holdShow(
+function holdShow(
   { holdForPreset, setPodcastPreset }: Pick<Layers, 'holdForPreset' | 'setPodcastPreset'>,
   show: ShowRef
 ): void {

@@ -31,7 +31,8 @@ import { EpisodeRow, Missed, Unread } from './parts';
 export interface Playing {
   // What the speaker makes of an episode: it plays, starts, or neither.
   stateOf: (feed: string, id: string) => RowState;
-  play: (show: ShowRef, episode: { id: string; title: string }) => void;
+  // An episode, or without one the show as a preset with it would start.
+  play: (show: ShowRef, episode?: { id: string; title: string }) => void;
   // Opens now playing.
   open: () => void;
 }
