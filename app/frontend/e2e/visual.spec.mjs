@@ -89,7 +89,7 @@ const SCENES = {
   recent: (p) => tap(p, 'Recently played'),
   'media-servers': (p) => menu(p, /^Media servers/u),
   'add-speaker-none': async (p) => {
-    await answer(p, '/api/install/scan', []);
+    await answer(p, '/api/stock', []);
     await menu(p, /^Add speaker/u);
     await p.waitForTimeout(500);
     await p.getByRole('button', { name: 'Scan' }).last().click();

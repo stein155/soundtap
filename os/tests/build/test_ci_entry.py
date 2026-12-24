@@ -181,14 +181,18 @@ class RunBuildTest(unittest.TestCase):
                 "nandsim-install-test.sh dist/SoundTap-0.3.1.stu SCENARIOS=wla/8/none"])
 
     def test_boot_installs_and_then_boots_what_the_install_left(self) -> None:
-        """The boot step installs on the untested boards and boots the result; a failed install boots nothing."""
+        """The boot step installs on the untested boards, boots the result and checks its own judge.
+
+        A failed install boots nothing.
+        """
         with tempfile.TemporaryDirectory() as tmp:
             t = EntryTree(tmp)
             result = t.run("run-build.sh", "boot")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             install = "nandsim-install-test.sh dist/SoundTap-0.3.1.stu"
             self.assertEqual([c.split(" SCENARIOS")[0] for c in t.calls("scripts.calls")], [
-                install, "slot-boot-test.sh dist/SoundTap-0.3.1.stu output/boot-nand"])
+                install, "slot-boot-test.sh dist/SoundTap-0.3.1.stu output/boot-nand",
+                "slot-boot-test.sh dist/SoundTap-0.3.1.stu output/boot-nand --must-fail old-recipe"])
             (t.tree / "scripts.calls").unlink()
             gate = t.tree / "os/tests/installer/nandsim-install-test.sh"
             gate.write_text(STUB_SCRIPT + "exit 1\n")

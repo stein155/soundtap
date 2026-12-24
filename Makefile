@@ -477,8 +477,9 @@ lint-python:
 # which the container does not have; the active-checker count, which is no finding; in the
 # U-Boot sources, TweetNaCl as fetched (variable scope) and soundtap-sig.c, whose functions
 # U-Boot's patched code calls and whose bytes are the bootloader an update writes to mtd0-mtd4;
-# and four style notes in the codec loader, whose sources os/package/soundtap-aic3256-loader
-# pins by hash.
+# four style notes in the codec loader, whose sources os/package/soundtap-aic3256-loader
+# pins by hash; and the headers of QEMU, which the boot test's machine is compiled into:
+# os/support/cppcheck-qemu.cfg names the macros of it that the check has to know.
 #
 # Two runs side by side, five to ten minutes on a CI runner where one run on one core took
 # fourteen to twenty-three: most of the work is the WiLD and Wi-Fi tests, which include the
@@ -492,6 +493,7 @@ lint-python:
 # The one thing -j cannot do: match tune.c's inline suppressions, whose findings show only
 # where tune_test.c includes it, so those three alone are exempt from the unmatched check.
 CPPCHECK_ARGS := --inconclusive --inline-suppr -I bco/app/src -I bco/wild/fw/src \
+	--library=os/support/cppcheck-qemu.cfg --suppress=missingInclude:os/tests/boot/qemu/machine/am335x.c \
 	--suppress=assertWithSideEffect --suppress=subtractPointers \
 	--suppress=missingIncludeSystem --suppress=checkersReport \
 	--suppress=variableScope:os/bootloader/uboot/tweetnacl.c \

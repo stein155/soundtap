@@ -42,6 +42,7 @@ static int same(const char *a, const char *b)
 	return *a == *b;
 }
 
+/* cppcheck-suppress unusedFunction ; start.S calls it */
 void standin(const uint8_t *fdt)
 {
 	const uint8_t *p, *strings;

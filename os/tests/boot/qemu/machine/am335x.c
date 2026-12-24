@@ -119,7 +119,7 @@ typedef struct AM335xINTC {
 #define TYPE_AM335X_INTC "am335x-intc"
 OBJECT_DECLARE_SIMPLE_TYPE(AM335xINTC, AM335X_INTC)
 
-static int am335x_intc_active(AM335xINTC *i, bool fiq)
+static int am335x_intc_active(const AM335xINTC *i, bool fiq)
 {
     int irq;
 
@@ -253,7 +253,7 @@ typedef struct AM335xTimer {
 #define TYPE_AM335X_TIMER "am335x-timer"
 OBJECT_DECLARE_SIMPLE_TYPE(AM335xTimer, AM335X_TIMER)
 
-static uint32_t am335x_timer_hz(AM335xTimer *t)
+static uint32_t am335x_timer_hz(const AM335xTimer *t)
 {
     if (t->tclr & (1 << 5)) {
         return t->hz / (2 << ((t->tclr >> 2) & 7));
@@ -983,10 +983,9 @@ static void am335x_elm_write(void *opaque, hwaddr off, uint64_t val,
     if (off >= ELM_SYNDROME_FRAGMENT_6 &&
         off <= ELM_SYNDROME_FRAGMENT_6 + 7 * 0x40 &&
         (off - ELM_SYNDROME_FRAGMENT_6) % 0x40 == 0) {
-        unsigned int vector = (off - ELM_SYNDROME_FRAGMENT_6) / 0x40;
-        unsigned int status = (ELM_LOCATION_STATUS + vector * 0x100) / 4;
-
         if (val & ELM_SYNDROME_VALID) {
+            unsigned int vector = (off - ELM_SYNDROME_FRAGMENT_6) / 0x40;
+            unsigned int status = (ELM_LOCATION_STATUS + vector * 0x100) / 4;
             unsigned int i;
             uint32_t page = e->regs[ELM_PAGE_CTRL / 4];
 
@@ -1158,7 +1157,7 @@ static uint64_t am335x_gpio_read(void *opaque, hwaddr off, unsigned size)
         return g->dataout;
     case GPIO_DATAIN:
         if (g->bank == 0 && am335x_gpio_banks[1]) {
-            AM335xGPIO *strobes = am335x_gpio_banks[1];
+            const AM335xGPIO *strobes = am335x_gpio_banks[1];
             const char *env = getenv("AM335X_KEYS");
             uint32_t keys = env ? strtoul(env, NULL, 0) : 0;
             unsigned row, col, key_bit = 0;
@@ -1617,6 +1616,7 @@ static void am335x_init(MachineState *machine)
     qemu_register_reset(am335x_cpu_reset, boot);
 }
 
+/* cppcheck-suppress unusedFunction ; DEFINE_MACHINE names it */
 static void am335x_machine_init(MachineClass *mc)
 {
     mc->desc = "TI AM335x (Sitara), minimal U-Boot host";
