@@ -320,6 +320,30 @@ type resumedPodcast struct {
 	from          time.Duration
 }
 
+// askedAgain is what the show that plays starts with when it is asked for again: what a key
+// that stores it now holds.
+func askedAgain(t *testing.T, spk *speakerstate.Speaker) string {
+	t.Helper()
+
+	stored, err := spk.StoreCurrentAsPreset("PRESET_6")
+	if !stored || err != nil {
+		t.Fatalf("stored %v, %v", stored, err)
+	}
+
+	presets, err := spk.Presets(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, preset := range presets {
+		if preset.Slot == 6 {
+			return preset.Location
+		}
+	}
+
+	return ""
+}
+
 // A podcast that played goes on through ResumeIf as a podcast, from where it was: the episode
 // is looked up again, not selected as the plain file it is. Its key stays selected, and
 // stays what the show starts with when asked for again, only while it holds the show; an
@@ -412,21 +436,8 @@ func TestResumeIfGoesOnWithAPodcast(t *testing.T) {
 				t.Errorf("plays %+v on slot %d", on, spk.SelectedSlot())
 			}
 
-			// What the show starts with when asked for again is what a key stored now holds.
-			stored, err := spk.StoreCurrentAsPreset("PRESET_6")
-			if !stored || err != nil {
-				t.Fatalf("stored %v, %v", stored, err)
-			}
-
-			presets, err := spk.Presets(t.Context())
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			for _, preset := range presets {
-				if preset.Slot == 6 && preset.Location != test.wantAsk {
-					t.Errorf("goes on as %q, want %q", preset.Location, test.wantAsk)
-				}
+			if again := askedAgain(t, spk); again != test.wantAsk {
+				t.Errorf("goes on as %q, want %q", again, test.wantAsk)
 			}
 		})
 	}
