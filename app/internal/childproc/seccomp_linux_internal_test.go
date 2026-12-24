@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+//go:build linux
+
+package childproc
+
+import (
+	"encoding/binary"
+	"errors"
+	"os"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	filterAllow = unix.SECCOMP_RET_ALLOW
+	filterDeny  = unix.SECCOMP_RET_ERRNO | uint32(unix.EPERM)
+	filterKill  = unix.SECCOMP_RET_KILL_PROCESS
+	// someID is a user or group id that is not root's.
+	someID = 1000
+	// noChange is the -1 setreuid and setresuid take for "leave this id".
+	noChange = 0xFFFFFFFF
+	// highWordOnly is 0 in the 32 bits the kernel reads an id from.
+	highWordOnly = 1 << 32
+)
+
+// kernelCalls reads the names and numbers of every call that sets a user id, a group id or
+// the group list from x/sys's table for arch, which is generated from the kernel's headers.
+func kernelCalls(t *testing.T, arch string) map[string]uint32 {
+	t.Helper()
+
+	source, err := os.ReadFile("../../vendor/golang.org/x/sys/unix/zsysnum_linux_" + arch + ".go")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	calls := map[string]uint32{}
+	line := regexp.MustCompile(`(?m)^\s*SYS_(SET(?:RE|RES|FS)?[UG]ID(?:32)?|SETGROUPS(?:32)?)\s*=\s*(\d+)\b`)
+
+	for _, match := range line.FindAllStringSubmatch(string(source), -1) {
+		nr, err := strconv.ParseUint(match[2], 10, 32)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		calls[strings.ToLower(match[1])] = uint32(nr)
+	}
+
+	return calls
+}
+
+// wantRule is how the filter must treat the call name where its ids are 32 bits wide.
+func wantRule(name string) (idRule, uint8) {
+	switch strings.TrimSuffix(name, "32") {
+	case "setgroups":
+		return refuseList, 0
+	case "setreuid", "setregid":
+		return refuseZero, twoIDs
+	case "setresuid", "setresgid":
+		return refuseZero, threeIDs
+	default:
+		return refuseZero, oneID
+	}
+}
+
+// The filter's table names every call of the kernel's own list that sets a user id, a group
+// id or the group list, by the kernel's number, on the speaker's architecture and on the two
+// the tests and a development run use.
+func TestIDTablesNameEveryCallThatSetsAnID(t *testing.T) {
+	t.Parallel()
+
+	arches := map[string]uint32{
+		"arm":   unix.AUDIT_ARCH_ARM,
+		"amd64": unix.AUDIT_ARCH_X86_64,
+		"arm64": unix.AUDIT_ARCH_AARCH64,
+	}
+
+	for arch, audit := range arches {
+		table, ok := idTables()[arch]
+		if !ok {
+			t.Errorf("%s: no table", arch)
+
+			continue
+		}
+
+		if table.arch != audit {
+			t.Errorf("%s: audit architecture %#x, want %#x", arch, table.arch, audit)
+		}
+
+		checkTable(t, arch, table.calls, kernelCalls(t, arch))
+	}
+}
+
+func checkTable(t *testing.T, arch string, calls []idCall, kernel map[string]uint32) {
+	t.Helper()
+
+	_, wide := kernel["setuid32"]
+
+	if len(calls) != len(kernel) {
+		t.Errorf("%s: %d calls in the table, the kernel has %d", arch, len(calls), len(kernel))
+	}
+
+	for _, call := range calls {
+		nr, known := kernel[call.name]
+		if !known || nr != call.nr {
+			t.Errorf("%s: %s is %d in the table, %d in the kernel's (known: %v)", arch, call.name, call.nr, nr, known)
+		}
+
+		rule, count := wantRule(call.name)
+		if wide && !strings.HasSuffix(call.name, "32") {
+			// Beside the *32 calls the old names take 16-bit ids, which no program on the
+			// speaker uses: refused whole.
+			rule, count = refuseCall, 0
+		}
+
+		if call.rule != rule || call.ids != count {
+			t.Errorf("%s: %s has rule %d over %d ids, want %d over %d",
+				arch, call.name, call.rule, call.ids, rule, count)
+		}
+
+		delete(kernel, call.name)
+	}
+
+	for name := range kernel {
+		t.Errorf("%s: %s is not in the table", arch, name)
+	}
+}
+
+// runFilter is the kernel's verdict of prog on one system call: classic BPF over the
+// little-endian seccomp_data, for the four instructions the filter is made of.
+func runFilter(t *testing.T, prog []unix.SockFilter, arch, nr uint32, args [6]uint64) uint32 {
+	t.Helper()
+
+	data := make([]byte, seccompDataSize)
+	binary.LittleEndian.PutUint32(data[seccompNr:], nr)
+	binary.LittleEndian.PutUint32(data[seccompArch:], arch)
+
+	for i, arg := range args {
+		binary.LittleEndian.PutUint64(data[seccompArgs+seccompArgSize*i:], arg)
+	}
+
+	var acc uint32
+
+	for step := 0; step < len(prog); step++ {
+		ins := prog[step]
+
+		switch ins.Code {
+		case opLoad:
+			acc = binary.LittleEndian.Uint32(data[ins.K:])
+		case opJumpEq, opJumpGE:
+			taken := acc == ins.K
+			if ins.Code == opJumpGE {
+				taken = acc >= ins.K
+			}
+
+			if taken {
+				step += int(ins.Jt)
+			} else {
+				step += int(ins.Jf)
+			}
+		case opReturn:
+			return ins.K
+		default:
+			t.Fatalf("instruction %d: code %#x is not one the filter may use", step, ins.Code)
+		}
+	}
+
+	t.Fatal("the filter ran off its end")
+
+	return 0
+}
+
+// ids are six arguments that are all an ordinary id, with the one at zeroed set to value.
+func ids(zeroed int, value uint64) [6]uint64 {
+	args := [6]uint64{someID, someID, someID, someID, someID, someID}
+	if zeroed >= 0 {
+		args[zeroed] = value
+	}
+
+	return args
+}
+
+// On every architecture the filter refuses id 0 in each id argument of each call, also when
+// only the 32 bits the kernel reads are 0, lets every other id and "no change" through,
+// refuses the 16-bit calls and any group list that is not empty, leaves other calls alone,
+// refuses the x32 numbers and kills a call made through another architecture's table.
+func TestDenyRootProgram(t *testing.T) {
+	t.Parallel()
+
+	for arch, table := range idTables() {
+		prog := denyRootProgram(table)
+		verdict := func(nr uint32, args [6]uint64) uint32 { return runFilter(t, prog, table.arch, nr, args) }
+
+		if got := verdict(1, ids(0, 0)); got != filterAllow {
+			t.Errorf("%s: a call that sets no id: %#x", arch, got)
+		}
+
+		if got := verdict(x32Bit|1, ids(-1, 0)); got != filterDeny {
+			t.Errorf("%s: an x32 call number: %#x", arch, got)
+		}
+
+		if got := runFilter(t, prog, table.arch^1, 1, ids(-1, 0)); got != filterKill {
+			t.Errorf("%s: a call through another architecture's table: %#x", arch, got)
+		}
+
+		for _, call := range table.calls {
+			checkCall(t, arch, call, verdict)
+		}
+	}
+}
+
+func checkCall(t *testing.T, arch string, call idCall, verdict func(uint32, [6]uint64) uint32) {
+	t.Helper()
+
+	switch call.rule {
+	case refuseCall:
+		if got := verdict(call.nr, ids(-1, 0)); got != filterDeny {
+			t.Errorf("%s: %s: %#x, want it refused", arch, call.name, got)
+		}
+	case refuseList:
+		if got := verdict(call.nr, ids(0, 0)); got != filterAllow {
+			t.Errorf("%s: %s with an empty list: %#x", arch, call.name, got)
+		}
+
+		if got := verdict(call.nr, ids(0, 1)); got != filterDeny {
+			t.Errorf("%s: %s with one group: %#x, want it refused", arch, call.name, got)
+		}
+	case refuseZero:
+		checkRefuseZero(t, arch, call, verdict)
+	default:
+		t.Errorf("%s: %s has unknown rule %d", arch, call.name, call.rule)
+	}
+}
+
+func checkRefuseZero(t *testing.T, arch string, call idCall, verdict func(uint32, [6]uint64) uint32) {
+	t.Helper()
+
+	if got := verdict(call.nr, ids(-1, 0)); got != filterAllow {
+		t.Errorf("%s: %s to an ordinary id: %#x", arch, call.name, got)
+	}
+
+	for arg := range int(call.ids) {
+		if got := verdict(call.nr, ids(arg, 0)); got != filterDeny {
+			t.Errorf("%s: %s with id 0 in argument %d: %#x, want it refused", arch, call.name, arg, got)
+		}
+
+		if got := verdict(call.nr, ids(arg, highWordOnly)); got != filterDeny {
+			t.Errorf("%s: %s with 0 in the low word of argument %d: %#x, want it refused", arch, call.name, arg, got)
+		}
+
+		if got := verdict(call.nr, ids(arg, noChange)); got != filterAllow {
+			t.Errorf("%s: %s with -1 in argument %d: %#x", arch, call.name, arg, got)
+		}
+	}
+
+	if got := verdict(call.nr, ids(int(call.ids), 0)); got != filterAllow {
+		t.Errorf("%s: %s with 0 behind its ids: %#x", arch, call.name, got)
+	}
+}
+
+// With the filter on, this process and what it starts can no longer take user or group 0,
+// not even as root with every capability, while starting a command as a daemon's user (RunAs)
+// still works and the command inherits the filter. The filter cannot be taken off again, so
+// the test runs in a child of the test binary.
+func TestDenyRootRefusesRootAndStillStartsADaemonUser(t *testing.T) {
+	t.Parallel()
+
+	if os.Getenv("CHILDPROC_DENY_ROOT") == "1" {
+		denyRootChild(t)
+
+		return
+	}
+
+	cmd := exec.CommandContext(t.Context(), os.Args[0],
+		"-test.v", "-test.run=^TestDenyRootRefusesRootAndStillStartsADaemonUser$")
+
+	cmd.Env = append(os.Environ(), "CHILDPROC_DENY_ROOT=1")
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	if strings.Contains(string(out), "--- SKIP") {
+		t.Skip(strings.TrimSpace(string(out)))
+	}
+}
+
+// denyRootChild is TestDenyRootRefusesRootAndStillStartsADaemonUser in the child.
+func denyRootChild(t *testing.T) {
+	t.Helper()
+
+	err := DenyRoot()
+	if errors.Is(err, syscall.ENOSYS) {
+		t.Skip("this kernel has no seccomp filter")
+	} else if err != nil {
+		t.Fatal(err)
+	}
+
+	status, err := os.ReadFile("/proc/thread-self/status")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"NoNewPrivs:\t1\n", "Seccomp:\t2\n"} {
+		if !strings.Contains(string(status), want) {
+			t.Errorf("this thread's status lacks %q", want)
+		}
+	}
+
+	if os.Geteuid() != 0 {
+		err = syscall.Setuid(os.Getuid())
+		if err != nil {
+			t.Errorf("setuid to this process's own user: %v", err)
+		}
+
+		t.Skip("refusing root to a process that could take it needs root")
+	}
+
+	refused := map[string]error{
+		"setuid(0)":          syscall.Setuid(0),
+		"setresuid(0, 0, 0)": syscall.Setresuid(0, 0, 0),
+		"setreuid(-1, 0)":    syscall.Setreuid(-1, 0),
+		"setgid(0)":          syscall.Setgid(0),
+		"setresgid(0, 0, 0)": syscall.Setresgid(0, 0, 0),
+		"setgroups([0])":     syscall.Setgroups([]int{0}),
+		"setfsuid(0)":        unix.Setfsuid(0),
+		"setfsgid(0)":        unix.Setfsgid(0),
+	}
+	for call, err := range refused {
+		if !errors.Is(err, syscall.EPERM) {
+			t.Errorf("%s: %v, want EPERM", call, err)
+		}
+	}
+
+	daemonUserStarts(t)
+}
+
+// daemonUserStarts starts a command as nobody the way soundtapd starts a media daemon.
+func daemonUserStarts(t *testing.T) {
+	t.Helper()
+
+	uid, _, err := Lookup("nobody")
+	if err != nil {
+		t.Skip(err)
+	}
+
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", `id -u; grep -E "^(NoNewPrivs|Seccomp):" /proc/self/status`)
+
+	err = RunAs(cmd, "nobody")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("start as nobody: %v", err)
+	}
+
+	want := strconv.FormatUint(uint64(uid), 10) + "\nNoNewPrivs:\t1\nSeccomp:\t2\n"
+	if string(out) != want {
+		t.Errorf("as nobody: %q, want %q", out, want)
+	}
+}
