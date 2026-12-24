@@ -9,14 +9,14 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/panel"
 	"github.com/stein155/soundtap/app/internal/web"
 	"github.com/stein155/soundtap/app/internal/web/firmware"
 )
@@ -409,12 +409,13 @@ func hasLANAddress(ifaces []ifaceIPs) bool {
 	const live = net.FlagUp | net.FlagRunning
 
 	for _, iface := range ifaces {
-		if (iface.name != stationIface && iface.name != wiredIface) || iface.flags&live != live {
+		if iface.flags&live != live {
 			continue
 		}
 
 		for _, ip := range iface.ips {
-			if ip.IsGlobalUnicast() { // neither loopback nor link-local
+			addr, _ := netip.AddrFromSlice(ip)
+			if web.OnLAN(iface.name, addr.Unmap()) {
 				return true
 			}
 		}
@@ -425,17 +426,10 @@ func hasLANAddress(ifaces []ifaceIPs) bool {
 
 // uptimeSince is the time since power-on, or since started where the kernel does not say.
 func uptimeSince(started time.Time) time.Duration {
-	raw, err := os.ReadFile("/proc/uptime")
-	if err != nil {
+	up, ok := panel.Uptime()
+	if !ok {
 		return time.Since(started)
 	}
 
-	first, _, _ := strings.Cut(string(raw), " ")
-
-	secs, err := strconv.ParseFloat(first, 64)
-	if err != nil {
-		return time.Since(started)
-	}
-
-	return time.Duration(secs * float64(time.Second))
+	return up
 }

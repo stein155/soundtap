@@ -194,7 +194,7 @@ func (s *Server) setupAPOnlyLink() bool {
 				apUp = true
 			case prefix.Overlaps(setupAPNet()):
 				return false // the AP's subnet on another link too
-			case (name == "eth0" || name == "wlan0") && prefix.Addr().IsGlobalUnicast():
+			case OnLAN(name, prefix.Addr()):
 				return false // on the LAN as well
 			default:
 				// Another link's address outside the AP's subnet: loopback, link-local.
@@ -203,6 +203,13 @@ func (s *Server) setupAPOnlyLink() bool {
 	}
 
 	return apUp
+}
+
+// OnLAN reports whether addr on the interface named iface puts the speaker on the LAN: the
+// cable or the Wi-Fi station, with an address beyond loopback and link-local. The setup
+// AP's interface never counts.
+func OnLAN(iface string, addr netip.Addr) bool {
+	return (iface == "eth0" || iface == "wlan0") && addr.IsGlobalUnicast()
 }
 
 // interfaceAddrs lists every network interface's addresses.

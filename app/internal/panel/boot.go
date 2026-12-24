@@ -192,7 +192,7 @@ func (c *bootClock) state(status *BootStatus, now time.Time) *bootState {
 		netcard: -1,
 		faulted: status.Faulted(),
 		link:    link,
-		uptime:  readUptime,
+		uptime:  Uptime,
 		quiet:   true,
 		setup:   -1,
 	}
@@ -308,15 +308,17 @@ const (
 	bootJoinGrace = time.Minute
 )
 
-// readUptime is the time since power-on. ok is false where /proc/uptime cannot be read,
-// and the bar then counts from the start of this process.
-func readUptime() (time.Duration, bool) {
+// Uptime is the time since power-on, and false where /proc/uptime cannot be read: the boot
+// bar and the owner trial then count from the start of this process.
+func Uptime() (time.Duration, bool) {
 	raw, err := os.ReadFile("/proc/uptime")
 	if err != nil {
 		return 0, false
 	}
 
-	secs, err := strconv.ParseFloat(strings.Fields(string(raw) + " ")[0], 64)
+	first, _, _ := strings.Cut(string(raw), " ")
+
+	secs, err := strconv.ParseFloat(strings.TrimSpace(first), 64)
 	if err != nil {
 		return 0, false
 	}
@@ -336,7 +338,7 @@ type bootState struct {
 	faulted bool          // the amp fault is latched
 	link    hw.Link
 	network string // the saved network's name, "" for none
-	// uptime is the time since power-on (readUptime; tests give their own).
+	// uptime is the time since power-on (Uptime; tests give their own).
 	uptime func() (time.Duration, bool)
 	// quiet: the boot, the mark or the grace after it (bootClock.quietAt), when a network
 	// that is not up yet goes unmentioned.

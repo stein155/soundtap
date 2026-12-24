@@ -205,19 +205,19 @@ func (w *lanRun) watchRadio(ctx context.Context, miss *int) bool {
 	drainReports(w.Reports) // what the radio did before the link was there is no evidence now
 
 	for polls := 0; ctx.Err() == nil && w.Link() != ""; {
-		heard, judged, reported := w.look(ctx, &polls)
-		if !judged {
+		check := w.look(ctx, &polls)
+		if !check.judged {
 			continue
 		}
 
-		if heard {
+		if check.heard {
 			failed, *miss = 0, max(w.RadioMiss, 1)
 
 			continue
 		}
 
 		failed++
-		if reported {
+		if check.reported {
 			w.Log.Info("Wi-Fi reports the BCO radio deaf", "checks", failed, "cycle_at", *miss)
 		}
 
@@ -266,27 +266,32 @@ func (w *lanRun) cycle(ctx context.Context, failed int, miss *int) bool {
 	return true
 }
 
+// radioLook is one look at the radio.
+type radioLook struct {
+	heard    bool // the radio hears the LAN
+	judged   bool // false for a poll without a check, and for a check with nothing to judge
+	reported bool // the Wi-Fi manager's verdict, not Radio's
+}
+
 // look waits for the next check of the radio: a Wi-Fi manager's report, which arrives when it
-// comes, or Radio every RadioPolls polls. judged is false for a poll without a check and a
-// check with nothing to judge; reported marks the manager's. It returns heard, judged and
-// reported.
-func (w *lanRun) look(ctx context.Context, polls *int) (bool, bool, bool) {
+// comes, or Radio every RadioPolls polls.
+func (w *lanRun) look(ctx context.Context, polls *int) radioLook {
 	select {
 	case <-ctx.Done():
-		return false, false, false
+		return radioLook{heard: false, judged: false, reported: false}
 	case heard := <-w.Reports:
-		return heard, true, true
+		return radioLook{heard: heard, judged: true, reported: true}
 	case <-time.After(cmp.Or(w.UpPoll, w.Poll)):
 	}
 
 	*polls++
 	if w.Radio == nil || *polls%max(w.RadioPolls, 1) != 0 {
-		return false, false, false
+		return radioLook{heard: false, judged: false, reported: false}
 	}
 
 	heard, judged := w.Radio()
 
-	return heard, judged, false
+	return radioLook{heard: heard, judged: judged, reported: false}
 }
 
 // radioReports carries the Wi-Fi manager's verdicts to NewLANWatch's watch. One is kept while
