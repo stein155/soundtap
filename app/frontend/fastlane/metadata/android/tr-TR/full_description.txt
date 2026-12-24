@@ -25,7 +25,7 @@ Erken erişim
 SoundTap alfa aşamasındadır. Kurulumdan önce uyumluluk sayfasını kontrol edin.
 
 Ücretsiz
-SoundTap ve bu uygulama ücretsiz ve açık kaynaktır (GPL-3.0). Her hoparlör ayrıca kendi kontrollerini tarayıcınızda sunar. GitHub Sponsors üzerinden yapılan bağışlar sonraki çalışmaları finanse eder. Bir iOS uygulaması planlanıyor; gelip gelmeyeceği sponsorlara bağlı.
+SoundTap ve bu uygulama ücretsiz ve açık kaynaktır (GPL-3.0). Her hoparlör ayrıca kendi kontrollerini tarayıcınızda sunar. GitHub Sponsors üzerinden yapılan bağışlar sonraki çalışmaları finanse eder. Bir iOS uygulaması planlanıyor; gelip gelmeyeceği sponsorlara bağlıdır.
 
 SoundTap bağımsız bir projedir; Bose ile bağlantılı değildir ve Bose tarafından onaylanmamıştır. SoundTouch, Bose Corporation’ın ticari markasıdır ve burada yalnızca SoundTap’in hangi hoparlörlerle çalıştığını belirtmek için anılmaktadır.
 

@@ -25,7 +25,7 @@ Accès anticipé
 SoundTap est en version alpha. Consultez la page de compatibilité avant l’installation.
 
 Gratuit
-SoundTap et cette app sont gratuits et open source (GPL-3.0). Chaque enceinte propose aussi ses propres commandes dans votre navigateur. Les dons via GitHub Sponsors financent la suite du travail. Une app iOS est prévue ; sa sortie dépend des sponsors.
+SoundTap et cette app sont gratuits et open source (GPL-3.0). Chaque enceinte propose aussi ses propres commandes dans votre navigateur. Les dons via GitHub Sponsors financent la suite du travail. Une app iOS est prévue ; qu’elle voie le jour dépend des sponsors.
 
 SoundTap est un projet indépendant, sans lien avec Bose et non approuvé par Bose. SoundTouch est une marque de Bose Corporation, citée ici uniquement pour indiquer avec quelles enceintes il fonctionne.
 

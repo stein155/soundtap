@@ -25,7 +25,7 @@ Ennakkokäyttö
 SoundTap on alfavaiheessa. Tarkista yhteensopivuussivu ennen asennusta.
 
 Ilmainen
-SoundTap ja tämä sovellus ovat ilmaisia ja avointa lähdekoodia (GPL-3.0). Jokainen kaiutin tarjoaa lisäksi omat ohjaimensa selaimeesi. GitHub Sponsorsin kautta annetut lahjoitukset rahoittavat jatkotyötä. iOS-sovellus on suunnitteilla; sen tulo riippuu sponsoreista.
+SoundTap ja tämä sovellus ovat ilmaisia ja avointa lähdekoodia (GPL-3.0). Jokainen kaiutin tarjoaa lisäksi omat ohjaimensa selaimeesi. GitHub Sponsorsin kautta annetut lahjoitukset rahoittavat jatkotyötä. iOS-sovellus on suunnitteilla; sen toteutuminen riippuu sponsoreista.
 
 SoundTap on itsenäinen projekti, eikä se ole sidoksissa Boseen tai Bosen hyväksymä. SoundTouch on Bose Corporationin tavaramerkki, ja se mainitaan tässä vain sen kertomiseksi, minkä kaiuttimien kanssa SoundTap toimii.
 
