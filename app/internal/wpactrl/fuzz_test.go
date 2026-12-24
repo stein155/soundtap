@@ -30,7 +30,7 @@ func FuzzParseScanResults(f *testing.F) {
 	f.Fuzz(func(t *testing.T, out string) {
 		found := wpactrl.ParseScanResults(out)
 		if len(found) > strings.Count(out, "\n") {
-			t.Fatalf("%d networks from %d lines", len(found), strings.Count(out, "\n")+1)
+			t.Fatalf("%d networks from %d lines", len(found), strings.Count(out, "\n"))
 		}
 
 		for _, bss := range found {

@@ -5,7 +5,7 @@
  * messages (swupdate.c) and the .stu module chain inside them (installer.c), in the build
  * that verifies and writes nothing. The fuzz workflow builds and runs it:
  *
- *   clang -g -O1 -fsanitize=fuzzer,address,undefined -o installer_fuzz \
+ *   clang -g -O1 -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=undefined -o installer_fuzz \
  *       os/tests/installer/fuzz/installer_fuzz.c os/installer/module/swupdate.c
  *   ./installer_fuzz -close_fd_mask=2 -max_len=65536 corpus/
  *
@@ -38,9 +38,14 @@ static void *feed_link(void *arg)
     unsigned char dropped[4096];
     for (;;) {
         struct pollfd pfd = {feed->fd, POLLIN | (sent < feed->len ? POLLOUT : 0), 0};
-        if (poll(&pfd, 1, -1) < 0) break;
+        if (poll(&pfd, 1, -1) < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
         if (pfd.revents & POLLIN) {
-            if (read(feed->fd, dropped, sizeof dropped) <= 0) break;
+            ssize_t got = read(feed->fd, dropped, sizeof dropped);
+            if (got < 0 && errno == EINTR) continue;
+            if (got <= 0) break;
         } else if (pfd.revents & (POLLERR | POLLHUP)) {
             break;
         }

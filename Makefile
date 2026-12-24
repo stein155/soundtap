@@ -341,10 +341,11 @@ test-go-race: go-dist
 # One Go fuzz target for a while, as .github/workflows/fuzz.yml runs each:
 #   make fuzz FUZZ="./internal/stu FuzzScan" FUZZTIME=7m
 # What the search kept is then run once more as 32-bit code: the speaker's int is 32 bits,
-# the build host's 64. An input that fails stays in the package's testdata/fuzz.
+# the build host's 64 (an x86 host: an ARM one cannot run that code). An input that fails
+# stays in the package's testdata/fuzz; when the 32-bit run fails, all it ran stay, as found-*.
 FUZZTIME ?= 7m
 fuzz: go-dist
-	@$(GO_RUN) sh -euc 'set -- $(FUZZ); \
+	@$(GO_RUN) sh -euc 'set -- $(FUZZ); [ $$# = 2 ] || { echo "make fuzz FUZZ=\"./internal/<pkg> FuzzX\""; exit 2; }; \
 		go test -run "^\$$" -fuzz "^$$2\$$" -fuzztime $(FUZZTIME) -timeout 30m "$$1"; \
 		found="$$(go env GOCACHE)/fuzz/$$(go list "$$1")/$$2"; kept="$$1/testdata/fuzz/$$2"; \
 		if [ -d "$$found" ]; then mkdir -p "$$kept"; \

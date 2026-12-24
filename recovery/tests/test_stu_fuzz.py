@@ -6,7 +6,8 @@
 A package is an owner's file. The mutations keep every CRC of the container right, since a wrong
 one is refused at the door, and change what lies behind them: the modules, their names, sizes,
 version tags and the first bytes of their images. A normal run does a fixed few hundred of them;
-SOUNDTAP_FUZZ_SECONDS=N searches for N seconds from a seed it prints.
+SOUNDTAP_FUZZ_SECONDS=N searches for N seconds from a new seed, which a failure names;
+SOUNDTAP_FUZZ_SEED=S runs that search again.
 """
 
 import os
@@ -135,7 +136,7 @@ class StuFuzz(unittest.TestCase):
     def test_mutated_packages(self) -> None:
         """A package wrong behind right CRCs is refused or yields checked images."""
         seconds = float(os.environ.get("SOUNDTAP_FUZZ_SECONDS", "0"))
-        seed = random.SystemRandom().getrandbits(32) if seconds else 20261224
+        seed = int(os.environ.get("SOUNDTAP_FUZZ_SEED", random.SystemRandom().getrandbits(32) if seconds else 20261224))
         rng = random.Random(seed)  # noqa: S311 - a test's mutations, not a secret
         good = [split(soundtap_stu(rootfs_blocks=1)), split(bose_stu())]
         names = sorted({name for rows in good for name, _, _ in rows} | {"soundtap-kernel", "soundtap-spl", "soundtap-uboot", ""})
