@@ -631,7 +631,9 @@ func TestLANWatchFailedCycleRestartsNothing(t *testing.T) {
 	defer cancel()
 
 	reports := make(chan bool)
-	cycled, restarted := make(chan struct{}, 2), make(chan struct{}, 1)
+	// Unbuffered: the watch stays in a cycle until the test has seen it, so no report slips in
+	// between and is counted towards the next one.
+	cycled, restarted := make(chan struct{}), make(chan struct{}, 1)
 	watch := wifiWatch(reports, cycled, restarted, func() (bool, bool) { return false, false })
 	watch.Cycle = func() error {
 		cycled <- struct{}{}
@@ -657,10 +659,8 @@ func TestLANWatchFailedCycleRestartsNothing(t *testing.T) {
 	select {
 	case <-cycled:
 		t.Fatal("tried again before twice the misses")
-	default:
+	case reports <- false:
 	}
-
-	reports <- false
 
 	select {
 	case <-cycled:
