@@ -26,7 +26,7 @@ func TestCodecScriptRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cmdline := []byte("root=ubi0:rootfs variant=test module_type=scm\n")
+	cmdline := []byte("root=ubi0:rootfs variant=spotty3 module_type=sm2\n")
 
 	err = os.WriteFile(filepath.Join(dir, kernelCmdline), cmdline, 0o600)
 	if err != nil {
@@ -42,7 +42,7 @@ func TestCodecScriptRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	path := filepath.Join(codecDir, "test_scm_normal.cfg")
+	path := filepath.Join(codecDir, "spotty_sm2_normal.cfg")
 
 	err = os.WriteFile(path, script, 0o600)
 	if err != nil {
@@ -50,7 +50,7 @@ func TestCodecScriptRoundTrip(t *testing.T) {
 	}
 
 	codec := exportCodec(codecDir)
-	if codec == nil || codec.Name != "test_scm_normal.cfg" || !bytes.Equal(codec.Data, script) {
+	if codec == nil || codec.Name != "spotty_sm2_normal.cfg" || !bytes.Equal(codec.Data, script) {
 		t.Fatalf("export = %+v", codec)
 	}
 
@@ -69,7 +69,7 @@ func TestCodecScriptRoundTrip(t *testing.T) {
 		t.Fatalf("restored an empty script: %v %v", empty, err)
 	}
 
-	if ok, _ := restoreCodec(codecDir, &backupCodec{Name: "other_sm2_normal.cfg", Data: script}, srv.wantedCodec); ok {
+	if ok, _ := restoreCodec(codecDir, &backupCodec{Name: "rhino_sm2_normal.cfg", Data: script}, srv.wantedCodec); ok {
 		t.Fatal("restored another board's script")
 	}
 

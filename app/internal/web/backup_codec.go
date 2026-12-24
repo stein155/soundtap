@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/modeltable"
 )
 
 // Modes of the restored codec script and its directory.
@@ -35,7 +36,8 @@ func (e *codecSizeError) Error() string {
 const kernelCmdline = "/proc/cmdline"
 
 // wantedCodec reports whether name is the script init loads on this board:
-// <variant>_<module_type>_normal.cfg, as rhino_sm2 on an ST10 or spotty_scm on an ST20.
+// the model table's codec script, which carries Bose's name for the board (spotty_sm2 on a
+// SoundTouch 20 Series III, whose variant is spotty3).
 func (s *Server) wantedCodec(name string) bool {
 	cmdline, err := os.ReadFile(sysPath(s.sysRoot, kernelCmdline))
 	if err != nil {
@@ -52,7 +54,9 @@ func (s *Server) wantedCodec(name string) bool {
 		}
 	}
 
-	return variant != "" && module != "" && name == variant+"_"+module+"_normal.cfg"
+	board, ok := modeltable.VariantNamed(variant)
+
+	return ok && board.ModuleType == module && board.CodecScript != "" && name == board.CodecScript
 }
 
 // codecMaxBytes bounds a restored script; the ST20's is 344605 bytes.
