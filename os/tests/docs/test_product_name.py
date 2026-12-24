@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""The docs call the product SoundTap, not SoundTap Core or Core.
+"""The docs call the product SoundTap, not by the old lane name Core.
 
 Since ADR 0140 there is one release, named SoundTap; "Core" was the name of one of two lanes.
 CHANGELOG.md keeps the old name in its history, and a dated record of an old build (such as
-"0.1.0-alpha.9 Core release build") names that build as it was called then.
+"0.1.0-alpha.9 Core release build") names that build as it was called then. The hyphenated
+asset name "SoundTap-Core-" is left alone: releases up to alpha.22 are named that way.
 """
 import re
 import subprocess
@@ -13,7 +14,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-HISTORY = {"CHANGELOG.md", "docs/hardware/install-records.md"}
+HISTORY = {"CHANGELOG.md"}
 # "Core" as a word; right after a version it names an old build and is left alone.
 CORE = re.compile(r"(?<![\w.-])Core\b")
 OLD_BUILD = re.compile(r"\d+\.\d+\.\d+(-[\w.]+)? Core\b")
@@ -31,7 +32,7 @@ def docs() -> list:
 
 
 class ProductName(unittest.TestCase):
-    """No doc names a Core release or SoundTap Core."""
+    """No doc uses Core as a product name."""
 
     def test_no_core_lane(self) -> None:
         """No doc uses Core as a product name."""
