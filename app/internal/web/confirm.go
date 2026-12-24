@@ -126,8 +126,8 @@ func (s *Server) setupAPJoin(r *http.Request) bool {
 	return true
 }
 
-// fromSetupAPSubnet reports whether r arrived on the setup AP's address from an address in
-// its subnet.
+// fromSetupAPSubnet reports whether r arrived on the setup AP's address from another address
+// in its subnet: the speaker itself, calling its own AP address, is no phone on the AP.
 func fromSetupAPSubnet(r *http.Request) bool {
 	local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
 	if !ok || local == nil {
@@ -141,7 +141,9 @@ func fromSetupAPSubnet(r *http.Request) bool {
 
 	remote, err := netip.ParseAddrPort(r.RemoteAddr)
 
-	return err == nil && setupAPNet().Contains(remote.Addr().Unmap())
+	from := remote.Addr().Unmap()
+
+	return err == nil && setupAPNet().Contains(from) && from != setupAPNet().Addr()
 }
 
 // setupAPOnlyLink reports whether the setup AP is up and is the speaker's only network: the

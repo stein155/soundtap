@@ -203,6 +203,7 @@ func TestSetupAPWifiJoinNeedsNoHold(t *testing.T) {
 		lanHost  = "192.168.1.40:51000"
 		apLocal6 = "[::ffff:192.168.42.1]:80"
 		apPhone6 = "[::ffff:192.168.42.23]:51000"
+		apSelf   = "192.168.42.1:51000"
 	)
 
 	apUp := map[string][]net.Addr{
@@ -249,6 +250,7 @@ func TestSetupAPWifiJoinNeedsNoHold(t *testing.T) {
 		{"home host routed to the AP address", "POST", "/api/wifi", apLocal, lanHost, setup, apUp, true},
 		{"setup subnet also on the LAN", "POST", "/api/wifi", apLocal, apPhone, setup, clash, true},
 		{"setup AP join, IPv4-mapped", "POST", "/api/wifi", apLocal6, apPhone6, setup, apUp, false},
+		{"the speaker calling its AP address", "POST", "/api/wifi", apLocal, apSelf, setup, apUp, true},
 		{"setup AP join beside a joined station", "POST", "/api/wifi", apLocal, apPhone, setup, stationToo, true},
 		{"interfaces unreadable", "POST", "/api/wifi", apLocal, apPhone, setup, nil, true},
 		{"marker not exactly setup", "POST", "/api/wifi", apLocal, apPhone, setup + "\n", apUp, true},
@@ -258,7 +260,7 @@ func TestSetupAPWifiJoinNeedsNoHold(t *testing.T) {
 		addrs := testCase.addrs
 		srv.ifaceAddrs = func() (map[string][]net.Addr, error) {
 			if addrs == nil {
-				return nil, errors.New("no interfaces")
+				return nil, errors.New("no interfaces") //nolint:err113 // a one-off for this fake
 			}
 
 			return addrs, nil
