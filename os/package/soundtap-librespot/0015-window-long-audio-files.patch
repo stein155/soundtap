@@ -1,0 +1,199 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Keep only a window of a long audio file
+
+librespot streams the file being played into a temp file and goes on
+fetching until the whole file is there. On a speaker that temp file
+lives in the 32 MiB tmpfs. A track fits; a podcast episode of two hours
+is hundreds of MiB, so it filled /tmp within a minute, the fetch stopped
+there and so would playback, and nothing else could write to /tmp (a
+firmware install was refused) until librespot let go of the file.
+
+For a file over 16 MiB, fetch only 4 MiB past the read position, top
+that up once a second, and punch out what was played more than 1 MiB
+ago. A seek back fetches it again. Smaller files are fetched whole, as
+before.
+
+Upstream: Not submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+  Cargo.lock                 |    1 +
+  audio/Cargo.toml           |    3 +-
+  audio/src/fetch/receive.rs |   86 +++++++++++++++++++++++++++++++++++++++++---
+  3 files changed, 83 insertions(+), 7 deletions(-)
+
+diff --git a/Cargo.lock b/Cargo.lock
+index c135de1..7d2a1a7 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1830,6 +1830,7 @@ dependencies = [
+  "http-body-util",
+  "hyper",
+  "hyper-util",
++ "libc",
+  "librespot-core",
+  "log",
+  "tempfile",
+diff --git a/audio/Cargo.toml b/audio/Cargo.toml
+index fc3cdc9..27b00f0 100644
+--- a/audio/Cargo.toml
++++ b/audio/Cargo.toml
+@@ -27,7 +27,8 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
+ http-body-util = "0.1"
+ hyper = { version = "1.6", features = ["http1", "http2"] }
+ hyper-util = { version = "0.1", features = ["client", "http2"] }
++libc = "0.2"
+ log = "0.4"
+ tempfile = "3"
+ thiserror = "2"
+-tokio = { version = "1", features = ["macros", "sync"] }
++tokio = { version = "1", features = ["macros", "sync", "time"] }
+diff --git a/audio/src/fetch/receive.rs b/audio/src/fetch/receive.rs
+index 4c894cf..194b937 100644
+--- a/audio/src/fetch/receive.rs
++++ b/audio/src/fetch/receive.rs
+@@ -1,6 +1,7 @@
+ use std::{
+     cmp::{max, min},
+     io::{Seek, SeekFrom, Write},
++    os::fd::AsRawFd,
+     sync::Arc,
+     time::{Duration, Instant},
+ };
+@@ -35,6 +36,14 @@ enum ReceivedData {
+ const ONE_SECOND: Duration = Duration::from_secs(1);
+ const DOWNLOAD_STATUS_POISON_MSG: &str = "audio download status mutex should not be poisoned";
+ 
++// SoundTap: the file being played lives in the speaker's 32 MiB tmpfs, and a podcast episode
++// runs to hundreds of MiB. For a file larger than WINDOWED_FILE_SIZE only WINDOW_AHEAD past
++// the read position is fetched, and what lies more than KEEP_BEHIND before it is given back.
++// A track stays below the size and is fetched whole, as before.
++const WINDOWED_FILE_SIZE: usize = 16 * 1024 * 1024;
++const WINDOW_AHEAD: usize = 4 * 1024 * 1024;
++const KEEP_BEHIND: usize = 1024 * 1024;
++
+ async fn receive_data(
+     shared: Arc<AudioFileShared>,
+     file_data_tx: mpsc::UnboundedSender<ReceivedData>,
+@@ -171,6 +180,54 @@ impl AudioFileFetch {
+         self.shared.download_slots.available_permits() > 0
+     }
+ 
++    fn windowed(&self) -> bool {
++        self.shared.file_size > WINDOWED_FILE_SIZE
++    }
++
++    // Punches out what was played more than KEEP_BEHIND ago, so the temp file of a long
++    // episode takes no more of the tmpfs than the window around the read position. The range
++    // leaves both `downloaded` and `requested`: a seek back fetches it again.
++    fn release_played_data(&self) {
++        let Some(output) = self.output.as_ref() else {
++            return;
++        };
++        let end = self.shared.read_position().saturating_sub(KEEP_BEHIND);
++        if end == 0 {
++            return;
++        }
++        let mut behind = RangeSet::new();
++        behind.add_range(&Range::new(0, end));
++
++        let mut download_status = self
++            .shared
++            .download_status
++            .lock()
++            .expect(DOWNLOAD_STATUS_POISON_MSG);
++        let played = download_status.downloaded.intersection(&behind);
++        for range in played.iter() {
++            let (Ok(offset), Ok(length)) = (
++                libc::off_t::try_from(range.start),
++                libc::off_t::try_from(range.length),
++            ) else {
++                continue;
++            };
++            // SAFETY: the descriptor is our own open temp file; punching a hole only frees
++            // its blocks, and the reader never reads behind the read position unasked.
++            let freed = unsafe {
++                libc::fallocate(
++                    output.as_file().as_raw_fd(),
++                    libc::FALLOC_FL_PUNCH_HOLE | libc::FALLOC_FL_KEEP_SIZE,
++                    offset,
++                    length,
++                )
++            } == 0;
++            if freed {
++                download_status.downloaded.subtract_range(range);
++                download_status.requested.subtract_range(range);
++            }
++        }
++    }
++
+     fn download_range(&mut self, offset: usize, mut length: usize) -> AudioFileResult {
+         if length < self.params.minimum_download_size {
+             length = self.params.minimum_download_size;
+@@ -181,7 +238,12 @@ impl AudioFileFetch {
+         // still being reasonably responsive (~1 second) in case we want to seek.
+         if self.shared.is_download_streaming() {
+             let throughput = self.shared.throughput();
+-            length = max(length, throughput);
++            let chunk = if self.windowed() {
++                min(throughput, WINDOW_AHEAD)
++            } else {
++                throughput
++            };
++            length = max(length, chunk);
+         }
+ 
+         if offset + length > self.shared.file_size {
+@@ -247,10 +309,13 @@ impl AudioFileFetch {
+         // download data from after the current read position first
+         let mut tail_end = RangeSet::new();
+         let read_position = self.shared.read_position();
+-        tail_end.add_range(&Range::new(
+-            read_position,
+-            self.shared.file_size - read_position,
+-        ));
++        let tail_length = self.shared.file_size - read_position;
++        let tail_length = if self.windowed() {
++            min(tail_length, WINDOW_AHEAD)
++        } else {
++            tail_length
++        };
++        tail_end.add_range(&Range::new(read_position, tail_length));
+         let tail_end = tail_end.intersection(&missing_data);
+ 
+         if !tail_end.is_empty() {
+@@ -258,7 +323,7 @@ impl AudioFileFetch {
+             let offset = range.start;
+             let length = min(range.length, bytes);
+             self.download_range(offset, length)?;
+-        } else if !missing_data.is_empty() {
++        } else if !missing_data.is_empty() && !self.windowed() {
+             // ok, the tail is downloaded, download something fom the beginning.
+             let range = missing_data.get_range(0);
+             let offset = range.start;
+@@ -458,6 +523,10 @@ pub(super) async fn audio_file_fetch(
+         params: params.clone(),
+     };
+ 
++    // A windowed file is topped up as the read position moves, not only when data arrives.
++    let windowed = fetch.windowed();
++    let mut tick = tokio::time::interval(ONE_SECOND);
++
+     loop {
+         tokio::select! {
+             cmd = stream_loader_command_rx.recv() => {
+@@ -480,9 +549,14 @@ pub(super) async fn audio_file_fetch(
+                     None => break,
+                 }
+             },
++            _ = tick.tick(), if windowed => (),
+             else => (),
+         }
+ 
++        if windowed {
++            fetch.release_played_data();
++        }
++
+         if fetch.shared.is_download_streaming() && fetch.has_download_slots_available() {
+             let bytes_pending: usize = {
+                 let download_status = fetch

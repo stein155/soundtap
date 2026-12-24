@@ -98,6 +98,9 @@ Alternatives that lost:
   the control API's `/shows` asks. An episode plays on its own, like a song from the search; a
   show is no context to play, and neither is a preset, alarm or scene item (`spotify.ParseURI`
   does not take them).
+- librespot streams the file it plays into a temp file in the speaker's 32 MiB tmpfs. A track
+  fits whole; an episode can be hundreds of MiB, so for a file over 16 MiB only a window around
+  the read position is kept: 4 MiB ahead is fetched and what was played is given back.
 - SoundTap's librespot carries patches (control API, volume follow and more), so it is built from a
   pinned version and the patches are rebased on every upgrade.
 - Natural track tails are complete, but gapless albums are not promised: upstream ALSA pads the
@@ -119,7 +122,8 @@ Alternatives that lost:
 - `os/package/soundtap-librespot`: the pinned librespot and its patches (control API in
   `os/package/soundtap-librespot/0003-soundtap-control-api.patch`, search in
   `os/package/soundtap-librespot/0013-soundtap-search.patch`, the followed shows in
-  `os/package/soundtap-librespot/0014-soundtap-followed-shows.patch`).
+  `os/package/soundtap-librespot/0014-soundtap-followed-shows.patch`, the window for long files in
+  `os/package/soundtap-librespot/0015-window-long-audio-files.patch`).
 - `app/internal/spotify`: the client of the control API (`spotify.CtlAddr`, `spotify.Client.Play`,
   `spotify.ParseURI`); `spotify.Client.Search` and the reader of its answers in
   `app/internal/spotify/searchanswer.go`; podcasts in `app/internal/spotify/podcasts.go`.
