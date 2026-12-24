@@ -59,7 +59,7 @@ HOST = "https://github.com"
 VERSION = r"\d{1,9}\.\d{1,9}\.\d{1,9}(?:-alpha\.[1-9]\d{0,8})?"  # release.Version
 # The last release whose package refuses the untested models (ADR 0145). Raise it, with "after" in
 # docs/installer/versions.json, when a release goes out without them before this lands.
-LAST_WITHOUT_UNTESTED = "0.1.0-alpha.45"
+LAST_WITHOUT_UNTESTED = "0.1.0-alpha.46"
 SIG_MAX = 1024  # release.SigMax
 # An ed25519 public key in DER: this fixed prefix and the 32 raw bytes.
 DER_PREFIX = bytes.fromhex("302a300506032b6570032100")

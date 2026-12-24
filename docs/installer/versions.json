@@ -14,9 +14,9 @@
     {"model": "VideoWave (adapter)", "type": "VideoWave", "preview": true}
   ],
   "untested": [
-    {"model": "SoundTouch 20 Series III", "type": "SoundTouch 20", "moduleType": "sm2", "untested": true, "device": "0x093B", "after": "0.1.0-alpha.45"},
-    {"model": "SoundTouch 30 Series III", "type": "SoundTouch 30", "moduleType": "sm2", "untested": true, "device": "0x093C", "after": "0.1.0-alpha.45"},
-    {"model": "SoundTouch 30 (Series I or II)", "type": "SoundTouch 30", "untested": true, "device": "0x0924", "after": "0.1.0-alpha.45"}
+    {"model": "SoundTouch 20 Series III", "type": "SoundTouch 20", "moduleType": "sm2", "untested": true, "device": "0x093B", "after": "0.1.0-alpha.46"},
+    {"model": "SoundTouch 30 Series III", "type": "SoundTouch 30", "moduleType": "sm2", "untested": true, "device": "0x093C", "after": "0.1.0-alpha.46"},
+    {"model": "SoundTouch 30 (Series I or II)", "type": "SoundTouch 30", "untested": true, "device": "0x0924", "after": "0.1.0-alpha.46"}
   ],
   "supported": [
     {"model": "SoundTouch Wireless Link adapter", "typeContains": "Wireless Link", "supported": true},

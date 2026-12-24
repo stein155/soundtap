@@ -41,6 +41,28 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- SoundTouch 20 and 30 Series III (not tested yet): if SoundTap does not start after the installation, the speaker now goes back to Bose's software by itself. Before, it kept restarting until you used a USB stick. The SoundTouch 30 Series I/II now goes back with its own sound settings instead of the SoundTouch 20's.
+- SoundTouch 30 Series I/II (not tested yet) and SoundTouch Portable (preview): a phone can now open the setup page on the speaker's own network. Before, SoundTap set that network up as on a SoundTouch 10, which a phone next to a speaker with this Wi-Fi chip hardly gets through.
+- SoundTouch 20 and 30 Series III (not tested yet): restoring a backup now brings the speaker's sound settings back too. Before, SoundTap looked for them under another name and left them out.
+- A speaker nobody has named, and its setup network, are now called what the app and the manual say: "SoundTap ST10 A1B2C3", with spaces and the model on the label. Before, the name had dashes, and a SoundTouch 30 or a Series III named another model.
+- The SoundTap app now draws a SoundTouch 30 as a speaker with a display and tells you to look at that display during the installation. Before, it took it for a SoundTouch 10.
+- SoundTouch 30 (not tested yet) and SoundTouch Portable (preview): the install script now waits as long for these as for a SoundTouch 20. Before, it could say after ten minutes that SoundTap was not confirmed while the speaker was still busy.
+- SoundTouch 30 (not tested yet): the amplifier now gets four seconds to start before the sound comes on and stays on for four seconds after it stops, as with Bose's software. Before, it got the three seconds of the SoundTouch 20.
+- SoundTouch 20 and 30 Series III (not tested yet): SoundTap now switches the amplifier on to play and off afterwards, as Bose's software does. Before, the amplifier stayed on, muted, also in standby.
+- SoundTouch SA-5 (preview): the sound chip now gets its settings. Before, SoundTap took them for incomplete and refused them, which left the SA-5 silent.
+- SoundTouch SA-5 (preview): a warm amplifier now turns the sound down a little, as with Bose's software. Before, it went almost silent until the amplifier had cooled.
+- SoundTouch SA-5 (preview): AUX now plays its first input. Before, no input was chosen, so AUX stayed silent.
+- SoundTouch SA-5 (preview): sound now starts within about a second after standby. Before, it took three.
+- SoundTouch SA-5 and SoundTouch adapter (preview): hold the button for ten seconds to start or stop the setup network. Before, a speaker whose Wi-Fi had changed could only be reached with a cable or a USB stick.
+- SoundTouch Portable (preview): a report from the battery, such as too hot or too cold, no longer switches the speaker off. A serious battery fault now stops charging and nothing else, as with Bose's software.
+- SoundTouch Portable (preview): a battery that switched itself off is now woken when you plug in the charger. Before, the speaker waited for the battery to answer and never charged it.
+- SoundTouch Portable (preview): one wrong reading of an empty battery no longer switches the speaker off.
+- SoundTouch adapter (preview): SoundTap now finds the product it is connected to, and its volume, mute and remote work both ways. Before, it gave up on every answer a moment too soon and, once it knew the date, looked for the product in one room only.
+
+## [v0.1.0-alpha.46] - 2026-12-24
+
+### Fixed
+
 - Recently played now also lists a station you switched away from on the speaker itself: with a preset button, the power button, the AUX or Bluetooth button or the remote, and when the app picks AUX or Bluetooth on a speaker other than the SoundTouch 300. Before, only a change made in the app or web page put it there.
 - SoundTouch 300: after its sound bar restarts, the speaker plays the station it played before again, also when you changed or moved that station's preset while it played. Before, it played whatever that preset button held by then.
 - Disconnecting Spotify in the app while it plays now stops it on the speaker. Before, the speaker kept showing Spotify playing, its time still counting, until it switched itself off. A source that ends after another took over no longer puts what now plays on Recently played.
@@ -62,23 +84,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A support bundle no longer shows the network name of a phone running the SoundTap app, which is often its owner's name, such as "iPhone-van-Jan". Before, the speaker's discovery log listed it.
 - In the SoundTap app for iPhone and iPad (not in the App Store), the question whether the app may use your local network now gives its reason in the language the iPhone or iPad is set to, when that is one of the app's languages. Before, the reason was always in English.
 - The SoundTap app on Android now remembers a speaker it has just found, the first time or after you move to another speaker. Before, it could have forgotten that speaker by its next start and searched the network again.
-- SoundTouch 20 and 30 Series III (not tested yet): if SoundTap does not start after the installation, the speaker now goes back to Bose's software by itself. Before, it kept restarting until you used a USB stick. The SoundTouch 30 Series I/II now goes back with its own sound settings instead of the SoundTouch 20's.
-- SoundTouch 30 Series I/II (not tested yet) and SoundTouch Portable (preview): a phone can now open the setup page on the speaker's own network. Before, SoundTap set that network up as on a SoundTouch 10, which a phone next to a speaker with this Wi-Fi chip hardly gets through.
-- SoundTouch 20 and 30 Series III (not tested yet): restoring a backup now brings the speaker's sound settings back too. Before, SoundTap looked for them under another name and left them out.
-- A speaker nobody has named, and its setup network, are now called what the app and the manual say: "SoundTap ST10 A1B2C3", with spaces and the model on the label. Before, the name had dashes, and a SoundTouch 30 or a Series III named another model.
-- The SoundTap app now draws a SoundTouch 30 as a speaker with a display and tells you to look at that display during the installation. Before, it took it for a SoundTouch 10.
-- SoundTouch 30 (not tested yet) and SoundTouch Portable (preview): the install script now waits as long for these as for a SoundTouch 20. Before, it could say after ten minutes that SoundTap was not confirmed while the speaker was still busy.
-- SoundTouch 30 (not tested yet): the amplifier now gets four seconds to start before the sound comes on and stays on for four seconds after it stops, as with Bose's software. Before, it got the three seconds of the SoundTouch 20.
-- SoundTouch 20 and 30 Series III (not tested yet): SoundTap now switches the amplifier on to play and off afterwards, as Bose's software does. Before, the amplifier stayed on, muted, also in standby.
-- SoundTouch SA-5 (preview): the sound chip now gets its settings. Before, SoundTap took them for incomplete and refused them, which left the SA-5 silent.
-- SoundTouch SA-5 (preview): a warm amplifier now turns the sound down a little, as with Bose's software. Before, it went almost silent until the amplifier had cooled.
-- SoundTouch SA-5 (preview): AUX now plays its first input. Before, no input was chosen, so AUX stayed silent.
-- SoundTouch SA-5 (preview): sound now starts within about a second after standby. Before, it took three.
-- SoundTouch SA-5 and SoundTouch adapter (preview): hold the button for ten seconds to start or stop the setup network. Before, a speaker whose Wi-Fi had changed could only be reached with a cable or a USB stick.
-- SoundTouch Portable (preview): a report from the battery, such as too hot or too cold, no longer switches the speaker off. A serious battery fault now stops charging and nothing else, as with Bose's software.
-- SoundTouch Portable (preview): a battery that switched itself off is now woken when you plug in the charger. Before, the speaker waited for the battery to answer and never charged it.
-- SoundTouch Portable (preview): one wrong reading of an empty battery no longer switches the speaker off.
-- SoundTouch adapter (preview): SoundTap now finds the product it is connected to, and its volume, mute and remote work both ways. Before, it gave up on every answer a moment too soon and, once it knew the date, looked for the product in one room only.
 
 ## [v0.1.0-alpha.45] - 2026-12-23
 

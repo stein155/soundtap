@@ -391,7 +391,7 @@ release exists at all, and then only one that has the feeds. Versions go by numb
 newer than alpha.9), and a draft or a release whose notes have a `Withdrawn:` line never counts.
 The SoundTap app on a speaker never reads a feed; it updates through signed releases.
 
-**The untested models and the release before them.** Packages up to 0.1.0-alpha.45 refuse the
+**The untested models and the release before them.** Packages up to 0.1.0-alpha.46 refuse the
 SoundTouch 20 Series III and the SoundTouch 30 before they open NAND, and those releases list the
 three devices in their preview feed. So the change goes by the release, never by what `main` says:
 
@@ -409,7 +409,7 @@ three devices in their preview feed. So the change goes by the release, never by
   package of the older release is not offered for these models any more.
 - A speaker in the window that is given the old package by hand (port 17008) is refused by its
   installer with nothing written.
-- If a release goes out from a commit without this change after 0.1.0-alpha.45, raise
+- If a release goes out from a commit without this change after 0.1.0-alpha.46, raise
   `LAST_WITHOUT_UNTESTED` and the three `after` fields to it in the merge; a test holds them
   together.
 
