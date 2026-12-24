@@ -1917,7 +1917,7 @@ class TestBootloaderPhase(unittest.TestCase):
                 self.assertEqual(code, 0, log)
 
     def test_an_untested_board_takes_either_package_and_the_log_says_so(self) -> None:
-        """ADR 0145: the Series III and the SoundTouch 30 install from both packages, logged as untested."""
+        """ADR 0146: the Series III and the SoundTouch 30 install from both packages, logged as untested."""
         for variant, compatible, name in (("spotty", b"bose,sm2\x00", "spotty3"), ("mojo", b"bose,sm2\x00", "mojo3"),
                                           ("mojo", b"bose,scm\x00", "mojo")):
             for preview in (False, True):

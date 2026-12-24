@@ -116,7 +116,7 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
   expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ deviceID: 'A0F6FD000001' }));
 });
 
-// A model SoundTap has not run on yet (ADR 0145): the list says so, and one more question comes
+// A model SoundTap has not run on yet (ADR 0146): the list says so, and one more question comes
 // before the install. Only its yes reaches the speaker as untested.
 it('asks once more before it installs on an untested model', async () => {
   const user = userEvent.setup();

@@ -331,7 +331,7 @@ class ReleaseTakesItTest(unittest.TestCase):
     """An untested speaker is offered only when the newest release's feed lists its device.
 
     The site is published from main and may be ahead of the release: a package from before
-    ADR 0145 refuses these boards.
+    ADR 0146 refuses these boards.
     """
 
     def test_install_sh(self) -> None:
@@ -406,7 +406,7 @@ class FeedTest(unittest.TestCase):
 
     ADR 0133: a preview installs only from the preview package, so a speaker whose verdict
     is preview, picked and confirmed, is sent to the preview feed; every other one, an untested
-    one too (ADR 0145), to the ordinary feed.
+    one too (ADR 0146), to the ordinary feed.
     """
 
     def test_every_installer_names_both_feeds(self) -> None:

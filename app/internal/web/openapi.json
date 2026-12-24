@@ -164,7 +164,7 @@
                       },
                       "untested": {
                         "type": "boolean",
-                        "description": "True on a model SoundTap has not run on yet (ADR 0145): say so, and send untested true with the install. Absent on a tested one."
+                        "description": "True on a model SoundTap has not run on yet (ADR 0146): say so, and send untested true with the install. Absent on a tested one."
                       }
                     },
                     "required": ["name", "type", "deviceID", "ip"]
@@ -4658,8 +4658,8 @@
     "/api/devices/{device}/trial": {
       "get": {
         "tags": ["System"],
-        "summary": "Trial of an untested model",
-        "description": "On a model SoundTap has not run on yet, a new installation stays only when its owner says that sound and network work (ADR 0145). active is false on every other model, and once it was answered.",
+        "summary": "Get the trial of an untested model",
+        "description": "On a model SoundTap has not run on yet, a new installation stays only when its owner says that sound and network work (ADR 0146). active is false on every other model, and once it was answered.",
         "responses": {
           "200": {
             "description": "OK",
@@ -5471,7 +5471,7 @@
           },
           "untested": {
             "type": "boolean",
-            "description": "True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0145); the UI says so. Never together with preview."
+            "description": "True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0146); the UI says so. Never together with preview."
           }
         },
         "required": ["id", "deviceId", "name", "model", "ip"]
@@ -6191,7 +6191,7 @@
           },
           "untested": {
             "type": "boolean",
-            "description": "True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0145); the UI says so. Never together with preview."
+            "description": "True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0146); the UI says so. Never together with preview."
           },
           "bass": {
             "$ref": "#/components/schemas/BassCaps"

@@ -15,7 +15,7 @@ cells (both slots, a clean and a worn chip, the power cut) for the first model o
 family (sm2, scm), and one cell per other model, which checks its own boot settings (variant,
 device tree, kernel, slot switch) on a worn chip in the mirror slot.
 
-UNTESTED_CELLS are the full cells of every board marked `untested` in the table (ADR 0145). Such
+UNTESTED_CELLS are the full cells of every board marked `untested` in the table (ADR 0146). Such
 a board is named after its variant: it runs as another model, but with a variant, device tree and
 boot settings of its own, and nobody has run SoundTap on it, so the simulator is all there is
 before its first owner. The NAND these installs leave goes on to the boot test
@@ -32,11 +32,11 @@ CHIP_ID = {
 DEFAULT_CHIP_ID = "0x2c 0xda 0x90 0x95"
 
 # No chip ID is recorded for an untested board, so each takes the default part. A pass says
-# nothing about the speaker itself (ADR 0145).
+# nothing about the speaker itself (ADR 0146).
 
 
 def untested(table: models_gen.Table) -> list[str]:
-    """Return the variants the ordinary package installs on although nobody ran SoundTap on them (ADR 0145)."""
+    """Return the variants the ordinary package installs on although nobody ran SoundTap on them (ADR 0146)."""
     return [name for name, variant in table["variants"].items() if variant.get("untested")]
 
 

@@ -160,7 +160,7 @@ const SCENES = {
   'settings-mqtt': (p) => settings(p, /^Integrations/u, /^MQTT/u),
   'settings-airplay': (p) => settings(p, /^Integrations/u, /^AirPlay/u),
   'settings-language': (p) => settings(p, /^Language/u),
-  // One question more before the install on a model SoundTap has not run on yet (ADR 0145).
+  // One question more before the install on a model SoundTap has not run on yet (ADR 0146).
   'add-untested': async (p) => {
     await menu(p, /^Add speaker/u);
     await p.getByRole('button', { name: 'Scan', exact: true }).click();

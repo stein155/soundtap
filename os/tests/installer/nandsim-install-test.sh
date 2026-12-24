@@ -53,7 +53,7 @@
 #               <model>-<slot>-<badblocks>.nand: 256 MiB without OOB, then a block of text that
 #               names the scenario, the bad blocks and the package. The boot test starts our U-Boot on it
 #               (os/tests/boot/slot-boot-test.sh), so the default scenarios are then those of
-#               the untested boards (ADR 0145)
+#               the untested boards (ADR 0146)
 #   MODEL, SLOT, BADBLOCKS   one scenario in the old spelling (BADBLOCKS comma-separated)
 #   NODE_IMAGE  image that builds the web UI (default node:24)
 #   NANDSIM_IMAGE_CACHE  directory that keeps the guest image as a docker save tarball between

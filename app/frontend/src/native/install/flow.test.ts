@@ -276,7 +276,7 @@ describe('prepare', () => {
   });
 });
 
-// The app can be out before the first release for an untested model (ADR 0145).
+// The app can be out before the first release for an untested model (ADR 0146).
 describe('takes', () => {
   const st30 = {
     name: 'Zolder',

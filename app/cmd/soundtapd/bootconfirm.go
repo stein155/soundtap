@@ -52,7 +52,7 @@ type bootGate struct {
 	bco     chan struct{}
 	bcoOnce sync.Once
 	// owner is closed once the owner of an untested model approved SoundTap, or this boot is
-	// not on trial there (ownerTrial, ADR 0145); nil on every other model.
+	// not on trial there (ownerTrial, ADR 0146); nil on every other model.
 	owner <-chan struct{}
 	// attempted is closed once confirmBoot has confirmed the boot or given up its tries.
 	attempted     chan struct{}

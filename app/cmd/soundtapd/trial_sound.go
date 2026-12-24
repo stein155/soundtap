@@ -12,7 +12,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/web"
 )
 
-// trialSoundClip is the test sound of an untested model's trial (ADR 0145).
+// trialSoundClip is the test sound of an untested model's trial (ADR 0146).
 const trialSoundClip = "trial.wav"
 
 const (

@@ -146,7 +146,7 @@ type stockSpeaker struct {
 	Model  string `json:"type"     xml:"type"`
 	Module string `json:"-"        xml:"moduleType"`
 	IP     string `json:"ip"       xml:"-"`
-	// SoundTap has not run on this model yet (ADR 0145): the install wants untested too.
+	// SoundTap has not run on this model yet (ADR 0146): the install wants untested too.
 	Untested bool `json:"untested,omitempty" xml:"-"`
 }
 
@@ -160,7 +160,7 @@ func (peer *stockSpeaker) untested() bool {
 }
 
 // feedDevice is the id Bose's update index knows an untested speaker by: a release from before
-// ADR 0145 does not list it. "" for every other model, which each release lists.
+// ADR 0146 does not list it. "" for every other model, which each release lists.
 func (peer *stockSpeaker) feedDevice() string {
 	switch {
 	case !peer.untested():

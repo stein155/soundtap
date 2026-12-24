@@ -1236,7 +1236,7 @@ prohibited and historical results are not silently counted as pending executable
 The boards of [ADR 0133](../decisions/0133-more-soundtouch-models-from-stock.md), worked out from
 the stock packages. Nothing has run on any of them, so every cell is open. The SoundTouch 30 and the
 Series III are untested models, which take the ordinary package and stay on trial until their owner
-approves ([ADR 0145](../decisions/0145-untested-models-in-the-ordinary-package.md)); the others are previews. None is a release
+approves ([ADR 0146](../decisions/0146-untested-models-in-the-ordinary-package.md)); the others are previews. None is a release
 model: the release checklist and the counts above leave them out, an owner's approval of the trial is
 not a record, and a pass here makes a board a candidate for support, not a release. Each row needs that board's own owner and
 recovery plan under [the contract](../../CONTRIBUTING.md#the-contract); one board proves nothing
@@ -1249,7 +1249,7 @@ an SM2 Lifestyle adapter (`lisa2`), which they cannot tell apart from it.
 | Read only, under stock: the variant SoundTap's U-Boot would pick (`variant_raw` on the SCM, the name at 0x170 of `NAND.Manufacturing-Data` on the SM2) | open | open | open | open | open | open |
 | A full per-partition NAND backup with OOB and the ROM-USB route checked with `rom-usb-restore.py --dry-run`, before any write | open | open | open | open | open | open: no ROM-USB route known |
 | Install from stock (update feed), with the actual bootloader write set shown first | open | open | open | open | open | not offered |
-| The trial ([ADR 0145](../decisions/0145-untested-models-in-the-ordinary-package.md)): the web page and the app ask; an approval confirms the boot and holds after an update; "it does not work", no answer for 24 hours and no address for an hour each start the slot that ran before | n/a | n/a | n/a | open | open | n/a |
+| The trial ([ADR 0146](../decisions/0146-untested-models-in-the-ordinary-package.md)): the web page and the app ask; an approval confirms the boot and holds after an update; "it does not work", no answer for 24 hours and no address for an hour each start the slot that ran before | n/a | n/a | n/a | open | open | n/a |
 | U-Boot loads the board's own tree and Linux runs `/init` | open | open | open | open | open | not offered |
 | Recovery gesture at power-on with a stick (ADR 0130, no `.sig`): a SoundTap `Update.stu` installs and boots the other slot; a file for another board, or one with a broken CRC, writes nothing | open: Volume Down + Preset 4 | open: the one button | open: the one button | open: Volume Down + Preset 4 | open: Volume Down + Preset 4 | none: no gesture in stock or SoundTap |
 | After a first install that never confirms, U-Boot starts Bose's software from the other slot. In QEMU, with our U-Boot on a stock ST10's NAND, it does so by itself after four failed boots for `mojo`, `spotty3` and `mojo3` (2026-12-24, ADR 0133); nothing has run on a board | open | open | open | open | open | not offered |

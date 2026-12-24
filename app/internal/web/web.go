@@ -163,7 +163,7 @@ type Server struct {
 	// selfAddress is this speaker's own address on the network, for the one case it has to
 	// tell another speaker where to find it. nil off-device.
 	selfAddress func(context.Context) string
-	// trial is the owner's trial of an untested model (ADR 0145); nil on every other.
+	// trial is the owner's trial of an untested model (ADR 0146); nil on every other.
 	trial OwnerTrial
 	// fw is the install lane: /api/firmware, /api/reboot.
 	fw *firmware.Handler

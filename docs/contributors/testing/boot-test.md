@@ -2,7 +2,7 @@
 
 The ordinary package installs on boards nobody has run SoundTap on: the ones marked `untested` in
 [`os/models.json`](../../../os/models.json)
-([ADR 0145](../../decisions/0145-untested-models-in-the-ordinary-package.md)). Their first owner depends on two
+([ADR 0146](../../decisions/0146-untested-models-in-the-ordinary-package.md)). Their first owner depends on two
 things the [install gate](install-gate.md) cannot see: that U-Boot starts what was installed, and
 that it goes back to Bose's software by itself when nobody confirms it. This test runs both for each
 of those boards, in every Build, on the package that Build made (the `boot-test` job of

@@ -10,7 +10,7 @@ import { Hint } from '../../atoms/Hint';
 import { DockNotice } from '../../molecules/DockNotice';
 import { NoticeCard } from '../../molecules/NoticeCard';
 
-// The question of an untested model (ADR 0145), as a small notice over the dock until it is
+// The question of an untested model (ADR 0146), as a small notice over the dock until it is
 // answered; a tap opens it. The speaker the page controls goes first.
 export function TrialNotice({
   rooms,

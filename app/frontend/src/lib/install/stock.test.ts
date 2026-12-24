@@ -54,7 +54,7 @@ describe('parseInfo and the clock', () => {
   });
 });
 
-// The three models of ADR 0145, told apart by the network chip /info names.
+// The three models of ADR 0146, told apart by the network chip /info names.
 describe('the models SoundTap has not run on yet', () => {
   const info = (type: string, moduleType?: string) => {
     const chip = moduleType === undefined ? '' : `<moduleType>${moduleType}</moduleType>`;

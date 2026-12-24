@@ -30,7 +30,7 @@ type Model struct {
 	// 0133): /api/info says so and the web UI warns.
 	Preview bool
 	// Untested is a board never run on hardware that the ordinary package installs on: its
-	// owner has to approve it before SoundTap stays (ADR 0145).
+	// owner has to approve it before SoundTap stays (ADR 0146).
 	Untested bool
 	// ListenAddr is the API address: :80 on every model (ADR 0001).
 	ListenAddr    string

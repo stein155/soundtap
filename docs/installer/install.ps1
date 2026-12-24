@@ -165,7 +165,7 @@ function Send-Start($ip) {
     }
 }
 $confirmed = @{}
-# The picked speakers of an untested model: they end with the owner's question (ADR 0145), which
+# The picked speakers of an untested model: they end with the owner's question (ADR 0146), which
 # nothing here waits for.
 $onTrial = @{}
 function Write-Trial {

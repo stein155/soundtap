@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-# Boot the untested boards (ADR 0145) in QEMU, from the NAND a simulated install of this very
+# Boot the untested boards (ADR 0146) in QEMU, from the NAND a simulated install of this very
 # package left (docs/contributors/testing/boot-test.md):
 #
 #   os/tests/boot/slot-boot-test.sh <package.stu> <exports> [--must-fail old-recipe|kernel]

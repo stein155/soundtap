@@ -46,7 +46,7 @@ type Variant struct {
 	// installs from the preview package only (ADR 0133).
 	Preview bool
 	// Untested marks a board never run on hardware either, that the ordinary package installs
-	// on once its owner agrees, and that its owner has to approve (ADR 0145).
+	// on once its owner agrees, and that its owner has to approve (ADR 0146).
 	Untested bool
 }
 

@@ -115,7 +115,7 @@ esac
                           calls)
             self.assertIn(f"python3 -B {ROOT}/os/support/installer_dryrun.py --bootloaders --preview "
                           f"--variant binky {preview}", calls)
-            # ADR 0145: the main package is run on every untested board too.
+            # ADR 0146: the main package is run on every untested board too.
             variants = json.loads((ROOT / "os/models.json").read_text())["variants"]
             untested = [name for name, v in variants.items() if v.get("untested")]
             self.assertEqual(len(untested), 3)

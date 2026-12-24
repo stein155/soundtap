@@ -203,7 +203,7 @@ reasons and details are in the linked ADRs and docs. The design starts at
   from the simulated-NAND install gate or from offline STU validation. ST20 safety is never
   inferred from the ST10. The ordinary package may still install on a model nobody has run
   SoundTap on, as an **untested** model and never as a tested one, when all of this holds
-  ([ADR 0145](docs/decisions/0145-untested-models-in-the-ordinary-package.md)): the simulator
+  ([ADR 0146](docs/decisions/0146-untested-models-in-the-ordinary-package.md)): the simulator
   test passes for that board on the exact package, every installer says the model is not tested
   and asks once more, and SoundTap stays only after its owner said that sound and network work.
 - No automated job installs on a speaker ([ADR 0117](docs/decisions/0117-no-automated-speaker-install.md)).
@@ -407,7 +407,7 @@ read-only hardware evidence for that model exists.
 
 `mojo` (ST30 Series I/II) and `spotty3`/`mojo3` (Series III) are untested: the ordinary package
 installs on them and stays on trial until the owner approves it
-([ADR 0145](docs/decisions/0145-untested-models-in-the-ordinary-package.md)). Never call one tested or
+([ADR 0146](docs/decisions/0146-untested-models-in-the-ordinary-package.md)). Never call one tested or
 supported without its hardware record. `taigan` (Portable), `burns` (SA-5)
 and `lisa`/`lisa2` (the SoundTouch adapter) boot as previews, from a package of their own. The code also carries `bardeen`
 (Lifestyle 600/650 module), which is not a preview: the installers and the STU installer refuse

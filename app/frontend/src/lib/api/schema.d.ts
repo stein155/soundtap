@@ -117,7 +117,7 @@ export interface paths {
                             type: string;
                             deviceID: string;
                             ip: string;
-                            /** @description True on a model SoundTap has not run on yet (ADR 0145): say so, and send untested true with the install. Absent on a tested one. */
+                            /** @description True on a model SoundTap has not run on yet (ADR 0146): say so, and send untested true with the install. Absent on a tested one. */
                             untested?: boolean;
                         }[];
                     };
@@ -5143,8 +5143,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Trial of an untested model
-         * @description On a model SoundTap has not run on yet, a new installation stays only when its owner says that sound and network work (ADR 0145). active is false on every other model, and once it was answered.
+         * Get the trial of an untested model
+         * @description On a model SoundTap has not run on yet, a new installation stays only when its owner says that sound and network work (ADR 0146). active is false on every other model, and once it was answered.
          */
         get: {
             parameters: {
@@ -5869,7 +5869,7 @@ export interface components {
             ip: string;
             /** @description True on a model SoundTap has never run on (ADR 0133); the UI warns. */
             preview?: boolean;
-            /** @description True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0145); the UI says so. Never together with preview. */
+            /** @description True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0146); the UI says so. Never together with preview. */
             untested?: boolean;
         };
         Version: {
@@ -6134,7 +6134,7 @@ export interface components {
             model?: string;
             /** @description True on a model SoundTap has never run on (ADR 0133); the UI warns. */
             preview?: boolean;
-            /** @description True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0145); the UI says so. Never together with preview. */
+            /** @description True on a model SoundTap has not run on yet, installed from the ordinary package (ADR 0146); the UI says so. Never together with preview. */
             untested?: boolean;
             bass?: components["schemas"]["BassCaps"];
             /** @description Soundbars only; null until the processor has answered. */

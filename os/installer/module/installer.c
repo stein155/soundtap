@@ -1106,7 +1106,7 @@ static int preview_board(void)
            !strcmp(v, "lisa2");
 }
 
-/* The untested boards (ADR 0145): never run on hardware either, but every package installs on
+/* The untested boards (ADR 0146): never run on hardware either, but every package installs on
  * them. The installer that sent the speaker here told its owner so, and SoundTap stays only
  * once the owner says that sound and network work. */
 static int untested_board(void)

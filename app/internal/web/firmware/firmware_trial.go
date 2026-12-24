@@ -18,7 +18,7 @@ var errBootOnTrial = errors.New("the speaker is still checking the firmware it r
 	"try again once this start is confirmed, a minute after start " +
 	"(on a SoundTouch 20, after its network card is set up)")
 
-// errOwnerAsked is errBootOnTrial on a model whose owner has to approve it first (ADR 0145).
+// errOwnerAsked is errBootOnTrial on a model whose owner has to approve it first (ADR 0146).
 var errOwnerAsked = errors.New("SoundTap is on trial on this speaker until its owner says that sound and " +
 	"network work, and its other slot holds the only software known to start; answer that question first")
 
@@ -34,7 +34,7 @@ func (s *Handler) trialRefusal() error {
 	return errBootOnTrial
 }
 
-// GoBack leaves a trial boot for the slot that booted before it (ADR 0145): it counts the
+// GoBack leaves a trial boot for the slot that booted before it (ADR 0146): it counts the
 // trial out in U-Boot's environment and restarts the speaker a moment later, so the answer
 // to the request still goes out. The operations lock stays held until the restart, so it
 // never cuts an install or a BCO flash short; ErrInstallBusy is one that runs now. On an

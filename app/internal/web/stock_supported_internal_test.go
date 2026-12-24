@@ -92,7 +92,7 @@ func TestStockSupportedSoundTouch300(t *testing.T) {
 }
 
 // The list marks an untested speaker and says nothing on a tested one, and the untested one
-// starts only when its own confirmation came along (ADR 0145).
+// starts only when its own confirmation came along (ADR 0146).
 func TestStockUntestedNeedsItsOwnConfirmation(t *testing.T) {
 	t.Parallel()
 
@@ -163,7 +163,7 @@ func TestStockUntestedNeedsItsOwnConfirmation(t *testing.T) {
 	}
 }
 
-// A newest release from before ADR 0145 gets its own reason: nothing is wrong with the
+// A newest release from before ADR 0146 gets its own reason: nothing is wrong with the
 // release, it only does not install on this model yet.
 func TestStockReleaseWithoutTheModel(t *testing.T) {
 	t.Parallel()

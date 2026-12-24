@@ -148,7 +148,7 @@ class BootCountAcrossResets(unittest.TestCase):
         self.assertEqual(boots, [1, 2, 3, 4, 0])
 
     def test_a_count_at_the_limit_goes_back_on_the_next_start(self) -> None:
-        """Going back from an untested model (flash.CountOutTrial, ADR 0145) needs one start.
+        """Going back from an untested model (flash.CountOutTrial, ADR 0146) needs one start.
 
         soundtapd writes the count at bootlimit: the very next start, a warm restart or a power
         cut, runs altbootcmd, and so does every one after it. One more NAND save, then none.

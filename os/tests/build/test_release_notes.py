@@ -59,7 +59,7 @@ class ReleaseNotes(unittest.TestCase):
         self.assertNotIn("Preview package", notes.render(notes.Release("0.1.0", "a", "00"), "", []))
 
     def test_the_untested_models_are_named_and_not_as_tested(self) -> None:
-        """ADR 0145: the notes name every untested model, say it was not tested and what the owner answers."""
+        """ADR 0146: the notes name every untested model, say it was not tested and what the owner answers."""
         text = notes.render(notes.Release("1.0.0", "SoundTap-1.0.0.stu", "ab" * 32,
                                           preview=("SoundTap-1.0.0-preview.stu", "cd" * 32)), "", [])
         section = text.split("### Models not tested yet")[1].split("###")[0]

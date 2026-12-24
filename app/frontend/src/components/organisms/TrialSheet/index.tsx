@@ -113,7 +113,7 @@ function useView(): Asked & { readonly open: boolean } {
   return open ? { open, speaker, left, waiting } : { ...last, open };
 }
 
-// An untested model asks its owner whether SoundTap works on it (ADR 0145). It opens by itself
+// An untested model asks its owner whether SoundTap works on it (ADR 0146). It opens by itself
 // after the install and from the notices (notice.tsx), over any page, for the speaker the page
 // controls or any other. Once the speaker goes back it says what happens now.
 export function TrialSheet({

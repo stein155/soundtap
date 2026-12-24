@@ -15,7 +15,7 @@ export const noteOf = (known: StockSpeaker | null): UntestedNote => {
   return known.untested === true ? 'untestedNote' : null;
 };
 
-// The question before the install on a model SoundTap has not run on yet (ADR 0145): what is not
+// The question before the install on a model SoundTap has not run on yet (ADR 0146): what is not
 // known, what the owner is asked afterwards, and that the speaker goes back by itself without an
 // answer. An unknown model gets it too, with the untested ones named. ask() starts at once on a
 // tested one. The app's wizard and Add speaker share it.

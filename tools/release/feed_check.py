@@ -9,7 +9,7 @@ Bose's updater checks only the length and the CRC32 the index states (ADR 0048: 
 install is unchanged). Whoever changes the index chooses the software. This check holds the
 index to one release:
 
-- every DEVICE of the supported and the untested models (ADR 0145) offers the same image;
+- every DEVICE of the supported and the untested models (ADR 0146) offers the same image;
 - its URL is `https://github.com/<Repo>/releases/download/vX.Y.Z/SoundTap-X.Y.Z.stu`, or
   `os-vX.Y.Z/SoundTap-Core-X.Y.Z.stu` up to 0.1.0-alpha.22, with `Repo` from `internal/update`;
 - LENGTH and CRC are those of the asset;
@@ -57,7 +57,7 @@ from mock_update_server import MODELS, PREVIEW_MODELS, UNTESTED_MODELS  # noqa: 
 
 HOST = "https://github.com"
 VERSION = r"\d{1,9}\.\d{1,9}\.\d{1,9}(?:-alpha\.[1-9]\d{0,8})?"  # release.Version
-# The last release whose package refuses the untested models (ADR 0145). Raise it, with "after" in
+# The last release whose package refuses the untested models (ADR 0146). Raise it, with "after" in
 # docs/installer/versions.json, when a release goes out without them before this lands.
 LAST_WITHOUT_UNTESTED = "0.1.0-alpha.46"
 SIG_MAX = 1024  # release.SigMax
