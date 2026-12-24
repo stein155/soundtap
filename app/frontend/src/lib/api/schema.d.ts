@@ -3046,7 +3046,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+                    offset?: components["parameters"]["Offset"];
+                };
                 header?: never;
                 path: {
                     /** @description The speaker's `id`, as `GET /api/devices` lists it. */
@@ -3089,7 +3092,10 @@ export interface paths {
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+                    offset?: components["parameters"]["Offset"];
+                };
                 header?: never;
                 path: {
                     /** @description The speaker's `id`, as `GET /api/devices` lists it. */
@@ -3215,7 +3221,10 @@ export interface paths {
         /** Get an album */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+                    offset?: components["parameters"]["Offset"];
+                };
                 header?: never;
                 path: {
                     /** @description The speaker's `id`, as `GET /api/devices` lists it. */
@@ -3299,7 +3308,10 @@ export interface paths {
         /** Get a playlist */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+                    offset?: components["parameters"]["Offset"];
+                };
                 header?: never;
                 path: {
                     /** @description The speaker's `id`, as `GET /api/devices` lists it. */
@@ -5621,7 +5633,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description No button held on the speaker, or the package's signature did not verify. */
+                /** @description The package's signature did not verify. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5680,6 +5692,8 @@ export interface paths {
                 header?: {
                     /** @description With ?install=1: install for the same or a newer SoundTap or an unsigned build, downgrade for an older one, stock for Bose firmware. */
                     "X-SoundTap-Confirm"?: string;
+                    /** @description The contents of the package's `.sig` file from the release. Without it the package counts as an unsigned build. */
+                    "X-SoundTap-Signature"?: string;
                 };
                 path: {
                     /** @description The speaker's `id`, as `GET /api/devices` lists it. */
@@ -7191,6 +7205,8 @@ export interface components {
     parameters: {
         /** @description The speaker's `id`, as `GET /api/devices` lists it. */
         Device: string;
+        /** @description How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one. */
+        Offset: number;
     };
     requestBodies: never;
     headers: never;

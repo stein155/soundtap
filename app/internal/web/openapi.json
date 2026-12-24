@@ -2792,6 +2792,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
           }
         ]
       }
@@ -2819,6 +2822,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
           }
         ]
       }
@@ -2899,6 +2905,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
           }
         ],
         "responses": {
@@ -2969,6 +2978,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
           }
         ],
         "responses": {
@@ -5116,7 +5128,7 @@
             }
           },
           "403": {
-            "description": "No button held on the speaker, or the package's signature did not verify."
+            "description": "The package's signature did not verify."
           },
           "409": {
             "description": "Not a speaker, or another install is running, or code boot_unconfirmed: the running slot is on trial and has not confirmed its boot yet."
@@ -5160,6 +5172,14 @@
             "name": "X-SoundTap-Confirm",
             "in": "header",
             "description": "With ?install=1: install for the same or a newer SoundTap or an unsigned build, downgrade for an older one, stock for Bose firmware.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-SoundTap-Signature",
+            "in": "header",
+            "description": "The contents of the package's `.sig` file from the release. Without it the package counts as an unsigned build.",
             "schema": {
               "type": "string"
             }
@@ -5940,6 +5960,15 @@
         "description": "The speaker's `id`, as `GET /api/devices` lists it.",
         "schema": {
           "type": "string"
+        }
+      },
+      "Offset": {
+        "name": "offset",
+        "in": "query",
+        "description": "How many entries to skip. A list comes 50 at a time; `next` in the answer is the offset of the following page, and is absent on the last one.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
