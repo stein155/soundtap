@@ -124,6 +124,16 @@ class TableTest(unittest.TestCase):
                 self.assertEqual(rule.get("moduleType"), "scm", rule)
                 self.assertNotRegex(rule["model"], r"600|650|module", rule)
 
+    def test_every_model_with_the_network_chip_gets_the_longer_wait(self) -> None:
+        """Both scripts wait longer for each model whose network chip the first start rewrites."""
+        variants = json.loads((ROOT / "os/models.json").read_text())["variants"].values()
+        # The adapter reports the product it is in; its owner is told no time.
+        chip = {v["product"] for v in variants if v["module_type"] == "scm"} - {"SoundTouch adapter"}
+        for name, line in (("install.sh", r"^\t\t(.*)\) st20=1 ;;$"), ("install.ps1", r"-cin (.*)\) \{ \$st20 = ")):
+            with self.subTest(name):
+                found = re.search(line, (INSTALLER / name).read_text(), re.MULTILINE)
+                self.assertEqual(set(re.findall(r"""["']([^"']+)["']""", found.group(1))), chip)
+
     def test_install_guide_lists_the_supported_models(self) -> None:
         """The guide is prose for people; comparing its table's models with the file is the check."""
         guide = (ROOT / "docs/owners/install.md").read_text()

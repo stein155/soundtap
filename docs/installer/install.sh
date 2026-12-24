@@ -69,7 +69,7 @@ $(printf '%s\n' "${_list}" | release_candidates)"
 SITE='https://stein155.github.io/soundtap/installer'
 WAIT_MINUTES=10
 # A SoundTouch 20 also rewrites its network chip and restarts again, and one install took
-# almost nine minutes: it gets twice as long.
+# almost nine minutes: it gets twice as long, and so do the models with that chip.
 WAIT_MINUTES_ST20=20
 
 say() { printf '%s\n' "$*"; }
@@ -508,13 +508,16 @@ done
 # when the address does not.
 st20=''
 for ip in ${picked}; do
-	[ "$(awk -F'|' -v ip="${ip}" '$2 == ip { print $4; exit }' "${tmp}/list" || true)" != "SoundTouch 20" ] || st20=1
+	case "$(awk -F'|' -v ip="${ip}" '$2 == ip { print $4; exit }' "${tmp}/list" || true)" in
+		"SoundTouch 20"|"SoundTouch 30"|"SoundTouch Portable") st20=1 ;;
+		*) ;;
+	esac
 done
 [ -z "${st20}" ] || WAIT_MINUTES=${WAIT_MINUTES_ST20}
 
 say ""
 say "Following the install through the speaker's own status. Leave the speakers alone and keep them"
 say "plugged in; once it starts, this takes about five minutes."
-[ -z "${st20}" ] || say "A SoundTouch 20 takes longer, and often comes back at another address: this waits up to ${WAIT_MINUTES} minutes."
+[ -z "${st20}" ] || say "A SoundTouch 20, 30 or Portable takes longer, and often comes back at another address: this waits up to ${WAIT_MINUTES} minutes."
 follow_install "${picked}" || exit 1
 [ -z "${notready}" ]

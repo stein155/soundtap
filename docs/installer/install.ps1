@@ -22,7 +22,7 @@ $previewFeed = 'https://raw.githubusercontent.com/stein155/soundtap/main/updates
 $site = 'https://stein155.github.io/soundtap/installer'
 $waitMinutes = 10
 # A SoundTouch 20 also rewrites its network chip and restarts again, and one install took
-# almost nine minutes: it gets twice as long.
+# almost nine minutes: it gets twice as long, and so do the models with that chip.
 $waitMinutesSt20 = 20
 # How long to wait for a speaker's clock to be right before the install is asked for.
 $clockWait = if ($env:SOUNDTAP_CLOCK_WAIT) { [int]$env:SOUNDTAP_CLOCK_WAIT } else { 600 }
@@ -389,13 +389,13 @@ $ids = @{}; $st20 = $false
 foreach ($ip in $picked) {
     $s = $found | Where-Object { $_.Ip -eq $ip } | Select-Object -First 1
     $ids[$ip] = $s.Id
-    if ($s.Type -ceq 'SoundTouch 20') { $st20 = $true }
+    if ($s.Type -cin 'SoundTouch 20', 'SoundTouch 30', 'SoundTouch Portable') { $st20 = $true }
 }
 if ($st20) { $waitMinutes = $waitMinutesSt20 }
 
 Write-Host ''
 Write-Host "Following the install through the speaker's own status. Leave the speakers alone and keep them"
 Write-Host 'plugged in; once it starts, this takes about five minutes.'
-if ($st20) { Write-Host "A SoundTouch 20 takes longer, and often comes back at another address: this waits up to $waitMinutes minutes." }
+if ($st20) { Write-Host "A SoundTouch 20, 30 or Portable takes longer, and often comes back at another address: this waits up to $waitMinutes minutes." }
 if ((Wait-Install $picked) -and -not $notReady) { $global:LASTEXITCODE = 0 }
 }
