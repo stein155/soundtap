@@ -1,7 +1,7 @@
 # Spotify podcast answers
 
-Read-only captures from a SoundTouch Wireless Link Adapter on a SoundTap development build
-(commit 23a21f67) on 2026-12-24, through the session's control API on 127.0.0.1:4071. Nothing
+Read-only captures from a SoundTouch Wireless Link Adapter on a SoundTap alpha-profile build of
+main on 2026-12-24, through the session's control API on 127.0.0.1:4071. Nothing
 played, nothing was followed or unfollowed.
 
 | File | Request |
@@ -9,7 +9,7 @@ played, nothing was followed or unfollowed.
 | `search-show.pb` | `/searchview/v3/search` for `lex fridman` with `entity_types=show`, ten hits |
 | `search-episode.pb` | the same search with `entity_types=audio_episode`, ten hits |
 | `show.pb` | Mercury `hm://metadata/4/show/<id>` for The Lex Fridman Podcast |
-| `episode.pb` | Mercury `hm://metadata/4/episode/<id>` for its episode #507 |
+| `episode.pb` | Mercury `hm://metadata/4/episode/<id>` for its newest episode |
 | `followed-shows.pb` | `POST /collection/v2/paging` for the user's `show` set |
 
 What was changed before they were kept:

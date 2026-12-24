@@ -212,5 +212,17 @@
   "globs": [
    "/usr/share/soundtap/bco-app.bcd"
   ]
+ },
+ {
+  "origin": "upstream",
+  "source": "Spotify's answers to a SoundTap speaker's own session, read through librespot's control API (app/internal/spotify/testdata/README.md)",
+  "version": "captured 2026-12-24",
+  "license": "Spotify catalogue data, kept as test input for app/internal/spotify; not in the image",
+  "files": {
+   "app/internal/spotify/testdata/episode.pb": "3a2cb1908e681b75ecd9b463a7c5caf5f8595013dc6f7851e23f4832c2698861",
+   "app/internal/spotify/testdata/search-episode.pb": "b7ac0876cdbe75a278830bb412bc4893029046a9456f6c0bcf7cf80b473ce996",
+   "app/internal/spotify/testdata/search-show.pb": "5d80330abd832d133d818f71387ecff64b92e155e5c2f684314c00b20a554e75",
+   "app/internal/spotify/testdata/show.pb": "d89ff4df8c4f85d093ff59f6289c296b9cc0d92d84c79a37424a57a92bf40ed5"
+  }
  }
 ]

@@ -79,6 +79,9 @@ const (
 	dateYear, dateMonth, dateDay            = 1, 2, 3
 )
 
+// msPerSecond bounds an episode's length in milliseconds by maxTrackSeconds.
+const msPerSecond = 1000
+
 // imageSizeDefault is the ~300 px image, the one a list shows.
 const imageSizeDefault = 0
 
@@ -90,7 +93,7 @@ type showMeta struct {
 }
 
 // zigzag decodes a protobuf sint32 or sint64.
-func zigzag(v uint64) int64 { return int64(v>>1) ^ -int64(v&1) } //nolint:gosec // the bit pattern is the point
+func zigzag(v uint64) int64 { return int64(v>>1) ^ -int64(v&1) }
 
 // gidURI is the URI of a 16-byte gid.
 func gidURI(kind string, gid []byte) string {
@@ -229,7 +232,7 @@ func readEpisode(body []byte) (Episode, error) {
 		case metaName:
 			episode.Name = field.text()
 		case episodeDuration:
-			episode.DurationMs = int(min(max(zigzag(field.value), 0), maxTrackSeconds*1000))
+			episode.DurationMs = int(min(max(zigzag(field.value), 0), maxTrackSeconds*msPerSecond))
 		case episodeDescription:
 			episode.Description = field.text()
 		case episodeDate:
@@ -361,7 +364,7 @@ func (c *Client) showMeta(ctx context.Context, showID string) (showMeta, error) 
 	return meta, nil
 }
 
-func (c *Client) episode(ctx context.Context, episodeID string) (Episode, error) {
+func (c *Client) episodeMeta(ctx context.Context, episodeID string) (Episode, error) {
 	if cached, ok := c.cache.get("e:" + episodeID); ok {
 		if episode, isEpisode := cached.(Episode); isEpisode {
 			return episode, nil
@@ -403,7 +406,7 @@ func (c *Client) Show(ctx context.Context, showID string, offset int) (Show, int
 	page := meta.episodes[offset:min(offset+pageSize, len(meta.episodes))]
 
 	out.Episodes, err = each(ctx, page, func(ctx context.Context, episodeID string) (Episode, error) {
-		episode, fetchErr := c.episode(ctx, episodeID)
+		episode, fetchErr := c.episodeMeta(ctx, episodeID)
 		episode.Description = ""
 
 		return episode, fetchErr
@@ -421,7 +424,7 @@ func (c *Client) Episode(ctx context.Context, episodeID string) (Episode, error)
 		return Episode{}, ErrInvalid
 	}
 
-	return c.episode(ctx, episodeID)
+	return c.episodeMeta(ctx, episodeID)
 }
 
 // FollowedShows returns the shows the user follows, the latest followed first, without
@@ -449,6 +452,7 @@ func (c *Client) FollowedShows(ctx context.Context) ([]Show, error) {
 		}
 
 		followed = append(followed, page...)
+
 		if next == "" || next == token {
 			break
 		}

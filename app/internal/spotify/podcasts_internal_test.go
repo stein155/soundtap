@@ -139,19 +139,23 @@ func TestShowAndEpisodeRefusals(t *testing.T) {
 
 	client := newTest(t, podcastCtl(t))
 
-	if _, _, err := client.Show(t.Context(), "not-an-id", 0); !errors.Is(err, ErrInvalid) {
+	_, _, err := client.Show(t.Context(), "not-an-id", 0)
+	if !errors.Is(err, ErrInvalid) {
 		t.Errorf("bad show id: %v", err)
 	}
 
-	if _, _, err := client.Show(t.Context(), lexShow, -1); !errors.Is(err, ErrInvalid) {
+	_, _, err = client.Show(t.Context(), lexShow, -1)
+	if !errors.Is(err, ErrInvalid) {
 		t.Errorf("negative offset: %v", err)
 	}
 
-	if _, err := client.Episode(t.Context(), "../x"); !errors.Is(err, ErrInvalid) {
+	_, err = client.Episode(t.Context(), "../x")
+	if !errors.Is(err, ErrInvalid) {
 		t.Errorf("bad episode id: %v", err)
 	}
 	// Spotify has no such show: the session's channel answers 404.
-	if _, _, err := client.Show(t.Context(), trackB62, 0); !errors.Is(err, ErrUnavailable) {
+	_, _, err = client.Show(t.Context(), trackB62, 0)
+	if !errors.Is(err, ErrUnavailable) {
 		t.Errorf("unknown show: %v", err)
 	}
 }
@@ -160,13 +164,16 @@ func TestShowAndEpisodeRefusals(t *testing.T) {
 func showProto(gid, name string, episodes ...string) string {
 	raw, _ := hex.DecodeString(gid)
 
-	body := str(1, string(raw)) + str(2, name)
+	var body strings.Builder
+
+	body.WriteString(str(1, string(raw)) + str(2, name))
+
 	for _, episode := range episodes {
 		ep, _ := hex.DecodeString(episode)
-		body += str(showEpisode, str(1, string(ep)))
+		body.WriteString(str(showEpisode, str(1, string(ep))))
 	}
 
-	return body
+	return body.String()
 }
 
 func TestFollowedShowsFromTheCollection(t *testing.T) {
@@ -287,7 +294,8 @@ func TestPlayAnEpisodeOnItsOwn(t *testing.T) {
 		{"spotify:show:" + lexShow, ""},
 		{"spotify:episode:short", ""},
 	} {
-		if err := client.Play(t.Context(), refused[0], refused[1]); !errors.Is(err, ErrInvalid) {
+		err := client.Play(t.Context(), refused[0], refused[1])
+		if !errors.Is(err, ErrInvalid) {
 			t.Errorf("Play(%q, %q) = %v", refused[0], refused[1], err)
 		}
 	}

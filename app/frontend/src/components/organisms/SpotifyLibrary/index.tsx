@@ -128,6 +128,23 @@ function Releases({
   );
 }
 
+// The next page of a page's tracks or episodes.
+function More({ library }: { readonly library: Library }) {
+  const { t } = useI18n();
+  return (
+    <Button
+      variant="dashed"
+      disabled={library.loadingMore}
+      label={library.loadingMore ? t('loading') : undefined}
+      onPress={() => {
+        void library.loadMore();
+      }}
+    >
+      {library.loadingMore ? <Spinner /> : t('spotifyMore')}
+    </Button>
+  );
+}
+
 // A playlist, album, artist or Liked Songs: play it all, or one track. A podcast lists its
 // episodes, each to play on its own: Spotify plays no podcast through.
 function PageView({
@@ -200,18 +217,7 @@ function PageView({
       )}
       <Releases library={library} albums={page.albums ?? []} />
       <PageArtists library={library} page={page} />
-      {(page.next ?? 0) === 0 ? null : (
-        <Button
-          variant="dashed"
-          disabled={library.loadingMore}
-          label={library.loadingMore ? t('loading') : undefined}
-          onPress={() => {
-            void library.loadMore();
-          }}
-        >
-          {library.loadingMore ? <Spinner /> : t('spotifyMore')}
-        </Button>
-      )}
+      {(page.next ?? 0) === 0 ? null : <More library={library} />}
     </>
   );
 }
