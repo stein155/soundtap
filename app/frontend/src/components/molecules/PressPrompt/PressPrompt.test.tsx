@@ -105,6 +105,49 @@ describe('PressPrompt', () => {
     expect(status()).toBeUndefined();
   });
 
+  it('asks for a Wi-Fi join on a speaker that does not name the waiting request', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
+    vi.mocked(api.getVersion).mockResolvedValue(speakerSays('waiting'));
+    renderWithI18n(<PressPrompt />);
+    let end: (answer?: unknown) => void = vi.fn();
+    await act(async () => {
+      end = waitOn('/api/wifi');
+    });
+    expect(status()).toBeUndefined();
+    await pass(1000);
+    expect(status()).toBe('Hold a button on the speaker, not volume, for two seconds to confirm');
+    await act(async () => {
+      end(new Response('{"code":"not_confirmed"}', { status: 403 }));
+    });
+    expect(status()).toBe('Time ran out, try again');
+    await pass(5000);
+    expect(status()).toBeUndefined();
+  });
+
+  it('keeps asking for an earlier request while a Wi-Fi join is pending', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
+    vi.mocked(api.getVersion).mockResolvedValue(speakerSays('waiting', 'POST /api/reboot'));
+    renderWithI18n(<PressPrompt />);
+    let endReboot: (answer?: unknown) => void = vi.fn();
+    let endJoin: (answer?: unknown) => void = vi.fn();
+    await act(async () => {
+      endReboot = waitOn('/api/reboot');
+      endJoin = waitOn('/api/wifi');
+    });
+    expect(status()).toBe('Hold a button on the speaker, not volume, for two seconds to confirm');
+    await pass(2000);
+    expect(status()).toBe('Hold a button on the speaker, not volume, for two seconds to confirm');
+    await act(async () => {
+      endJoin(new Response('{}'));
+      endReboot(new Response('{}'));
+    });
+    expect(status()).toBe('Confirmed');
+    await pass(5000);
+    expect(status()).toBeUndefined();
+  });
+
   it('asks for a button on the speaker while a request waits', async () => {
     vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ model: 'SoundTouch 10' }));
     renderWithI18n(<PressPrompt />);
