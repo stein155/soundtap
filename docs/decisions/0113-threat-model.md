@@ -90,8 +90,10 @@ the phone sends the home network's name and password to `POST /api/wifi` over pl
 in range who captures that exchange learns the password, and anyone can run their own open
 `SoundTap-Setup` (an evil twin) and collect it from an owner who joins that one instead. What
 limits it: setup mode is short and comes only when no network is saved, or for stretches after a
-failed join; and a stranger on the access point cannot point the speaker at their own network
-without a hold on it. SoundTap accepts it because the ST10 and the Wireless Link have no screen and carry
+failed join. A stranger on the access point can point the speaker at their own network without
+a hold only while the AP is up for setup (no network saved, or the setup chord), as on stock; on
+the AP that opened after a failed join, and on a speaker also on the LAN by cable, that needs
+the hold ([ADR 0144](0144-setup-ap-wifi-join-without-hold.md)). SoundTap accepts it because the ST10 and the Wireless Link have no screen and carry
 Bose's label, so a per-device passphrase has nowhere to be shown, and it is the setup stock
 offered. An owner worried about it sets the speaker up where no stranger is in range, or changes
 the Wi-Fi password afterwards.

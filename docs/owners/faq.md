@@ -507,6 +507,13 @@ its remote (not volume). A key you pressed just before the page asked counts too
 it for two seconds after the request appears. An app paired with the speaker took that hold
 once, when it was paired, and goes ahead without one.
 
+Choosing a Wi-Fi network from a phone on the speaker's own setup network needs no hold, as on
+Bose's software: in setup mode after a reset or before the first setup, or after you put it in
+setup mode with the buttons. The hold is still asked when the speaker opened its setup network
+by itself because its saved Wi-Fi is gone, such as while the router restarts, and when the
+speaker is also on your network by cable. Everything else from the setup network still needs the
+hold ([ADR 0144](../decisions/0144-setup-ap-wifi-join-without-hold.md)).
+
 While it waits, the lamps blink (the ST20 display says what the hold will do, such as *Hold a
 button to reset*) and the web page shows the same request. The SoundTouch 300's lamps show
 nothing, so there the page tells you when to hold. If another request comes in

@@ -204,7 +204,8 @@ The setup AP stays open, as on stock. Project decision, 2026-10-09.
   router outage until the next retry. There is no household token
   ([ADR 0055](0055-household-token-and-windows.md)), so a phone on the AP reaches the same routes
   as on the home network; dangerous routes still need the press on the speaker, and installs a
-  signature ([ADR 0048](0048-signed-updates.md)).
+  signature ([ADR 0048](0048-signed-updates.md)). Choosing the Wi-Fi network from the AP needs
+  no press while the AP is up for setup ([ADR 0144](0144-setup-ap-wifi-join-without-hold.md)).
 
 ### Alternatives that lost
 

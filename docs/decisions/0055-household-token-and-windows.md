@@ -47,6 +47,8 @@ That check prevents misrouting; it is not authentication. Signed updates are
   installing it does not wait. `POST /api/bluetooth/forget` checks its body and that the
   address is paired before it waits, so a bad or stale address is refused at once rather than
   after the walk to the speaker; every other route waits before it reads its body.
+  `POST /api/wifi` from a phone on the setup AP, while that AP is up for setup and is the
+  speaker's only link, does not wait ([ADR 0144](0144-setup-ap-wifi-join-without-hold.md)).
 - **The gesture.** One key on the speaker's own panel, other than volume, held for two seconds
   (`confirmHold`), confirms the request that was waiting when the key went down. A shorter press
   confirms nothing. While a request waits that key belongs to the confirmation: it does not
