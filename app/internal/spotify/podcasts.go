@@ -308,7 +308,10 @@ func readShowsPage(body []byte) ([]followedShow, string, error) {
 			err := eachField(field.data, func(part wireField) error {
 				switch part.number {
 				case itemURI:
-					item.id, _ = uriID(part.text(), kindShow)
+					// CutPrefix hands back all of a URI that is no show's: only a show's id is kept.
+					if id, ok := uriID(part.text(), kindShow); ok {
+						item.id = id
+					}
 				case itemAddedAt:
 					item.addedAt = part.value
 				case itemRemoved:
