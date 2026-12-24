@@ -7,7 +7,8 @@ import { useBreathe } from '../../../ui/motion';
 import { CopyPresets } from './CopyPresets';
 import { Favorites, type FavoriteActions } from './Favorites';
 import { useI18n } from '../../../lib/i18n';
-import { activePresetIndex, rowState } from '../../../lib/station';
+import { isScene } from '../../../lib/scenes';
+import { activePresetIndex, rowState, type RowState } from '../../../lib/station';
 import type { Room } from '../../../hooks/useRooms';
 import type { Player, Preset } from '../../../lib/types';
 import { p } from './look';
@@ -22,6 +23,8 @@ export interface PresetsProps {
   readonly loading: boolean;
   readonly speaker: string;
   readonly canStore: boolean;
+  // The id of the scene that is starting, '' when none is: its preset shows it.
+  readonly startingScene?: string;
   readonly onPlay: (slot: number) => void;
   // What a long press in a browse list holds: a tap on a slot stores it there.
   readonly saving: string | null;
@@ -81,6 +84,17 @@ function PresetList({
   );
 }
 
+// What a preset's row shows of it. A scene that starts plays on its speakers only later.
+function stateOf(
+  preset: Preset | null,
+  active: boolean,
+  startingScene: string,
+  { status }: Player
+): RowState {
+  if (preset && isScene(preset) && preset.location === startingScene) return 'starting';
+  return active ? rowState(status) : 'idle';
+}
+
 // The selected room's six presets and its favorite: tap one to play it.
 export function Presets({
   close,
@@ -89,6 +103,7 @@ export function Presets({
   loading,
   speaker,
   canStore,
+  startingScene = '',
   onPlay,
   saving,
   onSave,
@@ -101,7 +116,6 @@ export function Presets({
   // One active slot, resolved once: a loose name match must never light up several.
   const active = activePresetIndex(presets, player.station);
   const hint = saving ? `${t('spotifySaveTo')}: ${saving}` : null;
-  const activeState = rowState(player.status);
   return (
     <>
       <PageHead close={close} />
@@ -123,7 +137,7 @@ export function Presets({
                 slot={slot}
                 preset={preset}
                 speaker={speaker}
-                state={i === active ? activeState : 'idle'}
+                state={stateOf(preset, i === active, startingScene, player)}
                 focusFirst={i === Math.max(active, 0)}
                 canStore={canStore && !saving}
                 onPlay={() => {

@@ -15,8 +15,8 @@ interface Props {
   readonly onMenu: () => void;
   // Left out on a page the presets have no part in (Speaker toevoegen).
   readonly onPresets?: (() => void) | undefined;
-  // What the page shows; left out, the start page.
-  readonly icon?: IconName | undefined;
+  // What the page shows; left out, the start page, and null for a title alone.
+  readonly icon?: IconName | null | undefined;
   // The icon as TuneIn's logo in a small badge of its own colours (the search's title).
   readonly badge?: boolean | undefined;
   readonly title?: string | undefined;
@@ -187,7 +187,7 @@ export function TopBar({
       )}
       {!back && !drawer && <View style={[s.room, s.half]} />}
       <View role="heading" aria-level={1} style={s.brand}>
-        <BrandIcon name={icon ?? 'clock'} badge={badge} />
+        {icon !== null && <BrandIcon name={icon ?? 'clock'} badge={badge} />}
         <Text numberOfLines={1} style={s.title}>
           {title ?? t('justForYou')}
         </Text>

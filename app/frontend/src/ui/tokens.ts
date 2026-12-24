@@ -27,6 +27,8 @@ export const color = {
   onAccentFill: 'var(--on-accent-fill)',
   borderStrong: 'var(--border-strong)',
   danger: 'var(--danger)',
+  // Something that went well: the check when it is kept.
+  good: 'var(--good)',
   rail: 'var(--rail)',
   thumb: 'var(--thumb)',
   border: 'var(--border)',

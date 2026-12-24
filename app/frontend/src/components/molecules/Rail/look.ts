@@ -34,6 +34,19 @@ export const r = StyleSheet.create({
     letterSpacing: 0.5,
     color: color.ink2,
   },
+  spread: { justifyContent: 'space-between' },
+  // As high as the bar, which it may not make higher.
+  action: {
+    ...asDiv,
+    minHeight: 51,
+    marginVertical: -4,
+    marginRight: -10,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+    cursor: 'pointer',
+  },
+  actionPressed: { backgroundColor: color.press },
+  actionText: { ...inheritFont, ...weight(700), fontSize: 12, color: color.ink },
   // A ribbon runs to the screen's edges, past the page's gutter.
   ribbon: { ...asDiv, marginHorizontal: bleed },
   ribbonRow: { paddingHorizontal: gutter },

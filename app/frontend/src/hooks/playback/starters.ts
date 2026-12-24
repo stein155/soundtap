@@ -2,12 +2,14 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { playPodcast, playPreset, selectStation } from '../../lib/api';
+import { isScene } from '../../lib/scenes';
 import { spotifyPlay } from '../../lib/spotify';
 import { feedOf, PODCAST, startFailure, type ShowRef } from '../../lib/podcastRef';
 import type { RecentItem } from '../../lib/recent';
 import type { PlayTarget, Preset } from '../../lib/types';
 import type { PlaySpotify } from '../useSpotifyLibrary';
 import type { PlaybackContext } from './context';
+import type { SceneRef } from './scenes';
 
 export interface Playable {
   tuneInId: string;
@@ -70,7 +72,10 @@ const showStarter =
 
 // Starting something on the selected room: shown as playing at once, a repeat tap ignored
 // until the request has settled.
-export function starters(c: PlaybackContext): Starters {
+export function starters(
+  c: PlaybackContext,
+  playScene: (scene: SceneRef) => Promise<void>
+): Starters {
   const { live, speaker, lead, failed, begin, settle } = c;
   // A failed request withdraws the target it set, not a newer tap's.
   const playFailed = (mine: Mine) => (err?: unknown) => {
@@ -80,6 +85,11 @@ export function starters(c: PlaybackContext): Starters {
 
   const playSlot = async (slot: number) => {
     const preset = live.presets[slot - 1];
+    // Not by its key: the page names the speakers a scene goes without.
+    if (preset && isScene(preset)) {
+      await playScene({ id: preset.location, name: preset.name });
+      return;
+    }
     const key = `${speaker}|preset:${slot}`;
     if (!preset || !begin(key)) return;
     const wasPlaying = live.player.status === 'playing';

@@ -16,6 +16,7 @@ import type { Preset, WakeAlarm } from './types';
 vi.mock('./api', () => ({
   getPresets: vi.fn(),
   storePreset: vi.fn(),
+  storeScenePreset: vi.fn(),
   storeSpotifyPreset: vi.fn(),
   storePodcastPreset: vi.fn(),
   clearPreset: vi.fn(),
@@ -49,6 +50,21 @@ const alarm: WakeAlarm = { id: 'a', enabled: true, time: '07:00', days: [], slot
 
 beforeEach(() => {
   vi.resetAllMocks();
+});
+
+describe('a scene on a preset', () => {
+  // Every speaker has the scenes, so its id is enough.
+  it('goes to another speaker by its id', async () => {
+    const dinner = { ...other(2), source: 'SCENE', name: 'Dinner', location: 'dinner' };
+    expect(copyable([null, dinner])).toEqual({ can: [2], cannot: [] });
+    vi.mocked(api.getPresets).mockResolvedValue([null, null]);
+    await replacePresets('office', [2], { expected: [null, null], wanted: [null, dinner] });
+    expect(api.storeScenePreset).toHaveBeenCalledWith(
+      2,
+      { id: 'dinner', name: 'Dinner' },
+      'office'
+    );
+  });
 });
 
 describe('copyChanges', () => {

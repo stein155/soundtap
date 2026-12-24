@@ -13,6 +13,8 @@ import { expectTrial } from '../../hooks/trials';
 import { useI18n } from '../../lib/i18n';
 import { RecentPage } from '../../components/organisms/HomeContent/RecentPage';
 import { Podcasts } from '../../components/organisms/Podcasts/loadPodcasts';
+import { ScenePages } from '../../components/organisms/Scenes/loadScenePages';
+import type { ScenePlace } from '../../components/organisms/Scenes/place';
 import { SearchSheet } from '../../components/organisms/SearchSheet';
 import type { Playback } from '../../hooks/usePlayback';
 import type { SelectedRoom } from '../../hooks/useSelectedRoom';
@@ -185,8 +187,27 @@ function PodcastsPage({
   );
 }
 
+// A page about a scene. The menu asks it first, before another page takes its place.
+function ScenePage({
+  place,
+  layers: { setScene, askFirst, show },
+  ...props
+}: Pick<SourcePageProps, 'layers' | 'selected' | 'playback'> & {
+  readonly place: ScenePlace;
+}): ReactElement {
+  return (
+    <ScenePages
+      {...props}
+      place={place}
+      onPlace={setScene}
+      askFirst={askFirst}
+      onMenu={() => show('drawer')}
+    />
+  );
+}
+
 // The main page the sources open: the whole recently played list, the media servers, the
-// podcasts, or a search / browse.
+// podcasts, a scene's page, or a search / browse.
 export function SourcePage({
   layers,
   selected,
@@ -201,6 +222,7 @@ export function SourcePage({
   if (layers.open.settings)
     return <SettingsPage layers={layers} selected={selected} onRenamed={onRenamed} />;
   if (layers.addSpeaker) return <AddSpeakerPage layers={layers} selected={selected} />;
+  if (layers.scene) return <ScenePage place={layers.scene} {...{ layers, selected, playback }} />;
   if (layers.mediaServers)
     return (
       <MediaServersPage

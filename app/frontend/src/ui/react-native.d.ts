@@ -258,7 +258,7 @@ export const Modal: ComponentType<{
   onRequestClose?: (() => void) | undefined;
   children?: ReactNode;
 }>;
-export function useWindowDimensions(): { width: number; height: number };
+export function useWindowDimensions(): { width: number; height: number; fontScale: number };
 export const Vibration: { vibrate: (ms: number) => void };
 export const Platform: { OS: 'web' | 'ios' | 'android' };
 export const Appearance: { getColorScheme: () => 'light' | 'dark' | null | undefined };

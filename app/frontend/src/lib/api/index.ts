@@ -18,6 +18,7 @@ export * from './multiroom';
 export * from './tunein';
 export * from './settings';
 export * from './alarms';
+export * from './scenes';
 export * from './firmware';
 export * from './trial';
 export * from './upnp';

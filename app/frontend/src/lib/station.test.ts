@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect } from 'vitest';
-import { sameStation, activePresetIndex } from './station';
+import { sameStation, activePresetIndex, firstStation } from './station';
 import type { Preset, PlayerStation } from './types';
 
 const preset = (slot: number, name: string, tuneInId: string): Preset => ({
@@ -26,6 +26,20 @@ describe('sameStation', () => {
     expect(sameStation('Radio 1', 'Radio 10')).toBe(false);
     expect(sameStation('Jazz', 'Jazz')).toBe(true);
     expect(sameStation('', 'x')).toBe(false);
+  });
+});
+
+describe('a scene on a preset', () => {
+  const scene = { ...preset(1, 'Jazz', ''), source: 'SCENE', tuneInId: null };
+
+  it('is no station that plays, though it may be called after one', () => {
+    expect(activePresetIndex([scene, preset(2, 'Jazz', 's1')], playing('Jazz', 's1'))).toBe(1);
+    expect(activePresetIndex([scene], playing('Jazz', null))).toBe(-1);
+  });
+
+  it('is not what a speaker that is switched on starts by itself', () => {
+    expect(firstStation([null, scene, preset(3, 'Jazz', 's1')])).toBe(2);
+    expect(firstStation([scene])).toBe(-1);
   });
 });
 

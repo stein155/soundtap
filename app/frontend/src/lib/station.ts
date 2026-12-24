@@ -7,6 +7,7 @@
 // TuneIn search results and the speaker's stationName (e.g. a "(London)" suffix),
 // so the match is loose: equal after normalising, or one clearly contains the other.
 
+import { isScene } from './scenes';
 import type { Player, Preset, PlayerStation } from './types';
 
 const normName = (s?: string | null): string => (s || '').trim().toLowerCase();
@@ -50,8 +51,9 @@ export function activePresetIndex(
   }
   // Names only stand in for identity that is missing: a preset whose known id differs
   // from the playing station's is a different station, whatever it is called.
+  // A scene is no station, though it may be called after one.
   const named = (p: Preset | null): p is Preset =>
-    !!p && !(station.tuneInId && p.tuneInId && p.tuneInId !== station.tuneInId);
+    !!p && !isScene(p) && !(station.tuneInId && p.tuneInId && p.tuneInId !== station.tuneInId);
   const target = normName(station.name);
   const byExact = presets.findIndex(
     (p) => named(p) && normName(p.name) === target && target !== ''
@@ -66,6 +68,11 @@ export function activePresetIndex(
   }
   return loose;
 }
+
+// The index of the first preset one speaker can start by itself, -1 when there is none: a
+// scene starts on others too, which takes a tap on it.
+export const firstStation = (presets: readonly (Preset | null)[]): number =>
+  presets.findIndex((p) => p !== null && !isScene(p));
 
 // What a row in a list shows of its own station, preset or song.
 export type RowState = 'idle' | 'starting' | 'playing';

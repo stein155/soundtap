@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { storePreset } from '../lib/api';
 import { failText } from '../lib/playback';
 import { isStreamUrl } from '../lib/station';
 import { statusOf } from '../lib/failure';
-import type { Station } from '../lib/types';
+import type { Scene, Station } from '../lib/types';
 import type { RecentItem } from '../lib/recent';
 import type { Source } from '../lib/rooms';
 import type { Room } from './useRooms';
@@ -16,6 +16,7 @@ import type { SelectedRoom } from './useSelectedRoom';
 import type { PlaySpotify } from './useSpotifyLibrary';
 import { useSettling, type PlaybackContext } from './playback/context';
 import { presetStores, type PresetStores } from './playback/presets';
+import { sceneStarter, type SceneRef } from './playback/scenes';
 import { roomPowerer, roomTransporter, useSourcePicks } from './playback/rooms';
 import { useEpisodeSkips } from './playback/skips';
 import { starters, type PlayShow } from './playback/starters';
@@ -38,6 +39,11 @@ export interface Playback {
     slot: number,
     item: { uri: string; name: string; artwork?: string | undefined }
   ) => Promise<void>;
+  playScene: (scene: SceneRef) => Promise<void>;
+  // The id of the scene on its way, from Home or a preset; '' when none is.
+  startingScene: string;
+  // Rejects when the speaker refuses: the scene's page says why.
+  storeScene: (slot: number, scene: Scene) => Promise<void>;
   setSource: (source: Source) => Promise<void>;
   power: (on: boolean) => Promise<void>;
   roomTransport: (room: Room) => Promise<'empty' | undefined>;
@@ -81,7 +87,9 @@ export function usePlayback(
     begin,
     settle,
   };
-  const { playSlot, playStation, playRecent, playShow, playSpotify } = starters(c);
+  const [startingScene, setStartingScene] = useState('');
+  const playScene = sceneStarter(c, setStartingScene, block);
+  const { playSlot, playStation, playRecent, playShow, playSpotify } = starters(c, playScene);
   const { stop, transport, skip: send, power } = transports(c);
   const { skipping, skip } = useEpisodeSkips(live.player, send);
   const setSource = useSourcePicks(c, stop);
@@ -114,6 +122,8 @@ export function usePlayback(
     transport,
     skip,
     skipping,
+    playScene,
+    startingScene,
     ...presetStores(c),
     setSource,
     power,

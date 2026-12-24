@@ -250,6 +250,7 @@ describe('translation quality', () => {
     'smart home',
     'stream url',
     'singles', // de, fr, nl
+    'scene', // da, nb
     'minutes', // fr
     'compilations', // fr
     'tone',

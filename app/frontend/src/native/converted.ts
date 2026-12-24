@@ -33,6 +33,7 @@ export { ListRow } from '../components/molecules/ListRow';
 export { SheetGroup } from '../components/molecules/SheetGroup';
 export { CheckRow } from '../components/molecules/CheckRow';
 export { SegmentedControl } from '../components/molecules/SegmentedControl';
+export { Scenes } from '../components/organisms/Scenes';
 export { ConnectionBanner } from '../components/molecules/ConnectionBanner';
 export { SheetEmpty } from '../components/molecules/SheetEmpty';
 export { SheetLoading } from '../components/molecules/SheetLoading';

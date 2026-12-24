@@ -1,109 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useState, type ReactElement } from 'react';
-import { Text, View } from 'react-native';
-import { Art, artLook } from '../../../molecules/Art';
-import { SetItem } from '../../../molecules/SetItem';
+import { useState, type ReactElement } from 'react';
+import { View } from 'react-native';
 import { SetMenu } from '../../../molecules/SetMenu';
-import { SheetModal } from '../../../molecules/SheetModal';
-import { useRadioKeys, type RadioKeys } from '../../../../hooks/useRadioKeys';
-import { getPodcasts } from '../../../../lib/api/podcasts';
+import { useRadioKeys } from '../../../../hooks/useRadioKeys';
 import { alarmPreset } from '../../../../lib/alarms';
 import { logoURL } from '../../../../lib/artwork';
 import { useI18n } from '../../../../lib/i18n';
-import { podcastEntry } from '../../../../lib/podcasts';
-import { spotifyStatus, statusView } from '../../../../lib/spotify';
-import type { AlarmItem, Player, WakeAlarm } from '../../../../lib/types';
-import { Tap } from '../../../../ui/Tap';
+import type { AlarmItem, WakeAlarm } from '../../../../lib/types';
 import { asDiv } from '../../../../ui/tokens';
-import { Podcasts } from '../../Podcasts';
 import { StepPanel } from '../Mqtt/parts';
-import { SearchPick, type Service } from '../../SearchSheet/SearchPick';
-import { a } from './look';
+import { serviceName, useFindItem } from '../../SearchSheet/useFindItem';
+import { ChoiceRow, type Choice } from './ChoiceRow';
 import { StepEnd, useEyebrow, type StepProps } from './steps';
-
-const SERVICE: Partial<Record<string, string>> = {
-  SPOTIFY: 'Spotify',
-  TUNEIN: 'TuneIn',
-  PODCAST: 'Podcast',
-};
-
-const NOTHING: Player = { status: 'idle', station: null };
-
-interface Choice {
-  key: string;
-  name: string;
-  sub: string;
-  logo: string | null;
-  on: boolean;
-  pick: () => void;
-}
-
-function ChoiceRow({
-  choice: { name, sub, logo, on, pick },
-  index,
-  keys,
-}: {
-  readonly choice: Choice;
-  readonly index: number;
-  readonly keys: RadioKeys;
-}): ReactElement {
-  return (
-    <Tap
-      role="radio"
-      checked={on}
-      tabIndex={keys.tabIndex(index)}
-      onKeyDown={keys.onKeyDown}
-      onPress={pick}
-      style={a.choice}
-      hoveredStyle={a.hovered}
-    >
-      <View aria-hidden style={[a.dot, on && a.dotOn]} />
-      <Art src={logo} name={name} look={artLook.choice} />
-      <View style={a.choiceText}>
-        <Text numberOfLines={1} style={a.choiceName}>
-          {name}
-        </Text>
-        <Text numberOfLines={1} style={a.choiceSub}>
-          {sub}
-        </Text>
-      </View>
-    </Tap>
-  );
-}
-
-// Whether the speaker can play from Spotify itself: only then an alarm on it can.
-function useSpotify(speaker: string): boolean {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void spotifyStatus(speaker).then(
-      (status) => live && setReady(['ready', 'connecting'].includes(statusView(status))),
-      () => live && setReady(false)
-    );
-    return () => {
-      live = false;
-    };
-  }, [speaker]);
-  return ready;
-}
-
-// Whether the speaker has podcasts at all: one with an older SoundTap refuses the alarm.
-function usePodcastsHere(speaker: string): boolean {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void getPodcasts(speaker).then(
-      () => live && setReady(true),
-      () => live && setReady(false)
-    );
-    return () => {
-      live = false;
-    };
-  }, [speaker]);
-  return ready;
-}
 
 // An alarm that plays a preset, and one that plays something on no preset.
 const onPreset = ({ item: _, ...alarm }: WakeAlarm, slot: number): WakeAlarm => ({
@@ -147,7 +57,7 @@ function useChoices({
   const fromFound = (item: AlarmItem): Choice => ({
     key: 'found',
     name: item.name,
-    sub: SERVICE[item.source] ?? item.source,
+    sub: serviceName(item),
     logo: logoURL(
       { logo: item.art, tuneInId: item.source === 'TUNEIN' ? item.location : null },
       speaker
@@ -177,16 +87,8 @@ export function WhatStep({
   ...end
 }: StepProps): ReactElement {
   const { t } = useI18n();
-  // Whose page is open; it stays drawn while it closes.
-  const [search, setSearch] = useState<Service | 'podcasts'>('tunein');
-  const [open, setOpen] = useState(false);
-  const find = (service: Service | 'podcasts') => () => {
-    setSearch(service);
-    setOpen(true);
-  };
-  const spotify = useSpotify(speaker);
-  const podcasts = usePodcastsHere(speaker);
   const { stored, other, onFound } = useChoices({ alarm, onChange, presets, speaker });
+  const find = useFindItem(speaker, onFound);
   const all = [...stored, ...other];
   const chosen = all.findIndex((choice) => choice.on);
   const keys = useRadioKeys(all.length, chosen, (i) => all[i]?.pick());
@@ -200,30 +102,11 @@ export function WhatStep({
         {stored.length > 0 && <SetMenu title={t('yourStations')}>{stored.map(row)}</SetMenu>}
         <SetMenu title={t('alarmElse')}>
           {other.map(row)}
-          <SetItem icon="search" label="TuneIn" onPress={find('tunein')} />
-          {spotify && <SetItem icon="search" label="Spotify" onPress={find('spotify')} />}
-          {podcasts && <SetItem icon="podcast" label="Podcasts" onPress={find('podcasts')} />}
+          {find.rows}
         </SetMenu>
       </View>
       <StepEnd {...end} disabled={chosen < 0} />
-      <SheetModal open={open} onClose={() => setOpen(false)} label={t('alarmElse')} variant="page">
-        {(close) => {
-          const pick = (item: AlarmItem) => {
-            onFound(item);
-            close();
-          };
-          if (search === 'podcasts')
-            return (
-              <Podcasts
-                speaker={speaker}
-                player={NOTHING}
-                onBack={close}
-                onPick={(show) => pick(podcastEntry(show, 'new'))}
-              />
-            );
-          return <SearchPick service={search} speaker={speaker} onClose={close} onPick={pick} />;
-        }}
-      </SheetModal>
+      {find.page}
     </>
   );
 }

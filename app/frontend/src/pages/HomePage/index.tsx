@@ -4,6 +4,7 @@
 import { Suspense, type ComponentProps, type ReactElement } from 'react';
 import { AppShell } from '../../components/templates/AppShell';
 import { HomeContent } from '../../components/organisms/HomeContent';
+import { Scenes } from '../../components/organisms/Scenes/loadScenes';
 import { TopBar } from '../../components/organisms/TopBar';
 import { useSelectedRoom, type SelectedRoom } from '../../hooks/useSelectedRoom';
 import { useFailedPlay } from '../../hooks/useFailedPlay';
@@ -46,6 +47,7 @@ const mainPage = (layers: Layers): boolean =>
   layers.mediaServers ||
   layers.podcasts ||
   layers.addSpeaker ||
+  layers.scene !== null ||
   layers.open.settings;
 
 // The source page in place of the start page, loaded when first opened. A rename in
@@ -154,6 +156,7 @@ export function HomePage(): ReactElement {
       }
     >
       <HomeContent
+        scenes={<Scenes {...ctx} notify={errors.notify} onOpen={layers.setScene} />}
         recent={history.items}
         recentLoading={!history.loaded}
         speaker={speaker}

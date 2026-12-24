@@ -29,6 +29,7 @@ export const a = StyleSheet.create({
     ...fadeColours,
   },
   hovered: { backgroundColor: color.surface2 },
+  pressed: { backgroundColor: color.press },
   time: {
     ...asTextBlock,
     ...inheritFont,

@@ -7,24 +7,26 @@ import {
   getPresets,
   storePodcastPreset,
   storePreset,
+  storeScenePreset,
   storeSpotifyPreset,
 } from './api';
 import { refused } from './failure';
 import { PODCAST } from './podcastRef';
+import { isScene } from './scenes';
 import type { Preset, WakeAlarm } from './types';
 
 export type Slots = readonly (Preset | null)[];
 
-// What a preset plays, to tell two apart: a TuneIn id or a stream's address, a Spotify URI,
-// or a podcast with what starts of it.
+// What a preset plays, to tell two apart: a TuneIn id or a stream's address, a Spotify URI, a
+// podcast with what starts of it, or a scene's id.
 // null for an empty one.
 export const playsOf = (preset: Preset | null | undefined): string | null =>
   preset ? (preset.tuneInId ?? preset.location) : null;
 
 const at = (slots: Slots, slot: number): Preset | null => slots[slot - 1] ?? null;
 
-// How a preset is stored on a slot: a Spotify list as Spotify, a podcast as one, a TuneIn
-// station by its id.
+// How a preset is stored on a slot: a Spotify list as Spotify, a podcast as one, a scene (which
+// every speaker has) by its id, a TuneIn station by its own.
 // null for a kind the page cannot store.
 export function storing(
   slot: number,
@@ -35,13 +37,17 @@ export function storing(
     return async () => storeSpotifyPreset(slot, { ...preset, uri: preset.location }, speaker);
   }
   if (preset.source === PODCAST) return async () => storePodcastPreset(slot, preset, speaker);
+  if (isScene(preset)) {
+    const { location: id, name } = preset;
+    return async () => storeScenePreset(slot, { id, name }, speaker);
+  }
   const { tuneInId, name, logo } = preset;
   if (!tuneInId) return null;
   return async () => storePreset(slot, { tuneInId, name, logo }, speaker);
 }
 
 const storable = (preset: Preset): boolean =>
-  preset.source === 'SPOTIFY' || preset.source === PODCAST || !!preset.tuneInId;
+  ['SPOTIFY', PODCAST].includes(preset.source ?? '') || isScene(preset) || !!preset.tuneInId;
 
 // The slots of a speaker's presets that can go to another speaker, and the filled ones that
 // cannot.

@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { getBluetooth, getCrashReport, getPresets, getSettings, getVersion } from '../../lib/api';
+import {
+  getBluetooth,
+  getCrashReport,
+  getPresets,
+  getScenes,
+  getSettings,
+  getVersion,
+} from '../../lib/api';
 import type { BluetoothStatus } from '../../lib/api';
-import type { CrashReport, Preset, Settings, VersionInfo } from '../../lib/types';
+import type { CrashReport, Preset, Scene, Settings, VersionInfo } from '../../lib/types';
 
 // The slow-changing reads of one speaker, held once for the whole page: the home page, the
 // settings page and the sections inside it read the same entry, so a save or a poll on one
@@ -16,6 +23,8 @@ export interface SpeakerResources {
   bluetooth: BluetoothStatus;
   // The crash the speaker holds for its owner to send or dismiss; report null when none.
   crash: { report: CrashReport | null };
+  // The household's scenes; list null on a speaker that has none yet.
+  scenes: { list: Scene[] | null };
 }
 export type ResourceKind = keyof SpeakerResources;
 
@@ -27,6 +36,7 @@ const READ: { [K in ResourceKind]: (speaker: string) => Promise<SpeakerResources
   presets: async (speaker) => getPresets(speaker),
   bluetooth: async (speaker) => getBluetooth(speaker),
   crash: async (speaker) => ({ report: await getCrashReport(speaker) }),
+  scenes: async (speaker) => getScenes(speaker),
 };
 
 // undefined until the first answer; null when the speaker did not answer and nothing it
@@ -50,6 +60,7 @@ const entries: Entries = {
   presets: new Map(),
   bluetooth: new Map(),
   crash: new Map(),
+  scenes: new Map(),
 };
 const held = <K extends ResourceKind>(kind: K): Entries[K] => entries[kind];
 
@@ -127,13 +138,15 @@ export function discardResource(kind: ResourceKind, speaker: string): void {
 }
 
 // An entry lives while someone reads it: a page opened later reads the speaker again
-// rather than trusting what a page closed long ago saw.
+// rather than trusting what a page closed long ago saw. The scenes stay: Home shows them at
+// once when it is back, and reads them again (hooks/useScenes.ts).
 function forgetUnread<K extends ResourceKind>(
   kind: K,
   speaker: string,
   e: Entry<SpeakerResources[K]>
 ) {
   const map = held(kind);
+  if (kind === 'scenes') return;
   if (e.listeners.size === 0 && !e.inflight && map.get(speaker) === e) map.delete(speaker);
 }
 

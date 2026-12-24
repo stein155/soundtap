@@ -13,7 +13,7 @@ import { SpeakersSheet } from '.';
 const kitchen = room({ id: 'kitchen', name: 'Kitchen' });
 const office = room({ id: 'office', name: 'Office' });
 
-const sheet = (lead = kitchen, rooms = [kitchen, office]) => {
+const sheet = async (lead = kitchen, rooms = [kitchen, office]) => {
   const selected = selectedRoom({ rooms, lead });
   const playback: Playback = {
     playSlot: vi.fn(),
@@ -21,6 +21,9 @@ const sheet = (lead = kitchen, rooms = [kitchen, office]) => {
     playRecent: vi.fn(),
     playShow: vi.fn(),
     playSpotify: vi.fn(),
+    playScene: vi.fn(),
+    startingScene: '',
+    storeScene: vi.fn(),
     transport: vi.fn(),
     skip: vi.fn(),
     skipping: false,
@@ -45,15 +48,17 @@ const sheet = (lead = kitchen, rooms = [kitchen, office]) => {
       onGroup={onGroup}
     />
   );
+  // The rows come just after the sheet.
+  await view.findByRole('radiogroup');
   return { ...view, selected, playback, onSettings, onGroup };
 };
 
 describe('SpeakersSheet', () => {
   // A speaker that updates says how far it is in its row; the others are as they were and
   // can be picked, to control one of them meanwhile.
-  it('shows the update on the speaker that runs it, and lets another be picked', () => {
+  it('shows the update on the speaker that runs it, and lets another be picked', async () => {
     act(() => setRun('kitchen', { phase: 'busy', stage: 'download', progress: 42, text: '' }));
-    const { getByRole, selected, unmount } = sheet();
+    const { getByRole, selected, unmount } = await sheet();
     const rows = getByRole('radiogroup');
     expect(within(rows).getByRole('radio', { name: /Kitchen/u })).toHaveTextContent(
       'Updating… 42% done'
@@ -67,18 +72,18 @@ describe('SpeakersSheet', () => {
 
   it('holds the power of a speaker while it updates', async () => {
     act(() => setRun('kitchen', { phase: 'busy', stage: 'restart', progress: null, text: '' }));
-    const { getByRole, unmount } = sheet();
+    const { getByRole, unmount } = await sheet();
     await userEvent.click(getByRole('button', { name: 'More for Kitchen' }));
     expect(getByRole('button', { name: 'Turn on' })).toBeDisabled();
     unmount();
-    const other = sheet(office);
+    const other = await sheet(office);
     await userEvent.click(other.getByRole('button', { name: 'More for Office' }));
     expect(other.getByRole('button', { name: 'Turn on' })).toBeEnabled();
   });
 
   // The speaker's settings and power sit behind the ··· on its own row, not under the list.
   it('opens a speaker’s settings from its ···', async () => {
-    const { getByRole, queryByRole, onSettings } = sheet();
+    const { getByRole, queryByRole, onSettings } = await sheet();
     expect(queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
     await userEvent.click(getByRole('button', { name: 'More for Office' }));
     expect(getByRole('dialog', { name: 'Office' })).toBeInTheDocument();
@@ -88,7 +93,7 @@ describe('SpeakersSheet', () => {
 
   it('turns another speaker off without selecting it', async () => {
     const playing = room({ id: 'office', name: 'Office', now: nowPlaying() });
-    const { getByRole, selected, playback } = sheet(kitchen, [kitchen, playing]);
+    const { getByRole, selected, playback } = await sheet(kitchen, [kitchen, playing]);
     await userEvent.click(getByRole('button', { name: 'More for Office' }));
     const off = getByRole('button', { name: /^Turn off/u });
     expect(off).toHaveTextContent('Goes to standby; a preset turns it back on');
@@ -99,16 +104,16 @@ describe('SpeakersSheet', () => {
 
   // The group sheet is the selected speaker's: grouping another makes it the selected one.
   it('groups from a speaker by selecting it first', async () => {
-    const { getByRole, selected, onGroup } = sheet();
+    const { getByRole, selected, onGroup } = await sheet();
     await userEvent.click(getByRole('button', { name: 'More for Office' }));
     await userEvent.click(getByRole('button', { name: 'Group' }));
     expect(selected.select).toHaveBeenCalledWith('office');
     expect(onGroup).toHaveBeenCalled();
   });
 
-  it('marks the selected speaker without a tick, and has no ··· for one that is offline', () => {
+  it('marks the selected speaker without a tick, and has no ··· for one that is offline', async () => {
     const away = room({ id: 'office', name: 'Office', online: false });
-    const { getByRole, queryByRole } = sheet(kitchen, [kitchen, away]);
+    const { getByRole, queryByRole } = await sheet(kitchen, [kitchen, away]);
     expect(getByRole('radio', { name: /Kitchen/u })).toBeChecked();
     expect(queryByRole('button', { name: 'More for Office' })).not.toBeInTheDocument();
   });

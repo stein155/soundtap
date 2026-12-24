@@ -137,6 +137,11 @@ export type AlarmConfig = Schemas['Alarm'];
 export type WakeAlarm = Schemas['WakeAlarm'];
 export type AlarmItem = Schemas['AlarmItem'];
 
+// What plays, on which speakers and how loud, started together; and what became of each of
+// those speakers when it was started.
+export type Scene = Schemas['Scene'];
+export type SceneStart = Schemas['SceneStart'];
+
 // The receivers other apps play through, switched for the whole household.
 export type IntegrationsPrefs = Schemas['Settings']['integrations'];
 

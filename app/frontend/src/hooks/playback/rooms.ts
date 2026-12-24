@@ -12,6 +12,7 @@ import {
   stopPlayback,
 } from '../../lib/api';
 import { phonePlayer } from '../../lib/playback';
+import { firstStation } from '../../lib/station';
 import { roomOn, sourceOf, stationOf, type Source } from '../../lib/rooms';
 import { speakerArg, type Room } from '../useRooms';
 import type { ReportFailure } from '../useErrorReporter';
@@ -92,7 +93,7 @@ async function otherRoomTransport(
     await askRoom({ room, roomsState, roomFailed }, true, async () => stopPlayback(target));
   } else {
     const presets = await getPresets(target);
-    const first = presets?.findIndex(Boolean) ?? -1;
+    const first = presets ? firstStation(presets) : -1;
     if (!presets || first < 0) return 'empty';
     await playPreset(first + 1, true, presets[first], target).catch(roomFailed);
   }
@@ -113,7 +114,7 @@ export function roomTransporter(
         await own.transport();
         return undefined;
       }
-      const first = live.presets.findIndex(Boolean);
+      const first = firstStation(live.presets);
       if (first < 0) return 'empty';
       await own.playSlot(first + 1);
       return undefined;

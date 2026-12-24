@@ -36,4 +36,6 @@ export const artLook = {
   show: tile(92, radius, 26),
   // A choice's: what an alarm plays.
   choice: tile(40, radius, 13),
+  // What a scene plays, and a preset to put one on.
+  slot: tile(44, radius, 15),
 } satisfies Record<string, ArtLook>;

@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { getPresets, storePodcastPreset, storePreset, storeSpotifyPreset } from '../../lib/api';
+import {
+  getPresets,
+  storePodcastPreset,
+  storePreset,
+  storeScenePreset,
+  storeSpotifyPreset,
+} from '../../lib/api';
 import { playingEntry } from '../../lib/favorites';
 import { playsOf, storing } from '../../lib/presets';
-import type { FavoriteEntry, Preset } from '../../lib/types';
+import type { FavoriteEntry, Preset, Scene } from '../../lib/types';
 import type { PlaybackContext } from './context';
 
 export interface PresetStores {
@@ -16,9 +22,12 @@ export interface PresetStores {
   storeCurrent: (slot: number) => Promise<void>;
   // Rejects when the speaker refuses: the page that asks what starts says why.
   storePodcast: (slot: number, entry: FavoriteEntry) => Promise<void>;
+  // Rejects when the speaker refuses: the scene's page says why.
+  storeScene: (slot: number, scene: Scene) => Promise<void>;
 }
 
-// Storing on a preset: a Spotify item held onto a slot, or what is playing, with Undo.
+// Storing on a preset: a Spotify item held onto a slot, or with Undo what is playing,
+// a podcast or a scene.
 export function presetStores({
   live,
   speaker,
@@ -56,34 +65,37 @@ export function presetStores({
     };
   };
 
+  // It replaces at once; say so (iOS has no vibration), with a way back.
+  const replace = async (slot: number, now: string, store: () => Promise<unknown>) => {
+    const prev = live.presets[slot - 1] ?? null;
+    await store();
+    notify?.(t('presetStored', { slot }), restore(slot, prev, now));
+    await live.refreshPresets();
+  };
+
   const storeCurrent = async (slot: number) => {
     // Only what canStore offers: a speaker in standby plays nothing to store.
     const entry = canStore ? playingEntry(live.player.station) : null;
     if (!entry) return;
-    const prev = live.presets[slot - 1] ?? null;
-    try {
-      // A Spotify list goes in as Spotify: sent as a TuneIn id the speaker refused it.
-      await (entry.source === 'SPOTIFY'
-        ? storeSpotifyPreset(
-            slot,
-            { uri: entry.location, name: entry.name, logo: entry.art },
-            speaker
-          )
-        : storePreset(slot, { tuneInId: entry.location, name: entry.name, logo: '' }, speaker));
-      // A long-press replaces at once; say so (iOS has no vibration), with a way back.
-      notify?.(t('presetStored', { slot }), restore(slot, prev, entry.location));
-    } catch (err) {
+    const { location, name, art } = entry;
+    // A Spotify list goes in as Spotify: sent as a TuneIn id the speaker refused it.
+    await replace(slot, location, async () =>
+      entry.source === 'SPOTIFY'
+        ? storeSpotifyPreset(slot, { uri: location, name, logo: art }, speaker)
+        : storePreset(slot, { tuneInId: location, name, logo: '' }, speaker)
+    ).catch(async (err: unknown) => {
       leadFailed(err);
-    }
-    await live.refreshPresets();
+      await live.refreshPresets();
+    });
   };
 
-  const storePodcast = async (slot: number, { name, location, art }: FavoriteEntry) => {
-    const prev = live.presets[slot - 1] ?? null;
-    await storePodcastPreset(slot, { name, location, logo: art }, speaker);
-    notify?.(t('presetStored', { slot }), restore(slot, prev, location));
-    await live.refreshPresets();
-  };
+  const storePodcast = async (slot: number, { name, location, art }: FavoriteEntry) =>
+    replace(slot, location, async () =>
+      storePodcastPreset(slot, { name, location, logo: art }, speaker)
+    );
 
-  return { storeSpotify, canStore, storeCurrent, storePodcast };
+  const storeScene = async (slot: number, scene: Scene) =>
+    replace(slot, scene.id, async () => storeScenePreset(slot, scene, speaker));
+
+  return { storeSpotify, canStore, storeCurrent, storePodcast, storeScene };
 }

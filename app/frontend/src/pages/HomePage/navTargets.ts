@@ -22,34 +22,14 @@ function navAt({
 
 // Where the menu's rows go, the same from the drawer, the rail and the sidebar.
 export function navTargets(layers: Layers): NavTargets {
-  const {
-    hide,
-    setSearch,
-    setAllRecent,
-    setMediaServers,
-    openMediaServers,
-    setPodcasts,
-    openPodcasts,
-    openAddSpeaker,
-    setAddSpeaker,
-    showSettings,
-    openSearch,
-  } = layers;
   return {
     at: navAt(layers),
-    onRecent: () => {
-      hide('settings');
-      setSearch(null);
-      setAllRecent(false);
-      setMediaServers(false);
-      setPodcasts(false);
-      setAddSpeaker(false);
-    },
-    onSpotify: () => openSearch({ service: 'spotify' }),
-    onTuneIn: () => openSearch({}),
-    onPodcasts: openPodcasts,
-    onMediaServers: openMediaServers,
-    onAddSpeaker: openAddSpeaker,
-    onSettings: () => showSettings(null),
+    onRecent: layers.goHome,
+    onSpotify: () => layers.openSearch({ service: 'spotify' }),
+    onTuneIn: () => layers.openSearch({}),
+    onPodcasts: layers.openPodcasts,
+    onMediaServers: layers.openMediaServers,
+    onAddSpeaker: layers.openAddSpeaker,
+    onSettings: () => layers.showSettings(null),
   };
 }

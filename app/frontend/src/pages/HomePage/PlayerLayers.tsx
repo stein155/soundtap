@@ -74,6 +74,7 @@ function PlayerPresets({
       loading={live.loading}
       speaker={speaker}
       canStore={playback.canStore}
+      startingScene={playback.startingScene}
       onPlay={(slot) => {
         void playback.playSlot(slot);
       }}

@@ -58,6 +58,7 @@ export const globalCss = `
     --bg-grey: #f2f2f2;
     --section-bar: #ebebeb;
     --danger: #b90000;
+    --good: #1a7f37;
     --backdrop: rgba(187, 187, 187, 0.4);
     --dim: rgba(17, 17, 17, 0.45); /* under a sheet from the bottom */
     --grip: #d5d5d5; /* a sheet's drag handle */
@@ -113,6 +114,7 @@ export const globalCss = `
     --bg-grey: #161618;
     --section-bar: #2a2a2c;
     --danger: #ff6b60;
+    --good: #4cc26a;
     --backdrop: rgba(0, 0, 0, 0.5);
     --dim: rgba(0, 0, 0, 0.6);
     --grip: #4a4a4c;

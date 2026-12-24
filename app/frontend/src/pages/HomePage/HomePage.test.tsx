@@ -123,7 +123,7 @@ describe('HomePage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Speaker: /u }));
     const sheet = await screen.findByRole('dialog', { name: 'Speakers' });
     // Both sit behind the ··· on the speaker's own row.
-    await userEvent.click(within(sheet).getByRole('button', { name: /^More for /u }));
+    await userEvent.click(await within(sheet).findByRole('button', { name: /^More for /u }));
     await userEvent.click(await screen.findByRole('button', { name: /^Source/u }));
     await userEvent.click(await screen.findByRole('radio', { name: 'AUX' }));
     await waitFor(() => expect(api.selectUserSource).toHaveBeenCalledWith('AUX', ''));

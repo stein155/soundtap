@@ -9,8 +9,9 @@ import { HoldKey } from '../../atoms/HoldKey';
 import { Icon } from '../../atoms/Icon';
 import { Art, artLook } from '../../molecules/Art';
 import { SheetModal, useSheetScroll } from '../../molecules/SheetModal';
-import { useI18n } from '../../../lib/i18n';
+import { useI18n, type TranslateFn } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
+import { isScene } from '../../../lib/scenes';
 import type { RowState } from '../../../lib/station';
 import type { Preset } from '../../../lib/types';
 import { paragraph } from '../../../ui/roles';
@@ -28,7 +29,9 @@ const glyph = (size: number, c: string) =>
 
 const SERVICE: Partial<Record<string, string>> = { SPOTIFY: 'Spotify', PODCAST: 'Podcast' };
 
-const serviceOf = ({ source = '' }: Preset): string => SERVICE[source] ?? 'TuneIn';
+// Where a preset's sound comes from; for a scene, that it is one.
+const serviceOf = (preset: Preset, t: TranslateFn): string =>
+  isScene(preset) ? t('scene') : (SERVICE[preset.source ?? ''] ?? 'TuneIn');
 
 interface RowProps {
   readonly slot: number;
@@ -79,7 +82,7 @@ export function PresetRow({
           <Text numberOfLines={1} style={[p.name, active && p.bold, !preset && p.open]}>
             {preset ? name : t('presetOpen')}
           </Text>
-          {preset && <Text style={p.source}>{serviceOf(preset)}</Text>}
+          {preset && <Text style={p.source}>{serviceOf(preset, t)}</Text>}
         </View>
         {state === 'playing' && <EqualizerBars />}
         {state === 'starting' && <Spinner small />}

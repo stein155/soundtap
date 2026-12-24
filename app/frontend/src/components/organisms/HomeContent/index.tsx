@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { Suspense, useState, type ReactElement } from 'react';
+import { Suspense, useState, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { Card, Rail, SectionRow } from '../../molecules/Rail';
@@ -11,6 +11,7 @@ import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
 import type { RecentItem } from '../../../lib/recent';
 import type { SearchMode } from '../SearchSheet';
+import { ScenesLoading } from '../Scenes/Loading';
 import { RecentActions } from './loadRecentActions';
 import { serviceName } from './recentLine';
 import { Tap } from '../../../ui/Tap';
@@ -87,6 +88,8 @@ function Service({
 const RAIL_ITEMS = 10;
 
 interface Props {
+  // The scenes, first on the page.
+  readonly scenes?: ReactNode;
   readonly recent: RecentItem[];
   // True while the speaker's history is still being read: the rail shows its skeleton.
   readonly recentLoading?: boolean;
@@ -174,10 +177,11 @@ function RecentCard({
   );
 }
 
-// The start page, stock's Just for You: what was played recently (tap to play it again; the
-// heading opens the whole list) and the two music services. The presets are behind the top
-// bar's button.
+// The start page, stock's Just for You: the scenes, what was played recently (tap to play it
+// again; the heading opens the whole list) and the two music services. The presets are behind
+// the top bar's button.
 export function HomeContent({
+  scenes,
   recent,
   recentLoading = false,
   speaker,
@@ -196,6 +200,7 @@ export function HomeContent({
   if (actionsFor && !asked) setAsked(true);
   return (
     <View style={s.home}>
+      {scenes !== undefined && <Suspense fallback={<ScenesLoading />}>{scenes}</Suspense>}
       {recent.length === 0 && recentLoading && (
         <View role="region" aria-labelledby="home-recent">
           <SectionRow id="home-recent" title={t('recentlyPlayed')} />

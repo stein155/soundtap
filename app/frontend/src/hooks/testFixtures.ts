@@ -13,6 +13,7 @@ import type {
   RecentEntry,
   ReleaseRef,
   Releases,
+  Scene,
   Station,
   VersionInfo,
 } from '../lib/types';
@@ -92,6 +93,14 @@ export const preset = (over: Partial<Preset> = {}): Preset => ({
   tuneInId: 's1',
   location: 's1',
   logo: '',
+  ...over,
+});
+
+export const scene = (over: Partial<Scene> = {}): Scene => ({
+  id: 'dinner',
+  name: 'Dinner',
+  item: { source: 'TUNEIN', name: 'Jazz', location: 's1', art: '' },
+  rooms: [{ id: 'kitchen', name: 'Kitchen', volume: 24 }],
   ...over,
 });
 

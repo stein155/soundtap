@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useState, type ReactNode, type ReactElement } from 'react';
-import { Text, View } from 'react-native';
-import { Grip } from '../../atoms/Grip';
+import { useState, type ReactElement } from 'react';
+import { View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
-import { Art, artLook } from '../../molecules/Art';
 import { SheetModal } from '../../molecules/SheetModal';
 import { useI18n } from '../../../lib/i18n';
 import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
 import type { RecentItem } from '../../../lib/recent';
-import { Tap } from '../../../ui/Tap';
-import { color } from '../../../ui/tokens';
+import { Action, ActionsHead } from './actions';
 import { glyph, rl } from './look';
 import { recentLine } from './recentLine';
 
@@ -25,29 +22,6 @@ export interface RecentActionsProps {
   // Holds the entry on its way to a preset; left out while there is no room to store it on.
   readonly onHold?: ((item: RecentItem) => void) | undefined;
   readonly onRemove: (item: RecentItem) => void;
-}
-
-function Action({
-  icon,
-  danger,
-  more,
-  onPress,
-  children,
-}: {
-  readonly icon: (c: string) => ReactNode;
-  readonly danger?: boolean;
-  readonly more?: boolean;
-  readonly onPress: () => void;
-  readonly children: string;
-}): ReactElement {
-  const ink = danger === true ? color.danger : color.ink;
-  return (
-    <Tap onPress={onPress} style={rl.action} pressedStyle={rl.pressed} focusStyle={rl.inside}>
-      {icon(ink)}
-      <Text style={[rl.actionText, danger === true && rl.danger]}>{children}</Text>
-      {more === true && <Icon.chevron aria-hidden="true" {...glyph(18, color.ink3)} />}
-    </Tap>
-  );
 }
 
 // What can be done with one recently played entry, in a sheet from the bottom: play it
@@ -70,23 +44,12 @@ export function RecentActions({
       {(close) =>
         shown && (
           <>
-            <Grip />
-            <View style={rl.head}>
-              <Art
-                src={logoURL({ logo: shown.art, tuneInId: shown.tuneInId }, speaker)}
-                name={name}
-                look={artLook.row}
-              />
-              <View style={rl.headText}>
-                <Text numberOfLines={1} role="heading" aria-level={2} style={rl.title}>
-                  {name}
-                </Text>
-                <Text style={rl.sub}>{recentLine(shown, lang)}</Text>
-              </View>
-              <Tap label={t('close')} onPress={close} style={rl.close} pressedStyle={rl.dim}>
-                <Icon.close {...glyph(22, color.ink)} />
-              </Tap>
-            </View>
+            <ActionsHead
+              src={logoURL({ logo: shown.art, tuneInId: shown.tuneInId }, speaker)}
+              name={name}
+              sub={recentLine(shown, lang)}
+              onClose={close}
+            />
             <View style={rl.actions}>
               <Action
                 icon={(c) => <Icon.play {...glyph(22, c)} />}

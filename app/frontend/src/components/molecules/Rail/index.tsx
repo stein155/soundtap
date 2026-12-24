@@ -20,25 +20,32 @@ const chevron = {
 } as const;
 
 // A section's bar with its title, which names what follows (nativeID); with onPress the whole
-// bar opens it, the chevron at its end.
+// bar opens it, the chevron at its end; with an action, a button in words at its end does it.
 export function SectionRow({
   id,
   title,
   ribbon = false,
   onPress,
+  action,
 }: {
   readonly id?: string;
   readonly title: string;
   readonly ribbon?: boolean;
   readonly onPress?: () => void;
+  readonly action?: { readonly label: string; readonly onPress: () => void };
 }): ReactElement {
-  const style = [r.row, ribbon && r.ribbonRow];
+  const style = [r.row, ribbon && r.ribbonRow, action && r.spread];
   if (!onPress)
     return (
       <View style={style}>
         <Text role="heading" aria-level={2} nativeID={id} style={r.rowText}>
           {title}
         </Text>
+        {action && (
+          <Tap onPress={action.onPress} style={r.action} pressedStyle={r.actionPressed}>
+            <Text style={r.actionText}>{action.label}</Text>
+          </Tap>
+        )}
       </View>
     );
   return (
