@@ -46,3 +46,15 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+  # The desktop app's Rust side (Tauri and what it pulls in), which runs on the owner's
+  # computer. Nothing else watches its Cargo.lock: make vuln covers Go and the UI.
+  - package-ecosystem: cargo
+    directory: /app/desktop/src-tauri
+    schedule:
+      interval: weekly
+    # A release is a week old before it is proposed: time for a bad one to be withdrawn.
+    cooldown:
+      default-days: 7
+    groups:
+      cargo:
+        patterns: ["*"]
