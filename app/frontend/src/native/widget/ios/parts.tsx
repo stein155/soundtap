@@ -8,7 +8,7 @@ import { darker } from '../darker';
 import { artKey, heldAt, tapId, type Drawn, type Shown, type Station, type Tap } from './shown';
 
 // What the two widgets share. Voltra draws them with SwiftUI from its own few elements, so the
-// app's components cannot be in there (parts.tsx has the same for Android).
+// app's components cannot be in there (../parts.tsx has the same for Android).
 
 export type Env = WidgetEnvironment<{ speaker?: string } | undefined>;
 

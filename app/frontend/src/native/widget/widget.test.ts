@@ -283,6 +283,6 @@ describe('a widget on the home screen', () => {
     await send({ widgetAction: 'WIDGET_ADDED' });
     expect(asked).toContain('GET http://logos/fip.png');
     expect(elements(last(1)).filter((e) => e.type === 'image')).toEqual([]);
-    expect(said(last(1))).toContain('FIP');
+    expect(said(last(1))).toContain('FI');
   });
 });

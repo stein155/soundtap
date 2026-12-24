@@ -68,6 +68,13 @@ describe('interpolation', () => {
 });
 
 describe('dictionaries', () => {
+  it('has the number in every language’s numbered preset', () => {
+    const without = LANGS.map((l) => l.code).filter(
+      (lang) => !(messages(lang)['presetNumber'] ?? '').includes('{slot}')
+    );
+    expect(without).toEqual([]);
+  });
+
   it('every language ships every key (no silent fallbacks)', () => {
     const langs = LANGS.map((l) => l.code);
     const reference = Object.keys(messages(DEFAULT_LANG)).sort();

@@ -15,6 +15,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - The installer page's route without internet now offers a preview model the preview package, `SoundTap-X.Y.Z-preview.stu`. Before, it offered the ordinary package and said it works on every model, while that package refuses to install on a preview model.
 - A speaker that plays for other speakers no longer follows a link in the folder its multiroom server writes its state to. A fault in that server could otherwise have made the speaker copy one of its own settings files there, or write a file somewhere else.
+- A preset's number is now written as your language writes it, on an alarm's, a scene's and a podcast's preset list. In Hungarian and Turkish it stood behind the word, as *Programhely 3* where *3. programhely* is meant.
 ### Security
 
 - At start the speaker no longer follows a link in the folder where its Spotify player keeps its login. A fault in that player could otherwise have made the speaker close one of its own folders at every start, so that it lost its settings or could no longer update.
@@ -27,7 +28,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Podcast names and episode titles keep their curly quotes, dashes and euro signs. Before, shows that publish their feed in a Windows encoding lost them.
 - The *Podcasts* page and the word *Podcast* under an episode, a recent item, a preset, an alarm or a scene are now in your language. They were in English in every language.
 - The *Podcasts* menu item and page, and the word *Podcast* under an episode, a recent item, a preset, an alarm or a scene, are now in your language. Before, they were in English in every language.
-- A preset's number is now written as your language writes it, on an alarm's, a scene's and a podcast's preset list. In Hungarian and Turkish it stood behind the word, as *Programhely 3* where *3. programhely* is meant.
 
 ## [v0.1.0-alpha.47] - 2026-12-24
 

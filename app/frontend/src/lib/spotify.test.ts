@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   statusView,
+  spotifyLinked,
   idOf,
   spotifyPlay,
   spotifyStatus,
@@ -30,6 +31,16 @@ describe('statusView', () => {
     expect(statusView(status({ authenticated: true, state: 'reconnecting' }))).toBe('connecting');
     expect(statusView(status({ reauthRequired: true, state: 'auth_required' }))).toBe('reauth');
     expect(statusView(status({ authenticated: true, connected: true }))).toBe('ready');
+  });
+});
+
+describe('spotifyLinked', () => {
+  it('counts a session that is still coming up, and no speaker that asks to link', () => {
+    expect(spotifyLinked(status({ authenticated: true, connected: true }))).toBe(true);
+    expect(spotifyLinked(status({ authenticated: true, state: 'reconnecting' }))).toBe(true);
+    expect(spotifyLinked(status({}))).toBe(false);
+    expect(spotifyLinked(status({ reauthRequired: true, state: 'auth_required' }))).toBe(false);
+    expect(spotifyLinked(null)).toBe(false);
   });
 });
 
