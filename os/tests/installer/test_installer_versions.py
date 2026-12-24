@@ -136,6 +136,19 @@ class TableTest(unittest.TestCase):
         self.assertEqual(readme, set(linked))
         self.assertLessEqual(shelf, set(linked))
 
+    def test_a_preview_model_is_offered_the_preview_package(self) -> None:
+        """The upload route gives a preview model the package that installs on it (ADR 0133).
+
+        The ordinary package refuses a preview, so the page neither offers it there nor says
+        that one file works on every model.
+        """
+        page = (ROOT / "docs/installer/index.html").read_text()
+        self.assertTrue(PREVIEW)
+        self.assertIn("preview: pack('-preview')", page)
+        self.assertIn("preview ? release.preview : release.ordinary", page)
+        self.assertIn("$('sameFile').hidden = preview;", page)
+        self.assertNotIn("release.stu", page)
+
     def test_the_untested_models_are_the_boards_marked_so(self) -> None:
         """The untested rules are os/models.json's untested boards, and no other list has one of them."""
         variants = json.loads((ROOT / "os/models.json").read_text())["variants"].values()
