@@ -651,9 +651,10 @@ func TestResumeIntentOnlyFromRefusal(t *testing.T) {
 	}
 }
 
-// A podcast that plays is written to the intent as its episode and how far it was, and the
-// resume has that episode looked up again from there: its location alone is a plain file,
-// which would start at its beginning and be followed as no podcast.
+// A podcast that plays is written to the intent as its episode and how far it was, less the
+// time it played into the processor that refused it, and the resume has that episode looked
+// up again from there: its location alone is a plain file, which would start at its
+// beginning and be followed as no podcast.
 func TestResumeGoesOnWithAPodcast(t *testing.T) {
 	t.Parallel()
 
@@ -679,8 +680,8 @@ func TestResumeGoesOnWithAPodcast(t *testing.T) {
 	before.checkSilence(t.Context())
 
 	intent, found := loadIntent(t, before.l)
-	if !found || intent.Podcast != (speaker.Podcast{Feed: feed, Episode: "1"}) || intent.Position < startedAt ||
-		!intent.replayable() {
+	if !found || intent.Podcast != (speaker.Podcast{Feed: feed, Episode: "1"}) || !intent.replayable() ||
+		intent.Position >= startedAt || intent.Position < startedAt-time.Minute {
 		t.Fatalf("intent %+v, found %v", intent, found)
 	}
 

@@ -661,7 +661,7 @@ func (s *session) checkRefused(ctx context.Context) {
 	s.rebootTried = true
 	// What plays, for after the reboot (resume); synced before the frame goes out.
 	if s.l.ResumeAfterReboot {
-		s.l.saveResume(ctx, s.spk, s.act.trace(), s.log)
+		s.l.saveResume(ctx, s.spk, s.act.trace(), s.act.unheard(s.since), s.log)
 	}
 
 	if s.l.rebootBar(s.log, lpmRefusedWhy, 0, true, s.send) {

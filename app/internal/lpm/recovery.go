@@ -4,6 +4,7 @@
 package lpm
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -363,6 +364,19 @@ func (a *activation) trace() string {
 	return "source " + strconv.FormatUint(uint64(a.source), 10) + " status" + a.statuses
 }
 
+// unheard is how long ago the last activation went out: once it is refused, nothing that
+// played since was heard. age is as for refused.
+func (a *activation) unheard(age func(int64) time.Duration) time.Duration {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.sentAt == 0 {
+		return 0
+	}
+
+	return age(a.sentAt)
+}
+
 // reset forgets the last activation: the processor switched by itself (session.follow).
 func (a *activation) reset() { a.sent(lpmSourceStandby, 0) }
 
@@ -432,8 +446,11 @@ func (i *resumeIntent) replayable() bool {
 	return i.Slot > 0 || i.Podcast.Feed != "" || (i.Location != "" && (i.Source == "TUNEIN" || i.Source == "UPNP"))
 }
 
-// saveResume writes what spk plays now as the intent, synced, for after the bar reboot.
-func (l *Link) saveResume(ctx context.Context, spk *speakerstate.Speaker, answers string, log *slog.Logger) {
+// saveResume writes what spk plays now as the intent, synced, for after the bar reboot. A
+// podcast's place is set back by unheard, the time it played into a processor that refused it.
+func (l *Link) saveResume(
+	ctx context.Context, spk *speakerstate.Speaker, answers string, unheard time.Duration, log *slog.Logger,
+) {
 	intent := resumeIntent{
 		At:     time.Now(),
 		Volume: spk.StatusSnapshot().Volume, Answers: answers,
@@ -445,7 +462,7 @@ func (l *Link) saveResume(ctx context.Context, spk *speakerstate.Speaker, answer
 		intent.Source, intent.Location = playing.Source, playing.Location
 		intent.Name, intent.Art = playing.Station, playing.Art
 		intent.Slot = spk.SelectedSlot()
-		intent.Podcast, intent.Position = playing.Podcast, spk.Podcast().Position
+		intent.Podcast, intent.Position = playing.Podcast, max(0, spk.Podcast().Position-unheard)
 	}
 
 	err = atomicjson.Write(l.resumePath, intent, rebootMarkMode)
@@ -629,6 +646,8 @@ func (s *session) play(ctx context.Context, intent *resumeIntent, mark *rebootMa
 		if err != nil {
 			why = err.Error()
 		}
+
+		why = cmp.Or(why, "the speaker cannot play it")
 	}
 
 	s.log.Info("lpm not resuming after the bar reboot", "why", why)

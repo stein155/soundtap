@@ -82,18 +82,27 @@ func service(t *testing.T, body *string) (*Service, *fakeSpeaker, *atomic.Int32)
 }
 
 // The speaker's own resume names the episode and where it was: that one starts there, whatever
-// a pick of the show would choose and wherever it was last kept.
+// a pick of the show would choose and wherever it was last kept. One the feed no longer lists
+// is still found while it is unfinished; one nobody knows fails.
 func TestResumeStartsTheEpisodeWhereTheSpeakerHadIt(t *testing.T) {
 	t.Parallel()
 
 	feed := feedHead + item(3) + item(2) + item(1)
-	_, speaker, _ := service(t, &feed)
+	made, speaker, _ := service(t, &feed)
 
-	speaker.hooks.Resume(1, feedA, "id-2", 12*time.Minute)
+	must(t, made.store.Heard(&Progress{Feed: feedA, ID: "id-2", PositionMs: 300000, DurationMs: 1800000}))
+	must(t, made.store.Heard(&Progress{
+		Feed: feedA, ID: "id-0", URL: "https://media.example.org/0.mp3", PositionMs: 60000, DurationMs: 1800000,
+	}))
 
-	if speaker.started == nil || speaker.started.Episode != "id-2" || speaker.started.Start != 12*time.Minute ||
-		speaker.failed != "" {
-		t.Fatalf("started %+v, failed %q", speaker.started, speaker.failed)
+	for episode, from := range map[string]time.Duration{"id-2": 12 * time.Minute, "id-0": 3 * time.Minute} {
+		speaker.started = nil
+		speaker.hooks.Resume(1, feedA, episode, from)
+
+		if speaker.started == nil || speaker.started.Episode != episode || speaker.started.Start != from ||
+			speaker.failed != "" {
+			t.Fatalf("%s: started %+v, failed %q", episode, speaker.started, speaker.failed)
+		}
 	}
 
 	speaker.started = nil

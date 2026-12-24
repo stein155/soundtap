@@ -5,6 +5,7 @@ package speakerstate_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -320,85 +321,114 @@ type resumedPodcast struct {
 }
 
 // A podcast that played goes on through ResumeIf as a podcast, from where it was: the episode
-// is looked up again, not selected as the plain file it is. Its key stays selected only
-// while it holds the show, and an episode that was still looked up is asked for as before.
+// is looked up again, not selected as the plain file it is. Its key stays selected, and
+// stays what the show starts with when asked for again, only while it holds the show; an
+// episode that was still looked up is asked for as before.
 func TestResumeIfGoesOnWithAPodcast(t *testing.T) {
 	t.Parallel()
 
-	const leftAt = 20 * time.Minute
-
-	standby := func(status *speakerstate.StatusSnapshot) bool { return status.Standby }
+	const (
+		leftAt    = 20 * time.Minute
+		otherFeed = "https://feeds.example.org/b.xml"
+	)
 
 	for _, test := range []struct {
 		name           string
 		slot, wantSlot int
 		episode        string
+		wantAsk        string
 	}{
-		{"from its key", 4, 4, "1"},
-		{"without a key", 0, 0, "1"},
-		{"its key holds a station now", 1, 0, "1"},
-		{"still looked up", 4, 4, ""},
+		{"from its key", 4, 4, "1", "new:" + podFeed},
+		{"without a key", 0, 0, "1", "resume:" + podFeed},
+		{"its key holds a station now", 1, 0, "1", "resume:" + podFeed},
+		{"its key holds another show now", 2, 0, "1", "resume:" + podFeed},
+		{"still looked up", 4, 4, "", "new:" + podFeed},
+		{"still looked up, its key gone", 1, 0, "", "resume:" + podFeed},
 	} {
-		spk, asked := podSpeaker(t)
-		resumes := make(chan resumedPodcast, 1)
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
 
-		spk.SetPodcasts(podcasts.Hooks{
-			Ask: func(claim uint64, _ string) { asked <- claim },
-			Resume: func(claim uint64, feed, episode string, from time.Duration) {
-				resumes <- resumedPodcast{claim: claim, feed: feed, episode: episode, from: from}
-			},
-			Left: nil,
+			spk, _ := podSpeaker(t)
+			asked, resumes := make(chan resumedPodcast, 1), make(chan resumedPodcast, 1)
+
+			spk.SetPodcasts(podcasts.Hooks{
+				Ask: func(claim uint64, location string) { asked <- resumedPodcast{claim: claim, feed: location} },
+				Resume: func(claim uint64, feed, episode string, from time.Duration) {
+					resumes <- resumedPodcast{claim: claim, feed: feed, episode: episode, from: from}
+				},
+				Left: nil,
+			})
+
+			err := errors.Join(
+				spk.StorePreset(t.Context(), 1, "TUNEIN", "stationurl", "http://radio.example/538", "Radio 538", ""),
+				spk.StorePreset(t.Context(), 2, podcasts.Source, "", "new:"+otherFeed, "Other", ""),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			what := &speakerstate.Resume{
+				Slot: test.slot, Source: "UPNP", Location: "https://media.example.org/1.mp3",
+				Name: "Broncode", Art: podArt,
+				Podcast: speaker.Podcast{Feed: podFeed, Episode: test.episode}, Position: leftAt,
+			}
+
+			played, err := spk.ResumeIf(t.Context(), what, func(*speakerstate.StatusSnapshot) bool { return false })
+			if played || err != nil || !spk.IsStandby() {
+				t.Fatalf("refused, yet played %v, %v, standby %v", played, err, spk.IsStandby())
+			}
+
+			played, err = spk.ResumeIf(t.Context(), what,
+				func(status *speakerstate.StatusSnapshot) bool { return status.Standby })
+			if !played || err != nil {
+				t.Fatalf("played %v, %v", played, err)
+			}
+
+			var got resumedPodcast
+
+			select {
+			case got = <-asked:
+				if test.episode != "" || got.feed != test.wantAsk {
+					t.Fatalf("asked for %q as a preset does; episode %q, want %q", got.feed, test.episode, test.wantAsk)
+				}
+			case got = <-resumes:
+				if got.feed != podFeed || got.episode != test.episode || got.episode == "" || got.from != leftAt {
+					t.Fatalf("looked up %+v", got)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("no episode was looked up")
+			}
+
+			if waiting := now(t, spk); waiting.Source != "UPNP" || waiting.Location != "" ||
+				waiting.Station != "Broncode" || waiting.Podcast != (speaker.Podcast{Feed: podFeed}) {
+				t.Errorf("while its episode is looked up: %+v", waiting)
+			}
+
+			if !spk.StartPodcast(got.claim, podTrack(leftAt)) {
+				t.Fatal("the claim was gone")
+			}
+
+			if on := spk.Podcast(); on.Track == nil || on.Position != leftAt || spk.SelectedSlot() != test.wantSlot {
+				t.Errorf("plays %+v on slot %d", on, spk.SelectedSlot())
+			}
+
+			// What the show starts with when asked for again is what a key stored now holds.
+			stored, err := spk.StoreCurrentAsPreset("PRESET_6")
+			if !stored || err != nil {
+				t.Fatalf("stored %v, %v", stored, err)
+			}
+
+			presets, err := spk.Presets(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			for _, preset := range presets {
+				if preset.Slot == 6 && preset.Location != test.wantAsk {
+					t.Errorf("goes on as %q, want %q", preset.Location, test.wantAsk)
+				}
+			}
 		})
-
-		err := spk.StorePreset(t.Context(), 1, "TUNEIN", "stationurl", "http://radio.example/538", "Radio 538", "")
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		what := &speakerstate.Resume{
-			Slot: test.slot, Source: "UPNP", Location: "https://media.example.org/1.mp3", Name: "Broncode", Art: podArt,
-			Podcast: speaker.Podcast{Feed: podFeed, Episode: test.episode}, Position: leftAt,
-		}
-
-		played, err := spk.ResumeIf(t.Context(), what, func(*speakerstate.StatusSnapshot) bool { return false })
-		if played || err != nil || !spk.IsStandby() {
-			t.Fatalf("%s: refused, yet played %v, %v, standby %v", test.name, played, err, spk.IsStandby())
-		}
-
-		played, err = spk.ResumeIf(t.Context(), what, standby)
-		if !played || err != nil {
-			t.Fatalf("%s: played %v, %v", test.name, played, err)
-		}
-
-		var claim uint64
-
-		select {
-		case claim = <-asked:
-			if test.episode != "" {
-				t.Fatalf("%s: asked for as a preset does, not for its episode", test.name)
-			}
-		case got := <-resumes:
-			if got.feed != podFeed || got.episode != test.episode || got.episode == "" || got.from != leftAt {
-				t.Fatalf("%s: looked up %+v", test.name, got)
-			}
-
-			claim = got.claim
-		case <-time.After(5 * time.Second):
-			t.Fatalf("%s: no episode was looked up", test.name)
-		}
-
-		if got := now(t, spk); got.Source != "UPNP" || got.Location != "" || got.Station != "Broncode" ||
-			got.Podcast != (speaker.Podcast{Feed: podFeed}) {
-			t.Errorf("%s: while its episode is looked up: %+v", test.name, got)
-		}
-
-		if !spk.StartPodcast(claim, podTrack(leftAt)) {
-			t.Fatalf("%s: the claim was gone", test.name)
-		}
-
-		if got := spk.Podcast(); got.Track == nil || got.Position != leftAt || spk.SelectedSlot() != test.wantSlot {
-			t.Errorf("%s: plays %+v on slot %d", test.name, got, spk.SelectedSlot())
-		}
 	}
 }
 

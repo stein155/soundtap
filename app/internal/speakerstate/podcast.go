@@ -61,15 +61,12 @@ func (s *Speaker) awaitPodcastLocked(preset *Preset, slot int, find func(claim u
 // still holds the show; otherwise the show goes on as one started from the page does. An
 // episode that was still being looked up is asked for again as it was.
 func (s *Speaker) resumePodcast(origin speaker.Origin, what *Resume, approve func(*StatusSnapshot) bool) bool {
-	var hooks podcasts.Hooks
-
+	// change holds the lock for both.
 	return s.change(origin, func(status *StatusSnapshot) bool {
-		hooks = s.podcastHooks // change holds the lock
-
-		return hooks.Ask != nil && hooks.Resume != nil && approve(status)
+		return s.podcastHooks.Resume != nil && approve(status)
 	}, func() func() {
 		feed, episode, from, slot := what.Podcast.Feed, what.Podcast.Episode, what.Position, what.Slot
-		show := s.presets[slot]
+		show, resume := s.presets[slot], s.podcastHooks.Resume
 
 		// A location that is no pick has no feed, and so is not the show's either.
 		pick, _ := podcasts.ParsePick(show.Location)
@@ -82,7 +79,7 @@ func (s *Speaker) resumePodcast(origin speaker.Origin, what *Resume, approve fun
 			return s.askPodcastLocked(&show, slot)
 		}
 
-		return s.awaitPodcastLocked(&show, slot, func(claim uint64) { hooks.Resume(claim, feed, episode, from) })
+		return s.awaitPodcastLocked(&show, slot, func(claim uint64) { resume(claim, feed, episode, from) })
 	})
 }
 
