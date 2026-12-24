@@ -226,6 +226,30 @@ func TestStampedFarAheadIsDroppedOnceTheClockIsSet(t *testing.T) {
 	}
 }
 
+// Until NTP sets it, a speaker's clock stands at the time its build was made, months back.
+// Scenes made since, here and on the other speakers, stay all the same.
+func TestAClockBehindKeepsLaterScenes(t *testing.T) {
+	t.Parallel()
+
+	later := scene("Later")
+	later.ID = "later"
+	rev := time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC).UnixMilli()
+
+	store := opened(t, 0)
+	added(t, store, "Mine")
+
+	store.now = func() time.Time { return time.Date(2026, 9, 18, 12, 0, 0, 0, time.UTC) }
+
+	_, err := store.Merge([]Record{{ID: later.ID, Rev: rev, Scene: &later}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := names(Open(store.path)); !slices.Equal(got, []string{"Mine", "Later"}) {
+		t.Fatalf("scenes = %v, want both", got)
+	}
+}
+
 func TestTwoChangesAtOnceSettleTheSameWayEverywhere(t *testing.T) {
 	t.Parallel()
 
