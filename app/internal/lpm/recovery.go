@@ -6,6 +6,7 @@ package lpm
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -438,6 +439,8 @@ type resumeIntent struct {
 	Position time.Duration   `json:"position,omitempty"`
 	Volume   int             `json:"volume"`
 	Answers  string          `json:"answers,omitempty"` // the 0x51 statuses (activation.trace)
+	// Alarm is the alarm that rang, as the alarm clock wrote it (Alarms.AlarmRun).
+	Alarm json.RawMessage `json:"alarm,omitempty"`
 }
 
 // replayable says whether the intent names something resume can start again: a preset, a

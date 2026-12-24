@@ -5,7 +5,9 @@ package lpm
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -73,6 +75,9 @@ type Link struct {
 	// (resume): the SoundTouch 300's alone, not the Lifestyle 600/650's, which shares
 	// this link but was never tested with it.
 	ResumeAfterReboot bool
+	// Alarms is the alarm clock, which goes on across the refusal path's bar reboot; nil
+	// for none.
+	Alarms Alarms
 
 	// AudioModes: the 0x14 status carries it at 0x3f; 0 there is "unspecified".
 	AudioModes *Choice
@@ -81,6 +86,19 @@ type Link struct {
 	// HDMIInputs: stock's HDMIInputSelection, the remote's source button that picks the
 	// bar's HDMI input, reported in 0xda at byte 4.
 	HDMIInputs *Choice
+}
+
+// Alarms is the alarm clock's side of the refusal path's bar reboot (web.Server). The run is
+// the alarm clock's own: the link keeps it in the intent and hands it back unread.
+type Alarms interface {
+	// AlarmRun is the alarm that rings now, for the intent; nil when none does.
+	AlarmRun(ctx context.Context) json.RawMessage
+	// ResumeAlarm goes on with run after the reboot. replay starts what played again and
+	// says whether it did; the alarm sets its volume before it and wakes with its tone
+	// when replay could not.
+	ResumeAlarm(ctx context.Context, run json.RawMessage, replay func() bool)
+	// MissedAlarms lets the alarms go off whose time came since, while the bar rebooted.
+	MissedAlarms(ctx context.Context, since time.Time)
 }
 
 // New is the link of a module whose state lives in home (/mnt/nv/soundtap on a speaker):
