@@ -3793,6 +3793,176 @@
         ]
       }
     },
+    "/api/devices/{device}/alarms": {
+      "get": {
+        "tags": ["Settings"],
+        "summary": "Get the alarms",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "alarms": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WakeAlarm"
+                      }
+                    }
+                  },
+                  "required": ["alarms"]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "description": "Every alarm of the speaker, earliest first."
+      },
+      "post": {
+        "tags": ["Settings"],
+        "summary": "Add an alarm",
+        "description": "Without days it goes off once: the speaker picks the date and switches it off afterwards. At most 32.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeAlarmInput"
+              },
+              "example": {
+                "enabled": true,
+                "time": "07:15",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "slot": 1,
+                "volume": 16
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The alarm as stored, with its id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WakeAlarm"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/alarms/{id}": {
+      "put": {
+        "tags": ["Settings"],
+        "summary": "Replace an alarm",
+        "description": "Without days it goes off once: the speaker picks the date and switches it off afterwards. Switching off the alarm that rings dismisses it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The alarm's id, as GET /api/devices/{device}/alarms gives it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WakeAlarmInput"
+              },
+              "example": {
+                "enabled": true,
+                "time": "07:15",
+                "days": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "slot": 1,
+                "volume": 16
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The alarm as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WakeAlarm"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Settings"],
+        "summary": "Delete an alarm",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The alarm's id, as GET /api/devices/{device}/alarms gives it.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "description": "The one that rings is dismissed."
+      }
+    },
     "/api/devices/{device}/mqtt/status": {
       "get": {
         "tags": ["Settings"],
@@ -6171,6 +6341,133 @@
         },
         "required": ["enabled", "time", "slot"]
       },
+      "WakeAlarm": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "time": {
+            "type": "string",
+            "description": "24-hour HH:MM."
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "description": "The days it goes off, 1 for Monday to 7 for Sunday. Empty: once."
+          },
+          "date": {
+            "type": "string",
+            "description": "The day (YYYY-MM-DD) an alarm without days goes off."
+          },
+          "slot": {
+            "type": "integer",
+            "description": "The preset it plays, 1 to 6; absent with an item."
+          },
+          "item": {
+            "$ref": "#/components/schemas/AlarmItem"
+          },
+          "volume": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "What it plays at. 0 or absent: the speaker's own volume, raised to 20 when it is lower."
+          },
+          "fadeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "How long it takes to reach its volume; 0 or absent starts there."
+          },
+          "name": {
+            "type": "string",
+            "description": "At most 64 characters."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The zone its time is read in while the speaker's clock has none."
+          }
+        },
+        "required": ["id", "enabled", "time", "days"]
+      },
+      "WakeAlarmInput": {
+        "type": "object",
+        "description": "An alarm as a client writes it, whole. It plays a preset (slot) or an item. An id or date in it is ignored.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "time": {
+            "type": "string",
+            "description": "24-hour HH:MM."
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "description": "The days it goes off, 1 for Monday to 7 for Sunday. Empty: once."
+          },
+          "slot": {
+            "type": "integer",
+            "description": "The preset it plays, 1 to 6; absent with an item."
+          },
+          "item": {
+            "$ref": "#/components/schemas/AlarmItem"
+          },
+          "volume": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "What it plays at. 0 or absent: the speaker's own volume, raised to 20 when it is lower."
+          },
+          "fadeMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "How long it takes to reach its volume; 0 or absent starts there."
+          },
+          "name": {
+            "type": "string",
+            "description": "At most 64 characters."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "The zone its time is read in while the speaker's clock has none."
+          }
+        },
+        "required": ["enabled", "time"]
+      },
+      "AlarmItem": {
+        "type": "object",
+        "description": "What an alarm plays that is on no preset.",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "TUNEIN or SPOTIFY."
+          },
+          "name": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string",
+            "description": "A TuneIn guide id, a stream URL or a Spotify URI."
+          },
+          "art": {
+            "type": "string"
+          }
+        },
+        "required": ["source", "name", "location", "art"]
+      },
       "Settings": {
         "type": "object",
         "properties": {
@@ -6271,7 +6568,19 @@
             "$ref": "#/components/schemas/Display"
           },
           "alarm": {
-            "$ref": "#/components/schemas/Alarm"
+            "description": "The first alarm on a preset, for clients from before alarms.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Alarm"
+              }
+            ]
+          },
+          "alarms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WakeAlarm"
+            },
+            "description": "Every alarm, earliest first; written with /api/devices/{device}/alarms."
           },
           "multiroom": {
             "type": "object",
@@ -6310,6 +6619,7 @@
           "hasDisplay",
           "display",
           "alarm",
+          "alarms",
           "multiroom",
           "integrations",
           "crashReports"

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+import { alarmPreset } from './alarms';
 import { clearPreset, getPresets, storePreset, storeSpotifyPreset } from './api';
 import { refused } from './failure';
-import type { AlarmConfig, Preset } from './types';
+import type { Preset, WakeAlarm } from './types';
 
 export type Slots = readonly (Preset | null)[];
 
@@ -46,17 +47,19 @@ export function copyable(from: Slots): { can: number[]; cannot: number[] } {
 export const copyChanges = (from: Slots, to: Slots): number[] =>
   copyable(from).can.filter((slot) => playsOf(at(from, slot)) !== playsOf(at(to, slot)));
 
-// The preset an alarm plays: its own, or the first there is when that one is empty.
-const alarmPlays = (alarm: AlarmConfig, slots: Slots): Preset | null =>
-  at(slots, alarm.slot) ?? slots.find(Boolean) ?? null;
-
-// What an alarm that is on plays after a copy, when that is something else than now.
-export function alarmAfterCopy(alarm: AlarmConfig, from: Slots, to: Slots): Preset | null {
-  if (!alarm.enabled) return null;
+// The alarms that are on and play another preset after a copy than they do now.
+export function alarmsAfterCopy(
+  alarms: readonly WakeAlarm[],
+  from: Slots,
+  to: Slots
+): { time: string; plays: Preset }[] {
   const changes = copyChanges(from, to);
   const after = to.map((p, i) => (changes.includes(i + 1) ? at(from, i + 1) : p));
-  const next = alarmPlays(alarm, after);
-  return playsOf(next) === playsOf(alarmPlays(alarm, to)) ? null : next;
+  return alarms.flatMap((alarm) => {
+    const plays = alarmPreset(alarm, after);
+    const same = playsOf(plays) === playsOf(alarmPreset(alarm, to));
+    return alarm.enabled && !alarm.item && plays && !same ? [{ time: alarm.time, plays }] : [];
+  });
 }
 
 // How a change of several presets went, by slot. changed: somebody else changed that one

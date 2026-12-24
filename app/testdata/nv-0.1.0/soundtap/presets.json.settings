@@ -36,6 +36,38 @@
     "slot": 3,
     "timezone": "Europe/Amsterdam"
   },
+  "alarms": [
+    {
+      "id": "a1",
+      "enabled": true,
+      "time": "06:45",
+      "days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "slot": 3,
+      "volume": 16,
+      "fadeMinutes": 5,
+      "name": "Work",
+      "timezone": "Europe/Amsterdam"
+    },
+    {
+      "id": "b2",
+      "enabled": true,
+      "time": "09:00",
+      "days": [],
+      "date": "2026-12-25",
+      "item": {
+        "source": "TUNEIN",
+        "name": "Radio 1",
+        "location": "s24896",
+        "art": "https://example.com/r1.png"
+      }
+    }
+  ],
   "multiroom": {
     "dissolveGroups": true,
     "syncVolume": true

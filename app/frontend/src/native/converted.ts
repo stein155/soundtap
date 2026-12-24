@@ -24,7 +24,7 @@ export { ModelArt } from '../components/molecules/ModelArt';
 export { SpeakerBar } from '../components/organisms/SpeakerBar';
 export { TopBar } from '../components/organisms/TopBar';
 export { TextField } from '../components/atoms/TextField';
-export { TimeField } from '../components/atoms/TextField/TimeField';
+export { TimeWheel } from '../components/molecules/TimeWheel';
 export { SetItem, SetSwitch } from '../components/molecules/SetItem';
 export { SetMenu } from '../components/molecules/SetMenu';
 export { FieldRow } from '../components/molecules/FieldRow';

@@ -4091,6 +4091,188 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/{device}/alarms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the alarms
+         * @description Every alarm of the speaker, earliest first.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            alarms: components["schemas"]["WakeAlarm"][];
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Add an alarm
+         * @description Without days it goes off once: the speaker picks the date and switches it off afterwards. At most 32.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": true,
+                     *       "time": "07:15",
+                     *       "days": [
+                     *         1,
+                     *         2,
+                     *         3,
+                     *         4,
+                     *         5
+                     *       ],
+                     *       "slot": 1,
+                     *       "volume": 16
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WakeAlarmInput"];
+                };
+            };
+            responses: {
+                /** @description The alarm as stored, with its id */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeAlarm"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/alarms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace an alarm
+         * @description Without days it goes off once: the speaker picks the date and switches it off afterwards. Switching off the alarm that rings dismisses it.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description The alarm's id, as GET /api/devices/{device}/alarms gives it. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": true,
+                     *       "time": "07:15",
+                     *       "days": [
+                     *         1,
+                     *         2,
+                     *         3,
+                     *         4,
+                     *         5
+                     *       ],
+                     *       "slot": 1,
+                     *       "volume": 16
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WakeAlarmInput"];
+                };
+            };
+            responses: {
+                /** @description The alarm as stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WakeAlarm"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        /**
+         * Delete an alarm
+         * @description The one that rings is dismissed.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description The alarm's id, as GET /api/devices/{device}/alarms gives it. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{device}/mqtt/status": {
         parameters: {
             query?: never;
@@ -6126,6 +6308,55 @@ export interface components {
             slot: number;
             timezone?: string;
         };
+        WakeAlarm: {
+            id: string;
+            enabled: boolean;
+            /** @description 24-hour HH:MM. */
+            time: string;
+            /** @description The days it goes off, 1 for Monday to 7 for Sunday. Empty: once. */
+            days: number[];
+            /** @description The day (YYYY-MM-DD) an alarm without days goes off. */
+            date?: string;
+            /** @description The preset it plays, 1 to 6; absent with an item. */
+            slot?: number;
+            item?: components["schemas"]["AlarmItem"];
+            /** @description What it plays at. 0 or absent: the speaker's own volume, raised to 20 when it is lower. */
+            volume?: number;
+            /** @description How long it takes to reach its volume; 0 or absent starts there. */
+            fadeMinutes?: number;
+            /** @description At most 64 characters. */
+            name?: string;
+            /** @description The zone its time is read in while the speaker's clock has none. */
+            timezone?: string;
+        };
+        /** @description An alarm as a client writes it, whole. It plays a preset (slot) or an item. An id or date in it is ignored. */
+        WakeAlarmInput: {
+            enabled: boolean;
+            /** @description 24-hour HH:MM. */
+            time: string;
+            /** @description The days it goes off, 1 for Monday to 7 for Sunday. Empty: once. */
+            days?: number[];
+            /** @description The preset it plays, 1 to 6; absent with an item. */
+            slot?: number;
+            item?: components["schemas"]["AlarmItem"];
+            /** @description What it plays at. 0 or absent: the speaker's own volume, raised to 20 when it is lower. */
+            volume?: number;
+            /** @description How long it takes to reach its volume; 0 or absent starts there. */
+            fadeMinutes?: number;
+            /** @description At most 64 characters. */
+            name?: string;
+            /** @description The zone its time is read in while the speaker's clock has none. */
+            timezone?: string;
+        };
+        /** @description What an alarm plays that is on no preset. */
+        AlarmItem: {
+            /** @description TUNEIN or SPOTIFY. */
+            source: string;
+            name: string;
+            /** @description A TuneIn guide id, a stream URL or a Spotify URI. */
+            location: string;
+            art: string;
+        };
         Settings: {
             language: string;
             /** @description Absent when the speaker could not be asked. */
@@ -6159,7 +6390,10 @@ export interface components {
             };
             hasDisplay: boolean;
             display: components["schemas"]["Display"];
+            /** @description The first alarm on a preset, for clients from before alarms. */
             alarm: components["schemas"]["Alarm"];
+            /** @description Every alarm, earliest first; written with /api/devices/{device}/alarms. */
+            alarms: components["schemas"]["WakeAlarm"][];
             multiroom: {
                 keepGroups: boolean;
                 syncVolume: boolean;

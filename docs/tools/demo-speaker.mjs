@@ -360,8 +360,17 @@ const settings = {
   hasDisplay: false,
   display: { clockOff: false, hour12: false, timezone: "" },
   alarm: { enabled: false, time: "07:00", slot: 1 },
+  alarms: [],
   multiroom: { keepGroups: false, syncVolume: false },
 };
+// Adds, changes or deletes an alarm of `dev`, and keeps them in the order of their times.
+function setAlarm(dev, id, method, sent) {
+  const alarm = { ...sent, id: id ?? `a${Date.now()}` };
+  const rest = (alarms[dev] ?? []).filter((a) => a.id !== alarm.id);
+  if (method !== "DELETE") rest.push(alarm);
+  alarms[dev] = rest.sort((a, b) => a.time.localeCompare(b.time));
+  return alarm;
+}
 // What only the SoundTouch 300 has: its bass module and rears, its tone and its TV settings.
 const SOUNDBAR = {
   bassPaired: true,
@@ -406,6 +415,20 @@ let trials; // speaker id -> when it goes back by itself, while it waits for an 
 let sounds; // the speakers that played the test sound
 let pressed; // whether somebody holds a key on the speaker when asked
 let installs; // what POST /api/stock/{id} was sent
+let alarms; // speaker id -> its alarms
+// The first speaker wakes on workdays, and later at the weekend.
+const startAlarms = () => [
+  {
+    id: "work",
+    name: "Work",
+    enabled: true,
+    time: "07:00",
+    days: [1, 2, 3, 4, 5],
+    slot: 1,
+    volume: 20,
+  },
+  { id: "sleep", enabled: false, time: "09:30", days: [6, 7], slot: 2 },
+];
 let inBox = [STOCK]; // the speakers Add speaker can find
 export function reset() {
   const each = (value) =>
@@ -434,6 +457,7 @@ export function reset() {
   sounds = [];
   pressed = true;
   installs = [];
+  alarms = { [DEVICES[0].id]: startAlarms() };
 }
 reset();
 
@@ -609,6 +633,7 @@ function api(path, dev, url) {
       name: d.name,
       model: d.model,
       ...(untested[dev] && { untested: true }),
+      alarms: alarms[dev] ?? [],
       ...(d.model === "ST300" && { soundbar: SOUNDBAR }),
     };
   }
@@ -858,6 +883,8 @@ async function write(method, path, dev, sent) {
   if (path === `/api/stock/${STOCK.deviceID}`) return installStock(sent);
   if (playback(path, dev, sent)) return { status: "ok" };
   if (kept(method, path, dev, sent)) return {};
+  const alarm = path.match(/^\/api\/alarms(?:\/([^/]+))?$/);
+  if (alarm) return setAlarm(dev, alarm[1], method, sent);
   if (path === "/api/wifi/scan") return { networks: SURVEY };
   if (path === "/api/wifi")
     joined = { ssid: sent.ssid, security: sent.security };

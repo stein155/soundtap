@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactNode, ReactElement } from 'react';
+import { Suspense, type ReactElement, type ReactNode } from 'react';
 import { Accordion, SubPage, type useAccordionGroup } from '../../../molecules/Accordion';
-import { SetSwitch } from '../../../molecules/SetItem';
+import { SetItem, SetSwitch } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
+import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { Hero } from './Hero';
-
 import { NameRow } from './NameRow';
-import { AlarmSettings } from '../AlarmSettings';
+import { Alarms } from '../AlarmSettings/loadAlarms';
 import { DisplaySettings } from '../DisplaySettings';
 import { BluetoothSettings } from '../BluetoothSettings';
 import { StereoPair } from '../StereoPair';
@@ -20,9 +20,10 @@ import { DeveloperSettings } from '../DeveloperSettings';
 import type { useSpeakerSettings, SpeakerForm } from '../../../../hooks/useSpeakerSettings';
 import { useUpdateAvailable } from '../../../../hooks/useUpdateAvailable';
 import { useI18n } from '../../../../lib/i18n';
-import type { BassCaps, NetworkInfo, Soundbar } from '../../../../lib/types';
+import type { BassCaps, NetworkInfo, Settings, Soundbar } from '../../../../lib/types';
 import { versionLabel } from '../../../../lib/version';
-import { alarmSummary, bluetoothSummary, hasBass, networkSummary } from '../../../../lib/summaries';
+import { alarmsOf, alarmsSummary } from '../../../../lib/alarms';
+import { bluetoothSummary, hasBass, networkSummary } from '../../../../lib/summaries';
 import { formatBass } from '../../../../lib/format';
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
 
@@ -124,63 +125,72 @@ function SoundRow({
   );
 }
 
-// The alarm's page, with its own Save. Its row and the name in it are what the speaker has:
-// an alarm set but not saved does not go off.
-function AlarmRow({
+// The Alarms row, and the pages behind it. They load when first opened; each alarm is saved on
+// its own.
+function AlarmsRow({
   page,
-  form,
-  saved,
-  room,
-  open,
-  saveBar,
+  settings,
+  name,
+  speaker,
+  open: { open, onToggle },
 }: {
   readonly page: Page;
-  readonly form: SpeakerForm;
-  readonly saved: SpeakerForm;
-  readonly room: Room;
+  readonly settings: Settings;
+  readonly name: string;
+  readonly speaker: string;
   readonly open: ReturnType<Open>;
-  readonly saveBar: ReactNode;
 }): ReactElement {
   const { t } = useI18n();
   return (
-    <Accordion
-      {...open}
-      icon="alarm"
-      title={t('page_alarm')}
-      summary={alarmSummary(saved.alarm, page.presets, t)}
-    >
-      <AlarmSettings
-        alarm={form.alarm}
-        presets={page.presets}
-        speakerName={saved.name || room.name}
-        onChange={(a) => page.set('alarm', a)}
+    <>
+      <SetItem
+        icon="alarm"
+        label={t('alarms')}
+        meta={alarmsSummary(alarmsOf(settings).list, t)}
+        onPress={onToggle}
       />
-      {saveBar}
-    </Accordion>
+      {open && (
+        <Suspense
+          fallback={
+            <SubPage open onBack={onToggle} title={t('alarms')}>
+              <SettingsLoading groups={[2]} />
+            </SubPage>
+          }
+        >
+          <Alarms
+            speaker={speaker}
+            name={name}
+            settings={settings}
+            presets={page.presets}
+            onBack={onToggle}
+          />
+        </Suspense>
+      )}
+    </>
   );
 }
 
-// The Speaker group: its Sound page, idle standby, alarm, the ST20's clock, Bluetooth and the stereo pair.
+// The Speaker group: its Sound page, idle standby, the alarms, the ST20's clock, Bluetooth and the stereo pair.
 export function SpeakerGroup({
   page,
+  settings,
   form,
   saved,
   room,
   rooms,
   section,
   commit,
-  saveBar,
   onRenamed,
   sound,
 }: {
   readonly page: Page;
+  readonly settings: Settings;
   readonly form: SpeakerForm;
   readonly saved: SpeakerForm;
   readonly room: Room;
   readonly rooms: Room[];
   readonly section: Open;
   readonly commit: Commit;
-  readonly saveBar: ReactNode;
   readonly onRenamed: () => void;
   readonly sound: Sound;
 }): ReactElement {
@@ -197,13 +207,12 @@ export function SpeakerGroup({
         on={form.autoOff >= 0}
         onToggle={() => commit('autoOff', form.autoOff >= 0 ? -1 : 0)}
       />
-      <AlarmRow
+      <AlarmsRow
         page={page}
-        form={form}
-        saved={saved}
-        room={room}
+        settings={settings}
+        name={saved.name || room.name}
+        speaker={speaker}
         open={section('alarm')}
-        saveBar={saveBar}
       />
       {display && (
         <Accordion

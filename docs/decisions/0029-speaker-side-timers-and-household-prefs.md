@@ -31,9 +31,9 @@ soundtapd owns all of it, per speaker.
 
 ### Alarm
 
-The alarm is a persisted setting (`alarm: {enabled, time "HH:MM", slot 1..6}`), checked every
-20 s by soundtapd in the time zone of the standby-clock town, and plays its preset once per day.
-On a night when a clock change skips the alarm minute, it goes off in the first minute after the
+An alarm is a persisted setting, checked every 20 s by soundtapd in the time zone of the
+standby-clock town. A speaker keeps a list of them, each with its own days, sound and volume
+([ADR 0147](0147-several-alarms-each-with-its-own-sound.md)). On a night when a clock change skips the alarm minute, it goes off in the first minute after the
 jump; on a night when the minute repeats, it goes off once.
 
 ### Group preferences
@@ -59,7 +59,7 @@ alone); absolute volume sync (followers would lose their own balance against the
 
 ## Consequences
 
-- Timers and the alarm work with every page closed, and keep working when the phone that set them
+- Timers and alarms work with every page closed, and keep working when the phone that set them
   leaves the house.
 - Household-wide preferences can disagree for a moment if a speaker was offline when the UI wrote
   them; each speaker then follows the copy it has, a visible and fixable state rather than a
@@ -72,7 +72,7 @@ alone); absolute volume sync (followers would lose their own balance against the
 - `app/internal/sleeptimer`: the timer; `app/internal/web/sleep.go`: `postSleep`, `power`,
   `WatchStandby` and `standbyEntered`.
 - `app/internal/web/alarm.go`: `runAlarm`, `checkAlarm` and `alarmDue`;
-  `app/internal/settings/alarm.go:Alarm`.
+  `app/internal/settings/alarms.go:WakeAlarm`.
 - `app/internal/web/groupprefs.go`: `volumeSyncWanted` and `volumeSyncHeader`;
   `app/internal/multiroom/followers.go`: `Group.SyncFollowerVolume` and `Group.ReleaseFollowers`;
   `app/internal/settings/settings.go:Multiroom`.

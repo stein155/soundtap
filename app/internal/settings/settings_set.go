@@ -158,7 +158,7 @@ func (s *Store) SetDisplay(display Display) error {
 	return s.replaceLocked(&next)
 }
 
-// SetAlarm validates and persists the wake-up alarm.
+// SetAlarm validates and persists the first wake-up alarm on a preset (SetFirstAlarm).
 func (s *Store) SetAlarm(alarm Alarm) error {
 	err := alarm.Validate()
 	if err != nil {
@@ -169,7 +169,7 @@ func (s *Store) SetAlarm(alarm Alarm) error {
 	defer s.mu.Unlock()
 
 	next := s.s
-	next.Alarm = alarm
+	SetFirstAlarm(&next, alarm)
 
 	return s.replaceLocked(&next)
 }
@@ -198,6 +198,7 @@ func (s *Store) Update(edit func(*Settings) error) error {
 	next.SourceNames = append([]SourceName(nil), s.s.SourceNames...)
 
 	next.CrashReports.Handled = slices.Clone(s.s.CrashReports.Handled)
+	next.Alarms = cloneAlarms(s.s.Alarms)
 
 	err := edit(&next)
 	if err != nil {

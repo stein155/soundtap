@@ -186,6 +186,7 @@ func (s *Store) Get() Settings {
 	out := s.s
 	out.SourceNames = append([]SourceName(nil), s.s.SourceNames...)
 	out.CrashReports.Handled = slices.Clone(s.s.CrashReports.Handled)
+	out.Alarms = cloneAlarms(s.s.Alarms)
 
 	return out
 }

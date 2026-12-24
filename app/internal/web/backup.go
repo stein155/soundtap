@@ -66,9 +66,11 @@ type backupSettings struct {
 	MQTT     backupMQTT     `json:"mqtt"`
 	// Absent from files exported before these were added; a restore of such a file
 	// leaves the speaker's own values alone.
-	Display   *settings.Display   `json:"display,omitempty"`
-	Alarm     *settings.Alarm     `json:"alarm,omitempty"`
-	Multiroom *settings.Multiroom `json:"multiroom,omitempty"`
+	Display *settings.Display `json:"display,omitempty"`
+	// Alarm is the one alarm of a file from before Alarms.
+	Alarm     *settings.Alarm      `json:"alarm,omitempty"`
+	Alarms    []settings.WakeAlarm `json:"alarms"`
+	Multiroom *settings.Multiroom  `json:"multiroom,omitempty"`
 	// Integrations are the Spotify Connect and AirPlay switches.
 	Integrations *settings.Integrations `json:"integrations,omitempty"`
 	// Always exported, as [] when there are none: absent (an older file) keeps the
@@ -126,6 +128,7 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 			},
 			Display:      &set.Display,
 			Alarm:        &alarm,
+			Alarms:       set.WakeAlarms(),
 			Multiroom:    &set.Multiroom,
 			Integrations: &set.Integrations,
 			SourceNames:  append([]settings.SourceName{}, set.SourceNames...),
@@ -255,6 +258,21 @@ func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "restored", "presets": restored, "codecScript": codec})
 }
 
+// applyAlarms copies the backup's alarms into next: the list, or from a file of before the list
+// its one alarm.
+func (bs *backupSettings) applyAlarms(next *settings.Settings) {
+	if bs.Alarm != nil {
+		next.Alarm, next.Alarms = *bs.Alarm, nil
+		if next.Alarm == settings.DefaultAlarm {
+			next.Alarm = settings.Alarm{} // never set: a file always named one
+		}
+	}
+
+	if bs.Alarms != nil {
+		settings.SetWakeAlarms(next, bs.Alarms)
+	}
+}
+
 // applyTo copies a validated backup's settings into next. name is the normalized
 // speaker name, empty to keep the current one.
 func (bs *backupSettings) applyTo(next *settings.Settings, name string) {
@@ -276,9 +294,7 @@ func (bs *backupSettings) applyTo(next *settings.Settings, name string) {
 		}
 	}
 
-	if bs.Alarm != nil {
-		next.Alarm = *bs.Alarm
-	}
+	bs.applyAlarms(next)
 
 	if bs.Multiroom != nil {
 		next.Multiroom = *bs.Multiroom
@@ -333,8 +349,8 @@ func (s *Server) applyRestoredLive(
 		try("bass", s.backend.SetBass(ctx, a.Bass))
 	}
 	// As PUT /api/settings does: an alarm restored as off must not still ring.
-	if restored.Alarm != nil && !s.settings.Get().AlarmConfig().Enabled {
-		s.dismissAlarm(ctx)
+	if restored.Alarm != nil || restored.Alarms != nil {
+		s.dismissAlarmGone(ctx)
 	}
 
 	if restored.Channel != nil && s.channel != nil {

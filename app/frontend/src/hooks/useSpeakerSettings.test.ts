@@ -36,19 +36,6 @@ describe('useSpeakerSettings save', () => {
     expect(result.current.dirty).toBe(false);
   });
 
-  // A speaker without a display has no town; the alarm carries the browser's zone.
-  it('saves the alarm with the browser zone', async () => {
-    const { result } = renderHook(() => useSpeakerSettings('Kitchen', 'Kitchen'));
-    await waitFor(() => expect(result.current.form?.alarm.time).toBe('07:00'));
-    act(() => result.current.set('alarm', { enabled: true, time: '06:45', slot: 1 }));
-    await act(async () => result.current.save());
-    const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-    expect(api.saveSettings).toHaveBeenLastCalledWith(
-      { alarm: { enabled: true, time: '06:45', slot: 1, timezone: zone } },
-      'Kitchen'
-    );
-  });
-
   // Like stock, the ST20 clock shows without a town: a panel with no zone gets the browser's.
   it('gives a standby clock without a town the browser zone', async () => {
     const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;

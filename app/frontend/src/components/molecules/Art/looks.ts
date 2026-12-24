@@ -30,4 +30,6 @@ export const artLook = {
   preset: tile(56, radius, 20),
   row: tile(56, radius, 24),
   favourite: tile(48, radius, 24),
+  // A choice's: what an alarm plays.
+  choice: tile(40, radius, 13),
 } satisfies Record<string, ArtLook>;

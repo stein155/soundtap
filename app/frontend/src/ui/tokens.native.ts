@@ -155,6 +155,8 @@ export const widthLess = (px: number): `${number}%` => `${Math.max(80, 100 - px 
 export const appFrame = { flex: 1 };
 
 export const noScrollbar = {};
+export const wheel = {};
+export const wheelItem = {};
 export const thinScrollbar = {};
 
 export const noLayer = {};

@@ -225,7 +225,8 @@ export function Tap({
       {...currentProps(current === true)}
       hitSlop={hitSlop}
       {...(keepFocus === true ? keepFocusProps : {})}
-      tabIndex={tabIndex}
+      // Only the web has a tab order: Android would take -1 for a button that does nothing.
+      tabIndex={Platform.OS === 'web' ? tabIndex : undefined}
       {...keyProps(keys)}
       {...(href === undefined ? {} : linkProps(href))}
       aria-label={label}

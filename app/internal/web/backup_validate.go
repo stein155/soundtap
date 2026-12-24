@@ -114,6 +114,11 @@ func (bs *backupSettings) validate() error { //nolint:gocognit,cyclop // moved u
 			return fmt.Errorf("alarm: %w", err)
 		}
 	}
+
+	err := validateWakeAlarms(bs.Alarms)
+	if err != nil {
+		return err
+	}
 	// As PUT /api/settings and /api/volume refuse them. Bass is left to the
 	// live clamp: its range is the model's, a backup may come from another model, and the
 	// prefs saver stores the clamped value seconds later.
@@ -125,12 +130,31 @@ func (bs *backupSettings) validate() error { //nolint:gocognit,cyclop // moved u
 		return fmt.Errorf("volume %d %w", a.Volume, errVolumeRange)
 	}
 
-	err := bs.MQTT.stored().Validate()
+	err = bs.MQTT.stored().Validate()
 	if err != nil {
 		return fmt.Errorf("mqtt: %w", err)
 	}
 
 	return validateSourceNames(bs.SourceNames)
+}
+
+// validateWakeAlarms puts the alarms a backup carries in their stored form and checks them.
+func validateWakeAlarms(alarms []settings.WakeAlarm) error {
+	for i := range alarms {
+		alarms[i] = alarms[i].Normalize()
+
+		err := checkWakeAlarm(&alarms[i])
+		if err != nil {
+			return fmt.Errorf("alarm %q: %w", alarms[i].Time, err)
+		}
+	}
+
+	err := settings.ValidateAlarms(alarms)
+	if err != nil {
+		return fmt.Errorf("alarms: %w", err)
+	}
+
+	return nil
 }
 
 func validateSourceNames(names []settings.SourceName) error {

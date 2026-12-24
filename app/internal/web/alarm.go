@@ -6,9 +6,13 @@ package web
 import (
 	"cmp"
 	"context"
+	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
@@ -17,20 +21,18 @@ const (
 	firstPlausibleYear = 2020
 	// alarmStartTimeout bounds starting the alarm's source, a radio stream included.
 	alarmStartTimeout = 12 * time.Second
-	// alarmRestoreTimeout bounds giving back the volume the alarm raised.
-	alarmRestoreTimeout = 5 * time.Second
 	// alarmFallbackTimeout bounds playing the fallback sound when the source stays silent.
 	alarmFallbackTimeout = 10 * time.Second
 )
 
-// The wake-up alarm. Like the sleep timer it runs on the speaker: an alarm that lives in
+// The wake-up alarms (ADR 0147). Like the sleep timer it runs on the speaker: an alarm that lives in
 // a browser tab only goes off if somebody left a phone awake on the night stand with the
 // page open, which is not an alarm.
 //
 // The check is a poll, not a timer aimed at the next alarm time. A 20-second tick is
 // three chances inside every minute, it needs no rescheduling when the alarm, the town
 // (and so the zone) or the system clock changes, and it costs one settings read. What
-// it does need is a memory of the minute it already acted on, or three ticks would mean
+// it does need is a memory of the minute each alarm already acted on, or three ticks would mean
 // three alarms.
 
 // alarmEvery is the poll interval. It must stay well under a minute: a tick that lands
@@ -65,19 +67,13 @@ func (s *Server) wallClock() time.Time {
 	return time.Now()
 }
 
-// alarmZone is where the alarm's "07:00" is read: the zone of the town picked for the
+// alarmZone is where an alarm's "07:00" is read: the zone of the town picked for the
 // standby clock, else the zone of the browser that saved the alarm (a speaker without a
 // display has no town), else the system zone (UTC on a rootfs that ships none).
 // Loaded zones are cached by name: LoadLocation reads and parses a zoneinfo file, and
 // this runs on every tick.
-func (s *Server) alarmZone() *time.Location {
-	current := s.settings.Get()
-
-	zone := current.Display.Timezone
-	if zone == "" {
-		zone = current.Alarm.Timezone
-	}
-
+func (s *Server) alarmZone(alarm *settings.WakeAlarm) *time.Location {
+	zone := cmp.Or(s.settings.Get().Display.Timezone, alarm.Timezone)
 	if zone == "" {
 		return time.Local
 	}
@@ -111,7 +107,7 @@ func alarmDue(local time.Time, hhmm string) bool {
 		return true
 	}
 
-	at := local.Format("2006-01-02") + " " + hhmm
+	at := local.Format(time.DateOnly) + " " + hhmm
 	prev := local.Add(-time.Minute).Format("2006-01-02 15:04")
 
 	return prev < at && at < local.Format("2006-01-02 15:04")
@@ -135,179 +131,224 @@ func alarmSlot(slot int, presets []speaker.Preset) (int, bool) {
 	return first, first != 0
 }
 
-// checkAlarm plays the alarm's preset when now, in the alarm's zone, is the alarm
-// minute and that minute has not been acted on yet. It reports whether it played.
+// alarmToday reports whether alarm goes off on local's day at all: one of its days, or for an
+// alarm without days its date. One switched on before the clock was set has no date and goes
+// off the first time its time comes round.
+func alarmToday(alarm *settings.WakeAlarm, local time.Time) bool {
+	if len(alarm.Days) == 0 {
+		return alarm.Date == "" || alarm.Date == local.Format(time.DateOnly)
+	}
+
+	return slices.Contains(alarm.Days, settings.AlarmDay(local.Weekday()))
+}
+
+// alarmsAt sorts out the alarms that are on: the ones to go off now, and the ones for one day
+// that is over, which a speaker without power slept through.
+func (s *Server) alarmsAt(now time.Time) ([]settings.WakeAlarm, []settings.WakeAlarm) {
+	var due, missed []settings.WakeAlarm
+
+	alarms := s.settings.Get().WakeAlarms()
+	for i := range alarms {
+		alarm := &alarms[i]
+		if !alarm.Enabled {
+			continue
+		}
+
+		local := now.In(s.alarmZone(alarm))
+
+		switch {
+		case alarm.Date != "" && alarm.Date < local.Format(time.DateOnly):
+			missed = append(missed, *alarm)
+		case alarmDue(local, alarm.Time) && alarmToday(alarm, local):
+			due = append(due, *alarm)
+		default:
+		}
+	}
+
+	return due, missed
+}
+
+// checkAlarm starts the alarm whose minute, in its zone, now is, when that minute has not
+// been acted on yet. It reports whether it played. Of several alarms at one time the first
+// plays; the others have gone off with it.
 //
-// The minute is claimed before the presets are read and the preset played, and the
+// The minute is claimed before the presets are read and the alarm played, and the
 // lock is not held across that I/O: a tick that comes along meanwhile sees the claim
 // and leaves it alone. A failure to read the presets or to play gives the claim back, so
 // the next tick inside the same minute tries again; having no presets keeps it, because
 // trying again will not store one and the log would only repeat itself.
 func (s *Server) checkAlarm(ctx context.Context, now time.Time) bool {
-	alarm := s.settings.Get().AlarmConfig()
-	if !alarm.Enabled {
+	due, missed := s.alarmsAt(now)
+	if len(due) == 0 && len(missed) == 0 {
 		return false
 	}
 	// A clock that never synced reads 1970 or the build date's day: its 07:00 is not the
-	// owner's, so it goes off at a random hour. Better silent and logged.
-	if now.Year() < firstPlausibleYear {
+	// owner's, so it goes off at a random hour. Better silent and logged. The one restored
+	// from flash after a power cut can be hours behind; stock trusts its clock only after the
+	// first NTP sync, and so do the alarms.
+	if now.Year() < firstPlausibleYear || !s.clockSynced() {
 		s.log.Warn("alarm: the clock is not set; skipped", "now", now)
 
 		return false
 	}
 
-	run := ctx
-
-	local := now.In(s.alarmZone())
-	if !alarmDue(local, alarm.Time) {
-		return false
+	if len(missed) > 0 {
+		s.alarmsOff(missed)
 	}
-	// The clock restored from flash after a power cut can be hours behind; stock trusts
-	// its clock only after the first NTP sync, and so does the alarm.
-	if !s.clockSynced() {
-		s.log.Warn("alarm: the clock has not synced since boot; skipped", "now", now)
 
-		return false
-	}
-	// The key carries the alarm time as well as the date: moving the alarm to later the
-	// same morning is a new alarm, not one that already went off.
-	key := local.Format("2006-01-02") + " " + alarm.Time
-
-	previous, claimed := s.claimAlarm(key)
-	if !claimed {
+	due, unclaim := s.claimAlarms(due, now)
+	if len(due) == 0 {
 		return false
 	}
 
-	unclaim := func() { s.unclaimAlarm(key, previous) }
+	started, played := s.startAlarm(ctx, &due[0])
+	if !started {
+		unclaim()
 
-	ctx, cancel := context.WithTimeout(ctx, alarmStartTimeout)
+		return false
+	}
+
+	s.alarmsOff(slices.DeleteFunc(due, func(alarm settings.WakeAlarm) bool { return len(alarm.Days) > 0 }))
+
+	return played
+}
+
+// startAlarm starts what alarm plays, at its volume, and keeps the fallback tone ready.
+// started is false when it did not get that far and may be tried again; played is false when
+// there was nothing to play and the tone wakes instead.
+func (s *Server) startAlarm(run context.Context, alarm *settings.WakeAlarm) (bool, bool) {
+	ctx, cancel := context.WithTimeout(run, alarmStartTimeout)
 	defer cancel()
 
-	presets, err := s.backend.Presets(ctx)
+	play, err := s.alarmSource(ctx, alarm)
 	if err != nil {
-		unclaim()
 		s.log.Warn("alarm: presets unavailable", "err", err)
 
-		return false
+		return false, false
 	}
 
-	s.alarmVolume(ctx)
+	level := s.alarmVolume(ctx, alarm)
 
-	slot, ok := alarmSlot(alarm.Slot, presets)
-	if !ok {
+	if play == nil {
 		s.log.Warn("alarm: no presets left; the fallback tone wakes instead", "slot", alarm.Slot)
-		actx := s.newAlarmRun(run)
+		actx := s.newAlarmRun(run, alarm.ID)
 
 		safego.Go("alarm.fallback", func() { s.alarmFallback(actx, 0) })
 
-		return false
+		return true, false
 	}
 
-	err = s.backend.PlayPreset(ctx, slot) // the key records what it replaces (OnLeave)
+	err = play(ctx)
 	if err != nil {
-		unclaim()
-		s.log.Warn("alarm: play failed", "slot", slot, "err", err)
+		s.log.Warn("alarm: play failed", "slot", alarm.Slot, "err", err)
 
-		return false
+		return false, false
 	}
 
-	s.log.Info("alarm", "time", alarm.Time, "slot", slot)
+	s.log.Info("alarm", "time", alarm.Time, "slot", alarm.Slot, "volume", alarm.Volume, "fade", alarm.FadeMinutes)
 	s.hub.nudge()
-	// The preset started, which is not the same as the stream playing: without internet
+	// What it plays started, which is not the same as the stream playing: without internet
 	// it buffers and stays silent. The fallback tone checks after a while.
-	actx, wait := s.newAlarmRun(run), cmp.Or(s.waits.alarmFallback, alarmFallbackAfter)
+	actx, wait := s.newAlarmRun(run, alarm.ID), cmp.Or(s.waits.alarmFallback, alarmFallbackAfter)
 
 	safego.Go("alarm.fallback", func() { s.alarmFallback(actx, wait) })
 
-	return true
-}
-
-// claimAlarm marks the alarm at key as gone off. It returns the key it replaced and false
-// when key already went off.
-func (s *Server) claimAlarm(key string) (string, bool) {
-	s.alarmMu.Lock()
-	defer s.alarmMu.Unlock()
-
-	if s.alarmFired == key {
-		return "", false
+	if level.from < level.to {
+		safego.Go("alarm.fade", func() { s.alarmFade(actx, level) })
 	}
 
-	previous := s.alarmFired
-	s.alarmFired = key
-
-	return previous, true
+	return true, true
 }
 
-// unclaimAlarm gives the claim on key back to previous, for an alarm that did not start.
-func (s *Server) unclaimAlarm(key, previous string) {
+// alarmSource is how to start what alarm plays; nil when it is on a preset and there are none.
+func (s *Server) alarmSource(ctx context.Context, alarm *settings.WakeAlarm) (func(context.Context) error, error) {
+	if alarm.Item != nil {
+		return func(ctx context.Context) error {
+			return s.backend.PlayItem(ctx, alarm.Item)
+		}, nil
+	}
+
+	presets, err := s.backend.Presets(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read presets: %w", err)
+	}
+
+	slot, ok := alarmSlot(alarm.Slot, presets)
+	if !ok {
+		return nil, nil //nolint:nilnil // no presets is not a failure: the tone wakes
+	}
+
+	return func(ctx context.Context) error {
+		return s.backend.PlayPreset(ctx, slot)
+	}, nil
+}
+
+// claimAlarms marks alarms as gone off at now and returns the ones that had not already,
+// with what gives those claims back when the alarm did not start.
+func (s *Server) claimAlarms(alarms []settings.WakeAlarm, now time.Time) ([]settings.WakeAlarm, func()) {
 	s.alarmMu.Lock()
 	defer s.alarmMu.Unlock()
 
-	if s.alarmFired == key {
-		s.alarmFired = previous
+	if s.alarmFired == nil {
+		s.alarmFired = map[string]string{}
+	}
+
+	before := maps.Clone(s.alarmFired)
+
+	claimed := slices.DeleteFunc(slices.Clone(alarms), func(alarm settings.WakeAlarm) bool {
+		// The key carries the alarm's time as well as the date: moving the alarm to later the
+		// same morning is a new alarm, not one that already went off.
+		key := now.In(s.alarmZone(&alarm)).Format(time.DateOnly) + " " + alarm.Time
+		if s.alarmFired[alarm.ID] == key {
+			return true
+		}
+
+		s.alarmFired[alarm.ID] = key
+
+		return false
+	})
+
+	return claimed, func() {
+		s.alarmMu.Lock()
+		defer s.alarmMu.Unlock()
+
+		for i := range claimed {
+			s.alarmFired[claimed[i].ID] = before[claimed[i].ID]
+		}
+	}
+}
+
+// alarmsOff switches off alarms that go off once, after they did or their day went by. One
+// the owner changed meanwhile stays as they left it.
+func (s *Server) alarmsOff(alarms []settings.WakeAlarm) {
+	if len(alarms) == 0 {
+		return
+	}
+
+	err := s.settings.Update(func(next *settings.Settings) error {
+		stored := next.WakeAlarms()
+
+		for i := range stored {
+			if slices.ContainsFunc(alarms, func(gone settings.WakeAlarm) bool {
+				return gone.ID == stored[i].ID && gone.Time == stored[i].Time && gone.Date == stored[i].Date &&
+					len(stored[i].Days) == 0
+			}) {
+				stored[i].Enabled, stored[i].Date = false, ""
+			}
+		}
+
+		settings.SetWakeAlarms(next, stored)
+
+		return nil
+	})
+	if err != nil {
+		s.log.Warn("alarm: could not switch off an alarm that goes off once", "err", err)
 	}
 }
 
 // alarmToneVolume is the fallback tone's level: the tone has one job, which is to wake
 // somebody whose music did not start, so it does not depend on the volume left behind.
 const alarmToneVolume = 70
-
-// alarmMinVolume is the least an alarm plays at: a speaker left at 0 must still wake.
-const alarmMinVolume = 20
-
-// The raise lasts as long as the alarm: dismissing it puts the owner's level back.
-func (s *Server) alarmVolume(ctx context.Context) {
-	ctx = speaker.WithOrigin(ctx, "alarm", "")
-
-	volume, err := s.backend.Volume(ctx)
-	if err != nil || (volume >= alarmMinVolume && !muted(s.backend)) {
-		return
-	}
-	// Volume() keeps reporting the level a muted speaker returns to. Only a raise lifts
-	// the mute, so the mute is ended outright: not with the MUTE key, a toggle that would
-	// mute again a speaker someone unmuted in between.
-	target := max(volume, alarmMinVolume)
-
-	if l, ok := s.backend.(MuteLifter); ok {
-		err = l.SetUnmutedVolume(ctx, target)
-	} else {
-		err = s.backend.SetVolume(ctx, target)
-	}
-
-	if err != nil {
-		s.log.Warn("alarm: could not raise the volume", "err", err)
-
-		return
-	}
-
-	if target == volume {
-		return
-	}
-
-	s.alarmMu.Lock()
-	if !s.alarmRaised {
-		s.alarmRaised, s.alarmRaisedFrom = true, volume
-	}
-	s.alarmMu.Unlock()
-}
-
-// restoreAlarmVolume puts back the volume the alarm raised from, unless someone turned
-// the speaker up or down while it rang: then their level is the one they want. It runs
-// on its own goroutine, because standby reaches dismissAlarm on the backend's.
-func (s *Server) restoreAlarmVolume(ctx context.Context, from int) {
-	ctx, cancel := context.WithTimeout(speaker.WithOrigin(ctx, "alarm", ""), alarmRestoreTimeout)
-	defer cancel()
-
-	v, err := s.backend.Volume(ctx)
-	if err != nil || v != alarmMinVolume {
-		return
-	}
-
-	err = s.backend.SetVolume(ctx, from)
-	if err != nil {
-		s.log.Warn("alarm: could not restore the volume", "volume", from, "err", err)
-	}
-}
 
 // alarmFallbackAfter is how long a started preset gets to reach PLAY_STATE. alarmBeeps
 // beeps, alarmBeepEvery apart, then stop: an alarm that never ends is worse than one
@@ -326,7 +367,7 @@ const (
 // newAlarmRun gives one alarm its own lifetime: standby or disabling the alarm ends
 // it through dismissAlarm, so a fallback still waiting cannot wake a speaker the user
 // already turned off. A newer alarm replaces an older run.
-func (s *Server) newAlarmRun(parent context.Context) context.Context {
+func (s *Server) newAlarmRun(parent context.Context, alarmID string) context.Context {
 	ctx, cancel := context.WithCancel(parent)
 
 	s.alarmMu.Lock()
@@ -334,14 +375,14 @@ func (s *Server) newAlarmRun(parent context.Context) context.Context {
 		s.alarmStop()
 	}
 
-	s.alarmStop = cancel
+	s.alarmStop, s.alarmRinging = cancel, alarmID
 	s.alarmMu.Unlock()
 
 	return ctx
 }
 
 // dismissAlarm ends the running alarm's fallback, if any, and gives back the volume
-// it raised.
+// it changed.
 func (s *Server) dismissAlarm(ctx context.Context) {
 	s.alarmMu.Lock()
 	if s.alarmStop != nil {
@@ -349,7 +390,8 @@ func (s *Server) dismissAlarm(ctx context.Context) {
 		s.alarmStop = nil
 	}
 
-	raised, from := s.alarmRaised, s.alarmRaisedFrom
+	s.alarmRinging = ""
+	raised, from, level := s.alarmRaised, s.alarmRaisedFrom, s.alarmLevel
 	s.alarmRaised = false
 	s.alarmMu.Unlock()
 
@@ -357,7 +399,32 @@ func (s *Server) dismissAlarm(ctx context.Context) {
 		// The restore outlives the request or hook that dismissed the alarm.
 		restoreCtx := context.WithoutCancel(ctx)
 
-		safego.Go("alarm.restoreVolume", func() { s.restoreAlarmVolume(restoreCtx, from) })
+		safego.Go("alarm.restoreVolume", func() { s.restoreAlarmVolume(restoreCtx, from, level) })
+	}
+}
+
+// dismissAlarmID is dismissAlarm for when the ringing alarm is id: the owner switched it off
+// or deleted it.
+func (s *Server) dismissAlarmID(ctx context.Context, id string) {
+	s.alarmMu.Lock()
+	ringing := s.alarmStop != nil && s.alarmRinging == id
+	s.alarmMu.Unlock()
+
+	if ringing {
+		s.dismissAlarm(ctx)
+	}
+}
+
+// dismissAlarmGone dismisses the ringing alarm unless it is still one that is on.
+func (s *Server) dismissAlarmGone(ctx context.Context) {
+	s.alarmMu.Lock()
+	ringing := s.alarmRinging
+	s.alarmMu.Unlock()
+
+	if !slices.ContainsFunc(s.settings.Get().WakeAlarms(), func(alarm settings.WakeAlarm) bool {
+		return alarm.ID == ringing && alarm.Enabled
+	}) {
+		s.dismissAlarm(ctx)
 	}
 }
 

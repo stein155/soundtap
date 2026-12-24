@@ -54,6 +54,8 @@ type BackendPresets interface {
 	RemovePreset(ctx context.Context, slot int) error
 	SwapPresets(ctx context.Context, a, b int) error
 	PlayPreset(ctx context.Context, slot int) error
+	// PlayItem plays what is on no preset, for an alarm.
+	PlayItem(ctx context.Context, item *speaker.Item) error
 	PlayNotification(ctx context.Context, n speaker.Notification) error
 }
 

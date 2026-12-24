@@ -27,16 +27,19 @@ const show = () => {
 };
 
 describe('SpeakerSettings', () => {
-  // The row said an alarm was set that would never go off.
-  it('keeps the alarm the speaker has in its row until a new one is saved', async () => {
+  it('names the alarms that are on in their row, and opens them', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue(
+      settingsFixture({
+        name: 'Kitchen',
+        alarms: [
+          { id: 'a', enabled: true, time: '07:00', days: [1], slot: 1 },
+          { id: 'b', enabled: false, time: '09:00', days: [], slot: 1 },
+        ],
+      })
+    );
     show();
-    await userEvent.click(await screen.findByRole('button', { name: /^Alarm.*Off/u }));
-    await userEvent.click(screen.getByRole('switch', { name: /^Alarm on/u }));
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
-    expect(screen.getByText('Off')).toBeInTheDocument();
-    expect(screen.queryByText('07:00 · Jazz')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('07:00 · Jazz')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: /^Alarms.*7:00$/u }));
+    expect(await screen.findByRole('switch', { name: 'Alarm 9:00' })).not.toBeChecked();
   });
 
   it('keeps the name the speaker has above the page until a new one is saved', async () => {

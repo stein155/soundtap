@@ -239,6 +239,11 @@ export const thinScrollbar = {
 // No scroll bar drawn: the page scrolls by touch, wheel and keys.
 export const noScrollbar = { scrollbarWidth: 'none' };
 
+// A wheel of numbers: it comes to rest on one of them, and leaves the page where it is at
+// either end (the app: snapToInterval).
+export const wheel = { scrollSnapType: 'y mandatory', overscrollBehavior: 'contain' };
+export const wheelItem = { scrollSnapAlign: 'center' };
+
 // No layer of its own: react-native-web lifts a scroller onto one (translateZ) and makes it
 // a stacking context (z-index 0), and Chrome then draws its text a shade differently.
 export const noLayer = { transform: 'none', zIndex: 'auto' };

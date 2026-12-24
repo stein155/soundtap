@@ -410,7 +410,7 @@ func TestAlarmUnmuteIsNotAToggle(t *testing.T) {
 	_ = spk.SetVolume(ctx, 30)
 	_ = spk.Key(ctx, "MUTE")
 
-	srv.alarmVolume(ctx)
+	srv.alarmVolume(ctx, &settings.WakeAlarm{})
 
 	if spk.Muted() {
 		t.Fatal("the alarm muted again a speaker unmuted in between")
@@ -1802,7 +1802,7 @@ func TestRestoreDisabledAlarmDismissesPendingFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	run := srv.newAlarmRun(context.Background())
+	run := srv.newAlarmRun(context.Background(), "1")
 	defer srv.dismissAlarm(context.Background())
 
 	const backup = `{"kind":"soundtap-backup","version":1,` +

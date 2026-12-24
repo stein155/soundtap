@@ -1,51 +1,173 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { describe, it, expect, vi } from 'vitest';
-import { fireEvent } from '@testing-library/react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { screen, waitFor, within } from '@testing-library/react';
+import { Alarms } from '.';
+import { preset, spotifyStatus as status } from '../../../../hooks/testFixtures';
+import { SubPageContext, type SubPage } from '../../../../hooks/useSubPage';
+import type { AlarmHolder } from '../../../../lib/alarms';
+import * as api from '../../../../lib/api';
+import { spotifyStatus } from '../../../../lib/spotify';
+import type { WakeAlarm } from '../../../../lib/types';
 import { renderWithI18n } from '../../../../test/render';
-import { AlarmSettings, presetChoice } from '.';
 import { must } from '../../../../test/must';
-import { preset } from '../../../../hooks/testFixtures';
+import { settingsFixture } from '../../../../test/settings';
 
-describe('AlarmSettings', () => {
-  it('saves the preset it shows when the stored one was cleared', () => {
-    const onChange = vi.fn();
-    const presets = [null, preset({ name: 'Jazz' })];
-    const { container } = renderWithI18n(
-      <AlarmSettings
-        alarm={{ enabled: true, time: '07:00', slot: 1 }}
+vi.mock('../../../../lib/api');
+vi.mock('../../../../lib/spotify', async (orig) => ({
+  ...(await orig<typeof import('../../../../lib/spotify')>()),
+  spotifyStatus: vi.fn(),
+}));
+
+const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+const work: WakeAlarm = {
+  id: 'a',
+  name: 'Work',
+  enabled: true,
+  time: '07:00',
+  days: [1, 2, 3, 4, 5],
+  slot: 1,
+  volume: 15,
+};
+const presets = [preset({ name: 'Jazz' }), null, preset({ name: 'News' })];
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(api.getSettings).mockResolvedValue(settingsFixture());
+  vi.mocked(spotifyStatus).mockResolvedValue(status({ available: true }));
+});
+
+// The header the settings draw over a page: its title and the way back.
+function Bar({ children }: { readonly children: ReactNode }): ReactElement {
+  const [page, setPage] = useState<SubPage | null>(null);
+  const host = useMemo(() => ({ layer: null, show: setPage }), []);
+  return (
+    <>
+      <h1>{page?.title}</h1>
+      <button type="button" onClick={() => page?.back()}>
+        Back
+      </button>
+      <SubPageContext.Provider value={host}>{children}</SubPageContext.Provider>
+    </>
+  );
+}
+
+const show = (settings: AlarmHolder = settingsFixture({ alarms: [work] })) =>
+  renderWithI18n(
+    <Bar>
+      <Alarms
+        speaker="kitchen"
+        name="Kitchen"
+        settings={settings}
         presets={presets}
-        speakerName="Kitchen"
-        onChange={onChange}
+        onBack={vi.fn()}
       />
-    );
-    expect(must(container.querySelector<HTMLSelectElement>('#alarm-slot'), 'the slot').value).toBe(
-      '2'
-    );
-    fireEvent.change(must(container.querySelector('#alarm-time'), 'the time'), {
-      target: { value: '08:00' },
-    });
-    expect(onChange).toHaveBeenCalledWith({ enabled: true, time: '08:00', slot: 2 });
+    </Bar>
+  );
+const press = async (name: string | RegExp) =>
+  userEvent.click(screen.getByRole('button', { name }));
+
+describe('Alarms', () => {
+  it('lists each alarm with its days and what it plays, and switches it', async () => {
+    show();
+    expect(screen.getByText('Work')).toBeInTheDocument();
+    expect(screen.getByText('Mon to Fri · Jazz')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('switch', { name: 'Alarm 7:00' }));
+    expect(api.putAlarm).toHaveBeenCalledWith({ ...work, enabled: false, timezone }, 'kitchen');
   });
 
-  it('names the preset, and the service when it is not radio', () => {
-    const presets = [
-      preset({ name: 'Radio 2', source: 'TUNEIN' }),
-      null,
-      preset({ name: 'Sunday morning', source: 'SPOTIFY' }),
-    ];
-    const { getByLabelText, getByRole } = renderWithI18n(
-      <AlarmSettings
-        alarm={{ enabled: true, time: '07:00', slot: 3 }}
-        presets={presets}
-        speakerName="Kitchen"
-        onChange={vi.fn()}
-      />
+  it('adds an alarm in three steps', async () => {
+    show(settingsFixture());
+    await userEvent.click(
+      must(screen.getAllByRole('button', { name: 'Add alarm' }).at(-1), 'Add alarm')
     );
-    expect(getByLabelText('Preset')).toBeTruthy();
-    expect(getByRole('option', { name: '1 · Radio 2' })).toBeTruthy();
-    expect(getByRole('option', { name: '3 · Sunday morning (Spotify)' })).toBeTruthy();
-    expect(presetChoice(4, { name: 'Jazz' })).toBe('4 · Jazz');
+    const hours = screen.getByRole('spinbutton', { name: 'Hours' });
+    hours.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(hours).toHaveAttribute('aria-valuetext', '6');
+    await userEvent.click(
+      within(screen.getByRole('spinbutton', { name: 'Minutes' })).getByText('45')
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Friday' }));
+    await press('Next');
+    expect(screen.getByRole('radio', { name: /Jazz/u })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: /News/u }));
+    await press('Next');
+    // The soft start and the name are folded away.
+    expect(screen.queryByRole('switch', { name: /Start softly/u })).toBeNull();
+    await press('Advanced');
+    await userEvent.click(screen.getByRole('switch', { name: /Start softly/u }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Early');
+    await press('Save');
+    await waitFor(() =>
+      expect(api.addAlarm).toHaveBeenCalledWith(
+        {
+          enabled: true,
+          time: '06:45',
+          days: [1, 2, 3, 4],
+          slot: 3,
+          volume: 20,
+          fadeMinutes: 5,
+          name: 'Early',
+          timezone,
+        },
+        'kitchen'
+      )
+    );
+    // Saved: the list again.
+    expect(await screen.findByRole('heading', { name: 'Alarms' })).toBeInTheDocument();
+  });
+
+  it('goes back a step, and keeps what was chosen', async () => {
+    show(settingsFixture());
+    await userEvent.click(
+      must(screen.getAllByRole('button', { name: 'Add alarm' }).at(-1), 'Add alarm')
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Sunday' }));
+    await press('Next');
+    await press('Back');
+    expect(screen.getByRole('checkbox', { name: 'Sunday' })).toBeChecked();
+  });
+
+  it('changes one thing about an alarm, and says why the speaker refused', async () => {
+    vi.mocked(api.putAlarm).mockRejectedValueOnce(new Error('offline'));
+    show();
+    await press(/^7:00/u);
+    await press(/^What/u);
+    await userEvent.click(screen.getByRole('radio', { name: /News/u }));
+    await press('Save');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await press('Save');
+    expect(api.putAlarm).toHaveBeenLastCalledWith({ ...work, slot: 3, timezone }, 'kitchen');
+    expect(await screen.findByRole('button', { name: /^What/u })).toBeInTheDocument();
+  });
+
+  it('offers Spotify only where the speaker plays it', async () => {
+    show();
+    await press(/^7:00/u);
+    await press(/^What/u);
+    expect(screen.getByRole('button', { name: 'TuneIn' })).toBeInTheDocument();
+    await waitFor(() => expect(spotifyStatus).toHaveBeenCalledWith('kitchen'));
+    expect(screen.queryByRole('button', { name: 'Spotify' })).toBeNull();
+  });
+
+  it('deletes an alarm after asking', async () => {
+    show();
+    await press(/^7:00/u);
+    await press('Delete alarm');
+    expect(api.deleteAlarm).not.toHaveBeenCalled();
+    await press('Remove');
+    expect(api.deleteAlarm).toHaveBeenCalledWith('a', 'kitchen');
+  });
+
+  it('only switches the one alarm of a speaker that holds no more', () => {
+    const { alarms: _, ...old } = settingsFixture();
+    show(old);
+    expect(screen.queryByRole('button', { name: 'Add alarm' })).toBeNull();
+    expect(screen.getByText('Update this speaker to add or change alarms.')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Alarm 7:00' })).not.toBeChecked();
   });
 });

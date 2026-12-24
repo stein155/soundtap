@@ -250,6 +250,7 @@ describe('translation quality', () => {
     'smart home',
     'stream url',
     'singles', // de, fr, nl
+    'minutes', // fr
     'compilations', // fr
     'tone',
     'preset', // de, it, nl: the word Bose's app uses

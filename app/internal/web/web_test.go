@@ -1606,7 +1606,7 @@ func TestOversizeBodyIs413(t *testing.T) {
 
 	for _, route := range []string{
 		"POST /api/volume", "POST /api/mute", "PUT /api/settings", "POST /api/sleep",
-		"PUT /api/channel", "POST /api/favorites", "DELETE /api/favorites", "POST /api/play",
+		"PUT /api/channel", "POST /api/favorites", "DELETE /api/favorites", "POST /api/alarms", "POST /api/play",
 		"PUT /api/presets/1", "DELETE /api/recent",
 	} {
 		method, target, _ := strings.Cut(route, " ")

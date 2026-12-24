@@ -32,6 +32,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/player"
 	"github.com/stein155/soundtap/app/internal/recent"
 	"github.com/stein155/soundtap/app/internal/settings"
+	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/store"
 )
 
@@ -133,9 +134,21 @@ func nvSettingsFixture() settings.Settings {
 			Enabled: true, Host: "broker.lan", Port: 8883, Username: "speaker",
 			Password: "secret", BaseTopic: "soundtap/kitchen", DiscoveryPrefix: "ha", TLS: true,
 		},
-		Audio:        settings.Audio{Volume: 23, Bass: -3, HasVolume: true, AutoOff: -1},
-		Display:      settings.Display{ClockOff: true, Hour12: true, Timezone: "Europe/Amsterdam"},
-		Alarm:        settings.Alarm{Enabled: true, Time: "06:45", Slot: 3, Timezone: "Europe/Amsterdam"},
+		Audio:   settings.Audio{Volume: 23, Bass: -3, HasVolume: true, AutoOff: -1},
+		Display: settings.Display{ClockOff: true, Hour12: true, Timezone: "Europe/Amsterdam"},
+		Alarm:   settings.Alarm{Enabled: true, Time: "06:45", Slot: 3, Timezone: "Europe/Amsterdam"},
+		Alarms: []settings.WakeAlarm{
+			{
+				ID: "a1", Enabled: true, Time: "06:45", Days: []int{1, 2, 3, 4, 5}, Slot: 3, Volume: 16, FadeMinutes: 5,
+				Name: "Work", Timezone: "Europe/Amsterdam",
+			},
+			{
+				ID: "b2", Enabled: true, Time: "09:00", Days: []int{}, Date: "2026-12-25",
+				Item: &speaker.Item{
+					Source: "TUNEIN", Name: "Radio 1", Location: "s24896", Art: "https://example.com/r1.png",
+				},
+			},
+		},
 		Multiroom:    settings.Multiroom{DissolveGroups: true, SyncVolume: true},
 		Integrations: settings.Integrations{SpotifyOff: true, AirPlayOff: true},
 		Channel:      "left",

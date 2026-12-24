@@ -15,6 +15,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/favorites"
 	"github.com/stein155/soundtap/app/internal/settings"
+	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/web"
 )
 
@@ -705,12 +706,36 @@ func noZeroField(t *testing.T, path string, value reflect.Value) {
 			t.Errorf("%s is empty: give it a value so the round trip proves it", path)
 		}
 
+		if value.Type() == reflect.TypeFor[[]settings.WakeAlarm]() {
+			everyFieldOnce(t, path, value)
+
+			return
+		}
+
 		for i := range value.Len() {
 			noZeroField(t, path, value.Index(i))
 		}
 	default:
 		if value.IsZero() {
 			t.Errorf("%s is zero: give it a value so the round trip proves it", path)
+		}
+	}
+}
+
+// everyFieldOnce is noZeroField for a list whose items cannot each set every field, as an
+// alarm plays a preset or an item: each field has a value in one of them.
+func everyFieldOnce(t *testing.T, path string, list reflect.Value) {
+	t.Helper()
+
+	for field := range list.Type().Elem().NumField() {
+		set := false
+		for i := range list.Len() {
+			set = set || !list.Index(i).Field(field).IsZero()
+		}
+
+		if !set {
+			t.Errorf("%s.%s is zero everywhere: give it a value so the round trip proves it",
+				path, list.Type().Elem().Field(field).Name)
 		}
 	}
 }
@@ -731,9 +756,19 @@ func TestRestoreRoundTripsEverySetting(t *testing.T) {
 			Enabled: true, Host: "broker.example", Port: 8883, Username: "speaker", Password: "secret",
 			BaseTopic: "soundtap/keuken", DiscoveryPrefix: "ha", TLS: true,
 		},
-		Audio:        settings.Audio{Volume: 23, Bass: -3, HasVolume: true, AutoOff: 45},
-		Display:      settings.Display{ClockOff: true, Hour12: true, Timezone: "Europe/Amsterdam"},
-		Alarm:        settings.Alarm{Enabled: true, Time: "06:45", Slot: 3, Timezone: "Europe/Amsterdam"},
+		Audio:   settings.Audio{Volume: 23, Bass: -3, HasVolume: true, AutoOff: 45},
+		Display: settings.Display{ClockOff: true, Hour12: true, Timezone: "Europe/Amsterdam"},
+		Alarm:   settings.Alarm{Enabled: true, Time: "06:45", Slot: 3, Timezone: "Europe/Amsterdam"},
+		Alarms: []settings.WakeAlarm{
+			{
+				ID: "a1", Enabled: true, Time: "06:45", Days: []int{1, 5}, Slot: 3, Volume: 16, FadeMinutes: 5,
+				Name: "Werk", Timezone: "Europe/Amsterdam",
+			},
+			{
+				ID: "b2", Enabled: true, Time: "09:00", Days: []int{}, Date: "2026-12-25",
+				Item: &speaker.Item{Source: "TUNEIN", Name: "Radio 2", Location: "s12345", Art: ""},
+			},
+		},
 		Multiroom:    settings.Multiroom{DissolveGroups: true, SyncVolume: true},
 		Integrations: settings.Integrations{SpotifyOff: true, AirPlayOff: true},
 		Channel:      "left",

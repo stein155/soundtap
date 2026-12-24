@@ -45,7 +45,7 @@ interface Props {
 }
 
 // What the page's controls do: a switch or choice goes to the speaker at once, the bass
-// once the slider rests, and a typed page (the name, the alarm) on its Save. error is the
+// once the slider rests, and the name on its Save. error is the
 // last refusal.
 function useSpeakerActions(page: Page, onRenamed: () => void) {
   const { t } = useI18n();
@@ -112,7 +112,7 @@ function ModelNotes({
 // One speaker's settings, laid out as Stockholm's Speaker Details in groups: the speaker
 // itself (its name opens a page to change it), Speaker (Sound first), Connection and Maintenance,
 // with the factory reset apart at the bottom. A switch, slider or choice goes to the
-// speaker at once; the name and the alarm, which are typed, have their own Save.
+// speaker at once; the name, which is typed, has its own Save, and so has each alarm.
 export function SpeakerSettings({
   room,
   rooms,
@@ -164,13 +164,13 @@ export function SpeakerSettings({
       />
       <SpeakerGroup
         page={page}
+        settings={settings}
         form={form}
         saved={saved}
         room={room}
         rooms={rooms}
         section={section}
         commit={commit}
-        saveBar={saveBar}
         onRenamed={onRenamed}
         sound={{
           caps: bassCapsOf(settings),

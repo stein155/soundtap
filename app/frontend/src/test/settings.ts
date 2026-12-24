@@ -29,6 +29,7 @@ export const settingsFixture = ({ mqtt, ...rest }: Overrides = {}): Settings => 
     timezone: '',
   },
   alarm: { enabled: false, time: '07:00', slot: 1 },
+  alarms: [],
   multiroom: { keepGroups: false, syncVolume: false },
   integrations: { spotify: true, airplay: true },
   crashReports: false,

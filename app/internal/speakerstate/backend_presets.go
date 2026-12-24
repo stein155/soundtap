@@ -329,3 +329,25 @@ func (s *Speaker) PlayPreset(ctx context.Context, slot int) error {
 
 	return s.Key(ctx, "PRESET_"+strconv.Itoa(slot))
 }
+
+// PlayItem wakes the speaker and starts item, which is on no preset, as a preset key starts
+// what it holds.
+func (s *Speaker) PlayItem(ctx context.Context, item *speaker.Item) error {
+	err := live(ctx)
+	if err != nil {
+		return err
+	}
+
+	s.Wake(ctx)
+
+	location := item.Location
+	if item.Source == sourceTuneIn {
+		location = speaker.StationLocation(location)
+	}
+
+	preset := Preset{Source: item.Source, Type: "", Location: location, Name: item.Name, Art: item.Art}
+
+	s.change(speaker.OriginOf(ctx), nil, func() func() { return s.playLocked(&preset, 0) })
+
+	return nil
+}

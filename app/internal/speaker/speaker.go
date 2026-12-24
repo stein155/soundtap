@@ -119,6 +119,16 @@ func CheckPreset(name, logo string) error {
 	return nil
 }
 
+// Item is something the speaker can start by itself, besides what a preset holds: a station,
+// a stream address or a Spotify list. Location is a TuneIn guide id, a stream URL or a
+// Spotify URI.
+type Item struct {
+	Source   string `json:"source"`
+	Name     string `json:"name"`
+	Location string `json:"location"`
+	Art      string `json:"art"`
+}
+
 // Notification is an audio notification: a short clip that interrupts whatever is playing
 // (or wakes the speaker from standby) and then resumes the previous source. Only URL is
 // required.

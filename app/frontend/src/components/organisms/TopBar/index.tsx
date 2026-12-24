@@ -5,8 +5,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
-import { dragRegion } from '../../../shell/chrome';
 import { WindowControls } from '../../../shell/WindowControls';
+import { useTitleBar } from '../../../ui/windowTop';
 import { Tap } from '../../../ui/Tap';
 import { useNav } from '../../../ui/useNav';
 import { color, fade, insetTop, safeTop, weight } from '../../../ui/tokens';
@@ -133,6 +133,27 @@ function BrandIcon({ name, badge }: { readonly name: IconName; readonly badge: b
   );
 }
 
+// The end of the bar: the presets, and the window's buttons where the bar is its title bar.
+function BarEnd({
+  half,
+  onPresets,
+}: Pick<Props, 'onPresets'> & { readonly half: boolean }): ReactElement {
+  const { t } = useI18n();
+  const { buttons } = useTitleBar();
+  return (
+    <View style={[s.end, half && s.half]}>
+      {onPresets ? (
+        <BarButton label={t('yourStations')} onPress={onPresets}>
+          <Icon.presets {...BAR_ICON} />
+        </BarButton>
+      ) : (
+        <View style={s.room} />
+      )}
+      {buttons && <WindowControls />}
+    </View>
+  );
+}
+
 // The bar above every main page, as in Stockholm: the menu, what the page shows, the presets.
 // With the menu beside the page (ui/useNav.ts) its button goes; in the desktop app the bar
 // is the window's title bar too, which moves the window and holds its buttons.
@@ -147,12 +168,13 @@ export function TopBar({
   onCloseField,
 }: Props): ReactElement {
   const { t } = useI18n();
+  const { drag } = useTitleBar();
   // Every field passed is an element; nothing (undefined, null, false) means no field.
   const hasField = field !== undefined && field !== null && field !== false;
   const back = hasField ? onCloseField : onBack;
   const drawer = useNav() === 'drawer';
   const bar = (
-    <View role="banner" {...dragRegion} style={s.top}>
+    <View role="banner" {...drag} style={s.top}>
       {back && (
         <BarButton label={t('back')} onPress={back}>
           <Icon.back {...BAR_ICON} />
@@ -170,16 +192,7 @@ export function TopBar({
           {title ?? t('justForYou')}
         </Text>
       </View>
-      <View style={[s.end, !drawer && s.half]}>
-        {onPresets ? (
-          <BarButton label={t('yourStations')} onPress={onPresets}>
-            <Icon.presets {...BAR_ICON} />
-          </BarButton>
-        ) : (
-          <View style={s.room} />
-        )}
-        <WindowControls />
-      </View>
+      <BarEnd half={!drawer} onPresets={onPresets} />
     </View>
   );
   if (!hasField) return bar;

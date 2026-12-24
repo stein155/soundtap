@@ -3,7 +3,7 @@
 
 // Package settings persists SoundTap's own preferences, one versioned JSON file with
 // migrations: the speaker's name and the names of its inputs, the UI language, the volume
-// and bass restored at boot, the ST20 standby display, the alarm, the multiroom
+// and bass restored at boot, the ST20 standby display, the alarms, the multiroom
 // preferences, the integrations other apps play through, the stereo channel, the AUX
 // input's name, the MQTT bridge and the crash report opt-in. Playback state, presets and
 // favourites live elsewhere.
@@ -45,9 +45,13 @@ type Settings struct {
 	// Display is the ST20 standby screen. Absent from an older settings file, in which
 	// case the zero value applies — see Display for why that zero value is deliberate.
 	Display Display `json:"display"`
-	// Alarm wakes the speaker with a preset. Read it through AlarmConfig: an older
-	// settings file has no alarm at all, and its zero value is not the default.
+	// Alarm is the one alarm a speaker had before Alarms, kept as the first of those on a
+	// preset (SetWakeAlarms). Read it through AlarmConfig: an older settings file has no
+	// alarm at all, and its zero value is not the default.
 	Alarm Alarm `json:"alarm"`
+	// Alarms wake the speaker. Read them through WakeAlarms: nil is a file from before the
+	// list, whose one alarm is Alarm.
+	Alarms []WakeAlarm `json:"alarms,omitzero"`
 	// Multiroom holds the group preferences; see Multiroom for why it stores the
 	// inverse of what the UI shows.
 	Multiroom Multiroom `json:"multiroom"`

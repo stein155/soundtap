@@ -65,6 +65,8 @@ func schemaContract() map[string]reflect.Type {
 		"WifiNetwork":       reflect.TypeFor[speaker.WifiNetwork](),
 		"Display":           reflect.TypeFor[settings.Display](),
 		"Alarm":             reflect.TypeFor[settings.Alarm](),
+		"WakeAlarm":         reflect.TypeFor[settings.WakeAlarm](),
+		"AlarmItem":         reflect.TypeFor[speaker.Item](),
 		"MultiroomClient":   reflect.TypeFor[multiroom.Client](),
 		"FirmwareReport":    reflect.TypeFor[firmware.Report](),
 		"UPnPServer":        reflect.TypeFor[upnp.MediaServer](),

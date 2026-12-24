@@ -3,9 +3,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { getPresets, getSettings } from '../lib/api';
+import { alarmsOf } from '../lib/alarms';
 import { useI18n, type TranslateFn } from '../lib/i18n';
 import {
-  alarmAfterCopy,
+  alarmsAfterCopy,
   copyable,
   copyChanges,
   replacePresets,
@@ -13,7 +14,7 @@ import {
   type Slots,
 } from '../lib/presets';
 import { spotifyStatus, statusView } from '../lib/spotify';
-import type { AlarmConfig, Preset } from '../lib/types';
+import type { Preset, WakeAlarm } from '../lib/types';
 import { refreshResource } from './speaker/store';
 import { useNotify } from './useNotify';
 import { speakerArg, type Room } from './useRooms';
@@ -21,7 +22,7 @@ import { speakerArg, type Room } from './useRooms';
 // What a speaker holds before the copy.
 interface Held {
   presets: Slots;
-  alarm: AlarmConfig;
+  alarms: readonly WakeAlarm[];
   // Whether Spotify plays there; false when it could not say.
   spotify: boolean;
 }
@@ -40,8 +41,8 @@ export interface CopyTarget {
   state: 'reading' | 'silent' | 'same' | 'changes';
   // The slots the copy changes there.
   changes: number[];
-  // The alarm there, when it plays another preset after the copy.
-  alarm: { time: string; plays: Preset } | null;
+  // The alarms there that play another preset after the copy.
+  alarms: { time: string; plays: Preset }[];
   // A Spotify preset goes there, and that speaker is not linked to Spotify.
   linkSpotify: boolean;
   picked: boolean;
@@ -88,7 +89,7 @@ async function readHeld(speaker: string): Promise<Held | null> {
       () => false
     ),
   ]);
-  return presets && settings ? { presets, alarm: settings.alarm, spotify } : null;
+  return presets && settings ? { presets, alarms: alarmsOf(settings).list, spotify } : null;
 }
 
 // One speaker's row: what the copy would change on it.
@@ -97,17 +98,16 @@ function targetOf(
   from: Slots,
   held: Held | null | undefined
 ): Omit<CopyTarget, 'picked' | 'outcome'> {
-  const nothing = { room, changes: [], alarm: null, linkSpotify: false };
+  const nothing = { room, changes: [], alarms: [], linkSpotify: false };
   if (!room.online || held === null) return { ...nothing, state: 'silent' };
   if (!held) return { ...nothing, state: 'reading' };
   const changes = copyChanges(from, held.presets);
   if (changes.length === 0) return { ...nothing, state: 'same' };
-  const plays = alarmAfterCopy(held.alarm, from, held.presets);
   return {
     room,
     state: 'changes',
     changes,
-    alarm: plays && { time: held.alarm.time, plays },
+    alarms: alarmsAfterCopy(held.alarms, from, held.presets),
     linkSpotify: !held.spotify && changes.some((slot) => from[slot - 1]?.source === 'SPOTIFY'),
   };
 }

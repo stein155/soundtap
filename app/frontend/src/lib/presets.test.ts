@@ -3,8 +3,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from './api';
-import { alarmAfterCopy, copyable, copyChanges, replacePresets, type Slots } from './presets';
-import type { Preset } from './types';
+import { alarmsAfterCopy, copyable, copyChanges, replacePresets, type Slots } from './presets';
+import type { Preset, WakeAlarm } from './types';
 
 vi.mock('./api', () => ({
   getPresets: vi.fn(),
@@ -37,7 +37,7 @@ const other = (slot: number): Preset => ({
   location: '4$1',
   logo: '',
 });
-const alarm = { enabled: true, time: '07:00', slot: 1 };
+const alarm: WakeAlarm = { id: 'a', enabled: true, time: '07:00', days: [], slot: 1 };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -60,23 +60,34 @@ describe('copyChanges', () => {
   });
 });
 
-describe('alarmAfterCopy', () => {
-  it('is the preset the alarm plays instead', () => {
+describe('alarmsAfterCopy', () => {
+  it('is the preset an alarm plays instead', () => {
     const kink = station(1, 's1');
-    expect(alarmAfterCopy(alarm, [kink], [station(1, 's9')])).toBe(kink);
+    expect(alarmsAfterCopy([alarm], [kink], [station(1, 's9')])).toEqual([
+      { time: '07:00', plays: kink },
+    ]);
   });
 
   it('is nothing for an alarm that is off, or that plays the same', () => {
-    expect(alarmAfterCopy({ ...alarm, enabled: false }, [station(1, 's1')], [null])).toBeNull();
+    const off = { ...alarm, enabled: false };
+    expect(alarmsAfterCopy([off], [station(1, 's1')], [null])).toEqual([]);
     const to = [station(1, 's1'), null];
-    expect(alarmAfterCopy(alarm, [null, station(2, 's2')], to)).toBeNull();
+    expect(alarmsAfterCopy([alarm], [null, station(2, 's2')], to)).toEqual([]);
   });
 
   // An alarm on an empty preset plays the first one there is.
   it('follows an alarm whose own preset is empty', () => {
     const first = station(1, 's1');
     const to = [null, station(2, 's9'), null];
-    expect(alarmAfterCopy({ ...alarm, slot: 3 }, [first], to)).toBe(first);
+    expect(alarmsAfterCopy([{ ...alarm, slot: 3 }], [first], to)).toEqual([
+      { time: '07:00', plays: first },
+    ]);
+  });
+
+  it('leaves out an alarm that plays something of its own', () => {
+    const item = { source: 'TUNEIN', name: 'Jazz', location: 's5', art: '' };
+    const own: WakeAlarm = { id: 'b', enabled: true, time: '08:00', days: [], item };
+    expect(alarmsAfterCopy([own], [station(1, 's1')], [station(1, 's9')])).toEqual([]);
   });
 });
 

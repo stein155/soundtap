@@ -17,7 +17,7 @@ ST20 means the SoundTouch 20 Series I and II.
 | Presets | Yes | Yes | Yes | Yes | Radio, Spotify and media-server items. TuneIn and Spotify presets can be copied to your other speakers |
 | Recently played | Yes | Yes | Yes | Yes | Up to 50 entries |
 | MQTT | Yes | Yes | Yes | Yes | |
-| Alarm and sleep timer | Yes | Yes | Yes | Yes | |
+| Alarms and sleep timer | Yes | Yes | Yes | Yes | Up to 32 alarms per speaker, each with its own days, sound (a preset, TuneIn or Spotify) and volume |
 | Front-panel keypad | Yes | Yes | No | No | WLA: two buttons. ST300: the bar has no buttons; its remote's keys arrive over the processor link |
 | Status lamps | Yes | Yes | Yes | Yes | ST300: network status goes to the bar's processor, which drives its lamp |
 | Display with standby clock | No | Yes | No | No | |

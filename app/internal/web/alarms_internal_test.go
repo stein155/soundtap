@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/settings"
+	"github.com/stein155/soundtap/app/internal/speaker"
+)
+
+// wakeServer is alarmServer with a list of alarms, in UTC.
+func wakeServer(t *testing.T, alarms ...settings.WakeAlarm) (*Server, *countingBackend) {
+	t.Helper()
+
+	srv, spk := alarmServer(t, settings.Alarm{Enabled: false, Time: "07:00", Slot: 2, Timezone: ""}, "UTC")
+	srv.waits.alarmFallback = time.Hour
+
+	err := srv.settings.Update(func(next *settings.Settings) error {
+		settings.SetWakeAlarms(next, alarms)
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return srv, spk
+}
+
+// wake is an alarm on preset 2 at 07:00 on days.
+func wake(id string, days ...int) settings.WakeAlarm {
+	return settings.WakeAlarm{ID: id, Enabled: true, Time: "07:00", Days: days, Slot: 2}
+}
+
+// december is 07:00:05 UTC on a day of December 2026; the 21st is a Monday.
+func december(day int) time.Time { return time.Date(2026, 12, day, 7, 0, 5, 0, time.UTC) }
+
+func TestAlarmGoesOffOnItsDaysOnly(t *testing.T) {
+	t.Parallel()
+
+	srv, spk := wakeServer(t, wake("a", 1, 7))
+	for day, want := range map[int]bool{21: true, 22: false, 26: false, 27: true} {
+		if got := srv.checkAlarm(context.Background(), december(day)); got != want {
+			t.Errorf("%d December: went off = %v, want %v", day, got, want)
+		}
+	}
+
+	if got := spk.plays(); len(got) != 2 {
+		t.Fatalf("plays = %v, want two", got)
+	}
+}
+
+func TestSeveralAlarmsOnOneDay(t *testing.T) {
+	t.Parallel()
+
+	later := wake("b", 1)
+	later.Time = "07:30"
+	srv, spk := wakeServer(t, wake("a", 1), later, wake("twin", 1))
+	ctx := context.Background()
+
+	if !srv.checkAlarm(ctx, december(21)) || srv.checkAlarm(ctx, december(21).Add(20*time.Second)) {
+		t.Fatal("two alarms at one time did not go off as one")
+	}
+
+	if !srv.checkAlarm(ctx, december(21).Add(30*time.Minute)) {
+		t.Fatal("the second alarm of the day did not go off")
+	}
+
+	if got := spk.plays(); len(got) != 2 {
+		t.Fatalf("plays = %v, want two", got)
+	}
+}
+
+// An alarm without days goes off once and is then off; one whose day the speaker slept
+// through, without power, does not go off a day late.
+func TestAlarmWithoutDaysGoesOffOnce(t *testing.T) {
+	t.Parallel()
+
+	once, missed, undated := wake("once"), wake("missed"), wake("undated")
+	once.Date, missed.Date = "2026-12-22", "2026-12-20"
+	undated.Time = "07:30" // switched on before the clock was set
+
+	srv, spk := wakeServer(t, once, missed, undated)
+	ctx := context.Background()
+
+	if srv.checkAlarm(ctx, december(21)) {
+		t.Fatal("went off on another day than its own")
+	}
+
+	if !srv.checkAlarm(ctx, december(22)) || !srv.checkAlarm(ctx, december(22).Add(30*time.Minute)) {
+		t.Fatal("did not go off on its day")
+	}
+
+	for _, alarm := range srv.settings.Get().WakeAlarms() {
+		if alarm.Enabled || alarm.Date != "" {
+			t.Errorf("%s is still on: %+v", alarm.ID, alarm)
+		}
+	}
+
+	if srv.checkAlarm(ctx, december(23)) || len(spk.plays()) != 2 {
+		t.Fatalf("plays = %v, want two", spk.plays())
+	}
+}
+
+func TestAlarmPlaysWhatIsOnNoPreset(t *testing.T) {
+	t.Parallel()
+
+	alarm := wake("a", 1)
+	alarm.Slot, alarm.Item = 0, &speaker.Item{Source: "TUNEIN", Name: "Radio 5", Location: "s5", Art: ""}
+	srv, spk := wakeServer(t, alarm)
+
+	if !srv.checkAlarm(context.Background(), december(21)) {
+		t.Fatal("alarm did not go off")
+	}
+
+	playing, err := spk.NowPlaying(context.Background())
+	if err != nil || playing.Source != "TUNEIN" || playing.Station != "Radio 5" || len(spk.plays()) != 0 {
+		t.Fatalf("plays %+v (%v), presets %v", playing, err, spk.plays())
+	}
+}
+
+// An alarm's own volume holds while it rings: louder or softer than the speaker was, which
+// gets its level back.
+func TestAlarmPlaysAtItsOwnVolume(t *testing.T) {
+	t.Parallel()
+
+	alarm := wake("a", 1)
+	alarm.Volume = 12
+	srv, spk := wakeServer(t, alarm)
+	ctx := context.Background()
+
+	_ = spk.SetVolume(ctx, 40)
+
+	if !srv.checkAlarm(ctx, december(21)) {
+		t.Fatal("alarm did not go off")
+	}
+
+	if v, _ := spk.Volume(ctx); v != 12 {
+		t.Fatalf("volume = %d, want the alarm's 12", v)
+	}
+
+	err := srv.enterStandby(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, "the old volume", func() bool {
+		v, _ := spk.Volume(ctx)
+
+		return v == 40
+	})
+}
+
+// An alarm that starts softly gets to its volume, and stops where someone sets it.
+func TestAlarmStartsSoftly(t *testing.T) {
+	t.Parallel()
+
+	for name, turnTo := range map[string]int{"left alone": 0, "turned down": 1} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			alarm := wake("a", 1)
+			alarm.Volume, alarm.FadeMinutes = 9, 5
+			srv, spk := wakeServer(t, alarm)
+			ctx := context.Background()
+
+			srv.waits.alarmFadeStep = 5 * time.Millisecond
+			if turnTo > 0 {
+				srv.waits.alarmFadeStep = time.Hour // the test steps itself
+			}
+
+			_ = spk.SetVolume(ctx, 40)
+
+			if !srv.checkAlarm(ctx, december(21)) {
+				t.Fatal("alarm did not go off")
+			}
+
+			if turnTo == 0 {
+				eventually(t, "the alarm's volume", func() bool {
+					v, _ := spk.Volume(ctx)
+
+					return v == 9
+				})
+
+				return
+			}
+
+			if v, _ := spk.Volume(ctx); v != alarmFadeStart {
+				t.Fatalf("starts at %d, want %d", v, alarmFadeStart)
+			}
+
+			if !srv.alarmStep(ctx, alarmFadeStart+1) {
+				t.Fatal("did not turn up")
+			}
+
+			_ = spk.SetVolume(ctx, turnTo)
+
+			if srv.alarmStep(ctx, alarmFadeStart+2) {
+				t.Fatal("turned up over a level somebody set")
+			}
+		})
+	}
+}
+
+func TestAlarmAPI(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := wakeServer(t)
+	srv.clock = func() time.Time { return december(21) }
+	handler := srv.Handler()
+
+	call := func(method, path, body string, want int) settings.WakeAlarm {
+		t.Helper()
+
+		rec := radioDo(t, handler, method, path, body)
+		if rec.Code != want {
+			t.Fatalf("%s %s %s = %d %s, want %d", method, path, body, rec.Code, rec.Body, want)
+		}
+
+		var alarm settings.WakeAlarm
+
+		if want == http.StatusOK {
+			err := json.Unmarshal(rec.Body.Bytes(), &alarm)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		return alarm
+	}
+
+	// Its time is still to come today, or passed.
+	later := call(http.MethodPost, "/api/alarms", `{"enabled":true,"time":"08:00","slot":2}`, http.StatusOK)
+	passed := call(http.MethodPost, "/api/alarms", `{"enabled":true,"time":"06:00","slot":2}`, http.StatusOK)
+
+	if later.Date != "2026-12-21" || passed.Date != "2026-12-22" || later.ID == "" || later.ID == passed.ID {
+		t.Fatalf("stored %+v and %+v", later, passed)
+	}
+
+	changed := call(http.MethodPut, "/api/alarms/"+later.ID,
+		`{"enabled":true,"time":"08:15","days":[5,1],"slot":2,"volume":16,"fadeMinutes":5,`+
+			`"name":" Werk "}`, http.StatusOK)
+	if changed.ID != later.ID || changed.Date != "" || changed.Name != "Werk" || changed.Days[0] != 1 {
+		t.Fatalf("changed = %+v", changed)
+	}
+
+	for _, bad := range []string{
+		`{}`, `{"enabled":true,"time":"08:00"}`, `{"enabled":true,"time":"08:00","slot":2,"days":[8]}`,
+		`{"enabled":true,"time":"08:00","slot":2,"snooze":true}`,
+		`{"enabled":true,"time":"08:00","item":{"source":"AUX","name":"x","location":"y","art":""}}`,
+	} {
+		call(http.MethodPost, "/api/alarms", bad, http.StatusBadRequest)
+	}
+
+	call(http.MethodPut, "/api/alarms/none", `{"enabled":true,"time":"08:00","slot":2}`, http.StatusNotFound)
+	call(http.MethodDelete, "/api/alarms/none", "", http.StatusNotFound)
+	call(http.MethodDelete, "/api/alarms/"+passed.ID, "", http.StatusNoContent)
+
+	if got := srv.settings.Get().WakeAlarms(); len(got) != 1 || got[0].ID != later.ID {
+		t.Fatalf("alarms = %+v", got)
+	}
+
+	for range settings.MaxAlarms - 1 {
+		call(http.MethodPost, "/api/alarms", `{"enabled":false,"time":"08:00","slot":2}`, http.StatusOK)
+	}
+
+	call(http.MethodPost, "/api/alarms", `{"enabled":false,"time":"08:00","slot":2}`, http.StatusBadRequest)
+}
+
+// Switching off or deleting the alarm that rings dismisses it; another one does not.
+func TestAlarmAPIDismissesTheRingingAlarm(t *testing.T) {
+	t.Parallel()
+
+	for _, method := range []string{http.MethodPut, http.MethodDelete} {
+		srv, _ := wakeServer(t, wake("a", 1), wake("b", 2))
+		handler := srv.Handler()
+		run := srv.newAlarmRun(context.Background(), "a")
+
+		const off = `{"enabled":false,"time":"07:00","days":[1],"slot":2}`
+
+		radioDo(t, handler, method, "/api/alarms/b", off)
+
+		if run.Err() != nil {
+			t.Fatalf("%s of another alarm dismissed the one that rings", method)
+		}
+
+		radioDo(t, handler, method, "/api/alarms/a", off)
+
+		if run.Err() == nil {
+			t.Fatalf("%s of the ringing alarm did not dismiss it", method)
+		}
+	}
+}

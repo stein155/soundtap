@@ -29,8 +29,11 @@ export interface SearchMode {
 interface Props {
   readonly mode: SearchMode;
   readonly speaker: string;
-  readonly onMenu: () => void;
-  readonly onPresets: () => void;
+  // The app's menu and presets, in the bar of a main page; left out while picking.
+  readonly onMenu?: (() => void) | undefined;
+  readonly onPresets?: (() => void) | undefined;
+  // A page to choose from (what an alarm plays) instead of one to play from: back leaves it.
+  readonly picking?: boolean;
   readonly onClose: () => void;
   readonly onPick: (station: Station) => void;
   readonly onHoldStation?: ((station: Station) => void) | undefined;
@@ -173,6 +176,7 @@ function TuneInPage({
   onPick,
   onHold,
   onLeave,
+  picking,
 }: {
   readonly tunein: ReturnType<typeof useTuneInBrowser>;
   readonly inSearch: boolean;
@@ -183,6 +187,7 @@ function TuneInPage({
   readonly onPick: (station: Station) => void;
   readonly onHold?: ((station: Station) => void) | undefined;
   readonly onLeave: () => void;
+  readonly picking: boolean;
 }) {
   const { t } = useI18n();
   const atTop = !inSearch && !tunein.canGoUp;
@@ -207,7 +212,7 @@ function TuneInPage({
           onHold={onHold}
         />
       )}
-      {inSearch && <PlayFromLinkRow onPress={() => setCustom(true)} />}
+      {inSearch && !picking && <PlayFromLinkRow onPress={() => setCustom(true)} />}
       <CustomStationPage
         open={custom}
         onBack={() => setCustom(false)}
@@ -215,6 +220,39 @@ function TuneInPage({
         onPick={onPick}
       />
     </>
+  );
+}
+
+// Where back goes: up the open tree, and at its top out of a page to choose from.
+const wayUp = (
+  { canGoUp, goUp }: { readonly canGoUp: boolean; readonly goUp: () => void },
+  leave: (() => void) | undefined
+): (() => void) | undefined => (canGoUp ? goUp : leave);
+
+// The bar over a service's page, or over the search in it: the logo before the word, TuneIn's
+// as a small badge.
+function ServiceBar({
+  service,
+  field,
+  ...bar
+}: {
+  readonly service: Service;
+  readonly field: ReactElement | undefined;
+  readonly onMenu: () => void;
+  readonly onPresets: (() => void) | undefined;
+  readonly onBack: (() => void) | undefined;
+  readonly onCloseField: () => void;
+}): ReactElement {
+  const { t } = useI18n();
+  const { icon, label } = BRANDS[service];
+  return (
+    <TopBar
+      {...bar}
+      icon={icon}
+      badge={field !== undefined && service === 'tunein'}
+      title={field === undefined ? label : t('searchTitle')}
+      field={field}
+    />
   );
 }
 
@@ -236,6 +274,7 @@ export function SearchSheet({
   onHoldSpotify,
   onPlaySpotify,
   player,
+  picking = false,
 }: Props): ReactElement {
   const { t, lang } = useI18n();
   const { service, searching, input, leftSearch, openSearch, leaveSearch } = useOpening(mode);
@@ -255,33 +294,32 @@ export function SearchSheet({
     find.setQuery('');
     leaveSearch();
   };
-  const searchField = (
-    <SearchField
-      input={input}
-      query={find.query}
-      setQuery={find.setQuery}
-      placeholder={t(service === 'tunein' ? 'searchPlaceholder' : 'spotifySearchPlaceholder')}
-    />
-  );
-  let up: (() => void) | undefined = browser.canGoUp ? browser.goUp : undefined;
-  if (inSearch) up = closeSearch;
+  const up = inSearch ? closeSearch : wayUp(browser, picking ? onClose : undefined);
   useEscape(true, up ?? onClose);
   return (
     <Sheet
       scrollKey={scrollKeyOf(service, inSearch, tunein, spotify)}
       label={BRANDS[service].label}
       bar={
-        <TopBar
-          onMenu={onMenu}
+        <ServiceBar
+          service={service}
+          onMenu={onMenu ?? onClose}
           onPresets={onPresets}
-          // The search's title: the logo before the word, TuneIn's as a small badge.
-          icon={BRANDS[service].icon}
-          badge={inSearch && service === 'tunein'}
-          title={inSearch ? t('searchTitle') : BRANDS[service].label}
           // Back and Escape leave the search, and what was typed, before the page.
           onBack={up}
           onCloseField={closeSearch}
-          field={inSearch ? searchField : undefined}
+          field={
+            inSearch ? (
+              <SearchField
+                input={input}
+                query={find.query}
+                setQuery={find.setQuery}
+                placeholder={t(
+                  service === 'tunein' ? 'searchPlaceholder' : 'spotifySearchPlaceholder'
+                )}
+              />
+            ) : undefined
+          }
         />
       }
     >
@@ -295,12 +333,14 @@ export function SearchSheet({
           onPick={pick}
           onHold={onHoldStation}
           onLeave={onClose}
+          picking={picking}
         />
       ) : (
         <SpotifyLibrary
           library={spotify}
           player={player}
           searching={inSearch}
+          picking={picking}
           search={{ open: openSearch, takeFocus: leftSearch }}
         />
       )}

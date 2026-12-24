@@ -52,6 +52,9 @@ const CRASH = {
   url: 'https://github.com/stein155/soundtap/issues/new',
 };
 
+// A new alarm on Woonkamer, up to its first step.
+const NEW_ALARM = [/^Woonkamer/u, /^Alarms/u, 'Add alarm'];
+
 // What each screen takes to reach from the home page.
 const SCENES = {
   home: () => Promise.resolve(),
@@ -108,7 +111,12 @@ const SCENES = {
   settings: (p) => settings(p),
   'settings-speaker': (p) => settings(p, /^Woonkamer/u),
   'settings-sound': (p) => settings(p, /^Woonkamer/u, /^Sound/u),
-  'settings-alarm': (p) => settings(p, /^Woonkamer/u, /^Alarm/u),
+  'settings-alarms': (p) => settings(p, /^Woonkamer/u, /^Alarms/u),
+  'settings-alarm': (p) => settings(p, /^Woonkamer/u, /^Alarms/u, /^7:00/u),
+  'settings-alarm-when': (p) => settings(p, ...NEW_ALARM),
+  'settings-alarm-what': (p) => settings(p, ...NEW_ALARM, 'Next'),
+  'settings-alarm-pick': (p) => settings(p, ...NEW_ALARM, 'Next', /^TuneIn/u),
+  'settings-alarm-loud': (p) => settings(p, ...NEW_ALARM, 'Next', 'Next', 'Advanced'),
   'settings-stereo-pair': (p) => settings(p, /^Woonkamer/u, /^Stereo pair/u),
   'settings-wifi': (p) => settings(p, /^Woonkamer/u, /^Wi-Fi/u),
   'settings-updates': (p) => settings(p, /^Woonkamer/u, /^Updates/u),

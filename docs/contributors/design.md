@@ -104,7 +104,7 @@ volume keys in a group; volume steps without a glide; start in standby after a p
 reset clears user settings and credentials and keeps the speaker's codec calibration and
 manufacturing data ([ADR 0012](../decisions/0012-single-dac-writer.md)). Different from stock on
 purpose: Snapcast multiroom instead of Bose zones, the ST20 standby clock,
-every extra (alarm, sleep timer, notifications, MQTT), optional protected management frames
+every extra (alarms, sleep timer, notifications, MQTT), optional protected management frames
 ([ADR 0136](../decisions/0136-every-network-stock-joined-and-wpa3.md); no WPA3, by the owner's decision of 2026-12-01), updates started only by hand, no low-power
 standby on a long POWER hold, the Volume down + preset chords only for presets 1, 2 and 4, and no
 stock `:8090` API.
@@ -463,8 +463,9 @@ and sets each client's Snapcast latency to that report plus what its blocks miss
 
 Anything that has to happen later or for the whole house runs on each speaker, not in
 the page ([ADR 0029](../decisions/0029-speaker-side-timers-and-household-prefs.md)): the
-sleep timer (`/api/sleep`), the alarm and the group preferences (`alarm` and `multiroom`
-in `/api/settings`), and the power switch (`/api/power`). A leader with `syncVolume`
+sleep timer (`/api/sleep`), the alarms (`/api/alarms`,
+[ADR 0147](../decisions/0147-several-alarms-each-with-its-own-sound.md)), the group
+preferences (`multiroom` in `/api/settings`), and the power switch (`/api/power`). A leader with `syncVolume`
 steps its followers' volume when a `POST /api/volume` carries `"group": true` (the group
 slider; a per-room slider does not forward); without `keepGroups` it releases them on
 every standby, whatever caused it. A stereo pair keeps its follower and synchronises group

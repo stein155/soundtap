@@ -62,6 +62,7 @@ const (
 // serverWaits are a Server's waits a test shortens; zero is the default.
 type serverWaits struct {
 	alarmFallback time.Duration // alarmFallbackAfter
+	alarmFadeStep time.Duration // one step of an alarm's soft start; 0 is what the alarm asks
 	spotifyAck    time.Duration // spotifyAckWait
 	sseWrite      time.Duration // sseWriteTimeout
 }
@@ -243,16 +244,19 @@ type Server struct {
 	offSlack time.Duration
 	// clock is the wall clock the alarm reads (alarm.go); nil means time.Now.
 	clock func() time.Time
-	// alarmFired is the "date time" key of the last alarm that went off, so one alarm
-	// minute plays its preset once however many ticks land inside it.
+	// alarmFired is, per alarm id, the "date time" key it last went off at, so one alarm
+	// minute plays once however many ticks land inside it.
 	alarmMu    sync.Mutex
-	alarmFired string
+	alarmFired map[string]string
 	// alarmStop ends the running alarm's fallback (dismissAlarm).
 	alarmStop context.CancelFunc
-	// alarmRaised says the alarm turned the volume up from alarmRaisedFrom; dismissing
-	// the alarm puts that level back.
+	// alarmRinging is the id of the alarm alarmStop ends.
+	alarmRinging string
+	// alarmRaised says the alarm changed the volume from alarmRaisedFrom to alarmLevel;
+	// dismissing the alarm puts the old level back.
 	alarmRaised     bool
 	alarmRaisedFrom int
+	alarmLevel      int
 	// sleepRetry is the pause between standby attempts of an expired sleep timer; zero
 	// means sleeptimer.RetryEvery.
 	sleepRetry time.Duration

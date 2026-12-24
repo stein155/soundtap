@@ -103,7 +103,14 @@ func (s *Speaker) pressKey(key string, origin speaker.Origin, guard func(*Status
 		return true
 	}
 
-	var notify func() // fired after the lock is released, never under it
+	return s.change(origin, guard, func() func() { return s.keyLocked(key) })
+}
+
+// change runs apply, which changes what plays, under the lock, and afterwards the hooks that
+// follow from the change. A guard, when there is one, must approve the state first; change
+// says whether it did. What apply returns is fired after the lock is released, never under it.
+func (s *Speaker) change(origin speaker.Origin, guard func(*StatusSnapshot) bool, apply func() func()) bool {
+	var notify func()
 
 	s.lock()
 
@@ -144,20 +151,28 @@ func (s *Speaker) pressKey(key string, origin speaker.Origin, guard func(*Status
 		}
 	}()
 
-	switch key {
-	case keyMute, keyVolumeUp, "VOLUME_DOWN":
-		notify = s.volumeKeyLocked(key)
-	case keyPause, keyPlay, keyPlayPause, keyStop:
-		notify = s.transportKeyLocked(key)
-	case "POWER":
-		notify = s.powerKeyLocked()
-	case "AUX_INPUT", sourceBT, "SOURCE_TOGGLE":
-		s.sourceKeyLocked(key)
-	default:
-		notify = s.presetKeyLocked(key)
-	}
+	notify = apply()
 
 	return true
+}
+
+// keyLocked does what a key does; the caller holds the lock and fires what it returns
+// afterwards.
+func (s *Speaker) keyLocked(key string) func() {
+	switch key {
+	case keyMute, keyVolumeUp, "VOLUME_DOWN":
+		return s.volumeKeyLocked(key)
+	case keyPause, keyPlay, keyPlayPause, keyStop:
+		return s.transportKeyLocked(key)
+	case "POWER":
+		return s.powerKeyLocked()
+	case "AUX_INPUT", sourceBT, "SOURCE_TOGGLE":
+		s.sourceKeyLocked(key)
+
+		return nil
+	}
+
+	return s.presetKeyLocked(key)
 }
 
 // skipTrack forwards NEXT_TRACK/PREV_TRACK to the transport hook.
@@ -313,6 +328,11 @@ func (s *Speaker) presetKeyLocked(key string) func() {
 		return nil
 	}
 
+	return s.playLocked(&preset, slot)
+}
+
+// playLocked starts preset; slot is the key it is on, 0 for none. The caller holds the lock.
+func (s *Speaker) playLocked(preset *Preset, slot int) func() {
 	s.emptyPresetUntil = time.Time{} // clear any pending empty-slot feedback
 	if preset.Source != sourceSpotify {
 		s.applySourceLocked(preset.Source, preset.Location, preset.Name, preset.Art)

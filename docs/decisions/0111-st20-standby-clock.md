@@ -68,7 +68,7 @@ Alternatives that lost:
   install from stock that had a zone; a speaker without either has no zone and no clock.
 - The speaker never guesses where it is and contacts no service for the clock beyond NTP.
 - Saving the display settings from a browser in another timezone moves the clock to that zone.
-  An alarm keeps its own timezone field (`settings.Alarm`), used only when the display has no
+  An alarm keeps its own timezone field (`settings.WakeAlarm`), used only when the display has no
   zone.
 - The built-in zone data adds about 450 KB to `soundtapd`.
 

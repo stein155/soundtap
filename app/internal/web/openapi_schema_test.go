@@ -40,9 +40,16 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 		t.Fatalf("add favorite: %d %s", rec.Code, rec.Body)
 	}
 
+	const alarm = `{"enabled":true,"time":"07:00","volume":16,` +
+		`"item":{"source":"TUNEIN","name":"Radio 2","location":"s12345","art":""}}`
+	if rec := do(t, handler, "POST", "/api/alarms", alarm); rec.Code != 200 {
+		t.Fatalf("add alarm: %d %s", rec.Code, rec.Body)
+	}
+
 	for _, path := range []string{
 		"/api/info", "/api/version", "/api/settings", "/api/now", "/api/presets", "/api/recent",
-		"/api/favorites", "/api/volume", "/api/sleep", "/api/devices", "/api/channel", "/api/position", "/api/health",
+		"/api/favorites", "/api/alarms",
+		"/api/volume", "/api/sleep", "/api/devices", "/api/channel", "/api/position", "/api/health",
 	} {
 		checkResponse(t, spec, path, do(t, handler, "GET", path, ""))
 	}

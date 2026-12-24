@@ -23,13 +23,14 @@ import { Disc, SheetBody } from '../SpeakersSheet/parts';
 import { p } from './look';
 
 // What a speaker's row says under its name before the copy.
-function before({ state, changes, alarm, linkSpotify }: CopyTarget, t: TranslateFn): string[] {
+function before({ state, changes, alarms, linkSpotify }: CopyTarget, t: TranslateFn): string[] {
   if (state === 'reading') return [t('loading')];
   if (state === 'silent') return [t('offline')];
   if (state === 'same') return [t('copyPresetsSame')];
   return [
     t('copyPresetsChanges', { slots: slotList(changes) }),
-    ...(alarm ? [t('copyPresetsAlarm', { time: alarm.time, name: alarm.plays.name })] : []),
+    // Two alarms can say the same: one line.
+    ...new Set(alarms.map(({ time, plays }) => t('copyPresetsAlarm', { time, name: plays.name }))),
     ...(linkSpotify ? [t('copyPresetsSpotify')] : []),
   ];
 }

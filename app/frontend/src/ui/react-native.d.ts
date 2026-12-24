@@ -46,6 +46,11 @@ export interface LayoutChangeEvent {
   nativeEvent: { layout: { x: number; y: number; width: number; height: number } };
 }
 
+// Where a scroller stands (onScroll).
+export interface ScrollEvent {
+  nativeEvent: { contentOffset: { x: number; y: number } };
+}
+
 // A scroller as react-native-web gives it to a ref.
 export interface ScrollViewInstance {
   scrollTo: (to: { x?: number; y?: number; animated?: boolean }) => void;
@@ -195,8 +200,13 @@ export const ScrollView: ComponentType<
     horizontal?: boolean | undefined;
     showsHorizontalScrollIndicator?: boolean | undefined;
     showsVerticalScrollIndicator?: boolean | undefined;
-    onScroll?:
-      ((e: { nativeEvent: { contentOffset: { x: number; y: number } } }) => void) | undefined;
+    onScroll?: ((e: ScrollEvent) => void) | undefined;
+    // The app only: the web snaps by its style (tokens.ts, wheel).
+    snapToInterval?: number | undefined;
+    decelerationRate?: 'fast' | 'normal' | undefined;
+    nestedScrollEnabled?: boolean | undefined;
+    contentOffset?: { x: number; y: number } | undefined;
+    tabIndex?: 0 | -1 | undefined;
     scrollEventThrottle?: number | undefined;
     ref?: Ref<ScrollViewInstance | null> | undefined;
     onLayout?: ((e: LayoutChangeEvent) => void) | undefined;

@@ -3,7 +3,8 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { saveSettings } from '../lib/api';
-import type { AlarmConfig, DisplayConfig, Preset, Settings, VersionInfo } from '../lib/types';
+import type { DisplayConfig, Preset, Settings, VersionInfo } from '../lib/types';
+import { browserZone } from '../lib/zone';
 import { usePageVisible } from './usePageVisible';
 import { useSpeakerResource } from './speaker/resource';
 import { refreshHeld, refreshResource, type Held } from './speaker/store';
@@ -17,11 +18,10 @@ export interface SpeakerForm {
   autoOff: number;
   // What the AUX input is called; empty is "AUX".
   auxName: string;
-  alarm: AlarmConfig;
   display: DisplayConfig | null;
 }
 
-const FIELDS = ['name', 'bass', 'autoOff', 'auxName', 'alarm', 'display'] as const;
+const FIELDS = ['name', 'bass', 'autoOff', 'auxName', 'display'] as const;
 
 // How often an open page rereads what the speaker reports.
 const REFRESH_MS = 15000;
@@ -30,8 +30,6 @@ const REST_WAIT_MS = 2500;
 
 const differs = (a: SpeakerForm, b: SpeakerForm, field: keyof SpeakerForm) =>
   JSON.stringify(a[field]) !== JSON.stringify(b[field]);
-
-const browserZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
 
 // The standby clock shows, as on stock, in this browser's zone. A panel that has no zone
 // yet gets it once, without waiting for a Save.
@@ -48,7 +46,6 @@ const formFrom = (s: Settings, fallbackName: string): SpeakerForm => ({
   bass: s.bass?.actual ?? 0,
   autoOff: s.autoOff,
   auxName: s.auxName,
-  alarm: s.alarm,
   display: s.hasDisplay ? s.display : null,
 });
 
@@ -204,10 +201,7 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
       if (differs(sent, base.form, field) && sent[field] !== null)
         patch[field] = field === 'name' ? sent.name.trim() : sent[field];
     if (patch.name === '') delete patch.name;
-    // A speaker's own clock is UTC: the alarm is read in the zone of the browser it was
-    // set from.
-    if (patch.alarm !== undefined) patch.alarm = { ...sent.alarm, timezone: browserZone() };
-    // The standby clock keeps this browser's time, like the alarm.
+    // The standby clock keeps this browser's time.
     if (sent.display && patch.display !== undefined)
       patch.display = { ...sent.display, timezone: browserZone() ?? '' };
     if (Object.keys(patch).length > 0) {

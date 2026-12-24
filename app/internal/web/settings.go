@@ -77,6 +77,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 
 	out["display"] = s.settings.Get().Display
 	out["alarm"] = s.settings.Get().AlarmConfig()
+	out["alarms"] = s.settings.Get().WakeAlarms()
 	out["multiroom"] = multiroomPrefsView(s.settings.Get().Multiroom)
 	in := s.settings.Get().Integrations
 	out["integrations"] = map[string]bool{"spotify": in.Spotify(), "airplay": in.AirPlay()}
@@ -303,7 +304,7 @@ func (p *settingsPatch) apply(next *settings.Settings) (string, error) {
 			return "invalid alarm", err
 		}
 
-		next.Alarm = a
+		settings.SetFirstAlarm(next, a)
 	}
 
 	if p.MQTT != nil {

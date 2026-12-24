@@ -64,6 +64,8 @@ func routeAccess() map[string]string {
 		"PUT /api/presets/{slot}": open, "DELETE /api/presets/{slot}": open,
 		"POST /api/presets/move": open, "DELETE /api/recent": open,
 		"POST /api/favorites": open, "DELETE /api/favorites": open,
+		"GET /api/alarms": open, "POST /api/alarms": open,
+		"PUT /api/alarms/{id}": open, "DELETE /api/alarms/{id}": open,
 		"POST /api/play/{slot}": open, "POST /api/play": open, "POST /api/key": open,
 		"POST /api/stop": open, "POST /api/power": open, "POST /api/sleep": open,
 		"POST /api/user-source": open, "POST /api/volume": open, "POST /api/mute": open,

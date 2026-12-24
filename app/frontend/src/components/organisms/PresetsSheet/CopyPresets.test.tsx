@@ -115,7 +115,7 @@ describe('CopyPresets', () => {
 
   it('says what an alarm there will play, and that Spotify is not linked there', async () => {
     vi.mocked(api.getSettings).mockResolvedValue(
-      settings({ alarm: { enabled: true, time: '07:00', slot: 1 } })
+      settings({ alarms: [{ id: 'a', enabled: true, time: '07:00', days: [1], slot: 1 }] })
     );
     vi.mocked(spotifyStatus).mockResolvedValue(status({ available: true }));
     openSheet([kitchen]);
