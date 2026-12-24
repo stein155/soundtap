@@ -259,9 +259,10 @@ type lpmLine struct {
 	skipped    func(int)
 }
 
-// add takes the bytes of one read, which returned at, and reads the frames they complete.
-func (l *lpmLine) add(chunk []byte, at time.Time) {
-	if at.Sub(l.last) >= lpmIdle {
+// add takes the bytes of one read that returned at arrived, and reads the frames they
+// complete.
+func (l *lpmLine) add(chunk []byte, arrived time.Time) {
+	if arrived.Sub(l.last) >= lpmIdle {
 		if l.afterFrame {
 			l.skip, l.buf = l.skip+len(l.buf), l.buf[:0]
 		} else if len(l.buf) > 0 {
@@ -271,7 +272,7 @@ func (l *lpmLine) add(chunk []byte, at time.Time) {
 		l.afterFrame = false
 	}
 
-	l.last = at
+	l.last = arrived
 	l.buf = append(l.buf, chunk...)
 
 	for len(l.buf) >= lpmFrameLen {

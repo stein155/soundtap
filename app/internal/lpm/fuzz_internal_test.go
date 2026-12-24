@@ -77,21 +77,21 @@ func (l *cutLine) Read(dst []byte) (int, error) {
 	return got, nil
 }
 
-// add splits b into chunks as cuts says (FuzzLPMFrames), the rest in one.
-func (l *cutLine) add(b, cuts []byte) {
+// add splits noise into chunks as cuts says (FuzzLPMFrames), the rest in one.
+func (l *cutLine) add(noise, cuts []byte) {
 	for _, cut := range cuts {
-		size := min(int(cut&0x7f)+1, len(b))
+		size := min(int(cut&0x7f)+1, len(noise))
 		if size == 0 {
 			return
 		}
 
-		l.chunks = append(l.chunks, b[:size])
+		l.chunks = append(l.chunks, noise[:size])
 		l.gaps = append(l.gaps, time.Duration(cut>>7)*time.Second)
-		b = b[size:]
+		noise = noise[size:]
 	}
 
-	if len(b) > 0 {
-		l.chunks = append(l.chunks, b)
+	if len(noise) > 0 {
+		l.chunks = append(l.chunks, noise)
 		l.gaps = append(l.gaps, 0)
 	}
 }
