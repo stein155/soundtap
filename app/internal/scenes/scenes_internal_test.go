@@ -229,6 +229,58 @@ func TestStampedFarAheadIsDroppedOnceTheClockIsSet(t *testing.T) {
 	}
 }
 
+// A scene taken with such a stamp is out of the list once the clock is set, as it is out of
+// what the other speakers are sent. A backup that has it brings it back to stay.
+func TestASceneStampedFarAheadIsGoneUntilABackupRestoresIt(t *testing.T) {
+	t.Parallel()
+
+	ahead := scene("Ahead")
+	ahead.ID = "ahead"
+
+	store := opened(t, -100*24*time.Hour)
+	store.synced = func() bool { return false }
+
+	_, err := store.Merge([]Record{{ID: ahead.ID, Rev: maxRev, Scene: &ahead}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := names(store); !slices.Equal(got, []string{"Ahead"}) {
+		t.Fatalf("before the clock is set scenes = %v, want the one taken", got)
+	}
+
+	store.now = func() time.Time { return time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC) }
+	store.synced = func() bool { return true }
+
+	if got := names(store); len(got) != 0 {
+		t.Fatalf("scenes = %v, want none: the record is not sent either", got)
+	}
+
+	if _, found := store.Get(ahead.ID); found {
+		t.Fatal("the scene stamped far ahead is still found")
+	}
+
+	err = store.Put(&ahead)
+	if !errors.Is(err, ErrNoScene) {
+		t.Fatalf("changing it: %v, want ErrNoScene", err)
+	}
+
+	err = store.Restore([]Scene{ahead})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	added(t, store, "Morning")
+
+	if got := names(Open(store.path)); !slices.Equal(got, []string{"Morning", "Ahead"}) {
+		t.Fatalf("after the restore and a write scenes = %v, want both", got)
+	}
+
+	if records := store.Records(); len(records) != 2 {
+		t.Fatalf("records %+v, want the restored scene and the new one", records)
+	}
+}
+
 // Until NTP sets it, a speaker's clock stands at the time its build was made, months back.
 // Scenes made since, here and on the other speakers, stay all the same.
 func TestAClockBehindKeepsLaterScenes(t *testing.T) {

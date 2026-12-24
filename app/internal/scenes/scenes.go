@@ -186,20 +186,22 @@ func (s *Store) All() []Scene {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return live(s.records)
+	return live(s.keptLocked())
 }
 
 // Get returns the scene with this id.
-func (s *Store) Get(id string) (Scene, bool) {
+func (s *Store) Get(sceneID string) (Scene, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	i := s.indexLocked(id)
+	kept := s.keptLocked()
+
+	i := index(kept, sceneID)
 	if i < 0 {
 		return Scene{}, false
 	}
 
-	return *s.records[i].Scene, true
+	return *kept[i].Scene, true
 }
 
 // Records returns the whole list for another speaker, deletions included.
@@ -223,7 +225,7 @@ func (s *Store) Add(made *Scene) (Scene, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if len(live(s.records)) >= Limit {
+	if len(live(s.keptLocked())) >= Limit {
 		return Scene{}, ErrTooMany
 	}
 
@@ -248,7 +250,7 @@ func (s *Store) Put(changed *Scene) error {
 	defer s.mu.Unlock()
 
 	scene := *changed
-	if s.indexLocked(scene.ID) < 0 {
+	if index(s.keptLocked(), scene.ID) < 0 {
 		return ErrNoScene
 	}
 
@@ -260,7 +262,7 @@ func (s *Store) Remove(sceneID string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.indexLocked(sceneID) < 0 {
+	if index(s.keptLocked(), sceneID) < 0 {
 		return ErrNoScene
 	}
 
@@ -273,10 +275,10 @@ func (s *Store) Merge(theirs []Record) ([]Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	kept := s.keptLocked()
+	kept, dropped := s.viewLocked()
 
-	next, changed := merged(kept, slices.DeleteFunc(slices.Clone(theirs), s.ahead))
-	if len(changed) == 0 && len(kept) == len(s.records) {
+	next, changed := merged(kept, slices.DeleteFunc(slices.Clone(theirs), s.ahead()))
+	if len(changed) == 0 && !dropped {
 		return nil, nil
 	}
 
@@ -289,15 +291,15 @@ func (s *Store) Restore(list []Scene) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	rev, back := s.nextRevLocked(), []Record{}
+	kept, rev, back := s.keptLocked(), s.nextRevLocked(), []Record{}
 
 	for i := range list {
-		if s.indexLocked(list[i].ID) < 0 {
+		if index(kept, list[i].ID) < 0 {
 			back = append(back, Record{ID: list[i].ID, Rev: rev, Scene: &list[i]})
 		}
 	}
 
-	next, changed := merged(s.keptLocked(), back)
+	next, changed := merged(kept, back)
 	if len(changed) == 0 {
 		return nil
 	}
@@ -305,9 +307,10 @@ func (s *Store) Restore(list []Scene) error {
 	return s.saveLocked(next)
 }
 
-// indexLocked is where the scene with this id is, -1 when there is none or it was deleted.
-func (s *Store) indexLocked(id string) int {
-	return slices.IndexFunc(s.records, func(r Record) bool { return r.ID == id && r.Scene != nil })
+// index is where the scene with this id is in records, -1 when there is none or it was
+// deleted.
+func index(records []Record, id string) int {
+	return slices.IndexFunc(records, func(r Record) bool { return r.ID == id && r.Scene != nil })
 }
 
 // nextRevLocked is the revision of a change made now: the time, or one past the highest this
@@ -328,17 +331,33 @@ func (s *Store) putLocked(record Record) error {
 	return s.saveLocked(next)
 }
 
-// ahead reports whether record is stamped more than aheadLimit past this speaker's
-// clock: no speaker of ours wrote it, and every change after it would count up past maxRev.
-// Until NTP has set the clock nothing is.
-func (s *Store) ahead(record Record) bool {
-	return s.synced() && record.Rev > s.now().Add(aheadLimit).UnixMilli()
+// ahead is the test for a record stamped more than aheadLimit past this speaker's clock: no
+// speaker of ours wrote it, and every change after it would count up past maxRev. Until NTP
+// has set the clock nothing is. The clock and its marker are read once, not per record.
+func (s *Store) ahead() func(Record) bool {
+	if !s.synced() {
+		return func(Record) bool { return false }
+	}
+
+	limit := s.now().Add(aheadLimit).UnixMilli()
+
+	return func(record Record) bool { return record.Rev > limit }
 }
 
 // keptLocked is the list without what is stamped too far ahead, which a speaker may have
-// taken before NTP set its clock.
+// taken before NTP set its clock. It is the one view of the list: what it leaves out is not
+// shown, counted, sent or found, and goes at the next write.
 func (s *Store) keptLocked() []Record {
-	return slices.DeleteFunc(slices.Clone(s.records), s.ahead)
+	kept, _ := s.viewLocked()
+
+	return kept
+}
+
+// viewLocked is keptLocked, and whether it left anything out.
+func (s *Store) viewLocked() ([]Record, bool) {
+	kept := slices.DeleteFunc(slices.Clone(s.records), s.ahead())
+
+	return kept, len(kept) != len(s.records)
 }
 
 // saveLocked persists next, then makes it the list.
