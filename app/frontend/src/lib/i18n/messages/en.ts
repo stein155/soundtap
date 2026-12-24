@@ -75,7 +75,7 @@ const en = {
   languageFailed: 'That language couldn’t be loaded. Try again.',
   about: 'About SoundTap',
   donationPurpose:
-    'Donations fund SoundTap and its Android app. Next goal: an iOS app available in the App Store.',
+    'Donations fund SoundTap and its Android app. An iOS app is planned; whether and when it reaches the App Store depends on sponsors.',
   supportSoundTap: 'Support SoundTap',
   aboutLicense: 'Open source under the GPL-3.0 licence.',
   aboutNotBose:

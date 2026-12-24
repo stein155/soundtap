@@ -74,7 +74,7 @@ const sv: Messages = {
   languageFailed: 'Språket kunde inte läsas in. Försök igen.',
   about: 'Om SoundTap',
   donationPurpose:
-    'Donationer stöder SoundTap och Android-appen. Nästa mål är en iOS-app i App Store.',
+    'Donationer stöder SoundTap och Android-appen. En iOS-app är planerad; om och när den kommer till App Store beror på sponsorer.',
   supportSoundTap: 'Stöd SoundTap',
   aboutLicense: 'Öppen källkod under GPL-3.0-licensen.',
   aboutNotBose:

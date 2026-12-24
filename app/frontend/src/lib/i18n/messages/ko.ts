@@ -73,7 +73,7 @@ const ko: Messages = {
   languageFailed: '이 언어를 불러올 수 없습니다. 다시 시도하십시오.',
   about: 'SoundTap 정보',
   donationPurpose:
-    '후원금은 SoundTap과 Android 앱 개발에 쓰입니다. 다음 목표는 App Store에 iOS 앱을 출시하는 것입니다.',
+    '후원금은 SoundTap과 Android 앱 개발에 쓰입니다. iOS 앱도 계획 중이며, App Store 출시 여부와 시기는 후원에 달려 있습니다.',
   supportSoundTap: 'SoundTap 후원하기',
   aboutLicense: 'GPL-3.0 라이선스의 오픈 소스입니다.',
   aboutNotBose:

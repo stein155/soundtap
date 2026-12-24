@@ -73,7 +73,7 @@ const sl: Messages = {
   languageFailed: 'Tega jezika ni bilo mogoče naložiti. Poskusite znova.',
   about: 'O SoundTapu',
   donationPurpose:
-    'Donacije podpirajo SoundTap in aplikacijo za Android. Naslednji cilj je aplikacija za iOS v trgovini App Store.',
+    'Donacije podpirajo SoundTap in aplikacijo za Android. Načrtovana je aplikacija za iOS; ali in kdaj bo prišla v trgovino App Store, je odvisno od sponzorjev.',
   supportSoundTap: 'Podpri SoundTap',
   aboutLicense: 'Odprta koda pod licenco GPL-3.0.',
   aboutNotBose:

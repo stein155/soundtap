@@ -69,7 +69,7 @@ const th: Messages = {
   languageFailed: 'โหลดภาษานี้ไม่ได้ ลองอีกครั้ง',
   about: 'เกี่ยวกับ SoundTap',
   donationPurpose:
-    'เงินบริจาคสนับสนุน SoundTap และแอป Android เป้าหมายต่อไปคือการเปิดตัวแอป iOS บน App Store',
+    'เงินบริจาคสนับสนุน SoundTap และแอป Android มีแผนจะทำแอป iOS ส่วนจะได้ขึ้น App Store หรือไม่และเมื่อใดขึ้นอยู่กับผู้สนับสนุน',
   supportSoundTap: 'สนับสนุน SoundTap',
   aboutLicense: 'โอเพนซอร์สภายใต้ใบอนุญาต GPL-3.0',
   aboutNotBose:

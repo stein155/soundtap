@@ -74,7 +74,7 @@ const nb: Messages = {
   languageFailed: 'Kunne ikke laste inn språket. Prøv igjen.',
   about: 'Om SoundTap',
   donationPurpose:
-    'Donasjoner støtter SoundTap og Android-appen. Neste mål er en iOS-app i App Store.',
+    'Donasjoner støtter SoundTap og Android-appen. En iOS-app er planlagt; om og når den kommer i App Store, avhenger av sponsorer.',
   supportSoundTap: 'Støtt SoundTap',
   aboutLicense: 'Åpen kildekode under GPL-3.0-lisensen.',
   aboutNotBose:

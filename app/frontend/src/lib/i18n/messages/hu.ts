@@ -74,7 +74,7 @@ const hu: Messages = {
   languageFailed: 'Ezt a nyelvet nem sikerült betölteni. Próbálja újra.',
   about: 'A SoundTap névjegye',
   donationPurpose:
-    'Az adományok a SoundTap és az Android-alkalmazás fejlesztését segítik. A következő cél egy iOS-alkalmazás az App Store-ban.',
+    'Az adományok a SoundTap és az Android-alkalmazás fejlesztését segítik. Egy iOS-alkalmazás is tervben van; hogy megjelenik-e az App Store-ban, és mikor, a támogatóktól függ.',
   supportSoundTap: 'A SoundTap támogatása',
   aboutLicense: 'Nyílt forráskódú, GPL-3.0 licenc alatt.',
   aboutNotBose:

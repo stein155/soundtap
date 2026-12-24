@@ -69,7 +69,7 @@ const zhHant: Messages = {
   languageFailed: '無法載入此語言，請再試一次。',
   about: '關於 SoundTap',
   donationPurpose:
-    '捐款支持 SoundTap 和 Android 版 App 的開發。下一個目標是在 App Store 上架 iOS 版 App。',
+    '捐款支持 SoundTap 和 Android 版 App 的開發。iOS 版 App 已在規劃中，能否以及何時上架 App Store 取決於贊助情況。',
   supportSoundTap: '支持 SoundTap',
   aboutLicense: '以 GPL-3.0 授權條款開放原始碼。',
   aboutNotBose:

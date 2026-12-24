@@ -69,7 +69,7 @@ const zhHans: Messages = {
   languageFailed: '无法加载该语言，请重试。',
   about: '关于 SoundTap',
   donationPurpose:
-    '捐款支持 SoundTap 和 Android 应用的开发。下一个目标是在 App Store 上架 iOS 应用。',
+    '捐款支持 SoundTap 和 Android 应用的开发。iOS 应用已在计划中，能否以及何时上架 App Store 取决于赞助情况。',
   supportSoundTap: '支持 SoundTap',
   aboutLicense: '基于 GPL-3.0 许可证的开源软件。',
   aboutNotBose:

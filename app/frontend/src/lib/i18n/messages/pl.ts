@@ -73,7 +73,7 @@ const pl: Messages = {
   languageFailed: 'Nie udało się wczytać tego języka. Spróbuj ponownie.',
   about: 'O SoundTap',
   donationPurpose:
-    'Darowizny wspierają rozwój SoundTap i aplikacji na Androida. Kolejny cel to aplikacja na iOS w App Store.',
+    'Darowizny wspierają rozwój SoundTap i aplikacji na Androida. Planowana jest aplikacja na iOS; czy i kiedy trafi do App Store, zależy od sponsorów.',
   supportSoundTap: 'Wesprzyj SoundTap',
   aboutLicense: 'Otwarte oprogramowanie na licencji GPL-3.0.',
   aboutNotBose:

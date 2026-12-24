@@ -74,7 +74,7 @@ const fi: Messages = {
   languageFailed: 'Kieltä ei voitu ladata. Yritä uudelleen.',
   about: 'Tietoja SoundTapista',
   donationPurpose:
-    'Lahjoitukset tukevat SoundTapin ja Android-sovelluksen kehitystä. Seuraava tavoite on iOS-sovellus App Storessa.',
+    'Lahjoitukset tukevat SoundTapin ja Android-sovelluksen kehitystä. iOS-sovellus on suunnitteilla; se, tuleeko se App Storeen ja milloin, riippuu sponsoreista.',
   supportSoundTap: 'Tue SoundTapia',
   aboutLicense: 'Avoin lähdekoodi GPL-3.0-lisenssillä.',
   aboutNotBose:

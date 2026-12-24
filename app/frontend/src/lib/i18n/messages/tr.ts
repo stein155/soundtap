@@ -73,7 +73,7 @@ const tr: Messages = {
   languageFailed: 'Bu dil yüklenemedi. Tekrar deneyin.',
   about: 'SoundTap hakkında',
   donationPurpose:
-    'Bağışlar SoundTap ve Android uygulamasının geliştirilmesini destekler. Sıradaki hedefimiz App Store’da bir iOS uygulaması.',
+    'Bağışlar SoundTap ve Android uygulamasının geliştirilmesini destekler. Bir iOS uygulaması planlanıyor; App Store’a gelip gelmeyeceği ve ne zaman geleceği sponsorlara bağlı.',
   supportSoundTap: 'SoundTap’i destekle',
   aboutLicense: 'GPL-3.0 lisansı altında açık kaynak.',
   aboutNotBose:

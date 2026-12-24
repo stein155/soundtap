@@ -74,7 +74,7 @@ const cs: Messages = {
   languageFailed: 'Tento jazyk se nepodařilo načíst. Zkuste to znovu.',
   about: 'O aplikaci SoundTap',
   donationPurpose:
-    'Dary podporují vývoj SoundTap a aplikace pro Android. Dalším cílem je aplikace pro iOS v App Storu.',
+    'Dary podporují vývoj SoundTap a aplikace pro Android. Plánujeme aplikaci pro iOS; zda a kdy se dostane do App Storu, záleží na sponzorech.',
   supportSoundTap: 'Podpořit SoundTap',
   aboutLicense: 'Software s otevřeným zdrojovým kódem pod licencí GPL-3.0.',
   aboutNotBose:

@@ -74,7 +74,7 @@ const ru: Messages = {
   languageFailed: 'Не удалось загрузить этот язык. Повторите попытку.',
   about: 'О SoundTap',
   donationPurpose:
-    'Пожертвования помогают развивать SoundTap и приложение для Android. Следующая цель — приложение для iOS в App Store.',
+    'Пожертвования помогают развивать SoundTap и приложение для Android. Приложение для iOS запланировано; появится ли оно в App Store и когда, зависит от спонсоров.',
   supportSoundTap: 'Поддержать SoundTap',
   aboutLicense: 'Открытый исходный код по лицензии GPL-3.0.',
   aboutNotBose:

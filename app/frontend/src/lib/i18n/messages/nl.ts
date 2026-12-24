@@ -75,7 +75,7 @@ const nl: Messages = {
   languageFailed: 'Die taal kon niet worden geladen. Probeer het opnieuw.',
   about: 'Over SoundTap',
   donationPurpose:
-    'Donaties steunen SoundTap en de Android-app. Ons volgende doel is een iOS-app in de App Store.',
+    'Donaties steunen SoundTap en de Android-app. Er is een iOS-app gepland; of en wanneer die in de App Store komt, hangt af van sponsors.',
   supportSoundTap: 'Steun SoundTap',
   aboutLicense: 'Open source, onder de GPL-3.0-licentie.',
   aboutNotBose:

@@ -77,7 +77,7 @@ const el: Messages = {
   languageFailed: 'Δεν ήταν δυνατή η φόρτωση αυτής της γλώσσας. Δοκιμάστε ξανά.',
   about: 'Πληροφορίες για το SoundTap',
   donationPurpose:
-    'Οι δωρεές στηρίζουν το SoundTap και την εφαρμογή Android. Επόμενος στόχος είναι μια εφαρμογή iOS στο App Store.',
+    'Οι δωρεές στηρίζουν το SoundTap και την εφαρμογή Android. Μια εφαρμογή iOS είναι στα σχέδια· αν και πότε θα φτάσει στο App Store εξαρτάται από τους χορηγούς.',
   supportSoundTap: 'Στηρίξτε το SoundTap',
   aboutLicense: 'Ανοιχτός κώδικας με άδεια GPL-3.0.',
   aboutNotBose:
