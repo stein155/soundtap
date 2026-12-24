@@ -115,8 +115,13 @@ multiple of 14 bytes long; a host firmware crashes on them.
 **The link** (`app/internal/abl`, `cmd/soundtapd/adapter.go`). soundtapd is the bus master in
 room A on `/dev/ttyS0` (`/dev/ttyS1` on the SCM adapter, where `ttyS0` is the BCO) at 19200 8N2, as stock's abl.ko is:
 - It polls every room that answers, plus one silent room in turn.
-- It reads its own echo back; a different echo is a collision.
+- It reads its own echo back; a different echo is a collision, and a frame of its own goes out
+  again, three times at most.
 - It sends its commands and its own datagrams.
+- The UART's driver (8250_omap) hands received bytes over 48 at a time, or once the line has been
+  quiet for about four byte times. So an echo arrives milliseconds late, together with the answer
+  to it: the link waits for that, times its own reply slot by the clock and leaves stock's silence
+  after every frame, also a long one.
 
 **Finding the host.** soundtapd broadcasts discovery queries and its own announcement (device id
 0x5000, `SOUNDTOUCH`).
@@ -131,8 +136,9 @@ room A on `/dev/ttyS0` (`/dev/ttyS1` on the SCM adapter, where `ttyS0` is the BC
 - **Host turns away:** when the host goes to its own source or off while the adapter played,
   SoundTap goes to standby.
 - **Volume and mute:** they go to the host (command 0x02, mapped per host class; mute as user
-  mute 0xFD/0xFE). The host's own volume changes come back from its poll replies, with stock's
-  600 ms echo guard. The SA-4's 8 s volume block after it turns on is kept. While a host is
+  mute 0xFD/0xFE). The host's own volume and mute come back from its poll replies, with stock's
+  600 ms echo guard, but not from a host that is off. The SA-4 ignores volume for 8 s after it
+  turns on; it gets SoundTap's volume and mute after that. While a host is
   known, the PCM, and on the SCM the codec, stay at full scale.
 
 **Remote control (Wave, CineMate).** Once such a host is found, SoundTap sends stock's

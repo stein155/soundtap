@@ -125,7 +125,7 @@ func TestAirplayStartupVolume(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	spk.MarkMuted()
+	spk.MarkMuted("lpm")
 
 	log := slog.New(slog.DiscardHandler)
 

@@ -28,7 +28,7 @@ func TestTimingIsStocks(t *testing.T) {
 }
 
 // TestOwnFrameWaitsTheReplySlot holds Cycle to the reply slot: after polling its own room the
-// master waits exactly 4 ticks, and only then sends its own frame.
+// master waits exactly 4 ticks from the end of the poll, and only then sends its own frame.
 func TestOwnFrameWaitsTheReplySlot(t *testing.T) {
 	t.Parallel()
 
@@ -56,8 +56,8 @@ func TestOwnFrameWaitsTheReplySlot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(line.written) != 2 || len(slept) == 0 || slept[0] != 4*100*time.Microsecond || before[0] != 1 {
-		t.Fatalf("wrote %d frames, slept %v with %v frames out, want 400µs between poll and frame",
+	if len(line.written) != 2 || len(slept) == 0 || slept[0] != 3*byteTime+4*100*time.Microsecond || before[0] != 1 {
+		t.Fatalf("wrote %d frames, slept %v with %v frames out, want the poll and 400µs between poll and frame",
 			len(line.written), slept, before)
 	}
 }

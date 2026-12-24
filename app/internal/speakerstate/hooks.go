@@ -92,12 +92,12 @@ func (s *Speaker) Muted() bool {
 	return s.muted
 }
 
-// MarkMuted records that something other than this daemon silenced the output, the soundbar's
-// processor. The processor already did the muting, so no volume hook fires: one would send it
-// level 0. Unmute, a raise or the MUTE key ends it.
-func (s *Speaker) MarkMuted() {
+// MarkMuted records that something other than this daemon silenced the output: by names it, the
+// soundbar's processor or the adapter's host. It already did the muting, so no volume hook
+// fires: one would send it level 0. Unmute, a raise or the MUTE key ends it.
+func (s *Speaker) MarkMuted(by string) {
 	s.lock()
-	s.origin.Name = "lpm"
+	s.origin.Name = by
 	changed := !s.muted
 	s.muted = true
 	notify := s.onPlayChange

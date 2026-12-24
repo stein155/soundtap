@@ -995,7 +995,7 @@ func TestStandbyKeepsTheSpeakersVolume(t *testing.T) {
 		sess.l.ownsVolume.Store(true)
 
 		_ = spk.SetVolume(ctx, 3)
-		spk.MarkMuted()
+		spk.MarkMuted("lpm")
 
 		report := make([]byte, lpmFrameLen)
 		binary.BigEndian.PutUint32(report[lpmPayloadAt:], 10)
@@ -1037,7 +1037,7 @@ func TestWakeKeepsAMutedSpeakerMuted(t *testing.T) {
 		sess.l.ownsVolume.Store(true)
 
 		_ = spk.SetVolume(ctx, 0)
-		spk.MarkMuted()
+		spk.MarkMuted("lpm")
 
 		run, cancel := context.WithCancel(ctx)
 		go sess.followPlayback(run)
@@ -1074,7 +1074,7 @@ func TestWakeHoldSendsTheSpeakersLevelBack(t *testing.T) {
 		sess.l.ownsVolume.Store(true)
 
 		_ = spk.SetVolume(ctx, 0)
-		spk.MarkMuted()
+		spk.MarkMuted("lpm")
 
 		run, cancel := context.WithCancel(ctx)
 		go sess.followPlayback(run)
@@ -1110,7 +1110,7 @@ func TestBarLevelIsTakenOverAfterTheWakeHold(t *testing.T) {
 		sess.l.ownsVolume.Store(true)
 
 		_ = spk.SetVolume(ctx, 0)
-		spk.MarkMuted()
+		spk.MarkMuted("lpm")
 
 		run, cancel := context.WithCancel(ctx)
 		go sess.followPlayback(run)
@@ -1165,7 +1165,7 @@ func TestBarUnmuteAtALowerLevelUnmutes(t *testing.T) {
 	}
 
 	_ = spk.SetVolume(ctx, 6)
-	spk.MarkMuted()
+	spk.MarkMuted("lpm")
 
 	report := make([]byte, lpmFrameLen)
 	binary.BigEndian.PutUint32(report[lpmPayloadAt:], 4)

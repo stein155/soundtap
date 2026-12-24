@@ -275,7 +275,7 @@ func TestMarkMutedKeepsTheLevelAndSendsNoVolume(t *testing.T) {
 	fired := 0
 
 	spk.OnVolume(func(int) { fired++ })
-	spk.MarkMuted()
+	spk.MarkMuted("lpm")
 
 	st := spk.StatusSnapshot()
 	if !st.Muted || st.Volume != 6 || fired != 0 {

@@ -42,7 +42,7 @@ func TestVolumeChangesAreLoggedWithTheirOrigin(t *testing.T) {
 
 	spk.ApplyKey("MUTE")
 	spk.ApplyKeyFrom("lpm", "MUTE")
-	spk.MarkMuted()
+	spk.MarkMuted("lpm")
 
 	err = spk.SetVolume(ctx, 20)
 	if err != nil {

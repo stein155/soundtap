@@ -90,6 +90,13 @@
 	pinctrl-names = "default";
 	pinctrl-0 = <&uart0_pins>;
 	status = "okay";
+
+	/*
+	 * No EDMA on this port: with RX DMA on, the driver hands bytes over late (the Wireless
+	 * Link's tree has the capture), and the link answers to a clock.
+	 */
+	/delete-property/ dmas;
+	/delete-property/ dma-names;
 };
 
 &gpio0 {

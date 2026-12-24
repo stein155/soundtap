@@ -105,6 +105,8 @@ type Speaker interface {
 	Volume() int
 	// SetVolume takes the host's level, which the host reported unmuted: SoundTap's mute ends.
 	SetVolume(level int)
+	// MarkMuted takes the host's own mute: the host is silent already.
+	MarkMuted()
 	// HostLeft is called when the host turns to its own source or off while SoundTap played.
 	HostLeft()
 }
@@ -135,13 +137,15 @@ type Session struct {
 	foundAt    time.Time
 	zone       byte
 	zoneKnown  bool
-	hostVol    int
-	sentVol    int
+	sentVol    int // the level last sent to the host or taken from it, -1 for none
 	sentAt     time.Time
-	blockUntil time.Time // the SA-4 ignores volume for 8 s after it turns on
+	muteSentAt time.Time
+	turnedOn   time.Time // when the host last left its off zone
+	volPending bool      // the SA-4 has yet to get the volume: it ignores it at first
 	selectedAt time.Time
 	wakeAt     time.Time
 	announced  bool
+	hostMuted  bool // the host's own mute as last taken from a poll reply
 	muted      bool
 	muteKnown  bool
 	registered bool
@@ -158,7 +162,7 @@ func NewSession(master *Master, spk Speaker, log *slog.Logger) *Session {
 	sess := &Session{
 		m: master, sp: spk, log: log, now: time.Now,
 		host:    HostUnknown,
-		hostVol: -1, sentVol: -1,
+		sentVol: -1,
 	}
 	master.Events = sess.Event
 
@@ -230,6 +234,7 @@ func (s *Session) Tick() {
 	}
 
 	if host != HostUnknown {
+		s.sendPendingVolume()
 		s.followPlayback(now)
 	}
 }
@@ -239,7 +244,9 @@ func (s *Session) SetVolume(level int) {
 	s.mu.Lock()
 	room, has, host := s.hostRoom, s.hasHost, s.host
 
-	blocked := s.now().Before(s.blockUntil)
+	blocked := s.volumeBlockedLocked()
+	s.volPending = blocked
+
 	if !has || host == HostUnknown || blocked || level == s.sentVol {
 		s.mu.Unlock()
 
@@ -259,9 +266,14 @@ func (s *Session) SetMute(muted bool) {
 	room, has, host := s.hostRoom, s.hasHost, s.host
 	changed := !s.muteKnown || s.muted != muted
 	s.muted, s.muteKnown = muted, true
+
+	send := has && host != HostUnknown && changed
+	if send {
+		s.muteSentAt = s.now()
+	}
 	s.mu.Unlock()
 
-	if !has || host == HostUnknown || !changed {
+	if !send {
 		return
 	}
 
@@ -292,6 +304,39 @@ func (s *Session) Event(event Event) {
 		s.poll(event.Room, event.Poll)
 	default:
 		// Nothing the session follows.
+	}
+}
+
+// volumeBlockedLocked reports whether the host ignores volume: the SA-4 just after it turned
+// on.
+func (s *Session) volumeBlockedLocked() bool {
+	return s.host == HostColin && s.now().Before(s.turnedOn.Add(colinVolumeBlock))
+}
+
+// sendPendingVolume gives the SA-4 the volume and the mute it ignored while it turned on.
+func (s *Session) sendPendingVolume() {
+	s.mu.Lock()
+	due := s.volPending && !s.volumeBlockedLocked()
+	s.mu.Unlock()
+
+	if due {
+		s.SetVolume(s.sp.Volume())
+		s.sendStoredMute()
+	}
+}
+
+// sendStoredMute mutes a host that was not there, or did not listen, when SoundTap was muted.
+func (s *Session) sendStoredMute() {
+	s.mu.Lock()
+
+	room, muted := s.hostRoom, s.muted
+	if muted {
+		s.muteSentAt = s.now()
+	}
+	s.mu.Unlock()
+
+	if muted {
+		_ = s.m.Command(CmdAttenuate, room, MuteUser)
 	}
 }
 
@@ -363,6 +408,8 @@ func (s *Session) setHost(host Host, room byte, caps uint16) {
 		if !OwnsInitialVolume(host) {
 			s.SetVolume(s.sp.Volume())
 		}
+
+		s.sendStoredMute()
 
 		if s.OnHost != nil {
 			s.OnHost(host)
@@ -467,13 +514,11 @@ func (s *Session) poll(room byte, reply *PollReply) {
 		return
 	}
 
-	prev, known := s.zone, s.zoneKnown
-	s.zone, s.zoneKnown = reply.Zone, true
+	prev, known := s.zoneLocked(now, reply.Zone)
+	muteChanged := s.hostMuteLocked(now, reply)
 
 	level, take := s.hostVolumeLocked(now, reply)
-	if known && prev == ZoneOff && reply.Zone != ZoneOff && s.host == HostColin {
-		s.blockUntil = now.Add(colinVolumeBlock)
-	}
+	take = take || muteChanged && !reply.Muted
 
 	if take {
 		// Before the speaker hears it: its volume hook calls SetVolume back, which must see
@@ -482,8 +527,13 @@ func (s *Session) poll(room byte, reply *PollReply) {
 	}
 	s.mu.Unlock()
 
-	if take {
+	switch {
+	case take:
 		s.sp.SetVolume(level)
+	case muteChanged:
+		s.sp.MarkMuted()
+	default:
+		// Nothing the host changed.
 	}
 
 	if known && adapterZone(prev) && (reply.Zone == ZoneHostLocal || reply.Zone == ZoneOff) && s.sp.Playing() {
@@ -492,21 +542,58 @@ func (s *Session) poll(room byte, reply *PollReply) {
 	}
 }
 
+// zoneLocked notes what the host plays now, and returns what it played before and whether that
+// was known.
+func (s *Session) zoneLocked(now time.Time, zone byte) (byte, bool) {
+	prev, known := s.zone, s.zoneKnown
+	s.zone, s.zoneKnown = zone, true
+
+	if known && prev == ZoneOff && zone != ZoneOff {
+		s.turnedOn = now
+		if s.host == HostColin {
+			// It comes on at a level of its own.
+			s.volPending, s.sentVol = true, -1
+		}
+	}
+
+	return prev, known
+}
+
+// hostMuteLocked takes the host's own mute from a poll reply, as stock's ABLMute does, and
+// reports whether SoundTap's has to change. A reply soon after SoundTap sent a mute may still
+// show the state before it.
+func (s *Session) hostMuteLocked(now time.Time, reply *PollReply) bool {
+	if s.host == HostUnknown || reply.Zone == ZoneOff || reply.Muted == s.hostMuted ||
+		now.Sub(s.muteSentAt) <= volumeEchoWindow {
+		return false
+	}
+
+	s.hostMuted = reply.Muted
+	changed := s.muted != reply.Muted
+	s.muted, s.muteKnown = reply.Muted, true
+
+	return changed
+}
+
 // hostVolumeLocked is the host's volume from a poll reply, and whether SoundTap takes it: a
-// change the host made, not the echo of one SoundTap sent within stock's 600 ms.
+// level other than the one last sent or taken, once a level or mute SoundTap sent has had
+// stock's 600 ms to arrive. A host that is off has no level to take, and the SA-4 gets
+// SoundTap's when it turns on.
 func (s *Session) hostVolumeLocked(now time.Time, reply *PollReply) (int, bool) {
 	level := reply.Volume
 	if s.host == HostLuke {
 		level = volumeMax - reply.Volume
 	}
+
+	settled := now.Sub(s.sentAt) > volumeEchoWindow && now.Sub(s.muteSentAt) > volumeEchoWindow
+	if s.host == HostUnknown || reply.Zone == ZoneOff || reply.Muted || s.volPending || !settled {
+		return level, false
+	}
 	// What the host reports for the level last sent is its echo, not a change: 100 goes out
 	// as 99 to the newer hosts and comes back as 99.
 	echo := s.sentVol >= 0 && reply.Volume == int(AttenuationArg(s.host, s.sentVol))
-	take := s.host != HostUnknown && !reply.Muted && level != s.hostVol && level != s.sentVol && !echo &&
-		now.Sub(s.sentAt) > volumeEchoWindow && level >= 0 && level <= volumeMax
-	s.hostVol = level
 
-	return level, take
+	return level, level != s.sentVol && !echo && level >= 0 && level <= volumeMax
 }
 
 func adapterZone(z byte) bool { return z == ZoneAdapter || z == ZoneAdapter2 }

@@ -62,6 +62,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - SoundTouch 30 (preview): the amplifier now gets four seconds to start before the sound comes on and stays on for four seconds after it stops, as with Bose's software. Before, it got the three seconds of the SoundTouch 20.
 - SoundTouch 20 and 30 Series III (preview): SoundTap now switches the amplifier on to play and off afterwards, as Bose's software does. Before, the amplifier stayed on, muted, also in standby.
 - SoundTouch SA-5 (preview): the sound chip now gets its settings. Before, SoundTap took them for incomplete and refused them, which left the SA-5 silent.
+- SoundTouch adapter (preview): SoundTap now finds the product it is connected to, and its volume, mute and remote work both ways. Before, it gave up on every answer a moment too soon and, once it knew the date, looked for the product in one room only.
 
 ## [v0.1.0-alpha.45] - 2026-12-23
 

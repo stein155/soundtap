@@ -886,7 +886,7 @@ func (s *session) volumeInfo(ctx context.Context, frame []byte) {
 		s.barMute.Store(barMuted)
 
 		if !status.Standby {
-			s.spk.MarkMuted()
+			s.spk.MarkMuted("lpm")
 		}
 	case level <= lpmVolumeMax:
 		s.barMute.Store(barUnmuted)

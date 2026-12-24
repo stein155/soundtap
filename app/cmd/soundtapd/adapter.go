@@ -18,6 +18,9 @@ import (
 //nolint:gochecknoglobals // process-wide state: the link sets it, the mixer and API read it
 var adapterSession atomic.Pointer[abl.Session]
 
+// adapterActions is how many of the host's keys and selections may wait for the one before.
+const adapterActions = 16
+
 // adapterFullScale is the mixer level while the host or the soundbar applies the volume.
 const adapterFullScale = 100
 
@@ -37,6 +40,7 @@ func mixerLevel(output int) int {
 type adapterSpeaker struct {
 	ctx     context.Context //nolint:containedctx // abl.Speaker's methods take none: the link's lifetime
 	speaker *speakerstate.Speaker
+	do      func(func()) // runs what may take long away from the bus
 }
 
 func (a adapterSpeaker) Playing() bool {
@@ -53,8 +57,38 @@ func (a adapterSpeaker) SetVolume(level int) {
 	_ = a.speaker.SetUnmutedVolume(speakerstate.WithOrigin(a.ctx, "host link", ""), level)
 }
 
+// MarkMuted takes the host's own mute.
+func (a adapterSpeaker) MarkMuted() { a.speaker.MarkMuted("host link") }
+
 // HostLeft follows the host to its own source or off, as stock does: SoundTap stops.
-func (a adapterSpeaker) HostLeft() { _ = a.speaker.EnterStandby(a.ctx) }
+func (a adapterSpeaker) HostLeft() { a.do(func() { _ = a.speaker.EnterStandby(a.ctx) }) }
+
+// newAdapterWorker runs what the host asks one at a time, in order, away from the bus: a
+// preset or a follower's key can take seconds, and a host that is not polled meanwhile takes
+// the adapter for gone. It returns what hands an action over; one that no longer fits, or
+// comes after ctx ended, is dropped.
+func newAdapterWorker(ctx context.Context, log *slog.Logger) func(func()) {
+	actions := make(chan func(), adapterActions)
+
+	goSafe("adapter keys", func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case action := <-actions:
+				action()
+			}
+		}
+	})
+
+	return func(action func()) {
+		select {
+		case actions <- action:
+		default:
+			log.Warn("adapter: the speaker is busy, a request of the host is dropped")
+		}
+	}
+}
 
 // runAdapterLink runs the SoundTouch adapter's link to its host product until ctx ends: it
 // finds the host, selects the adapter on it while SoundTap plays, and hands the volume over
@@ -68,21 +102,25 @@ func runAdapterLink(ctx context.Context, speaker *speakerstate.Speaker, btPair f
 	}
 
 	context.AfterFunc(ctx, func() { _ = port.Close() })
-	session := abl.NewSession(abl.NewMaster(port, nil), adapterSpeaker{ctx: ctx, speaker: speaker}, log)
+	handOver := newAdapterWorker(ctx, log)
+	session := abl.NewSession(abl.NewMaster(port, nil), adapterSpeaker{ctx: ctx, speaker: speaker, do: handOver}, log)
 	// The adapter takes its host's name, as stock's product XML for that host does.
 	session.OnHost = func(host abl.Host) { speaker.SetType(board.Type + " (" + host.Product() + ")") }
 	session.Bluetooth = board.BTUart != ""
 	session.OnKey = func(key string, preset int, store bool) {
 		hostKey := adapterHostKey{key: key, preset: preset, store: store}
-		adapterKey(ctx, speaker, btPair, hostKey, log)
+
+		handOver(func() { adapterKey(ctx, speaker, btPair, hostKey, log) })
 	}
 	session.OnSelect = func(preset int) {
-		if preset > 0 {
-			_ = speaker.PlayPreset(ctx, preset)
-		} else if speaker.StatusSnapshot().Standby {
-			// Wakes into the last source, as stock's TellBoseAppToSelectLastSoundtouchSource.
-			speaker.ApplyKeyFrom("host link", "POWER")
-		}
+		handOver(func() {
+			if preset > 0 {
+				_ = speaker.PlayPreset(ctx, preset)
+			} else if speaker.StatusSnapshot().Standby {
+				// Wakes into the last source, as stock's TellBoseAppToSelectLastSoundtouchSource.
+				speaker.ApplyKeyFrom("host link", "POWER")
+			}
+		})
 	}
 	// The hook's level is 0 while muted: the host gets the volume itself and the mute apart.
 	speaker.OnVolume(func(int) {

@@ -145,6 +145,7 @@ type fakeSpeaker struct {
 	volume  int
 	set     []int
 	left    int
+	muted   int // MarkMuted calls
 	// hook is the speaker's volume hook, which on soundtapd calls Session.SetVolume back.
 	hook func(int)
 }
@@ -159,7 +160,8 @@ func (s *fakeSpeaker) SetVolume(level int) {
 		s.hook(level)
 	}
 }
-func (s *fakeSpeaker) HostLeft() { s.left++ }
+func (s *fakeSpeaker) MarkMuted() { s.muted++ }
+func (s *fakeSpeaker) HostLeft()  { s.left++ }
 
 type rig struct {
 	line *fakeLine
@@ -174,7 +176,7 @@ func newRig(h *fakeHost) *rig {
 		line: newFakeLine(h),
 		m:    nil,
 		s:    nil,
-		sp:   &fakeSpeaker{playing: false, volume: 30, set: nil, left: 0, hook: nil},
+		sp:   &fakeSpeaker{playing: false, volume: 30, set: nil, left: 0, muted: 0, hook: nil},
 		now:  time.Unix(1000, 0),
 	}
 	bench.m = NewMaster(bench.line, nil)

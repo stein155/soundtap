@@ -30,8 +30,16 @@ const (
 	// ownSlot is the wait before our own client frame after our room's poll: the 0.4 ms
 	// reply slot.
 	ownSlot = 400 * time.Microsecond
-	// echoWait is how long a byte of a frame may take after the one before.
-	echoWait = 4 * byteTime
+	// masterSlot is the silence after the sync gap before the master may send again.
+	masterSlot = 10 * time.Millisecond
+	// rxHold is how long the UART may keep a byte before it hands it over. Its driver
+	// (8250_omap) takes 48 bytes at a time, or what there is once the line has been quiet for
+	// about four bytes. So a frame of ours comes back together with the answer to it, and only
+	// a line quiet for this long has nothing more to give.
+	rxHold = 56 * byteTime
+
+	// sendTries is how often a queued frame goes out before collisions make it give up.
+	sendTries = 3
 )
 
 // Client frame types, by their first byte.
@@ -105,6 +113,12 @@ type Datagram struct {
 	Data             []byte
 }
 
+// outFrame is a queued frame and how often it was sent.
+type outFrame struct {
+	data  []byte
+	tries int
+}
+
 type roomState struct {
 	active    bool
 	misses    int
@@ -121,10 +135,14 @@ type Master struct {
 	Events func(Event)
 
 	mu      sync.Mutex
-	queue   [][]byte // master frames waiting
-	own     [][]byte // client frames of our own room waiting for its poll
+	queue   []outFrame // master frames waiting
+	own     []outFrame // client frames of our own room waiting for its poll
 	rooms   [roomCount]roomState
 	nextIdx int
+
+	// lineBusy is when the last byte of this side's exchange leaves the wire; only Cycle
+	// uses it.
+	lineBusy time.Time
 
 	sleep func(time.Duration)
 	now   func() time.Time
@@ -154,7 +172,7 @@ func (m *Master) Command(cmd, room, arg byte) error {
 		m.rooms[room].lastQuery = arg
 	}
 
-	m.queue = append(m.queue, frame)
+	m.queue = append(m.queue, outFrame{data: frame, tries: 0})
 
 	return nil
 }
@@ -172,7 +190,7 @@ func (m *Master) SendDatagram(dstRoom, dstPort, srcPort byte, data []byte) error
 	}
 
 	m.mu.Lock()
-	m.own = append(m.own, frame)
+	m.own = append(m.own, outFrame{data: frame, tries: 0})
 	m.mu.Unlock()
 
 	return nil
@@ -194,61 +212,51 @@ func (m *Master) Active() []byte {
 	return out
 }
 
-// Sync waits for the line to be quiet for the sync gap, as every node does before a
-// master slot.
+// Sync reads the line empty: it waits until the UART has nothing more to hand over, which
+// takes in the sync gap every node waits for before a master slot.
 func (m *Master) Sync() {
 	for range 200 {
-		_, err := m.port.ReadByteWithin(syncGap)
+		_, err := m.port.ReadByteWithin(rxHold)
 		if errors.Is(err, ErrTimeout) {
 			return
 		}
 	}
 }
 
-// Cycle runs one master slot: a queued command, our own datagram, or the next poll.
+// Cycle runs one master slot: a queued command, our own datagram, or the next poll. It ends
+// when the bus has been quiet long enough for the next one.
 func (m *Master) Cycle() error {
 	start := m.now()
 	defer func() {
-		if d := cycleWindow - m.now().Sub(start); d > 0 {
+		// Nodes tell frames apart by silence, so after a long frame the window alone is no gap.
+		next := start.Add(cycleWindow)
+		if quiet := m.lineBusy.Add(syncGap + masterSlot); quiet.After(next) {
+			next = quiet
+		}
+
+		if d := next.Sub(m.now()); d > 0 {
 			m.sleep(d)
 		}
 	}()
 
-	m.mu.Lock()
-
-	var (
-		frame []byte
-		own   []byte
-	)
-	switch {
-	case len(m.queue) > 0:
-		frame, m.queue = m.queue[0], m.queue[1:]
-	case len(m.own) > 0:
-		frame, own, m.own = PollFrame(OwnRoom), m.own[0], m.own[1:]
-	default:
-		frame = PollFrame(m.nextRoomLocked())
+	frame, own := m.nextFrames()
+	if own.data != nil {
+		return m.retry(&m.own, own, m.sendOwn(own.data))
 	}
-	m.mu.Unlock()
 
-	room := frame[1] & roomMask
-
-	err := m.send(frame)
+	err := m.retry(&m.queue, frame, m.send(frame.data))
 	if err != nil {
 		return err
 	}
 
+	room := frame.data[1] & roomMask
 	if room == OwnRoom {
-		if own == nil {
-			return nil
-		}
-
-		m.sleep(ownSlot)
-
-		return m.send(own)
+		return nil
 	}
 
 	reply, err := m.readClient(room)
 	if err != nil {
+		m.lineBusy = m.now()
 		m.miss(room)
 
 		if errors.Is(err, ErrTimeout) {
@@ -258,10 +266,47 @@ func (m *Master) Cycle() error {
 		return err
 	}
 
+	m.lineBusy = m.lineBusy.Add(ownSlot + wireTime(reply))
 	m.seen(room)
 	m.dispatch(room, reply)
 
 	return nil
+}
+
+// nextFrames is what this slot sends: a queued command, a datagram of our own room (the
+// second result), or a poll, which is never sent again.
+func (m *Master) nextFrames() (outFrame, outFrame) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var master, own outFrame
+	switch {
+	case len(m.queue) > 0:
+		master, m.queue = m.queue[0], m.queue[1:]
+	case len(m.own) > 0:
+		own, m.own = m.own[0], m.own[1:]
+	default:
+		master = outFrame{data: PollFrame(m.nextRoomLocked()), tries: sendTries}
+	}
+
+	return master, own
+}
+
+// retry puts a frame another node talked over back at the head of its queue. Only a
+// collision: after a lost echo the host may have heard it, and a power key sent twice turns
+// it off again.
+func (m *Master) retry(queue *[]outFrame, sent outFrame, err error) error {
+	sent.tries++
+	if !errors.Is(err, ErrCollision) || sent.tries >= sendTries {
+		return err
+	}
+
+	m.mu.Lock()
+
+	*queue = append([]outFrame{sent}, *queue...)
+	m.mu.Unlock()
+
+	return err
 }
 
 // nextRoomLocked is the next room to poll: every active room, and one silent room in turn,
@@ -285,23 +330,67 @@ func (m *Master) nextRoomLocked() byte {
 // probeRoom is the silent room this round looks at: it turns with the clock, a room per
 // 150 ms.
 func (m *Master) probeRoom() int {
-	return 1 + int(m.now().UnixMilli()/probeEvery.Milliseconds())%(roomCount-1)
+	// The remainder first: int has 32 bits on the speaker, and today's date does not fit.
+	return 1 + int(m.now().UnixMilli()/probeEvery.Milliseconds()%(roomCount-1))
 }
 
+// wireTime is how long frame takes on the wire.
+func wireTime(frame []byte) time.Duration { return time.Duration(len(frame)) * byteTime }
+
 func (m *Master) send(frame []byte) error {
+	err := m.write(frame)
+	if err != nil {
+		return err
+	}
+
+	return m.readEcho(frame)
+}
+
+// sendOwn polls our own room and answers with frame in the reply slot. The slot is timed by
+// the clock: the UART hands the poll's echo over only after it.
+func (m *Master) sendOwn(frame []byte) error {
+	poll := PollFrame(OwnRoom)
+
+	err := m.write(poll)
+	if err != nil {
+		return err
+	}
+
+	m.sleep(wireTime(poll) + ownSlot)
+
+	err = m.write(frame)
+	if err != nil {
+		return err
+	}
+
+	return m.readEcho(append(poll, frame...))
+}
+
+func (m *Master) write(frame []byte) error {
+	m.lineBusy = m.now().Add(wireTime(frame))
+
 	_, err := m.port.Write(frame)
 	if err != nil {
 		return fmt.Errorf("abl: write: %w", err)
 	}
-	// The bus echoes every byte: read ours back, and a difference is someone else talking.
-	for i, want := range frame {
-		got, err := m.port.ReadByteWithin(echoWait)
+
+	return nil
+}
+
+// readEcho reads our own bytes back, which the bus echoes: a difference is someone else
+// talking.
+func (m *Master) readEcho(sent []byte) error {
+	for i, want := range sent {
+		got, err := m.port.ReadByteWithin(rxHold)
 		if err != nil {
+			m.lineBusy = m.now()
+
 			return fmt.Errorf("abl: echo byte %d: %w", i, err)
 		}
 
 		if got != want {
 			m.Sync()
+			m.lineBusy = m.now()
 
 			return ErrCollision
 		}
@@ -320,7 +409,7 @@ func (m *Master) readClient(room byte) ([]byte, error) {
 	frame := []byte{first}
 	read := func(n int) error {
 		for len(frame) < n {
-			next, readErr := m.port.ReadByteWithin(echoWait)
+			next, readErr := m.port.ReadByteWithin(rxHold)
 			if readErr != nil {
 				return fmt.Errorf("abl: client frame from room %d after %d bytes: %w", room, len(frame), readErr)
 			}
