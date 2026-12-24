@@ -30,7 +30,7 @@ interface Prefs {
 }
 
 export interface HouseholdPrefs {
-  mqttHost: string;
+  mqttOn: boolean;
   integrations: IntegrationsPrefs | null;
   saveIntegrations: (next: IntegrationsPrefs) => Promise<boolean>;
 }
@@ -39,7 +39,7 @@ export interface HouseholdPrefs {
 // they have been read there is nothing to change: a toggle would otherwise write a
 // default over the other preference.
 export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
-  const [mqttHost, setMqttHost] = useState('');
+  const [mqttOn, setMqttOn] = useState(false);
   const [integrations, setIntegrations] = useState<IntegrationsPrefs | null>(null);
   const roomsRef = useRef(rooms);
   useEffect(() => {
@@ -72,7 +72,7 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
         return;
       }
       confirmed.current = { integrations: settings.integrations };
-      setMqttHost(settings.mqtt.enabled ? settings.mqtt.host : '');
+      setMqttOn(settings.mqtt.enabled && settings.mqtt.host !== '');
       setIntegrations(settings.integrations);
     });
     return () => {
@@ -130,5 +130,5 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
   const saveIntegrations = async (next: IntegrationsPrefs) =>
     saveEverywhere('integrations', next, setIntegrations);
 
-  return { mqttHost, integrations, saveIntegrations };
+  return { mqttOn, integrations, saveIntegrations };
 }

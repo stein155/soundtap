@@ -23,6 +23,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - *Add speaker* on the web page no longer explains Bose's setup mode when it finds no speaker, since only the SoundTap app can use it.
 - `soundtap.local` no longer prefers the speaker that happens to answer. The page opens on the speaker you used last in that browser, also after another speaker has taken over the address. Before, it forgot your choice when that was the speaker behind the address, or when your speaker had been off for a moment. While your speaker is off you see another one, and you are back on yours once it returns. On a first visit the page opens on a speaker that plays.
 - Speakers are listed by name everywhere. Before, the one behind `soundtap.local` came first.
+- Settings › Integrations says On or Off for MQTT, as it does for the others. The broker's address is on the MQTT page.
 - A phone widget nobody chose a speaker for now shows the speaker you used last in the app.
 - For scripts: every request about one speaker now carries its id, as in `/api/devices/{id}/now` and `/api/devices/{id}/volume`; `GET /api/devices` lists the ids. The longer form `/api/devices/{id}/api/now` still works, and so do requests without an id until 1.0.0. `POST /api/core-update` is now called `POST /api/update`; the old name works until 1.0.0 too.
 - The SoundTap app now reaches every speaker by its id. If the app says a SoundTouch 300 or Wireless Link does not respond, update that speaker at its own address in a browser.

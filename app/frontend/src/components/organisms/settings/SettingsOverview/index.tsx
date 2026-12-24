@@ -183,12 +183,12 @@ function About({ rooms }: { readonly rooms: Room[] }) {
 
 // What is switched on, in one line: "Spotify · AirPlay · MQTT".
 function integrationsSummary(
-  { integrations, mqttHost }: ReturnType<typeof useHouseholdPrefs>,
+  { integrations, mqttOn }: ReturnType<typeof useHouseholdPrefs>,
   off: string
 ) {
   if (!integrations) return undefined;
   return (
-    [integrations.spotify && 'Spotify', integrations.airplay && 'AirPlay', mqttHost && 'MQTT']
+    [integrations.spotify && 'Spotify', integrations.airplay && 'AirPlay', mqttOn && 'MQTT']
       .filter(Boolean)
       .join(' · ') || off
   );
@@ -224,7 +224,7 @@ export function Integrations({
   readonly onOpen: (page: Receiver | 'mqtt') => void;
 }): ReactElement {
   const { t } = useI18n();
-  const { integrations, mqttHost } = useHouseholdPrefs(rooms);
+  const { integrations, mqttOn } = useHouseholdPrefs(rooms);
   const state = (on: boolean) => (on ? t('stateOn') : t('off'));
   // Every row said Off until the speaker had answered.
   if (!integrations) return <SettingsLoading groups={INTEGRATION_ROWS} />;
@@ -263,7 +263,7 @@ export function Integrations({
         <SetItem
           icon="mqtt"
           label={t('page_mqtt')}
-          meta={mqttHost || t('off')}
+          meta={state(mqttOn)}
           desc={t('mqttHubsDesc')}
           plain
           onPress={() => onOpen('mqtt')}
