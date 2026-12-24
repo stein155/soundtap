@@ -160,6 +160,20 @@ const SCENES = {
   'settings-mqtt': (p) => settings(p, /^Integrations/u, /^MQTT/u),
   'settings-airplay': (p) => settings(p, /^Integrations/u, /^AirPlay/u),
   'settings-language': (p) => settings(p, /^Language/u),
+  // One question more before the install on a model SoundTap has not run on yet (ADR 0145).
+  'add-untested': async (p) => {
+    await menu(p, /^Add speaker/u);
+    await p.getByRole('button', { name: 'Scan', exact: true }).click();
+    await p.getByRole('button', { name: 'Install · Zolder' }).click();
+    await p.getByRole('checkbox').click();
+    await p.getByRole('button', { name: 'Install SoundTap', exact: true }).click();
+  },
+  // And whether it works there, afterwards.
+  trial: async (p) => {
+    await p.request.post('/api/demo/trial');
+    await p.reload();
+    await tap(p, 'Keuken · Does SoundTap work?');
+  },
   'settings-about': async (p) => {
     await settings(p, /^About SoundTap/u);
     await expect(p.getByRole('link', { name: 'Support SoundTap' })).toHaveAttribute(
@@ -177,11 +191,13 @@ const SIZES = {
 };
 
 // Which scenes each size takes: the desktop layout differs from the phone's in the home page
-// and its layers, and the rail only in the menu beside the page.
+// and its layers, and the rail only in the menu beside the page. The untested model's questions
+// are the same sheets at every size.
+const PHONE_ONLY = ['menu', 'add-untested', 'trial'];
 const takes = (size, scene) => {
   if (size === 'phone') return true;
   if (size === 'rail') return scene === 'home' || scene === 'spotify';
-  return scene !== 'menu' && !scene.startsWith('settings-');
+  return !PHONE_ONLY.includes(scene) && !scene.startsWith('settings-');
 };
 
 for (const scheme of ['light', 'dark']) {

@@ -18,8 +18,8 @@ async function askAboutKeuken(page, request) {
 
 async function goBack(page) {
   await question(page).getByRole('button', { name: 'It doesn’t work, go back' }).click();
-  const sure = page.getByRole('dialog', { name: 'Go back from SoundTap?' });
-  await expect(sure).toContainText('Bose’s after a first installation');
+  const sure = page.getByRole('dialog', { name: 'Go back to the previous software?' });
+  await expect(sure).toContainText('Keuken restarts with the software it had before');
   await sure.getByRole('button', { name: 'Go back', exact: true }).click();
 }
 
@@ -44,7 +44,7 @@ test('installs on an untested model after one more question, then asks whether i
 
   await install.click();
   await sure.getByRole('button', { name: 'Install anyway' }).click();
-  await expect(page.getByText('SoundTap then asks whether sound and Wi-Fi work.')).toBeVisible({
+  await expect(page.getByText('SoundTap then asks whether sound and network work.')).toBeVisible({
     timeout: 20000,
   });
   expect((await demoState(request)).installs).toEqual([{ confirm: true, untested: true }]);
@@ -67,8 +67,10 @@ test('keeps SoundTap once its owner heard the test sound', async ({ page, reques
 test('goes back after a held key, and the speaker leaves the list', async ({ page, request }) => {
   await askAboutKeuken(page, request);
   await goBack(page);
-  // A click, only tried out: visible says nothing about the sheet lying over it.
-  await page.getByText('Hold a button on the speaker').click({ trial: true });
+  // In the sheet and nowhere else. The click is only tried out: visible says nothing about what
+  // lies over it.
+  await question(page).getByText('Hold a button on the speaker').click({ trial: true });
+  await expect(page.getByText('Hold a button on the speaker')).toHaveCount(1);
   await expect(question(page)).toContainText('Keuken is going back');
   await question(page).getByRole('button', { name: 'Choose another speaker' }).click();
   const speakers = page.getByRole('dialog', { name: 'Speakers' });
@@ -98,7 +100,7 @@ test('an update waits for the answer and points to the question', async ({ page,
     .getByRole('dialog', { name: 'Keuken' })
     .getByRole('button', { name: 'Settings' })
     .click();
-  await expect(page.getByText('SoundTap was not tested on this model yet.')).toBeVisible();
+  await expect(page.getByText('SoundTap has not been tested on this model yet.')).toBeVisible();
   await page.getByRole('button', { name: /^Updates/u }).click();
   await expect(page.getByText(/^Updates wait until you say/u)).toBeVisible();
   const card = page.getByRole('region', { name: 'SoundTap 0.2.0' });
