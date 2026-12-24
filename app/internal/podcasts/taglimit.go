@@ -65,11 +65,13 @@ const (
 
 	last2 = 0xffff
 	last3 = 0xffffff
+
+	byteBits = 8
 )
 
 // step takes one byte; false when the tag it is in grew past maxTag.
 func (l *tagLimit) step(char byte) bool {
-	l.last = l.last<<8 | uint64(char)
+	l.last = l.last<<byteBits | uint64(char)
 
 	switch l.state {
 	case inText:
