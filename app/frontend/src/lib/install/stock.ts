@@ -37,13 +37,13 @@ export interface StockSpeaker {
   // The network chip as /info names it: "sm2" on a Series III. A speaker's own search
   // (GET /api/stock) does not give it.
   moduleType?: string | undefined;
-  // SoundTap has not run on this model yet (ADR 0144): it asks once more before the install.
+  // SoundTap has not run on this model yet (ADR 0145): it asks once more before the install.
   untested?: boolean | undefined;
 }
 
 // Which models SoundTap goes onto, as a speaker's own search decides it
 // (app/internal/web/stock.go): the tested ones and, with a question more, the untested ones of
-// ADR 0144. Any other model is offered nothing.
+// ADR 0145. Any other model is offered nothing.
 const isSm2 = (moduleType = ''): boolean => moduleType.toLowerCase() === 'sm2';
 const isUntested = (type: string, moduleType: string): boolean =>
   type === 'SoundTouch 30' || (type === 'SoundTouch 20' && isSm2(moduleType));

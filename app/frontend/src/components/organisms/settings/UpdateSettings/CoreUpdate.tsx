@@ -58,7 +58,7 @@ export function CoreUpdate({
     void update.install();
   });
   const now = shortVersionLabel(version);
-  // The speaker takes no update before its owner said that SoundTap works on it (ADR 0144):
+  // The speaker takes no update before its owner said that SoundTap works on it (ADR 0145):
   // the card above asks.
   const waits = useTrial(speaker) !== null;
   const following = update.phase === 'busy' || update.phase === 'updated';

@@ -27,7 +27,7 @@ afterEach(() => {
 // Once started (the card asks first): the speaker installs the release it fetched, restarts into it on its own, and the
 // page follows it away and back (ADR 0048).
 describe('useCoreUpdate', () => {
-  // On an untested model the start is confirmed by its owner (ADR 0144).
+  // On an untested model the start is confirmed by its owner (ADR 0145).
   it('points to the question while the speaker waits for its answer', async () => {
     const refused = Object.assign(new Error('x'), { status: 409, code: 'boot_unconfirmed' });
     vi.mocked(api.startCoreUpdate).mockRejectedValue(refused);

@@ -612,7 +612,7 @@ describe('App integration', () => {
     expect(await screen.findByText(/Preview, not validated/u)).toBeInTheDocument();
   }, 30000);
 
-  // A model with the ordinary package that nobody has tried says it shorter (ADR 0144).
+  // A model with the ordinary package that nobody has tried says it shorter (ADR 0145).
   it('says that a model was not tested yet', async () => {
     api.getSettings.mockResolvedValue(
       settingsFixture({ name: 'Kitchen', model: 'SoundTouch 30', untested: true })

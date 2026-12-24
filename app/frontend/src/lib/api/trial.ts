@@ -7,7 +7,7 @@ import { getJSON, send } from './http';
 
 const NONE: Trial = { active: false, secondsLeft: 0 };
 
-// Whether a speaker waits for its owner's word that SoundTap works on it (ADR 0144), and how
+// Whether a speaker waits for its owner's word that SoundTap works on it (ADR 0145), and how
 // long it still does. A speaker from before the question does not know the route and has none to
 // ask; null when the speaker did not answer.
 export async function getTrial(speaker?: string): Promise<Trial | null> {

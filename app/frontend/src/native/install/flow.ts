@@ -69,7 +69,7 @@ function reason(e: unknown, t: InstallT): string {
 }
 
 // Whether the newest release goes onto this speaker. The app can be out before the first release
-// for an untested model (ADR 0144), and an older package refuses such a speaker before it writes
+// for an untested model (ADR 0145), and an older package refuses such a speaker before it writes
 // anything: the owner would wait for a restart that never comes. So the release's own feed has to
 // name the speaker first. In setup mode there is no internet, and what came with the package
 // says it; when nothing says it, the package itself still refuses.

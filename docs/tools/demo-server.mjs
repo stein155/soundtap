@@ -459,7 +459,7 @@ function stock(url) {
 
 const conflict = { failed: 409, error: "not on trial", code: "conflict" };
 
-// The answers of a speaker on trial (ADR 0144).
+// The answers of a speaker on trial (ADR 0145).
 async function answerTrial(path, dev, sent) {
   if (!trials[dev]) return conflict;
   if (path === "/api/trial/sound") {

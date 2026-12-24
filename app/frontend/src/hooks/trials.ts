@@ -9,7 +9,7 @@ import { speakerArg } from './rooms/household';
 import type { Room } from './useRooms';
 import { usePageVisible } from './usePageVisible';
 
-// The speakers that wait for their owner's word that SoundTap works on them (ADR 0144), held
+// The speakers that wait for their owner's word that SoundTap works on them (ADR 0145), held
 // once for the whole page by speaker (as speakerArg names it): when each goes back by itself.
 // Which speaker's question is on show is kept here as well, so a notice on any page opens it.
 export interface Shown {

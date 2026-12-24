@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-// A model SoundTap was not tested on (ADR 0144): one more question before the install, and
+// A model SoundTap was not tested on (ADR 0145): one more question before the install, and
 // afterwards the owner's answer whether it works, also when another speaker serves the page.
 import { demoState, expect, openHome, test } from './demo.mjs';
 

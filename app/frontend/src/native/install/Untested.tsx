@@ -6,7 +6,7 @@ import { ConfirmSheet } from '../../components/molecules/ConfirmSheet';
 import type { StockSpeaker } from '../../lib/install/stock';
 import type { InstallKey, InstallT } from './messages';
 
-// The question before the install on a model SoundTap has not run on yet (ADR 0144): what is not
+// The question before the install on a model SoundTap has not run on yet (ADR 0145): what is not
 // known, what the owner is asked afterwards, and that the speaker goes back by itself without an
 // answer. ask() starts at once on every other model. The app's wizard and Add speaker share it.
 export function useUntestedConfirm(

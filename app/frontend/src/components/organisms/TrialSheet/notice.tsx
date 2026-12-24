@@ -14,7 +14,7 @@ import { Icon } from '../../atoms/Icon';
 import { NoticeCard } from '../../molecules/NoticeCard';
 import { look } from '../settings/UpdateSettings/look';
 
-// The question of an untested model (ADR 0144), as a small notice over the dock until it is
+// The question of an untested model (ADR 0145), as a small notice over the dock until it is
 // answered; a tap opens it. The speaker the page controls goes first.
 export function TrialNotice({
   rooms,

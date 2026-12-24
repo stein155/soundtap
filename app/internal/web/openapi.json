@@ -4678,7 +4678,7 @@
       "post": {
         "tags": ["System"],
         "summary": "Keep SoundTap on an untested model",
-        "description": "The owner says that sound and network work: the boot is confirmed and the question does not come back on this speaker. works must be true; `POST /api/devices/{device}/trial/back` is the other answer. Needs no key held on the speaker: nobody has tested the keys of these models.",
+        "description": "The owner says that sound and network work: the boot is confirmed and the question does not come back on this speaker. works must be true; `POST /api/devices/{device}/trial/back` is the other answer. Needs no key held on the speaker: nobody has tested the keys of these models. A 500 with code internal means that the approval is kept but confirming this start failed: the next start confirms.",
         "requestBody": {
           "required": true,
           "content": {
