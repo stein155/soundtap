@@ -149,3 +149,30 @@ func TestSleepTimerFadesOutputsAndOtherDevices(t *testing.T) {
 		t.Fatalf("this speaker's own client %+v and the muted TV %+v were faded", own, tv)
 	}
 }
+
+// An output switched off during the fade, or hung up on by its device, keeps the level it
+// was last set to: that is the level it plays at when it is switched on again. The fade
+// gives it back as it does one that stayed on, so it is not found nearly silent next time.
+func TestSleepTimerGivesBackAnOutputSwitchedOffDuringTheFade(t *testing.T) {
+	t.Parallel()
+
+	srv, spk, _ := radioServer(t)
+	srv.sleepUnit = fadeUnit
+	out := &fadeOutputs{row: multiroom.Client{
+		ID: "bluetooth-aabbccddee01", Kind: multiroom.KindBluetooth, Member: true, Connected: true, Percent: 60,
+	}}
+	srv.SetOutputs(out)
+
+	playStation(t, spk)
+	setVolume(t, spk, 30)
+	radioDo(t, srv.Handler(), http.MethodPost, "/api/sleep", `{"minutes":1}`)
+
+	eventually(t, "the output fading", func() bool { return out.level() < 60 })
+
+	out.mu.Lock()
+	out.row.Member = false
+	out.mu.Unlock()
+
+	eventually(t, "standby", spk.IsStandby)
+	eventually(t, "the output's level given back", func() bool { return out.level() == 60 })
+}
