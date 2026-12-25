@@ -147,6 +147,9 @@ func TestCodecVolumeWritesAtMostEveryGap(t *testing.T) {
 		return strings.Fields(string(b))
 	}
 
+	// The gap starts once the first write is done, so not before this.
+	asked := time.Now()
+
 	volume.SetGain(0.1)
 	// Wait on the writes, not a clock: a busy machine can take longer than the gap
 	// to start the first one.
@@ -155,8 +158,16 @@ func TestCodecVolumeWritesAtMostEveryGap(t *testing.T) {
 	volume.SetGain(0.3)
 	time.Sleep(50 * time.Millisecond)
 
-	if got := lines(); len(got) != 1 || got[0] != codecGainHex(0.1) {
+	got := lines()
+
+	switch took := time.Since(asked); {
+	case took < codecVolumeGap && (len(got) != 1 || got[0] != codecGainHex(0.1)):
 		t.Fatalf("within the gap: %v", got)
+	case took >= codecVolumeGap:
+		// A runner that stalled until past the gap cannot tell; the write after it still counts.
+		t.Logf("looked %v after the first change, past the gap: %v", took, got)
+	default:
+		// Within the gap, and only the first write landed.
 	}
 
 	waitFor(t, "the write after the gap", func() bool { return len(lines()) > 1 })

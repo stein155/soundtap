@@ -79,6 +79,24 @@ func (r *standbyRig) connect(t *testing.T, path dbus.ObjectPath) {
 	})
 }
 
+// notYet fails the test with why when the speaker is in standby before testGrace has passed
+// since from, taken before the departure whose grace runs: the grace cannot end sooner. A
+// runner that stalled until past the grace cannot tell a standby that came early from one
+// that is due, and only logs it.
+func (r *standbyRig) notYet(t *testing.T, from time.Time, why string) {
+	t.Helper()
+
+	if !r.speaker.IsStandby() {
+		return
+	}
+
+	if took := time.Since(from); took < testGrace {
+		t.Fatal(why)
+	} else {
+		t.Logf("standby %v after the departure, past the grace: too late to tell", took)
+	}
+}
+
 func (r *standbyRig) depart(t *testing.T, path dbus.ObjectPath) {
 	t.Helper()
 	r.fake.mu.Lock()
@@ -103,12 +121,11 @@ func (r *standbyRig) standby(t *testing.T) {
 func TestPhoneDepartureStandbyIntegration(t *testing.T) {
 	t.Parallel()
 	rig := newStandbyRig(t, "BLUETOOTH")
+	from := time.Now()
+
 	rig.depart(t, phoneA)
 	time.Sleep(testGrace / 3)
-
-	if rig.speaker.IsStandby() {
-		t.Fatal("standby before grace")
-	}
+	rig.notYet(t, from, "standby before grace")
 
 	rig.standby(t)
 }
@@ -218,12 +235,11 @@ func TestUnrelatedDepartureDoesNotShortenGraceIntegration(t *testing.T) {
 		t.Fatalf("an unrelated departure ran the departure hook %d times", n)
 	}
 
+	from := time.Now()
+
 	rig.depart(t, phoneA)
 	time.Sleep(testGrace / 2)
-
-	if rig.speaker.IsStandby() {
-		t.Fatal("an unrelated departure shortened the phone grace")
-	}
+	rig.notYet(t, from, "an unrelated departure shortened the phone grace")
 
 	rig.standby(t)
 }
@@ -274,14 +290,21 @@ func TestLinkLossStandbyIntegration(t *testing.T) {
 func TestReconnectThenDepartureStartsNewGraceIntegration(t *testing.T) {
 	t.Parallel()
 	rig := newStandbyRig(t, "BLUETOOTH")
+	first := time.Now()
+
 	rig.depart(t, phoneA)
 	time.Sleep(testGrace / 2)
 	rig.connect(t, phoneA)
+
+	from := time.Now()
+
 	rig.depart(t, phoneA)
 	time.Sleep(2 * testGrace / 3)
 
-	if rig.speaker.IsStandby() {
-		t.Fatal("an earlier departure shortened the second grace")
+	if from.Sub(first) < testGrace {
+		rig.notYet(t, from, "an earlier departure shortened the second grace")
+	} else {
+		t.Logf("back %v after the first departure, past its grace: too late to tell", from.Sub(first))
 	}
 
 	rig.standby(t)
