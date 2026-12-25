@@ -291,7 +291,8 @@ sbom-build: configure spdx-schema
 # once into $(BR2_DL_DIR)/cyclonedx and reads it from there, with no retry: two Builds failed on
 # a 503 from GitHub. So it is fetched here first, with pauses of 20 and 40 s between three
 # tries, and checked against its hash. The download cache is saved before the SBOM is made, so
-# a Build fetches it every time.
+# a Build fetches it every time. CDX_VERSION is generate-cyclonedx's default at the pinned
+# Buildroot: when a Buildroot bump moves that default, move it and the hash with it.
 CDX_VERSION := 1.6.2
 SPDX_SCHEMA := $(BR2_DL_DIR)/cyclonedx/spdx-$(CDX_VERSION).schema.json
 SPDX_SCHEMA_URL ?= https://raw.githubusercontent.com/CycloneDX/specification/$(CDX_VERSION)/schema/spdx.schema.json
@@ -300,9 +301,12 @@ spdx-schema:
 	@mkdir -p "$(dir $(SPDX_SCHEMA))"
 	@echo "$(SPDX_SCHEMA_SHA256)  $(SPDX_SCHEMA)" | sha256sum -c --status 2>/dev/null || \
 	for pause in 20 40 end; do \
-		wget -q -O "$(SPDX_SCHEMA).part" "$(SPDX_SCHEMA_URL)" && \
-		echo "$(SPDX_SCHEMA_SHA256)  $(SPDX_SCHEMA).part" | sha256sum -c --status && \
-		mv "$(SPDX_SCHEMA).part" "$(SPDX_SCHEMA)" && exit 0; \
+		if wget -nv --tries=1 --timeout=30 -O "$(SPDX_SCHEMA).part" "$(SPDX_SCHEMA_URL)"; then \
+			echo "$(SPDX_SCHEMA_SHA256)  $(SPDX_SCHEMA).part" | sha256sum -c --status && \
+			mv "$(SPDX_SCHEMA).part" "$(SPDX_SCHEMA)" && exit 0; \
+			rm -f "$(SPDX_SCHEMA).part"; \
+			echo "SPDX schema from $(SPDX_SCHEMA_URL) does not match SPDX_SCHEMA_SHA256" >&2; exit 1; \
+		fi; \
 		rm -f "$(SPDX_SCHEMA).part"; \
 		[ $$pause != end ] || { echo "no SPDX schema from $(SPDX_SCHEMA_URL) in three tries" >&2; exit 1; }; \
 		echo "SPDX schema: try again in $$pause s" >&2; sleep $$pause; \
