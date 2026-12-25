@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactElement } fr
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '../../atoms/Icon';
 import { TextButton } from '../../atoms/TextButton';
+import { Rows } from '../../molecules/SetMenu';
 import { useI18n } from '../../../lib/i18n';
 import {
   forgetClient,
@@ -200,43 +201,46 @@ export function Others({ lead }: { readonly lead: Room }): ReactElement | null {
       </View>
       {open && (
         <View nativeID={panel}>
-          {others.map((d, i) => {
-            const Picture = Icon[PICTURE[d.kind] ?? 'speaker'];
-            return (
-              <Member
-                key={d.id}
-                first={i === 0}
-                picture={
-                  <View aria-hidden style={[sp.disc, sp.smallDisc, s.picture]}>
-                    <Picture
-                      width={24}
-                      height={24}
-                      style={{ display: 'block', color: color.ink }}
-                    />
-                  </View>
-                }
-                name={d.name}
-                note={d.connected ? undefined : t('notConnected')}
-                member={d.member}
-                volume={d.muted ? 0 : d.percent}
-                onToggle={() => toggle(d)}
-                onVolume={d.connected ? (v) => volume(d, v) : undefined}
-                onMute={() => mute(d)}
-                muted={d.muted}
-              >
-                {!d.connected && (
-                  <View style={[sp.vol, s.forget]}>
-                    <TextButton
-                      label={t('forgetNamed', { name: d.name })}
-                      onPress={() => forget(d)}
-                    >
-                      {t('wifiForget')}
-                    </TextButton>
-                  </View>
-                )}
-              </Member>
-            );
-          })}
+          {/* The card the speaker rows sit in, so these rows line up with them. */}
+          <Rows>
+            {others.map((d, i) => {
+              const Picture = Icon[PICTURE[d.kind] ?? 'speaker'];
+              return (
+                <Member
+                  key={d.id}
+                  first={i === 0}
+                  picture={
+                    <View aria-hidden style={[sp.disc, sp.smallDisc, s.picture]}>
+                      <Picture
+                        width={24}
+                        height={24}
+                        style={{ display: 'block', color: color.ink }}
+                      />
+                    </View>
+                  }
+                  name={d.name}
+                  note={d.connected ? undefined : t('notConnected')}
+                  member={d.member}
+                  volume={d.muted ? 0 : d.percent}
+                  onToggle={() => toggle(d)}
+                  onVolume={d.connected ? (v) => volume(d, v) : undefined}
+                  onMute={() => mute(d)}
+                  muted={d.muted}
+                >
+                  {!d.connected && (
+                    <View style={[sp.vol, s.forget]}>
+                      <TextButton
+                        label={t('forgetNamed', { name: d.name })}
+                        onPress={() => forget(d)}
+                      >
+                        {t('wifiForget')}
+                      </TextButton>
+                    </View>
+                  )}
+                </Member>
+              );
+            })}
+          </Rows>
         </View>
       )}
     </View>
