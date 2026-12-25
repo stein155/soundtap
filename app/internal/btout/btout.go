@@ -272,9 +272,10 @@ func (s *Stack) Pair(ctx context.Context, addr string) error {
 }
 
 // Dial pairs with the device at addr if it is not yet, connects its A2DP sink and opens
-// bluealsa's PCM for it. The device stays paired whatever comes after.
+// bluealsa's PCM for it. The device stays paired whatever comes after. ctx bounds the dial
+// only: the session ends when its bus connection closes, so that lives until Close.
 func (s *Stack) Dial(ctx context.Context, addr string) (*Session, error) {
-	conn, err := s.Bus(ctx)
+	conn, err := s.Bus(context.WithoutCancel(ctx))
 	if err != nil {
 		return nil, err
 	}

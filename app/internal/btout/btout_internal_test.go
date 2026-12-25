@@ -460,6 +460,29 @@ func TestDialPairsTrustsConnectsAndCloses(t *testing.T) {
 	}
 }
 
+// A session outlives the dial's context: the hub cancels it as soon as the dial returns.
+func TestSessionOutlivesTheDialContext(t *testing.T) {
+	t.Parallel()
+
+	stack, _ := serve(t, dialable())
+
+	ctx, cancel := context.WithCancel(context.Background())
+
+	session, err := stack.Dial(ctx, speakerAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+
+	cancel()
+
+	select {
+	case <-session.Done():
+		t.Errorf("the session ended with the dial's context, hung up %v", session.HungUp())
+	case <-time.After(pollEvery + time.Second):
+	}
+}
+
 // The dial waits for BlueZ to list the source service: bluealsa names its role a moment
 // before its endpoint is registered, and a connect then is refused.
 func TestDialWaitsForTheSourceService(t *testing.T) {
