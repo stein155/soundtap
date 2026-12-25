@@ -102,7 +102,7 @@ func wireBCOFlash(
 			}
 		}
 
-		return bco.AutoInstall(ctx, bcoImage, marker, ownBCOApp, flashBCO, guarded, os.Stderr)
+		return installBCOImage(ctx, bcoImage, marker, persistentStorageMark, ownBCOApp, flashBCO, guarded)
 	}
 	// A trial boot whose BCO app never comes up rolls back (ADR 0010).
 	goSafe("bcoTrialGuard", func() {
@@ -131,6 +131,30 @@ func wireBCOFlash(
 			rebootAfterBCOInstall(ctx, gate, log)
 		}
 	})
+}
+
+// persistentStorageMark is the file init leaves when /mnt/nv is the flash, not the tmpfs that
+// stands in for one it could not mount (init/storage.sh).
+const persistentStorageMark = "/run/soundtap/persistent-storage"
+
+// errBCOMarkerVolatile is why a BCO that runs our app is left as it is without persistent
+// storage.
+var errBCOMarkerVolatile = errors.New("no persistent storage to record the BCO image in; the running app stays")
+
+// installBCOImage is bco.AutoInstall, except where the marker would not outlive this boot
+// (no file at persistent) while the BCO runs our app: every boot would then take the image
+// for a new one and write it again, with the LAN gone for the minutes that takes. A BCO
+// without our app is written anyway: the speaker has no network without it.
+func installBCOImage(
+	ctx context.Context, image, marker, persistent string, ownApp func() bool,
+	flash func(context.Context, []byte) (string, error), guarded func() bool,
+) (bool, error) {
+	_, err := os.Stat(persistent)
+	if err != nil && ownApp() {
+		return false, errBCOMarkerVolatile
+	}
+
+	return bco.AutoInstall(ctx, image, marker, ownApp, flash, guarded, os.Stderr)
 }
 
 // rebootAfterBCOInstall reboots into the own BCO app's network path. The boot is confirmed

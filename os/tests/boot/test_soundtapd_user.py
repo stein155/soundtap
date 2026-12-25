@@ -66,6 +66,7 @@ class GrantSoundtapd(unittest.TestCase):
         self.node(sysfs / "class/gpio/gpio72/direction")
         os.mkfifo(init.run_dir / "snapcast.pcm")
         os.mkfifo(init.run_dir / "log.fifo")
+        init.stub("find")  # migrate_nv_owner's: this host has no user soundtapd to look for
         init.run("SOUNDTAPD_USER=soundtapd\ngrant_soundtapd")
         calls = owner_calls(init)
         for n in ("watchdog", "lirc0", "input/event0", "spidev1.0", "ttyS0", "snd/pcmC0D0p"):

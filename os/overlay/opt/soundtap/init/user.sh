@@ -97,9 +97,10 @@ grant_soundtapd() {
 # after the update does the work, later boots find nothing and write nothing. /mnt/nv itself
 # stays root's, shared (wifi.conf*), so soundtapd cannot remove what BlueZ or librespot own.
 # The media daemons' trees go to their users the same way, which soundtapd did as root.
+# The tmpfs that stands in for flash that would not mount gets the same: root's alone,
+# soundtapd could save no Wi-Fi network and no setting on it, and setup went nowhere.
 migrate_nv_owner() {
 	local f
-	[ -e "${RUN_DIR}/persistent-storage" ] || return 0  # tmpfs fallback: nothing to keep
 	shared_dir "${NV_DIR}"
 	# The boot trace is init's, but soundtapd adds to it too: a Wi-Fi join and the reboot of an
 	# ST20 trial boot. As root's alone those lines were refused, and nothing said so.
