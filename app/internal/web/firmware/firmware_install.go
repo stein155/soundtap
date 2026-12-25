@@ -128,7 +128,7 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 		}
 	}()
 
-	files, staged := s.stageInstall(w)
+	files, staged := s.stageInstall(w, &req.target)
 	if !staged {
 		return false
 	}
@@ -431,8 +431,10 @@ func (f stagedFiles) remove() {
 }
 
 // stageInstall creates the staging files. It answers w and returns false when
-// there is no room for them.
-func (s *Handler) stageInstall(w http.ResponseWriter) (stagedFiles, bool) {
+// there is no room for them, or for what target's partitions let them grow to: a staging
+// directory that fills halfway (the 8 MiB tmpfs of a speaker without persistent storage)
+// would stop the install with the spare slot's rootfs already begun.
+func (s *Handler) stageInstall(w http.ResponseWriter, target *flash.Target) (stagedFiles, bool) {
 	var files stagedFiles
 	// Stage where there is room. os.CreateTemp("") is /tmp, which on this speaker is an
 	// 8 MiB tmpfs that also holds the log -- and the kernel is 4.7 MB, so an install
@@ -441,6 +443,19 @@ func (s *Handler) stageInstall(w http.ResponseWriter) (stagedFiles, bool) {
 	// the persistent volume with tens of megabytes free.
 	stage := s.stagingDir()
 	install.RemoveStaleStaging(stage)
+
+	need := target.Alternate.KernelSize + target.BootloaderSizes[splMTD] + target.BootloaderSizes[ubootMTD]
+	if s.stageFree != nil && stage != "" && need > 0 {
+		free, err := s.stageFree(stage)
+		if err == nil && free < uint64(need) { //nolint:gosec // G115: need is above zero here
+			s.logger().Warn("no room to stage the update", "dir", stage, "free", free, "need", need)
+			apiError(w, http.StatusInsufficientStorage, fmt.Sprintf(
+				"no room to hold the update while it is checked: the speaker's storage has %d bytes free"+
+					" and the kernel and bootloaders can take %d", free, need))
+
+			return files, false
+		}
+	}
 
 	var err error
 

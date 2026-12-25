@@ -55,6 +55,10 @@ type Handler struct {
 	// goingBack is set once GoBack counted this trial out: a restart must not clear that.
 	goingBack atomic.Bool
 
+	// stageFree is how many bytes are free where the install stages its kernel and
+	// bootloaders. nil, as in tests and off-device, asks nothing.
+	stageFree func(dir string) (uint64, error)
+
 	// flashPlan reads this speaker's own NAND layout. nil off-device, where an
 	// install is refused rather than simulated.
 	flashPlan flashPlan
@@ -133,6 +137,9 @@ func (s *Handler) EnableInstall(plan func() (flash.Target, error)) {
 		s.wayBackPath = defaultWayBackMarker
 	}
 }
+
+// SetStageFree wires how the install learns the free room of its staging directory.
+func (s *Handler) SetStageFree(fn func(dir string) (uint64, error)) { s.stageFree = fn }
 
 // SetReboot wires POST /api/reboot.
 func (s *Handler) SetReboot(fn func() error) { s.rebootFn = fn }

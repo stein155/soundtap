@@ -102,7 +102,7 @@ func wireBCOFlash(
 			}
 		}
 
-		return installBCOImage(ctx, bcoImage, marker, persistentStorageMark, ownBCOApp, flashBCO, guarded, log)
+		return bco.AutoInstall(ctx, bcoImage, marker, ownBCOApp, flashBCO, guarded, os.Stderr)
 	}
 	// A trial boot whose BCO app never comes up rolls back (ADR 0010).
 	goSafe("bcoTrialGuard", func() {
@@ -115,6 +115,14 @@ func wireBCOFlash(
 	// Core's own BCO image (ADR 0031); let the boot settle first.
 	goSafe("bcoInstall", func() {
 		if !sleepCtx(ctx, bcoInstallDelay) {
+			return
+		}
+
+		// Before the notice on the panel and the read of Bose's Wi-Fi network: nothing is
+		// announced or read for an install that does not happen.
+		if !bcoInstallCanKeepItsMarker(persistentStorageMark, log) {
+			gate.bcoDone()
+
 			return
 		}
 
@@ -137,22 +145,20 @@ func wireBCOFlash(
 // stands in for one it could not mount (init/storage.sh).
 const persistentStorageMark = "/run/soundtap/persistent-storage"
 
-// installBCOImage is bco.AutoInstall where its marker outlives the boot. Without a file at
-// persistent it leaves the BCO as it is: every boot would take the image for a new one and
-// write it again, with the LAN gone for the minutes that takes, and a BCO that still runs
-// Bose's app would lose the network it gives this speaker, with nowhere to keep another.
-func installBCOImage(
-	ctx context.Context, image, marker, persistent string, ownApp func() bool,
-	flash func(context.Context, []byte) (string, error), guarded func() bool, log *slog.Logger,
-) (bool, error) {
-	if !exists(persistent) {
-		log.Info("BCO image install", "skipped", "no persistent storage to record the image in")
-
-		return false, nil
+// bcoInstallCanKeepItsMarker says whether the BCO install step runs: only where its marker
+// outlives the boot, a file at persistent. Without one the BCO is left as it is: every boot
+// would take the image for a new one and write it again, with the LAN gone for the minutes
+// that takes, and a BCO that still runs Bose's app would lose the network it gives this
+// speaker, with nowhere to keep another. A BCO that runs no app at all then stays without
+// one, as it cannot be told from Bose's here.
+func bcoInstallCanKeepItsMarker(persistent string, log *slog.Logger) bool {
+	if exists(persistent) {
+		return true
 	}
 
-	//nolint:wrapcheck // AutoInstall names the image and the cause
-	return bco.AutoInstall(ctx, image, marker, ownApp, flash, guarded, os.Stderr)
+	log.Info("BCO image install", "skipped", "no persistent storage to record the image in")
+
+	return false
 }
 
 // rebootAfterBCOInstall reboots into the own BCO app's network path. The boot is confirmed

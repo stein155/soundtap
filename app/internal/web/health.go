@@ -365,6 +365,23 @@ func (s *Server) addBattery(report *health) {
 	}
 }
 
+// volatileStorage says whether /mnt/nv is the tmpfs init mounts when the flash volume does
+// not mount read-write (init/storage.sh), going by the mount table in mounts. One that
+// cannot be read is no answer, and no warning.
+func volatileStorage(mounts string) bool {
+	data, _ := os.ReadFile(mounts)
+	volatile := false
+
+	for line := range strings.Lines(string(data)) {
+		// The last mount on /mnt/nv is the one in use.
+		if f := strings.Fields(line); len(f) > 2 && f[1] == "/mnt/nv" {
+			volatile = f[2] == "tmpfs"
+		}
+	}
+
+	return volatile
+}
+
 // collectHealth samples the resources. Anything unreadable (a non-Linux dev box, a
 // missing log) stays zero and simply produces no warning: a monitor that invents a
 // problem when it cannot measure is worse than one that stays quiet.
@@ -405,6 +422,12 @@ func (s *Server) collectHealth(ctx context.Context) health {
 	if s.ampFaultFn != nil && s.ampFaultFn() {
 		report.AmpFault = true
 		report.Warnings = append(report.Warnings, "amp fault detected: output muted")
+	}
+
+	if volatileStorage(sysPath(s.sysRoot, "/proc/mounts")) {
+		report.Warnings = append(report.Warnings,
+			"the speaker's own storage does not work: it cannot keep settings, presets or its Wi-Fi network"+
+				" past a restart until its storage works again")
 	}
 
 	s.addBattery(&report)
