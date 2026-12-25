@@ -138,6 +138,18 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
+// Save keeps, now, the place in the episode that plays and in the ones that stopped. It is for
+// a shutdown: Run ends with ctx and writes nothing more, and a restart or a reboot between
+// two checkpoints would set the episode back by up to checkpointEvery.
+func (s *Service) Save() {
+	if s.speaker == nil {
+		return
+	}
+
+	s.absorb()
+	s.checkpoint()
+}
+
 // Store is the shows and positions themselves.
 func (s *Service) Store() *Store { return s.store }
 

@@ -440,7 +440,11 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap, ro
 	goSafe("prefsSaver", func() { runPrefsSaver(ctx, speaker, set, log.With("comp", "prefs")) })
 
 	//nolint:contextcheck // the shutdown's last save runs after ctx is cancelled and must not be cut short
-	finalSave := func() { saveAudioPrefs(speaker, set, log.With("comp", "prefs")) }
+	finalSave := func() {
+		saveAudioPrefs(speaker, set, log.With("comp", "prefs"))
+		// The place in a podcast that plays, which is otherwise written every ten minutes.
+		wiring.web.SavePodcasts()
+	}
 	wiring.savePrefs.Store(&finalSave)
 	goSafe("autoOff", func() { runAutoOff(ctx, speaker, set, tap.Health, log.With("comp", "autooff")) })
 	goSafe("sourceRouting", func() {

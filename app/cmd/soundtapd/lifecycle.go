@@ -31,7 +31,8 @@ type lifecycle struct {
 	// because the signal goroutine may run audioOff while main is still starting.
 	fadeOut atomic.Pointer[func()]
 	// Set once the audio prefs exist: the last volume and bass are saved before the
-	// fade, not lost with the saver's final 10 s.
+	// fade, not lost with the saver's final 10 s, and so is the place in a podcast that
+	// plays.
 	savePrefs atomic.Pointer[func()]
 }
 

@@ -32,6 +32,13 @@ func newPodcasts(s *Server, path string) *podcasts.Service {
 	return podcasts.New(podcasts.Open(path), player, s.podcastSync.nudge, s.log.With("comp", "podcasts"))
 }
 
+// SavePodcasts keeps how far the podcast that plays got, before a shutdown.
+func (s *Server) SavePodcasts() {
+	if s != nil && s.podcasts != nil {
+		s.podcasts.Save()
+	}
+}
+
 func (s *Server) getPodcasts(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, withLists(s.podcasts.State()))
 }
