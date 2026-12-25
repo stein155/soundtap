@@ -16,6 +16,7 @@ vi.mock('../../../lib/api/multiroom', () => ({
   forgetClient: vi.fn(async () => undefined),
   setClientDelay: vi.fn(async () => ({})),
   findOutputs: vi.fn(async () => undefined),
+  findBluetoothOutputs: vi.fn(async () => true),
 }));
 
 const lead = room({ id: 'zolder', name: 'Zolder' });
@@ -58,6 +59,25 @@ const moved = multiroomClient({
   percent: 20,
   state: 'moved',
 });
+const headphones = multiroomClient({
+  id: 'bluetooth-aabbccddee01',
+  kind: 'bluetooth',
+  name: 'Koptelefoon',
+  connected: true,
+  member: true,
+  percent: 20,
+  state: 'phone',
+});
+const btSpeaker = multiroomClient({
+  id: 'bluetooth-aabbccddee02',
+  kind: 'bluetooth',
+  name: 'Tuinspeaker',
+  connected: true,
+  member: false,
+  percent: 20,
+});
+// A leader whose speaker has Bluetooth, and so can send to a Bluetooth speaker.
+const btLead = room({ id: 'zolder', name: 'Zolder', sources: ['BLUETOOTH'] });
 // A leader from before kind lists its speakers without one.
 const olderSpeaker = multiroomClient({ id: 'soundtap-oud', deviceId: 'oud', member: true });
 Reflect.deleteProperty(olderSpeaker, 'kind');
@@ -251,6 +271,67 @@ describe('Others', () => {
     fireEvent.keyDown(slider, { key: 'ArrowLeft' });
     await waitFor(() =>
       expect(multiroom.setClientDelay).toHaveBeenCalledWith('airplay-0011223344aa', 30, 'zolder')
+    );
+  });
+
+  it('offers a Bluetooth search on a leader with Bluetooth, even with no other devices', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, kitchen]);
+    const view = renderWithI18n(<Others lead={btLead} />);
+    await open(view);
+    const add = view.getByRole('button', { name: 'Add a Bluetooth speaker' });
+    // Only the owner starts a search: reading the list does not.
+    expect(multiroom.findBluetoothOutputs).not.toHaveBeenCalled();
+    fireEvent.click(add);
+    await waitFor(() => expect(multiroom.findBluetoothOutputs).toHaveBeenCalledWith('zolder'));
+    expect(
+      view.getByText('Put the speaker or headphones in pairing mode. Looking for 15 seconds…')
+    ).toBeInTheDocument();
+    expect(add).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('drops the search when the leader cannot send to Bluetooth after all', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone]);
+    vi.mocked(multiroom.findBluetoothOutputs).mockResolvedValueOnce(false);
+    const view = renderWithI18n(<Others lead={btLead} />);
+    await open(view);
+    fireEvent.click(view.getByRole('button', { name: 'Add a Bluetooth speaker' }));
+    await waitFor(() =>
+      expect(view.queryByRole('button', { name: 'Add a Bluetooth speaker' })).toBeNull()
+    );
+  });
+
+  it('offers no Bluetooth search on a leader without Bluetooth', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    expect(view.queryByRole('button', { name: 'Add a Bluetooth speaker' })).toBeNull();
+  });
+
+  it('says a Bluetooth device rests for a phone, and forgets one that is off', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, headphones, btSpeaker]);
+    const view = renderWithI18n(<Others lead={btLead} />);
+    await open(view);
+    expect(view.getByText('Paused while a phone plays over Bluetooth')).toBeInTheDocument();
+    expect(view.getByRole('slider', { name: 'Delay of Koptelefoon' })).toBeInTheDocument();
+    // One that plays along is switched off first; one that is off goes without a press.
+    expect(view.queryByRole('button', { name: 'Forget Koptelefoon' })).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Forget Tuinspeaker' }));
+    await waitFor(() =>
+      expect(multiroom.forgetClient).toHaveBeenCalledWith('bluetooth-aabbccddee02', 'zolder')
+    );
+  });
+
+  it('pairs a found Bluetooth device by switching it on', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, btSpeaker]);
+    const view = renderWithI18n(<Others lead={btLead} />);
+    await open(view);
+    fireEvent.click(view.getByRole('switch', { name: /Tuinspeaker/u }));
+    await waitFor(() =>
+      expect(multiroom.setClientMember).toHaveBeenCalledWith(
+        'bluetooth-aabbccddee02',
+        true,
+        'zolder'
+      )
     );
   });
 });

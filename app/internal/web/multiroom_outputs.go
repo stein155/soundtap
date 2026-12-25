@@ -15,14 +15,18 @@ import (
 	"github.com/stein155/soundtap/app/internal/snapcast"
 )
 
-// Outputs are this speaker's outputs of another kind: AirPlay speakers of other makers and
-// Cast devices (outputs.Hub, ADRs 0152 and 0153). They are rows of the multiroom list, and
-// the calls on a row reach them by its id.
+// Outputs are this speaker's outputs of another kind: AirPlay speakers of other makers, Cast
+// devices and Bluetooth speakers (outputs.Hub, ADRs 0152 to 0154). They are rows of the
+// multiroom list, and the calls on a row reach them by its id.
 type Outputs interface {
 	Rows() []multiroom.Client
 	Has(id string) bool
 	Active() bool
 	Find()
+	FindBluetooth() error
+	// IsBluetooth reports whether a paired Bluetooth device is an output: it is then no
+	// phone of the Bluetooth settings.
+	IsBluetooth(addr string) bool
 	SetMember(id string, member bool) error
 	SetVolume(ctx context.Context, id string, percent int, muted bool) error
 	SetDelay(id string, delayMS int) error
@@ -138,11 +142,36 @@ func (s *Server) postMultiroomFind(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// postMultiroomFindBluetooth has this speaker search for Bluetooth speakers and headphones in
+// pairing mode for a while (outputs.Hub.FindBluetooth). Switching one on pairs it: no press on
+// the speaker, as opening the pairing window takes none (ADR 0153).
+func (s *Server) postMultiroomFindBluetooth(w http.ResponseWriter, r *http.Request) {
+	err := outputs.ErrNoBluetooth
+	if s.outputs != nil {
+		err = s.outputs.FindBluetooth()
+	}
+
+	if err != nil {
+		s.failMultiroom(w, r, err)
+
+		return
+	}
+
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// isBluetoothOutput reports whether the paired device at addr is a Bluetooth output.
+func (s *Server) isBluetoothOutput(addr string) bool {
+	return s.outputs != nil && s.outputs.IsBluetooth(addr)
+}
+
 // outputError is the status failMultiroom answers one of the outputs' own errors with.
 func outputError(err error) (int, bool) {
 	switch {
-	case errors.Is(err, outputs.ErrFull):
+	case errors.Is(err, outputs.ErrFull), errors.Is(err, outputs.ErrOneBluetooth):
 		return http.StatusConflict, true
+	case errors.Is(err, outputs.ErrNoBluetooth):
+		return http.StatusNotFound, true
 	case errors.Is(err, outputs.ErrDelay):
 		return http.StatusBadRequest, true
 	default:

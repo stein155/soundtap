@@ -17,6 +17,10 @@ LOG=/run/soundtap/log.fifo
 [ -p "${LOG}" ] || LOG=/tmp/soundtap.log
 
 BT_STATE=${BT_STATE:-/var/lib/bluetooth}
+# Bluetooth speakers the speaker plays to (ADR 0153), one address a line. soundtapd connects,
+# keeps and forgets them; nothing here calls, drops or trims them.
+BT_OUTPUTS=${BT_OUTPUTS:-/mnt/nv/soundtap/bt-outputs}
+is_output() { grep -qiFx -- "$1" "${BT_OUTPUTS}" 2>/dev/null; } # no file: no outputs
 
 case "${1:-}" in
 	next) cmd=next ;;
@@ -38,7 +42,15 @@ command -v bluetoothctl >/dev/null 2>&1 || exit 1
 # at five, and it stops as soon as anything is connected (a phone may beat us to it).
 # Exits 3 when it called phones and none connected.
 if [ "${cmd}" = reconnect ]; then
-	connected() { [ -n "$(timeout 5 bluetoothctl devices Connected </dev/null 2>/dev/null || true)" ]; } # no bluetoothd: bluetoothctl waits for it, so bound it
+	# A phone, that is: a Bluetooth speaker that plays along is connected too.
+	connected() {
+		timeout 5 bluetoothctl devices Connected </dev/null 2>/dev/null | { # no bluetoothd: bluetoothctl waits for it, so bound it
+			while read -r _ addr _; do
+				is_output "${addr}" || exit 0
+			done
+			exit 1
+		}
+	}
 	tried=0
 	# shellcheck disable=SC2045 # ls -t is the ordering; the paths are MAC addresses
 	for info in $(ls -t "${BT_STATE}"/*/*/info 2>/dev/null); do # nothing paired yet
@@ -47,6 +59,7 @@ if [ "${cmd}" = reconnect ]; then
 		grep -q '^Trusted=true' "${info}" || continue
 		addr=${info%/info}
 		addr=${addr##*/}
+		! is_output "${addr}" || continue
 		tried=$((tried + 1))
 		echo "[bt] reconnect: trying ${addr}" >>"${LOG}"
 		timeout 10 bluetoothctl connect "${addr}" </dev/null >>"${LOG}" 2>&1
@@ -61,6 +74,7 @@ fi
 # disconnect: Bluetooth was left a minute ago. Stock drops the idle link then.
 if [ "${cmd}" = disconnect ]; then
 	timeout 5 bluetoothctl devices Connected </dev/null 2>/dev/null | while read -r _ addr _; do # no bluetoothd
+		! is_output "${addr}" || continue
 		timeout 5 bluetoothctl disconnect "${addr}" </dev/null >>"${LOG}" 2>&1
 	done
 	exit 0
@@ -72,10 +86,11 @@ if [ "${cmd}" = trim ]; then
 	kept=0
 	# shellcheck disable=SC2045 # ls -t is the ordering; the paths are MAC addresses
 	for info in $(ls -t "${BT_STATE}"/*/*/info 2>/dev/null); do # nothing paired yet
-		kept=$((kept + 1))
-		[ "${kept}" -gt "${BT_KEEP:-8}" ] || continue
 		addr=${info%/info}
 		addr=${addr##*/}
+		! is_output "${addr}" || continue # kept by soundtapd, and not counted
+		kept=$((kept + 1))
+		[ "${kept}" -gt "${BT_KEEP:-8}" ] || continue
 		timeout 5 bluetoothctl info "${addr}" </dev/null 2>/dev/null | grep -q 'Connected: yes' && continue # no bluetoothd: not connected
 		echo "[bt] pairing list full: forgetting ${addr}" >>"${LOG}"
 		timeout 5 bluetoothctl remove "${addr}" </dev/null >>"${LOG}" 2>&1

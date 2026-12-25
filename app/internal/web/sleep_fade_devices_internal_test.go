@@ -101,6 +101,8 @@ func (f *fadeOutputs) SetVolume(_ context.Context, _ string, percent int, muted 
 func (f *fadeOutputs) Has(id string) bool         { return id == f.row.ID }
 func (*fadeOutputs) Active() bool                 { return true }
 func (*fadeOutputs) Find()                        {}
+func (*fadeOutputs) FindBluetooth() error         { return nil }
+func (*fadeOutputs) IsBluetooth(string) bool      { return false }
 func (*fadeOutputs) SetMember(string, bool) error { return nil }
 func (*fadeOutputs) SetDelay(string, int) error   { return nil }
 func (*fadeOutputs) Forget(string) error          { return nil }

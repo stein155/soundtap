@@ -1,6 +1,6 @@
 # 0114. soundtapd is the Bluetooth pairing agent, over godbus
 
-Status: accepted — 2026-11-20
+Status: accepted — 2026-11-20 (amended 2026-12-25: the agent answers for the one Bluetooth output soundtapd pairs, and leaves outputs out of takeover and clearing, [ADR 0153](0153-bluetooth-speakers-as-outputs.md))
 
 ## Context
 

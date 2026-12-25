@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/btout"
 	"github.com/stein155/soundtap/app/internal/mdns"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/raop"
@@ -113,6 +115,22 @@ type world struct {
 	sound     atomic.Int64 // the leader's sound delay
 	hold      atomic.Bool
 	changes   atomic.Int32
+	// The Bluetooth side: what a search finds, the addresses dialled and unpaired, and
+	// what KeptBluetooth was told last.
+	btFound  []btout.Found
+	btErr    error
+	btDials  []string
+	btForgot []string
+	btKept   []string
+	phone    atomic.Bool
+}
+
+func (w *world) dialBluetooth(_ context.Context, addr string) (Session, error) { //nolint:ireturn // as Deps.DialBluetooth
+	w.mu.Lock()
+	w.btDials = append(w.btDials, addr)
+	w.mu.Unlock()
+
+	return w.open()
 }
 
 func (w *world) clock() time.Time {
@@ -221,11 +239,33 @@ func newHub(t *testing.T, path string) (*Hub, *world) {
 
 			return env.instances, nil
 		},
-		Ours:     func(addr netip.Addr) bool { return addr == netip.MustParseAddr("192.168.1.5") },
-		Dial:     env.dial,
-		DialCast: env.dialCast,
-		Now:      env.clock,
-		Log:      slog.New(slog.DiscardHandler),
+		Ours:          func(addr netip.Addr) bool { return addr == netip.MustParseAddr("192.168.1.5") },
+		Dial:          env.dial,
+		DialCast:      env.dialCast,
+		DialBluetooth: env.dialBluetooth,
+		ScanBluetooth: func(context.Context) ([]btout.Found, error) {
+			env.mu.Lock()
+			defer env.mu.Unlock()
+
+			return env.btFound, env.btErr
+		},
+		ForgetBluetooth: func(_ context.Context, addr string) error {
+			env.mu.Lock()
+			defer env.mu.Unlock()
+
+			env.btForgot = append(env.btForgot, addr)
+
+			return nil
+		},
+		PhonePlays: env.phone.Load,
+		KeptBluetooth: func(addrs []string) {
+			env.mu.Lock()
+			defer env.mu.Unlock()
+
+			env.btKept = addrs
+		},
+		Now: env.clock,
+		Log: slog.New(slog.DiscardHandler),
 	})
 	hub.scan(t.Context())
 
@@ -1111,5 +1151,281 @@ func TestClosedHubWritesNoFile(t *testing.T) {
 	_, err = os.Stat(path)
 	if !os.IsNotExist(err) {
 		t.Errorf("a closed hub wrote %s: %v", path, err)
+	}
+}
+
+const (
+	btSpeaker = "bluetooth-aabbccddee01"
+	btPhones  = "bluetooth-aabbccddee02"
+)
+
+// btSearch has a Bluetooth search find a speaker and headphones, and waits for it.
+func btSearch(t *testing.T, hub *Hub, env *world) {
+	t.Helper()
+
+	env.mu.Lock()
+	env.btFound = []btout.Found{{Addr: "AA:BB:CC:DD:EE:01", Name: "Kitchen\x07 speaker"}, {Addr: "AA:BB:CC:DD:EE:02", Name: ""}}
+	env.mu.Unlock()
+
+	err := hub.FindBluetooth()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, func() bool { return hub.Has(btSpeaker) })
+}
+
+// A Bluetooth search lists what it found for as long as BlueZ remembers it; switching one
+// on keeps it, pairs it and plays, and the kept addresses go to bt.sh.
+func TestBluetoothFoundKeptAndPlayed(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+	hub, env := newHub(t, path)
+	btSearch(t, hub, env)
+
+	row := rowOf(t, hub, btSpeaker)
+	if row.Kind != multiroom.KindBluetooth || row.Name != "Kitchen speaker" || !row.Connected || row.Member {
+		t.Fatalf("found row %+v", row)
+	}
+
+	if name := rowOf(t, hub, btPhones).Name; name != "AA:BB:CC:DD:EE:02" {
+		t.Errorf("a device without a name is listed as %q", name)
+	}
+
+	err := hub.SetMember(btSpeaker, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	session := env.session(t, 0)
+
+	eventually(t, func() bool { return rowOf(t, hub, btSpeaker).State == StatePlaying })
+
+	env.mu.Lock()
+	dials, kept := env.btDials, env.btKept
+	env.mu.Unlock()
+
+	if !slices.Equal(dials, []string{"AA:BB:CC:DD:EE:01"}) || !slices.Equal(kept, []string{"AA:BB:CC:DD:EE:01"}) {
+		t.Errorf("dialled %q, kept %q", dials, kept)
+	}
+
+	if hub.devices[btSpeaker].resampler != nil {
+		t.Error("a Bluetooth session got the AirPlay resampler")
+	}
+
+	if session.lastVolume() != defaultPercent {
+		t.Errorf("volume %d", session.lastVolume())
+	}
+
+	if !hub.IsBluetooth("aa:bb:cc:dd:ee:01") || hub.IsBluetooth("AA:BB:CC:DD:EE:02") {
+		t.Error("IsBluetooth does not tell a kept output from a found one")
+	}
+
+	// What was found and not kept goes when BlueZ forgets it; the kept one stays, and is
+	// there after a restart.
+	env.advance(btFoundFor)
+	hub.keep(t.Context())
+
+	if hub.Has(btPhones) || !hub.Has(btSpeaker) {
+		t.Fatalf("rows after the search expired %+v", hub.Rows())
+	}
+
+	again, _ := newHub(t, path)
+	if row := rowOf(t, again, btSpeaker); !row.Member || !row.Connected || row.Kind != multiroom.KindBluetooth {
+		t.Errorf("row after a restart %+v", row)
+	}
+}
+
+// One radio, one stream: a second Bluetooth output cannot be switched on beside the first.
+func TestOneBluetoothAtATime(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+
+	if err := hub.SetMember(btSpeaker, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := hub.SetMember(btPhones, true); !errors.Is(err, ErrOneBluetooth) {
+		t.Fatalf("a second Bluetooth output: %v", err)
+	}
+
+	// Switching the first off frees the radio for the other.
+	if err := hub.SetMember(btSpeaker, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := hub.SetMember(btPhones, true); err != nil {
+		t.Errorf("after the first went off: %v", err)
+	}
+}
+
+// While a phone plays to this speaker over Bluetooth, the Bluetooth output rests and its row
+// says why; it plays again when the phone is done.
+func TestBluetoothRestsWhileAPhonePlays(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+
+	if err := hub.SetMember(btSpeaker, true); err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	first := env.session(t, 0)
+
+	eventually(t, func() bool { return rowOf(t, hub, btSpeaker).State == StatePlaying })
+
+	env.phone.Store(true)
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	if row := rowOf(t, hub, btSpeaker); row.State != StatePhone || !row.Member {
+		t.Fatalf("with a phone playing: %+v", row)
+	}
+
+	eventually(t, first.closed.Load)
+
+	env.phone.Store(false)
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	env.session(t, 1)
+
+	eventually(t, func() bool { return rowOf(t, hub, btSpeaker).State == StatePlaying })
+}
+
+// A Bluetooth device that will not pair switches off as refused; one that does not answer
+// is called again, after a longer pause than a network device.
+func TestBluetoothDialFailures(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+
+	if err := hub.SetMember(btSpeaker, true); err != nil {
+		t.Fatal(err)
+	}
+
+	env.failDials(btout.ErrGone)
+	hub.keep(t.Context())
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	eventually(t, func() bool { return rowOf(t, hub, btSpeaker).State == StateUnreachable })
+
+	hub.mu.Lock()
+	wait := hub.devices[btSpeaker].retry.Sub(env.clock())
+	hub.mu.Unlock()
+
+	if wait != busyRetryAfter {
+		t.Errorf("called again after %v", wait)
+	}
+
+	env.failDials(btout.ErrRefused)
+	env.advance(busyRetryAfter)
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	eventually(t, func() bool { return rowOf(t, hub, btSpeaker).State == StateRefused })
+
+	if rowOf(t, hub, btSpeaker).Member {
+		t.Error("a refusing device stayed on")
+	}
+}
+
+// Forgetting a Bluetooth output needs no wait for it to go: it stops, leaves the list and
+// the file, and is unpaired.
+func TestForgetBluetoothUnpairs(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+
+	// One only found is not paired: it leaves the list, and nothing is unpaired.
+	if err := hub.Forget(btPhones); err != nil || hub.Has(btPhones) {
+		t.Fatalf("forgetting a found device: %v", err)
+	}
+
+	if err := hub.SetMember(btSpeaker, true); err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	env.advance(btFoundFor)
+	hub.keep(t.Context())
+
+	if err := hub.Forget(btSpeaker); err != nil {
+		t.Fatal(err)
+	}
+
+	if hub.Has(btSpeaker) || len(hub.BluetoothAddrs()) != 0 {
+		t.Errorf("still kept: %+v", hub.Rows())
+	}
+
+	eventually(t, func() bool {
+		env.mu.Lock()
+		defer env.mu.Unlock()
+
+		return slices.Equal(env.btForgot, []string{"AA:BB:CC:DD:EE:01"})
+	})
+
+	hub.keep(t.Context())
+
+	env.mu.Lock()
+	kept := env.btKept
+	env.mu.Unlock()
+
+	if len(kept) != 0 {
+		t.Errorf("bt.sh still told %q", kept)
+	}
+}
+
+// A speaker without Bluetooth to send with has no such outputs: no search, and a file from
+// one that had brings none in.
+func TestNoBluetooth(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+
+	err := Write(path, []Device{{ID: btSpeaker, Kind: multiroom.KindBluetooth, Name: "Kitchen", On: true, Percent: 30}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub := New(Deps{
+		Path: path, SoundDelay: func() time.Duration { return time.Second }, Hold: func() bool { return false },
+		Log: slog.New(slog.DiscardHandler),
+	})
+
+	if !errors.Is(hub.FindBluetooth(), ErrNoBluetooth) {
+		t.Error("a search ran without Bluetooth")
+	}
+
+	if hub.Has(btSpeaker) {
+		t.Error("a Bluetooth output was read in without Bluetooth")
+	}
+}
+
+func TestBluetoothIDs(t *testing.T) {
+	t.Parallel()
+
+	if kindOf(btSpeaker) != multiroom.KindBluetooth || btAddr(btSpeaker) != "AA:BB:CC:DD:EE:01" {
+		t.Errorf("kind %s, address %s", kindOf(btSpeaker), btAddr(btSpeaker))
+	}
+
+	for _, id := range []string{"bluetooth-aabbccddee0", "bluetooth-AABBCCDDEE01", "bluetooth-aabbccddee0g"} {
+		if idRE.MatchString(id) {
+			t.Errorf("%s taken for an id", id)
+		}
 	}
 }

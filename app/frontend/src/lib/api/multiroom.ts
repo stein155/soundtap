@@ -55,6 +55,18 @@ export async function findOutputs(speaker?: string): Promise<void> {
   await send('/api/multiroom/find', 'POST', undefined, speaker).catch(() => undefined);
 }
 
+// Ask the leader to look for Bluetooth speakers and headphones in pairing mode. It looks for
+// 15 seconds; what it finds comes with the reads of its list for half a minute after, and
+// switching one on pairs it. False when the leader cannot play to Bluetooth devices.
+export async function findBluetoothOutputs(speaker?: string): Promise<boolean> {
+  try {
+    await send('/api/multiroom/bluetooth/find', 'POST', undefined, speaker);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function getDevices(): Promise<SpeakerDevice[]> {
   const body = await getJSON<{ devices?: SpeakerDevice[] }>('/api/devices');
   return body.devices ?? [];

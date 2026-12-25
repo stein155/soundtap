@@ -37,6 +37,12 @@ BT_OUT=${LOG}
 # the daemons' own and stop_bt_stack's kill reaches them. A missing user starts neither:
 # falling back to root would silently undo that decision.
 BLUEALSA_USER=${BLUEALSA_USER:-bluealsa}
+# Bluetooth speakers and headphones the speaker plays to (ADR 0153): soundtapd keeps their
+# addresses here, one a line, and removes the file when there are none. While there are any,
+# bluealsa also takes the A2DP source role. Not otherwise: a stack that only receives is the
+# one every speaker ran before, and the source role adds nothing a phone needs.
+BT_OUTPUTS=${BT_OUTPUTS:-/mnt/nv/soundtap/bt-outputs}
+want_source() { [ -s "${BT_OUTPUTS}" ]; }
 BLUEALSA_STATE=${BLUEALSA_STATE:-/mnt/nv/bluealsa}
 as_bluealsa() {
 	if ! id -u "${BLUEALSA_USER}" >/dev/null 2>&1; then
@@ -62,9 +68,17 @@ start_bt_stack() {
 	# The poll loop below is what carries that property across to /api/volume.
 	# Both ways need BlueZ to accept a phone's volume registration: 5.79 refuses it, so the
 	# image patches it (os/board/common/patches/bluez5_utils).
-	as_bluealsa bluealsa -p a2dp-sink --a2dp-volume >>"${LOG}" 2>&1 &
+	# a2dp-source: send to a Bluetooth speaker. soundtapd scales the stream itself, so the
+	# speaker's own volume is left where it is.
+	BT_SOURCE_ROLE=0
+	want_source && BT_SOURCE_ROLE=1
+	if [ "${BT_SOURCE_ROLE}" = 1 ]; then
+		as_bluealsa bluealsa -p a2dp-sink -p a2dp-source --a2dp-volume >>"${LOG}" 2>&1 &
+	else
+		as_bluealsa bluealsa -p a2dp-sink --a2dp-volume >>"${LOG}" 2>&1 &
+	fi
 	BLUEALSA_PID=$!
-	log "bluealsa a2dp-sink (pid ${BLUEALSA_PID})"
+	log "bluealsa a2dp-sink, source role ${BT_SOURCE_ROLE} (pid ${BLUEALSA_PID})"
 	sleep 1
 
 	bt_up_since=$(cut -d. -f1 /proc/uptime)
@@ -149,13 +163,39 @@ stop_bt_stack() {
 	rm -f "${BT_ROUTED}"
 }
 
+# follow_role starts the stack again when the role it runs with is no longer the one wanted: the
+# first Bluetooth speaker was kept, or the last one forgotten. Never while a phone streams or
+# Bluetooth is selected (ADR 0153: one role at a time, and a phone plays first): the restart
+# waits until the phone is done. A phone that is only connected drops and comes back, as after
+# a bluetoothd restart. Not a death, so it does not count against the restart budget.
+follow_role() {
+	if want_source; then _want=1; else _want=0; fi
+	[ "${_want}" != "${BT_SOURCE_ROLE}" ] || return 0
+	[ "${streaming}" = 0 ] || return 0
+	! bt_selected || return 0
+	log "Bluetooth speakers to play to changed; restarting the Bluetooth stack"
+	if [ "${prev}" = 1 ]; then
+		bt_source disconnected
+		prev=0
+	fi
+	stop_bt_watchers
+	stop_bt_stack
+	start_bt_stack
+	start_bt_watchers
+	meta=
+}
+
+# phone_pcms lists the PCMs of phones that play to the speaker. A Bluetooth speaker the speaker
+# plays to has a PCM too (a2dpsrc); it is soundtapd's, and no phone.
+phone_pcms() { bluealsa-cli list-pcms 2>/dev/null | grep '/a2dpsnk/' || :; } # bluealsa not up yet, or no phone: nothing
+
 # bt_source tells soundtapd what the phone did: on, pause or disconnected.
 bt_source() { /opt/soundtap/bt-source.sh "$1"; }
 
 # follow_phone is one poll pass over the phone: it lists the PCMs and reports each edge of the
 # connection, the selection and the stream to soundtapd.
 follow_phone() {
-	pcms=$(bluealsa-cli list-pcms 2>/dev/null) # bluealsa not up yet
+	pcms=$(phone_pcms)
 	[ -n "${pcms}" ] && n=1 || n=0
 	if [ "${n}" != "${prev}" ]; then
 		# A lost phone pauses Bluetooth rather than releasing it: the source
@@ -406,6 +446,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			start_bt_watchers
 			meta=
 		fi
+		follow_role
 		follow_selection
 		follow_phone
 		# What the phone is playing. BlueZ already has it -- AVRCP fills a MediaPlayer1

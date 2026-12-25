@@ -114,6 +114,8 @@ export interface OthersCalls {
   readonly mute: (d: MultiroomClient) => void;
   readonly delay: (d: MultiroomClient, ms: number) => void;
   readonly forget: (d: MultiroomClient) => void;
+  // Reads the list again now.
+  readonly reload: () => Promise<void>;
 }
 
 // The rows of the leader's list that are not SoundTap speakers, with their calls, read
@@ -204,5 +206,6 @@ export function useOthers(lead: Room): OthersCalls {
         }
       );
     },
+    reload: load,
   };
 }

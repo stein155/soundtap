@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+"""bt.sh takes the A2DP source role only for kept Bluetooth speakers, and never at a phone's cost (ADR 0153)."""
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+BT_SH = ROOT / "os/overlay/opt/soundtap/bt.sh"
+
+
+def run(body: str, *, outputs: str = "", pcms: str = "", running: bool = False, selected: bool = False) -> list[str]:
+    """Source bt.sh as a library, run body and return what the stubs recorded, in order.
+
+    outputs is the bt-outputs file's text; pcms what bluealsa-cli list-pcms prints. The stack's
+    start and stop are stubbed to record, and bt_source records what soundtapd is told.
+    """
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        (root / "bluealsa-cli").write_text(
+            f"""#!/bin/sh
+case "$1" in
+list-pcms) printf '%s' '{pcms}' ;;
+info) echo "Running: {"true" if running else "false"}" ;;
+esac
+""",
+        )
+        (root / "bluealsa-cli").chmod(0o755)
+        (root / "wget").write_text("#!/bin/sh\nexit 0\n")
+        (root / "wget").chmod(0o755)
+        if outputs:
+            (root / "bt-outputs").write_text(outputs)
+        if selected:
+            (root / "selected").write_text("BLUETOOTH\n")
+        calls = root / "calls"
+        env = {
+            **os.environ,
+            "PATH": f"{root}:{os.environ['PATH']}",
+            "SELECTED_SOURCE": str(root / "selected"),
+            "BT_OUTPUTS": str(root / "bt-outputs"),
+            "SOUNDTAP_BT_LIB": "1",
+        }
+        script = f""". "{BT_SH}"
+LOG={root}/log
+rec() {{ echo "$*" >>{calls}; }}
+bt_source() {{ rec "source $1"; }}
+stop_bt_stack() {{ rec stop; }}
+stop_bt_watchers() {{ rec unwatch; }}
+start_bt_watchers() {{ rec watch; }}
+prev=0 streaming=0 sel=0 meta= btvol=
+{body}
+"""
+        subprocess.run(["sh", "-ec", script], check=True, env=env, capture_output=True, timeout=30)
+        return calls.read_text().splitlines() if calls.exists() else []
+
+
+START = """BLUETOOTHD=true
+sleep() { :; }
+chown() { :; }
+as_bluealsa() { rec "$*"; }
+start_bt_stack
+rec "role ${BT_SOURCE_ROLE}"
+"""
+
+ROLE = """start_bt_stack() { BT_SOURCE_ROLE=$want_role; rec start; }
+BT_SOURCE_ROLE=$had_role
+follow_role
+"""
+
+
+class StartsWithTheRole(unittest.TestCase):
+    """bluealsa gets the source role exactly when there is a Bluetooth speaker to play to."""
+
+    def test_no_speakers_receive_only(self) -> None:
+        """Without kept Bluetooth speakers bluealsa runs as every speaker ran it before."""
+        got = run(START)
+        self.assertIn("bluealsa -p a2dp-sink --a2dp-volume", got)
+        self.assertEqual(got[-1], "role 0")
+
+    def test_a_kept_speaker_adds_the_source_role(self) -> None:
+        """A kept Bluetooth speaker adds the A2DP source role beside the sink."""
+        got = run(START, outputs="AA:BB:CC:DD:EE:01\n")
+        self.assertIn("bluealsa -p a2dp-sink -p a2dp-source --a2dp-volume", got)
+        self.assertEqual(got[-1], "role 1")
+
+
+class FollowsTheRole(unittest.TestCase):
+    """The stack starts again when the wanted role changes, but never under a phone."""
+
+    def role(self, had: int, want: int, **kw: object) -> list[str]:
+        """Run follow_role with the stack started in role had; a restart starts it in role want."""
+        return run(f"had_role={had} want_role={want}\n" + kw.pop("pre", "") + ROLE, **kw)  # type: ignore[arg-type]
+
+    def test_first_speaker_restarts_the_stack(self) -> None:
+        """The first kept speaker restarts the stack with the source role."""
+        self.assertEqual(self.role(0, 1, outputs="AA:BB:CC:DD:EE:01\n"), ["unwatch", "stop", "start", "watch"])
+
+    def test_last_speaker_forgotten_restarts_it_too(self) -> None:
+        """Forgetting the last speaker drops the role again."""
+        self.assertEqual(self.role(1, 0), ["unwatch", "stop", "start", "watch"])
+
+    def test_unchanged_role_leaves_it_alone(self) -> None:
+        """Nothing restarts while the role is the wanted one."""
+        self.assertEqual(self.role(1, 1, outputs="AA:BB:CC:DD:EE:01\n"), [])
+        self.assertEqual(self.role(0, 0), [])
+
+    def test_waits_while_a_phone_streams(self) -> None:
+        """A streaming phone is never cut off for a speaker: the restart waits."""
+        self.assertEqual(self.role(0, 1, outputs="AA:BB:CC:DD:EE:01\n", pre="streaming=1\n"), [])
+
+    def test_waits_while_bluetooth_is_selected(self) -> None:
+        """While Bluetooth is the selected source the phone may start any moment: it waits too."""
+        self.assertEqual(self.role(0, 1, outputs="AA:BB:CC:DD:EE:01\n", selected=True), [])
+
+    def test_a_connected_phone_is_told_it_left(self) -> None:
+        """A phone that was only connected drops with the stack, and soundtapd hears so first."""
+        got = self.role(0, 1, outputs="AA:BB:CC:DD:EE:01\n", pre="prev=1\n")
+        self.assertEqual(got, ["source disconnected", "unwatch", "stop", "start", "watch"])
+
+
+class SpeakerIsNoPhone(unittest.TestCase):
+    """The PCM of a speaker played to is not a phone to follow."""
+
+    def test_a_speaker_played_to_claims_nothing(self) -> None:
+        """A playing Bluetooth speaker (a2dpsrc PCM) neither connects nor streams as a phone."""
+        got = run("follow_phone\nfollow_phone\n", pcms="/org/bluealsa/hci0/dev_X/a2dpsrc/sink\n", running=True, selected=True)
+        self.assertEqual(got, [])
+
+    def test_a_phone_beside_it_still_does(self) -> None:
+        """A phone that streams beside a speaker's PCM still claims the source."""
+        pcms = "/org/bluealsa/hci0/dev_X/a2dpsrc/sink\n/org/bluealsa/hci0/dev_Y/a2dpsnk/source\n"
+        self.assertEqual(run("follow_phone\n", pcms=pcms, running=True, selected=True), ["source on"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -85,6 +85,11 @@ const it: Messages = {
   outputLate: 'Suona più tardi dei diffusori',
   outputMoved: 'A un nuovo indirizzo: attivalo per suonare lì',
   outputFull: 'Al massimo 4 dispositivi AirPlay e Cast suonano insieme: prima disattivane uno',
+  outputPhone: 'In pausa mentre un telefono suona via Bluetooth',
+  btOutputAdd: 'Aggiungi un diffusore Bluetooth',
+  btOutputLooking:
+    'Metti il diffusore o le cuffie in modalità di associazione. Ricerca per 15 secondi…',
+  btOutputNone: 'Nessun diffusore Bluetooth trovato. È in modalità di associazione?',
   outputDelay: 'Ritardo',
   outputDelayOf: 'Ritardo: {name}',
   wifiLabel: 'Wi-Fi',

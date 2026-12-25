@@ -86,6 +86,11 @@ const es: Messages = {
   outputLate: 'Suena más tarde que los altavoces',
   outputMoved: 'En una dirección nueva: actívalo para que suene allí',
   outputFull: 'Como máximo 4 dispositivos AirPlay y Cast suenan a la vez: desactiva uno primero',
+  outputPhone: 'En pausa mientras un teléfono suena por Bluetooth',
+  btOutputAdd: 'Añadir un altavoz Bluetooth',
+  btOutputLooking:
+    'Pon el altavoz o los auriculares en modo de emparejamiento. Buscando durante 15 segundos…',
+  btOutputNone: 'No se ha encontrado ningún altavoz Bluetooth. ¿Está en modo de emparejamiento?',
   outputDelay: 'Retardo',
   outputDelayOf: 'Retardo de {name}',
   wifiLabel: 'Wi-Fi',

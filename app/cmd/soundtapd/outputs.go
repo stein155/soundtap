@@ -5,18 +5,27 @@ package main
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 
+	"github.com/godbus/dbus/v5"
+
+	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/btout"
 	"github.com/stein155/soundtap/app/internal/mdns"
 	"github.com/stein155/soundtap/app/internal/outputs"
 	"github.com/stein155/soundtap/app/internal/sysbus"
 )
 
 // mixOutputs is where tapWriter.TapMix passes the mix on to: the outputs of another kind
-// (AirPlay speakers of other makers and Cast devices, ADRs 0152 and 0153). Nil until
-// startOutputs.
+// (AirPlay speakers of other makers, Cast devices and Bluetooth speakers, ADRs 0152 to
+// 0154). Nil until startOutputs.
 //
 //nolint:gochecknoglobals // process-wide: the pump builds a new tapWriter at every sink open
 var mixOutputs atomic.Pointer[outputs.Hub]
@@ -53,7 +62,7 @@ func startOutputs(ctx context.Context, wiring *audioWiring, tap *audioTap) *play
 	along := &playsAlong{outputs: func() bool { return false }, set: tap.SetMultiroom}
 	webSrv := wiring.web
 
-	hub := outputs.New(outputs.Deps{
+	deps := outputs.Deps{
 		Path:       filepath.Join(wiring.home, "outputs.json"),
 		SoundDelay: tap.SoundDelay,
 		// A follower plays its leader's mix, a delay behind: its outputs rest.
@@ -71,12 +80,99 @@ func startOutputs(ctx context.Context, wiring *audioWiring, tap *audioTap) *play
 		DialCast: nil,
 		Now:      nil,
 		Log:      wiring.log.With("comp", "outputs"),
-	})
+	}
+	if wiring.bt != nil {
+		bluetoothOutputs(&deps, wiring)
+	}
+
+	hub := outputs.New(deps)
 	along.outputs = hub.Active
+
+	// The file follows outputs.json from the start: one a factory reset or an older
+	// build left behind is put right before bt.sh reads it again.
+	if deps.KeptBluetooth != nil {
+		deps.KeptBluetooth(hub.BluetoothAddrs())
+	}
 
 	mixOutputs.Store(hub)
 	webSrv.SetOutputs(hub)
 	goSafe("outputs", func() { hub.Run(ctx) })
 
 	return along
+}
+
+// btOutputsFile names the kept Bluetooth outputs, one address a line, for bt.sh and
+// bt-ctl.sh (ADR 0153): bt.sh starts bluealsa's source role while it names any, and the
+// phone code in both leaves those devices alone. In soundtapd's home on nv.
+const btOutputsFile = "bt-outputs"
+
+// btOutputsMode lets bt-ctl.sh read the file; addresses of the owner's own devices are no
+// secret on the speaker.
+const btOutputsMode = 0o644
+
+// bluetoothOutputs lets the outputs play to Bluetooth speakers, on a speaker whose
+// Bluetooth agent runs: a model with the radio, on its firmware.
+func bluetoothOutputs(deps *outputs.Deps, wiring *audioWiring) {
+	stack := &btout.Stack{Bus: bluetoothBus, Expect: wiring.bt.Expect}
+	speaker, path, log := wiring.sp, filepath.Join(wiring.home, btOutputsFile), deps.Log
+
+	deps.DialBluetooth = func(ctx context.Context, addr string) (outputs.Session, error) {
+		session, err := stack.Dial(ctx, addr)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // btout's errors are what dial tells apart
+		}
+
+		return session, nil
+	}
+	deps.ScanBluetooth = stack.Scan
+	deps.ForgetBluetooth = stack.Forget
+	deps.PhonePlays = func() bool { return speaker.StatusSnapshot().Source == sourceBluetooth }
+	deps.KeptBluetooth = func(addrs []string) { keepBTOutputs(path, addrs, log) }
+}
+
+// keepBTOutputs writes addrs to the file at path, or removes it when there are none, and
+// wakes bt.sh when that changed what it holds.
+func keepBTOutputs(path string, addrs []string, log *slog.Logger) {
+	want := ""
+	if len(addrs) > 0 {
+		want = strings.Join(addrs, "\n") + "\n"
+	}
+
+	have, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Warn("bluetooth outputs file", "err", err)
+	}
+
+	if string(have) == want {
+		return
+	}
+
+	if want == "" {
+		err = os.Remove(path)
+	} else {
+		err = atomicjson.WriteFile(path, []byte(want), btOutputsMode)
+	}
+
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Warn("bluetooth outputs file not written", "err", err)
+
+		return
+	}
+
+	wakeBluetooth(btWakeFIFO)
+}
+
+// btOutputAt reports whether BlueZ's device object is a kept Bluetooth output: the agent's
+// Hooks.Output, which the hub answers once it has started.
+func btOutputAt(device dbus.ObjectPath) bool {
+	hub := mixOutputs.Load()
+
+	return hub != nil && hub.IsBluetooth(btout.Address(device))
+}
+
+// btOutputAddr reports whether a paired device's address is a kept Bluetooth output's.
+func btOutputAddr(addr string) bool {
+	hub := mixOutputs.Load()
+
+	return hub != nil && hub.IsBluetooth(addr)
 }

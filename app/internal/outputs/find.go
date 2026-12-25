@@ -26,6 +26,8 @@ const (
 const (
 	idPrefix     = "airplay-"
 	castIDPrefix = "cast-"
+	// btIDPrefix names a Bluetooth output by its device address, colons left out.
+	btIDPrefix = "bluetooth-"
 	// soundTapModel is the model a SoundTap speaker's own AirPlay receiver announces
 	// (home_model in os/overlay/etc/shairport-sync.conf). A speaker plays along as a
 	// speaker, not as an output of another one.
@@ -41,18 +43,38 @@ const (
 )
 
 var (
-	idRE     = regexp.MustCompile(`^(airplay-[0-9a-f]{12}|cast-[0-9a-f]{32})$`)
+	idRE     = regexp.MustCompile(`^(airplay-[0-9a-f]{12}|cast-[0-9a-f]{32}|bluetooth-[0-9a-f]{12})$`)
 	macRE    = regexp.MustCompile(`^[0-9A-Fa-f]{12}$`)
 	castIDRE = regexp.MustCompile(`^[0-9A-Fa-f]{32}$`)
 )
 
 // kindOf is the kind of output an id names.
 func kindOf(id string) string {
-	if strings.HasPrefix(id, castIDPrefix) {
+	switch {
+	case strings.HasPrefix(id, castIDPrefix):
 		return multiroom.KindCast
+	case strings.HasPrefix(id, btIDPrefix):
+		return multiroom.KindBluetooth
+	default:
+		return multiroom.KindAirPlay
+	}
+}
+
+// btAddr is the device address a Bluetooth output's id names: AA:BB:CC:DD:EE:FF.
+func btAddr(id string) string {
+	hex := strings.ToUpper(strings.TrimPrefix(id, btIDPrefix))
+
+	var addr strings.Builder
+
+	for i := 0; i+1 < len(hex); i += 2 {
+		if i > 0 {
+			addr.WriteByte(':')
+		}
+
+		addr.WriteString(hex[i : i+2])
 	}
 
-	return multiroom.KindAirPlay
+	return addr.String()
 }
 
 // home reports whether addr can be a device in the home: an IPv4 address of a private or

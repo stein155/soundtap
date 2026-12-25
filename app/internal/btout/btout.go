@@ -1,0 +1,657 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+// Package btout plays the mix on a Bluetooth speaker or headphones: the speaker as the A2DP
+// source, the device as the sink (ADR 0153). BlueZ pairs and connects the device; bluealsa,
+// started by bt.sh with its a2dp-source profile while an output is kept, encodes SBC and
+// hands soundtapd a pipe to write PCM into. Nothing else is added to the image.
+package btout
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"net"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/godbus/dbus/v5"
+	"golang.org/x/sys/unix"
+
+	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/sysbus"
+)
+
+const (
+	bluez        = "org.bluez"
+	bluealsa     = "org.bluealsa"
+	adapterPath  = dbus.ObjectPath("/org/bluez/hci0")
+	adapterIface = "org.bluez.Adapter1"
+	deviceIface  = "org.bluez.Device1"
+	propsIface   = "org.freedesktop.DBus.Properties"
+	managerPath  = dbus.ObjectPath("/org/bluealsa")
+	managerIface = "org.bluealsa.Manager1"
+	pcmIface     = "org.bluealsa.PCM1"
+	objectsCall  = "org.freedesktop.DBus.ObjectManager.GetManagedObjects"
+	// sinkUUID is the A2DP Audio Sink service: what a speaker or headphones offer.
+	sinkUUID = "0000110b-0000-1000-8000-00805f9b34fb"
+	// sourceProfile is bluealsa's name for the role in which this speaker sends.
+	sourceProfile = "A2DP-source"
+	// formatS16LE is bluealsa's PCM format code for signed 16-bit little-endian.
+	formatS16LE = 0x8210
+	// majorAudio is the major device class of speakers and headphones (Audio/Video).
+	majorAudio = 0x04
+)
+
+const (
+	// Latency is what a device is taken to keep before it sounds a block while bluealsa
+	// reports no delay of its own: the middle of what Bluetooth speakers do. The row's
+	// delay slider sets the rest.
+	Latency = 200 * time.Millisecond
+	// pipeMax is the most of the mix the pipe into bluealsa may hold: bluealsa takes it at
+	// the radio's pace, and a block that would stand behind more is dropped, so a mix whose
+	// clock runs a little fast never piles up.
+	pipeMax = 100 * time.Millisecond
+	// pollEvery is how often a session reads the device's delay, and so learns that it went.
+	pollEvery = 2 * time.Second
+	// stepEvery paces the waits for the stack and for the PCM.
+	stepEvery   = 250 * time.Millisecond
+	callTimeout = 5 * time.Second
+	// roleWait is how long a dial waits for bt.sh to restart the stack with the source role.
+	roleWait = 30 * time.Second
+	// pcmWait is how long a connected device may take before bluealsa offers its PCM.
+	pcmWait = 10 * time.Second
+	// ScanTime is how long a search for devices runs: the radio's time is shared with the
+	// Wi-Fi and with any phone, so only when the owner asks.
+	ScanTime = 15 * time.Second
+)
+
+var (
+	// ErrRefused is a device that will not pair, or one whose stream this speaker cannot
+	// play.
+	ErrRefused = errors.New("bluetooth device refused")
+	// ErrGone is a device that did not answer: switched off or out of range.
+	ErrGone = errors.New("bluetooth device did not answer")
+	// errNoRole is a stack that did not come back with the source role in time.
+	errNoRole = errors.New("bluetooth source role not started")
+	errBadPCM = errors.New("bluetooth PCM format not playable")
+)
+
+// Bus opens a connection to the system bus; the caller closes it.
+type Bus func(ctx context.Context) (*sysbus.Conn, error)
+
+// Stack reaches BlueZ and bluealsa for the outputs.
+type Stack struct {
+	Bus Bus
+	// Expect has the pairing agent answer for the one device this speaker pairs, without
+	// a pairing window; the func it returns ends that. Nil leaves the agent as it is.
+	Expect func(device dbus.ObjectPath) (done func())
+	// open is bluealsa's PCM1.Open; a test swaps it, as its bus passes no descriptors.
+	open func(ctx context.Context, conn *sysbus.Conn, pcm dbus.ObjectPath) (*os.File, *os.File, error)
+	// scanTime is how long Scan searches; 0 is ScanTime. A test shortens it.
+	scanTime time.Duration
+}
+
+// Found is a device a search found.
+type Found struct {
+	Addr string
+	Name string
+}
+
+// DevicePath is BlueZ's object for the device at addr (AA:BB:CC:DD:EE:FF).
+func DevicePath(addr string) dbus.ObjectPath {
+	return adapterPath + "/dev_" + dbus.ObjectPath(strings.ReplaceAll(strings.ToUpper(addr), ":", "_"))
+}
+
+// Address is the device address of a BlueZ object under the adapter, "" for any other.
+func Address(path dbus.ObjectPath) string {
+	rest, ok := strings.CutPrefix(string(path), string(adapterPath)+"/dev_")
+	if !ok {
+		return ""
+	}
+
+	rest, _, _ = strings.Cut(rest, "/")
+	addr := strings.ReplaceAll(rest, "_", ":")
+
+	if _, err := net.ParseMAC(addr); err != nil || len(addr) != len("00:00:00:00:00:00") {
+		return ""
+	}
+
+	return addr
+}
+
+// objects is ObjectManager.GetManagedObjects' answer.
+type objects = map[dbus.ObjectPath]map[string]map[string]dbus.Variant
+
+func managed(ctx context.Context, conn *sysbus.Conn) (objects, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+
+	var objs objects
+
+	err := conn.Object(bluez, "/").CallWithContext(ctx, objectsCall, 0).Store(&objs)
+	if err != nil {
+		return nil, fmt.Errorf("bluez objects: %w", err)
+	}
+
+	return objs, nil
+}
+
+func call(ctx context.Context, conn *sysbus.Conn, dest string, path dbus.ObjectPath, iface, member string, args ...any) error {
+	_, err := conn.Call(ctx, dest, path, iface, member, args...)
+	if err != nil {
+		return fmt.Errorf("%s.%s: %w", iface, member, err)
+	}
+
+	return nil
+}
+
+func flag(props map[string]dbus.Variant, key string) bool {
+	b, _ := props[key].Value().(bool)
+
+	return b
+}
+
+// Scan searches for speakers and headphones for ScanTime and returns those that are not
+// paired. It searches classic Bluetooth only: A2DP is not on Low Energy.
+func (s *Stack) Scan(ctx context.Context) ([]Found, error) {
+	conn, err := s.Bus(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close() }()
+
+	filter := map[string]dbus.Variant{"Transport": dbus.MakeVariant("bredr")}
+
+	err = call(ctx, conn, bluez, adapterPath, adapterIface, "SetDiscoveryFilter", filter)
+	if err == nil {
+		err = call(ctx, conn, bluez, adapterPath, adapterIface, "StartDiscovery")
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	scanFor := s.scanTime
+	if scanFor == 0 {
+		scanFor = ScanTime
+	}
+
+	select {
+	case <-ctx.Done():
+	case <-time.After(scanFor):
+	}
+
+	// The search also ends with this connection; stopping it now frees the radio at once.
+	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
+	_ = call(stop, conn, bluez, adapterPath, adapterIface, "StopDiscovery")
+
+	cancel()
+
+	objs, err := managed(context.WithoutCancel(ctx), conn)
+	if err != nil {
+		return nil, err
+	}
+
+	return sinks(objs), nil
+}
+
+// sinks are the unpaired devices in objs that take audio: they offer the A2DP sink, or
+// say they are audio devices when they say nothing of their services.
+func sinks(objs objects) []Found {
+	var found []Found
+
+	for _, path := range slices.Sorted(maps.Keys(objs)) {
+		props, ok := objs[path][deviceIface]
+		if !ok || flag(props, "Paired") || Address(path) == "" {
+			continue
+		}
+
+		uuids, _ := props["UUIDs"].Value().([]string)
+		class, _ := props["Class"].Value().(uint32)
+
+		if !slices.Contains(uuids, sinkUUID) && (len(uuids) > 0 || (class>>8)&0x1f != majorAudio) {
+			continue
+		}
+
+		name, _ := props["Alias"].Value().(string)
+		if n, _ := props["Name"].Value().(string); n != "" {
+			name = n
+		}
+
+		found = append(found, Found{Addr: Address(path), Name: name})
+	}
+
+	return found
+}
+
+// Forget removes the pairing with addr. A device BlueZ does not know is forgotten already.
+func (s *Stack) Forget(ctx context.Context, addr string) error {
+	conn, err := s.Bus(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	err = call(ctx, conn, bluez, adapterPath, adapterIface, "RemoveDevice", DevicePath(addr))
+	if err != nil && sysbus.ErrorName(err) != "org.bluez.Error.DoesNotExist" {
+		return err
+	}
+
+	return nil
+}
+
+// Dial pairs with the device at addr if it is not yet, connects its A2DP sink and opens
+// bluealsa's PCM for it. The device stays paired whatever comes after.
+func (s *Stack) Dial(ctx context.Context, addr string) (*Session, error) {
+	conn, err := s.Bus(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	session, err := s.dial(ctx, conn, DevicePath(addr))
+	if err != nil {
+		_ = conn.Close()
+
+		return nil, err
+	}
+
+	return session, nil
+}
+
+func (s *Stack) dial(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) (*Session, error) {
+	err := s.pair(ctx, conn, dev)
+	if err != nil {
+		return nil, err
+	}
+
+	err = waitRole(ctx, conn)
+	if err != nil {
+		return nil, err
+	}
+
+	err = call(ctx, conn, bluez, dev, deviceIface, "ConnectProfile", sinkUUID)
+	if err != nil && sysbus.ErrorName(err) != "org.bluez.Error.AlreadyConnected" {
+		return nil, fmt.Errorf("%w: %w", ErrGone, err)
+	}
+
+	session, err := s.openPCM(ctx, conn, dev)
+	if err != nil {
+		disconnect(ctx, conn, dev)
+
+		return nil, err
+	}
+
+	return session, nil
+}
+
+// pair pairs with dev and trusts it, so that it may connect back on its own. One paired
+// before is left as it is.
+func (s *Stack) pair(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) error {
+	objs, err := managed(ctx, conn)
+	if err != nil {
+		return err
+	}
+
+	props, ok := objs[dev][deviceIface]
+	if !ok {
+		// Neither paired nor found by a recent search.
+		return ErrGone
+	}
+
+	if !flag(props, "Paired") {
+		if s.Expect != nil {
+			done := s.Expect(dev)
+			defer done()
+		}
+
+		err = call(ctx, conn, bluez, dev, deviceIface, "Pair")
+
+		switch name := sysbus.ErrorName(err); {
+		case err == nil, name == "org.bluez.Error.AlreadyExists":
+		case strings.HasPrefix(name, "org.bluez.Error.Authentication"):
+			return fmt.Errorf("%w: %w", ErrRefused, err)
+		default:
+			return fmt.Errorf("%w: %w", ErrGone, err)
+		}
+	}
+
+	if flag(props, "Trusted") {
+		return nil
+	}
+
+	return call(ctx, conn, bluez, dev, propsIface, "Set", deviceIface, "Trusted", dbus.MakeVariant(true))
+}
+
+// waitRole waits until bluealsa offers the source role and the adapter is powered: bt.sh
+// restarts the stack with it once the outputs file names a Bluetooth output (ADR 0153).
+// A bluealsa that does not say which profiles it has is taken at its word.
+func waitRole(ctx context.Context, conn *sysbus.Conn) error {
+	ctx, cancel := context.WithTimeout(ctx, roleWait)
+	defer cancel()
+
+	for {
+		if hasRole(ctx, conn) {
+			return nil
+		}
+
+		select {
+		case <-ctx.Done():
+			return errNoRole
+		case <-time.After(stepEvery):
+		}
+	}
+}
+
+func hasRole(ctx context.Context, conn *sysbus.Conn) bool {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+
+	var powered bool
+
+	err := conn.Object(bluez, adapterPath).CallWithContext(ctx, propsIface+".Get", 0, adapterIface, "Powered").
+		Store(&powered)
+	if err != nil || !powered {
+		return false
+	}
+
+	var profiles []string
+
+	err = conn.Object(bluealsa, managerPath).CallWithContext(ctx, propsIface+".Get", 0, managerIface, "Profiles").
+		Store(&profiles)
+
+	switch sysbus.ErrorName(err) {
+	case "":
+		return err == nil && slices.Contains(profiles, sourceProfile)
+	case "org.freedesktop.DBus.Error.InvalidArgs", "org.freedesktop.DBus.Error.UnknownProperty":
+		return true
+	default:
+		return false
+	}
+}
+
+// pcm is one of bluealsa's PCMs with the properties a session needs.
+type pcm struct {
+	path     dbus.ObjectPath
+	format   uint16
+	channels byte
+	rate     uint32
+}
+
+// findPCM is bluealsa's PCM that plays to dev, if it has one yet.
+func findPCM(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) (pcm, bool) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+
+	var pcms map[dbus.ObjectPath]map[string]dbus.Variant
+
+	err := conn.Object(bluealsa, managerPath).CallWithContext(ctx, managerIface+".GetPCMs", 0).Store(&pcms)
+	if err != nil {
+		return pcm{}, false
+	}
+
+	for path, props := range pcms {
+		device, _ := props["Device"].Value().(dbus.ObjectPath)
+		transport, _ := props["Transport"].Value().(string)
+		mode, _ := props["Mode"].Value().(string)
+
+		if device == dev && strings.HasPrefix(transport, sourceProfile) && mode == "sink" {
+			found := pcm{path: path}
+			found.format, _ = props["Format"].Value().(uint16)
+			found.channels, _ = props["Channels"].Value().(byte)
+			found.rate, _ = props["Rate"].Value().(uint32)
+
+			return found, true
+		}
+	}
+
+	return pcm{}, false
+}
+
+// openPCM waits for bluealsa's PCM to dev and opens it.
+func (s *Stack) openPCM(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) (*Session, error) {
+	wait, cancel := context.WithTimeout(ctx, pcmWait)
+	defer cancel()
+
+	var target pcm
+
+	for found := false; !found; {
+		target, found = findPCM(wait, conn, dev)
+		if found {
+			break
+		}
+
+		select {
+		case <-wait.Done():
+			return nil, fmt.Errorf("%w: no PCM", ErrGone)
+		case <-time.After(stepEvery):
+		}
+	}
+
+	// SBC sinks all take 44100 and 48000 Hz in stereo; bluealsa picks one of them.
+	if target.format != formatS16LE || target.channels != 2 || (target.rate != audio.SampleRate && target.rate != 44100) {
+		return nil, fmt.Errorf("%w: %w: %#x %d ch %d Hz", ErrRefused, errBadPCM, target.format, target.channels, target.rate)
+	}
+
+	open := s.open
+	if open == nil {
+		open = openPCM
+	}
+
+	stream, control, err := open(ctx, conn, target.path)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrGone, err)
+	}
+
+	err = unix.SetNonblock(int(stream.Fd()), true)
+	if err != nil {
+		_ = stream.Close()
+		_ = control.Close()
+
+		return nil, fmt.Errorf("pcm pipe: %w", err)
+	}
+
+	session := &Session{
+		conn: conn, dev: dev, pcm: target.path, stream: stream, control: control,
+		fd: int(stream.Fd()), done: make(chan struct{}),
+		max: int(pipeMax * time.Duration(audio.BytesPerSecond) / time.Second),
+	}
+	// A block that does not fit whole would be cut mid-frame and shift every sample after
+	// it, so the cap also stays inside the pipe.
+	if size, err := unix.FcntlInt(uintptr(session.fd), unix.F_GETPIPE_SZ, 0); err == nil {
+		session.max = min(session.max, size)
+	}
+
+	if target.rate != audio.SampleRate {
+		session.resampler = audio.NewResampler(int(target.rate))
+	}
+
+	session.readDelay(ctx)
+
+	safego.Go("btout.watch", session.watch)
+
+	return session, nil
+}
+
+// openPCM is bluealsa's PCM1.Open: the stream pipe and the controller socket.
+func openPCM(ctx context.Context, conn *sysbus.Conn, path dbus.ObjectPath) (*os.File, *os.File, error) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+
+	var stream, control dbus.UnixFD
+
+	err := conn.Object(bluealsa, path).CallWithContext(ctx, pcmIface+".Open", 0).Store(&stream, &control)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open %s: %w", path, err)
+	}
+
+	return os.NewFile(uintptr(stream), "bluealsa-pcm"), os.NewFile(uintptr(control), "bluealsa-ctl"), nil
+}
+
+// disconnect drops the link with dev, which leaves the device free for its owner.
+func disconnect(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
+	defer cancel()
+
+	_ = call(ctx, conn, bluez, dev, deviceIface, "Disconnect")
+}
+
+// Session is one open stream to a Bluetooth device.
+type Session struct {
+	conn      *sysbus.Conn
+	dev, pcm  dbus.ObjectPath
+	stream    *os.File
+	control   *os.File
+	fd        int
+	max       int // pipeMax in bytes
+	resampler *audio.Resampler
+	buf       []byte
+
+	percent atomic.Int32 // silent until SetVolume
+	delay   atomic.Int64 // what bluealsa reports, 0 when nothing
+	closing atomic.Bool
+	hungUp  atomic.Bool
+	once    sync.Once
+	done    chan struct{}
+}
+
+// Write passes one block of the mix to the device at the session's volume. It never waits:
+// what bluealsa has not taken yet bounds what is written. lead is not used: a Bluetooth
+// sink plays what it gets as it gets it.
+func (s *Session) Write(pcm []byte, _ time.Duration) {
+	if s.ended() {
+		return
+	}
+
+	if s.resampler != nil {
+		pcm = s.resampler.Convert(pcm)
+	}
+
+	waiting, err := unix.IoctlGetInt(s.fd, unix.TIOCINQ) // FIONREAD: what the pipe holds
+	if err == nil && waiting+len(pcm) > s.max {
+		return
+	}
+
+	_, _ = audio.WriteGain(pipe{s}, pcm, audio.VolumeGain(int(s.percent.Load())), &s.buf)
+}
+
+// pipe writes to the session's stream without waiting.
+type pipe struct{ s *Session }
+
+func (p pipe) Write(b []byte) (int, error) {
+	n, err := unix.Write(p.s.fd, b)
+
+	switch {
+	case err == nil:
+		return n, nil
+	case errors.Is(err, unix.EAGAIN):
+		return len(b), nil // dropped: bluealsa is behind
+	default:
+		// EPIPE: bluealsa closed the PCM, the device went.
+		p.s.end(true)
+
+		return 0, fmt.Errorf("pcm pipe: %w", err)
+	}
+}
+
+// SetVolume sets the level the samples are scaled to (the speaker's own volume curve).
+func (s *Session) SetVolume(_ context.Context, percent int) error {
+	s.percent.Store(int32(min(max(percent, 0), 100))) //nolint:gosec // G115: 0..100
+
+	return nil
+}
+
+// Buffered is how long the device keeps a block before it sounds it: what bluealsa reports,
+// or Latency while it reports nothing.
+func (s *Session) Buffered() (time.Duration, bool) {
+	if d := time.Duration(s.delay.Load()); d > 0 {
+		return d, true
+	}
+
+	return Latency, true
+}
+
+// Done is closed when the session ended.
+func (s *Session) Done() <-chan struct{} { return s.done }
+
+// HungUp reports, after Done, that the device ended the session itself: switched off, out
+// of range, or taken by its owner.
+func (s *Session) HungUp() bool { return s.hungUp.Load() }
+
+// Close ends the session and drops the link, so that the device is free. Only Close
+// closes the pipe: Write may run until it is called, and must never find its descriptor
+// given to another file.
+func (s *Session) Close() {
+	s.closing.Store(true)
+	s.end(false)
+	_ = s.stream.Close()
+	_ = s.control.Close()
+	disconnect(context.Background(), s.conn, s.dev)
+	_ = s.conn.Close()
+}
+
+func (s *Session) ended() bool {
+	select {
+	case <-s.done:
+		return true
+	default:
+		return false
+	}
+}
+
+// end marks the session over once; hungUp says the device went, unless Close came first.
+func (s *Session) end(hungUp bool) {
+	s.once.Do(func() {
+		s.hungUp.Store(hungUp && !s.closing.Load())
+		close(s.done)
+	})
+}
+
+// watch reads the device's delay until the session ends; a PCM that is gone ends it.
+func (s *Session) watch() {
+	ticker := time.NewTicker(pollEvery)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-s.done:
+			return
+		case <-s.conn.Done():
+			s.end(true)
+
+			return
+		case <-ticker.C:
+			if !s.readDelay(context.Background()) {
+				s.end(true)
+
+				return
+			}
+		}
+	}
+}
+
+// readDelay reads bluealsa's Delay (tenths of a ms) and reports whether the PCM is still
+// there.
+func (s *Session) readDelay(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+
+	var tenths uint16
+
+	err := s.conn.Object(bluealsa, s.pcm).CallWithContext(ctx, propsIface+".Get", 0, pcmIface, "Delay").Store(&tenths)
+	if err != nil {
+		// Any answer but the delay is a PCM, or a bluealsa, that is gone; no answer at all
+		// is a slow bus.
+		return sysbus.ErrorName(err) == ""
+	}
+
+	s.delay.Store(int64(time.Duration(tenths) * 100 * time.Microsecond))
+
+	return true
+}

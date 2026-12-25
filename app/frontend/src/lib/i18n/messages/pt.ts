@@ -87,6 +87,11 @@ const pt: Messages = {
   outputLate: 'Toca mais tarde que os alto-falantes',
   outputMoved: 'Num novo endereço: ative para tocar lá',
   outputFull: 'No máximo 4 dispositivos AirPlay e Cast tocam ao mesmo tempo: desative um primeiro',
+  outputPhone: 'Em pausa enquanto um telefone toca por Bluetooth',
+  btOutputAdd: 'Adicionar um alto-falante Bluetooth',
+  btOutputLooking:
+    'Coloque o alto-falante ou os fones de ouvido no modo de pareamento. Procurando por 15 segundos…',
+  btOutputNone: 'Nenhum alto-falante Bluetooth encontrado. Ele está no modo de pareamento?',
   outputDelay: 'Atraso',
   outputDelayOf: 'Atraso de {name}',
   wifiLabel: 'Wi-Fi',

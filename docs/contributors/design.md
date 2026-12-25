@@ -483,6 +483,16 @@ alone. The device keeps seconds of the stream before it plays; the session measu
 from the device's status, the delay line holds back only what is left of the leader's delay
 after that, and the row says `late` while the device plays later than the group.
 
+Bluetooth speakers and headphones are outputs of kind `bluetooth`
+([ADR 0153](../decisions/0153-bluetooth-speakers-as-outputs.md)). soundtapd pairs a device the
+owner found with *Add a Bluetooth speaker* (the agent answers for that one device without a
+pairing window), connects its A2DP sink and writes the mix, scaled to the row's volume, into
+the pipe of bluez-alsa's PCM for it (`internal/btout`). bt.sh runs bluez-alsa with the
+`a2dp-source` profile only while `bt-outputs` names a kept device, and restarts it for a change
+only when no phone streams. One role at a time: while a phone plays to the speaker, the output
+rests and its row says `phone`. The agent, bt.sh and bt-ctl.sh leave outputs out of what they
+do for phones.
+
 Snapcast lines up the clients' outputs; what comes after that differs per speaker. Each
 speaker measures its own chain (bus FIFO, Mixer queue, aplay's pipe, ALSA ring). A
 follower reports it, less the share snapclient's file player already plays early, at

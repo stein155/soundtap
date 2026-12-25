@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -78,7 +79,10 @@ func (s *Server) getBluetooth(w http.ResponseWriter, r *http.Request) {
 	s.btMu.Lock()
 	defer s.btMu.Unlock()
 
-	writeJSON(w, http.StatusOK, btctl.Read(ctx, s.btBus))
+	status := btctl.Read(ctx, s.btBus)
+	// A Bluetooth speaker this one plays to is a row of the Group page, not a phone.
+	status.Devices = slices.DeleteFunc(status.Devices, func(d btctl.Device) bool { return s.isBluetoothOutput(d.Address) })
+	writeJSON(w, http.StatusOK, status)
 }
 
 // clearBluetooth forgets every pairing, which stock offered as /clearBluetoothPaired.
@@ -182,7 +186,8 @@ func (s *Server) btIsPaired(w http.ResponseWriter, r *http.Request, address stri
 	paired, err := s.btPaired(ctx, address)
 	s.btMu.Unlock()
 
-	if err == nil && !paired {
+	// A Bluetooth output is forgotten from its row on the Group page, without a press.
+	if err == nil && (!paired || s.isBluetoothOutput(address)) {
 		err = btctl.ErrNotPaired
 	}
 

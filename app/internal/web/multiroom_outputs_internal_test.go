@@ -27,6 +27,9 @@ type fakeOutputs struct {
 	finds  int
 	calls  []string
 	closed bool
+	// btAddr is a paired Bluetooth output's address; btErr what a Bluetooth search answers.
+	btAddr string
+	btErr  error
 }
 
 func (f *fakeOutputs) Close() error {
@@ -39,6 +42,14 @@ func (f *fakeOutputs) Rows() []multiroom.Client { return []multiroom.Client{f.ro
 func (f *fakeOutputs) Has(id string) bool       { return id == f.row.ID }
 func (f *fakeOutputs) Active() bool             { return f.row.Member }
 func (f *fakeOutputs) Find()                    { f.finds++ }
+
+func (f *fakeOutputs) FindBluetooth() error {
+	f.calls = append(f.calls, "btfind")
+
+	return f.btErr
+}
+
+func (f *fakeOutputs) IsBluetooth(addr string) bool { return addr == f.btAddr }
 
 func (f *fakeOutputs) SetMember(_ string, member bool) error {
 	f.calls = append(f.calls, "member")
@@ -227,5 +238,59 @@ func TestSpeakerAtKnowsItself(t *testing.T) {
 
 	if !new(Server).SpeakerAt(own) {
 		t.Error("SpeakerAt does not know this speaker's own address")
+	}
+}
+
+// A Bluetooth search starts from the Group page without a press, and a speaker without
+// Bluetooth to send with says so.
+func TestOutputBluetoothSearch(t *testing.T) {
+	t.Parallel()
+
+	srv, out := outputsServer(&fakeMultiroom{statuses: []snapcast.Status{multiroomStatus()}})
+	handler := srv.Handler()
+
+	rec := multiroomRequest(t, handler, http.MethodPost, "/api/multiroom/bluetooth/find", "")
+	if rec.Code != http.StatusAccepted || !slices.Equal(out.calls, []string{"btfind"}) {
+		t.Fatalf("search = %d %s, calls %v", rec.Code, rec.Body, out.calls)
+	}
+
+	out.btErr = outputs.ErrNoBluetooth
+
+	rec = multiroomRequest(t, handler, http.MethodPost, "/api/multiroom/bluetooth/find", "")
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("search without Bluetooth = %d %s", rec.Code, rec.Body)
+	}
+
+	out.err = outputs.ErrOneBluetooth
+
+	rec = multiroomRequest(t, handler, http.MethodPut, "/api/multiroom/clients/"+airplayRow+"/membership",
+		`{"member":true}`)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("a second Bluetooth output = %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A Bluetooth speaker this one plays to is forgotten from its row on the Group page: the
+// phone settings neither list it nor forget it.
+func TestBluetoothOutputIsNoPhone(t *testing.T) {
+	t.Parallel()
+
+	srv, out := outputsServer(&fakeMultiroom{statuses: []snapcast.Status{multiroomStatus()}})
+	out.btAddr = "AA:BB:CC:DD:EE:01"
+
+	var forgot []string
+
+	srv.ReconfigureForTest(func(o *Options) {
+		o.Bluetooth.Paired = func(context.Context, string) (bool, error) { return true, nil }
+		o.Bluetooth.Forget = func(_ context.Context, address string) (bool, error) {
+			forgot = append(forgot, address)
+
+			return true, nil
+		}
+	})
+
+	rec := multiroomRequest(t, srv.Handler(), http.MethodPost, "/api/bluetooth/forget", `{"address":"AA:BB:CC:DD:EE:01"}`)
+	if rec.Code != http.StatusNotFound || len(forgot) != 0 {
+		t.Fatalf("forget an output = %d %s, forgot %v", rec.Code, rec.Body, forgot)
 	}
 }

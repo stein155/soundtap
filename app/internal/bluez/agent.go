@@ -101,6 +101,11 @@ type Hooks struct {
 	// PhoneLeft runs when an audio device disconnects. The channel closes on reconnection;
 	// the func it returns, if any, runs on its own goroutine.
 	PhoneLeft func(back <-chan struct{}) func()
+	// Output reports whether a device is a Bluetooth output: a speaker this one plays to
+	// (ADR 0153). An output is no phone: its link takes nothing over and is never taken
+	// over, its departure ends nothing, and clearing the pairings leaves it. Called
+	// without the agent's lock.
+	Output func(device dbus.ObjectPath) bool
 }
 
 // Agent keeps BlueZ in line with the pairing policy. The zero value is not usable; use New.
@@ -123,6 +128,9 @@ type Agent struct {
 	audioDevices map[dbus.ObjectPath]bool
 	phone        dbus.ObjectPath               // the device of the last AVRCP status, see notePhone
 	takenOver    map[dbus.ObjectPath]time.Time // see takeOver: devices it disconnected, until when
+	// expected is the one device soundtapd pairs as an output (Expect), until expectedUntil.
+	expected      dbus.ObjectPath
+	expectedUntil time.Time
 
 	loop loopState
 }
@@ -217,8 +225,41 @@ func (a *Agent) Pair(ctx context.Context) error {
 	return nil
 }
 
-// Clear forgets every paired device (POST /api/bluetooth/clear; no key hold clears
-// them). It returns how many it removed.
+// expectFor bounds how long Expect answers for a device: a pairing that has not ended by
+// then failed.
+const expectFor = time.Minute
+
+// Expect has the agent answer yes for device while soundtapd pairs it as an output: the
+// owner picked that device on the Group page, and this speaker calls it, so no pairing
+// window opens and the speaker stays unfound (ADR 0153). An old device that asks for a PIN
+// gets 0000. The func it returns ends that; so does the next Expect.
+func (a *Agent) Expect(device dbus.ObjectPath) func() {
+	a.mu.Lock()
+	a.expected, a.expectedUntil = device, a.now().Add(expectFor)
+	a.mu.Unlock()
+
+	return func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+
+		if a.expected == device {
+			a.expected, a.expectedUntil = "", time.Time{}
+		}
+	}
+}
+
+// expectingLocked reports whether device is the output being paired. The caller holds mu.
+func (a *Agent) expectingLocked(device dbus.ObjectPath) bool {
+	return device != "" && device == a.expected && a.now().Before(a.expectedUntil)
+}
+
+// isOutput reports whether device is a Bluetooth output. Call it without mu.
+func (a *Agent) isOutput(device dbus.ObjectPath) bool {
+	return a.hooks.Output != nil && device != "" && a.hooks.Output(device)
+}
+
+// Clear forgets every paired device but the outputs (POST /api/bluetooth/clear; no key
+// hold clears them). It returns how many it removed.
 func (a *Agent) Clear(ctx context.Context) (int, error) {
 	a.mu.Lock()
 	conn := a.conn
@@ -238,7 +279,7 @@ func (a *Agent) Clear(ctx context.Context) (int, error) {
 	var errs []error
 
 	for _, d := range devs {
-		if !d.paired {
+		if !d.paired || a.isOutput(d.path) {
 			continue
 		}
 
@@ -515,7 +556,9 @@ func (a *Agent) devicePropertiesChanged(ctx context.Context, conn *sysbus.Conn, 
 		}
 	}
 
-	if !paired {
+	// An output pairs at soundtapd's call, which trusts it itself; it is no phone to
+	// select Bluetooth for.
+	if !paired || a.isOutput(sig.Path) {
 		return
 	}
 
@@ -560,39 +603,54 @@ func (a *Agent) agentMethods() map[string]any {
 		"DisplayPasskey": func(dbus.ObjectPath, uint32, uint16) *dbus.Error {
 			return a.decide("DisplayPasskey", "")
 		},
-		"RequestPinCode": func(dbus.ObjectPath) (string, *dbus.Error) {
-			return "", a.decide("RequestPinCode", "")
+		// The code an old device without a keypad asks for; only an output being paired
+		// is given one (ADR 0153), the same that device's manual names.
+		"RequestPinCode": func(device dbus.ObjectPath) (string, *dbus.Error) {
+			return outputPIN, a.decideFor(device, "RequestPinCode", "")
 		},
-		"RequestPasskey": func(dbus.ObjectPath) (uint32, *dbus.Error) {
-			return 0, a.decide("RequestPasskey", "")
+		"RequestPasskey": func(device dbus.ObjectPath) (uint32, *dbus.Error) {
+			return 0, a.decideFor(device, "RequestPasskey", "")
 		},
-		"RequestConfirmation": func(dbus.ObjectPath, uint32) *dbus.Error {
-			return a.decide("RequestConfirmation", "")
+		"RequestConfirmation": func(device dbus.ObjectPath, _ uint32) *dbus.Error {
+			return a.decideFor(device, "RequestConfirmation", "")
 		},
-		"RequestAuthorization": func(dbus.ObjectPath) *dbus.Error {
-			return a.decide("RequestAuthorization", "")
+		"RequestAuthorization": func(device dbus.ObjectPath) *dbus.Error {
+			return a.decideFor(device, "RequestAuthorization", "")
 		},
-		"AuthorizeService": func(_ dbus.ObjectPath, uuid string) *dbus.Error {
-			return a.decide("AuthorizeService", uuid)
+		"AuthorizeService": func(device dbus.ObjectPath, uuid string) *dbus.Error {
+			return a.decideFor(device, "AuthorizeService", uuid)
 		},
 	}
 }
 
+// outputPIN is the PIN a Bluetooth speaker without a keypad expects.
+const outputPIN = "0000"
+
 // decide answers one Agent1 call: nil is yes. uuid is AuthorizeService's profile.
-func (a *Agent) decide(member, uuid string) *dbus.Error {
+func (a *Agent) decide(member, uuid string) *dbus.Error { return a.decideFor("", member, uuid) }
+
+// decideFor answers one Agent1 call about device. Inside the window every device is
+// answered as ADR 0055 says; outside it only the output soundtapd pairs (Expect), for
+// which the codes are answered too.
+func (a *Agent) decideFor(device dbus.ObjectPath, member, uuid string) *dbus.Error {
 	a.mu.Lock()
 	open := a.windowOpenLocked()
+	expected := a.expectingLocked(device)
 	a.mu.Unlock()
 
 	switch member {
 	case "Release", "Cancel", "DisplayPinCode", "DisplayPasskey":
 		return nil
 	case "RequestAuthorization", "RequestConfirmation":
-		if open {
+		if open || expected {
+			return nil
+		}
+	case "RequestPinCode", "RequestPasskey":
+		if expected {
 			return nil
 		}
 	case "AuthorizeService":
-		if open && audioProfile(uuid) {
+		if (open || expected) && audioProfile(uuid) {
 			return nil
 		}
 	default: // anything else is refused below
@@ -744,6 +802,14 @@ func (a *Agent) rememberAudio(ctx context.Context, conn *sysbus.Conn) error {
 		return err
 	}
 
+	outputs := map[dbus.ObjectPath]bool{}
+
+	for path := range objs {
+		if _, ok := objs[path][deviceIface]; ok && a.isOutput(path) {
+			outputs[path] = true
+		}
+	}
+
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -767,7 +833,7 @@ func (a *Agent) rememberAudio(ctx context.Context, conn *sysbus.Conn) error {
 
 	for path, ifaces := range objs {
 		device := transportOwner(path, ifaces)
-		if device != "" && isTrue(objs[device][deviceIface]["Connected"]) &&
+		if device != "" && !outputs[device] && isTrue(objs[device][deviceIface]["Connected"]) &&
 			isTrue(objs[device][deviceIface]["Paired"]) {
 			a.audioDevices[device] = true
 		}

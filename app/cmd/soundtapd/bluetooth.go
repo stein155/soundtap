@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/bluez"
+	"github.com/stein155/soundtap/app/internal/btctl"
 	"github.com/stein155/soundtap/app/internal/btstandby"
 	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
@@ -50,6 +51,7 @@ func bluetoothAgent(
 			func() (bool, bool) { return bluetoothPhoneConnection(ctx) },
 			func() bool { return firmwareActive.Load() || bcoUpdating() },
 			phoneLeftGrace, log.With("comp", "bt-follow")),
+		Output: btOutputAt,
 	})
 
 	goSafe("bt-agent", func() { agent.Run(ctx) })
@@ -126,7 +128,10 @@ func wireBluetoothPair(
 				btIdleLink, log.With("comp", "bt-follow"))
 		})
 		speaker.OnBluetoothSelect(func() {
-			if len(pairedBluetoothDevices(ctx)) == 0 {
+			phones := slices.DeleteFunc(pairedBluetoothDevices(ctx), func(d btctl.Device) bool {
+				return btOutputAddr(d.Address)
+			})
+			if len(phones) == 0 {
 				log.Info("bluetooth selected with nothing paired: opening the pairing window", "comp", "bt-pair")
 				btPair()
 
@@ -139,7 +144,10 @@ func wireBluetoothPair(
 		speaker.OnBluetoothPaired(func() bool {
 			m, _ := filepath.Glob(btPairedInfo) // the pattern is fixed and valid
 
-			return len(m) > 0
+			// A Bluetooth speaker this one plays to is no phone (ADR 0153).
+			return slices.ContainsFunc(m, func(info string) bool {
+				return !btOutputAddr(filepath.Base(filepath.Dir(info)))
+			})
 		})
 	}
 

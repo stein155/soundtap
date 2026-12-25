@@ -83,6 +83,11 @@ const da: Messages = {
   outputLate: 'Spiller senere end højttalerne',
   outputMoved: 'På en ny adresse: tænd for at spille der',
   outputFull: 'Højst 4 AirPlay- og Cast-enheder spiller med ad gangen: sluk først for én',
+  outputPhone: 'Sat på pause, mens en telefon spiller via Bluetooth',
+  btOutputAdd: 'Tilføj en Bluetooth-højttaler',
+  btOutputLooking:
+    'Sæt højttaleren eller hovedtelefonerne i parringstilstand. Søger i 15 sekunder…',
+  btOutputNone: 'Ingen Bluetooth-højttaler fundet. Er den i parringstilstand?',
   outputDelay: 'Forsinkelse',
   outputDelayOf: 'Forsinkelse for {name}',
   wifiLabel: 'Wi-Fi',

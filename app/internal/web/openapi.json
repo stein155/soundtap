@@ -1830,7 +1830,7 @@
       "get": {
         "tags": ["Groups"],
         "summary": "Get the group this speaker leads",
-        "description": "The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it. Rows of kind airplay are AirPlay speakers of other makers, and rows of kind cast Cast devices, that this speaker can play on: those it keeps, and those found on the home network while POST /api/devices/{device}/multiroom/find is being called. One plays along while member is set and this speaker plays, at its own volume and delay; state says what its connection does.",
+        "description": "The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it. Rows of kind airplay are AirPlay speakers of other makers, and rows of kind cast Cast devices, that this speaker can play on: those it keeps, and those found on the home network while POST /api/devices/{device}/multiroom/find is being called. Rows of kind bluetooth are Bluetooth speakers and headphones: those it keeps, and for 30 seconds those that POST /api/devices/{device}/multiroom/bluetooth/find found. One plays along while member is set and this speaker plays, at its own volume and delay; state says what its connection does.",
         "responses": {
           "200": {
             "description": "OK",
@@ -1988,7 +1988,7 @@
       "delete": {
         "tags": ["Groups"],
         "summary": "Forget another device",
-        "description": "Removes a device that is not a SoundTap speaker (a row of kind snapcast, airplay or cast) from this speaker's list. Only a device that is no longer connected can be forgotten; a Snapcast device comes back when it connects again, an AirPlay speaker or Cast device when it is found again, with the volume and delay of a new one.",
+        "description": "Removes a device that is not a SoundTap speaker (a row of kind snapcast, airplay, cast or bluetooth) from this speaker's list. Only a device that is no longer connected can be forgotten; a Snapcast device comes back when it connects again, an AirPlay speaker or Cast device when it is found again, with the volume and delay of a new one. A Bluetooth device can always be forgotten: it stops playing along and this speaker unpairs it, so it comes back only from a new Bluetooth search.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -2134,7 +2134,7 @@
             "description": "Client not found."
           },
           "409": {
-            "description": "Current client not found, or four AirPlay speakers and Cast devices play along already."
+            "description": "Current client not found, four AirPlay speakers, Cast devices and Bluetooth devices play along already, or another Bluetooth device plays along already (one at a time)."
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -2145,8 +2145,8 @@
     "/api/devices/{device}/multiroom/clients/{id}/delay": {
       "put": {
         "tags": ["Groups"],
-        "summary": "Set an AirPlay speaker's or Cast device's delay",
-        "description": "How much later than the group a row of kind airplay or cast plays, for a device that sounds early or late by itself. Kept with the row. A Cast device that keeps more of the stream than the group's delay plays later than the group whatever the delay.",
+        "summary": "Set an output's delay",
+        "description": "How much later than the group a row of kind airplay, cast or bluetooth plays, for a device that sounds early or late by itself. Kept with the row. A Cast device that keeps more of the stream than the group's delay plays later than the group whatever the delay.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -2201,6 +2201,29 @@
           },
           "404": {
             "description": "Not a row of kind airplay or cast."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/devices/{device}/multiroom/bluetooth/find": {
+      "post": {
+        "tags": ["Groups"],
+        "summary": "Look for Bluetooth speakers",
+        "description": "Has this speaker look for Bluetooth speakers and headphones in pairing mode for the next 15 seconds; what it finds are rows of kind bluetooth in GET /api/devices/{device}/multiroom for 30 seconds after. Switching such a row on (membership) pairs with it, without a key press on this speaker, and plays along. Nothing is searched otherwise, and a phone stays unable to pair from it: phones pair through the pairing window as before.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Searching."
+          },
+          "404": {
+            "description": "This speaker cannot play to Bluetooth devices."
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -6993,7 +7016,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer), airplay for an AirPlay speaker of another maker and cast for a Cast device that this speaker plays on. Later kinds of output may add values; a controller shows a kind it does not know as another device.",
+            "description": "What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer), airplay for an AirPlay speaker of another maker, cast for a Cast device and bluetooth for a Bluetooth speaker or headphones that this speaker plays on. Later kinds of output may add values; a controller shows a kind it does not know as another device.",
             "example": "snapcast"
           },
           "name": {
@@ -7045,14 +7068,14 @@
           },
           "state": {
             "type": "string",
-            "enum": ["idle", "connecting", "playing", "late", "unreachable", "busy", "refused", "lost", "moved"],
-            "description": "On a row of kind airplay or cast: what its connection does. idle: switched on, and nothing plays, so the speaker is left free. late: a Cast device that plays, later than the group, because it keeps more of the stream before it plays than the group's delay. unreachable and busy (something else plays on it) are tried again while this speaker plays. refused (it wants a password or encryption) and lost (it hung up: something else took it, or it went away) switch the row off. moved: the device announced itself at another address than the one it was switched on at; the row is switched off and plays nowhere until it is switched on again, which takes the new address (anybody on the network can announce a device's id). Absent on a row that is off for no such reason."
+            "enum": ["idle", "connecting", "playing", "late", "unreachable", "busy", "refused", "lost", "moved", "phone"],
+            "description": "On a row of kind airplay, cast or bluetooth: what its connection does. idle: switched on, and nothing plays, so the speaker is left free. phone: a Bluetooth device that rests while a phone plays to this speaker over Bluetooth, because its radio does one role at a time; it plays again when the phone is done. late: a Cast device that plays, later than the group, because it keeps more of the stream before it plays than the group's delay. unreachable and busy (something else plays on it) are tried again while this speaker plays. refused (it wants a password or encryption, or a Bluetooth device would not pair) and lost (it hung up: something else took it, or it went away) switch the row off. moved: the device announced itself at another address than the one it was switched on at; the row is switched off and plays nowhere until it is switched on again, which takes the new address (anybody on the network can announce a device's id). Absent on a row that is off for no such reason."
           },
           "delayMs": {
             "type": "integer",
             "minimum": -1000,
             "maximum": 1000,
-            "description": "On a row of kind airplay or cast: how much later than the group it plays, in ms; negative is earlier. Absent when 0."
+            "description": "On a row of kind airplay, cast or bluetooth: how much later than the group it plays, in ms; negative is earlier. Absent when 0."
           }
         },
         "required": [

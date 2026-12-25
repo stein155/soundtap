@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // Package outputs plays what this speaker plays on devices of another kind: AirPlay
-// speakers of other makers and Cast devices. Each is a row in the multiroom list with its
-// own switch, volume and delay, kept in one file. See ADRs 0152 and 0153.
+// speakers of other makers, Cast devices and Bluetooth speakers. Each is a row in the
+// multiroom list with its own switch, volume and delay, kept in one file. See ADRs 0152 to
+// 0154.
 package outputs
 
 import (
@@ -14,16 +15,19 @@ import (
 	"log/slog"
 	"net/netip"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/btout"
 	"github.com/stein155/soundtap/app/internal/cast"
 	"github.com/stein155/soundtap/app/internal/mdns"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/raop"
+	"github.com/stein155/soundtap/app/internal/safego"
 )
 
 const (
@@ -41,6 +45,11 @@ const (
 	fileMode = 0o600
 	// findLease is how long one Find keeps the network being searched.
 	findLease = 30 * time.Second
+	// btFoundFor is how long a Bluetooth device a search found can be switched on: BlueZ
+	// forgets a device it found and did not pair 30 s after the search.
+	btFoundFor = 30 * time.Second
+	// btScanTimeout bounds one Bluetooth search.
+	btScanTimeout = btout.ScanTime + 15*time.Second
 )
 
 // The states of an output in the list. One that is switched off has none, unless it was
@@ -55,6 +64,7 @@ const (
 	StateBusy        = "busy"        // something else plays on it; tried again
 	StateLost        = "lost"        // it hung up: something else took it
 	StateMoved       = "moved"       // found at another address; off until switched on there
+	StatePhone       = "phone"       // a Bluetooth output rests while a phone plays to this speaker
 )
 
 // ErrFull answers a switch-on past MaxOn.
@@ -62,6 +72,12 @@ var ErrFull = errors.New("no more outputs can play along")
 
 // ErrDelay answers a delay past MaxDelayMS.
 var ErrDelay = errors.New("delay out of range")
+
+// ErrNoBluetooth answers a Bluetooth search on a speaker that has no Bluetooth to send with.
+var ErrNoBluetooth = errors.New("this speaker cannot play to Bluetooth devices")
+
+// ErrOneBluetooth answers switching on a second Bluetooth output: one radio, one stream.
+var ErrOneBluetooth = errors.New("one Bluetooth device plays along at a time")
 
 // Device is one output as the outputs file keeps it.
 type Device struct {
@@ -92,7 +108,7 @@ type saved struct {
 	Devices []Device `json:"devices"`
 }
 
-// Session is one open connection to an output (raop.Sender, cast.Session).
+// Session is one open connection to an output (raop.Sender, cast.Session, btout.Session).
 type Session interface {
 	Write(pcm []byte, lead time.Duration)
 	SetVolume(ctx context.Context, percent int) error
@@ -125,6 +141,20 @@ type Deps struct {
 	// DialCast opens a session with a Cast device at percent of its volume; nil is
 	// cast.Dial.
 	DialCast func(ctx context.Context, addr netip.AddrPort, percent int) (Session, error)
+	// DialBluetooth pairs if need be with the Bluetooth device at addr and opens a session
+	// with it; ScanBluetooth searches for such devices that are not paired, and
+	// ForgetBluetooth removes a pairing. All nil on a speaker without Bluetooth to send
+	// with: it then has no outputs of that kind (btout.Stack).
+	DialBluetooth   func(ctx context.Context, addr string) (Session, error)
+	ScanBluetooth   func(ctx context.Context) ([]btout.Found, error)
+	ForgetBluetooth func(ctx context.Context, addr string) error
+	// PhonePlays reports that Bluetooth is this speaker's source: a phone plays to it, and
+	// a Bluetooth output rests meanwhile (ADR 0154: one role at a time). Asked once a
+	// second while a Bluetooth output is on.
+	PhonePlays func() bool
+	// KeptBluetooth is told the addresses of the kept Bluetooth outputs at start and after
+	// the file is written: bt.sh starts the source role while there are any.
+	KeptBluetooth func(addrs []string)
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
@@ -158,16 +188,21 @@ type Hub struct {
 	wake chan struct{} // blocks came in
 	poke chan struct{} // something changed: look now
 
-	mu       sync.Mutex
-	devices  map[string]*device
-	found    map[string]Device // the last search, by id
-	lease    time.Time         // searching is wanted until then
-	scanned  time.Time
-	scanning bool
-	held     bool
-	dirty    bool // the file is behind
-	active   bool // what Changed was last called for
-	scratch  [audio.BlockBytes]byte
+	mu      sync.Mutex
+	devices map[string]*device
+	found   map[string]Device // the last search, by id
+	// btFound is what the last Bluetooth search found, until btFoundUntil.
+	btFound      map[string]Device
+	btFoundUntil time.Time
+	btScanning   bool
+	phone        bool      // a phone plays: Bluetooth outputs rest
+	lease        time.Time // searching is wanted until then
+	scanned      time.Time
+	scanning     bool
+	held         bool
+	dirty        bool // the file is behind
+	active       bool // what Changed was last called for
+	scratch      [audio.BlockBytes]byte
 
 	// saveMu holds a write of the file, and closed (Close) stops the next ones.
 	saveMu sync.Mutex
@@ -214,7 +249,7 @@ func New(deps Deps) *Hub { //nolint:gocritic // hugeParam: one call at start
 
 	hub := &Hub{
 		deps: deps, wake: make(chan struct{}, 1), poke: make(chan struct{}, 1),
-		devices: map[string]*device{}, found: map[string]Device{},
+		devices: map[string]*device{}, found: map[string]Device{}, btFound: map[string]Device{},
 	}
 	hub.load()
 	hub.refreshLive()
@@ -237,9 +272,79 @@ func (h *Hub) Has(id string) bool {
 	defer h.mu.Unlock()
 
 	_, kept := h.devices[id]
-	_, found := h.found[id]
+	_, found := h.foundLocked(id)
 
 	return kept || found
+}
+
+// foundLocked is the output id as a search found it: the network's last, or a Bluetooth
+// search's while BlueZ still knows what it found. The caller holds mu.
+func (h *Hub) foundLocked(id string) (Device, bool) {
+	if dev, ok := h.found[id]; ok {
+		return dev, true
+	}
+
+	dev, ok := h.btFound[id]
+
+	return dev, ok && h.deps.Now().Before(h.btFoundUntil)
+}
+
+// FindBluetooth searches for Bluetooth speakers and headphones in pairing mode for
+// btout.ScanTime; what it finds comes in the list as rows to switch on, which pairs them.
+// A search that runs already is not started again.
+func (h *Hub) FindBluetooth() error {
+	if h.deps.ScanBluetooth == nil {
+		return ErrNoBluetooth
+	}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.btScanning {
+		return nil
+	}
+
+	h.btScanning = true
+
+	safego.Go("outputs.btscan", h.scanBluetooth)
+
+	return nil
+}
+
+// scanBluetooth is one Bluetooth search, which replaces what the last one found.
+func (h *Hub) scanBluetooth() {
+	ctx, cancel := context.WithTimeout(context.Background(), btScanTimeout)
+	defer cancel()
+
+	found, err := h.deps.ScanBluetooth(ctx)
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.btScanning = false
+
+	if err != nil {
+		h.deps.Log.Info("bluetooth search failed", "err", err)
+
+		return
+	}
+
+	h.btFound, h.btFoundUntil = map[string]Device{}, h.deps.Now().Add(btFoundFor)
+
+	for _, dev := range found {
+		id := btIDPrefix + strings.ToLower(strings.ReplaceAll(dev.Addr, ":", ""))
+		name := cleanName(dev.Name)
+
+		if !idRE.MatchString(id) {
+			continue
+		}
+
+		if name == "" {
+			name = dev.Addr
+		}
+
+		h.btFound[id] = Device{ID: id, Kind: multiroom.KindBluetooth, Name: name, Percent: defaultPercent}
+	}
 }
 
 // Find keeps the home network searched for outputs for a while. The page calls it while
@@ -275,13 +380,18 @@ func (h *Hub) Rows() []multiroom.Client {
 
 	for id, dev := range h.devices {
 		_, found := h.found[id]
-		rows = append(rows, row(&dev.Device, dev.state, found || dev.session != nil))
+		// A paired Bluetooth device is there for as long as it is paired: whether it is
+		// in range shows when it is called.
+		there := found || dev.session != nil || dev.Kind == multiroom.KindBluetooth
+		rows = append(rows, row(&dev.Device, dev.state, there))
 	}
 
-	for id := range h.found {
-		if _, kept := h.devices[id]; !kept {
-			dev := h.found[id]
-			rows = append(rows, row(&dev, "", true))
+	for _, list := range []map[string]Device{h.found, h.btFound} {
+		for id := range list {
+			dev, found := h.foundLocked(id)
+			if _, kept := h.devices[id]; !kept && found && dev.Kind == list[id].Kind {
+				rows = append(rows, row(&dev, "", true))
+			}
 		}
 	}
 
@@ -309,7 +419,7 @@ func (h *Hub) SetMember(output string, member bool) error {
 	defer h.mu.Unlock()
 
 	if _, kept := h.devices[output]; !kept && !member {
-		if _, found := h.found[output]; found {
+		if _, found := h.foundLocked(output); found {
 			return nil
 		}
 	}
@@ -325,6 +435,10 @@ func (h *Hub) SetMember(output string, member bool) error {
 
 	if member && h.countOn() >= MaxOn {
 		return ErrFull
+	}
+
+	if member && dev.Kind == multiroom.KindBluetooth && h.bluetoothOn() {
+		return ErrOneBluetooth
 	}
 
 	dev.On, dev.state, dev.retry = member, "", time.Time{}
@@ -397,14 +511,41 @@ func (h *Hub) SetDelay(output string, delayMS int) error {
 }
 
 // Forget drops a kept output that is gone. One that is still there stays: it would be
-// back in the list at the next search.
+// back in the list at the next search. A Bluetooth output is forgotten whenever it is
+// asked, and its pairing goes with it: it comes back only when it is paired again.
 func (h *Hub) Forget(output string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
 	dev, kept := h.devices[output]
 	if !kept {
+		// A Bluetooth device only found is not paired: forgetting it takes it off the list.
+		if _, found := h.btFound[output]; found {
+			delete(h.btFound, output)
+
+			return nil
+		}
+
 		return multiroom.ErrNoClient
+	}
+
+	if dev.Kind == multiroom.KindBluetooth {
+		release(dev)
+		delete(h.devices, output)
+		h.changed()
+
+		addr := btAddr(output)
+
+		safego.Go("outputs.btforget", func() {
+			ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
+			defer cancel()
+
+			if err := h.deps.ForgetBluetooth(ctx, addr); err != nil {
+				h.deps.Log.Warn("bluetooth output not unpaired", "id", output, "err", err)
+			}
+		})
+
+		return nil
 	}
 
 	if _, found := h.found[output]; found || dev.session != nil {
@@ -426,6 +567,50 @@ func (h *Hub) Close() error {
 	h.closed = true
 
 	return nil
+}
+
+// bluetoothOn reports whether a Bluetooth output is switched on. The caller holds mu.
+func (h *Hub) bluetoothOn() bool {
+	for _, dev := range h.devices {
+		if dev.On && dev.Kind == multiroom.KindBluetooth {
+			return true
+		}
+	}
+
+	return false
+}
+
+// BluetoothAddrs are the addresses of the kept Bluetooth outputs, AA:BB:CC:DD:EE:FF.
+func (h *Hub) BluetoothAddrs() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.btAddrsLocked()
+}
+
+func (h *Hub) btAddrsLocked() []string {
+	addrs := []string{}
+
+	for id, dev := range h.devices {
+		if dev.Kind == multiroom.KindBluetooth {
+			addrs = append(addrs, btAddr(id))
+		}
+	}
+
+	slices.Sort(addrs)
+
+	return addrs
+}
+
+// IsBluetooth reports whether addr is a kept Bluetooth output's: a device the speaker
+// plays to, not a phone.
+func (h *Hub) IsBluetooth(addr string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	_, kept := h.devices[btIDPrefix+strings.ToLower(strings.ReplaceAll(addr, ":", ""))]
+
+	return kept
 }
 
 // devicesLocked is Devices for a caller that holds mu.
@@ -461,6 +646,10 @@ func (h *Hub) load() {
 			continue
 		}
 
+		if dev.Kind == multiroom.KindBluetooth && h.deps.DialBluetooth == nil {
+			continue // a file from a speaker with Bluetooth, read on one without
+		}
+
 		dev.Name = cleanName(dev.Name)
 		dev.Percent = min(max(dev.Percent, 0), percentMax)
 		dev.DelayMS = min(max(dev.DelayMS, -MaxDelayMS), MaxDelayMS)
@@ -491,7 +680,7 @@ func (h *Hub) keepDevice(output string) (*device, error) {
 		return dev, nil
 	}
 
-	found, ok := h.found[output]
+	found, ok := h.foundLocked(output)
 	if !ok || len(h.devices) >= maxSaved {
 		return nil, multiroom.ErrNoClient
 	}
@@ -558,17 +747,19 @@ func (h *Hub) save() {
 
 	// One look: a change that lands after it marks the file behind again.
 	h.mu.Lock()
-	devices := h.devicesLocked()
+	devices, addrs := h.devicesLocked(), h.btAddrsLocked()
 	h.dirty = false
 	h.mu.Unlock()
 
-	if h.deps.Path == "" {
-		return
+	if h.deps.Path != "" {
+		err := Write(h.deps.Path, devices)
+		if err != nil {
+			h.deps.Log.Warn("outputs not saved", "err", err)
+		}
 	}
 
-	err := Write(h.deps.Path, devices)
-	if err != nil {
-		h.deps.Log.Warn("outputs not saved", "err", err)
+	if h.deps.KeptBluetooth != nil {
+		h.deps.KeptBluetooth(addrs)
 	}
 }
 

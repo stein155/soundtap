@@ -90,6 +90,8 @@ func nvFileReasons() map[string]string {
 		"buttons.map":                         "",
 		"ntp-servers":                         "", // read by clock.sh only: os/tests/boot/test_clock_keep.py
 
+		"soundtap/bt-outputs": "derived state: soundtapd rewrites it from outputs.json at every start; " +
+			"read by bt.sh and bt-ctl.sh: os/tests/playback/test_bt_output_role.py",
 		"soundtap/lpm-reboot": "machine state: written only after the ST300's processor gave the module up",
 		"soundtap/lpm-resume": "machine state: written only just before the ST300's refusal path reboots the bar",
 		"soundtap/st20-eth0": "machine state written by hand from stock's address; " +

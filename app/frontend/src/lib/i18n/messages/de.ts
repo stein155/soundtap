@@ -91,6 +91,11 @@ const de: Messages = {
   outputMoved: 'An einer neuen Adresse: einschalten, um dort zu spielen',
   outputFull:
     'Höchstens 4 AirPlay- und Cast-Geräte spielen gleichzeitig mit: zuerst eines ausschalten',
+  outputPhone: 'Pausiert, solange ein Telefon über Bluetooth spielt',
+  btOutputAdd: 'Bluetooth-Lautsprecher hinzufügen',
+  btOutputLooking:
+    'Versetzen Sie den Lautsprecher oder Kopfhörer in den Kopplungsmodus. Es wird 15 Sekunden lang gesucht…',
+  btOutputNone: 'Kein Bluetooth-Lautsprecher gefunden. Ist er im Kopplungsmodus?',
   outputDelay: 'Verzögerung',
   outputDelayOf: 'Verzögerung von {name}',
   wifiLabel: 'WLAN',

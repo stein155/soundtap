@@ -10,6 +10,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - When a speaker was busy and could not read its own state, the app could show it as a room without a name or under another speaker's name, and an update or change made there went to whichever speaker answered `soundtap.local` at that moment; the update screen could then name the other speaker. The app now keeps the list it had until that speaker answers again.
+### Added
+
+- Group: a Bluetooth speaker or headphones can play along with your speakers, on models whose Bluetooth can send audio. *Add a Bluetooth speaker* under *Other devices* on the Group page looks for 15 seconds for a device in pairing mode; pairing needs no press on the speaker. The device then gets the same row, switch, volume and delay as the other devices. One Bluetooth device plays at a time, and it pauses while a phone plays to the speaker over Bluetooth, with its row saying so. *Forget* unpairs it, also without a press. `GET /api/multiroom` gives these rows the kind `bluetooth` and the new state `phone`; `POST /api/multiroom/bluetooth/find` starts the search.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 

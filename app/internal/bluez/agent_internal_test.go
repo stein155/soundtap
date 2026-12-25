@@ -525,7 +525,7 @@ func launch(t *testing.T, fake *fakeBlueZ, hooks Hooks) (*Agent, *clock, context
 func noHooks() Hooks {
 	return Hooks{
 		WantTrack: nil, SetTrack: nil, PlayerStatus: nil, PhoneChanged: nil, Paired: nil, LinkLost: nil,
-		PhoneLeft: nil,
+		PhoneLeft: nil, Output: nil,
 	}
 }
 

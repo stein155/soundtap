@@ -50,6 +50,11 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 	}
 
 	a.loop.seen[sig.Body[0].(dbus.ObjectPath)] = a.loop.gen //nolint:forcetypeassert // transportDevice checked it
+	// An output's link is this speaker's own call (ADR 0153): it takes nothing over.
+	if a.isOutput(newcomer) {
+		return
+	}
+
 	a.evictFor(ctx, conn, newcomer, unseenOnly)
 }
 
@@ -95,8 +100,16 @@ func (a *Agent) evictFor(ctx context.Context, conn *sysbus.Conn, newcomer dbus.O
 		return
 	}
 
+	outputs := map[dbus.ObjectPath]bool{}
+
+	eachOnAdapter(objs, deviceIface, func(path dbus.ObjectPath, _ map[string]dbus.Variant) {
+		outputs[path] = a.isOutput(path)
+	})
+
 	eachOnAdapter(objs, deviceIface, func(path dbus.ObjectPath, props map[string]dbus.Variant) {
-		if path == newcomer || !isTrue(props["Connected"]) || (newer[path] && isTrue(props["Paired"])) {
+		// An output plays this speaker's mix; it rests by itself while a phone plays.
+		if path == newcomer || outputs[path] || !isTrue(props["Connected"]) ||
+			(newer[path] && isTrue(props["Paired"])) {
 			return
 		}
 
@@ -191,7 +204,9 @@ func (a *Agent) resync(ctx context.Context, conn *sysbus.Conn) error {
 	a.loop.seen = seen
 
 	for _, path := range lost {
-		a.evictFor(ctx, conn, deviceOf(path), a.loop.gen)
+		if !a.isOutput(deviceOf(path)) {
+			a.evictFor(ctx, conn, deviceOf(path), a.loop.gen)
+		}
 	}
 
 	for _, path := range lost {

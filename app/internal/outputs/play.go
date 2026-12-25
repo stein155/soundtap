@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/btout"
 	"github.com/stein155/soundtap/app/internal/cast"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/raop"
@@ -25,7 +26,8 @@ const blockDuration = time.Duration(audio.BlockBytes) * time.Second / time.Durat
 // and the remainder is the lead its session is told. A Cast device sounds a block when it
 // has played what it keeps before it, as long as it likes (cast.Session.Buffered): it is
 // held for what that leaves, which is nothing when the device keeps more than the leader's
-// delay, and then it plays late.
+// delay, and then it plays late. A Bluetooth device is held as a Cast device is, for what its
+// own buffer leaves (btout.Session.Buffered), which is little enough that it always fits.
 const (
 	// ringBlocks is the mix kept for the delay line: 2.56 s, more than the leader's delay
 	// and the longest delay of an output together.
@@ -56,7 +58,10 @@ const (
 	retryAfter     = 10 * time.Second
 	busyRetryAfter = 30 * time.Second
 	dialTimeout    = 15 * time.Second
-	lookEvery      = time.Second
+	// btDialTimeout covers pairing, bt.sh restarting the stack with the source role, and
+	// the connection: a minute at most.
+	btDialTimeout = time.Minute
+	lookEvery     = time.Second
 )
 
 // ring is the newest blocks of the mix. The Mixer writes it and must never wait: its lock
@@ -220,7 +225,7 @@ type buffered interface {
 // latency is how long dev keeps a block before it sounds it, and whether that is known
 // and not a guess. The caller holds mu.
 func (dev *device) latency() (time.Duration, bool) {
-	if dev.Kind != multiroom.KindCast {
+	if dev.Kind == multiroom.KindAirPlay {
 		return raop.Latency, true
 	}
 
@@ -228,6 +233,10 @@ func (dev *device) latency() (time.Duration, bool) {
 		if keeps, known := session.Buffered(); known {
 			return keeps, true
 		}
+	}
+
+	if dev.Kind == multiroom.KindBluetooth {
+		return btout.Latency, false
 	}
 
 	return castGuess, false
@@ -282,14 +291,20 @@ func (h *Hub) feed(dev *device, head, start uint64, sound time.Duration) {
 // the file is written, and whoever taps the mix hears whether it is still wanted.
 func (h *Hub) keep(ctx context.Context) {
 	// Asked without the lock, and only while an output is on: it reads a file.
-	held := h.anyOn() && h.deps.Hold()
+	on, bluetooth := h.anyOn()
+	held := on && h.deps.Hold()
+	phone := bluetooth && h.deps.PhonePlays != nil && h.deps.PhonePlays()
 	now := h.deps.Now()
 
 	h.mu.Lock()
-	h.held = held
+	h.held, h.phone = held, phone
 	_, _, flowing := h.ring.flow(now)
 	flowing = flowing && !held
 	sound := h.deps.SoundDelay()
+
+	if !now.Before(h.btFoundUntil) {
+		clear(h.btFound)
+	}
 
 	for _, dev := range h.devices {
 		h.step(ctx, dev, flowing, now)
@@ -318,12 +333,12 @@ func (h *Hub) keep(ctx context.Context) {
 	}
 }
 
-// anyOn reports whether an output is switched on.
-func (h *Hub) anyOn() bool {
+// anyOn reports whether an output is switched on, and whether a Bluetooth one is.
+func (h *Hub) anyOn() (bool, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	return h.countOn() > 0
+	return h.countOn() > 0, h.bluetoothOn()
 }
 
 // step moves one output along: a session that ended, one that is no longer wanted, or one
@@ -336,18 +351,27 @@ func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time
 	}
 
 	switch {
+	case dev.Kind == multiroom.KindBluetooth && h.phone && dev.On:
+		// One role at a time (ADR 0153): the phone's link plays, the output's rests.
+		release(dev)
+		dev.state = StatePhone
 	case dev.session != nil && !flowing:
 		release(dev)
 		dev.state = StateIdle
 	case dev.session != nil || !dev.On || dev.dialing:
-	case !dev.Addr.IsValid():
+	case dev.Kind != multiroom.KindBluetooth && !dev.Addr.IsValid():
 		dev.state = StateUnreachable
 	case flowing && !now.Before(dev.retry):
 		dev.dialing, dev.state = true, StateConnecting
 		id, level := dev.ID, dev.level()
 		open := h.opener(&dev.Device, level)
 
-		safego.Go("outputs.dial", func() { h.dial(ctx, id, open, level) })
+		timeout := dialTimeout
+		if dev.Kind == multiroom.KindBluetooth {
+			timeout = btDialTimeout
+		}
+
+		safego.Go("outputs.dial", func() { h.dial(ctx, id, open, level, timeout) })
 	case !flowing && dev.state != StateUnreachable && dev.state != StateBusy:
 		dev.state = StateIdle
 	default:
@@ -367,7 +391,7 @@ func (h *Hub) sessionEnded(dev *device, now time.Time) {
 		return
 	}
 	// The network failed it, this speaker's or the receiver's: tried again.
-	dev.state, dev.retry = StateUnreachable, now.Add(retryAfter)
+	dev.state, dev.retry = StateUnreachable, now.Add(dev.retryAfter())
 	h.deps.Log.Info("output dropped", "id", dev.ID)
 }
 
@@ -393,20 +417,37 @@ func release(dev *device) {
 	dev.session, dev.resampler, dev.fed = nil, nil, false
 }
 
+// retryAfter is the pause before dev is called again after it did not answer. Calling a
+// Bluetooth device that is not there pages for seconds on the radio the Wi-Fi shares.
+func (dev *device) retryAfter() time.Duration {
+	if dev.Kind == multiroom.KindBluetooth {
+		return busyRetryAfter
+	}
+
+	return retryAfter
+}
+
 // start takes in session, open now. The caller holds the hub's mu.
 func (dev *device) start(session Session) {
 	dev.session, dev.state = session, StatePlaying
-	if dev.Kind == multiroom.KindCast {
+
+	switch dev.Kind {
+	case multiroom.KindCast:
 		dev.state = StateLate // until the device says how much it keeps
-
-		return
+	case multiroom.KindAirPlay:
+		dev.resampler = audio.NewResampler(raop.SampleRate)
+	default: // a Bluetooth session converts for itself, to the rate bluealsa chose
 	}
-
-	dev.resampler = audio.NewResampler(raop.SampleRate)
 }
 
 // opener is how a session with dev is opened, by its kind, at level of its volume.
 func (h *Hub) opener(dev *Device, level int) func(ctx context.Context) (Session, error) {
+	if dev.Kind == multiroom.KindBluetooth {
+		addr := btAddr(dev.ID)
+
+		return func(ctx context.Context) (Session, error) { return h.deps.DialBluetooth(ctx, addr) }
+	}
+
 	if dev.Kind == multiroom.KindCast {
 		// A Cast device plays as soon as it loads the stream: it gets the volume before.
 		addr := dev.Addr
@@ -420,8 +461,10 @@ func (h *Hub) opener(dev *Device, level int) func(ctx context.Context) (Session,
 }
 
 // dial opens a session with open for output id and sets its volume before any sound.
-func (h *Hub) dial(ctx context.Context, output string, open func(context.Context) (Session, error), level int) {
-	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+func (h *Hub) dial(
+	ctx context.Context, output string, open func(context.Context) (Session, error), level int, timeout time.Duration,
+) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	session, err := open(ctx)
@@ -455,7 +498,7 @@ func (h *Hub) dial(ctx context.Context, output string, open func(context.Context
 		}
 
 		h.deps.Log.Info("output plays along", "id", output)
-	case errors.Is(err, raop.ErrRefused) || errors.Is(err, cast.ErrRefused):
+	case errors.Is(err, raop.ErrRefused) || errors.Is(err, cast.ErrRefused) || errors.Is(err, btout.ErrRefused):
 		dev.On, dev.state, h.dirty = false, StateRefused, true
 		h.deps.Log.Info("output refuses", "id", output, "err", err)
 	case errors.Is(err, raop.ErrBusy) || errors.Is(err, cast.ErrBusy):
@@ -464,7 +507,7 @@ func (h *Hub) dial(ctx context.Context, output string, open func(context.Context
 		dev.state, dev.retry = StateBusy, h.deps.Now().Add(busyRetryAfter)
 		h.deps.Log.Info("output is busy", "id", output)
 	default:
-		dev.state, dev.retry = StateUnreachable, h.deps.Now().Add(retryAfter)
+		dev.state, dev.retry = StateUnreachable, h.deps.Now().Add(dev.retryAfter())
 		h.deps.Log.Info("output does not answer", "id", output, "err", err)
 	}
 

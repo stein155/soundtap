@@ -1,6 +1,6 @@
 # 0055. Who may change things: the home network, the Bluetooth window, a key held on the speaker
 
-Status: accepted — 2026-11-20
+Status: accepted — 2026-11-20 (amended 2026-12-25: a Bluetooth speaker the owner adds on the Group page pairs without the window, [ADR 0153](0153-bluetooth-speakers-as-outputs.md))
 
 ## Context
 

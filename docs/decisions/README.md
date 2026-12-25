@@ -125,6 +125,7 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0151](0151-other-snapcast-devices-in-a-group.md) | Other Snapcast devices play along with a group the speaker leads | accepted |
 | [0152](0152-outputs-of-another-kind.md) | AirPlay speakers of other makers play along as outputs of the speaker that leads | accepted |
 | [0153](0153-cast-devices-as-outputs.md) | Cast devices play along as outputs, late by their own buffer | accepted |
+| [0154](0154-bluetooth-speakers-as-outputs.md) | Bluetooth speakers and headphones play along as outputs, one role at a time | accepted |
 | [0155](0155-sleep-timer-fades-out-the-whole-group.md) | The sleep timer fades out the whole group over its last half minute | proposed |
 | [0156](0156-maximum-volume-per-speaker.md) | A maximum volume per speaker holds for every source, key and controller | accepted |
 | [0157](0157-what-is-wrong-in-plain-words.md) | The speaker says what is wrong as checks the app words in plain language | accepted |

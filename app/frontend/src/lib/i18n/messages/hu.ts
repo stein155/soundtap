@@ -85,6 +85,11 @@ const hu: Messages = {
   outputLate: 'Később szól, mint a hangszórók',
   outputMoved: 'Új címen: kapcsolja be, hogy ott szóljon',
   outputFull: 'Egyszerre legfeljebb 4 AirPlay- és Cast-eszköz szólhat: előbb kapcsoljon ki egyet',
+  outputPhone: 'Szünetel, amíg egy telefon Bluetooth-on játszik',
+  btOutputAdd: 'Bluetooth-hangszóró hozzáadása',
+  btOutputLooking:
+    'Kapcsolja a hangszórót vagy a fejhallgatót párosítási módba. Keresés 15 másodpercig…',
+  btOutputNone: 'Nem található Bluetooth-hangszóró. Párosítási módban van?',
   outputDelay: 'Késleltetés',
   outputDelayOf: 'Késleltetés: {name}',
   wifiLabel: 'Wi-Fi',

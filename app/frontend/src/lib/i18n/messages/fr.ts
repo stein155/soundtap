@@ -85,6 +85,11 @@ const fr: Messages = {
   outputLate: 'Joue plus tard que les enceintes',
   outputMoved: 'À une nouvelle adresse : activez pour y jouer',
   outputFull: 'Au plus 4 appareils AirPlay et Cast jouent en même temps : désactivez-en d’abord un',
+  outputPhone: 'En pause pendant qu’un téléphone joue en Bluetooth',
+  btOutputAdd: 'Ajouter une enceinte Bluetooth',
+  btOutputLooking:
+    'Mettez l’enceinte ou le casque en mode appairage. Recherche pendant 15 secondes…',
+  btOutputNone: 'Aucune enceinte Bluetooth trouvée. Est-elle en mode appairage ?',
   outputDelay: 'Retard',
   outputDelayOf: 'Retard : {name}',
   wifiLabel: 'Wi-Fi',
