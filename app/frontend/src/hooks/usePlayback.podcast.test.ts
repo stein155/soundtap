@@ -90,6 +90,46 @@ describe('usePlayback on a podcast', () => {
     expect(block).toHaveBeenCalledWith('podFailOther');
   });
 
+  it('goes on a held preset at once, to go on where it was left', async () => {
+    const was = preset({ slot: 2, tuneInId: 's1', name: 'Jazz' });
+    const notify = vi.fn();
+    const player = playing('e2');
+    if (player.station) player.station.art = 'a.jpg';
+    const selected = on({ player, presets: [null, was] });
+    const { result } = renderHook(() => usePlayback(selected, () => vi.fn(), notify));
+    await act(async () => result.current.storeCurrent(2));
+    expect(api.storePodcastPreset).toHaveBeenCalledWith(
+      2,
+      { name: show.name, location: `resume:${feed}`, logo: 'a.jpg' },
+      'kitchen'
+    );
+    expect(api.storePreset).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('presetStored', expect.anything());
+  });
+
+  it('held on a second preset, starts what the preset it is on starts', async () => {
+    const other = preset({ slot: 1, source: 'PODCAST', location: 'new:https://pod.example/b' });
+    const first = preset({ slot: 2, source: 'PODCAST', location: `latest:${feed}` });
+    const selected = on({ player: playing('e2'), presets: [other, first] });
+    const { result } = renderHook(() => usePlayback(selected, () => vi.fn()));
+    await act(async () => result.current.storeCurrent(3));
+    expect(api.storePodcastPreset).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ location: `latest:${feed}` }),
+      'kitchen'
+    );
+  });
+
+  it('leaves a held preset the speaker refuses to the reporter', async () => {
+    vi.mocked(api.storePodcastPreset).mockRejectedValue(refused(500));
+    const [report, notify] = [vi.fn(), vi.fn()];
+    const selected = on({ player: playing('e2') });
+    const { result } = renderHook(() => usePlayback(selected, () => report, notify));
+    await act(async () => result.current.storeCurrent(2));
+    expect(report).toHaveBeenCalledOnce();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it('can be held for a preset, stored with a way back', async () => {
     const was = preset({ slot: 1, tuneInId: 's1', name: 'Jazz' });
     const notify = vi.fn();

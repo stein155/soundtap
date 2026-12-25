@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('../../lib/api');
@@ -107,6 +107,34 @@ describe('HomePage', () => {
     // The bar names it, over the page it was picked on.
     expect(await screen.findByRole('button', { name: 'Open player: Jazz' })).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: 'TuneIn' })).toBeInTheDocument();
+  }, 30000);
+
+  // As a station that plays: no page in between that asks what a press starts.
+  it('puts the podcast that plays on a held preset at once', async () => {
+    const feed = 'https://pod.example/feed';
+    api.getNowPlaying.mockResolvedValue({
+      ...PLAYING,
+      source: 'UPNP',
+      stationName: 'De Ochtend',
+      tuneInId: null,
+      track: 'Kerst',
+      podcast: { feed, episode: 'e2' },
+    });
+    api.storePodcastPreset.mockResolvedValue(null);
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Open player: De Ochtend' })).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: 'Presets' }));
+    const presets = await screen.findByRole('dialog', { name: 'Presets & favorites' });
+    // What a held pointer does, from the keyboard.
+    fireEvent.keyDown(await within(presets).findByText('Radio Foo'), { key: 'ContextMenu' });
+    await waitFor(() =>
+      expect(api.storePodcastPreset).toHaveBeenCalledWith(
+        1,
+        { name: 'De Ochtend', location: `resume:${feed}`, logo: '' },
+        ''
+      )
+    );
+    expect(screen.queryByRole('dialog', { name: 'Put on a preset' })).not.toBeInTheDocument();
   }, 30000);
 
   it('stops what plays from the mini bar', async () => {
