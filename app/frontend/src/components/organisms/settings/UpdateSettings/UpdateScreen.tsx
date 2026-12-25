@@ -4,6 +4,7 @@
 import { useEffect, type ReactElement } from 'react';
 import {
   closeUpdateScreen,
+  forgetRun,
   following,
   openUpdateScreen,
   shownProgress,
@@ -12,6 +13,7 @@ import {
   useUpdateScreen,
   type UpdateRun,
 } from '../../../../hooks/updates';
+import { refreshHeld } from '../../../../hooks/speaker/store';
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
 import { useI18n } from '../../../../lib/i18n';
 import { DockNotice } from '../../../molecules/DockNotice';
@@ -66,6 +68,14 @@ export function UpdateScreen({
   }, [done, othersBusy]);
   if (speaker === null || !shown || !run.stage) return null;
   const room = roomOf(rooms, speaker);
+  // In the app a finished update is over once its screen closes: nothing loads anew to take
+  // its notice off the dock. Its Updates page reads the version it runs now.
+  const close = () => {
+    closeUpdateScreen();
+    if (!done || updateBringsUi()) return;
+    forgetRun(speaker);
+    refreshHeld('version', speaker);
+  };
   return (
     <Updating
       name={room?.name || 'SoundTap'}
@@ -73,11 +83,11 @@ export function UpdateScreen({
       stage={run.stage}
       done={done}
       progress={shownProgress(run)}
-      onClose={closeUpdateScreen}
+      onClose={close}
       onOther={
         onOther &&
         (() => {
-          closeUpdateScreen();
+          close();
           onOther();
         })
       }
