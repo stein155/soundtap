@@ -15,6 +15,19 @@ const VOLUME_HOLD_MS = 2500; // ignore polled volume this long after a local cha
 // A local volume change, held against polled readings until it has had time to apply.
 const holdVolume = (value: number): VolumeHold => ({ value, until: Date.now() + VOLUME_HOLD_MS });
 
+// The level a POST /api/volume answers it set, or null.
+const answeredLevel = (body: unknown): number | null =>
+  typeof body === 'object' && body !== null && 'volume' in body && typeof body.volume === 'number'
+    ? body.volume
+    : null;
+
+// One volume write: the level, whether it is the group's, and what to do with the answer.
+interface SentVolume {
+  volume: number;
+  group: boolean;
+  answered: (body: unknown) => void;
+}
+
 export interface SpeakerVolume {
   volume: number;
   volumeFailures: number;
@@ -48,8 +61,9 @@ export function useSpeakerVolume(speaker: string): SpeakerVolume {
   const sendVolume = useMemo(
     () =>
       createLatestSender(
-        async ({ volume: level, group }: { volume: number; group: boolean }) =>
-          setVolume(level, speaker, { group }),
+        async ({ volume: level, group, answered }: SentVolume) => {
+          answered(await setVolume(level, speaker, { group }));
+        },
         () => setFailed((f) => ({ speaker, count: f.speaker === speaker ? f.count + 1 : 1 }))
       ),
     [speaker]
@@ -60,9 +74,19 @@ export function useSpeakerVolume(speaker: string): SpeakerVolume {
     (level: number, { group = false } = {}) => {
       const shown = Math.max(0, Math.min(100, level));
       // Held from the moment it changes; the sender only ever sends this latest value.
-      volumeHoldRef.current = holdVolume(shown);
+      const held = holdVolume(shown);
+      volumeHoldRef.current = held;
       setVolumeState(shown);
-      sendVolume({ volume: level, group });
+      // The speaker may hold the level under its owner's maximum volume (ADR 0156): the
+      // slider shows the level it answers it set, unless the slider has moved on or another
+      // room is shown since. The push that told the same was held off as a stale reading.
+      const answered = (body: unknown) => {
+        const set = answeredLevel(body);
+        if (set === null || volumeHoldRef.current !== held || set === shown) return;
+        volumeHoldRef.current = holdVolume(set);
+        setVolumeState(set);
+      };
+      sendVolume({ volume: level, group, answered });
     },
     [sendVolume]
   );
