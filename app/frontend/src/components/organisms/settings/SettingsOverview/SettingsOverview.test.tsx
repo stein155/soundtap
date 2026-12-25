@@ -36,7 +36,9 @@ describe('SettingsOverview', () => {
     );
     // Whatever the page reads on opening has arrived before it looks.
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
     });
     expect(getByRole('button', { name: 'Integrations' })).toBeVisible();
     expect(queryByText(/Spotify|AirPlay|MQTT/u)).toBeNull();
