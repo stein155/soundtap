@@ -16,6 +16,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Podcasts: an open podcasts page shows a show followed or unfollowed on another speaker within seconds. Before, the change showed only once you opened the page again or something started or stopped playing.
+- Podcasts: a show you stopped following no longer comes back when a speaker that was away for a long time returns. After 50 later unfollows the speakers forgot that you had stopped following it, so a speaker that still followed it shared it with the others again.
 - Wireless Link: the speaker's own program uses less of the processor while it plays, about a quarter less as the leader of a group and over a third less as a follower. It asked the sound chip for room many times more often than needed.
 
 ### Security

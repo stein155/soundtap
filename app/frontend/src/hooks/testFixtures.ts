@@ -164,6 +164,7 @@ export const live = (over: Partial<Live> = {}): Live => ({
   refreshPresets: vi.fn(),
   volumeFailures: 0,
   unreachable: false,
+  podcasts: '',
   refreshNowPlaying: vi.fn(),
   changeVolume: vi.fn(),
   showVolume: vi.fn(),

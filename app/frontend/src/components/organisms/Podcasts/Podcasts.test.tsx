@@ -194,6 +194,25 @@ describe('Podcasts', () => {
     expect(screen.queryByText('Usually about 22 minutes')).not.toBeInTheDocument();
   });
 
+  // Another speaker followed a show: the revision moves and the page reads the podcasts again.
+  it('shows a show followed on another speaker', async () => {
+    const page = (revision: string) => (
+      <Podcasts speaker="kitchen" player={idle} revision={revision} onBack={vi.fn()} />
+    );
+    const { rerender } = renderWithI18n(page('a'));
+    const rail = await screen.findByRole('list', { name: 'Your podcasts' });
+    expect(within(rail).queryByRole('button', { name: /Broncode/u })).not.toBeInTheDocument();
+    vi.mocked(api.getPodcasts).mockResolvedValue({
+      ...household,
+      shows: [...household.shows, { ...code, updated: 3 }],
+    });
+    rerender(page('a'));
+    expect(api.getPodcasts).toHaveBeenCalledTimes(1);
+    rerender(page('b'));
+    expect(await within(rail).findByRole('button', { name: /Broncode/u })).toBeInTheDocument();
+    expect(api.getPodcasts).toHaveBeenCalledTimes(2);
+  });
+
   it('can unfollow a show whose feed is gone', async () => {
     vi.mocked(api.getPodcast).mockRejectedValue(Object.assign(new Error('x'), { status: 502 }));
     open();

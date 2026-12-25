@@ -33,6 +33,8 @@ export interface SpeakerLive {
   refreshPresets: () => Promise<boolean>;
   volumeFailures: number;
   unreachable: boolean;
+  // Changes with the household's podcasts, also when another speaker follows or unfollows.
+  podcasts: string;
   refreshNowPlaying: () => Promise<boolean>;
   changeVolume: (level: number, options?: { group?: boolean }) => void;
   // The slider shows level without sending it: the mute sets the speaker's state itself.
@@ -130,6 +132,7 @@ export function useSpeaker(speaker = ''): SpeakerLive {
     refreshPresets,
     volumeFailures,
     unreachable: feed.unreachable,
+    podcasts: feed.podcasts,
     refreshNowPlaying: refresh,
     changeVolume: vol.changeVolume,
     showVolume: vol.showVolume,

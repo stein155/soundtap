@@ -116,6 +116,10 @@ type snapshot struct {
 	// changes when any slot does, so an open page re-reads them after a change made on
 	// the speaker's buttons, another phone or an MQTT client.
 	Presets string `json:"presets,omitempty"`
+	// Podcasts is a revision of the household's podcasts, as Presets is of the presets: an
+	// open podcasts page reads them again after a follow, an unfollow or a place that came
+	// from another speaker.
+	Podcasts string `json:"podcasts,omitempty"`
 	// Followers is the device id of every speaker playing along with this one, and
 	// Devices a revision of the device registry. Over the household stream they let the
 	// home screen see groups and speakers change without asking each speaker.
@@ -298,6 +302,10 @@ func (s *Server) pollState(ctx context.Context) (snapshot, bool) {
 	ps, err := s.backend.Presets(pollCtx)
 	if err == nil {
 		snap.Presets = presetsRevision(ps)
+	}
+
+	if s.podcasts != nil {
+		snap.Podcasts = s.podcasts.Store().Revision()
 	}
 
 	s.addHouseholdState(pollCtx, &snap)

@@ -490,3 +490,70 @@ func TestOldMarkersOfAnUnfollowedShowGo(t *testing.T) {
 		t.Errorf("kept %+v (%v, %v)", store.State().Progress, changed, err)
 	}
 }
+
+// A show unfollowed so long ago that its gone record was dropped does not come back from a
+// speaker that was away all that time and still follows it; a show followed all along stays.
+func TestAForgottenShowDoesNotComeBack(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	kitchen, bedroom, fresh := storeAt(t, &now), storeAt(t, &now), storeAt(t, &now)
+	must(t, kitchen.Follow(Show{Feed: feedA, Name: "A"}))
+	must(t, kitchen.Follow(Show{Feed: feedB, Name: "B"}))
+	merge(t, bedroom, kitchen) // then the bedroom is away
+
+	now = now.Add(time.Minute)
+	must(t, kitchen.Unfollow(feedA, map[string]bool{}))
+
+	for i := range maxGone {
+		now = now.Add(time.Minute)
+		feed := fmt.Sprintf("https://feeds.example.org/%d.xml", i)
+		must(t, kitchen.Follow(Show{Feed: feed, Name: "x"}))
+		must(t, kitchen.Unfollow(feed, map[string]bool{}))
+	}
+
+	if slices.ContainsFunc(kitchen.State().Shows, func(x Show) bool { return x.Feed == feedA }) {
+		t.Fatal("the gone record of A is still kept; the test needs it dropped")
+	}
+
+	merge(t, kitchen, bedroom)
+	merge(t, bedroom, kitchen)
+	merge(t, fresh, kitchen)
+
+	for name, store := range map[string]*Store{"kitchen": kitchen, "bedroom": bedroom, "fresh": fresh} {
+		shows := followed(store.State().Shows)
+		if len(shows) != 1 || shows[0].Feed != feedB {
+			t.Errorf("%s follows %+v, want B alone", name, shows)
+		}
+	}
+
+	if merge(t, kitchen, bedroom) || merge(t, bedroom, kitchen) {
+		t.Error("they still differ")
+	}
+}
+
+// The revision moves with a follow here and with one heard from another speaker, and stays
+// put when nothing changed, so an open page reads the podcasts again only when it should.
+func TestTheRevisionMovesWithEveryChange(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	kitchen, bedroom := storeAt(t, &now), storeAt(t, &now)
+	start := bedroom.Revision()
+
+	must(t, kitchen.Follow(Show{Feed: feedA, Name: "A"}))
+	merge(t, bedroom, kitchen)
+
+	heard := bedroom.Revision()
+	if heard == start {
+		t.Fatal("a follow from the kitchen left the revision as it was")
+	}
+
+	if merge(t, bedroom, kitchen) || bedroom.Revision() != heard {
+		t.Error("a merge that changed nothing moved the revision")
+	}
+
+	if reopened := Open(bedroom.path); reopened.Revision() != heard {
+		t.Errorf("reopened at %q, want %q", reopened.Revision(), heard)
+	}
+}

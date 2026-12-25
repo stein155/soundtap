@@ -41,6 +41,7 @@ interface StateHandlers {
     now?: NowPlaying | undefined;
     volume?: number | undefined;
     presets?: string | undefined;
+    podcasts?: string | undefined;
   }) => void;
   onOpen?: (() => void) | undefined;
   onError?: (() => void) | undefined;
@@ -114,6 +115,7 @@ function watched(
 //   now    — normalised now-playing, or undefined when this push didn't include it.
 //   volume — a number (0 while the speaker is muted), or undefined when this push didn't include it.
 //   presets — a revision that changes whenever a preset slot does.
+//   podcasts — a revision that changes with the household's podcasts, here or from another speaker.
 export function subscribeState(
   { onState, onOpen, onError }: StateHandlers = {},
   speaker?: string
@@ -130,12 +132,18 @@ export function subscribeState(
       state: (e) => {
         const parsed = eventObject(e);
         if (!parsed) return;
-        const data: { now?: unknown; volume?: unknown; muted?: unknown; presets?: unknown } =
-          parsed;
+        const data: {
+          now?: unknown;
+          volume?: unknown;
+          muted?: unknown;
+          presets?: unknown;
+          podcasts?: unknown;
+        } = parsed;
         onState?.({
           now: 'now' in data ? (normalizeNowPlaying(data.now) ?? undefined) : undefined,
           volume: levelOf(data.volume, data.muted),
           presets: typeof data.presets === 'string' ? data.presets : undefined,
+          podcasts: typeof data.podcasts === 'string' ? data.podcasts : undefined,
         });
       },
     }

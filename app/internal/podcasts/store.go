@@ -11,8 +11,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"log/slog"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -92,6 +94,8 @@ type Store struct {
 	// loadErr is what Open found wrong with the file. When it wraps atomicjson.ErrUnreadable
 	// every write is refused with it.
 	loadErr error
+	// revision says which state this is (Revision).
+	revision string
 }
 
 // Open loads the state from path, as favorites.Open does its list.
@@ -99,6 +103,7 @@ func Open(path string) *Store {
 	store := &Store{path: path, now: time.Now, synced: clocksync.Synced}
 	store.loadErr = atomicjson.Load(path, &store.state)
 	atomicjson.LogLoad(slog.Default(), "podcasts", path, store.loadErr)
+	store.revision = revisionOf(&store.state)
 
 	return store
 }
@@ -115,6 +120,22 @@ func (s *Store) Close() error {
 	s.closed = true
 
 	return nil
+}
+
+// Revision is a short mark of the state: it changes with every change kept, here or from
+// another speaker, so an open page knows to read the podcasts again.
+func (s *Store) Revision() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.revision
+}
+
+func revisionOf(state *State) string {
+	hash := fnv.New64a()
+	_, _ = hash.Write([]byte(encoded(state))) // a hash.Hash never fails a write
+
+	return strconv.FormatUint(hash.Sum64(), 36)
 }
 
 // State returns a copy of everything, the unfollowed shows included.
@@ -203,7 +224,9 @@ func (s *Store) Merge(other State, keep map[string]bool) (bool, error) {
 	err := s.change(func(next *State, _ func(int64) int64) error {
 		latest := s.latest()
 		before := s.state
-		next.Shows = newest(next.Shows, other.Shows, latest,
+		theirs := slices.DeleteFunc(slices.Clone(other.Shows), func(x Show) bool { return x.Updated > latest })
+		next.Shows, theirs = unforgotten(next.Shows, theirs)
+		next.Shows = newest(next.Shows, theirs, latest,
 			func(x *Show) string { return x.Feed }, func(x *Show) int64 { return x.Updated })
 		next.Progress = newest(next.Progress, other.Progress, latest,
 			func(x *Progress) string { return x.Feed + "\n" + x.ID }, func(x *Progress) int64 { return x.Updated })
@@ -236,6 +259,53 @@ func (s *Store) Restore(state State, keep map[string]bool) error {
 	_, err := s.Merge(State{Shows: nil, Progress: state.Progress}, keep)
 
 	return err
+}
+
+// unforgotten leaves out a followed show that one side holds and the other does not, when
+// the other has dropped gone records younger than it (see goneSince): it is one the household
+// unfollowed and has forgotten, held by a speaker that was away all that time. Without this a
+// speaker that comes back would follow it again everywhere. Every speaker settles it alike: the
+// side that holds it drops it once it hears from the side that does not.
+//
+// A known limit: a show followed on a speaker while it was away looks the same when its stamp is
+// older than all maxGone gone records of the others (50 unfollows elsewhere after it, or a stamp
+// from a clock not yet set): it goes too. A per-show "seen by" record would tell them apart.
+func unforgotten(ours, theirs []Show) (keptOurs, keptTheirs []Show) {
+	held := func(shows []Show) map[string]bool {
+		feeds := make(map[string]bool, len(shows))
+		for i := range shows {
+			feeds[shows[i].Feed] = true
+		}
+
+		return feeds
+	}
+
+	stale := func(shows []Show, since int64, other map[string]bool) []Show {
+		return slices.DeleteFunc(shows, func(x Show) bool { return !x.Gone && !other[x.Feed] && x.Updated < since })
+	}
+
+	ourFeeds, theirFeeds := held(ours), held(theirs)
+
+	return stale(ours, goneSince(theirs), theirFeeds), stale(theirs, goneSince(ours), ourFeeds)
+}
+
+// goneSince is the oldest gone record kept once there are maxGone of them: older ones may have
+// been dropped. 0 while fewer are kept, as then none was.
+func goneSince(shows []Show) int64 {
+	gone, oldest := 0, int64(maxUpdated)
+
+	for i := range shows {
+		if shows[i].Gone {
+			gone++
+			oldest = min(oldest, shows[i].Updated)
+		}
+	}
+
+	if gone < maxGone {
+		return 0
+	}
+
+	return oldest
 }
 
 // newest merges two lists by key; the entry changed last stays. Two changes in the same
@@ -340,6 +410,7 @@ func (s *Store) change(apply func(next *State, stamp func(int64) int64) error) e
 	}
 
 	s.state = next
+	s.revision = revisionOf(&next)
 
 	return nil
 }

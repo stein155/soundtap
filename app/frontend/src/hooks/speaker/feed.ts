@@ -98,6 +98,9 @@ function usePoll(
 
 export interface SpeakerFeed {
   unreachable: boolean;
+  // The podcasts revision last pushed ('' before the first): an open podcasts page reads
+  // them again when it changes.
+  podcasts: string;
 }
 
 // The feed side of useSpeaker: the live SSE push, the poll that backs it up, and the
@@ -117,11 +120,13 @@ export function useSpeakerFeed({
     // Nothing to wake until the feed's effect has started.
   });
   const [unreachable, setUnreachable] = useState(false);
+  const [podcasts, setPodcasts] = useState('');
   // A new speaker starts without misses, and in reach until it is found not to be.
   const [shown, setShown] = useState(speaker);
   if (shown !== speaker) {
     setShown(speaker);
     setUnreachable(false);
+    setPodcasts('');
   }
   useEffect(() => {
     missesRef.current = 0;
@@ -138,11 +143,12 @@ export function useSpeakerFeed({
     let presetsRev: string | undefined;
     const unsubscribe = subscribeState(
       {
-        onState: ({ now, volume, presets }) => {
+        onState: ({ now, volume, presets, podcasts: podcastsRev }) => {
           missesRef.current = 0;
           setUnreachable(false);
           discardInFlight();
           applyState(now, volume);
+          if (podcastsRev !== undefined) setPodcasts(podcastsRev);
           if (presets === undefined) return;
           if (presetsRev === undefined || presets === presetsRev) {
             presetsRev = presets;
@@ -183,5 +189,5 @@ export function useSpeakerFeed({
   }, [visible, refresh, refreshPresets]);
 
   usePoll(refresh, status, visible, { missesRef, connectedRef, kickRef, setUnreachable });
-  return { unreachable };
+  return { unreachable, podcasts };
 }

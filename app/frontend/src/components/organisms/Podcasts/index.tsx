@@ -19,6 +19,9 @@ import { PodcastShowPage } from './Show';
 interface Props {
   readonly speaker: string;
   readonly player: Player;
+  // The speaker's podcasts revision: a follow or unfollow from another speaker changes it,
+  // and the page reads the podcasts again.
+  readonly revision?: string | undefined;
   // The app's menu and presets, in the bar of a main page; left out while picking.
   readonly onMenu?: (() => void) | undefined;
   readonly onPresets?: (() => void) | undefined;
@@ -111,6 +114,7 @@ function Bar({
 export function Podcasts({
   speaker,
   player,
+  revision,
   onMenu,
   onPresets,
   onBack,
@@ -119,7 +123,11 @@ export function Podcasts({
   onPick,
 }: Props): ReactElement {
   const { t, lang } = useI18n();
-  const household = usePodcasts(speaker, beatOf(player), onPick === undefined);
+  const household = usePodcasts(
+    speaker,
+    `${beatOf(player)}|${revision ?? ''}`,
+    onPick === undefined
+  );
   const search = usePodcastSearch(searchCountry(lang));
   const field = useField();
   const [show, setShow] = useState<ShowRef | null>(null);

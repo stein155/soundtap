@@ -164,15 +164,18 @@ function PodcastsPage({
   playback,
   speaker,
   player,
+  revision,
 }: Pick<SourcePageProps, 'layers' | 'playback'> & {
   readonly speaker: string;
   readonly player: Player;
+  readonly revision: string;
 }): ReactElement {
   return (
     <Suspense fallback={<PageLoading layers={layers} />}>
       <Podcasts
         speaker={speaker}
         player={player}
+        revision={revision}
         onMenu={() => layers.show('drawer')}
         onPresets={() => layers.show('presets')}
         onBack={() => layers.setPodcasts(false)}
@@ -230,7 +233,13 @@ export function SourcePage({
       />
     );
   if (layers.podcasts)
-    return <PodcastsPage {...{ layers, playback, speaker }} player={live.player} />;
+    return (
+      <PodcastsPage
+        {...{ layers, playback, speaker }}
+        player={live.player}
+        revision={live.podcasts}
+      />
+    );
   if (allRecent) {
     return (
       <RecentPage

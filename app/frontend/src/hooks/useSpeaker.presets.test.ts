@@ -7,7 +7,7 @@ import { useSpeaker } from './useSpeaker';
 import * as api from '../lib/api';
 import { preset } from './testFixtures';
 
-type OnState = (s: { now?: unknown; volume?: number; presets?: string }) => void;
+type OnState = (s: { now?: unknown; volume?: number; presets?: string; podcasts?: string }) => void;
 let push: OnState = vi.fn();
 
 vi.mock('../lib/api', () => ({
@@ -49,5 +49,18 @@ describe('useSpeaker presets revision', () => {
     expect(result.current.presets[0]).toBeTruthy();
     act(() => push({ presets: 'b' }));
     await waitFor(() => expect(api.getPresets).toHaveBeenCalledTimes(3));
+  });
+
+  // Another speaker's follow or unfollow moves the podcasts revision an open page watches.
+  it('passes on the podcasts revision, and keeps it when a push leaves it out', async () => {
+    const { result } = renderHook(() => useSpeaker());
+    expect(result.current.podcasts).toBe('');
+    await waitFor(() => expect(api.getPresets).toHaveBeenCalled());
+    act(() => push({ podcasts: 'a' }));
+    expect(result.current.podcasts).toBe('a');
+    act(() => push({ volume: 10 }));
+    expect(result.current.podcasts).toBe('a');
+    act(() => push({ podcasts: 'b' }));
+    expect(result.current.podcasts).toBe('b');
   });
 });
