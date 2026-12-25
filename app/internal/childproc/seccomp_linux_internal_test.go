@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -71,13 +72,14 @@ func wantRule(name string) (idRule, uint8) {
 }
 
 // The filter's table names every call of the kernel's own list that sets a user id, a group
-// id or the group list, by the kernel's number, on the speaker's architecture and on the two
+// id or the group list, by the kernel's number, on the speaker's architecture and on the three
 // the tests and a development run use.
 func TestIDTablesNameEveryCallThatSetsAnID(t *testing.T) {
 	t.Parallel()
 
 	arches := map[string]uint32{
 		"arm":   unix.AUDIT_ARCH_ARM,
+		"386":   unix.AUDIT_ARCH_I386,
 		"amd64": unix.AUDIT_ARCH_X86_64,
 		"arm64": unix.AUDIT_ARCH_AARCH64,
 	}
@@ -138,6 +140,15 @@ func checkTable(t *testing.T, arch string, calls []idCall, kernel map[string]uin
 func runFilter(t *testing.T, prog []unix.SockFilter, arch, nr uint32, args [6]uint64) uint32 {
 	t.Helper()
 
+	verdict, _ := runFilterSteps(t, prog, arch, nr, args)
+
+	return verdict
+}
+
+// runFilterSteps is runFilter with the number of instructions the kernel ran.
+func runFilterSteps(t *testing.T, prog []unix.SockFilter, arch, nr uint32, args [6]uint64) (uint32, int) {
+	t.Helper()
+
 	data := make([]byte, seccompDataSize)
 	binary.LittleEndian.PutUint32(data[seccompNr:], nr)
 	binary.LittleEndian.PutUint32(data[seccompArch:], arch)
@@ -148,8 +159,11 @@ func runFilter(t *testing.T, prog []unix.SockFilter, arch, nr uint32, args [6]ui
 
 	var acc uint32
 
+	ran := 0
+
 	for step := 0; step < len(prog); step++ {
 		ins := prog[step]
+		ran++
 
 		switch ins.Code {
 		case opLoad:
@@ -166,7 +180,7 @@ func runFilter(t *testing.T, prog []unix.SockFilter, arch, nr uint32, args [6]ui
 				step += int(ins.Jf)
 			}
 		case opReturn:
-			return ins.K
+			return ins.K, ran
 		default:
 			t.Fatalf("instruction %d: code %#x is not one the filter may use", step, ins.Code)
 		}
@@ -174,7 +188,7 @@ func runFilter(t *testing.T, prog []unix.SockFilter, arch, nr uint32, args [6]ui
 
 	t.Fatal("the filter ran off its end")
 
-	return 0
+	return 0, ran
 }
 
 // ids are six arguments that are all an ordinary id, with the one at zeroed set to value.
@@ -212,6 +226,52 @@ func TestDenyRootProgram(t *testing.T) {
 
 		for _, call := range table.calls {
 			checkCall(t, arch, call, verdict)
+		}
+	}
+}
+
+// The kernel walks the filter for every system call, with no JIT on the speaker: a call that
+// is not in the table is allowed whatever its number, in six instructions when it lies
+// outside the table's range (read, write, futex, epoll), and inside it past one comparison for
+// each chunk and one for each call of a single chunk.
+func TestDenyRootProgramLetsOtherCallsLeaveEarly(t *testing.T) {
+	t.Parallel()
+
+	const (
+		outside = 6
+		beyond  = 64
+	)
+
+	for arch, table := range idTables() {
+		prog := denyRootProgram(table)
+		// The range checks, one comparison per chunk, a chunk's calls and the verdict.
+		inside := outside - 1 + (len(table.calls)+chunkCalls-1)/chunkCalls + chunkCalls + 1
+		inTable := map[uint32]bool{}
+		lowest, highest := ^uint32(0), uint32(0)
+
+		for _, call := range table.calls {
+			inTable[call.nr] = true
+			lowest, highest = min(lowest, call.nr), max(highest, call.nr)
+		}
+
+		for number := range highest + beyond {
+			if inTable[number] {
+				continue
+			}
+
+			got, ran := runFilterSteps(t, prog, table.arch, number, ids(0, 0))
+			if got != filterAllow {
+				t.Errorf("%s: call %d, which sets no id: %#x", arch, number, got)
+			}
+
+			limit := inside
+			if number < lowest || number > highest {
+				limit = outside
+			}
+
+			if ran > limit {
+				t.Errorf("%s: call %d took %d instructions, want at most %d", arch, number, ran, limit)
+			}
 		}
 	}
 }
@@ -279,12 +339,32 @@ func skipOrFail(t *testing.T, why ...any) {
 	t.Skip(why...)
 }
 
+// skipOn64BitKernel skips a test whose filtered child starts the host's own programs when
+// this test binary is 32-bit code on a 64-bit kernel (the 386 run): those programs are
+// 64-bit, and the filter kills a call made under another architecture than its own.
+func skipOn64BitKernel(t *testing.T) {
+	t.Helper()
+
+	var name unix.Utsname
+
+	err := unix.Uname(&name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if runtime.GOARCH == "386" && strings.HasPrefix(unix.ByteSliceToString(name.Machine[:]), "x86_64") {
+		t.Skip("32-bit test binary on a 64-bit kernel: the host's programs are another architecture")
+	}
+}
+
 // With the filter on, this process and what it starts can no longer take user or group 0,
 // not even as root with every capability, while starting a command as a daemon's user (RunAs)
 // still works and the command inherits the filter. The filter cannot be taken off again, so
 // the test runs in a child of the test binary.
 func TestDenyRootRefusesRootAndStillStartsADaemonUser(t *testing.T) {
 	t.Parallel()
+
+	skipOn64BitKernel(t)
 
 	if os.Getenv("CHILDPROC_DENY_ROOT") == "1" {
 		denyRootChild(t)
@@ -385,6 +465,8 @@ func daemonUserStarts(t *testing.T) {
 // the process, so the test runs it in a child of the test binary.
 func TestExecAsStartsTheProgramFiltered(t *testing.T) {
 	t.Parallel()
+
+	skipOn64BitKernel(t)
 
 	const status = `grep -E "^(Uid|Gid|Groups|CapEff|NoNewPrivs|Seccomp):" /proc/self/status`
 

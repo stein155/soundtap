@@ -6,9 +6,11 @@
 package childproc
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"syscall"
 	"unsafe"
 
@@ -65,7 +67,7 @@ type archCalls struct {
 	narrow *[idCalls]uint32
 }
 
-// idTables are the calls per GOARCH: the speaker's (arm), and the two the tests and a
+// idTables are the calls per GOARCH: the speaker's (arm), and the three the tests and a
 // development run meet. The numbers are the kernel's and never change; the test reads them
 // against x/sys's generated tables.
 func idTables() map[string]idTable {
@@ -80,12 +82,13 @@ func idTables() map[string]idTable {
 		{name: "setfsuid", rule: refuseZero, ids: oneID},
 		{name: "setfsgid", rule: refuseZero, ids: oneID},
 	}
+	// 32-bit ARM took its numbers for these calls from 32-bit x86, which the tests of a
+	// 386 build run on.
+	wide32 := [idCalls]uint32{213, 214, 203, 204, 206, 208, 210, 215, 216}
+	narrow16 := [idCalls]uint32{23, 46, 70, 71, 81, 164, 170, 138, 139}
 	arches := map[string]archCalls{
-		"arm": {
-			arch:   unix.AUDIT_ARCH_ARM,
-			wide:   [idCalls]uint32{213, 214, 203, 204, 206, 208, 210, 215, 216},
-			narrow: &[idCalls]uint32{23, 46, 70, 71, 81, 164, 170, 138, 139},
-		},
+		"arm":   {arch: unix.AUDIT_ARCH_ARM, wide: wide32, narrow: &narrow16},
+		"386":   {arch: unix.AUDIT_ARCH_I386, wide: wide32, narrow: &narrow16},
 		"amd64": {arch: unix.AUDIT_ARCH_X86_64, wide: [idCalls]uint32{105, 106, 113, 114, 116, 117, 119, 122, 123}},
 		"arm64": {arch: unix.AUDIT_ARCH_AARCH64, wide: [idCalls]uint32{146, 144, 145, 143, 159, 147, 149, 151, 152}},
 	}
@@ -148,25 +151,58 @@ func ifNot(value uint32, skip uint8) unix.SockFilter {
 
 func arg(n uint8) uint32 { return seccompArgs + seccompArgSize*uint32(n) }
 
+// chunkCalls is how many calls share one range check in the filter.
+const chunkCalls = 4
+
 // denyRootProgram is the seccomp filter (classic BPF) for table. A call that came through
 // another architecture's table kills the process: its numbers mean other calls, and the
-// speaker's kernel has no second table. Then one block per call, each ending in a verdict,
-// so the number stays loaded for the next block; whatever no block names is allowed.
+// speaker's kernel has no second table. The speaker's kernel has no BPF JIT and walks this
+// for every system call soundtapd and its children make, so a call that sets no id leaves
+// early: above the highest number in the table after two comparisons (x32's numbers are up
+// there too, and are refused), below the lowest after three. Between them the calls stand in
+// ascending order in chunks, each behind one comparison that skips it; within a chunk one
+// block per call, each ending in a verdict, so the number stays loaded for the next block.
+// Whatever no block names is allowed.
 func denyRootProgram(table idTable) []unix.SockFilter {
+	calls := slices.Clone(table.calls)
+	slices.SortFunc(calls, func(a, b idCall) int { return cmp.Compare(a.nr, b.nr) })
+
+	lowest, highest := calls[0].nr, calls[len(calls)-1].nr
+
+	const (
+		toLowCheck = 3
+		toRefuse   = 1
+	)
+
 	prog := []unix.SockFilter{
 		load(seccompArch),
 		{Code: opJumpEq, Jt: skipOne, Jf: 0, K: table.arch},
 		ret(unix.SECCOMP_RET_KILL_PROCESS),
 		load(seccompNr),
-		{Code: opJumpGE, Jt: 0, Jf: skipOne, K: x32Bit},
+		{Code: opJumpGE, Jt: 0, Jf: toLowCheck, K: highest + 1},
+		{Code: opJumpGE, Jt: toRefuse, Jf: 0, K: x32Bit},
+		ret(retAllow),
 		ret(retEPERM),
+		{Code: opJumpGE, Jt: skipOne, Jf: 0, K: lowest},
+		ret(retAllow),
 	}
 
-	for _, call := range table.calls {
-		block := call.block()
-		//nolint:gosec // G115: a block is at most ten instructions
-		prog = append(prog, ifNot(call.nr, uint8(len(block))))
-		prog = append(prog, block...)
+	for chunk := range slices.Chunk(calls, chunkCalls) {
+		var body []unix.SockFilter
+
+		for _, call := range chunk {
+			block := call.block()
+			//nolint:gosec // G115: a block is at most ten instructions
+			body = append(body, ifNot(call.nr, uint8(len(block))))
+			body = append(body, block...)
+		}
+
+		// A number below the next chunk's that no block here names is no call in the table.
+		body = append(body, ret(retAllow))
+		//nolint:gosec // G115: a chunk is at most 45 instructions
+		skip := unix.SockFilter{Code: opJumpGE, Jt: uint8(len(body)), Jf: 0, K: chunk[len(chunk)-1].nr + 1}
+		prog = append(prog, skip)
+		prog = append(prog, body...)
 	}
 
 	return append(prog, ret(retAllow))
@@ -245,7 +281,7 @@ func DenyRoot() error {
 	}
 
 	prog := denyRootProgram(table)
-	//nolint:gosec // G115: under a hundred instructions
+	//nolint:gosec // G115: under two hundred instructions
 	fprog := unix.SockFprog{Len: uint16(len(prog)), Filter: &prog[0]}
 
 	// Both calls on one thread: the filter is copied, with no_new_privs, from the thread
