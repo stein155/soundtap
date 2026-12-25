@@ -233,7 +233,12 @@ func (s *Server) startAlarm(run context.Context, alarm *settings.WakeAlarm) (boo
 		s.log.Warn("alarm: no presets left; the fallback tone wakes instead", "slot", alarm.Slot)
 		actx := s.newAlarmRun(run, alarm.ID)
 
-		safego.Go("alarm.fallback", func() { s.alarmFallback(actx, 0) })
+		safego.Go("alarm.fallback", func() {
+			if s.alarmSilent(actx, 0) {
+				s.alarmToneAlone(actx)
+				s.alarmBeep(actx)
+			}
+		})
 
 		return true, false
 	}
@@ -386,7 +391,7 @@ func (s *Server) newAlarmRun(parent context.Context, alarmID string) context.Con
 	}
 
 	s.alarmStop, s.alarmRinging = cancel, alarmID
-	s.alarmStarted, s.alarmPlaying, s.alarmFading = s.wallClock(), "", alarmLevel{}
+	s.alarmStarted, s.alarmPlaying, s.alarmFading, s.alarmToneOnly = s.wallClock(), "", alarmLevel{}, false
 	s.alarmMu.Unlock()
 
 	return ctx
@@ -464,14 +469,35 @@ func (s *Server) silentAfter(ctx context.Context, wait time.Duration) bool {
 // alarmFallback beeps when, after wait, the speaker is not playing. Pressing power
 // (standby) dismisses the alarm and so stops it.
 func (s *Server) alarmFallback(ctx context.Context, wait time.Duration) {
+	if s.alarmSilent(ctx, wait) {
+		s.alarmBeep(ctx)
+	}
+}
+
+// alarmSilent says whether the fallback tone is due: there is a tone to play and, after
+// wait, the speaker is not playing while the alarm still runs.
+func (s *Server) alarmSilent(ctx context.Context, wait time.Duration) bool {
 	s.audioMu.Lock()
 	_, ok := s.builtinClips[AlarmClip]
 	s.audioMu.Unlock()
 
-	if !ok || s.notifyBase == "" || !s.silentAfter(ctx, wait) {
-		return
-	}
+	return ok && s.notifyBase != "" && s.silentAfter(ctx, wait)
+}
 
+// alarmToneAlone notes that the alarm of ctx, which started no source, wakes with the tone:
+// a bar reboot then keeps the tone for it (alarmRun.ToneOnly). One that found the speaker
+// playing never beeped, and has no tone to keep. A run a newer alarm replaced notes nothing.
+func (s *Server) alarmToneAlone(ctx context.Context) {
+	s.alarmMu.Lock()
+	defer s.alarmMu.Unlock()
+
+	if ctx.Err() == nil {
+		s.alarmToneOnly = true
+	}
+}
+
+// alarmBeep is the fallback tone itself.
+func (s *Server) alarmBeep(ctx context.Context) {
 	s.log.Warn("alarm: nothing is playing; fallback tone")
 	// Out of standby first, so that standby during the beeps means somebody pressed power.
 	s.backend.Wake(ctx)

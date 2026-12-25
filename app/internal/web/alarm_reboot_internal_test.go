@@ -235,6 +235,76 @@ func TestAlarmToneOnlyForItsOwnSourceAndNotLongAfter(t *testing.T) {
 	}
 }
 
+// An alarm with no preset left wakes with the tone alone. It started no source, so the tone
+// stays its own across the bar reboot, and across the next one.
+func TestAlarmWithOnlyTheToneKeepsItAcrossTheBarReboot(t *testing.T) {
+	t.Parallel()
+
+	srv, spk := wakeServer(t, wake("a", 1))
+	srv.clock = func() time.Time { return december(21) }
+	srv.SetBuiltinClip(AlarmClip, []byte("RIFF"), "audio/wav")
+	srv.ReconfigureForTest(func(o *Options) { o.Speaker.NotifyBaseURL = "http://127.0.0.1:1" })
+
+	ctx := context.Background()
+
+	err := spk.RemovePreset(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if srv.checkAlarm(ctx, december(21)) {
+		t.Fatal("an alarm without presets played something")
+	}
+
+	eventually(t, "the fallback tone", func() bool { return len(spk.notifications()) > 0 })
+
+	saved := srv.AlarmRun(ctx)
+
+	var run, again alarmRun
+
+	err = json.Unmarshal(saved, &run)
+	if err != nil || !run.tone(december(21).Add(time.Minute)) {
+		t.Fatalf("the tone is gone after the bar reboot: %+v (%v)", run, err)
+	}
+
+	after, _ := wakeServer(t, wake("a", 1))
+	after.clock = func() time.Time { return december(21).Add(time.Minute) }
+	after.ResumeAlarm(ctx, saved, func() bool { return false })
+
+	err = json.Unmarshal(after.AlarmRun(ctx), &again)
+	if err != nil || !again.Plays {
+		t.Fatalf("the tone is gone after the second bar reboot: %+v (%v)", again, err)
+	}
+}
+
+// The alarm that goes on after the bar reboot still knows the source it started: a second
+// bar reboot keeps the tone while that source plays, and not once the owner went on to
+// something else.
+func TestAlarmTheOwnerLeavesAfterTheBarRebootGetsNoToneFromASecond(t *testing.T) {
+	t.Parallel()
+
+	run := rangBeforeTheReboot(t)
+	srv, spk := afterTheReboot(t)
+	ctx := context.Background()
+
+	srv.ResumeAlarm(ctx, run, func() bool { return spk.PlayPreset(ctx, 2) == nil })
+
+	var own, elsewhere alarmRun
+
+	err := json.Unmarshal(srv.AlarmRun(ctx), &own)
+	if err == nil {
+		err = spk.Select(ctx, "AIRPLAY", "", "", "", "", "")
+	}
+
+	if err == nil {
+		err = json.Unmarshal(srv.AlarmRun(ctx), &elsewhere)
+	}
+
+	if err != nil || !own.Plays || elsewhere.Plays {
+		t.Fatalf("plays its own source: %v, after AirPlay: %v (%v)", own.Plays, elsewhere.Plays, err)
+	}
+}
+
 // An alarm that went off since the boot is the newer one: the run from before the reboot
 // leaves it alone, and starts nothing over it.
 func TestAlarmFromBeforeTheBarRebootLeavesANewerOne(t *testing.T) {

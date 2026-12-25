@@ -269,10 +269,12 @@ type Server struct {
 	alarmLevel      int
 	// alarmStarted is when the alarm that rings went off, alarmPlaying the source it
 	// started and alarmFading the soft start it is on, zero without one: what a bar reboot
-	// has to keep of the run (alarm_reboot.go).
-	alarmStarted time.Time
-	alarmPlaying string
-	alarmFading  alarmLevel
+	// has to keep of the run (alarm_reboot.go). alarmToneOnly says it started no source,
+	// for want of a preset, and woke with the tone alone.
+	alarmStarted  time.Time
+	alarmPlaying  string
+	alarmFading   alarmLevel
+	alarmToneOnly bool
 	// sleepRetry is the pause between standby attempts of an expired sleep timer; zero
 	// means sleeptimer.RetryEvery.
 	sleepRetry time.Duration

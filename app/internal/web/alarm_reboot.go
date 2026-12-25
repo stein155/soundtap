@@ -57,9 +57,13 @@ type alarmRun struct {
 	From   int  `json:"from"`
 	Level  int  `json:"level"`
 	Volume int  `json:"volume"`
-	// Plays says the speaker still played the source the alarm started. Without it the owner
-	// went on to something else, and what plays then is no business of the alarm's tone.
-	Plays bool `json:"plays,omitempty"`
+	// Plays says the speaker still played Source, the source the alarm started, or that the
+	// alarm started none and wakes with the tone alone (ToneOnly). Without it the owner went
+	// on to something else, and what plays then is no business of the alarm's tone. Source
+	// and ToneOnly go along so the run that goes on can say the same at the next bar reboot.
+	Plays    bool   `json:"plays,omitempty"`
+	Source   string `json:"source,omitempty"`
+	ToneOnly bool   `json:"toneOnly,omitempty"`
 	// To and Step are the soft start still to go; To is 0 without one.
 	To   int           `json:"to,omitempty"`
 	Step time.Duration `json:"step,omitempty"`
@@ -89,8 +93,9 @@ func (s *Server) AlarmRun(ctx context.Context) json.RawMessage {
 	run, err := json.Marshal(alarmRun{
 		ID: s.alarmRinging, Fired: s.alarmFired[s.alarmRinging], Started: s.alarmStarted,
 		Raised: s.alarmRaised, From: s.alarmRaisedFrom, Level: s.alarmLevel, Volume: volume,
-		Plays: s.alarmPlaying != "" && playing.Source == s.alarmPlaying,
-		To:    s.alarmFading.to, Step: s.alarmFading.step,
+		Plays:  s.alarmToneOnly || (s.alarmPlaying != "" && playing.Source == s.alarmPlaying),
+		Source: s.alarmPlaying, ToneOnly: s.alarmToneOnly,
+		To: s.alarmFading.to, Step: s.alarmFading.step,
 	})
 	if err != nil {
 		return nil
@@ -104,7 +109,8 @@ func (s *Server) AlarmRun(ctx context.Context) json.RawMessage {
 // up. Then replay starts what the alarm played and says whether it did, and the run is as
 // it was: the tone waits for what plays, or sounds at once when replay could not start it,
 // the soft start climbs on from its level, and dismissing gives the owner's volume back.
-// The tone is for an alarm that still played its own source, not long ago (alarmRun.tone).
+// The tone is for an alarm that still played its own source, or had the tone alone, not
+// long ago (alarmRun.tone).
 // A run that does not read is only replayed, and an alarm that went off since the boot is
 // left alone: it is the newer one.
 func (s *Server) ResumeAlarm(ctx context.Context, saved json.RawMessage, replay func() bool) {
@@ -134,6 +140,7 @@ func (s *Server) ResumeAlarm(ctx context.Context, saved json.RawMessage, replay 
 	s.alarmMu.Lock()
 	s.alarmRaised, s.alarmRaisedFrom, s.alarmLevel = run.Raised, run.From, run.Level
 	s.alarmStarted, s.alarmFading = run.Started, fading
+	s.alarmPlaying, s.alarmToneOnly = run.Source, run.ToneOnly
 	s.alarmMu.Unlock()
 
 	// The tone waits for what plays, and not at all when nothing was started.
@@ -156,9 +163,9 @@ func (s *Server) ResumeAlarm(ctx context.Context, saved json.RawMessage, replay 
 }
 
 // tone says whether the run still wakes with the tone at now, when what it played stays
-// away: it played its own source, and went off less than alarmToneWithin ago. A clock that
-// NTP has not set yet is the one kept at the last boot, a little behind: that counts as not
-// long ago.
+// away: it played its own source or had the tone alone, and went off less than
+// alarmToneWithin ago. A clock that NTP has not set yet is the one kept at the last boot, a
+// little behind: that counts as not long ago.
 func (r *alarmRun) tone(now time.Time) bool {
 	return r.Plays && now.Sub(r.Started) < alarmToneWithin
 }
