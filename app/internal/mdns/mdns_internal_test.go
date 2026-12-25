@@ -23,11 +23,50 @@ func res(host, addr string, txt ...string) resolved {
 	return resolved{host: host, ip: net.ParseIP(addr).To4(), port: 80, txt: parseTXT(items)}
 }
 
+// Two instances with one id are one speaker: the one whose record came last. The periodic
+// report must not name the other, or the list alternates between the two names.
+func TestTableListsASpeakerOncePerID(t *testing.T) {
+	t.Parallel()
+
+	tab := newTable("me")
+	tab.resolved("wlan0", "Keuken", res("k.local", "192.168.2.27", "id=abc", "name=Keuken"), lan)
+	tab.resolved("wlan0", "Bar", res("k.local", "192.168.2.27", "id=abc", "name=Bar"), lan)
+
+	for range 50 { // the table is a map: its order differs from one walk to the next
+		if all := tab.all(); len(all) != 1 || all[0].Name != "Bar" {
+			t.Fatalf("all = %+v, want only Bar", all)
+		}
+	}
+
+	if gone := tab.removed("wlan0", "Keuken"); gone != nil {
+		t.Fatalf("the old instance's end reported %+v", gone)
+	}
+
+	if all := tab.all(); len(all) != 1 || all[0].Name != "Bar" {
+		t.Fatalf("all = %+v, want only Bar", all)
+	}
+
+	// The other way round: the newest instance ends while an older one is still announced.
+	// The speaker is still there, under the name that is left.
+	tab.resolved("wlan0", "Keuken", res("k.local", "192.168.2.27", "id=abc", "name=Keuken"), lan)
+	tab.resolved("wlan0", "Bar", res("k.local", "192.168.2.27", "id=abc", "name=Bar"), lan)
+
+	got := tab.removed("wlan0", "Bar")
+	if len(got) != 1 || got[0].Departure || got[0].Name != "Keuken" {
+		t.Fatalf("the newest instance's end reported %+v, want Keuken, not departed", got)
+	}
+
+	got = tab.removed("wlan0", "Keuken")
+	if len(got) != 1 || !got[0].Departure || got[0].ID != "abc" || len(tab.all()) != 0 {
+		t.Fatalf("the last instance's end reported %+v, table %+v", got, tab.all())
+	}
+}
+
 // A speaker on two interfaces, then its departure.
 func TestTableFollowsAvahi(t *testing.T) {
 	t.Parallel()
 
-	tab := &table{self: "me", known: map[string]map[string]Peer{}, why: ""}
+	tab := newTable("me")
 
 	got := tab.resolved("wlan0", "Keuken #2", res("keuken-2.local", "192.168.2.27",
 		"id=abc", "name=Keuken", "model=ST20", "fw=0.1.0", "api=1"), lan)
@@ -65,7 +104,7 @@ func TestTableFollowsAvahi(t *testing.T) {
 func TestTableRefusesWhatItMustNotProxyTo(t *testing.T) {
 	t.Parallel()
 
-	tab := &table{self: "me", known: map[string]map[string]Peer{}, why: ""}
+	tab := newTable("me")
 	for _, entry := range []struct {
 		inst string
 		r    resolved
@@ -96,7 +135,7 @@ func TestTableRefusesWhatItMustNotProxyTo(t *testing.T) {
 func TestTableSaysWhatEachEventDid(t *testing.T) {
 	t.Parallel()
 
-	tab := &table{self: "me", known: map[string]map[string]Peer{}, why: ""}
+	tab := newTable("me")
 	yes := func(net.IP) bool { return true }
 
 	off := func(net.IP) bool { return false }

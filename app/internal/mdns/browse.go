@@ -23,7 +23,7 @@ func (r *Responder) browse(ctx context.Context) {
 	self, updates := r.service.ID, r.peers
 	r.mu.Unlock()
 
-	tbl := &table{self: self, known: map[string]map[string]Peer{}}
+	tbl := newTable(self)
 
 	tick := time.NewTicker(MaxBrowseDelay)
 	defer tick.Stop()
@@ -456,6 +456,10 @@ type table struct {
 	self  string
 	known map[string]map[string]Peer
 	why   string // what the last event did, for Recent
+}
+
+func newTable(self string) *table {
+	return &table{self: self, known: map[string]map[string]Peer{}, why: ""}
 }
 
 // whyNoID is why an instance without an id in its TXT is ignored.

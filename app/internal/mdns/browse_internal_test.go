@@ -298,7 +298,7 @@ func TestTheTraceLeavesOutAPhonesHostName(t *testing.T) {
 	t.Parallel()
 
 	brw := &browser{
-		r: new(Responder), c: nil, t: &table{self: "", known: map[string]map[string]Peer{}, why: ""},
+		r: new(Responder), c: nil, t: newTable(""),
 		updates: make(chan Peer, 1), path: "/b", want: map[instanceKey]struct{}{},
 		listed: map[instanceKey]struct{}{}, resolvers: map[instanceKey]dbus.ObjectPath{},
 		keys: map[dbus.ObjectPath]instanceKey{}, free: nil,
@@ -320,4 +320,50 @@ func TestTheTraceLeavesOutAPhonesHostName(t *testing.T) {
 	if strings.Contains(got, "Telefoon") || !strings.Contains(got, "(keuken.local 192.168.1.6:80)") {
 		t.Fatalf("want the phone's host left out and the speaker's kept:\n%s", got)
 	}
+}
+
+// A renamed speaker announces a new instance with the id it had. When the goodbye for its
+// old name is lost, avahi keeps both until the old one expires. The speaker is then listed
+// once, under its new name, and the old instance's end does not take it off the list.
+func TestARenamedSpeakerIsOneSpeaker(t *testing.T) {
+	t.Parallel()
+
+	peerIP := onLinkPeer(t)
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	fake.setService("Keuken."+serviceType, res("soundtap-x.local", peerIP, "id=PEER", "name=Keuken"))
+	fake.setService("Bar."+serviceType, res("soundtap-x.local", peerIP, "id=PEER", "name=Bar"))
+	fake.setService("Zolder."+serviceType, res("soundtap-y.local", peerIP, "id=OTHER", "name=Zolder"))
+
+	_, peers := responder(t, bus, 0)
+	browserPath := fake.firstBrowser()
+
+	report := func(what, name string) {
+		fake.emit(browserPath, avahiBrowser+"."+what, int32(2), protoIPv4, name, serviceType, "local", uint32(0))
+	}
+	expect := func(id, name string, departure bool) {
+		t.Helper()
+
+		select {
+		case p := <-peers:
+			if p.ID != id || p.Name != name || p.Departure != departure {
+				t.Fatalf("peer %+v, want %s %q departure %v", p, id, name, departure)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("no report: %s %q departure %v", id, name, departure)
+		}
+	}
+
+	report("ItemNew", "Keuken")
+	expect("PEER", "Keuken", false)
+	report("ItemNew", "Bar")
+	expect("PEER", "Bar", false)
+
+	// The old name expires. Nothing is said about the speaker: the next report is another's.
+	report("ItemRemove", "Keuken")
+	report("ItemNew", "Zolder")
+	expect("OTHER", "Zolder", false)
+
+	report("ItemRemove", "Bar")
+	expect("PEER", "Bar", true)
 }
