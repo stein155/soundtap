@@ -152,7 +152,7 @@ func adoptStockWifi(home, wifiConf string, log *slog.Logger) bool {
 
 // saveStockNetworks writes networks, the first tried first, as the Wi-Fi manager reads them:
 // all of them in wifi.conf.known, then the first as wifi.conf. wifi.conf comes last because it
-// marks the take-over as done; a known list alone is not joined. Every network stays in the
+// marks the take-over as done. Every network stays in the
 // known list, so one that does not join is still tried when another becomes wifi.conf.
 func saveStockNetworks(wifiConf string, networks []stockNetwork) error {
 	recs := make([]wifi.Record, 0, len(networks))

@@ -24,10 +24,10 @@ func TestADamagedWifiConfJoinsTheLastNetworkThatWorked(t *testing.T) {
 		noGood  bool // only wifi.conf.known holds the network
 		noTrace bool // nothing to keep a copy of
 	}{
-		{name: "empty", damage: func(t *testing.T, conf string) { t.Helper(); writeRaw(t, conf, "") }},
-		{name: "not a wifi.conf", damage: func(t *testing.T, conf string) { t.Helper(); writeRaw(t, conf, "\x00\x00\xff{]") }},
-		{name: "cut off in the name's key", damage: func(t *testing.T, conf string) { t.Helper(); writeRaw(t, conf, "SSID_B") }},
-		{name: "cut off after the name's key", damage: func(t *testing.T, conf string) { t.Helper(); writeRaw(t, conf, "SSID_B64=") }},
+		{name: "empty", damage: raw("")},
+		{name: "not a wifi.conf", damage: raw("\x00\x00\xff{]")},
+		{name: "cut off in the name's key", damage: raw("SSID_B")},
+		{name: "cut off after the name's key", damage: raw("SSID_B64=")},
 		{name: "a name that does not decode", damage: func(t *testing.T, conf string) {
 			t.Helper()
 			writeRaw(t, conf, "SSID_B64=aG9tZ\nPSK_B64=\n")
@@ -76,7 +76,8 @@ func TestADamagedWifiConfJoinsTheLastNetworkThatWorked(t *testing.T) {
 				t.Errorf("wifi.conf = %+v; want the network that worked last", got)
 			}
 
-			if _, err := os.Lstat(bench.conf + ".corrupt"); (err == nil) == row.noTrace {
+			_, err := os.Lstat(bench.conf + ".corrupt")
+			if (err == nil) == row.noTrace {
 				t.Errorf("kept copy of the damaged wifi.conf: %v", err)
 			}
 		})
@@ -90,6 +91,7 @@ func TestAWifiConfWithoutANetworkStaysWithoutOne(t *testing.T) {
 
 	bench := newRig(t, "rhino")
 	home := NewRecord("home", "", "homepass1")
+
 	bench.write(bench.conf, Record{})
 	bench.write(bench.conf+".good", home)
 	bench.write(bench.conf+".known", home)
@@ -122,5 +124,13 @@ func writeRaw(t *testing.T, path, text string) {
 	err := os.WriteFile(path, []byte(text), 0o600)
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// raw is a damage that leaves text as the whole of wifi.conf.
+func raw(text string) func(*testing.T, string) {
+	return func(t *testing.T, conf string) {
+		t.Helper()
+		writeRaw(t, conf, text)
 	}
 }

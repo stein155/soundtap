@@ -547,8 +547,12 @@ func (m *Manager) restoreConf() {
 			kept = atomicjson.Quarantine(conf, err).Error()
 		}
 
+		m.log.Warn("wifi.conf damaged; back to the last network that worked", "kept", kept)
+
 		werr := WriteConf(conf, rec)
-		m.log.Warn("wifi.conf damaged; back to the last network that worked", "kept", kept, "err", werr)
+		if werr != nil {
+			m.log.Warn("wifi.conf not written back", "err", werr)
+		}
 
 		return
 	}

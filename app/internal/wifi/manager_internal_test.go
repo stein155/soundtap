@@ -1232,7 +1232,9 @@ func TestAForgetDuringTheJoinStaysForgotten(t *testing.T) {
 	bench.save("office", "officepass")
 	bench.m.Restart()
 	bench.eventually("home loaded after the join", func() bool {
-		return slices.Contains(bench.sys.supServer().Commands(), "ENABLE_NETWORK 1")
+		srv := bench.sys.supServer() // nil while the restart has a new supplicant not yet up
+
+		return srv != nil && slices.Contains(srv.Commands(), "ENABLE_NETWORK 1")
 	})
 	<-forgot
 
