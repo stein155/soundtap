@@ -37,18 +37,21 @@ export interface CoreUpdate {
 
 // install updates SoundTap (the card asks once first): the speaker downloads the release
 // itself, installs it, restarts into it, and this page follows it away and back. target is
-// the version on offer ("0.2.0"). A report without a restart, or a failure, ends in text on
-// the card; the speaker never restarts after a failure. While the speaker downloads and
-// writes the release, progress is how far it says it is.
-export function useCoreUpdate(speaker: string, target: string): CoreUpdate {
+// the version on offer ("0.2.0"), from the one it runs ("0.1.0", when known). A report
+// without a restart, or a failure, ends in text on the card; the speaker never restarts after
+// a failure. While the speaker downloads and writes the release, progress is how far it says
+// it is.
+export function useCoreUpdate(speaker: string, target: string, from = ''): CoreUpdate {
   const { t } = useI18n();
   const run = useUpdateRun(speaker);
   const report = (next: UpdatePhase, message: string, nextStage: UpdateStage | null = null) => {
     setRun(speaker, { phase: next, text: message, stage: nextStage });
   };
 
-  // Done once the speaker answers on the new Core; one that came back on another version
-  // fell back to the one it had. The timers live with the update, not with this page.
+  // Done once the speaker answers on the new Core: the one on offer, or a newer one, since
+  // the speaker installs the newest release it finds when asked, which may have come out
+  // after the card was drawn. One that came back from its restart on the version it ran fell
+  // back to it. The timers live with the update, not with this page.
   const waitForCore = (attempt: number) => {
     let polls = 0;
     let away = false;
@@ -56,8 +59,8 @@ export function useCoreUpdate(speaker: string, target: string): CoreUpdate {
       polls += 1;
       const v = await getVersion(speaker);
       if (!isCurrentRun(speaker, attempt)) return;
-      if (v?.os === target) {
-        report('updated', `${t('updateDone')} ${target}`, 'check');
+      if (v && (v.os === target || (away && from !== '' && v.os !== '' && v.os !== from))) {
+        report('updated', `${t('updateDone')} ${v.os}`, 'check');
         return;
       }
       if (!v) {

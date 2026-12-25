@@ -53,7 +53,7 @@ export function CoreUpdate({
 }): ReactElement {
   const { t } = useI18n();
   const number = latest.tag.replace(/^(?:os-)?v/u, '');
-  const update = useCoreUpdate(speaker, number);
+  const update = useCoreUpdate(speaker, number, version?.os);
   const confirm = useUpdateConfirm(() => {
     void update.install();
   });
