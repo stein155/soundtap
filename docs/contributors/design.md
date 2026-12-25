@@ -474,6 +474,14 @@ output that is on keeps the tap and the leader's delay on, as a listener does. T
 over mDNS only while the Group page looks, kept in `outputs.json`, and listed as rows of kind
 `airplay` with a state and a delay.
 
+Cast devices are outputs of the same kind of row, `cast`
+([ADR 0153](../decisions/0153-cast-devices-as-outputs.md)). soundtapd launches the device's
+default media receiver over Cast's TLS connection (`internal/cast`) and has it fetch the mix as
+an endless WAV at 48000 Hz from a port of the session's own, which answers the device's address
+alone. The device keeps seconds of the stream before it plays; the session measures how much
+from the device's status, the delay line holds back only what is left of the leader's delay
+after that, and the row says `late` while the device plays later than the group.
+
 Snapcast lines up the clients' outputs; what comes after that differs per speaker. Each
 speaker measures its own chain (bus FIFO, Mixer queue, aplay's pipe, ALSA ring). A
 follower reports it, less the share snapclient's file player already plays early, at

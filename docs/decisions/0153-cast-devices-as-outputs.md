@@ -1,0 +1,64 @@
+# 0153. Cast devices play along as outputs, late by their own buffer
+
+Status: accepted — 2026-12-25
+
+## Context
+
+[ADR 0152](0152-outputs-of-another-kind.md) made AirPlay speakers of other makers outputs of the
+speaker that leads, and named Cast devices as the next kind. Many households have a speaker or
+display with Cast built in. The sender's side of Cast needs no SDK and no key: a TLS connection
+to the device's port 8009 that carries length-prefixed protobuf frames, each one JSON message on
+a namespace, launches the device's default media receiver and has it load a URL. The device
+fetches that URL itself. Unlike AirPlay, the protocol carries no timing: the device's player
+decides how much of a stream it keeps before it plays, seconds, and differently per model and
+per session.
+
+## Decision
+
+- **Cast devices are outputs of kind `cast`.** They live in the same list as AirPlay speakers
+  (`outputs.json`, at most 4 outputs on at once, rows with a switch, volume, mute, a delay and
+  a state), and follow every rule of ADR 0152 that is not about AirPlay: released when idle,
+  switched off with "stopped by the device" when somebody else takes the device, tried again
+  when the network drops it.
+- **Found while somebody looks.** The same search as for AirPlay looks for `_googlecast._tcp`
+  too. A device is known by the `id` of its TXT record and named by `fn`. Only private and
+  link-local IPv4 addresses are dialled, a SoundTap speaker's address never; a device that is
+  an AirPlay receiver as well is listed once, as the AirPlay receiver, which plays in time,
+  unless it is already kept as a Cast device. A speaker group made in the device maker's app
+  announces itself as one more device and is one more row.
+- **Cast in Go, in soundtapd** (`internal/cast`). A session connects, asks the device's status
+  and gives up with "in use" when anything but its idle screen runs (SoundTap does not take a
+  device from whoever uses it; tried again every 30 s), launches the default media receiver
+  (`CC1AD845`), and loads the stream as a live `audio/wav`. It answers the device's pings and
+  pings it every 5 s, asking how far it has played; 15 s without a word is a dropped
+  connection. The device certificate is not checked: its maker's authority is not a public
+  one, and nothing secret goes over the connection. Closing a session stops the media
+  receiver, which frees the device; a device that stopped the session itself is left alone.
+  No package is added to the image.
+- **The stream: WAV of the mix, for the device alone.** The mix as the Mixer hands it over,
+  48000 Hz 16-bit stereo with no conversion, behind a WAV header that never ends: 1.5 Mbit/s
+  and no encoder. Each session serves it on its own TCP port, picked by the kernel from the
+  range the firewall already opens to the speaker's own subnets (32768-60999), bound to the
+  address the device reaches the speaker at, under a 128-bit random path. The listener closes
+  every connection that does not come from the device's address before it reads a byte, and
+  closes itself with the session. No rule is added to the firewall. What the device does not
+  take within a second is dropped, never queued without bound.
+- **Late, and honest about it.** The device sounds a block when it has played what it keeps
+  before it. A session measures that from the device's status: what it was sent less how far
+  it says it has played. The delay line of ADR 0152 holds a block back here for whatever is
+  left of the leader's delay and the row's own delay after that buffer, nothing when the
+  buffer is longer, which it is on most devices (2 to 8 s against the leader's 1 s). The row
+  then says `late` ("Plays later than the speakers"); it says `playing` only when the device
+  has said it keeps little enough to sound with the group. Until it says, it is taken to keep
+  2 s. The delay slider works as on an AirPlay row, within what the buffer leaves.
+- **The volume is the device's own** (`SET_VOLUME` level; 0 mutes), as an AirPlay receiver's
+  is, set at the start of each session to the row's volume, 20 % for a new one.
+
+## Consequences
+
+A Cast device plays the same music as the group in another room; in the same room it is an echo
+of seconds, which the row says. It costs the leader 1.5 Mbit/s per device and no CPU for
+encoding. The device's own volume is changed while it plays along, as a phone that casts to it
+would. CI proves the sender against a
+stand-in device in Go (`internal/cast`), the stream sample for sample; real devices are proven
+by hand. FLAC, which would halve the bandwidth, is a later step if the hand tests ask for it.
