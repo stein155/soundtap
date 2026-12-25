@@ -77,7 +77,9 @@ describe('SearchSheet', () => {
     const mark = heading.querySelector<SVGSVGElement>('svg.tunein-logo');
     expect(mark).not.toBeNull();
     for (let el: Element | null = mark; el && el !== heading; el = el.parentElement) {
-      expect(getComputedStyle(el).backgroundColor).toMatch(/^(|transparent|rgba\(0, 0, 0, 0\))$/u);
+      expect(getComputedStyle(el).backgroundColor).toMatch(
+        /^(?:|transparent|rgba\(0, 0, 0, 0\))$/u
+      );
     }
     expect(mark?.style.color).toBe('var(--ink)');
   });
