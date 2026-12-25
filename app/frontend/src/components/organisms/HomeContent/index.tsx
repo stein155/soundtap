@@ -40,7 +40,6 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   spotify: { backgroundColor: '#1db954' },
-  tunein: { backgroundColor: '#1c203c' },
   text: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
   name: { ...inheritFont, ...weight(600), fontSize: 15, color: color.ink },
   sub: { ...inheritFont, ...weight(400), marginTop: 2, fontSize: 12, color: color.ink3 },
@@ -53,7 +52,8 @@ const SPOTIFY_MARK = {
   height: '46%',
   style: { display: 'block' },
 } as const;
-const TUNEIN_MARK = { width: '72%', style: { display: 'block', color: '#63d3c6' } } as const;
+// TuneIn's mark in black and white, on no tile colour: it follows the text, in both themes.
+const TUNEIN_MARK = { width: '72%', style: { display: 'block', color: color.ink } } as const;
 const CHEVRON = { width: 18, height: 18, style: { display: 'block', color: color.ink3 } } as const;
 
 // One service: its tile, its name and what it offers.
@@ -137,7 +137,7 @@ function Services({
         <Service
           first={false}
           tile={
-            <View aria-hidden style={[s.tile, s.tunein]}>
+            <View aria-hidden style={s.tile}>
               <Icon.tuneinMark {...TUNEIN_MARK} />
             </View>
           }

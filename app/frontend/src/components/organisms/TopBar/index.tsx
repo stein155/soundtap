@@ -17,8 +17,6 @@ interface Props {
   readonly onPresets?: (() => void) | undefined;
   // What the page shows; left out, the start page, and null for a title alone.
   readonly icon?: IconName | null | undefined;
-  // The icon as TuneIn's logo in a small badge of its own colours (the search's title).
-  readonly badge?: boolean | undefined;
   readonly title?: string | undefined;
   // One level up, in place of the menu.
   readonly onBack?: (() => void) | undefined;
@@ -70,14 +68,6 @@ const s = StyleSheet.create({
     fontSize: 14,
     color: color.ink,
   },
-  badge: {
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1c203c',
-  },
   field: {
     flexShrink: 0,
     paddingTop: 0,
@@ -112,16 +102,9 @@ function BarButton({
   );
 }
 
-// What the page shows, before its title: an 18px icon, or TuneIn's logo in its badge.
-function BrandIcon({ name, badge }: { readonly name: IconName; readonly badge: boolean }) {
+// What the page shows, before its title: an 18px icon in the text's colour.
+function BrandIcon({ name }: { readonly name: IconName }) {
   const Drawing = Icon[name];
-  if (badge) {
-    return (
-      <View aria-hidden style={s.badge}>
-        <Drawing width={30} height={13} style={{ display: 'block', color: '#63d3c6' }} />
-      </View>
-    );
-  }
   // TuneIn's logo is a wide word: where other services show a square icon it runs wider.
   const wide = name === 'tuneinMark';
   return (
@@ -161,7 +144,6 @@ export function TopBar({
   onMenu,
   onPresets,
   icon,
-  badge = false,
   title,
   onBack,
   field,
@@ -187,7 +169,7 @@ export function TopBar({
       )}
       {!back && !drawer && <View style={[s.room, s.half]} />}
       <View role="heading" aria-level={1} style={s.brand}>
-        {icon !== null && <BrandIcon name={icon ?? 'clock'} badge={badge} />}
+        {icon !== null && <BrandIcon name={icon ?? 'clock'} />}
         <Text numberOfLines={1} style={s.title}>
           {title ?? t('justForYou')}
         </Text>

@@ -229,8 +229,7 @@ const wayUp = (
   leave: (() => void) | undefined
 ): (() => void) | undefined => (canGoUp ? goUp : leave);
 
-// The bar over a service's page, or over the search in it: the logo before the word, TuneIn's
-// as a small badge.
+// The bar over a service's page, or over the search in it: the logo before the word.
 function ServiceBar({
   service,
   field,
@@ -249,7 +248,6 @@ function ServiceBar({
     <TopBar
       {...bar}
       icon={icon}
-      badge={field !== undefined && service === 'tunein'}
       title={field === undefined ? label : t('searchTitle')}
       field={field}
     />
