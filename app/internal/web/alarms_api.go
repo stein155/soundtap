@@ -148,17 +148,43 @@ func (s *Server) alarmError(w http.ResponseWriter, err error) {
 // alarmDate is the day an alarm without days goes off: today, or tomorrow once its time has
 // passed. Empty for an alarm with days, one that is off, and while the clock is not set.
 func (s *Server) alarmDate(alarm *settings.WakeAlarm) string {
+	return s.alarmDateIn(s.alarmZone(alarm), alarm)
+}
+
+// alarmDateIn is alarmDate with the zone the alarm's time is read in.
+func (s *Server) alarmDateIn(zone *time.Location, alarm *settings.WakeAlarm) string {
 	now := s.wallClock()
 	if len(alarm.Days) > 0 || !alarm.Enabled || now.Year() < firstPlausibleYear || !s.clockSynced() {
 		return ""
 	}
 
-	local := now.In(s.alarmZone(alarm))
+	local := now.In(zone)
 	if local.Format("15:04") >= alarm.Time {
 		local = time.Date(local.Year(), local.Month(), local.Day()+1, noonHour, 0, 0, 0, local.Location())
 	}
 
 	return local.Format(time.DateOnly)
+}
+
+// redateAlarms gives each alarm that goes off once its day again, after the town picked for
+// the clock changed in next: the alarm rings the next time its clock time comes in the new
+// zone, today, or tomorrow when that time has passed there. Left with the day worked out in
+// the old zone, it was switched off as missed without ringing, or rang a day late. An alarm
+// without a date has none to move: it goes off the first time its time comes round. So does
+// one whose zone changes while the clock is not set: its date goes, as at a save.
+func (s *Server) redateAlarms(next *settings.Settings) {
+	alarms, moved := next.KeptAlarms(), false
+
+	for i := range alarms {
+		if alarm := &alarms[i]; alarm.Date != "" {
+			alarm.Date = s.alarmDateIn(s.alarmZoneIn(next.Display.Timezone, alarm), alarm)
+			moved = true
+		}
+	}
+
+	if moved {
+		settings.SetWakeAlarms(next, alarms)
+	}
 }
 
 // noonHour is an hour no clock change skips.

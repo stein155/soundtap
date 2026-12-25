@@ -73,7 +73,12 @@ func (s *Server) wallClock() time.Time {
 // Loaded zones are cached by name: LoadLocation reads and parses a zoneinfo file, and
 // this runs on every tick.
 func (s *Server) alarmZone(alarm *settings.WakeAlarm) *time.Location {
-	zone := cmp.Or(s.settings.Get().Display.Timezone, alarm.Timezone)
+	return s.alarmZoneIn(s.settings.Get().Display.Timezone, alarm)
+}
+
+// alarmZoneIn is alarmZone with town as the zone of the town picked for the clock.
+func (s *Server) alarmZoneIn(town string, alarm *settings.WakeAlarm) *time.Location {
+	zone := cmp.Or(town, alarm.Timezone)
 	if zone == "" {
 		return time.Local
 	}

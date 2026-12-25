@@ -223,7 +223,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		)
 
 		err := s.settings.Update(func(next *settings.Settings) error {
+			town := next.Display.Timezone
+
 			refusal, invalid = patch.apply(next)
+
+			if next.Display.Timezone != town {
+				s.redateAlarms(next)
+			}
 
 			if first, ok := next.FirstAlarm(); patch.Alarm != nil && ok && !first.Enabled {
 				off = first.ID
