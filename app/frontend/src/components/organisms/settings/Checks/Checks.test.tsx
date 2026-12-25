@@ -45,6 +45,11 @@ describe('Checks', () => {
       'The amplifier switched itself off, so there is no sound. Restart the speaker.'
     );
     expect(groups[1]?.textContent).toBe('The battery is low. Plug in the charger.');
+    // Its name says whether it is a fault or a warning, as its icon and colour do.
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
+      'Problem: The amplifier switched itself off, so there is no sound.',
+      'Warning: The battery is low.',
+    ]);
   });
 
   // A fail was told from a warning by its red alone, which not everyone sees.
@@ -109,7 +114,7 @@ describe('Checks', () => {
     const { findAllByRole } = show();
     const groups = await findAllByRole('group');
     expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
-      'SoundTap found a fault in itself.',
+      'Warning: SoundTap found a fault in itself.',
     ]);
     expect(groups[0]?.querySelector('button')).toBeNull();
   });

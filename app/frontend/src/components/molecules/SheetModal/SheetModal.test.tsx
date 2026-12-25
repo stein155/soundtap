@@ -71,7 +71,8 @@ describe('SheetModal', () => {
         <p>Inside</p>
       </SheetModal>
     );
-    expect(screen.getByLabelText('Dismiss')).toBeInTheDocument();
+    // A name on an element without a role is not read out (axe: aria-prohibited-attr).
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument();
     // The layer alone carries its own name.
     expect(screen.getAllByLabelText('Menu')).toEqual([screen.getByRole('dialog')]);
   });

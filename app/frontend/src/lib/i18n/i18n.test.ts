@@ -67,6 +67,32 @@ describe('interpolation', () => {
   });
 });
 
+// A number's word follows the number: "1 minute", "5 minutes", Romanian "20 de minute".
+describe('plurals', () => {
+  beforeAll(async () => Promise.all(['ro', 'pt', 'de'].map(loadLanguage)));
+
+  it.each([
+    ['en', 'podUsual', { n: 1 }, 'Usually about 1 minute'],
+    ['en', 'podUsual', { n: 25 }, 'Usually about 25 minutes'],
+    ['en', 'alarmSoftDesc', { n: 20, minutes: 1 }, 'To volume 20 in 1 minute'],
+    ['de', 'alarmSoftDesc', { n: 20, minutes: 5 }, 'In 5 Minuten auf Lautstärke 20'],
+    ['ro', 'alarmSoftDesc', { n: 20, minutes: 1 }, 'La volumul 20 în 1 minut'],
+    ['ro', 'alarmSoftDesc', { n: 20, minutes: 5 }, 'La volumul 20 în 5 minute'],
+    ['ro', 'alarmSoftDesc', { n: 20, minutes: 20 }, 'La volumul 20 în 20 de minute'],
+    ['pt', 'podLeft', { n: 1 }, 'falta 1 min'],
+    ['pt', 'podLeft', { n: 3 }, 'faltam 3 min'],
+  ] as const)('%s %s %o', (lang, key, vars, said) => {
+    expect(makeT(lang)(key, vars)).toBe(said);
+  });
+
+  // Hungarian glues its endings to a number by how the number sounds (20-as, 60-as, 5-ös): a
+  // fixed one after a placeholder is wrong for some numbers. -ig fits every number.
+  it('glues no fixed Hungarian ending to a number', () => {
+    const glued = Object.entries(messages('hu')).filter(([, v]) => /\}-(?!ig(?!\p{L}))/u.test(v));
+    expect(glued).toEqual([]);
+  });
+});
+
 describe('a label with a name in it', () => {
   beforeAll(async () => loadLanguage('tr'));
 
@@ -294,6 +320,7 @@ describe('translation quality', () => {
     'preset slot state', // the same, with what is on it
     'update  name', // "Update · {name}" in de and nl
     'volume n', // "volume {n}" in af, fr, it, nl, pt
+    'problem what', // "Problem: {what}" in da, de, nb, pl, sv
   ]);
 
   it('does not silently reuse the English string', () => {

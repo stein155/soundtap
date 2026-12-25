@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { fireEvent, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import * as api from '../../../../lib/api';
 import type { SelfTest } from '../../../../lib/types';
@@ -68,6 +68,22 @@ describe('SelfTestNotice', () => {
     fireEvent.click(await findByRole('button', { name: 'OK' }));
     expect(api.markSelfTestSeen).toHaveBeenCalledWith('hall');
     expect(container.textContent).toBe('');
+  });
+
+  // Focus was in the card: it goes on to the page's next control, not back to the page's start.
+  it('hands focus on to what follows it after OK', async () => {
+    vi.mocked(api.getSelfTest).mockResolvedValue(result());
+    vi.mocked(api.markSelfTestSeen).mockResolvedValue(undefined);
+    const { findByRole, getByRole } = renderWithI18n(
+      <>
+        <SelfTestNotice speaker="hall" />
+        <button type="button">Volume</button>
+      </>
+    );
+    const ok = await findByRole('button', { name: 'OK' });
+    act(() => ok.focus());
+    fireEvent.click(ok);
+    expect(document.activeElement).toBe(getByRole('button', { name: 'Volume' }));
   });
 
   it('shows nothing once seen', async () => {
