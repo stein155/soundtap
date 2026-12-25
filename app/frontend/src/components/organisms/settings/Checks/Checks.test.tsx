@@ -47,6 +47,19 @@ describe('Checks', () => {
     expect(groups[1]?.textContent).toBe('The battery is low. Plug in the charger.');
   });
 
+  // A fail was told from a warning by its red alone, which not everyone sees.
+  it('draws a fail in another shape than a warning, not only in red', async () => {
+    vi.mocked(api.getChecks).mockResolvedValue([
+      { id: 'amp', status: 'fail', action: 'restart' },
+      { id: 'battery-low', status: 'warn' },
+    ]);
+    const { findAllByRole } = show();
+    const [fail, warn] = (await findAllByRole('group')).map((g) => g.querySelector('svg'));
+    expect(fail?.innerHTML).toBeTruthy();
+    expect(warn?.innerHTML).toBeTruthy();
+    expect(fail?.innerHTML).not.toBe(warn?.innerHTML);
+  });
+
   it('opens the page a check points to', async () => {
     vi.mocked(api.getChecks).mockResolvedValue([
       { id: 'wifi', status: 'warn', action: 'wifi' },
