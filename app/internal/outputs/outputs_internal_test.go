@@ -128,6 +128,8 @@ type world struct {
 	btForgot []string
 	btKept   []string
 	phone    atomic.Bool
+	// speakers are the SoundTap speakers discovery knows, by address or device id.
+	speakers []string
 }
 
 func (w *world) pairBluetooth(ctx context.Context, addr string) error {
@@ -154,6 +156,23 @@ func (w *world) dialBluetooth(_ context.Context, addr string) (Session, error) {
 	w.mu.Unlock()
 
 	return w.open()
+}
+
+// ours is Deps.Ours: the test network's speaker at .5, and any speakers learns.
+func (w *world) ours(addr netip.Addr, deviceID string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return addr == netip.MustParseAddr("192.168.1.5") || slices.Contains(w.speakers, addr.String()) ||
+		deviceID != "" && slices.Contains(w.speakers, deviceID)
+}
+
+// learn has discovery know a speaker at an address or by its device id.
+func (w *world) learn(speaker string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	w.speakers = append(w.speakers, speaker)
 }
 
 func (w *world) clock() time.Time {
@@ -262,7 +281,7 @@ func newHub(t *testing.T, path string) (*Hub, *world) {
 
 			return env.instances, nil
 		},
-		Ours:          func(addr netip.Addr) bool { return addr == netip.MustParseAddr("192.168.1.5") },
+		Ours:          env.ours,
 		Dial:          env.dial,
 		DialCast:      env.dialCast,
 		DialBluetooth: env.dialBluetooth,
@@ -344,7 +363,9 @@ func playing(t *testing.T, hub *Hub, env *world, index int) *fakeSession {
 func TestReceiver(t *testing.T) {
 	t.Parallel()
 
-	hub, _ := newHub(t, "")
+	hub, env := newHub(t, "")
+	env.learn("0242AC110005")
+
 	open := map[string]string{"et": "0,1"}
 	kitchenAt := func(addr string, txt map[string]string) mdns.Instance {
 		return instance("AABBCCDDEEFF", "Kitchen", addr, txt)
@@ -358,6 +379,9 @@ func TestReceiver(t *testing.T) {
 		"link-local":      {kitchenAt("169.254.3.4:7000", open), true},
 		"a soundtap":      {kitchenAt("192.168.1.20:7000", map[string]string{"et": "0,1", "am": soundTapModel}), false},
 		"a known speaker": {kitchenAt("192.168.1.5:7000", open), false},
+		"a known speaker's id at another address": {
+			instance("0242AC110005", "Den", "192.168.1.40:7000", open), false,
+		},
 		"encrypted only":  {kitchenAt("192.168.1.20:7000", map[string]string{"et": "1"}), false},
 		"no et record":    {kitchenAt("192.168.1.20:7000", nil), false},
 		"password":        {kitchenAt("192.168.1.20:7000", map[string]string{"et": "0", "pw": "true"}), false},
@@ -1633,5 +1657,115 @@ func TestBluetoothIDs(t *testing.T) {
 		if idRE.MatchString(id) {
 			t.Errorf("%s taken for an id", id)
 		}
+	}
+}
+
+// A speaker found before discovery knew it, or kept by an older version that listed SoundTap
+// speakers, leaves the list and the file once it is known as one, and plays no longer.
+func TestSpeakerLeavesTheList(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+	hub, env := newHub(t, path)
+	session := playing(t, hub, env, 0)
+
+	env.learn("AABBCCDDEEFF")
+	hub.keep(t.Context())
+
+	if hub.Active() {
+		t.Fatal("the speaker still plays as an output")
+	}
+
+	eventually(t, session.closed.Load)
+
+	listed := slices.ContainsFunc(hub.Rows(), func(row multiroom.Client) bool { return row.ID == kitchen })
+	if listed || hub.Has(kitchen) {
+		t.Fatal("a speaker discovery knows is still an output")
+	}
+
+	hub.keep(t.Context())
+
+	again, _ := newHub(t, path)
+	if len(again.Devices()) != 0 {
+		t.Fatalf("the file still keeps %+v", again.Devices())
+	}
+}
+
+// An output kept on is not played on once discovery knows it as a speaker, by its id too:
+// the list need not be open for it to go.
+func TestKeptSpeakerIsNotPlayedOn(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+
+	err := Write(path, []Device{{
+		ID: kitchen, Kind: multiroom.KindAirPlay, Name: "Kitchen",
+		Addr: netip.MustParseAddrPort("192.168.1.20:7000"), On: true, Percent: defaultPercent,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub, env := newHub(t, path)
+	env.learn("AABBCCDDEEFF")
+
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	hub.keep(t.Context())
+
+	env.mu.Lock()
+	dialled := len(env.sessions)
+	env.mu.Unlock()
+
+	if len(hub.Devices()) != 0 || dialled != 0 {
+		t.Fatalf("kept %+v, dialled %d", hub.Devices(), dialled)
+	}
+}
+
+// A kept output's address is only where it was last seen: a speaker that takes it after a
+// new lease leaves the output kept and played on.
+func TestKeptOutputSurvivesASpeakerAtItsAddress(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	session := playing(t, hub, env, 0)
+
+	env.learn("192.168.1.20")
+	hub.keep(t.Context())
+	hub.Rows()
+
+	if !hub.Has(kitchen) || !hub.Active() || session.closed.Load() {
+		t.Fatalf("an output was forgotten for its address alone: %+v", hub.Devices())
+	}
+}
+
+// A kept output that announces itself as a SoundTap speaker at its own address is
+// forgotten, though discovery does not know it (yet); at another address it is anybody's
+// announcement and the kept output stays.
+func TestKeptAnnouncedSpeakerIsForgotten(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+
+	for _, output := range []string{kitchen, study} {
+		err := hub.SetMember(output, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	marked := map[string]string{"et": "0,1", "am": soundTapModel}
+
+	env.mu.Lock()
+	env.instances = []mdns.Instance{
+		instance("AABBCCDDEEFF", "Kitchen", "192.168.1.20:7000", marked),
+		instance("001122334455", "Study", "192.168.1.66:5000", marked),
+	}
+	env.mu.Unlock()
+
+	hub.scan(t.Context())
+
+	if hub.Has(kitchen) || !hub.Has(study) {
+		t.Fatalf("kept %+v", hub.Devices())
 	}
 }

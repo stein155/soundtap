@@ -6,9 +6,11 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"slices"
 	"sync/atomic"
@@ -200,10 +202,23 @@ func TestOutputKeepsTheSpeakerAnnounced(t *testing.T) {
 		t.Fatalf("SetSnapcast %v, want off alone, then on with an output", mdns.set)
 	}
 
-	srv.SetDevice(Device{ID: "keuken", Name: "Keuken", IP: "192.168.1.7", Port: 8080})
+	srv.SetDevice(Device{ID: "0242AC110007", Name: "Keuken", IP: "192.168.1.7", Port: 8080})
 
-	if !srv.SpeakerAt(netip.MustParseAddr("192.168.1.7")) || srv.SpeakerAt(netip.MustParseAddr("192.168.1.21")) {
+	if !srv.SpeakerAt(netip.MustParseAddr("192.168.1.7"), "") ||
+		srv.SpeakerAt(netip.MustParseAddr("192.168.1.21"), "") {
 		t.Fatal("SpeakerAt knows the speaker at .7 and nobody at .21")
+	}
+	// A speaker's AirPlay receiver is named after its device id, which holds at any of its
+	// addresses: an ST20 on cable and Wi-Fi, or one that took a new lease.
+	if !srv.SpeakerAt(netip.MustParseAddr("192.168.1.22"), "0242ac110007") ||
+		srv.SpeakerAt(netip.MustParseAddr("192.168.1.22"), "0242AC110008") {
+		t.Fatal("SpeakerAt knows the speaker 0242AC110007 by its id at any address, and no other id")
+	}
+	// One that said goodbye may have left its address to another device.
+	srv.SetDevice(Device{ID: "0242AC110007", IP: "192.168.1.7", Departure: true})
+
+	if srv.SpeakerAt(netip.MustParseAddr("192.168.1.7"), "0242AC110007") {
+		t.Fatal("SpeakerAt counts a speaker that said goodbye")
 	}
 }
 
@@ -237,7 +252,7 @@ func TestSpeakerAtKnowsItself(t *testing.T) {
 		t.Skip("no IPv4 address but loopback")
 	}
 
-	if !new(Server).SpeakerAt(own) {
+	if !new(Server).SpeakerAt(own, "") {
 		t.Error("SpeakerAt does not know this speaker's own address")
 	}
 }
@@ -305,5 +320,52 @@ func TestBluetoothOutputIsNoPhone(t *testing.T) {
 		`{"address":"AA:BB:CC:DD:EE:01"}`)
 	if rec.Code != http.StatusNotFound || len(forgot) != 0 {
 		t.Fatalf("forget an output = %d %s, forgot %v", rec.Code, rec.Body, forgot)
+	}
+}
+
+// Most speakers go by their factory serial, while their AirPlay receiver is named after the
+// MAC device id their /api/info gives. The liveness probe reads /api/info anyway, so
+// SpeakerAt knows the receiver by that name at any address, also after the speaker is
+// announced again or moves. One that misses its probes counts no longer.
+func TestSpeakerAtKnowsASerialSpeakersAirPlayName(t *testing.T) {
+	t.Parallel()
+
+	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"id":"SERIAL0000000000A","deviceId":"020000000001","name":"Zolder"}`)
+	}))
+	t.Cleanup(peer.Close)
+
+	at := netip.MustParseAddrPort(peer.Listener.Addr().String())
+	zolder := Device{ID: "SERIAL0000000000A", Name: "Zolder", IP: at.Addr().String(), Port: at.Port()}
+	elsewhere := netip.MustParseAddr("192.168.1.22")
+
+	srv := testServer()
+	srv.SetDevice(zolder)
+	srv.probePeers(t.Context())
+	srv.SetDevice(zolder)
+
+	if !srv.SpeakerAt(elsewhere, "020000000001") {
+		t.Fatal("SpeakerAt does not know a serial speaker's AirPlay receiver by its MAC")
+	}
+
+	if srv.SpeakerAt(elsewhere, "020000000002") {
+		t.Fatal("SpeakerAt knows another MAC")
+	}
+
+	srv.SetDevice(Device{ID: zolder.ID, IP: zolder.IP, Departure: true})
+	moved := zolder
+	moved.IP = "192.168.1.23"
+	srv.SetDevice(moved)
+
+	if !srv.SpeakerAt(netip.Addr{}, "020000000001") || srv.SpeakerAt(netip.Addr{}, "") {
+		t.Fatal("SpeakerAt forgot the MAC of a speaker that moved, or matched no address and no id")
+	}
+
+	srv.devices.mu.Lock()
+	srv.devices.by[zolder.ID].misses = peerMissLimit
+	srv.devices.mu.Unlock()
+
+	if srv.SpeakerAt(netip.MustParseAddr(moved.IP), "020000000001") {
+		t.Fatal("SpeakerAt counts a speaker that misses its probes")
 	}
 }

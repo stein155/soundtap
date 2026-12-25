@@ -49,18 +49,18 @@ func TestPeerGoneAsksSoundTapNotThePort(t *testing.T) {
 		return srv
 	}
 
-	soundtap := serve(`{"id":"SN1","name":"Zolder"}`, http.StatusOK)
-	if peerGone(t.Context(), device(soundtap)) {
-		t.Fatal("SoundTap answering as the speaker counted as gone")
+	soundtap := serve(`{"id":"SN1","deviceId":"020000000001","name":"Zolder"}`, http.StatusOK)
+	if gone, mac := peerGone(t.Context(), device(soundtap)); gone || mac != "020000000001" {
+		t.Fatalf("SoundTap answering as the speaker: gone %v, MAC %q", gone, mac)
 	}
 
 	bose := serve(`<html>Bose</html>`, http.StatusNotFound)
-	if !peerGone(t.Context(), device(bose)) {
+	if gone, _ := peerGone(t.Context(), device(bose)); !gone {
 		t.Fatal("Bose's software on port 80 kept the speaker listed as SoundTap")
 	}
 
 	other := serve(`{"id":"SN2"}`, http.StatusOK)
-	if !peerGone(t.Context(), device(other)) {
+	if gone, _ := peerGone(t.Context(), device(other)); !gone {
 		t.Fatal("another speaker at the address counted as this one")
 	}
 
@@ -68,7 +68,7 @@ func TestPeerGoneAsksSoundTapNotThePort(t *testing.T) {
 	dead := device(closed)
 	closed.Close()
 
-	if !peerGone(t.Context(), dead) {
+	if gone, _ := peerGone(t.Context(), dead); !gone {
 		t.Fatal("a closed port counted as there")
 	}
 }
