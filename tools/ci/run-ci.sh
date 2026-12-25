@@ -15,6 +15,7 @@
 #   web       make test-web       the frontend: lint, format, types, vitest, build
 #   e2e       make test-e2e       the frontend end to end: Playwright against the demo speaker
 #   go        make test-go        gofmt, both build targets, go vet, go test
+#   go-386    make test-go-386    go test as 32-bit code, the speaker's word size
 #   go-race   make test-go-race   go test -race
 #   python    make test-python    the Python tests in os/tests and recovery/tests
 #   firewall  make test-firewall  the production firewall in a network namespace
@@ -26,7 +27,7 @@
 # step; the tail of each failed log is printed at the end. Exits 1 when a step fails.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
-ALL="lint web e2e go go-race python firewall bco vuln"
+ALL="lint web e2e go go-386 go-race python firewall bco vuln"
 MAKE=${MAKE:-make}
 
 target() {
@@ -35,6 +36,7 @@ target() {
 	web) echo test-web ;;
 	e2e) echo test-e2e ;;
 	go) echo test-go ;;
+	go-386) echo test-go-386 ;;
 	go-race) echo test-go-race ;;
 	python) echo test-python ;;
 	firewall) echo test-firewall ;;

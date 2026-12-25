@@ -7,7 +7,7 @@ other commands may use Docker.
 
 ```sh
 make test
-make test-go      # Go: the daemon soundtapd (app/); make test-go-race runs its tests under -race
+make test-go      # Go: the daemon soundtapd (app/); make test-go-race runs its tests under -race, make test-go-386 as 32-bit code
 make test-web     # the web UI (app/frontend)
 make test-e2e     # the web UI end to end: Playwright against the demo speaker (docs/tools)
 make test-shell   # Python and shell tests in os/tests/<subject>/ and recovery/tests/ (make test-python, make test-firewall)
@@ -19,7 +19,7 @@ tools/ci/run-ci.sh  # make test, make vuln and make lint, side by side, as CI ru
 ```
 
 CI calls the same entry points: each job of `build-stu.yml` runs one step of
-`tools/ci/run-ci.sh` (`web`, `go`, `go-race`, `python`, `firewall`, `bco`, `vuln`; `lint` runs
+`tools/ci/run-ci.sh` (`web`, `go`, `go-386`, `go-race`, `python`, `firewall`, `bco`, `vuln`; `lint` runs
 as the three jobs `lint-quick`, `lint-c` and `lint-rust`, and `e2e` as four jobs, each with one
 part of the tests in `E2E_PART`). Pull requests that change OS build inputs also run a separate
 OS image, package and install gate. Without arguments the script runs every

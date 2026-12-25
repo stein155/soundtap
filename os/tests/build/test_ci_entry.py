@@ -113,7 +113,7 @@ class RunCITest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             targets = sorted(c.split()[-1] for c in t.calls("make.calls"))
             self.assertEqual(targets, ["lint", "test-bco", "test-e2e", "test-firewall", "test-go",
-                                       "test-go-race", "test-python", "test-web", "vuln"])
+                                       "test-go-386", "test-go-race", "test-python", "test-web", "vuln"])
 
     def test_the_three_lint_jobs_of_ci_are_make_lint(self) -> None:
         """CI's lint-quick, lint-c and lint-rust jobs run every check of make lint between them."""

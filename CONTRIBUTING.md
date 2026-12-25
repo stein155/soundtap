@@ -131,8 +131,9 @@ gets read-only permissions and no secrets. The steps:
   ash on the speaker); `make lint-c` holds SoundTap's C to every cppcheck check at the exhaustive level.
   Where the code is right and a check is not, an inline `shellcheck disable` or
   `cppcheck-suppress` on the line says why;
-- `web`, `e2e`, `go`, `go-race`, `python`, `firewall` and `bco` (together `make test`). The Go steps
-  cover both build architectures, vet, the tests and the tests under the race detector; the
+- `web`, `e2e`, `go`, `go-race`, `python`, `firewall` and `bco` (together `make test`), and
+  `go-386` (`make test-go-386`). The Go steps cover both build architectures, vet, the tests, the
+  tests as 32-bit code (the speaker's word size) and the tests under the race detector; the
   frontend step covers lint, format, types, tests and build. TypeScript runs with every
   strictness flag (`app/frontend/tsconfig.json`: `strict`, `noUncheckedIndexedAccess`,
   `exactOptionalPropertyTypes` and the rest), ESLint with every rule of ESLint,

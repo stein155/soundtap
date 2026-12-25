@@ -77,7 +77,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 
 .PHONY: all lint-license-hashes help demo os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
 	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-quick lint-shell lint-deadcode lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
-	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race fuzz test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
+	check-package external-tree-check kernel-config-check test go-dist test-go test-go-386 test-go-race fuzz test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
 
 all: os
 
@@ -343,6 +343,12 @@ test-go: go-dist
 		{ test -z "$$unformatted" || { echo "gofmt needed: $$unformatted"; exit 1; }; } && \
 		GOOS=linux GOARCH=arm GOARM=7 go build ./... && GOOS=darwin GOARCH=arm64 go build ./... && \
 		go vet -tags integration ./... && go test -tags integration -shuffle=on -cover -timeout 300s ./...'
+
+# The tests once more as 32-bit code, as the speaker's ARMv7 is: an int or a pointer of 32 bits,
+# and 64-bit atomics that must be aligned by hand, fail here and never on a 64-bit runner. 386
+# runs on the runner itself, where arm would need an emulator.
+test-go-386: go-dist
+	@$(GO_RUN) sh -c 'GOARCH=386 go test -tags integration -shuffle=on -timeout 300s ./...'
 
 # internal/web alone needs 130-290 s under -race on a shared runner.
 test-go-race: go-dist
