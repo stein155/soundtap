@@ -105,6 +105,7 @@ jobs:
           IMAGE: ${{ matrix.avd }}
           DEVICE: ${{ matrix.device }}
         run: |
+          # Accepting the licences is best effort: the install on the next line fails without one.
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$IMAGE" | tail -n 5
           ls -l "$ANDROID_HOME/emulator/emulator"
@@ -133,6 +134,7 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           node docs/tools/android-check.mjs "${{ matrix.kind }}" "out/${{ matrix.name }}" apk/app-release.apk
+          # The log is for reading afterwards: a device that gives none does not fail the check.
           adb logcat -d -t 400 >"out/${{ matrix.name }}/logcat.txt" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

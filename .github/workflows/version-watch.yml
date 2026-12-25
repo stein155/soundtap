@@ -44,7 +44,9 @@ jobs:
           series=$(echo "$have" | cut -d. -f1,2)
           latest=$(curl -fsS https://www.kernel.org/releases.json |
             grep -Eo "\"version\": *\"$series(\\.[0-9]+)?\"" | head -n1 | grep -Eo '[0-9.]+' || true)
-          if [ -n "$latest" ] && [ "$have" != "$latest" ]; then
+          if [ -z "$latest" ]; then
+            echo "::warning file=os/configs/soundtap_defconfig::Linux $have: kernel.org did not say what the latest $series is"
+          elif [ "$have" != "$latest" ]; then
             echo "::warning file=os/configs/soundtap_defconfig::Linux $have, latest $series is $latest"
             echo "- Linux: $have -> $latest" >>"$GITHUB_STEP_SUMMARY"
           fi
