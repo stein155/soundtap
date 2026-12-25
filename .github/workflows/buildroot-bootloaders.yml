@@ -17,6 +17,8 @@ on:
       - "os/bootloader/**"
       - "os/package/soundtap-bootloaders/**"
       - ".github/workflows/buildroot-bootloaders.yml"
+      # A new builder image (its tag in the Makefile moves with this file).
+      - "os/container/Dockerfile.builder"
 
 permissions:
   contents: read

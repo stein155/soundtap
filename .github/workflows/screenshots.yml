@@ -28,7 +28,7 @@ on:
 permissions:
   contents: read
 
-# One run per tree and kind at a time; a second one waits.
+# One run per ref input and kind at a time: a second one waits, a third replaces the waiting one.
 concurrency:
   group: screenshots-${{ inputs.ref }}-${{ inputs.what }}
   cancel-in-progress: false
