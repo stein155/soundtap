@@ -419,13 +419,15 @@ func maxAge(cacheControl string) time.Duration {
 			continue
 		}
 
-		seconds, err := strconv.Atoi(strings.TrimSpace(value))
-		if err != nil || seconds <= 0 {
+		// In 64 bits, not the speaker's int of 32. A number past those too is still a
+		// number: ParseInt gives the largest there is with ErrRange, and that is capped.
+		seconds, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+		if err != nil && !errors.Is(err, strconv.ErrRange) || seconds <= 0 {
 			continue
 		}
 
 		ttl = maxTTL // checked before multiplying: no overflow
-		if seconds < int(maxTTL/time.Second) {
+		if seconds < int64(maxTTL/time.Second) {
 			ttl = time.Duration(seconds) * time.Second
 		}
 	}
