@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../test/render';
 import { multiroomClient, room } from '../../../hooks/testFixtures';
 import * as multiroom from '../../../lib/api/multiroom';
+import type { MultiroomClient } from '../../../lib/types';
 import { Others } from './Others';
 
 vi.mock('../../../lib/api/multiroom', () => ({
@@ -70,6 +71,7 @@ const open = async (view: ReturnType<typeof renderWithI18n>) => {
 
 describe('Others', () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.useRealTimers());
 
   it('shows nothing while only speakers play along', async () => {
     vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, kitchen]);
@@ -146,6 +148,54 @@ describe('Others', () => {
     fireEvent.click(view.getByRole('button', { name: 'Forget werkkamer' }));
     await waitFor(() => expect(multiroom.forgetClient).toHaveBeenCalledWith('pc', 'zolder'));
     await waitFor(() => expect(view.queryByRole('switch', { name: /werkkamer/u })).toBeNull());
+  });
+
+  // A read that left before the forget reached the leader still has the device in it.
+  it('does not bring a forgotten device back with a read from before the forget', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone, pc]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    let answer: (list: MultiroomClient[]) => void = () => undefined;
+    vi.mocked(multiroom.getMultiroom).mockImplementationOnce(
+      async () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(multiroom.getMultiroom).toHaveBeenCalledTimes(2);
+    fireEvent.click(view.getByRole('button', { name: 'Forget werkkamer' }));
+    await waitFor(() => expect(multiroom.forgetClient).toHaveBeenCalledWith('pc', 'zolder'));
+    await act(async () => {
+      answer([own, phone, pc]);
+      await Promise.resolve();
+    });
+    expect(view.queryByRole('switch', { name: /werkkamer/u })).toBeNull();
+    // The next read, after the forget, is the leader's word again.
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(view.queryByRole('switch', { name: /werkkamer/u })).toBeNull();
+    expect(view.getByRole('switch', { name: /Telefoon/u })).toBeChecked();
+  });
+
+  it('says why a fifth output does not switch on', async () => {
+    const free = { ...airplay, id: 'airplay-0011223344bb', name: 'Hal', member: false };
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, free]);
+    vi.mocked(multiroom.setClientMember).mockRejectedValueOnce(
+      Object.assign(new Error('no more outputs can play along'), { status: 409, code: 'conflict' })
+    );
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    fireEvent.click(view.getByRole('switch', { name: /Hal/u }));
+    expect((await view.findByRole('alert')).textContent).toBe(
+      'At most 4 AirPlay and Cast devices play along at once: switch one off first'
+    );
+    await waitFor(() => expect(view.getByRole('switch', { name: /Hal/u })).not.toBeChecked());
   });
 
   it('asks the leader to look for outputs, and says what one is doing', async () => {
