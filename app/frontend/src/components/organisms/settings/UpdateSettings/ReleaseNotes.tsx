@@ -51,7 +51,8 @@ const plainItem = (s: string): string => {
 // asterisk, as in *.stu or 2*3, stays as it is.
 function inline(s: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\*\*(?<bold>[^*]+)\*\*|\*(?<em>[^*\s](?:[^*]*[^*\s])?)\*(?!\w)|`(?<code>[^`]+)`|\[(?<link>[^\]]+)\]\([^)]*\)/gu;
+  const re =
+    /\*\*(?<bold>[^*]+)\*\*|\*(?<em>[^*\s](?:[^*]*[^*\s])?)\*(?!\w)|`(?<code>[^`]+)`|\[(?<link>[^\]]+)\]\([^)]*\)/gu;
   let last = 0;
   for (let m = re.exec(s); m; m = re.exec(s)) {
     if (m.index > last) out.push(s.slice(last, m.index));
