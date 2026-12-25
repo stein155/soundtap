@@ -13,6 +13,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - An error under a field, such as a wrong Wi-Fi password, is now easy to read in the light and the dark theme. Before, its red was too faint for small text.
 - Spotify: after you link another account, the podcasts the earlier account follows no longer stay in the list when the new account's cannot be read.
 - The list of your speakers shows a speaker's new version within seconds of its update. Before, the other speakers went on showing its old version for up to ten minutes after it restarted.
+- After a speaker is updated or restarted, the other speakers and the app show its new version within about a minute. Before, they could show the old version for up to ten minutes.
 
 ## [v0.1.0-alpha.48] - 2026-12-25
 
