@@ -217,6 +217,31 @@ describe('isSupportedLang', () => {
   });
 });
 
+// A language speaks to the owner one way: formally in German, French, Hungarian, Romanian,
+// Greek and Slovenian, as most of their strings do, and Portuguese as spoken in Brazil
+// (pt-BR, as TuneIn is asked). A string in the other form reads as if another app spoke.
+// The words below are the other form's, as they slipped in once; whole words only.
+// Romanian buttons keep the short imperative (Deschide, Alege) its apps use.
+describe('one voice per language', () => {
+  const OTHER_VOICE: Record<string, string> = {
+    de: 'du|Du|dich|dir|dein\\p{L}*|Tippe|Starte|Öffne|wähle|Ziehe|Schicke|Füge',
+    fr: 'tu|ton|ta|tes|toi',
+    hu: 'Koppints|Indítsd|Nyisd|válaszd|Húzd|dugd|Küldd|Add|megteheted|szeretnéd',
+    ro: 'tale|tău|tăi|Repornește difuzorul\\.|Deschide Wi-Fi și|Scoate|Trimite pachetul|Adaugă-l|Încearcă|urmărește-l',
+    el: 'σου',
+    sl: 'izbereš',
+    pt: 'ficheiro|telemóvel|coluna|definições|Num|router|comando',
+  };
+
+  it.each(Object.entries(OTHER_VOICE))('%s keeps to one form', (lang, words) => {
+    const other = new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, 'u');
+    const off = Object.entries(messages(lang))
+      .filter(([, value]) => other.test(value))
+      .map(([key, value]) => `${key}: ${value}`);
+    expect(off).toEqual([]);
+  });
+});
+
 // Key parity above proves no key is missing. These two catch the other way a
 // language ends up showing English: a key that exists but was never translated.
 describe('translation quality', () => {
