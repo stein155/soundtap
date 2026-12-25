@@ -20,6 +20,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Podcasts: a speaker whose clock has not been set from the internet yet, after a power cut or on a network without internet time, takes over what you followed and how far you listened on the other speakers. Before, such a speaker kept its own older list until its clock was set, and what you listened to on it could lose from an older place on another speaker.
 - SoundTouch 20: the three dots under *Connecting…* and *Waiting…* on the Bluetooth screen light up one after the other. Before, only the first dot lit up now and then, and the words jumped up and down as the dots came and went.
 - Wireless Link: a lamp that blinks, such as the Bluetooth lamp while no phone plays, keeps blinking however long that lasts. Before, after 25 days in a row it stayed lit without blinking, for another 25 days.
+- The sleep timer in the app shows the right time left on a speaker that does not have the time from the internet yet, after a power cut or on a network without internet. Before, the app showed *1 min* there for the whole timer, because the speaker's clock was behind the phone's. `/api/sleep` now also gives `secondsLeft`.
 
 ## [v0.1.0-alpha.48] - 2026-12-25
 

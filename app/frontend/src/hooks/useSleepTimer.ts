@@ -11,8 +11,16 @@ const RETRY_MS = 5000;
 
 export type SleepTimer = { minutes: number; endsAt: number } | null;
 
-const toTimer = (state: SleepState | null): SleepTimer =>
-  state?.endsAt ? { minutes: state.minutes, endsAt: Date.parse(state.endsAt) } : null;
+// The end by this phone's clock: now plus what the speaker says is left. Its endsAt is by its
+// own clock, which stands behind until the internet has set it; an older SoundTap has no other.
+function toTimer(state: SleepState | null): SleepTimer {
+  if (!state?.endsAt) return null;
+  const endsAt =
+    typeof state.secondsLeft === 'number'
+      ? Date.now() + state.secondsLeft * 1000
+      : Date.parse(state.endsAt);
+  return { minutes: state.minutes, endsAt };
+}
 
 export interface SleepTimerControl {
   timer: SleepTimer;
@@ -77,7 +85,8 @@ export function useSleepTimer(
     let live = true;
     const untilEnd = timer ? timer.endsAt - Date.now() + 1000 : 0;
     let wait = misses > 0 ? RETRY_MS : REREAD_MS;
-    if (timer) wait = untilEnd > 0 ? Math.min(REREAD_MS, untilEnd) : RETRY_MS;
+    // A timer that is going off reads as no time left for a few seconds: not each second.
+    if (timer) wait = untilEnd > 1000 ? Math.min(REREAD_MS, untilEnd) : RETRY_MS;
     const id = setTimeout(() => {
       void read(() => live);
     }, wait);

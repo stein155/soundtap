@@ -6723,8 +6723,10 @@ export interface components {
         Sleep: {
             /** @description 0 when no timer runs. */
             minutes: number;
-            /** @description RFC 3339; empty when no timer runs. */
+            /** @description RFC 3339, by the speaker's clock; empty when no timer runs. Count down from secondsLeft instead: until the speaker has the time from the internet its clock is behind. */
             endsAt: string;
+            /** @description Seconds until the timer ends, rounded up; 0 when no timer runs. Absent on a SoundTap from before this field. */
+            secondsLeft?: number;
         };
         /** @description Every field is optional: what is absent keeps its stored value. */
         SettingsPatch: {

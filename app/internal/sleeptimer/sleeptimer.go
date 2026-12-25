@@ -78,17 +78,24 @@ func (t *Timer) CancelFiring() {
 	}
 }
 
-// View is the API shape: {"minutes": 0, "endsAt": ""} when nothing is running.
+// View is the API shape: {"minutes": 0, "endsAt": "", "secondsLeft": 0} when nothing is
+// running. secondsLeft is what a client counts down from: endsAt is by this speaker's clock,
+// which until NTP has set it is not the client's. Both come from what is left on the
+// monotonic clock, so a clock that NTP sets while the timer runs does not move its end.
 func (t *Timer) View() map[string]any {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	ends := ""
+	ends, seconds := "", 0
+
 	if t.minutes > 0 {
-		ends = t.endsAt.UTC().Format(time.RFC3339)
+		now := time.Now()
+		left := max(t.endsAt.Sub(now), 0)
+		ends = now.Add(left).UTC().Format(time.RFC3339)
+		seconds = int((left + time.Second - 1) / time.Second)
 	}
 
-	return map[string]any{"minutes": t.minutes, "endsAt": ends}
+	return map[string]any{"minutes": t.minutes, "endsAt": ends, "secondsLeft": seconds}
 }
 
 // stopLocked clears the timer and moves gen on. Caller holds t.mu.
