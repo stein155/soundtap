@@ -281,7 +281,7 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn('python3 tools/release/release_guard.py "$TAG"', block)
         self.assertIn("TAG: ${{ steps.checks.outputs.tag }}", block)
         # Drafts are listed only to a token that can write contents.
-        self.assertIn("    permissions:\n      actions: read\n      contents: write\n", block)
+        self.assertEqual(permissions_of("\n" + block), ["      actions: read\n      contents: write\n"])
         self.assertIn("Hardware reports: SKIPPED for an alpha (ADR 0140)", block)
         self.assertIn("sign.yml refuses until releases/v", block)
 
@@ -1073,6 +1073,11 @@ def job_of(text: str, name: str) -> str:
     return re.split(r"\n {0,2}(?=\S)", text.split(head, 1)[1], maxsplit=1)[0]
 
 
+def permissions_of(job: str) -> list[str]:
+    """Each permissions block of a job, its lines without their comments (zizmor asks for one per permission)."""
+    return [re.sub(r" +#.*", "", block) for block in re.findall(r"\n    permissions:\n((?:      .*\n)+)", job)]
+
+
 def jobs_of(text: str) -> dict[str, str]:
     """Every job of a workflow by name, in the file's order: each from its key to the next job's."""
     jobs = re.split(r"\n  (?=[a-z-]+:\n)", text.split("\njobs:\n", 1)[1])
@@ -1145,7 +1150,7 @@ class SignWorkflowTest(unittest.TestCase):
         self.assertEqual(head.count("        default: false\n"), 2)
         # Read-only by default; the one job writes releases and nothing else.
         self.assertIn("\npermissions:\n  contents: read\n", head)
-        self.assertEqual(re.findall(r"\n    permissions:\n((?:      .*\n)+)", job), ["      contents: write\n"])
+        self.assertEqual(permissions_of(job), ["      contents: write\n"])
         # The key lives in the release environment, whose branch rule is main.
         self.assertIn("\n    environment: release\n", job)
         self.assertEqual(job.count("runs-on: ubuntu-24.04"), 1)

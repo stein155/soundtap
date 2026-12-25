@@ -47,11 +47,9 @@ jobs:
   preflight:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    # actions: the rollout environment's protection rules. contents: write only because the API
-    # lists draft releases to a token that can write; nothing in this job writes.
     permissions:
-      actions: read
-      contents: write
+      actions: read # the rollout environment's protection rules
+      contents: write # the API lists draft releases only to a token that can write; nothing here writes
     outputs:
       alpha: ${{ steps.checks.outputs.alpha }}
       tag: ${{ steps.checks.outputs.tag }}
@@ -131,10 +129,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The Build takes about half an hour; its package job may take up to 350 minutes.
     timeout-minutes: 355
-    # actions: write for the one dispatch of build.yml; contents for the checkout and main's head.
     permissions:
-      actions: write
-      contents: read
+      actions: write # the one dispatch of build.yml
+      contents: read # the checkout and main's head
     outputs:
       run: ${{ steps.build.outputs.run }}
     steps:
@@ -151,8 +148,8 @@ jobs:
   release-os:
     needs: build
     permissions:
-      actions: read
-      contents: write
+      actions: read # release.yml finds the CI run and downloads the Build's candidate
+      contents: write # release.yml makes the draft release
     uses: ./.github/workflows/release.yml
     with:
       build-run: ${{ needs.build.outputs.run }}
@@ -164,7 +161,7 @@ jobs:
   desktop:
     needs: release-os
     permissions:
-      contents: write
+      contents: write # desktop.yml adds the apps to the release
     uses: ./.github/workflows/desktop.yml
     with:
       tag: ${{ needs.release-os.outputs.tag }}
@@ -201,7 +198,7 @@ jobs:
   publish-os:
     needs: [release-os, rollout]
     permissions:
-      contents: write
+      contents: write # sign.yml uploads the .sig and publishes the release
     uses: ./.github/workflows/sign.yml
     with:
       tag: ${{ needs.release-os.outputs.tag }}

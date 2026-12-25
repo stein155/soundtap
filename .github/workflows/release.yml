@@ -40,10 +40,9 @@ jobs:
     runs-on: ubuntu-24.04
     # The CI wait below (40 minutes at most), the checkout and the screenshot check.
     timeout-minutes: 45
-    # actions to find the CI run, contents for the checkout below.
     permissions:
-      actions: read
-      contents: read
+      actions: read # find the CI run of this commit
+      contents: read # the checkout below
     steps:
       - name: CI passed on this commit
         env:
@@ -79,10 +78,9 @@ jobs:
     needs: ci-passed
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    # Creates the draft and fetches Build's candidate artifact.
     permissions:
-      contents: write
-      actions: read
+      contents: write # create the draft release
+      actions: read # fetch the Build's candidate artifact
     outputs:
       tag: ${{ steps.draft.outputs.tag }}
     steps:
@@ -105,7 +103,7 @@ jobs:
     needs: release
     if: contains(needs.release.outputs.tag, '-alpha.')
     permissions:
-      contents: write
+      contents: write # sign.yml uploads the draft's .sig
     uses: ./.github/workflows/sign.yml
     with:
       tag: ${{ needs.release.outputs.tag }}

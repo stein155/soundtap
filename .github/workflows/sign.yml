@@ -52,9 +52,8 @@ jobs:
     concurrency:
       group: sign
       cancel-in-progress: false
-    # Downloads the draft, uploads its .sig and, on request, publishes it.
     permissions:
-      contents: write
+      contents: write # download the draft, upload its .sig and, on request, publish it
     steps:
       # Before the key is touched. The environment's branch rule refuses another ref as well.
       - name: Only main, only a release tag

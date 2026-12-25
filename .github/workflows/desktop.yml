@@ -285,7 +285,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: write # add the apps to the release
     steps:
       # As release.yml, sign.yml, play.yml and store.yml: a dispatch from a branch with a tag
       # would put that branch's apps into the release, and store.yml sends its MSIX to the Store.
