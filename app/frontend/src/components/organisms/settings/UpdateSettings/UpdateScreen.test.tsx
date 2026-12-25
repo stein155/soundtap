@@ -10,6 +10,9 @@ import type { VersionInfo } from '../../../../lib/types';
 import { UpdateNotice, UpdateScreen } from './UpdateScreen';
 import { UpdateSettings } from '.';
 
+const reload = vi.hoisted(() => vi.fn());
+vi.mock('../../../../ui/reload', () => ({ reload, updateBringsUi: () => true }));
+
 vi.mock('../../../../lib/api', () => ({
   getReleases: vi.fn().mockResolvedValue(null),
   getVersion: vi.fn().mockResolvedValue(null),
@@ -79,6 +82,30 @@ describe('UpdateScreen', () => {
     const { getByRole } = app();
     act(() => setRun('office', { phase: 'updated', stage: 'check', text: 'Updated to 0.2.0' }));
     expect(getByRole('button', { name: 'Update · Office · Updated to 0.2.0' })).toBeTruthy();
+  });
+
+  // Two speakers updated from one page: the one still under way is the one to follow, and
+  // loading the page anew for the first would lose the second.
+  it('follows a speaker still updating before one that is done, and waits for it', () => {
+    vi.useFakeTimers();
+    try {
+      const { getByRole } = app();
+      downloading('office', 30);
+      act(() => setRun('kitchen', { phase: 'updated', stage: 'check', text: 'Updated to 0.2.0' }));
+      expect(getByRole('button', { name: 'Update · Office · 30% done' })).toBeTruthy();
+      act(() => openUpdateScreen('kitchen'));
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(reload).not.toHaveBeenCalled();
+      act(() => setRun('office', { phase: 'updated', stage: 'check', text: 'Updated to 0.2.0' }));
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(reload).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('forgets a failed update: no screen, no notice', () => {
