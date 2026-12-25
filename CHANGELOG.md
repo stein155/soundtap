@@ -25,6 +25,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Maximum volume: the volume of another speaker than the one you have open, on its own row in the group or in the list of speakers, now shows the level its maximum holds it to. Before, turning up a speaker already at its maximum kept showing the higher level until the page was opened again.
 - Maximum volume: when the group's leader passes the group slider on to the other speakers (`multiroom.syncVolume` in `/api/settings`), a speaker its maximum holds back now shows the level it really plays, a moment after you let go. Before, its row kept showing the level the slider asked for.
 - Phone app: once a speaker's update is done, the app no longer starts itself again every few seconds while the update screen stays open. It now waits on that screen until you tap *Done*.
+- Updates: when a newer SoundTap came out between opening the Updates page and tapping *Update*, the speaker installed the newest one, as it should, but the page then said *SoundTap couldn't be installed*. It now says *Updated to* with the version the speaker runs.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 
