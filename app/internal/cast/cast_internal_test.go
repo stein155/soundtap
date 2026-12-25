@@ -37,6 +37,9 @@ type standIn struct {
 	apps []application
 	// launchFails has it answer the launch with an error.
 	launchFails bool
+	// noTransport launches the media receiver without a transport to it; noFetch does not
+	// fetch the stream; deaf answers nothing on the platform's namespace.
+	noTransport, noFetch, deaf bool
 	// keeps is how much of the stream it holds before it plays, as it reports.
 	keeps time.Duration
 
@@ -152,6 +155,7 @@ func (d *standIn) answer(got frame, msg map[string]any) {
 	d.mu.Unlock()
 
 	switch {
+	case d.deaf && got.namespace == nsReceiver:
 	case kind == "GET_STATUS" && got.namespace == nsReceiver:
 		d.say(nsReceiver, got.source, map[string]any{
 			"type": "RECEIVER_STATUS", "requestId": request, "status": map[string]any{"applications": d.apps},
@@ -170,7 +174,9 @@ func (d *standIn) answer(got frame, msg map[string]any) {
 		d.url = url
 		d.mu.Unlock()
 
-		go d.fetch(url) //nolint:nolintlint // a test's device
+		if !d.noFetch {
+			go d.fetch(url) //nolint:nolintlint // a test's device
+		}
 	case kind == "GET_STATUS" && got.namespace == nsMedia:
 		d.mu.Lock()
 		played := float64(d.stream.Len()-44)/audio.BytesPerSecond - d.keeps.Seconds()
@@ -184,10 +190,16 @@ func (d *standIn) answer(got frame, msg map[string]any) {
 }
 
 // running says the media receiver runs, after a launch.
-func (d *standIn) running(id float64) {
-	d.say(nsReceiver, senderID, map[string]any{"type": "RECEIVER_STATUS", "requestId": id, "status": map[string]any{
-		"applications": []application{{AppID: mediaReceiver, SessionID: "session-1", TransportID: "transport-1"}},
-	}})
+func (d *standIn) running(request float64) {
+	transport := "transport-1"
+	if d.noTransport {
+		transport = ""
+	}
+
+	apps := []application{{AppID: mediaReceiver, SessionID: "session-1", TransportID: transport}}
+	d.say(nsReceiver, senderID, map[string]any{
+		"type": "RECEIVER_STATUS", "requestId": request, "status": map[string]any{"applications": apps},
+	})
 }
 
 // say sends the sender a message.
@@ -396,6 +408,70 @@ func TestBufferedIsMeasured(t *testing.T) {
 
 	if got, _ := session.Buffered(); got != 2*time.Second {
 		t.Fatalf("buffered %v, want 2s", got)
+	}
+
+	// A later measure moves it an eighth of the way.
+	device.mu.Lock()
+	device.keeps = 3 * time.Second
+	device.mu.Unlock()
+
+	_ = session.send(nsMedia, session.transport, &message{Type: "GET_STATUS", RequestID: 100})
+
+	eventually(t, func() bool {
+		got, _ := session.Buffered()
+
+		return got == 2*time.Second+time.Second/8
+	})
+}
+
+// A dial that fails after the launch stops the media receiver it launched.
+func TestFailedStartFreesTheDevice(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	device.noTransport = true
+
+	_, err := Dial(t.Context(), device.addr())
+	if !errors.Is(err, ErrRefused) {
+		t.Fatalf("err %v, want ErrRefused", err)
+	}
+
+	eventually(t, func() bool { return device.last("STOP") != nil })
+}
+
+// A cancelled dial does not wait for a device that does not answer.
+func TestCancelledDialReturns(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	device.deaf = true
+
+	ctx, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(50*time.Millisecond, cancel)
+
+	start := time.Now()
+
+	_, err := Dial(ctx, device.addr())
+	if err == nil || time.Since(start) > time.Second {
+		t.Fatalf("err %v after %v", err, time.Since(start))
+	}
+}
+
+// A device that cannot fetch the stream fails the load: that is the network's doing, not
+// the device's.
+func TestUnfetchedStreamIsNotAHangUp(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	device.noFetch = true
+	session := dialStandIn(t, device)
+
+	device.say(nsMedia, senderID, map[string]any{"type": "LOAD_FAILED", "requestId": 0})
+
+	<-session.Done()
+
+	if session.HungUp() {
+		t.Fatal("an unfetched stream counts as hung up")
 	}
 }
 

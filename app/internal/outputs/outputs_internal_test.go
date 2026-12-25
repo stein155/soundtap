@@ -109,6 +109,7 @@ type world struct {
 	dialErr   error
 	instances []mdns.Instance
 	casts     []mdns.Instance
+	castErr   error
 	sound     atomic.Int64 // the leader's sound delay
 	hold      atomic.Bool
 	changes   atomic.Int32
@@ -215,7 +216,7 @@ func newHub(t *testing.T, path string) (*Hub, *world) {
 			defer env.mu.Unlock()
 
 			if serviceType == castService {
-				return env.casts, nil
+				return env.casts, env.castErr
 			}
 
 			return env.instances, nil
@@ -820,6 +821,7 @@ func TestCastDevice(t *testing.T) {
 		want bool
 	}{
 		"in the home":     {castInstance(upper, "Den", "192.168.1.30:8009"), true},
+		"a group's UUID":  {castInstance("01234567-89ab-cdef-0123-456789abcdef", "Den", "192.168.1.30:8009"), true},
 		"a known speaker": {castInstance(upper, "Den", "192.168.1.5:8009"), false},
 		"on the internet": {castInstance(upper, "Den", "93.184.216.34:8009"), false},
 		"no id":           {castInstance("", "Den", "192.168.1.30:8009"), false},
@@ -869,6 +871,55 @@ func TestCastFoundOnceAndKept(t *testing.T) {
 	again, _ := newHub(t, path)
 	if row := rowOf(t, again, den); !row.Member || row.Kind != multiroom.KindCast || row.State != StateIdle {
 		t.Fatalf("row after a restart %+v", row)
+	}
+}
+
+// A failed Cast search does not keep the AirPlay receivers from the list, nor take the
+// Cast devices off it.
+func TestCastSearchFails(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	env.casts = []mdns.Instance{castInstance("0123456789abcdef0123456789abcdef", "Den", "192.168.1.30:8009")}
+
+	hub.scan(t.Context())
+
+	env.mu.Lock()
+	env.castErr = errNoRoute
+	env.instances = append(env.instances,
+		instance("AABBCCDDEE00", "Hall", "192.168.1.22:7000", map[string]string{"et": "0"}))
+	env.mu.Unlock()
+
+	hub.scan(t.Context())
+
+	if !hub.Has(den) || !hub.Has("airplay-aabbccddee00") {
+		t.Fatalf("rows %+v", hub.Rows())
+	}
+}
+
+// A device kept as a Cast device is not listed again when its AirPlay receiver shows up.
+func TestKeptCastIsNotListedTwice(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	env.casts = []mdns.Instance{castInstance("0123456789abcdef0123456789abcdef", "Den", "192.168.1.30:8009")}
+
+	hub.scan(t.Context())
+
+	err := hub.SetMember(den, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	env.mu.Lock()
+	env.instances = append(env.instances,
+		instance("AABBCCDDEE00", "Den", "192.168.1.30:7000", map[string]string{"et": "0"}))
+	env.mu.Unlock()
+
+	hub.scan(t.Context())
+
+	if rows := hub.Rows(); len(rows) != 3 || hub.Has("airplay-aabbccddee00") {
+		t.Fatalf("rows %+v", rows)
 	}
 }
 

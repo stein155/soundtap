@@ -88,7 +88,8 @@ This table describes the implementation, not release approval. Per-model observa
 missing runs are in the [compatibility matrix](../owners/compatibility.md); exact-candidate gates are
 in the [hardware checklist](../hardware/hardware-test.md).
 
-Out of scope: a HomeKit bridge, Google Cast and Sendspin.
+Out of scope: a HomeKit bridge, a speaker that receives Google Cast (sending to a Cast device
+is an output, below) and Sendspin.
 
 The documented HTTP API becomes stable with the first public release, 1.0.0 (originally decided
 2026-11-13), under the API-level and deprecation rules of

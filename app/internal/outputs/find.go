@@ -109,7 +109,8 @@ func (h *Hub) receiver(inst *mdns.Instance) (Device, bool) {
 // castDevice is the Cast device behind one announced instance, and whether this speaker
 // can play on it: one in the home that is not a SoundTap speaker.
 func (h *Hub) castDevice(inst *mdns.Instance) (Device, bool) {
-	castID, name := inst.TXT["id"], cleanName(inst.TXT["fn"])
+	// A speaker group's id may come as a UUID with its dashes.
+	castID, name := strings.ReplaceAll(inst.TXT["id"], "-", ""), cleanName(inst.TXT["fn"])
 
 	if !castIDRE.MatchString(castID) || name == "" || !home(inst.Addr) ||
 		(h.deps.Ours != nil && h.deps.Ours(inst.Addr.Addr())) {
@@ -124,10 +125,20 @@ func (h *Hub) castDevice(inst *mdns.Instance) (Device, bool) {
 
 // addCasts adds to found the Cast devices among casts that are not AirPlay receivers too:
 // not at an address in airplay, nor at a kept AirPlay receiver's. One already kept as a Cast
-// device stays one. The caller holds mu.
+// device stays one, and the AirPlay receiver at its address is not listed besides, unless
+// that is kept too. The caller holds mu.
 func (h *Hub) addCasts(found map[string]Device, airplay map[netip.Addr]bool, casts []mdns.Instance) {
+	keptCast := map[netip.Addr]bool{}
+
 	for _, dev := range h.devices {
 		airplay[dev.Addr.Addr()] = airplay[dev.Addr.Addr()] || dev.Kind == multiroom.KindAirPlay
+		keptCast[dev.Addr.Addr()] = keptCast[dev.Addr.Addr()] || dev.Kind == multiroom.KindCast
+	}
+
+	for id, dev := range found {
+		if _, kept := h.devices[id]; !kept && dev.Kind == multiroom.KindAirPlay && keptCast[dev.Addr.Addr()] {
+			delete(found, id)
+		}
 	}
 
 	for i := range casts {
@@ -136,6 +147,14 @@ func (h *Hub) addCasts(found map[string]Device, airplay map[netip.Addr]bool, cas
 			found[dev.ID] = dev
 		}
 	}
+}
+
+// search is one search for serviceType, bounded by scanTimeout.
+func (h *Hub) search(ctx context.Context, serviceType string) ([]mdns.Instance, error) {
+	ctx, cancel := context.WithTimeout(ctx, scanTimeout)
+	defer cancel()
+
+	return h.deps.Scan(ctx, serviceType)
 }
 
 // scanDue reports whether a search has to start now, and then counts it as started: the
@@ -160,15 +179,8 @@ func (h *Hub) scanDue(now time.Time) bool {
 // device that is a Cast device and an AirPlay receiver at once is listed once, as the
 // AirPlay receiver, which plays in time; one already kept as a Cast device stays one.
 func (h *Hub) scan(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, scanTimeout)
-	defer cancel()
-
-	receivers, err := h.deps.Scan(ctx, raopService)
-
-	var casts []mdns.Instance
-	if err == nil {
-		casts, err = h.deps.Scan(ctx, castService)
-	}
+	receivers, err := h.search(ctx, raopService)
+	casts, castErr := h.search(ctx, castService)
 
 	found := make(map[string]Device, len(receivers)+len(casts))
 	airplay := map[netip.Addr]bool{}
@@ -190,6 +202,17 @@ func (h *Hub) scan(ctx context.Context) {
 		h.deps.Log.Debug("outputs search failed", "err", err)
 
 		return
+	}
+
+	if castErr != nil {
+		// Only the Cast search failed: the Cast devices of the last list stand.
+		h.deps.Log.Debug("cast search failed", "err", castErr)
+
+		for id, dev := range h.found {
+			if dev.Kind == multiroom.KindCast {
+				found[id] = dev
+			}
+		}
 	}
 
 	h.addCasts(found, airplay, casts)

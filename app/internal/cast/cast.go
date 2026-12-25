@@ -76,6 +76,10 @@ const (
 	writeTimeout = 5 * time.Second
 	// maxBuffered is past what a measure of the device's buffer is taken for nonsense.
 	maxBuffered = 30 * time.Second
+	// smoothing is how much of each new measure of the buffer counts: 1/smoothing. A
+	// measure is off by the network's delay and the Mixer's period, so one alone would move
+	// the hold back and forth.
+	smoothing = 8
 	// startTimeout bounds a start whose context has no deadline.
 	startTimeout = 3 * callTimeout
 	// maxHeader bounds the device's request for the stream.
@@ -134,8 +138,27 @@ func Dial(ctx context.Context, addr netip.AddrPort) (*Session, error) {
 		conn: conn, device: addr.Addr().Unmap(), queue: make(chan []byte, queueBlocks), done: make(chan struct{}),
 	}
 
-	err = session.start(ctx)
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		deadline = time.Now().Add(startTimeout)
+	}
+
+	_ = conn.SetDeadline(deadline)
+
+	// A cancelled dial stops waiting for the device: a deadline in the past ends any read.
+	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Unix(1, 0)) })
+
+	err = session.start()
+	if !stop() && err == nil {
+		err = fmt.Errorf("start: %w", context.Cause(ctx))
+	}
+
 	if err != nil {
+		if session.app != "" {
+			// Launched and then failed: the media receiver is not left to hold the device.
+			session.stop()
+		}
+
 		session.release()
 
 		return nil, err
@@ -169,9 +192,9 @@ func (s *Session) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// written goes on counting: the device counts how far it has played from the start of
+	// the media session, not of the request.
 	stream := s.streams.Add(1)
-	s.written.Store(0)
-	s.buffered.Store(0)
 
 	control := http.NewResponseController(w)
 	data, pcm := wavHeader(), false
@@ -262,15 +285,9 @@ func (s *Session) changeVolume(change *volume) error {
 	return s.send(nsReceiver, platformID, &message{Type: setVolume, RequestID: s.requests.Add(1), Volume: change})
 }
 
-// start is the dialogue up to a media receiver that fetches the stream.
-func (s *Session) start(ctx context.Context) error {
-	deadline, ok := ctx.Deadline()
-	if !ok {
-		deadline = time.Now().Add(startTimeout)
-	}
-
-	_ = s.conn.SetDeadline(deadline)
-
+// start is the dialogue up to a media receiver that fetches the stream, within the
+// connection's deadline.
+func (s *Session) start() error {
 	err := s.send(nsConnection, platformID, &message{Type: "CONNECT"})
 	if err != nil {
 		return err
@@ -408,6 +425,7 @@ func (s *Session) serve() (string, error) {
 	s.server = &http.Server{
 		Handler:           s,
 		ReadHeaderTimeout: callTimeout,
+		IdleTimeout:       callTimeout,
 		MaxHeaderBytes:    maxHeader,
 		ErrorLog:          log.New(io.Discard, "", 0),
 	}
@@ -429,12 +447,17 @@ func (s *Session) end(hungUp bool) {
 		s.hungUp.Store(hungUp)
 
 		if !hungUp {
-			_ = s.send(nsReceiver, platformID, &message{Type: "STOP", RequestID: s.requests.Add(1), SessionID: s.app})
+			s.stop()
 		}
 
 		close(s.done)
 		s.release()
 	})
+}
+
+// stop tells the device to stop the media receiver this session started.
+func (s *Session) stop() {
+	_ = s.send(nsReceiver, platformID, &message{Type: "STOP", RequestID: s.requests.Add(1), SessionID: s.app})
 }
 
 // release closes the connection and the stream.
@@ -474,7 +497,8 @@ func (s *Session) readLoop() {
 // over looks at one message from the device, and reports whether it ends the session,
 // and whether that is the device's doing: another app runs, another sender loaded
 // something, somebody stopped it, or the media receiver will not play the stream. A
-// stream that broke after it played is the network's doing, or this speaker's.
+// stream that broke after it played, or that the device never fetched, is the network's
+// doing, or this speaker's.
 func (s *Session) over(got frame, said *incoming) (bool, bool) {
 	switch {
 	case got.namespace == nsConnection:
@@ -488,8 +512,10 @@ func (s *Session) over(got frame, said *incoming) (bool, bool) {
 		return gone, true
 	case got.namespace != nsMedia:
 		return false, false
-	case said.Type == "LOAD_FAILED" || said.Type == "LOAD_CANCELLED":
+	case said.Type == "LOAD_CANCELLED":
 		return true, true
+	case said.Type == "LOAD_FAILED":
+		return true, s.streams.Load() > 0
 	case said.Type != "MEDIA_STATUS":
 		return false, false
 	default:
@@ -513,7 +539,7 @@ func (s *Session) mediaOver(said *incoming) (bool, bool) {
 		case media.IdleReason == "INTERRUPTED" || media.IdleReason == "CANCELLED":
 			return true, true
 		case media.IdleReason == "ERROR" || media.IdleReason == "FINISHED":
-			return true, !s.played.Load()
+			return true, !s.played.Load() && s.streams.Load() > 0
 		default:
 		}
 	}
@@ -522,14 +548,20 @@ func (s *Session) mediaOver(said *incoming) (bool, bool) {
 }
 
 // measure takes how far the device has played, in seconds of the stream, as it says it
-// has: what it got and has not played yet is its buffer.
+// has: what it got and has not played yet is its buffer, smoothed over the measures
+// before.
 func (s *Session) measure(played float64) {
-	got := time.Duration(s.written.Load()) * time.Second / audio.BytesPerSecond
-	buffered := got - time.Duration(played*float64(time.Second))
-
-	if buffered > 0 && buffered < maxBuffered {
-		s.buffered.Store(int64(buffered))
+	seconds := float64(s.written.Load())/audio.BytesPerSecond - played
+	if seconds <= 0 || seconds >= maxBuffered.Seconds() {
+		return
 	}
+
+	buffered := time.Duration(seconds * float64(time.Second))
+	if before := time.Duration(s.buffered.Load()); before > 0 {
+		buffered = before + (buffered-before)/smoothing
+	}
+
+	s.buffered.Store(int64(buffered))
 }
 
 // ping asks the device whether it is there and how far it has played, until the session

@@ -21,10 +21,12 @@ per session.
   switched off with "stopped by the device" when somebody else takes the device, tried again
   when the network drops it.
 - **Found while somebody looks.** The same search as for AirPlay looks for `_googlecast._tcp`
-  too. A device is known by the `id` of its TXT record and named by `fn`. Only private and
+  too, each search on its own: a failed Cast search leaves the AirPlay rows and the Cast rows
+  of the last list. A device is known by the `id` of its TXT record, dashes left out, and
+  named by `fn`. Only private and
   link-local IPv4 addresses are dialled, a SoundTap speaker's address never; a device that is
   an AirPlay receiver as well is listed once, as the AirPlay receiver, which plays in time,
-  unless it is already kept as a Cast device. A speaker group made in the device maker's app
+  unless it is already kept as a Cast device; then its AirPlay receiver is not listed. A speaker group made in the device maker's app
   announces itself as one more device and is one more row.
 - **Cast in Go, in soundtapd** (`internal/cast`). A session connects, asks the device's status
   and gives up with "in use" when anything but its idle screen runs (SoundTap does not take a
@@ -33,7 +35,9 @@ per session.
   pings it every 5 s, asking how far it has played; 15 s without a word is a dropped
   connection. The device certificate is not checked: its maker's authority is not a public
   one, and nothing secret goes over the connection. Closing a session stops the media
-  receiver, which frees the device; a device that stopped the session itself is left alone.
+  receiver, which frees the device, and so does a start that fails after the launch; a
+  device that stopped the session itself is left alone. A device that will not load a stream
+  it never fetched is unreachable and tried again, not "stopped by the device".
   No package is added to the image.
 - **The stream: WAV of the mix, for the device alone.** The mix as the Mixer hands it over,
   48000 Hz 16-bit stereo with no conversion, behind a WAV header that never ends: 1.5 Mbit/s
@@ -45,9 +49,11 @@ per session.
   take within a second is dropped, never queued without bound.
 - **Late, and honest about it.** The device sounds a block when it has played what it keeps
   before it. A session measures that from the device's status: what it was sent less how far
-  it says it has played. The delay line of ADR 0152 holds a block back here for whatever is
+  it says it has played, each measure moving the last an eighth of the way so the network's
+  jitter does not move the hold. The delay line of ADR 0152 holds a block back here for whatever is
   left of the leader's delay and the row's own delay after that buffer, nothing when the
-  buffer is longer, which it is on most devices (2 to 8 s against the leader's 1 s). The row
+  buffer is longer, which it is on most devices (the owner's Cast speaker keeps 1.2 to 1.4 s,
+  other models up to 8 s, against the leader's 1 s). The row
   then says `late` ("Plays later than the speakers"); it says `playing` only when the device
   has said it keeps little enough to sound with the group. Until it says, it is taken to keep
   2 s. The delay slider works as on an AirPlay row, within what the buffer leaves.
