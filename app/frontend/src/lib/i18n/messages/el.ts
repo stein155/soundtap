@@ -50,6 +50,7 @@ const el: Messages = {
   outputRefused: 'Δεν δέχεται αυτό το ηχείο',
   outputLost: 'Διακόπηκε από τη συσκευή',
   outputLate: 'Παίζει αργότερα από τα ηχεία',
+  outputMoved: 'Σε νέα διεύθυνση: ενεργοποιήστε για αναπαραγωγή εκεί',
   outputDelay: 'Καθυστέρηση',
   outputDelayOf: 'Καθυστέρηση: {name}',
   wifiLabel: 'Wi-Fi',

@@ -48,6 +48,7 @@ const ru: Messages = {
   outputRefused: 'Не принимает этот динамик',
   outputLost: 'Остановлено устройством',
   outputLate: 'Играет позже, чем динамики',
+  outputMoved: 'По новому адресу: включите, чтобы играть там',
   outputDelay: 'Задержка',
   outputDelayOf: 'Задержка: {name}',
   wifiLabel: 'Wi-Fi',

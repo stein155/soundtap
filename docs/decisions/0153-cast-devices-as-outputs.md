@@ -23,11 +23,18 @@ per session.
 - **Found while somebody looks.** The same search as for AirPlay looks for `_googlecast._tcp`
   too, each search on its own: a failed Cast search leaves the AirPlay rows and the Cast rows
   of the last list. A device is known by the `id` of its TXT record, dashes left out, and
-  named by `fn`. Only private and
-  link-local IPv4 addresses are dialled, a SoundTap speaker's address never; a device that is
-  an AirPlay receiver as well is listed once, as the AirPlay receiver, which plays in time,
-  unless it is already kept as a Cast device; then its AirPlay receiver is not listed. A speaker group made in the device maker's app
-  announces itself as one more device and is one more row.
+  named by `fn`. Only private and link-local IPv4 addresses are dialled, a SoundTap speaker's
+  address never; a device that is an AirPlay receiver as well is listed once, as the AirPlay
+  receiver, which plays in time, unless it is already kept as a Cast device; then its AirPlay
+  receiver is not listed. A speaker group made in the device maker's app announces itself as
+  one more device and is one more row.
+- **A kept output stays at the address it was switched on at.** Anybody on the network can
+  announce a device's id, Cast or AirPlay, so a search does not move a kept output: of two
+  announcements of one id the one at its address counts, and one found only at another
+  address is switched off and says `moved` ("At a new address: switch on to play there").
+  Switching it on again takes the new address. This replaces ADR 0151's "a search corrects
+  the address" for AirPlay rows too; a device that only got a new address from the router
+  costs one tap.
 - **Cast in Go, in soundtapd** (`internal/cast`). A session connects, asks the device's status
   and gives up with "in use" when anything but its idle screen runs (SoundTap does not take a
   device from whoever uses it; tried again every 30 s). A default media receiver that plays

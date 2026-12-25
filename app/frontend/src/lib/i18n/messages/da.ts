@@ -47,6 +47,7 @@ const da: Messages = {
   outputRefused: 'Accepterer ikke denne højttaler',
   outputLost: 'Stoppet af enheden',
   outputLate: 'Spiller senere end højttalerne',
+  outputMoved: 'På en ny adresse: tænd for at spille der',
   outputDelay: 'Forsinkelse',
   outputDelayOf: 'Forsinkelse for {name}',
   wifiLabel: 'Wi-Fi',

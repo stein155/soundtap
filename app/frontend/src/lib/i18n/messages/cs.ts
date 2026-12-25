@@ -47,6 +47,7 @@ const cs: Messages = {
   outputRefused: 'Tento reproduktor nepřijímá',
   outputLost: 'Zastaveno zařízením',
   outputLate: 'Hraje později než reproduktory',
+  outputMoved: 'Na nové adrese: zapněte pro přehrávání tam',
   outputDelay: 'Zpoždění',
   outputDelayOf: 'Zpoždění: {name}',
   wifiLabel: 'Wi-Fi',

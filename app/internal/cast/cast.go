@@ -111,6 +111,12 @@ type Session struct {
 	streams  atomic.Int64
 	written  atomic.Int64
 	buffered atomic.Int64
+	// One request takes blocks at a time. carry is a block a request took after a newer one
+	// came, which the newer one sends first; newer is closed when a newer one comes.
+	takeMu  sync.Mutex
+	carry   []byte
+	newerMu sync.Mutex
+	newer   chan struct{}
 	// played is set once the device has said it plays the stream.
 	played atomic.Bool
 
@@ -198,7 +204,7 @@ func (s *Session) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// written goes on counting: the device counts how far it has played from the start of
 	// the media session, not of the request.
-	stream := s.streams.Add(1)
+	stream, newer := s.takeOver()
 
 	control := http.NewResponseController(w)
 	data, pcm := wavHeader(), false
@@ -219,18 +225,14 @@ func (s *Session) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			s.written.Add(int64(len(data)))
 		}
 
-		select {
-		case <-s.done:
-			return
-		case <-r.Context().Done():
-			return
-		case data = <-s.queue:
-			pcm = true
+		var more bool
 
-			if s.streams.Load() != stream {
-				return // a newer request has the stream
-			}
+		data, more = s.next(r.Context(), stream, newer)
+		if !more {
+			return
 		}
+
+		pcm = true
 	}
 }
 
@@ -283,6 +285,54 @@ func (s *Session) HungUp() bool { return s.hungUp.Load() }
 // Close stops the media receiver, which frees the device, and ends the session. It may be
 // called more than once.
 func (s *Session) Close() { s.end(false) }
+
+// takeOver gives the stream to a new request: its number, and what tells it a newer one
+// came.
+func (s *Session) takeOver() (int64, <-chan struct{}) {
+	s.newerMu.Lock()
+	defer s.newerMu.Unlock()
+
+	if s.newer != nil {
+		close(s.newer)
+	}
+
+	s.newer = make(chan struct{})
+
+	return s.streams.Add(1), s.newer
+}
+
+// next is the next block for request stream, and false once the stream is not its own or
+// the session is over. No block is lost when the device fetches the stream again.
+func (s *Session) next(ctx context.Context, stream int64, newer <-chan struct{}) ([]byte, bool) {
+	s.takeMu.Lock()
+	defer s.takeMu.Unlock()
+
+	if s.streams.Load() != stream {
+		return nil, false
+	}
+
+	if data := s.carry; data != nil {
+		s.carry = nil
+
+		return data, true
+	}
+
+	select {
+	case data := <-s.queue:
+		if s.streams.Load() != stream {
+			s.carry = data // a newer request came meanwhile: it is the newer one's
+
+			return nil, false
+		}
+
+		return data, true
+	case <-newer:
+	case <-s.done:
+	case <-ctx.Done():
+	}
+
+	return nil, false
+}
 
 // changeVolume sends one change of the device's volume: a level or a mute, never both.
 func (s *Session) changeVolume(change *volume) error {

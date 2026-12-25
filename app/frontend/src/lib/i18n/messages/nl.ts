@@ -48,6 +48,7 @@ const nl: Messages = {
   outputRefused: 'Accepteert deze speaker niet',
   outputLost: 'Gestopt door het apparaat',
   outputLate: 'Speelt later dan de speakers',
+  outputMoved: 'Op een nieuw adres: zet aan om daar te spelen',
   outputDelay: 'Vertraging',
   outputDelayOf: 'Vertraging van {name}',
   wifiLabel: 'Wifi',

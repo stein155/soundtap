@@ -49,6 +49,7 @@ const hu: Messages = {
   outputRefused: 'Nem fogadja el ezt a hangszórót',
   outputLost: 'Az eszköz leállította',
   outputLate: 'Később szól, mint a hangszórók',
+  outputMoved: 'Új címen: kapcsolja be, hogy ott szóljon',
   outputDelay: 'Késleltetés',
   outputDelayOf: 'Késleltetés: {name}',
   wifiLabel: 'Wi-Fi',

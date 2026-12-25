@@ -657,6 +657,44 @@ func TestNetworkDropIsNotAHangUp(t *testing.T) {
 	}
 }
 
+// A device that fetches the stream again gets it on from where the first request stopped:
+// no block is lost between the two.
+func TestRefetchLosesNothing(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	eventually(t, func() bool { return session.streams.Load() == 1 })
+
+	for value := range int16(5) {
+		session.Write(block(value), 0)
+		time.Sleep(time.Millisecond)
+	}
+
+	eventually(t, func() bool { return len(device.fetched()) == 44+5*audio.BlockBytes })
+
+	device.mu.Lock()
+	url := device.url
+	device.mu.Unlock()
+
+	go device.fetch(url) //nolint:nolintlint // the device again
+
+	eventually(t, func() bool { return session.streams.Load() == 2 })
+
+	for value := range int16(5) {
+		session.Write(block(5+value), 0)
+		time.Sleep(time.Millisecond)
+	}
+
+	eventually(t, func() bool { return len(device.fetched()) == 2*44+10*audio.BlockBytes })
+
+	again := device.fetched()[2*44+5*audio.BlockBytes:]
+	if got := int16(binary.LittleEndian.Uint16(again[audio.BlockBytes/2:])); got != 5 {
+		t.Fatalf("the second request starts with block %d, want 5", got)
+	}
+}
+
 // The stream answers the device's address alone, and on its own path alone.
 func TestStreamOnlyForTheDevice(t *testing.T) {
 	t.Parallel()

@@ -48,6 +48,15 @@ const cast = multiroomClient({
   percent: 20,
   state: 'late',
 });
+const moved = multiroomClient({
+  id: 'cast-ffffffffffffffffffffffffffffffff',
+  kind: 'cast',
+  name: 'Zolderradio',
+  connected: true,
+  member: false,
+  percent: 20,
+  state: 'moved',
+});
 // A leader from before kind lists its speakers without one.
 const olderSpeaker = multiroomClient({ id: 'soundtap-oud', deviceId: 'oud', member: true });
 Reflect.deleteProperty(olderSpeaker, 'kind');
@@ -140,10 +149,12 @@ describe('Others', () => {
   });
 
   it('asks the leader to look for outputs, and says what one is doing', async () => {
-    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone, airplay, cast]);
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone, airplay, cast, moved]);
     const view = renderWithI18n(<Others lead={lead} />);
     await open(view);
     expect(multiroom.findOutputs).toHaveBeenCalledWith('zolder');
+    // One found at another address than it was switched on at is off, and says so.
+    expect(view.getByText('At a new address: switch on to play there')).toBeInTheDocument();
     expect(view.getByText('In use by another device')).toBeInTheDocument();
     // A Cast device that keeps more than the group's delay says so, and has its delay too.
     expect(view.getByText('Plays later than the speakers')).toBeInTheDocument();

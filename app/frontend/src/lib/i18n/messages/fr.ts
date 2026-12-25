@@ -49,6 +49,7 @@ const fr: Messages = {
   outputRefused: 'N’accepte pas cette enceinte',
   outputLost: 'Arrêté par l’appareil',
   outputLate: 'Joue plus tard que les enceintes',
+  outputMoved: 'À une nouvelle adresse : activez pour y jouer',
   outputDelay: 'Retard',
   outputDelayOf: 'Retard : {name}',
   wifiLabel: 'Wi-Fi',

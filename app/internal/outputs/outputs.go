@@ -54,6 +54,7 @@ const (
 	StateRefused     = "refused"     // it wants a password or encryption this speaker has not
 	StateBusy        = "busy"        // something else plays on it; tried again
 	StateLost        = "lost"        // it hung up: something else took it
+	StateMoved       = "moved"       // found at another address; off until switched on there
 )
 
 // ErrFull answers a switch-on past MaxOn.
@@ -67,7 +68,8 @@ type Device struct {
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
 	Name string `json:"name"`
-	// Addr is where it was last found; a search corrects it.
+	// Addr is where it was switched on; a search that finds it elsewhere does not follow
+	// (moved).
 	Addr      netip.AddrPort `json:"addr"`
 	AuthSetup bool           `json:"authSetup"`
 	On        bool           `json:"on"`
@@ -137,6 +139,9 @@ type device struct {
 	resampler *audio.Resampler
 	dialing   bool
 	retry     time.Time // no dial before this
+	// moved is where a search found it since, not followed: anybody on the network can
+	// announce an output's id. Switching it on again takes it.
+	moved netip.AddrPort
 	// The delay line: the session is fed the block next, which is hold blocks behind the
 	// newest; fed is false until the first one.
 	hold int
@@ -311,9 +316,18 @@ func (h *Hub) SetMember(output string, member bool) error {
 	}
 
 	dev.On, dev.state, dev.retry = member, "", time.Time{}
-	if member {
+
+	switch {
+	case member && dev.moved.IsValid():
+		// Switched on where it was found since: the user takes the new address.
+		dev.Addr, dev.moved, dev.state = dev.moved, netip.AddrPort{}, StateIdle
+	case member:
 		dev.state = StateIdle
-	} else {
+	case dev.moved.IsValid():
+		release(dev)
+
+		dev.state = StateMoved
+	default:
 		release(dev)
 	}
 

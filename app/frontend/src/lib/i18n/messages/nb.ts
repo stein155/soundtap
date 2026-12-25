@@ -48,6 +48,7 @@ const nb: Messages = {
   outputRefused: 'Godtar ikke denne høyttaleren',
   outputLost: 'Stoppet av enheten',
   outputLate: 'Spiller senere enn høyttalerne',
+  outputMoved: 'På en ny adresse: slå på for å spille der',
   outputDelay: 'Forsinkelse',
   outputDelayOf: 'Forsinkelse for {name}',
   wifiLabel: 'Wi-Fi',

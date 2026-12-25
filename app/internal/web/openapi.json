@@ -6941,8 +6941,8 @@
           },
           "state": {
             "type": "string",
-            "enum": ["idle", "connecting", "playing", "late", "unreachable", "busy", "refused", "lost"],
-            "description": "On a row of kind airplay or cast: what its connection does. idle: switched on, and nothing plays, so the speaker is left free. late: a Cast device that plays, later than the group, because it keeps more of the stream before it plays than the group's delay. unreachable and busy (something else plays on it) are tried again while this speaker plays. refused (it wants a password or encryption) and lost (it hung up: something else took it, or it went away) switch the row off. Absent on a row that is off for no such reason."
+            "enum": ["idle", "connecting", "playing", "late", "unreachable", "busy", "refused", "lost", "moved"],
+            "description": "On a row of kind airplay or cast: what its connection does. idle: switched on, and nothing plays, so the speaker is left free. late: a Cast device that plays, later than the group, because it keeps more of the stream before it plays than the group's delay. unreachable and busy (something else plays on it) are tried again while this speaker plays. refused (it wants a password or encryption) and lost (it hung up: something else took it, or it went away) switch the row off. moved: the device announced itself at another address than the one it was switched on at; the row is switched off and plays nowhere until it is switched on again, which takes the new address (anybody on the network can announce a device's id). Absent on a row that is off for no such reason."
           },
           "delayMs": {
             "type": "integer",

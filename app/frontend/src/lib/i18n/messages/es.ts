@@ -50,6 +50,7 @@ const es: Messages = {
   outputRefused: 'No acepta este altavoz',
   outputLost: 'Detenido por el dispositivo',
   outputLate: 'Suena más tarde que los altavoces',
+  outputMoved: 'En una dirección nueva: actívalo para que suene allí',
   outputDelay: 'Retardo',
   outputDelayOf: 'Retardo de {name}',
   wifiLabel: 'Wi-Fi',

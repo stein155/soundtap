@@ -55,6 +55,7 @@ const STATE: Partial<Record<string, I18nKey>> = {
   refused: 'outputRefused',
   lost: 'outputLost',
   late: 'outputLate',
+  moved: 'outputMoved',
 };
 // The furthest an output's delay goes either way, the leader's own limit.
 const MAX_DELAY_MS = 1000;

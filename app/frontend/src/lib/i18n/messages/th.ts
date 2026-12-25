@@ -47,6 +47,7 @@ const th: Messages = {
   outputRefused: 'ไม่ยอมรับลำโพงนี้',
   outputLost: 'อุปกรณ์หยุดเล่นเอง',
   outputLate: 'เล่นช้ากว่าลำโพง',
+  outputMoved: 'พบที่อยู่ใหม่: เปิดเพื่อเล่นที่นั่น',
   outputDelay: 'หน่วงเวลา',
   outputDelayOf: 'หน่วงเวลาของ {name}',
   wifiLabel: 'Wi-Fi',

@@ -47,6 +47,7 @@ const ko: Messages = {
   outputRefused: '이 스피커를 받아들이지 않음',
   outputLost: '기기에서 중지됨',
   outputLate: '스피커보다 늦게 재생됨',
+  outputMoved: '새 주소에서 발견됨: 켜면 그곳에서 재생됩니다',
   outputDelay: '지연',
   outputDelayOf: '{name} 지연',
   wifiLabel: 'Wi-Fi',

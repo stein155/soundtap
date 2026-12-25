@@ -48,6 +48,7 @@ const ro: Messages = {
   outputRefused: 'Nu acceptă acest difuzor',
   outputLost: 'Oprit de dispozitiv',
   outputLate: 'Redă mai târziu decât difuzoarele',
+  outputMoved: 'La o adresă nouă: activați pentru a reda acolo',
   outputDelay: 'Întârziere',
   outputDelayOf: 'Întârziere pentru {name}',
   wifiLabel: 'Wi-Fi',

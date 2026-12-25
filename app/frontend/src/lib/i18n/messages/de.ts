@@ -51,6 +51,7 @@ const de: Messages = {
   outputRefused: 'Nimmt diesen Lautsprecher nicht an',
   outputLost: 'Vom Gerät beendet',
   outputLate: 'Spielt später als die Lautsprecher',
+  outputMoved: 'An einer neuen Adresse: einschalten, um dort zu spielen',
   outputDelay: 'Verzögerung',
   outputDelayOf: 'Verzögerung von {name}',
   wifiLabel: 'WLAN',

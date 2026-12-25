@@ -48,6 +48,7 @@ const sl: Messages = {
   outputRefused: 'Ne sprejme tega zvočnika',
   outputLost: 'Ustavila naprava',
   outputLate: 'Predvaja pozneje kot zvočniki',
+  outputMoved: 'Na novem naslovu: vklopite za predvajanje tam',
   outputDelay: 'Zakasnitev',
   outputDelayOf: 'Zakasnitev: {name}',
   wifiLabel: 'Wi-Fi',

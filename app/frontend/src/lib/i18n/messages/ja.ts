@@ -50,6 +50,7 @@ const ja: Messages = {
   outputRefused: 'このスピーカーを受け付けません',
   outputLost: '機器側で停止されました',
   outputLate: 'スピーカーより遅れて再生されます',
+  outputMoved: '新しいアドレスで見つかりました。オンにするとそこで再生します',
   outputDelay: '遅延',
   outputDelayOf: '{name}の遅延',
   wifiLabel: 'Wi-Fi',

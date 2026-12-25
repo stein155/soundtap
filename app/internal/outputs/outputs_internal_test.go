@@ -923,6 +923,51 @@ func TestKeptCastIsNotListedTwice(t *testing.T) {
 	}
 }
 
+// A kept output does not follow its id to another address: anybody on the network can
+// announce it. Next to its own announcement another is ignored; alone, the output is
+// switched off and marked moved, and switching it on again takes the new address.
+func TestKeptOutputDoesNotFollowItsID(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+
+	err := hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	spoof := instance("AABBCCDDEEFF", "Kitchen", "192.168.1.66:7000", map[string]string{"et": "0"})
+
+	env.mu.Lock()
+	env.instances = append(env.instances, spoof)
+	env.mu.Unlock()
+
+	hub.scan(t.Context())
+
+	if row := rowOf(t, hub, kitchen); !row.Member || row.IP != "192.168.1.20" || row.State == StateMoved {
+		t.Fatalf("next to its own announcement: %+v", row)
+	}
+
+	env.mu.Lock()
+	env.instances = []mdns.Instance{spoof}
+	env.mu.Unlock()
+
+	hub.scan(t.Context())
+
+	if row := rowOf(t, hub, kitchen); row.Member || row.IP != "192.168.1.20" || row.State != StateMoved {
+		t.Fatalf("alone at another address: %+v", row)
+	}
+
+	err = hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if row := rowOf(t, hub, kitchen); !row.Member || row.IP != "192.168.1.66" || row.State != StateIdle {
+		t.Fatalf("switched on there: %+v", row)
+	}
+}
+
 // A Cast device gets the mix as it is, from the newest block: it keeps seconds of its own,
 // and its row says it plays late. Once it says it keeps less than the leader's delay, the
 // rest is held back here, and it plays with the group.

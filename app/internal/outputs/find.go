@@ -144,7 +144,7 @@ func (h *Hub) addCasts(found map[string]Device, airplay map[netip.Addr]bool, cas
 	for i := range casts {
 		dev, ok := h.castDevice(&casts[i])
 		if _, kept := h.devices[dev.ID]; ok && (kept || !airplay[dev.Addr.Addr()]) {
-			found[dev.ID] = dev
+			h.put(found, &dev)
 		}
 	}
 }
@@ -182,20 +182,20 @@ func (h *Hub) scan(ctx context.Context) {
 	receivers, err := h.search(ctx, raopService)
 	casts, castErr := h.search(ctx, castService)
 
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.scanning, h.scanned = false, h.deps.Now()
+
 	found := make(map[string]Device, len(receivers)+len(casts))
 	airplay := map[netip.Addr]bool{}
 
 	for i := range receivers {
 		if dev, ok := h.receiver(&receivers[i]); ok {
-			found[dev.ID] = dev
+			h.put(found, &dev)
 			airplay[dev.Addr.Addr()] = true
 		}
 	}
-
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	h.scanning, h.scanned = false, h.deps.Now()
 
 	if err != nil {
 		// The last list stands: one failed search does not make every output gone.
@@ -219,13 +219,51 @@ func (h *Hub) scan(ctx context.Context) {
 	h.found = found
 
 	for id, dev := range h.devices {
-		seen, ok := found[id]
-		if !ok || (seen.Addr == dev.Addr && seen.Name == dev.Name && seen.AuthSetup == dev.AuthSetup) {
-			continue
+		if seen, ok := found[id]; ok {
+			h.follow(dev, &seen)
+		}
+	}
+}
+
+// put adds dev to found. Of two that announce one id, the one at the kept output's address
+// stays: another may be anybody on the network. The caller holds mu.
+func (h *Hub) put(found map[string]Device, dev *Device) {
+	if kept, ok := h.devices[dev.ID]; ok && kept.Addr.IsValid() && found[dev.ID].Addr == kept.Addr {
+		return
+	}
+
+	found[dev.ID] = *dev
+}
+
+// follow takes in where a search found the kept output dev. At its address it takes the
+// name and the encryption it announces. At another it is not followed: anybody on the
+// network can announce its id, and that must not take the sound elsewhere unseen. It is
+// switched off and marked moved, until the user switches it on there. The caller holds mu.
+func (h *Hub) follow(dev *device, seen *Device) {
+	if !dev.Addr.IsValid() {
+		dev.Addr, h.dirty = seen.Addr, true // never found before: nothing to keep to
+	}
+
+	if seen.Addr != dev.Addr {
+		if dev.moved != seen.Addr || dev.state != StateMoved {
+			release(dev)
+
+			dev.On, dev.moved, dev.state, dev.retry = false, seen.Addr, StateMoved, time.Time{}
+			h.deps.Log.Info("output found at another address", "id", dev.ID)
+			h.changed()
 		}
 
-		dev.Addr, dev.Name, dev.AuthSetup = seen.Addr, seen.Name, seen.AuthSetup
-		dev.retry = time.Time{}
+		return
+	}
+
+	if dev.moved.IsValid() {
+		// Back where it was switched on.
+		dev.moved, dev.state = netip.AddrPort{}, ""
+		h.dirty = true
+	}
+
+	if seen.Name != dev.Name || seen.AuthSetup != dev.AuthSetup {
+		dev.Name, dev.AuthSetup = seen.Name, seen.AuthSetup
 		h.dirty = true
 	}
 }

@@ -50,6 +50,7 @@ const af: Messages = {
   outputRefused: 'Aanvaar nie hierdie luidspreker nie',
   outputLost: 'Deur die toestel gestop',
   outputLate: 'Speel later as die luidsprekers',
+  outputMoved: 'Op ’n nuwe adres: skakel aan om daar te speel',
   outputDelay: 'Vertraging',
   outputDelayOf: 'Vertraging van {name}',
   wifiLabel: 'Wi-Fi',
