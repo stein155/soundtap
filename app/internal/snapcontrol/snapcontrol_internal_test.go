@@ -8,10 +8,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -323,5 +325,67 @@ func TestStopHangsUpAndStopsListening(t *testing.T) {
 		_ = conn.Close()
 
 		t.Error("the port still takes connections after Stop")
+	}
+}
+
+// flakyListener fails its first Accept as a listener out of file descriptors does.
+type flakyListener struct {
+	net.Listener
+
+	failed bool
+}
+
+func (f *flakyListener) Accept() (net.Conn, error) {
+	if !f.failed {
+		f.failed = true
+
+		return nil, syscall.EMFILE
+	}
+
+	conn, err := f.Listener.Accept()
+	if err != nil {
+		return nil, fmt.Errorf("accept: %w", err)
+	}
+
+	return conn, nil
+}
+
+// A failed Accept other than Stop's close is waited out: the stand-in still answers after
+// it, and Stop still ends it.
+func TestAcceptOutlivesAFailedAccept(t *testing.T) {
+	t.Parallel()
+
+	srv := standIn(t)
+	srv.Stop()
+
+	inner, err := new(net.ListenConfig).Listen(t.Context(), "tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	flaky := &flakyListener{Listener: inner}
+
+	srv.mu.Lock()
+	srv.ln = flaky
+	srv.mu.Unlock()
+
+	done := make(chan struct{})
+
+	go func() {
+		srv.accept(flaky)
+		close(done)
+	}()
+
+	reply := dial(t, srv).ask(t, `{"id":1,"jsonrpc":"2.0","method":"Server.GetRPCVersion"}`+"\n")
+	if reply["result"] == nil {
+		t.Fatalf("reply %v after a failed accept, want the version", reply)
+	}
+
+	srv.Stop()
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("accept still running after Stop")
 	}
 }

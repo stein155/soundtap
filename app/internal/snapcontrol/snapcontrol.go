@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -56,6 +57,14 @@ const (
 	serverProtocol  = 1
 	controlProtocol = 1
 	rpcMajor        = 2
+)
+
+// How long accept waits after a failed Accept before it tries again: acceptRetryFirst,
+// then acceptRetryGrowth times the last wait, up to acceptRetryLast.
+const (
+	acceptRetryFirst  = 5 * time.Millisecond
+	acceptRetryLast   = time.Second
+	acceptRetryGrowth = 2
 )
 
 // JSON-RPC error codes.
@@ -160,12 +169,27 @@ func (s *Server) Addr() net.Addr {
 	return s.ln.Addr()
 }
 
+// accept serves listener until Stop closes it. Any other Accept error (out of file
+// descriptors, say) is waited out and tried again, as net/http does: returning would leave
+// Listening true with nobody accepting until the speaker stops leading.
 func (s *Server) accept(listener net.Listener) {
+	var delay time.Duration
+
 	for {
 		conn, err := listener.Accept()
-		if err != nil {
+		if errors.Is(err, net.ErrClosed) {
 			return
 		}
+
+		if err != nil {
+			delay = min(max(acceptRetryGrowth*delay, acceptRetryFirst), acceptRetryLast)
+			s.log.Warn("snapcast control stand-in: accept", "err", err, "retry", delay)
+			time.Sleep(delay)
+
+			continue
+		}
+
+		delay = 0
 
 		host, ok := s.admit(conn)
 		if !ok {
