@@ -140,7 +140,8 @@ func wlaLevelAt(steps []wlaStep, elapsed time.Duration) int {
 		return 0
 	}
 
-	into := int(elapsed.Milliseconds()) % total
+	// The remainder first: int has 32 bits on the speaker, which 24.8 days of milliseconds fill.
+	into := int(elapsed.Milliseconds() % int64(total))
 	for _, s := range steps {
 		if into < s.ms {
 			return s.level
@@ -315,7 +316,8 @@ func wlaNextStep(steps []wlaStep, elapsed time.Duration) time.Duration {
 		return 0
 	}
 
-	into := int(elapsed.Milliseconds()) % total
+	// The remainder first: int has 32 bits on the speaker, which 24.8 days of milliseconds fill.
+	into := int(elapsed.Milliseconds() % int64(total))
 	for _, s := range steps {
 		if into < s.ms {
 			return time.Duration(s.ms-into) * time.Millisecond
