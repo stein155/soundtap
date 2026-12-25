@@ -190,7 +190,9 @@ func TestRapidSwitchesRunOneAtATime(t *testing.T) {
 }
 
 // busWriter stands in for a source's writer on the bus: it keeps writing for drain after
-// it was told to stop, as a writer empties its pipe.
+// it was told to stop, as a writer empties its pipe. It writes a block each time the bus is
+// looked at while it writes, so a check can never see a quiet bus before it stopped, however
+// late the runner schedules a goroutine.
 type busWriter struct {
 	bytes   atomic.Uint64
 	writing atomic.Bool
@@ -200,21 +202,18 @@ func (w *busWriter) start(stop <-chan struct{}, drain time.Duration) {
 	w.writing.Store(true)
 
 	go func() {
-		var until <-chan time.Time
-
-		for {
-			select {
-			case <-stop:
-				stop, until = nil, time.After(drain)
-			case <-until:
-				w.writing.Store(false)
-
-				return
-			case <-time.After(5 * time.Millisecond):
-				w.bytes.Add(audio.BlockBytes)
-			}
-		}
+		<-stop
+		time.Sleep(drain)
+		w.writing.Store(false)
 	}()
+}
+
+func (w *busWriter) health() audio.Health {
+	if w.writing.Load() {
+		w.bytes.Add(audio.BlockBytes)
+	}
+
+	return audioHealthOf(w.bytes.Load(), 0)
 }
 
 // No source starts while the one before it still holds the bus: the handoff returns once
@@ -230,9 +229,9 @@ func TestNoSourceStartsWhileTheBusIsHeld(t *testing.T) {
 	processes := supervise.NewProcesses()
 	processes.Register(sourceBluetooth, func() { close(stop) }, nil) // returns before the writer is done
 
-	health := func() audio.Health { return audioHealthOf(writer.bytes.Load(), 0) }
 	pub := &published{mu: sync.Mutex{}, sources: nil}
-	testSwitch := newTestSwitch(processes, func() { waitBusQuiet(health, 40*time.Millisecond, 5*time.Second) }, pub)
+	quiet := func() { waitBusQuiet(writer.health, 40*time.Millisecond, 5*time.Second) }
+	testSwitch := newTestSwitch(processes, quiet, pub)
 
 	second := make(chan bool)
 
