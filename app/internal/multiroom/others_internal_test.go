@@ -6,9 +6,11 @@ package multiroom
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/snapcast"
 )
@@ -312,5 +314,62 @@ func TestMuteNewcomersMutesOnlyAnUnaddedDevice(t *testing.T) {
 	if len(active)+len(serve)+len(asked)+len(fake.latency) != 0 {
 		t.Fatalf("a connect changed more than the mute: active %v serve %v asked %v latency %v",
 			active, serve, asked, fake.latency)
+	}
+}
+
+// snapserver keeps every client it ever saw, and any host on the network can connect to the
+// stream port while this speaker leads, under any id. The watch tick forgets the clients
+// outside the group that are gone: those the Group page no longer shows (offline longer than
+// forgetAfter) at once, and every one of them when the list grows past strangerRoom, so a
+// burst of made-up clients leaves no lasting trace. The group's own members stay, connected
+// or not, with the membership a follower comes back to; so does a device that is there.
+func TestSyncListenersForgetsGoneOutsiders(t *testing.T) {
+	t.Parallel()
+
+	nowSec := time.Now().Unix()
+	seen := func(client snapcast.ClientInfo, ago time.Duration) snapcast.ClientInfo {
+		client.LastSeen.Sec = nowSec - int64(ago/time.Second)
+
+		return client
+	}
+	local := []snapcast.ClientInfo{
+		othersClient("soundtap-local", true, true),
+		seen(othersClient("soundtap-keuken", false, false), 3*time.Hour), // a member in standby
+		seen(othersClient("old-phone", false, false), 3*time.Hour),       // an added device, away
+	}
+	groups := append(make([]snapcast.Group, 0, 44), []snapcast.Group{
+		{ID: "g-local", Clients: local},
+		{ID: "g-gone", Clients: []snapcast.ClientInfo{seen(othersClient("gone-phone", false, false), 2*time.Hour)}},
+		{ID: "g-left", Clients: []snapcast.ClientInfo{seen(othersClient("left-phone", false, false), time.Minute)}},
+		{ID: "g-here", Clients: []snapcast.ClientInfo{othersClient("here-phone", true, true)}},
+	}...)
+
+	var (
+		active, serve []bool
+		asked         []string
+	)
+
+	fake := &othersFake{status: snapcast.Status{Groups: groups}}
+	SyncListeners(context.Background(), othersEnv(fake, &active, &serve, &asked))
+
+	if !slices.Equal(fake.deleted, []string{"gone-phone"}) {
+		t.Fatalf("deleted %v, want only the phone gone for longer than the page shows it", fake.deleted)
+	}
+
+	// A burst: more made-up clients than a household has (strangerRoom), each gone a moment later.
+	for i := range 40 {
+		id := fmt.Sprintf("burst-%d", i)
+		groups = append(groups, snapcast.Group{
+			ID: "g-" + id, Clients: []snapcast.ClientInfo{seen(othersClient(id, false, false), time.Second)},
+		})
+	}
+
+	fake = &othersFake{status: snapcast.Status{Groups: groups}}
+	SyncListeners(context.Background(), othersEnv(fake, &active, &serve, &asked))
+
+	if len(fake.deleted) != 42 || slices.Contains(fake.deleted, "here-phone") ||
+		slices.Contains(fake.deleted, "soundtap-keuken") || slices.Contains(fake.deleted, "old-phone") ||
+		!slices.Contains(fake.deleted, "left-phone") {
+		t.Fatalf("deleted %d: %v, want every disconnected client outside the group", len(fake.deleted), fake.deleted)
 	}
 }
