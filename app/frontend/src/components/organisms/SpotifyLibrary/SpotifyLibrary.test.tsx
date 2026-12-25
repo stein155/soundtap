@@ -300,6 +300,24 @@ describe('SpotifyLibrary', () => {
     expect(rows().map((row) => row.childElementCount)).toEqual([(plain[0] ?? 0) + 1, plain[1]]);
   });
 
+  // The speaker's artist need not be the show: its publisher, or nothing at all.
+  it.each(['Lex Fridman', ''])(
+    'marks the one episode of that name whatever the speaker calls its artist (%s)',
+    (artist) => {
+      const found = { ...FOUND, episodes: [EPISODE] };
+      const l = library({ trail: [], page: null, search: search({ query: 'lex', found }) });
+      const { rerender } = render(<SpotifyLibrary library={l} player={IDLE} {...inSearch} />);
+      const row = () => screen.getByRole('button', { name: /^#507/u });
+      const plain = row().childElementCount;
+      const playing: Player = {
+        status: 'playing',
+        station: { name: EPISODE.name, art: '', tuneInId: '', track: EPISODE.name, artist },
+      };
+      rerender(<SpotifyLibrary library={l} player={playing} {...inSearch} />);
+      expect(row().childElementCount).toBe(plain + 1);
+    }
+  );
+
   it('leaves the podcasts out of a pick for an alarm', () => {
     const found = { ...FOUND, shows: [LEX], episodes: [EPISODE] };
     const l = library({

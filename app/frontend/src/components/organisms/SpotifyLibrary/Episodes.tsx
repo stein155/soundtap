@@ -18,11 +18,16 @@ import type { Player } from '../../../lib/types';
 const released = (date: string | undefined): number | undefined =>
   date?.length === 10 ? Date.parse(`${date}T00:00`) : undefined;
 
-// Whether the speaker plays this episode. It has no URI there (no preset can hold it), so it
-// goes by its name, and by its show's where both name one: two shows have episodes named alike.
-const plays = (episode: SpotifyEpisode, station: Player['station']): boolean =>
-  episode.name === station?.track &&
-  (!episode.show?.name || !station.artist || episode.show.name === station.artist);
+// The episodes the speaker plays. An episode has no URI there (no preset can hold it), so it
+// goes by its name. Two shows have episodes named alike: the show then decides between them,
+// where the speaker names it. It only ever decides between rows: the speaker gives no artist
+// for a Spotify episode today (librespot names the show apart, and the hook sends the
+// artists), and a name that is not the show's must not leave the playing row unmarked.
+function playing(episodes: SpotifyEpisode[], station: Player['station']): SpotifyEpisode[] {
+  const named = episodes.filter((episode) => episode.name === station?.track);
+  const ofShow = named.filter((episode) => episode.show?.name === station?.artist);
+  return named.length > 1 && ofShow.length > 0 ? ofShow : named;
+}
 
 // A Spotify podcast's episodes, in the same lines as SoundTap's own podcasts. An episode
 // plays on its own, as a song found does; Spotify plays no podcast on after it. withShow:
@@ -40,6 +45,7 @@ export function Episodes({
 }): ReactElement | null {
   const { t, lang } = useI18n();
   if (episodes.length === 0) return null;
+  const on = playing(episodes, player.station);
   return (
     <SheetGroup title={t('podEpisodes')}>
       {episodes.map((episode) => (
@@ -66,7 +72,7 @@ export function Episodes({
               { name: episode.name, artist: episode.show?.name ?? '', artwork: episode.artwork }
             );
           }}
-          state={plays(episode, player.station) ? rowState(player.status) : 'idle'}
+          state={on.includes(episode) ? rowState(player.status) : 'idle'}
         />
       ))}
     </SheetGroup>
