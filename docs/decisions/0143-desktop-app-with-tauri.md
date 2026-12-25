@@ -25,9 +25,9 @@ buttons on the right, GNOME's round ones on Linux.
 
 `.github/workflows/desktop.yml` builds the macOS (universal `.dmg`), Windows (NSIS `-setup.exe`)
 and Linux (`.AppImage`, `.deb`) apps on every push that changes the desktop app's own files (its
-tree, the web UI's desktop-only sources, its lockfiles and build setup; not every web UI change,
-owner decision 2026-12-25), and adds them to every
-release through `release-all.yml`, beside the speaker release and not before it: a failing desktop
+tree, the web UI's desktop-only sources, its lockfiles, build setup and workflow; not every web UI
+change, owner decision 2026-12-25), and adds them to every release through `release-all.yml`,
+beside the speaker release and not before it: a failing desktop
 build never holds back a speaker release (owner decision, 2026-12-18). They are not signed yet;
 macOS gets an ad-hoc signature.
 

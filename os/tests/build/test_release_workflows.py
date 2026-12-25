@@ -319,14 +319,22 @@ class ReleaseAllTest(unittest.TestCase):
         from release-all.yml's call, which no push filter touches.
         """
         push = desktop.split("\non:\n")[1].split("\n  workflow_dispatch:")[0]
-        self.assertIn('      - "app/desktop/**"\n', push)
-        self.assertNotIn('"app/frontend/**"', push)
-        for name, text in (("release.yml", release), ("release-all.yml", release_all), ("build-wait.sh", build_wait),
-                           ("draft.sh", draft)):
-            with self.subTest(name):
-                self.assertEqual(set(re.findall(r"-w (\S+)", text)) - {"build-stu.yml", "build.yml"}, set())
-                self.assertNotRegex(text, r"check-runs|check-suites|statusCheckRollup|commits/[^ ]*/status")
-        self.assertIn("    uses: ./.github/workflows/desktop.yml\n", job_of(release_all, "desktop"))
+        self.assertEqual(re.findall(r'      - "(.*)"', push), [
+            "app/desktop/**", "app/frontend/src/desktop/**", "!app/frontend/src/desktop/**/*.test.*",
+            "app/frontend/src/**/*.desktop.*", "app/frontend/tsconfig.json", "app/frontend/tsconfig.desktop*.json",
+            "app/frontend/vite.config.mjs", "app/frontend/index.html", "app/frontend/public/**",
+            "app/frontend/package.json", "app/frontend/package-lock.json", ".github/workflows/desktop.yml"])
+        tooling = [(path.name, path.read_text()) for path in (root / "tools/release").iterdir() if path.is_file()]
+        tooling += [(path.name, path.read_text()) for path in (root / ".github/workflows").glob("*.yml")]
+        for name, text in tooling:
+            for line in text.splitlines():
+                with self.subTest(name, line=line):
+                    # Every list of runs names CI or Build; nothing reads a commit's checks or statuses.
+                    if "gh run list" in line:
+                        self.assertRegex(line, r" -w (build|build-stu)\.yml ")
+                    self.assertNotRegex(line, r"check-runs|check-suites|statusCheckRollup|/status\b|actions/workflows/")
+                    if name != "desktop.yml" and not line.lstrip().startswith("#"):
+                        self.assertNotIn("desktop.yml", line.replace("uses: ./.github/workflows/desktop.yml", ""))
 
     def test_the_app_goes_to_the_open_test_after_the_publish(self) -> None:
         """An alpha's app is built beside the speaker build and goes to Play's beta track after publish-os (so after the rollout approval).
