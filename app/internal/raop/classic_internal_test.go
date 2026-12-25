@@ -14,8 +14,9 @@ import (
 	"time"
 )
 
-// The classic receiver check (tools/dev/raop-receiver/) runs this test next to an unpatched
-// shairport-sync built without AirPlay 2, whose stdout backend writes what it plays to a file.
+// The receiver checks (tools/dev/raop-receiver/) run these tests next to an unpatched
+// shairport-sync, built without AirPlay 2 for the classic test and with it (and its PTP clock
+// daemon) for the AirPlay 2 test, whose stdout backend writes what it plays to a file.
 const (
 	envReceiver = "SOUNDTAP_RAOP_RECEIVER"
 	envOutput   = "SOUNDTAP_RAOP_OUTPUT"
@@ -48,9 +49,25 @@ func patternIndex(frame []byte, want int) bool {
 func TestClassicReceiver(t *testing.T) {
 	t.Parallel()
 
+	playIntoReceiver(t, false)
+}
+
+// TestAirPlay2Receiver is the same against an AirPlay 2 receiver: pairing, the encrypted
+// dialogue and audio, and PTP timing are what an independent receiver takes too.
+func TestAirPlay2Receiver(t *testing.T) {
+	t.Parallel()
+
+	playIntoReceiver(t, true)
+}
+
+// playIntoReceiver plays the numbered stream into the receiver the environment names and
+// checks what it played.
+func playIntoReceiver(t *testing.T, airplay2 bool) {
+	t.Helper()
+
 	at, output := os.Getenv(envReceiver), os.Getenv(envOutput)
 	if at == "" || output == "" {
-		t.Skip("needs a classic receiver: tools/dev/raop-receiver/check.sh")
+		t.Skip("needs a receiver: tools/dev/raop-receiver/check.sh")
 	}
 
 	addr, err := netip.ParseAddrPort(at)
@@ -58,7 +75,7 @@ func TestClassicReceiver(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sender, err := Dial(t.Context(), Receiver{Addr: addr, AuthSetup: false}, slog.Default())
+	sender, err := Dial(t.Context(), Receiver{Addr: addr, AuthSetup: false, AirPlay2: airplay2}, slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +102,9 @@ func TestClassicReceiver(t *testing.T) {
 		<-tick.C
 	}
 
-	// The last frame sounds Latency after it was written; the receiver then plays it out.
-	time.Sleep(Latency + time.Second)
+	// The last frame sounds Latency after it was written, an AirPlay 2 receiver's a quarter
+	// second later still; the receiver then plays it out.
+	time.Sleep(Latency + 2*time.Second)
 	sender.Close()
 
 	heard, err := os.ReadFile(output)

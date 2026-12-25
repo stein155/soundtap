@@ -29,6 +29,7 @@ const (
 
 	ptpHeaderBytes   = 34
 	ptpSyncBytes     = 44
+	ptpFollowUpBytes = 76
 	ptpAnnounceBytes = 64
 	// The first byte: transportSpecific 1, as AirPlay's own masters send, and the type.
 	ptpTransport = 0x10
@@ -44,7 +45,7 @@ const (
 	ptpControlFollowUp = 2
 	ptpControlAnnounce = 5
 	ptpLogEighth       = 0xfd // -3: every 125 ms
-	ptpLogSecond       = 0
+	ptpLogQuarter      = 0xfe // -2: every 250 ms
 
 	// Announce's dataset: a UTC offset of 37 s, middle priorities, an unknown clock class
 	// and accuracy, and an internal oscillator as the source.
@@ -55,9 +56,17 @@ const (
 	ptpVariance   = 0xffff
 	ptpOscillator = 0xa0
 
+	// The Follow_Up information TLV of IEEE 802.1AS, all of whose values are zero: an
+	// organisation extension (3) of 28 bytes from 00-80-C2, subtype 1.
+	ptpTLVExtension = 3
+	ptpTLVBytes     = 28
+	ptpTLVOrg       = "\x00\x80\xc2"
+	ptpTLVSubtype   = 1
+
 	ptpSyncEvery = 125 * time.Millisecond
-	// ptpAnnounceTicks is how many syncs go out for each Announce: one a second.
-	ptpAnnounceTicks = 8
+	// ptpAnnounceTicks is how many syncs go out for each Announce: four a second, as the
+	// receiver drops Sync until an Announce came after the sender's address was named to it.
+	ptpAnnounceTicks = 2
 	// ptpDrainBytes is the largest packet the raw socket is read for, to throw it away.
 	ptpDrainBytes = 2048
 )
@@ -119,7 +128,7 @@ func (m *ptpMaster) drain() {
 }
 
 // run sends an Announce, then a Sync and its Follow_Up every 125 ms and an Announce every
-// second.
+// 250 ms.
 func (m *ptpMaster) run() {
 	ticker := time.NewTicker(ptpSyncEvery)
 	defer ticker.Stop()
@@ -150,7 +159,7 @@ func (m *ptpMaster) header(kind byte, size int, seq uint16, control, flags, flag
 	msg := make([]byte, size)
 
 	msg[0], msg[1], msg[6], msg[7] = ptpTransport|kind, ptpVersion, flags, flags2
-	binary.BigEndian.PutUint16(msg[2:], uint16(size)) //nolint:gosec // G115: 44 or 64
+	binary.BigEndian.PutUint16(msg[2:], uint16(size)) //nolint:gosec // G115: 76 at most
 	binary.BigEndian.PutUint64(msg[20:], m.id)
 	binary.BigEndian.PutUint16(msg[28:], 1) // the port number
 	binary.BigEndian.PutUint16(msg[30:], seq)
@@ -162,7 +171,8 @@ func (m *ptpMaster) header(kind byte, size int, seq uint16, control, flags, flag
 
 // followUp gives the time sync seq went out.
 func (m *ptpMaster) followUp(seq uint16, sent time.Time) []byte {
-	msg := m.header(ptpFollowUp, ptpSyncBytes, seq, ptpControlFollowUp, 0, 0)
+	msg := m.header(ptpFollowUp, ptpFollowUpBytes, seq, ptpControlFollowUp, 0, 0)
+	tlv := msg[ptpSyncBytes:]
 	seconds := uint64(sent.Unix()) //nolint:gosec // G115: a time after 1970
 
 	// The seconds take 48 bits, the nanoseconds 32.
@@ -171,6 +181,10 @@ func (m *ptpMaster) followUp(seq uint16, sent time.Time) []byte {
 	binary.BigEndian.PutUint64(wide[:], seconds)
 	copy(msg[ptpHeaderBytes:], wide[2:])
 	binary.BigEndian.PutUint32(msg[ptpSyncBytes-4:], uint32(sent.Nanosecond())) //nolint:gosec // 0 to 999999999
+	binary.BigEndian.PutUint16(tlv, ptpTLVExtension)
+	binary.BigEndian.PutUint16(tlv[2:], ptpTLVBytes)
+	copy(tlv[4:], ptpTLVOrg)
+	tlv[9] = ptpTLVSubtype
 
 	return msg
 }
@@ -180,7 +194,7 @@ func (m *ptpMaster) announce(seq uint16) []byte {
 	msg := m.header(ptpAnnounce, ptpAnnounceBytes, seq, ptpControlAnnounce, 0, ptpTimescale)
 	body := msg[ptpHeaderBytes:]
 
-	msg[33] = ptpLogSecond
+	msg[33] = ptpLogQuarter
 
 	binary.BigEndian.PutUint16(body[10:], ptpUTCOffset)
 	body[13], body[14], body[15] = ptpPriority, ptpClass, ptpAccuracy
@@ -199,7 +213,7 @@ func (m *ptpMaster) send(port uint16, msg []byte) {
 
 	binary.BigEndian.PutUint16(pkt[0:], port)
 	binary.BigEndian.PutUint16(pkt[2:], port)
-	binary.BigEndian.PutUint16(pkt[4:], uint16(udpHeaderBytes+len(msg))) //nolint:gosec // G115: 72 at most
+	binary.BigEndian.PutUint16(pkt[4:], uint16(udpHeaderBytes+len(msg))) //nolint:gosec // G115: 84 at most
 
 	_, _ = m.conn.WriteTo(append(pkt, msg...), m.peer)
 }
