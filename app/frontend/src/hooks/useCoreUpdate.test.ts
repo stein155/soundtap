@@ -121,7 +121,7 @@ describe('useCoreUpdate', () => {
       restarting: true,
     });
     vi.mocked(api.getVersion).mockResolvedValueOnce(null).mockResolvedValueOnce(core('0.1.0'));
-    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
     await act(async () => result.current.install());
     await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_POLL_MS));
     expect(result.current.phase).toBe('error');
