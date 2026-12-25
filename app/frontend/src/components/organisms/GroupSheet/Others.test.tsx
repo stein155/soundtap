@@ -6,7 +6,6 @@ import { fireEvent, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../test/render';
 import { multiroomClient, room } from '../../../hooks/testFixtures';
 import * as multiroom from '../../../lib/api/multiroom';
-import type { MultiroomClient } from '../../../lib/types';
 import { Others } from './Others';
 
 vi.mock('../../../lib/api/multiroom', () => ({
@@ -29,10 +28,8 @@ const phone = multiroomClient({
 });
 const pc = multiroomClient({ id: 'pc', kind: 'snapcast', name: 'werkkamer', connected: false });
 // A leader from before kind lists its speakers without one.
-const olderSpeaker = {
-  ...multiroomClient({ id: 'soundtap-oud', deviceId: 'oud', member: true }),
-  kind: undefined,
-} as unknown as MultiroomClient;
+const olderSpeaker = multiroomClient({ id: 'soundtap-oud', deviceId: 'oud', member: true });
+Reflect.deleteProperty(olderSpeaker, 'kind');
 
 const open = async (view: ReturnType<typeof renderWithI18n>) => {
   const button = await view.findByRole('button', { name: /Other devices/u });

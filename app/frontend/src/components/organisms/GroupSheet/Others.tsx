@@ -124,7 +124,9 @@ function useOthers(lead: Room) {
     live.current = speaker;
     if (!visible) return undefined;
     void load();
-    const timer = setInterval(() => void load(), POLL_MS);
+    const timer = setInterval(() => {
+      void load();
+    }, POLL_MS);
     return () => clearInterval(timer);
   }, [load, speaker, visible]);
 
