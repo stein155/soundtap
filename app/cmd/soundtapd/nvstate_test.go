@@ -70,6 +70,8 @@ func nvFileReasons() map[string]string {
 		"soundtap/tunein-streams.json":        "",
 		"soundtap/outputs.json":               "",
 		"soundtap/multiroom-server":           "", // loaded in app/internal/web/nvstate_test.go
+		"soundtap/multiroom-leading":          "", // loaded in app/internal/web/nvstate_test.go
+		"soundtap/paired-clients.json":        "", // loaded in app/internal/web/nvstate_test.go
 		"soundtap/bar-source":                 "",
 		"soundtap/bar-audio-mode":             "",
 		"soundtap/bar-cec-mode":               "",
