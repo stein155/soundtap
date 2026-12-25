@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import { useRoomVolume } from './useRoomVolume';
 import type { SelectedRoom } from './useSelectedRoom';
@@ -19,6 +19,12 @@ const selection = (volume: number): SelectedRoom => {
 };
 
 describe('useRoomVolume', () => {
+  afterEach(async () => {
+    const api = await import('../lib/api');
+    vi.mocked(api.getVolume).mockReset();
+    vi.useRealTimers();
+  });
+
   it('counts a volume change from elsewhere, so a late unmute level is dropped', () => {
     const { result, rerender } = renderHook(({ s }) => useRoomVolume(s, false), {
       initialProps: { s: selection(0) },
@@ -134,8 +140,6 @@ describe('useRoomVolume', () => {
     expect(patch).toHaveBeenLastCalledWith('b', { volume: 80 });
     await vi.advanceTimersByTimeAsync(5000);
     expect(patch).toHaveBeenLastCalledWith('b', { volume: 40 });
-    vi.mocked(api.getVolume).mockReset();
-    vi.useRealTimers();
   });
 
   it('reads no follower back while a synced drag goes on, nor one the page has moved since', async () => {
@@ -154,7 +158,41 @@ describe('useRoomVolume', () => {
     result.current.showRoomVolume(must(s.members[0], 'the follower'), 0);
     await vi.advanceTimersByTimeAsync(5000);
     expect(patch).toHaveBeenLastCalledWith('b', { volume: 0 });
-    vi.mocked(api.getVolume).mockReset();
-    vi.useRealTimers();
+  });
+
+  it('still reads a follower back when another group is dragged before it rests', async () => {
+    vi.useFakeTimers();
+    const api = await import('../lib/api');
+    vi.mocked(api.getVolume).mockImplementation(async (speaker) =>
+      Promise.resolve(speaker === 'a2' ? 40 : null)
+    );
+    const patch = vi.fn();
+    const { result, rerender } = renderHook(({ s }) => useRoomVolume(s, true), {
+      initialProps: { s: group(['a1', 'a2'], 40, vi.fn(), patch) },
+    });
+    result.current.setGroupVolume(80);
+    rerender({ s: group(['b1', 'b2'], 20, vi.fn(), patch) });
+    result.current.setGroupVolume(30);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(patch).toHaveBeenCalledWith('a2', { volume: 40 });
+  });
+
+  it('draws nothing from a read back that a push for the follower overtook', async () => {
+    vi.useFakeTimers();
+    const api = await import('../lib/api');
+    vi.mocked(api.getVolume).mockImplementation(async () => Promise.resolve(40));
+    const patch = vi.fn();
+    const rooms = ['a', 'b'].map((id) => room({ id, name: id, volume: 40 }));
+    const s = selectedRoom({
+      lead: must(rooms[0], 'a leader'),
+      members: rooms.slice(1),
+      roomsState: { patch, readMark: () => () => false },
+      rooms,
+    });
+    const { result } = renderHook(() => useRoomVolume(s, true));
+    result.current.setGroupVolume(80);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(api.getVolume).toHaveBeenCalled();
+    expect(patch).toHaveBeenLastCalledWith('b', { volume: 80 });
   });
 });

@@ -137,6 +137,30 @@ describe('useRooms state polls', () => {
     expect(api.getVolume).not.toHaveBeenCalled();
   });
 
+  it('marks a read of a room stale once a push for that room lands', async () => {
+    vi.mocked(api.getDevices)
+      .mockReset()
+      .mockResolvedValue([
+        { id: 'a', name: 'A', ip: '', model: 'ST10', online: true, self: true },
+        { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+      ]);
+    vi.mocked(api.getVolume).mockReset().mockResolvedValue(5);
+    const { result } = renderHook(() => useRooms(null));
+    await waitFor(() => expect(result.current.rooms).toHaveLength(2));
+    const h = must(
+      vi.mocked(events.subscribeHousehold).mock.calls.at(-1),
+      'a household subscription'
+    )[0];
+    const a = result.current.readMark('a');
+    const b = result.current.readMark('b');
+    act(() => {
+      h.onOpen?.();
+      h.onState({ id: 'b', self: false }, { volume: 9 });
+    });
+    expect(a()).toBe(true);
+    expect(b()).toBe(false);
+  });
+
   it('asks nobody for groups or the device list while the household stream reports them', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
