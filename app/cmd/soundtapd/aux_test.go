@@ -109,7 +109,13 @@ func TestAuxCaptureYieldsTheBusBeforeTheStateChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The capture starts only when the test lets it: a preempt that comes while it starts
+	// must wait for it and end it.
+	entered, release := make(chan struct{}), make(chan struct{})
 	capture := func(ctx context.Context) *exec.Cmd {
+		close(entered)
+		<-release
+
 		return exec.CommandContext(ctx, "sh", "-c", `echo $$ > "$0"; exec sleep 30`, pidFile)
 	}
 
@@ -124,21 +130,56 @@ func TestAuxCaptureYieldsTheBusBeforeTheStateChanges(t *testing.T) {
 
 	go runAuxCapture(ctx, speaker, bus, capture, processes, slog.New(slog.DiscardHandler))
 
-	var pid int
+	<-entered
 
-	waitFor(t, "the capture", func() bool {
-		raw, _ := os.ReadFile(pidFile)
-		pid, _ = strconv.Atoi(strings.TrimSpace(string(raw)))
+	preempted := make(chan struct{})
 
-		return pid > 0
-	})
-	// runAuxCapture records the capture just after starting it, which may be after its pid.
-	time.Sleep(200 * time.Millisecond)
+	go func() {
+		processes.Preempt(sourceAux, sourceSpotify)
+		close(preempted)
+	}()
 
-	processes.Preempt(sourceAux, sourceSpotify)
+	select {
+	case <-preempted:
+		t.Fatal("the preempt returned while the capture was starting")
+	case <-time.After(50 * time.Millisecond):
+	}
 
-	if !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+	close(release)
+	<-preempted
+
+	raw, _ := os.ReadFile(pidFile)
+
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if pid > 0 && !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
 		t.Fatal("the capture still runs after the preempt returned")
+	}
+}
+
+// A capture runAuxCapture would start after a yield it had not yet seen is not started:
+// the source change that yielded took the amp after AUX's state was read.
+func TestAuxHoldRefusesAStartAfterAnUnseenYield(t *testing.T) {
+	t.Parallel()
+
+	var hold auxHold
+
+	gen := hold.generation()
+	hold.yield()
+
+	stop, done := hold.start(gen, func() (context.CancelFunc, <-chan struct{}) {
+		t.Fatal("started a capture after the yield")
+
+		return nil, nil
+	})
+	if stop != nil || done != nil {
+		t.Fatal("start after an unseen yield returned a capture")
+	}
+
+	stop, _ = hold.start(hold.generation(), func() (context.CancelFunc, <-chan struct{}) {
+		return func() {}, make(chan struct{})
+	})
+	if stop == nil {
+		t.Fatal("start after a seen yield refused")
 	}
 }
 
