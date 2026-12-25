@@ -278,6 +278,77 @@ func TestAlarmAPI(t *testing.T) {
 }
 
 // Switching off or deleting the alarm that rings dismisses it; another one does not.
+// An alarm that goes off once keeps the day it was given when it was saved. When the owner
+// then picks another town for the clock, that day is worked out again: the alarm rings the
+// next time its clock time comes in the new zone. Left as it was, the day could already be
+// over there, and the alarm was switched off without ringing, or it rang a day late.
+func TestAnAlarmForOnceMovesWithTheSpeakersZone(t *testing.T) {
+	t.Parallel()
+
+	for _, to := range []struct {
+		zone string
+		now  time.Time // when the zone changes; the speaker's zone was UTC
+		was  string
+		want string
+		ring time.Time // 07:00 in the new zone on the day wanted
+	}{
+		// 23:00 in UTC, 08:00 the next morning in Tokyo: 07:00 has passed there.
+		{
+			"Asia/Tokyo", time.Date(2026, 12, 21, 23, 0, 0, 0, time.UTC), "2026-12-22", "2026-12-23",
+			time.Date(2026, 12, 22, 22, 0, 5, 0, time.UTC),
+		},
+		// 08:00 in UTC, midnight in Los Angeles: 07:00 is still to come there today.
+		{
+			"America/Los_Angeles", time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC), "2026-12-23", "2026-12-22",
+			time.Date(2026, 12, 22, 15, 0, 5, 0, time.UTC),
+		},
+	} {
+		srv, _ := wakeServer(t, wake("days", 6, 7), settings.WakeAlarm{ID: "off", Time: "07:00", Slot: 2})
+		srv.clock = func() time.Time { return to.now }
+		handler := srv.Handler()
+
+		rec := radioDo(t, handler, http.MethodPost, "/api/alarms", `{"enabled":true,"time":"07:00","slot":2}`)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("POST /api/alarms = %d %s", rec.Code, rec.Body)
+		}
+
+		once := func() settings.WakeAlarm {
+			for _, alarm := range srv.settings.Get().WakeAlarms() {
+				if alarm.Enabled && len(alarm.Days) == 0 {
+					return alarm
+				}
+			}
+
+			t.Fatal("the alarm that goes off once is gone")
+
+			return settings.WakeAlarm{}
+		}
+
+		if got := once().Date; got != to.was {
+			t.Fatalf("%s: saved for %q, want %q", to.zone, got, to.was)
+		}
+
+		body := `{"display":{"clockOff":false,"hour12":false,"timezone":"` + to.zone + `"}}`
+		if rec = radioDo(t, handler, http.MethodPut, "/api/settings", body); rec.Code != http.StatusOK {
+			t.Fatalf("PUT /api/settings = %d %s", rec.Code, rec.Body)
+		}
+
+		if got := once().Date; got != to.want {
+			t.Errorf("%s: after the zone changed it is for %q, want %q", to.zone, got, to.want)
+		}
+
+		for _, alarm := range srv.settings.Get().WakeAlarms() {
+			if alarm.ID != once().ID && alarm.Date != "" {
+				t.Errorf("%s: alarm %q got the date %q", to.zone, alarm.ID, alarm.Date)
+			}
+		}
+
+		if !srv.checkAlarm(context.Background(), to.ring) {
+			t.Errorf("%s: it did not ring at 07:00 there on %s", to.zone, to.want)
+		}
+	}
+}
+
 func TestAlarmAPIDismissesTheRingingAlarm(t *testing.T) {
 	t.Parallel()
 
