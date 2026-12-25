@@ -48,6 +48,17 @@ function apiAddress(input) {
     : null;
 }
 
+// A page a speaker serves itself (the API reference, /api/docs) is not on the website: its
+// link goes to the site's page about the API instead. Before the press ends, so a middle
+// click and the link's menu get that address too.
+function offSpeaker(event) {
+  const link = event.target.closest?.("a[href]");
+  if (link && apiAddress(link.href))
+    link.href = new URL("../owners/api-stability/", location).href;
+}
+document.addEventListener("pointerdown", offSpeaker, true);
+document.addEventListener("click", offSpeaker, true);
+
 const LATENCY_MS = 60; // a speaker on the same Wi-Fi
 const realFetch = window.fetch.bind(window);
 // The search for podcasts, which the app asks of Apple: the demo looks among its own.

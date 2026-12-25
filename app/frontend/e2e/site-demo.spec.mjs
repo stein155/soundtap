@@ -50,6 +50,28 @@ test('the demo keeps the volume it is given and stops', async ({ page }) => {
   await expect(stop).toHaveCount(0);
 });
 
+test('the demo sends the API reference, which only a speaker has, to the site’s page', async ({
+  page,
+}) => {
+  await page.goto(DEMO);
+  // Settings from the menu: the drawer on a phone, the menu beside the page in a wider window.
+  const drawer = page.getByRole('button', { name: 'Menu' });
+  if (await drawer.isVisible()) await drawer.click();
+  await page
+    .getByRole('dialog', { name: 'Menu' })
+    .or(page.getByRole('navigation', { name: 'Menu' }))
+    .getByRole('button', { name: /^Settings/u })
+    .first()
+    .click();
+  await page
+    .getByRole('button', { name: /^Integrations/u })
+    .last()
+    .click();
+  const link = page.getByRole('link', { name: /SoundTap API/u });
+  const [opened] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await opened.waitForURL(new URL('../owners/api-stability/', DEMO).href);
+});
+
 test('the demo opens in English rooms by itself', async ({ page }) => {
   await page.goto(DEMO);
   await expect(page.getByRole('button', { name: 'Speaker: Living room' })).toBeVisible();
