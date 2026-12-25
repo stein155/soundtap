@@ -157,7 +157,16 @@ func (s *Service) State() State {
 
 	now := played.progress()
 	now.Updated = time.Now().UnixMilli()
-	state.Progress = slices.DeleteFunc(state.Progress, func(x Progress) bool { return same(&x, &now) })
+	state.Progress = slices.DeleteFunc(state.Progress, func(x Progress) bool {
+		if !same(&x, &now) {
+			return false
+		}
+		// Not before its own record: a clock NTP has not set stamps behind what the store
+		// gave it, and an older episode of another speaker would pass for the last heard.
+		now.Updated = max(now.Updated, x.Updated)
+
+		return true
+	})
 	state.Progress = slices.Insert(state.Progress, 0, now)
 
 	return state
@@ -380,7 +389,7 @@ func (s *Service) known(feed string) map[string]Progress {
 	heard := s.heard(feed)
 	if played.Track != nil && played.Track.Feed == feed {
 		now := played.progress()
-		now.Updated = time.Now().UnixMilli()
+		now.Updated = max(time.Now().UnixMilli(), heard[now.ID].Updated)
 		heard[now.ID] = now
 	}
 

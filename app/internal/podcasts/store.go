@@ -28,11 +28,13 @@ const (
 	maxGone = 50
 	// maxProgress is how many episodes are remembered, the last listened to first.
 	maxProgress = 200
-	// aheadLimit is how far in the future a change from another speaker may be stamped. One
-	// further ahead came from a wrong clock and would win for as long.
+	// aheadLimit is how far past this speaker's clock, once NTP has set it, a change from
+	// another speaker may be stamped. One further ahead came from a wrong clock and would
+	// win for as long.
 	aheadLimit = 24 * time.Hour
-	// clockYear: before it, this speaker's clock is not set yet.
-	clockYear = 2026
+	// maxUpdated is the highest stamp there is, whatever the clock says: far past any clock.
+	// A change after one stamped that high gets the same stamp, not one this store drops.
+	maxUpdated = 1 << 52
 
 	// fileMode matches the favorites': what the user listens to is theirs.
 	fileMode = 0o600
@@ -196,12 +198,8 @@ func (s *Store) Merge(other State) (bool, error) {
 	changed := false
 
 	err := s.change(func(next *State, _ func(int64) int64) error {
-		latest := int64(0)
-		if now := s.now(); now.Year() >= clockYear {
-			latest = now.Add(aheadLimit).UnixMilli()
-		}
-
-		before := next.clone()
+		latest := s.latest()
+		before := s.state
 		next.Shows = newest(next.Shows, other.Shows, latest,
 			func(x *Show) string { return x.Feed }, func(x *Show) int64 { return x.Updated })
 		next.Progress = newest(next.Progress, other.Progress, latest,
@@ -247,7 +245,7 @@ func newest[T any](ours, theirs []T, latest int64, key func(*T) string, updated 
 
 	for i := range theirs {
 		their := &theirs[i]
-		if latest > 0 && updated(their) > latest {
+		if updated(their) > latest {
 			continue
 		}
 
@@ -282,9 +280,22 @@ func encoded[T any](entry *T) string {
 // errUnchanged ends a change that leaves the state as it is, without a write.
 var errUnchanged = errors.New("unchanged")
 
-// change applies apply to a copy and keeps it once it is on disk. stamp gives a change its
-// time: later than the one it replaces, and on a speaker whose clock is not set yet later
-// than everything it knows.
+// latest is the highest stamp taken from another speaker and kept of what was taken:
+// aheadLimit past the clock once NTP has set it. Until then the clock can stand months
+// back, at the time the build was made, and the year it reads says nothing: only
+// maxUpdated bounds a stamp.
+func (s *Store) latest() int64 {
+	if !s.synced() {
+		return maxUpdated
+	}
+
+	return min(s.now().Add(aheadLimit).UnixMilli(), maxUpdated)
+}
+
+// change applies apply to a copy and keeps it once it is on disk. The copy is without what
+// is stamped past latest, which a speaker may have taken before NTP set its clock. stamp
+// gives a change its time: later than the one it replaces, and on a speaker whose clock is
+// not set yet later than everything it knows.
 func (s *Store) change(apply func(next *State, stamp func(int64) int64) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -297,15 +308,16 @@ func (s *Store) change(apply func(next *State, stamp func(int64) int64) error) e
 		return s.loadErr
 	}
 
-	next := s.state.clone()
+	next, latest := s.state.clone(), s.latest()
+	next.Shows = slices.DeleteFunc(next.Shows, func(x Show) bool { return x.Updated > latest })
+	next.Progress = slices.DeleteFunc(next.Progress, func(x Progress) bool { return x.Updated > latest })
 
 	err := apply(&next, func(old int64) int64 {
-		now := s.now()
-		if now.Year() < clockYear {
-			return s.state.lastChange() + 1
+		if !s.synced() {
+			old = next.lastChange()
 		}
 
-		return max(now.UnixMilli(), old+1)
+		return min(max(s.now().UnixMilli(), old+1), maxUpdated)
 	})
 	if errors.Is(err, errUnchanged) {
 		return nil

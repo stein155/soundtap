@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -195,10 +196,9 @@ func TestAClockBehindTakesLaterChanges(t *testing.T) {
 	})
 	must(t, err)
 
-	for _, got := range store.State().Progress {
-		if got.ID == "2" && got.PositionMs != 500 {
-			t.Errorf("episode 2 at %d, want what was heard here last", got.PositionMs)
-		}
+	at := slices.IndexFunc(store.State().Progress, func(x Progress) bool { return x.ID == "2" })
+	if at < 0 || store.State().Progress[at].PositionMs != 500 {
+		t.Errorf("episode 2 is not what was heard here last: %+v", store.State().Progress)
 	}
 }
 
