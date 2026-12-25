@@ -219,6 +219,6 @@ func TestSpeakerAtKnowsItself(t *testing.T) {
 	}
 
 	if !new(Server).SpeakerAt(own) {
-		t.Errorf("SpeakerAt does not know this speaker's own address")
+		t.Error("SpeakerAt does not know this speaker's own address")
 	}
 }
