@@ -20,17 +20,20 @@ import { reload } from '../../../../ui/reload';
 
 // After a finished update this page still runs the old bundle; reload into the new one.
 // Only while the update screen is on show: an owner busy with another speaker is not
-// pulled away by it, and the screen they come back to reloads.
+// pulled away by it, and the screen they come back to reloads. Not while another speaker's
+// update is still under way either: the page loaded anew would no longer follow it.
 const RELOAD_MS = 2200;
 
 const roomOf = (rooms: readonly Room[], speaker: string) =>
   rooms.find((r) => speakerArg(r) === speaker);
 
-// The speakers the page follows through an update, in the household's order.
+// The speakers the page follows through an update: those still under way first, then those
+// done, each in the household's order.
 function followed(rooms: readonly Room[], runs: ReadonlyMap<string, UpdateRun>) {
   return rooms
     .map((room) => ({ room, run: runs.get(speakerArg(room)) }))
-    .filter((f): f is { room: Room; run: UpdateRun } => !!f.run && following(f.run));
+    .filter((f): f is { room: Room; run: UpdateRun } => !!f.run && following(f.run))
+    .sort((a, b) => Number(a.run.phase === 'updated') - Number(b.run.phase === 'updated'));
 }
 
 // Whether the update screen is on show: open for a speaker the page follows, once that
@@ -53,11 +56,12 @@ export function UpdateScreen({
   const run = useUpdateRun(speaker ?? '');
   const shown = onShow(speaker, run);
   const done = shown && run.phase === 'updated';
+  const othersBusy = [...useUpdateRuns().values()].some((r) => r.phase === 'busy');
   useEffect(() => {
-    if (!done) return undefined;
+    if (!done || othersBusy) return undefined;
     const id = setTimeout(() => reload(), RELOAD_MS);
     return () => clearTimeout(id);
-  }, [done]);
+  }, [done, othersBusy]);
   if (speaker === null || !shown || !run.stage) return null;
   const room = roomOf(rooms, speaker);
   return (

@@ -23,6 +23,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - The phone app's home screen widget now pauses a podcast and plays it again. Before, its pause button left the podcast playing.
 - Maximum volume: the volume of another speaker than the one you have open, on its own row in the group or in the list of speakers, now shows the level its maximum holds it to. Before, turning up a speaker already at its maximum kept showing the higher level until the page was opened again.
 - Maximum volume: when the group's leader passes the group slider on to the other speakers (`multiroom.syncVolume` in `/api/settings`), a speaker its maximum holds back now shows the level it really plays, a moment after you let go. Before, its row kept showing the level the slider asked for.
+- Updates: when you update several speakers one after another, the notice above the player now follows a speaker still updating rather than one that has finished, and the web page no longer loads itself anew for a finished speaker while another one is still updating, which made it lose track of that update.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 
