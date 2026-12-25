@@ -106,6 +106,16 @@ describe('Podcasts', () => {
     expect(await screen.findByRole('list', { name: 'Your podcasts' })).toBeInTheDocument();
   });
 
+  // One line cut a long title off after a few words; the list's other rows stay one line.
+  it('lets an episode title on a show’s page run onto a second line', async () => {
+    open();
+    const rail = await screen.findByRole('list', { name: 'Your podcasts' });
+    await userEvent.click(within(rail).getByRole('button', { name: /De Ochtend/u }));
+    const title = await screen.findByText('Kerst komt eraan');
+    expect(getComputedStyle(title).whiteSpace).toBe('normal');
+    expect(getComputedStyle(screen.getByText(/^today · /u)).whiteSpace).toBe('nowrap');
+  });
+
   it('plays the show as a whole, and offers no preset: a held preset stores it', async () => {
     const on = open({ player: on1('playing') });
     const rail = await screen.findByRole('list', { name: 'Your podcasts' });
