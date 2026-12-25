@@ -120,8 +120,9 @@ type Deps struct {
 	Ours func(addr netip.Addr) bool
 	// Dial opens a session with an AirPlay receiver; nil is raop.Dial.
 	Dial func(ctx context.Context, receiver raop.Receiver) (Session, error)
-	// DialCast opens a session with a Cast device; nil is cast.Dial.
-	DialCast func(ctx context.Context, addr netip.AddrPort) (Session, error)
+	// DialCast opens a session with a Cast device at percent of its volume; nil is
+	// cast.Dial.
+	DialCast func(ctx context.Context, addr netip.AddrPort, percent int) (Session, error)
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
@@ -192,8 +193,8 @@ func New(deps Deps) *Hub { //nolint:gocritic // hugeParam: one call at start
 	}
 
 	if deps.DialCast == nil {
-		deps.DialCast = func(ctx context.Context, addr netip.AddrPort) (Session, error) {
-			session, err := cast.Dial(ctx, addr)
+		deps.DialCast = func(ctx context.Context, addr netip.AddrPort, percent int) (Session, error) {
+			session, err := cast.Dial(ctx, addr, percent)
 			if err != nil {
 				return nil, err //nolint:wrapcheck // cast's errors are what dial tells apart
 			}

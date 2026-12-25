@@ -344,7 +344,8 @@ func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time
 		dev.state = StateUnreachable
 	case flowing && !now.Before(dev.retry):
 		dev.dialing, dev.state = true, StateConnecting
-		id, level, open := dev.ID, dev.level(), h.opener(&dev.Device)
+		id, level := dev.ID, dev.level()
+		open := h.opener(&dev.Device, level)
 
 		safego.Go("outputs.dial", func() { h.dial(ctx, id, open, level) })
 	case !flowing && dev.state != StateUnreachable && dev.state != StateBusy:
@@ -404,12 +405,13 @@ func (dev *device) start(session Session) {
 	dev.resampler = audio.NewResampler(raop.SampleRate)
 }
 
-// opener is how a session with dev is opened, by its kind.
-func (h *Hub) opener(dev *Device) func(ctx context.Context) (Session, error) {
+// opener is how a session with dev is opened, by its kind, at level of its volume.
+func (h *Hub) opener(dev *Device, level int) func(ctx context.Context) (Session, error) {
 	if dev.Kind == multiroom.KindCast {
+		// A Cast device plays as soon as it loads the stream: it gets the volume before.
 		addr := dev.Addr
 
-		return func(ctx context.Context) (Session, error) { return h.deps.DialCast(ctx, addr) }
+		return func(ctx context.Context) (Session, error) { return h.deps.DialCast(ctx, addr, level) }
 	}
 
 	receiver := raop.Receiver{Addr: dev.Addr, AuthSetup: dev.AuthSetup}

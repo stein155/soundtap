@@ -40,6 +40,8 @@ type standIn struct {
 	// noTransport launches the media receiver without a transport to it; noFetch does not
 	// fetch the stream; deaf answers nothing on the platform's namespace.
 	noTransport, noFetch, deaf bool
+	// leftover is the media status of a media receiver in apps.
+	leftover []any
 	// keeps is how much of the stream it holds before it plays, as it reports.
 	keeps time.Duration
 
@@ -177,6 +179,12 @@ func (d *standIn) answer(got frame, msg map[string]any) {
 		if !d.noFetch {
 			go d.fetch(url) //nolint:nolintlint // a test's device
 		}
+	case kind == "GET_STATUS" && got.namespace == nsMedia && got.destination != "transport-1":
+		d.say(nsMedia, got.source, map[string]any{"type": "MEDIA_STATUS", "requestId": request, "status": d.leftover})
+	case kind == "STOP":
+		d.say(nsReceiver, got.source, map[string]any{
+			"type": "RECEIVER_STATUS", "requestId": request, "status": map[string]any{"applications": []any{}},
+		})
 	case kind == "GET_STATUS" && got.namespace == nsMedia:
 		d.mu.Lock()
 		played := float64(d.stream.Len()-44)/audio.BytesPerSecond - d.keeps.Seconds()
@@ -302,7 +310,7 @@ func dialStandIn(t *testing.T, device *standIn) *Session {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
-	session, err := Dial(ctx, device.addr())
+	session, err := Dial(ctx, device.addr(), 20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,7 +337,7 @@ func TestStreamReachesTheDevice(t *testing.T) {
 	device := newStandIn(t)
 	session := dialStandIn(t, device)
 
-	want := []string{"CONNECT", "GET_STATUS", "LAUNCH", "CONNECT", "LOAD"}
+	want := []string{"CONNECT", "GET_STATUS", setVolume, setVolume, "LAUNCH", "CONNECT", "LOAD"}
 
 	eventually(t, func() bool { return len(device.types()) == len(want) })
 
@@ -431,7 +439,7 @@ func TestFailedStartFreesTheDevice(t *testing.T) {
 	device := newStandIn(t)
 	device.noTransport = true
 
-	_, err := Dial(t.Context(), device.addr())
+	_, err := Dial(t.Context(), device.addr(), 20)
 	if !errors.Is(err, ErrRefused) {
 		t.Fatalf("err %v, want ErrRefused", err)
 	}
@@ -451,7 +459,7 @@ func TestCancelledDialReturns(t *testing.T) {
 
 	start := time.Now()
 
-	_, err := Dial(ctx, device.addr())
+	_, err := Dial(ctx, device.addr(), 20)
 	if err == nil || time.Since(start) > time.Second {
 		t.Fatalf("err %v after %v", err, time.Since(start))
 	}
@@ -487,19 +495,19 @@ func TestVolumeIsTheDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	eventually(t, func() bool { return len(device.types()) >= 7 })
+	eventually(t, func() bool { return len(device.types()) >= 9 })
 
 	err = session.SetVolume(t.Context(), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	eventually(t, func() bool { return len(device.types()) >= 8 })
+	eventually(t, func() bool { return len(device.types()) >= 10 })
 
 	device.mu.Lock()
 	volumes := make([]any, 0, 3)
 
-	for _, msg := range device.said[5:] {
+	for _, msg := range device.said[7:] {
 		volumes = append(volumes, msg["volume"])
 	}
 	device.mu.Unlock()
@@ -522,7 +530,7 @@ func TestBusyDeviceIsLeftAlone(t *testing.T) {
 	busy := newStandIn(t)
 	busy.apps = []application{{AppID: "2872939A", SessionID: "other"}}
 
-	_, err := Dial(t.Context(), busy.addr())
+	_, err := Dial(t.Context(), busy.addr(), 20)
 	if !errors.Is(err, ErrBusy) {
 		t.Fatalf("err %v, want ErrBusy", err)
 	}
@@ -531,12 +539,44 @@ func TestBusyDeviceIsLeftAlone(t *testing.T) {
 		t.Fatal("launched on a busy device")
 	}
 
+	paused := newStandIn(t)
+	paused.apps = []application{{AppID: mediaReceiver, SessionID: "phone", TransportID: "phone"}}
+	paused.leftover = []any{map[string]any{"mediaSessionId": 1, "playerState": "PAUSED"}}
+
+	_, err = Dial(t.Context(), paused.addr(), 20)
+	if !errors.Is(err, ErrBusy) || slices.Contains(paused.types(), "STOP") {
+		t.Fatalf("err %v, said %v: a paused cast was taken", err, paused.types())
+	}
+
 	refusing := newStandIn(t)
 	refusing.launchFails = true
 
-	_, err = Dial(t.Context(), refusing.addr())
+	_, err = Dial(t.Context(), refusing.addr(), 20)
 	if !errors.Is(err, ErrRefused) {
 		t.Fatalf("err %v, want ErrRefused", err)
+	}
+}
+
+// A media receiver that plays nothing, as a soundtapd that died leaves behind, is stopped,
+// and the device is taken: the volume is set before the stream is loaded.
+func TestLeftoverReceiverIsStopped(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	device.apps = []application{{AppID: mediaReceiver, SessionID: "left", TransportID: "left"}}
+	device.leftover = []any{}
+
+	dialStandIn(t, device)
+
+	eventually(t, func() bool { return device.last("LOAD") != nil })
+
+	if stop := device.last("STOP"); stop["sessionId"] != "left" {
+		t.Fatalf("stopped %v", stop)
+	}
+
+	said := device.types()
+	if slices.Index(said, setVolume) > slices.Index(said, "LOAD") || !slices.Contains(said, setVolume) {
+		t.Fatalf("said %v: the volume after the load", said)
 	}
 }
 

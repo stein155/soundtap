@@ -87,6 +87,8 @@ const (
 	secretBytes = 16
 	percentMax  = 100
 	setVolume   = "SET_VOLUME"
+	connect     = "CONNECT"
+	getStatus   = "GET_STATUS"
 )
 
 // Session is one session with a Cast device. Dial makes one; Close ends it.
@@ -118,8 +120,10 @@ type Session struct {
 }
 
 // Dial starts the media receiver on the Cast device at addr and has it play this
-// session's stream. It refuses a device that runs anything but its idle screen (ErrBusy).
-func Dial(ctx context.Context, addr netip.AddrPort) (*Session, error) {
+// session's stream, at percent of the device's volume from the first sound. It refuses a
+// device that runs anything but its idle screen (ErrBusy), and stops a media receiver that
+// plays nothing, as one a soundtapd that died leaves behind.
+func Dial(ctx context.Context, addr netip.AddrPort, percent int) (*Session, error) {
 	dialer := tls.Dialer{NetDialer: &net.Dialer{Timeout: callTimeout}, Config: &tls.Config{
 		// A Cast device's certificate is signed by its maker's own authority, not a public
 		// one, so there is nothing to check it against. Nothing secret goes over this
@@ -148,7 +152,7 @@ func Dial(ctx context.Context, addr netip.AddrPort) (*Session, error) {
 	// A cancelled dial stops waiting for the device: a deadline in the past ends any read.
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Unix(1, 0)) })
 
-	err = session.start()
+	err = session.start(ctx, percent)
 	if !stop() && err == nil {
 		err = fmt.Errorf("start: %w", context.Cause(ctx))
 	}
@@ -287,21 +291,26 @@ func (s *Session) changeVolume(change *volume) error {
 
 // start is the dialogue up to a media receiver that fetches the stream, within the
 // connection's deadline.
-func (s *Session) start() error {
-	err := s.send(nsConnection, platformID, &message{Type: "CONNECT"})
+func (s *Session) start(ctx context.Context, percent int) error {
+	err := s.send(nsConnection, platformID, &message{Type: connect})
 	if err != nil {
 		return err
 	}
 
-	status, err := s.receiverCall(&message{Type: "GET_STATUS"})
+	status, err := s.receiverCall(&message{Type: getStatus})
 	if err != nil {
 		return err
 	}
 
-	for _, app := range status.Applications {
-		if !app.IsIdleScreen {
-			return fmt.Errorf("%w: %s", ErrBusy, app.AppID)
-		}
+	err = s.clear(status)
+	if err != nil {
+		return err
+	}
+
+	// The volume before anything plays: the device keeps its own from whatever played last.
+	err = s.SetVolume(ctx, percent)
+	if err != nil {
+		return err
 	}
 
 	status, err = s.receiverCall(&message{Type: "LAUNCH", AppID: mediaReceiver})
@@ -319,7 +328,7 @@ func (s *Session) start() error {
 		return fmt.Errorf("%w: launched, and not running", ErrRefused)
 	}
 
-	err = s.send(nsConnection, s.transport, &message{Type: "CONNECT"})
+	err = s.send(nsConnection, s.transport, &message{Type: connect})
 	if err != nil {
 		return err
 	}
@@ -347,41 +356,88 @@ func (s *Session) start() error {
 	return nil
 }
 
-// receiverCall sends msg to the device's platform and returns the status it answers with.
-func (s *Session) receiverCall(msg *message) (receiverStatus, error) {
+// clear checks that the device is free: nothing but its idle screen, or a media receiver
+// that plays nothing, which it stops. A soundtapd that died leaves its media receiver
+// running, and the device keeps it for minutes; one that only shows the idle screen is
+// taken from nobody.
+func (s *Session) clear(status receiverStatus) error {
+	for _, app := range status.Applications {
+		if app.IsIdleScreen {
+			continue
+		}
+
+		if app.AppID != mediaReceiver {
+			return fmt.Errorf("%w: %s", ErrBusy, app.AppID)
+		}
+
+		err := s.send(nsConnection, app.TransportID, &message{Type: connect})
+		if err != nil {
+			return err
+		}
+
+		said, err := s.call(nsMedia, app.TransportID, &message{Type: getStatus})
+		if err != nil {
+			return err
+		}
+
+		var players []mediaStatus
+		if json.Unmarshal(said.Status, &players) != nil ||
+			slices.ContainsFunc(players, func(player mediaStatus) bool { return player.PlayerState != "IDLE" }) {
+			return fmt.Errorf("%w: %s plays", ErrBusy, app.AppID)
+		}
+
+		_, err = s.receiverCall(&message{Type: "STOP", SessionID: app.SessionID})
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// call sends msg on namespace to destination and returns the message that answers it.
+func (s *Session) call(namespace, destination string, msg *message) (incoming, error) {
 	msg.RequestID = s.requests.Add(1)
 
-	err := s.send(nsReceiver, platformID, msg)
+	err := s.send(namespace, destination, msg)
 	if err != nil {
-		return receiverStatus{}, err
+		return incoming{}, err
 	}
 
 	for {
 		got, err := readFrame(s.conn)
 		if err != nil {
-			return receiverStatus{}, err
+			return incoming{}, err
 		}
 
 		said, ok := s.answerPing(got)
-		if !ok || got.namespace != nsReceiver || said.RequestID != msg.RequestID {
-			continue
+		if ok && got.namespace == namespace && said.RequestID == msg.RequestID {
+			return said, nil
+		}
+	}
+}
+
+// receiverCall sends msg to the device's platform and returns the status it answers with.
+func (s *Session) receiverCall(msg *message) (receiverStatus, error) {
+	said, err := s.call(nsReceiver, platformID, msg)
+	if err != nil {
+		return receiverStatus{}, err
+	}
+
+	var status receiverStatus
+
+	switch said.Type {
+	case "RECEIVER_STATUS":
+		err = json.Unmarshal(said.Status, &status)
+		if err != nil {
+			return receiverStatus{}, fmt.Errorf("%w: %w", ErrAnswer, err)
 		}
 
-		var status receiverStatus
-
-		switch said.Type {
-		case "RECEIVER_STATUS":
-			err = json.Unmarshal(said.Status, &status)
-			if err != nil {
-				return receiverStatus{}, fmt.Errorf("%w: %w", ErrAnswer, err)
-			}
-
-			return status, nil
-		case "LAUNCH_ERROR", "INVALID_REQUEST":
-			return receiverStatus{}, fmt.Errorf("%w: %s %s", ErrRefused, said.Type, said.Reason)
-		default:
-			return receiverStatus{}, fmt.Errorf("%w: %s", ErrAnswer, said.Type)
-		}
+		return status, nil
+	case "LAUNCH_ERROR", "INVALID_REQUEST":
+		return receiverStatus{}, fmt.Errorf("%w: %s %s", ErrRefused, said.Type, said.Reason)
+	default:
+		return receiverStatus{}, fmt.Errorf("%w: %s", ErrAnswer, said.Type)
 	}
 }
 
@@ -576,7 +632,7 @@ func (s *Session) ping() {
 			return
 		case <-ticker.C:
 			_ = s.send(nsHeartbeat, platformID, &message{Type: "PING"})
-			_ = s.send(nsMedia, s.transport, &message{Type: "GET_STATUS", RequestID: s.requests.Add(1)})
+			_ = s.send(nsMedia, s.transport, &message{Type: getStatus, RequestID: s.requests.Add(1)})
 		}
 	}
 }

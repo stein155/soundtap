@@ -140,7 +140,7 @@ func (w *world) dial(context.Context, raop.Receiver) (Session, error) { //nolint
 	return w.open()
 }
 
-func (w *world) dialCast(context.Context, netip.AddrPort) (Session, error) { //nolint:ireturn // as Deps.DialCast
+func (w *world) dialCast(context.Context, netip.AddrPort, int) (Session, error) { //nolint:ireturn // as Deps.DialCast
 	return w.open()
 }
 

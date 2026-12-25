@@ -30,7 +30,10 @@ per session.
   announces itself as one more device and is one more row.
 - **Cast in Go, in soundtapd** (`internal/cast`). A session connects, asks the device's status
   and gives up with "in use" when anything but its idle screen runs (SoundTap does not take a
-  device from whoever uses it; tried again every 30 s), launches the default media receiver
+  device from whoever uses it; tried again every 30 s). A default media receiver that plays
+  nothing is stopped instead: that is what a soundtapd that died leaves behind, and the device
+  keeps it for minutes; one that plays or is paused counts as in use. It then sets the
+  volume, launches the default media receiver
   (`CC1AD845`), and loads the stream as a live `audio/wav`. It answers the device's pings and
   pings it every 5 s, asking how far it has played; 15 s without a word is a dropped
   connection. The device certificate is not checked: its maker's authority is not a public
@@ -58,7 +61,8 @@ per session.
   has said it keeps little enough to sound with the group. Until it says, it is taken to keep
   2 s. The delay slider works as on an AirPlay row, within what the buffer leaves.
 - **The volume is the device's own** (`SET_VOLUME` level; 0 mutes), as an AirPlay receiver's
-  is, set at the start of each session to the row's volume, 20 % for a new one.
+  is, set at the start of each session to the row's volume, 20 % for a new one, before the
+  stream is loaded, so the device never sounds at the volume it had.
 
 ## Consequences
 
