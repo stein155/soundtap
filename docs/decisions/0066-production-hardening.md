@@ -137,8 +137,8 @@ A call made through another architecture's call table kills the process; the ker
 (`OABI_COMPAT` is off: on 32-bit ARM the kernel offers `SECCOMP_FILTER` only without it, so the
 one line that requires the filter covers both). On amd64, where only tests and a development run
 are, an x32 call number is answered `EPERM` whatever the call. The table of call numbers is per architecture (`arm` for the speaker,
-`amd64` and `arm64` for the tests and a development run), and a test reads it against the kernel's
-own list. The kernel must have `CONFIG_SECCOMP_FILTER`, and no user namespaces
+`amd64` and `arm64` for the tests and a development run, `386` for the tests' 32-bit run), and a
+test reads it against the kernel's own list. The kernel must have `CONFIG_SECCOMP_FILTER`, and no user namespaces
 (`CONFIG_NAMESPACES` off), the other way to an id 0; `kernel_config_check.py` holds both.
 soundtapd checks at its start that it runs under the filter and logs `seccomp filter on`. When it
 does not, it installs the filter itself and logs a warning (`seccomp filter set late`); when that
@@ -277,7 +277,11 @@ it is the route to take if the filter ever cannot hold).
   `SCM_CREDENTIALS` on a Unix socket. Nothing on the speaker trusts that (soundtap-root and D-Bus
   read `SO_PEERCRED`, which the kernel fills in); a later service of root's must not either. Root's own processes (init, bt.sh, soundtap-root, bluetoothd) are not
   filtered. And a kernel that refuses the filter leaves a speaker running without it, with an
-  error in the log (`/api/debug`).
+  error in the log (`/api/debug`) and a warning in `GET /api/health`. A refusal itself leaves no
+  line anywhere: the kernel has no audit, so a program gets `EPERM` and says so or not, and a
+  call through another architecture's table shows only as a child that ended with
+  `signal: bad system call` in soundtapd's log. The two refusals a well-behaved program can meet
+  are a 16-bit id call and a group list that is not empty.
 - A program soundtapd starts cannot gain anything from a set-id bit or a file capability
   (`no_new_privs`). A new tool that needs a privilege gets a capability from soundtapd
   (`childproc.NetTool`, `KeepCaps`) or a soundtap-root request.
