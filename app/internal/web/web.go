@@ -258,6 +258,9 @@ type Server struct {
 	// zero meaning half of sleepUnit, so tests can shorten the fade alone.
 	sleepFading  sleepFade
 	sleepFadeLen time.Duration
+	// sleepSaved and sleepSavedHere are what VolumeToSave keeps: this speaker's own fade, and
+	// a leader's fade of this speaker as its follower, until the level is given back.
+	sleepSaved, sleepSavedHere atomic.Pointer[fadedLevel]
 	// offSlack is added to the deadlines of the ways into standby (stop, power, the
 	// sleep timer); zero on the speaker. Tests set it so a loaded machine's slow fsync
 	// of the recent list does not read as a speaker that would not turn off.

@@ -191,8 +191,10 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	set := s.volumeSet(ctx, volume)
+	s.noteSleepFrom(r, set)
 	s.hub.nudge() // push the new volume to other browsers at once
-	writeJSON(w, http.StatusOK, map[string]int{"volume": s.volumeSet(ctx, volume)})
+	writeJSON(w, http.StatusOK, map[string]int{"volume": set})
 }
 
 // volumeSet is the level a request for asked set, which the maximum volume may have held

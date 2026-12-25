@@ -5,6 +5,8 @@ package web
 
 import (
 	"context"
+	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -44,6 +46,25 @@ type fadedLevel struct{ from, at, tried int }
 
 // ours is whether level is one the fade set.
 func (l *fadedLevel) ours(level int) bool { return level == l.at || level == l.tried }
+
+// saved is a copy of l for VolumeToSave, which reads it without the fade's lock.
+func (l *fadedLevel) saved() *fadedLevel {
+	c := *l
+
+	return &c
+}
+
+// sleepFromHeader carries, on a leader's fade step to a follower, the follower's level from
+// before the fade: the level the follower keeps for its next start (VolumeToSave).
+const sleepFromHeader = "X-SoundTap-Sleep-From"
+
+// sleepFadeVolume is the header of a fade step to a follower whose level was from.
+func sleepFadeVolume(from int) http.Header {
+	header := forwardedVolume()
+	header.Set(sleepFromHeader, strconv.Itoa(from))
+
+	return header
+}
 
 // sleepFade is the fade that runs, or ran and has not given the levels back yet.
 type sleepFade struct {
@@ -143,6 +164,11 @@ func (s *Server) startFade(ctx context.Context) bool {
 	}
 
 	fade.active, fade.lead, fade.peers = true, lead, peers
+
+	if lead != nil {
+		s.sleepSaved.Store(lead.saved())
+	}
+
 	s.log.Info("sleep timer: fading out", "volume", level, "followers", len(peers))
 
 	return true
@@ -167,12 +193,16 @@ func (s *Server) fadeStep(ctx context.Context, left, span time.Duration) bool {
 
 		next := sleeptimer.FadeLevel(lead.from, left, span)
 		if next != lead.at {
+			// Known to VolumeToSave before the speaker has it.
+			s.sleepSaved.Store(&fadedLevel{from: lead.from, at: lead.at, tried: next})
+
 			ok, err := s.swapVolume(ctx, lead.at, next)
 			if err != nil || !ok {
 				return false
 			}
 
 			lead.at, lead.tried = next, next
+			s.sleepSaved.Store(lead.saved())
 		}
 	}
 
@@ -213,7 +243,7 @@ func (s *Server) stepPeerFade(ctx context.Context, base string, peer *fadedLevel
 
 	peer.at, peer.tried = level, next
 
-	err = s.peerNet.post(pctx, base, "/api/volume", map[string]int{"volume": next}, forwardedVolume())
+	err = s.peerNet.post(pctx, base, "/api/volume", map[string]int{"volume": next}, sleepFadeVolume(peer.from))
 	if err == nil {
 		peer.at = next
 	}
@@ -251,6 +281,7 @@ func (s *Server) restoreSleepFade() { s.giveSleepFade(s.takeSleepFade()) }
 type takenFade struct {
 	lead  *fadedLevel
 	peers map[string]*fadedLevel
+	saved *fadedLevel // VolumeToSave's copy of lead, kept until its level is back
 }
 
 // takeSleepFade ends the fade that is active, if any, and returns it for giveSleepFade. A
@@ -265,7 +296,7 @@ func (s *Server) takeSleepFade() *takenFade {
 		return nil
 	}
 
-	taken := &takenFade{fade.lead, fade.peers}
+	taken := &takenFade{fade.lead, fade.peers, s.sleepSaved.Load()}
 	fade.active, fade.lead, fade.peers = false, nil, nil
 
 	return taken
@@ -290,6 +321,9 @@ func (s *Server) giveSleepFade(taken *takenFade) {
 
 		cancel()
 	}
+	// Not before: a save between the take and the swap would keep the faded level. A newer
+	// fade's own stays.
+	s.sleepSaved.CompareAndSwap(taken.saved, nil)
 
 	for base, peer := range peers {
 		if peer.at == peer.from && peer.tried == peer.from {
@@ -317,18 +351,31 @@ func (s *Server) restorePeer(ctx context.Context, base string, peer *fadedLevel)
 }
 
 // VolumeToSave is the level to keep for the next start while this speaker is at level: the
-// one from before the sleep timer's fade while the fade's own level stands, else level. A
-// restart or a power cut during the fade, or after a timer that could not turn the speaker
-// off, then brings it back at the evening's level, not at a faded one or at 0. It waits for
-// a fade step that is asking the followers.
+// one from before a sleep timer's fade while the fade's own level stands, else level. The
+// fade is this speaker's own, or its leader's, which sends the level from before with each
+// step (sleepFromHeader). A restart or a power cut during the fade, or after a timer that
+// could not turn the speaker off, then brings it back at the evening's level, not at a
+// faded one or at 0.
 func (s *Server) VolumeToSave(level int) int {
-	fade := &s.sleepFading
-	fade.mu.Lock()
-	defer fade.mu.Unlock()
-
-	if fade.active && fade.lead != nil && fade.lead.ours(level) {
-		return fade.lead.from
+	for _, saved := range []*fadedLevel{s.sleepSaved.Load(), s.sleepSavedHere.Load()} {
+		if saved != nil && saved.ours(level) {
+			return saved.from
+		}
 	}
 
 	return level
+}
+
+// noteSleepFrom records, for VolumeToSave, the level a leader's fade step set on this speaker
+// and the level from before the fade it sent along. Any other volume request from the API,
+// the leader's giving back included, ends it.
+func (s *Server) noteSleepFrom(r *http.Request, set int) {
+	from, err := strconv.Atoi(r.Header.Get(sleepFromHeader))
+	if err != nil || r.Header.Get(volumeSyncHeader) == "" || from < 0 || from > maxVolume {
+		s.sleepSavedHere.Store(nil)
+
+		return
+	}
+
+	s.sleepSavedHere.Store(&fadedLevel{from: from, at: set, tried: set})
 }

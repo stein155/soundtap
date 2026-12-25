@@ -38,10 +38,11 @@ The sleep timer fades out over the last 30 seconds before it turns the speaker o
   it. A muted follower is not given its level back, because a higher level over the API would lift
   its mute; it keeps the level the fade reached.
 - Durations stay 15, 30, 60 and 90 minutes in the UI, 1 to 240 in the API. State stays in
-  soundtapd's memory: a reload shows the timer, a reboot ends it. The level saved for the next
-  start is the one from before the fade while the fade's level stands
-  (`web.Server.VolumeToSave`), so a restart or a power cut during the fade does not bring the
-  speaker back at a faded level or at 0.
+  soundtapd's memory: a reload shows the timer, a reboot ends it. The level each speaker saves
+  for its next start is the one from before the fade while the fade's level stands
+  (`web.Server.VolumeToSave`; a follower gets its own with each step, in the
+  `X-SoundTap-Sleep-From` header), so a restart or a power cut during the fade does not bring
+  a speaker back at a faded level or at 0.
 
 Alternatives that lost: fading only the leader (followers on a codec-volume leader keep full
 volume, and the group does not end together); fading in the snapserver stream (one code path, but
