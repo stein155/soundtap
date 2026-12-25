@@ -7,7 +7,43 @@
 # read-only: `make test-e2e`. The test runner is the one whose browsers the image carries.
 # With UPDATE_SCREENS=1 and /e2e writable (`make update-e2e-screens`), it takes new reference
 # shots for visual.spec.mjs and copies them back to /e2e/screenshots.
+# E2E_PART names one part of the tests instead of all of them: CI runs the four parts on four
+# runners side by side, each against a demo speaker of its own.
 set -eu
+PARTS='visual-phone-light visual-phone-dark visual-wide rest'
+
+# Playwright on the tests of one part (or `all`), with the arguments that follow the part.
+# visual.spec.mjs is two thirds of the run, so three parts share it by the test's name
+# (`<scene> <size> <scheme>`): the phone in light, the phone in dark, and whatever is neither,
+# so a size or scheme added later lands in the third. `rest` is every other file.
+run_part() {
+	part=$1
+	shift
+	case ${part} in
+	all) ;;
+	visual-phone-light) set -- "$@" visual.spec.mjs --grep ' phone light$' ;;
+	visual-phone-dark) set -- "$@" visual.spec.mjs --grep ' phone dark$' ;;
+	visual-wide) set -- "$@" visual.spec.mjs --grep-invert ' phone (light|dark)$' ;;
+	rest)
+		for spec in *.spec.mjs; do
+			[ "${spec}" = visual.spec.mjs ] || set -- "$@" "${spec}"
+		done
+		;;
+	*)
+		echo "unknown E2E_PART ${part}; parts: ${PARTS}" >&2
+		return 2
+		;;
+	esac
+	npx playwright test --config playwright.config.mjs "$@"
+}
+
+# The number of tests a part holds, by Playwright's own list, into ${counted}.
+count() {
+	run_part "$1" --list >/tmp/w/list
+	counted=$(sed -n 's/^Total: \([0-9]*\) tests\{0,1\} in .*/\1/p' /tmp/w/list)
+	[ -n "${counted}" ] || { echo "no test count for ${1}" >&2; return 1; }
+}
+
 mkdir /tmp/w && cd /tmp/w
 npm i --no-audit --no-fund @playwright/test@1.64.1 >/dev/null 2>&1
 cp /e2e/*.mjs .
@@ -30,5 +66,18 @@ if [ "${UPDATE_SCREENS:-}" = 1 ]; then
 	npx playwright test --config playwright.config.mjs --update-snapshots=all visual.spec.mjs
 	mkdir -p /e2e/screenshots && cp screenshots/*.png /e2e/screenshots/
 else
-	npx playwright test --config playwright.config.mjs "$@"
+	# The parts together are the whole suite, test for test: a test that fell between them
+	# would run nowhere in CI. One part checks it, before it runs its own tests.
+	if [ "${E2E_PART:-all}" = rest ]; then
+		count all
+		whole=${counted}
+		sum=0
+		for part in ${PARTS}; do
+			count "${part}"
+			sum=$((sum + counted))
+		done
+		[ "${sum}" = "${whole}" ] || { echo "the parts hold ${sum} tests, the suite ${whole}" >&2; exit 1; }
+		echo "the ${whole} tests of the suite are the parts' ${sum}"
+	fi
+	run_part "${E2E_PART:-all}" "$@"
 fi

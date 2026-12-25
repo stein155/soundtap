@@ -55,9 +55,6 @@ jobs:
       - run: tools/ci/run-ci.sh "$STEP"
         env:
           STEP: ${{ matrix.step }}
-      # The web job also runs the UI end to end: Playwright against the demo speaker.
-      - if: matrix.step == 'web'
-        run: tools/ci/run-ci.sh e2e
       # install.ps1's cases need PowerShell and the installer page's needs Docker for its browser:
       # the runner has both and the image of make test-python neither, so there they skip. The
       # two modules run once more here, where a missing pwsh or docker is an error.
@@ -66,6 +63,25 @@ jobs:
         run: python3 -B -m unittest -v installer.test_installer_versions installer.test_installer_follow
         env:
           SOUNDTAP_RUNNER_TESTS: "1"
+
+  # The UI end to end, Playwright against the demo speaker, in four parts side by side: on one
+  # runner the suite took a quarter of an hour. Each part builds the frontend itself. The parts
+  # are in-container.sh's, and its `rest` part fails when they do not add up to the whole suite.
+  e2e:
+    name: e2e ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [visual-phone-light, visual-phone-dark, visual-wide, rest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/ci/run-ci.sh e2e
+        env:
+          E2E_PART: ${{ matrix.part }}
 
   # The ST10 kernel install's RAM SPL and U-Boot, with the checks build-uboot.sh runs on them.
   # Besides the SOUNDTAP_UBOOT_NO_WATCHDOG=1 lab builds it is the one netconsole build without

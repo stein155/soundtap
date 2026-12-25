@@ -119,8 +119,8 @@ On the host it needs only Docker, Python 3, git and make (macOS's make 3.81 will
 linters and `bash -n` run in pinned containers. `lint` needs the Buildroot submodule
 (`git submodule update --init`).
 
-CI runs the same script on GitHub-hosted runners, one job per step (the web job also runs
-`e2e`); a pull request from a fork
+CI runs the same script on GitHub-hosted runners, one job per step (`e2e` in four
+jobs, a part of the tests each); a pull request from a fork
 gets read-only permissions and no secrets. The steps:
 
 - `lint` (`make lint`), including `actionlint` and `zizmor` on the workflows: every action is

@@ -85,6 +85,13 @@ class RunCITest(unittest.TestCase):
             self.assertIn("stub: test-go-race", result.stdout)
             self.assertEqual(t.calls("make.calls"), [f"-C {t.tree} --no-print-directory test-go-race"])
 
+    def test_the_e2e_jobs_of_ci_are_the_parts_of_the_suite(self) -> None:
+        """CI runs a job for every part in-container.sh knows, the one that counts them among them."""
+        script = (ROOT / "app/frontend/e2e/in-container.sh").read_text()
+        ci = (ROOT / ".github/workflows/build-stu.yml").read_text()
+        self.assertIn("\nPARTS='visual-phone-light visual-phone-dark visual-wide rest'\n", script)
+        self.assertIn("        part: [visual-phone-light, visual-phone-dark, visual-wide, rest]\n", ci)
+
     def test_steps_run_side_by_side_and_a_failure_fails_the_run(self) -> None:
         """Several steps run side by side with their own logs, and one failure fails the run."""
         with tempfile.TemporaryDirectory() as tmp:
