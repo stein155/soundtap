@@ -8,7 +8,10 @@ import type { SelectedRoom } from './useSelectedRoom';
 import { room, selectedRoom } from './testFixtures';
 import { must } from '../test/must';
 
-vi.mock('../lib/api', () => ({ setVolume: vi.fn(async () => Promise.resolve()) }));
+vi.mock('../lib/api', () => ({
+  setVolume: vi.fn(async () => Promise.resolve()),
+  getVolume: vi.fn(async () => Promise.resolve(null)),
+}));
 
 const selection = (volume: number): SelectedRoom => {
   const lead = room({ id: 'a', volume });
@@ -114,5 +117,44 @@ describe('useRoomVolume', () => {
       setTimeout(done, 10);
     });
     expect(patch).toHaveBeenLastCalledWith('b', { volume: 0 });
+  });
+
+  // With volume sync on the leader steps its followers itself. One its own maximum volume holds
+  // (ADR 0156) stays where it is and pushes nothing: once the drag rests, it is read back.
+  it('draws a follower its maximum holds at the level it holds, once a synced drag rests', async () => {
+    vi.useFakeTimers();
+    const api = await import('../lib/api');
+    vi.mocked(api.getVolume).mockImplementation(async (speaker) =>
+      Promise.resolve(speaker === 'b' ? 40 : null)
+    );
+    const patch = vi.fn();
+    const s = group(['a', 'b'], 40, vi.fn(), patch);
+    const { result } = renderHook(() => useRoomVolume(s, true));
+    result.current.setGroupVolume(80);
+    expect(patch).toHaveBeenLastCalledWith('b', { volume: 80 });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(patch).toHaveBeenLastCalledWith('b', { volume: 40 });
+    vi.mocked(api.getVolume).mockReset();
+    vi.useRealTimers();
+  });
+
+  it('reads no follower back while a synced drag goes on, nor one the page has moved since', async () => {
+    vi.useFakeTimers();
+    const api = await import('../lib/api');
+    vi.mocked(api.getVolume).mockImplementation(async () => Promise.resolve(40));
+    const patch = vi.fn();
+    const s = group(['a', 'b'], 40, vi.fn(), patch);
+    const { result } = renderHook(() => useRoomVolume(s, true));
+    for (const level of [60, 70, 80]) {
+      result.current.setGroupVolume(level);
+      // eslint-disable-next-line no-await-in-loop -- a drag is one step after the other
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(api.getVolume).not.toHaveBeenCalled();
+    result.current.showRoomVolume(must(s.members[0], 'the follower'), 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(patch).toHaveBeenLastCalledWith('b', { volume: 0 });
+    vi.mocked(api.getVolume).mockReset();
+    vi.useRealTimers();
   });
 });
