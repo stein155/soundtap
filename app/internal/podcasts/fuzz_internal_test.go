@@ -179,7 +179,7 @@ func FuzzMergeState(f *testing.F) {
 
 		t.Cleanup(func() { _ = store.Close() })
 
-		_, err = store.Merge(theirs)
+		_, err = store.Merge(theirs, nil)
 		if err != nil {
 			t.Fatalf("merge: %v", err)
 		}
@@ -191,7 +191,7 @@ func FuzzMergeState(f *testing.F) {
 			t.Fatalf("a state that passed came out as one that does not (%v): %+v", err, held)
 		}
 
-		again, err := store.Merge(theirs)
+		again, err := store.Merge(theirs, nil)
 		if err != nil || again {
 			t.Fatalf("the same state merged twice: changed %v, %v", again, err)
 		}

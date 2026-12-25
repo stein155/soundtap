@@ -44,7 +44,7 @@ func must(t *testing.T, err error) {
 func merge(t *testing.T, into, from *Store) bool {
 	t.Helper()
 
-	changed, err := into.Merge(from.State())
+	changed, err := into.Merge(from.State(), nil)
 	must(t, err)
 
 	return changed
@@ -73,7 +73,7 @@ func TestStoreWritesOnlyChanges(t *testing.T) {
 
 	must(t, os.Remove(store.path))
 	must(t, store.Follow(Show{Feed: feedA, Name: "A"}))
-	must(t, store.Unfollow(feedB))
+	must(t, store.Unfollow(feedB, nil))
 
 	if merge(t, store, store) {
 		t.Error("its own state changed it")
@@ -98,7 +98,7 @@ func TestMergeNewestWins(t *testing.T) {
 
 	now = now.Add(time.Minute)
 
-	must(t, bedroom.Unfollow(feedA))
+	must(t, bedroom.Unfollow(feedA, nil))
 	must(t, bedroom.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 5000}))
 	must(t, kitchen.Follow(Show{Feed: feedB, Name: "B"}))
 
@@ -131,7 +131,7 @@ func TestMergeSettlesATieAlike(t *testing.T) {
 
 	merge(t, one, two)
 
-	_, err := two.Merge(was)
+	_, err := two.Merge(was, nil)
 	must(t, err)
 
 	if !reflect.DeepEqual(one.State(), two.State()) {
@@ -153,7 +153,7 @@ func TestAChangeBeforeTheClockIsSetStillWins(t *testing.T) {
 
 	must(t, store.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 2000}))
 
-	_, err := store.Merge(was)
+	_, err := store.Merge(was, nil)
 	must(t, err)
 
 	if got := store.State().Progress[0].PositionMs; got != 2000 {
@@ -174,7 +174,7 @@ func TestAClockBehindTakesLaterChanges(t *testing.T) {
 	changed, err := store.Merge(State{
 		Shows:    []Show{{Feed: feedA, Name: "A", Updated: later}},
 		Progress: []Progress{{Feed: feedA, ID: "1", PositionMs: 1000, DurationMs: 2000, Updated: later}},
-	})
+	}, nil)
 	if !changed || err != nil {
 		t.Fatalf("changed %v, %v", changed, err)
 	}
@@ -193,7 +193,7 @@ func TestAClockBehindTakesLaterChanges(t *testing.T) {
 	_, err = store.Merge(State{
 		Shows:    nil,
 		Progress: []Progress{{Feed: feedA, ID: "2", PositionMs: 100, DurationMs: 2000, Updated: later}},
-	})
+	}, nil)
 	must(t, err)
 
 	at := slices.IndexFunc(store.State().Progress, func(x Progress) bool { return x.ID == "2" })
@@ -213,7 +213,7 @@ func TestMergeLeavesOutWhatNoClockStamps(t *testing.T) {
 
 	changed, err := store.Merge(State{
 		Shows: []Show{{Feed: feedA, Name: "A", Updated: 1<<63 - 1}}, Progress: nil,
-	})
+	}, nil)
 	if changed || err != nil {
 		t.Errorf("changed %v, %v", changed, err)
 	}
@@ -232,13 +232,13 @@ func TestStampedFarAheadIsDroppedOnceTheClockIsSet(t *testing.T) {
 	_, err := store.Merge(State{
 		Shows:    nil,
 		Progress: []Progress{{Feed: feedA, ID: "1", PositionMs: 1000, DurationMs: 2000, Updated: ahead}},
-	})
+	}, nil)
 	must(t, err)
 
 	now = christmas()
 	store.synced = func() bool { return true }
 
-	changed, err := store.Merge(State{Shows: nil, Progress: nil})
+	changed, err := store.Merge(State{Shows: nil, Progress: nil}, nil)
 	if !changed || err != nil {
 		t.Fatalf("changed %v, %v", changed, err)
 	}
@@ -255,7 +255,7 @@ func TestMergeLeavesOutTheFuture(t *testing.T) {
 	store := storeAt(t, &now)
 	ahead := now.Add(48 * time.Hour).UnixMilli()
 
-	changed, err := store.Merge(State{Shows: []Show{{Feed: feedA, Name: "A", Updated: ahead}}, Progress: nil})
+	changed, err := store.Merge(State{Shows: []Show{{Feed: feedA, Name: "A", Updated: ahead}}, Progress: nil}, nil)
 	if changed || err != nil {
 		t.Errorf("changed %v, %v", changed, err)
 	}
@@ -389,5 +389,98 @@ func TestDone(t *testing.T) {
 		if got := played.progress().Done; got != test.want {
 			t.Errorf("%+v: done %v", test, got)
 		}
+	}
+}
+
+// An unfollowed show takes what was heard of its episodes along, on every speaker, unless a
+// preset still starts it. A place left in it after the unfollow stays.
+func TestUnfollowForgetsTheEpisodes(t *testing.T) {
+	t.Parallel()
+
+	const feedC = "https://feeds.example.org/c.xml" // never followed
+
+	now := christmas()
+	kitchen, bedroom := storeAt(t, &now), storeAt(t, &now)
+	must(t, kitchen.Follow(Show{Feed: feedA, Name: "A"}))
+	must(t, kitchen.Follow(Show{Feed: feedB, Name: "B"}))
+	must(t, kitchen.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 1000, DurationMs: 9000}))
+	must(t, kitchen.Heard(&Progress{Feed: feedA, ID: "2", Done: true}))
+	must(t, kitchen.Heard(&Progress{Feed: feedB, ID: "1", PositionMs: 1000, DurationMs: 9000}))
+	must(t, kitchen.Heard(&Progress{Feed: feedC, ID: "1", PositionMs: 1000, DurationMs: 9000}))
+	merge(t, bedroom, kitchen)
+
+	now = now.Add(time.Minute)
+	preset := map[string]bool{feedB: true} // the kitchen's
+
+	must(t, kitchen.Unfollow(feedA, map[string]bool{}))
+	must(t, kitchen.Unfollow(feedB, preset))
+
+	feeds := func(store *Store) []string {
+		progress := store.State().Progress
+
+		out := make([]string, 0, len(progress))
+		for _, at := range progress {
+			out = append(out, at.Feed+" "+at.ID)
+		}
+
+		slices.Sort(out)
+
+		return out
+	}
+
+	want := []string{feedB + " 1", feedC + " 1"}
+	if got := feeds(kitchen); !slices.Equal(got, want) {
+		t.Fatalf("after the unfollow %v, want %v", got, want)
+	}
+
+	// The bedroom, which still has the episodes, forgets them too and does not bring them back.
+	_, err := bedroom.Merge(kitchen.State(), map[string]bool{})
+	must(t, err)
+
+	changed, err := kitchen.Merge(bedroom.State(), preset)
+	if changed || err != nil {
+		t.Errorf("took them back: %v %v", changed, err)
+	}
+
+	if got := feeds(bedroom); !slices.Equal(got, []string{feedC + " 1"}) {
+		t.Errorf("bedroom %v", got)
+	}
+
+	// Heard again after the unfollow, from a search: that place stays.
+	now = now.Add(time.Minute)
+
+	must(t, kitchen.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 3000, DurationMs: 9000}))
+	_, err = kitchen.Merge(bedroom.State(), preset)
+	must(t, err)
+
+	if got := feeds(kitchen); !slices.Contains(got, feedA+" 1") {
+		t.Errorf("the place heard since went: %v", got)
+	}
+}
+
+// A marker that an episode was heard, stamped after its show was unfollowed, is what earlier
+// SoundTaps left behind: it goes at the next trade, and a speaker that does not know its
+// presets forgets nothing.
+func TestOldMarkersOfAnUnfollowedShowGo(t *testing.T) {
+	t.Parallel()
+
+	now := christmas()
+	store := storeAt(t, &now)
+	unfollowedMs := now.UnixMilli()
+	old := State{
+		Shows:    []Show{{Feed: feedA, Name: "A", Gone: true, Updated: unfollowedMs}},
+		Progress: []Progress{{Feed: feedA, ID: "1", Done: true, Updated: unfollowedMs + 76}},
+	}
+
+	_, err := store.Merge(old, nil)
+	must(t, err)
+
+	if len(store.State().Progress) != 1 {
+		t.Fatalf("forgot without knowing the presets: %+v", store.State())
+	}
+
+	changed, err := store.Merge(old, map[string]bool{})
+	if !changed || err != nil || len(store.State().Progress) != 0 {
+		t.Errorf("kept %+v (%v, %v)", store.State().Progress, changed, err)
 	}
 }

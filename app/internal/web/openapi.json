@@ -1328,7 +1328,7 @@
       "delete": {
         "tags": ["Podcasts"],
         "summary": "Stop following a podcast",
-        "description": "What was heard of it stays known.",
+        "description": "What was heard of its episodes is forgotten too, unless a preset, an alarm or a scene of the speaker starts the show.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"

@@ -154,8 +154,9 @@ func (s *Store) Follow(show Show) error {
 	})
 }
 
-// Unfollow drops a show. How far its episodes were heard stays.
-func (s *Store) Unfollow(feed string) error {
+// Unfollow drops a show, and what is kept of its episodes unless keep names its feed (see
+// State.forget).
+func (s *Store) Unfollow(feed string, keep map[string]bool) error {
 	return s.change(func(next *State, stamp func(int64) int64) error {
 		index := slices.IndexFunc(next.Shows, func(x Show) bool { return x.Feed == feed })
 		if index < 0 || next.Shows[index].Gone {
@@ -164,6 +165,7 @@ func (s *Store) Unfollow(feed string) error {
 
 		was := &next.Shows[index]
 		next.Shows[index] = Show{Feed: feed, Name: was.Name, Gone: true, Updated: stamp(was.Updated)}
+		next.forget(keep)
 
 		return nil
 	})
@@ -193,8 +195,9 @@ func (s *Store) Heard(progress *Progress) error {
 }
 
 // Merge takes in what another speaker knows: of each show and episode the newest change
-// stays. It says whether anything here changed.
-func (s *Store) Merge(other State) (bool, error) {
+// stays, and of a show no longer followed only what keep asks for (see State.forget). It
+// says whether anything here changed.
+func (s *Store) Merge(other State, keep map[string]bool) (bool, error) {
 	changed := false
 
 	err := s.change(func(next *State, _ func(int64) int64) error {
@@ -204,6 +207,7 @@ func (s *Store) Merge(other State) (bool, error) {
 			func(x *Show) string { return x.Feed }, func(x *Show) int64 { return x.Updated })
 		next.Progress = newest(next.Progress, other.Progress, latest,
 			func(x *Progress) string { return x.Feed + "\n" + x.ID }, func(x *Progress) int64 { return x.Updated })
+		next.forget(keep)
 		next.trim()
 
 		if slices.Equal(before.Shows, next.Shows) && slices.Equal(before.Progress, next.Progress) {
@@ -220,7 +224,7 @@ func (s *Store) Merge(other State) (bool, error) {
 
 // Restore adds the shows of a backup, as if they were followed now, and what it knows of
 // episodes not heard since. It takes nothing away: another speaker would bring it back.
-func (s *Store) Restore(state State) error {
+func (s *Store) Restore(state State, keep map[string]bool) error {
 	for _, show := range followed(state.Shows) {
 		err := s.Follow(show)
 		if err != nil && !errors.Is(err, ErrFull) {
@@ -228,7 +232,7 @@ func (s *Store) Restore(state State) error {
 		}
 	}
 
-	_, err := s.Merge(State{Shows: nil, Progress: state.Progress})
+	_, err := s.Merge(State{Shows: nil, Progress: state.Progress}, keep)
 
 	return err
 }
@@ -376,6 +380,32 @@ func (s *State) Check() error {
 
 func (s *State) clone() State {
 	return State{Shows: slices.Clone(s.Shows), Progress: slices.Clone(s.Progress)}
+}
+
+// forget drops what is kept of the episodes of a show no longer followed: the place left
+// before it was unfollowed, and whether an episode was heard. A place left in it since, from
+// a search or a preset, stays. keep names the feeds a preset, an alarm or a scene of this
+// speaker still starts: a pick goes by what was heard. A nil keep, when that is not known,
+// forgets nothing. A speaker that keeps something brings it to one that forgot it, which
+// forgets it again without a write.
+func (s *State) forget(keep map[string]bool) {
+	if keep == nil {
+		return
+	}
+
+	gone := map[string]int64{}
+
+	for _, show := range s.Shows {
+		if show.Gone && !keep[show.Feed] {
+			gone[show.Feed] = show.Updated
+		}
+	}
+
+	s.Progress = slices.DeleteFunc(s.Progress, func(x Progress) bool {
+		unfollowed, found := gone[x.Feed]
+
+		return found && (x.Done || x.Updated <= unfollowed)
+	})
 }
 
 func (s *State) lastChange() int64 {

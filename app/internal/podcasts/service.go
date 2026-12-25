@@ -86,6 +86,9 @@ type Service struct {
 	// changed hears a change made here, for the other speakers of the household. One that
 	// came from another speaker is not passed on.
 	changed func()
+	// pinned is the feeds a preset, an alarm or a scene starts: what was heard of them stays
+	// after an unfollow.
+	pinned func() map[string]bool
 
 	left    chan struct{}
 	fetches chan struct{}
@@ -101,10 +104,11 @@ type cachedFeed struct {
 	at   time.Time
 }
 
-// New is the podcasts of store on speaker; changed is called after each change made here.
-func New(store *Store, speaker Speaker, changed func(), log *slog.Logger) *Service {
+// New is the podcasts of store on speaker; changed is called after each change made here,
+// and pinned names the feeds that keep what was heard of them when unfollowed.
+func New(store *Store, speaker Speaker, changed func(), pinned func() map[string]bool, log *slog.Logger) *Service {
 	service := &Service{
-		store: store, speaker: speaker, changed: changed, log: log,
+		store: store, speaker: speaker, changed: changed, pinned: pinned, log: log,
 		client: &http.Client{Transport: safehttp.SafeTransport()},
 		left:   make(chan struct{}, 1), fetches: make(chan struct{}, maxFetches),
 		feeds: map[string]cachedFeed{},
@@ -197,14 +201,14 @@ func (s *Service) Merge(theirs State) error {
 
 	s.absorb()
 
-	_, err = s.store.Merge(theirs)
+	_, err = s.store.Merge(theirs, s.pinned())
 
 	return err
 }
 
 // Restore takes in the podcasts of a backup, and tells the other speakers.
 func (s *Service) Restore(state State) error {
-	err := s.store.Restore(state)
+	err := s.store.Restore(state, s.pinned())
 	if err == nil {
 		s.changed()
 	}
@@ -222,14 +226,24 @@ func (s *Service) Follow(show Show) error {
 	return err
 }
 
-// Unfollow stops following a show for the household.
+// Unfollow stops following a show for the household, and forgets its episodes.
 func (s *Service) Unfollow(feed string) error {
-	err := s.store.Unfollow(feed)
-	if err == nil {
-		s.changed()
+	keep := s.pinned()
+
+	err := s.store.Unfollow(feed, keep)
+	if err != nil {
+		return err
 	}
 
-	return err
+	if !keep[feed] {
+		s.mu.Lock()
+		delete(s.feeds, feed)
+		s.mu.Unlock()
+	}
+
+	s.changed()
+
+	return nil
 }
 
 // Feed is a show with its newest episodes. A feed that does not answer now is given as it

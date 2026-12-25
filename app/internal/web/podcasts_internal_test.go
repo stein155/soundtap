@@ -220,3 +220,27 @@ func TestPodcastFailures(t *testing.T) {
 		}
 	}
 }
+
+// The shows on a preset keep what was heard of them when unfollowed; a radio preset is no show.
+func TestPresetsPinTheirShows(t *testing.T) {
+	t.Parallel()
+
+	srv, spk, _ := radioServer(t)
+	ctx := t.Context()
+
+	presets := map[int][2]string{1: {podcasts.Source, "new:" + podcastFeed}, 2: {"TUNEIN", "/v1/playback/station/s1"}}
+	for slot, item := range presets {
+		err := spk.StorePreset(ctx, slot, item[0], "", item[1], "x", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if got := srv.pinnedPodcasts(); !reflect.DeepEqual(got, map[string]bool{podcastFeed: true}) {
+		t.Errorf("pinned %v", got)
+	}
+
+	if got := podcastSpeaker(t).pinnedPodcasts(); got != nil {
+		t.Errorf("without a speaker %v, want nil: nothing is forgotten", got)
+	}
+}

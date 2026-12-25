@@ -64,7 +64,7 @@ func service(t *testing.T, body *string) (*Service, *fakeSpeaker, *atomic.Int32)
 
 	now := christmas()
 	speaker, asked, changes := &fakeSpeaker{}, &atomic.Int32{}, &atomic.Int32{}
-	made := New(storeAt(t, &now), speaker, func() { changes.Add(1) }, slog.New(slog.DiscardHandler))
+	made := New(storeAt(t, &now), speaker, func() { changes.Add(1) }, pinned(nil), slog.New(slog.DiscardHandler))
 	made.client = &http.Client{Transport: roundTrip(func(req *http.Request) (*http.Response, error) {
 		asked.Add(1)
 
@@ -344,7 +344,7 @@ func TestFeedsComeFromThePublicInternetOnly(t *testing.T) {
 	t.Parallel()
 
 	now := christmas()
-	made := New(storeAt(t, &now), nil, func() {}, slog.New(slog.DiscardHandler))
+	made := New(storeAt(t, &now), nil, func() {}, pinned(nil), slog.New(slog.DiscardHandler))
 
 	for _, address := range []string{"http://127.0.0.1:1/a.xml", "http://localhost:1/a.xml"} {
 		_, err := made.Feed(t.Context(), address)
@@ -352,4 +352,32 @@ func TestFeedsComeFromThePublicInternetOnly(t *testing.T) {
 			t.Errorf("%s: %v", address, err)
 		}
 	}
+}
+
+// An unfollow forgets the feed read for the show too, unless a preset starts it.
+func TestUnfollowForgetsTheFeed(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(1)
+	made, _, _ := service(t, &feed)
+	made.pinned = pinned(map[string]bool{feedB: true})
+
+	for _, address := range []string{feedA, feedB} {
+		must(t, made.Follow(Show{Feed: address, Name: "x"}))
+		_, err := made.Feed(t.Context(), address)
+		must(t, err)
+		must(t, made.Unfollow(address))
+	}
+
+	if _, kept := made.cached(feedA); kept {
+		t.Error("the unfollowed feed is still kept")
+	}
+
+	if _, kept := made.cached(feedB); !kept {
+		t.Error("the feed of a preset went")
+	}
+}
+
+func pinned(feeds map[string]bool) func() map[string]bool {
+	return func() map[string]bool { return feeds }
 }

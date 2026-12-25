@@ -1366,7 +1366,7 @@ export interface paths {
         };
         /**
          * Stop following a podcast
-         * @description What was heard of it stays known.
+         * @description What was heard of its episodes is forgotten too, unless a preset, an alarm or a scene of the speaker starts the show.
          */
         delete: {
             parameters: {

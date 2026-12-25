@@ -29,7 +29,54 @@ const (
 func newPodcasts(s *Server, path string) *podcasts.Service {
 	player, _ := s.backend.(podcasts.Speaker)
 
-	return podcasts.New(podcasts.Open(path), player, s.podcastSync.nudge, s.log.With("comp", "podcasts"))
+	return podcasts.New(
+		podcasts.Open(path), player, s.podcastSync.nudge, s.pinnedPodcasts, s.log.With("comp", "podcasts"),
+	)
+}
+
+// pinnedPodcasts is the feeds this speaker's presets, alarms and scenes start; nil when the
+// presets cannot be read, which forgets nothing.
+func (s *Server) pinnedPodcasts() map[string]bool {
+	if s.backend == nil {
+		return nil
+	}
+
+	presets, err := s.backend.Presets(context.Background())
+	if err != nil {
+		return nil
+	}
+
+	items := []speaker.Item{}
+
+	for _, preset := range presets {
+		items = append(items, speaker.Item{Source: preset.Source, Location: preset.Location})
+	}
+
+	alarms := s.settings.Get().WakeAlarms()
+	for i := range alarms {
+		if alarms[i].Item != nil {
+			items = append(items, *alarms[i].Item)
+		}
+	}
+
+	if s.scenes != nil {
+		for _, record := range s.scenes.Records() {
+			if record.Scene != nil {
+				items = append(items, record.Scene.Item)
+			}
+		}
+	}
+
+	pinned := map[string]bool{}
+
+	for _, item := range items {
+		pick, err := podcasts.ParsePick(item.Location)
+		if item.Source == podcasts.Source && err == nil {
+			pinned[pick.Feed] = true
+		}
+	}
+
+	return pinned
 }
 
 // SavePodcasts keeps how far the podcast that plays got, before a shutdown.
