@@ -25,6 +25,10 @@ var (
 	ErrSetClients   = errors.New("set multiroom membership failed")
 	ErrMemberVolume = errors.New("set multiroom membership volume failed")
 	ErrPersist      = errors.New("persist multiroom state failed")
+	// The refusals of Forget.
+	ErrClientConnected = errors.New("client is connected")
+	ErrForgetSpeaker   = errors.New("a SoundTap speaker is not forgotten")
+	ErrForget          = errors.New("forget client failed")
 )
 
 // readStatus is snapserver's status, failed as ErrStatus.
@@ -261,6 +265,46 @@ func PersistActive(path string, active bool) error {
 	err := atomicjson.WriteFile(path, []byte("enabled\n"), stateFileMode)
 	if err != nil {
 		return fmt.Errorf("write multiroom marker: %w", err)
+	}
+
+	return nil
+}
+
+// Forget drops another Snapcast device that is gone from snapserver's records, and so from
+// the list. A connected client is refused: it would be back at once. So is a SoundTap speaker,
+// this one's own client included: its record is what brings a follower back after a group
+// standby with the membership, mute and latency it had.
+//
+//nolint:gocritic // exported; web passes Env by value
+func Forget(ctx context.Context, env Env, name string) error {
+	status, err := readStatus(ctx, &env)
+	if err != nil {
+		return err
+	}
+
+	clientID, found := ClientIDFor(status, name)
+	if !found {
+		return &JoinError{ErrNoClient, nil}
+	}
+
+	if !Foreign(clientID) || clientID == env.LocalID {
+		return &JoinError{ErrForgetSpeaker, nil}
+	}
+
+	for _, group := range status.Groups {
+		for _, client := range group.Clients {
+			if client.ID == clientID && client.Connected {
+				return &JoinError{ErrClientConnected, nil}
+			}
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, localCallTimeout)
+	defer cancel()
+
+	err = env.Snapcast.DeleteClient(ctx, clientID)
+	if err != nil {
+		return &JoinError{ErrForget, err}
 	}
 
 	return nil

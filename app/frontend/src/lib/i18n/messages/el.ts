@@ -44,6 +44,7 @@ const el: Messages = {
   supportPress:
     'Το ηχείο θα σας ζητήσει πρώτα να πατήσετε ένα κουμπί. Επισυνάψτε το αρχείο στην αναφορά σφάλματος.',
   notConnected: 'Χωρίς σύνδεση',
+  otherDevices: 'Άλλες συσκευές',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Ρυθμίσεις',

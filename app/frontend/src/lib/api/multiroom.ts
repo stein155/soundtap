@@ -13,6 +13,31 @@ export async function getMultiroom(speaker?: string): Promise<MultiroomClient[] 
   }
 }
 
+// The other devices in a speaker's list (a row whose kind is not soundtap): put one in the
+// group or take it out, set its volume, or forget one that is gone. `speaker` is the
+// leader whose list it is.
+const clientPath = (id: string) => `/api/multiroom/clients/${encodeURIComponent(id)}`;
+
+export async function setClientMember(
+  id: string,
+  member: boolean,
+  speaker?: string
+): Promise<unknown> {
+  return send(`${clientPath(id)}/membership`, 'PUT', { member }, speaker);
+}
+
+export async function setClientVolume(
+  id: string,
+  volume: { percent: number; muted: boolean },
+  speaker?: string
+): Promise<unknown> {
+  return send(`${clientPath(id)}/volume`, 'PUT', volume, speaker);
+}
+
+export async function forgetClient(id: string, speaker?: string): Promise<unknown> {
+  return send(clientPath(id), 'DELETE', undefined, speaker);
+}
+
 export async function getDevices(): Promise<SpeakerDevice[]> {
   const body = await getJSON<{ devices?: SpeakerDevice[] }>('/api/devices');
   return body.devices ?? [];

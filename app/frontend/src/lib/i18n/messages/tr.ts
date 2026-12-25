@@ -41,6 +41,7 @@ const tr: Messages = {
     'Bu ve önceki açılışların günlüklerini, son çökmeden kalanları, tanılama bilgilerini, sürümleri ve hoparlörün durumunu içeren bir ZIP dosyası. Şifreler, anahtarlar, Wi-Fi adları ve genel IP adresleri çıkarılır. MAC adresleri numaralı etiketlerle değiştirilir.',
   supportPress: 'Hoparlör önce bir düğmeye basmanızı ister. Dosyayı hata bildiriminize ekleyin.',
   notConnected: 'Bağlı değil',
+  otherDevices: 'Diğer cihazlar',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Ayarlar',

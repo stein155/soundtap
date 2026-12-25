@@ -41,6 +41,7 @@ const pl: Messages = {
     'Plik ZIP z dziennikami bieżącego i wcześniejszych uruchomień, danymi z ostatniej awarii, diagnostyką, wersjami i stanem głośnika. Hasła, klucze, nazwy sieci Wi-Fi i publiczne adresy IP są z niego usuwane. Adresy MAC są zastępowane numerowanymi etykietami.',
   supportPress: 'Głośnik najpierw prosi o naciśnięcie przycisku. Dołącz plik do zgłoszenia błędu.',
   notConnected: 'Brak połączenia',
+  otherDevices: 'Inne urządzenia',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Ustawienia',

@@ -44,6 +44,7 @@ const it: Messages = {
   supportPress:
     'Prima il diffusore ti chiede di premere un tasto. Allega il file alla tua segnalazione.',
   notConnected: 'Non connesso',
+  otherDevices: 'Altri dispositivi',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Impostazioni',

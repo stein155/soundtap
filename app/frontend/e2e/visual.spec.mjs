@@ -124,6 +124,15 @@ const SCENES = {
   speaker: (p) => tap(p, /^Speaker: /u),
   volume: (p) => tap(p, /^Volume /u),
   now: (p) => tap(p, /^Open player: /u),
+  // The Group page with a phone that runs the Snapcast app, and a computer that left, under
+  // other devices.
+  'group-others': async (p) => {
+    await p.request.post('/api/demo/others');
+    await tap(p, /^Open player: /u);
+    await p.waitForTimeout(800);
+    await tap(p, 'Group');
+    await tap(p, /^Other devices/u);
+  },
   menu: (p) => tap(p, 'Menu'),
   spotify: (p) => menu(p, /^Spotify/u),
   playlist: async (p) => {

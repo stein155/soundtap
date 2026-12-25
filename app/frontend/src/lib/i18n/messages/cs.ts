@@ -41,6 +41,7 @@ const cs: Messages = {
     'Soubor ZIP s protokoly z tohoto a předchozích spuštění, se vším, co zbylo z posledního pádu, s diagnostikou, verzemi a stavem reproduktoru. Hesla, klíče, názvy sítí Wi-Fi a veřejné IP adresy jsou z něj odstraněny. MAC adresy jsou nahrazeny očíslovanými štítky.',
   supportPress: 'Reproduktor nejprve požádá o stisk tlačítka. Soubor přiložte k hlášení chyby.',
   notConnected: 'Nepřipojeno',
+  otherDevices: 'Další zařízení',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Nastavení',

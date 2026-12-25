@@ -43,7 +43,7 @@ function MuteIcon({
   readonly onMute?: (() => void) | undefined;
 }): ReactElement | null {
   const { t } = useI18n();
-  if (look === 'member') return null;
+  if (look === 'member' && !onMute) return null;
   const ink = look === 'dark' ? '#fff' : color.ink;
   const size = look === 'dark' || look === 'all' ? 20 : 22;
   const icon = muted ? <Icon.mute {...glyph(size, ink)} /> : <Icon.volume {...glyph(size, ink)} />;

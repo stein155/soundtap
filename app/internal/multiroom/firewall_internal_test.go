@@ -120,3 +120,26 @@ func TestAllowFollowerRunsNftOncePerRefresh(t *testing.T) {
 		t.Fatalf("nft ran %d times, want 2 (failed try, then one success)", runs)
 	}
 }
+
+// While the speaker leads, its stream port is opened to the LAN for other Snapcast devices:
+// one nft run per refresh, in the port set the filter accepts from the speaker's own subnets.
+func TestOpenStreamPutsThePortInSnapOpen(t *testing.T) {
+	t.Parallel()
+
+	var got [][]string
+
+	list := newAllowList(func(_ context.Context, args ...string) error {
+		got = append(got, args)
+
+		return nil
+	})
+
+	for range 5 {
+		list.open(context.Background())
+	}
+
+	want := [][]string{{"add", "element", "inet", "filter", "snap_open", "{", "1704", "timeout", "10m", "}"}}
+	if !slices.EqualFunc(got, want, slices.Equal[[]string]) {
+		t.Fatalf("argv %v, want %v", got, want)
+	}
+}

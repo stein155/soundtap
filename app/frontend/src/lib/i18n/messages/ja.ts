@@ -44,6 +44,7 @@ const ja: Messages = {
   supportPress:
     'まずスピーカーのボタンを押すよう求められます。このファイルを不具合の報告に添付してください。',
   notConnected: '未接続',
+  otherDevices: 'その他のデバイス',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: '有線LAN',
   settings: '設定',

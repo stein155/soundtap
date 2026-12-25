@@ -132,7 +132,48 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]bool{memberKey: *body.Member})
 }
 
-// failMultiroom answers a failed multiroom.SetVolume or Group.SetMember.
+// deleteMultiroomClient forgets another Snapcast device that is gone (multiroom.Forget).
+func (s *Server) deleteMultiroomClient(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !snapcastIDRE.MatchString(id) {
+		s.badRequest(w, "invalid client id", nil)
+
+		return
+	}
+
+	if !s.multiroomWired(w) {
+		return
+	}
+
+	err := multiroom.Forget(r.Context(), s.groupEnv(), id)
+	if err != nil {
+		s.failMultiroom(w, r, err)
+
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// serveOthers makes this speaker findable and reachable for other Snapcast devices while it
+// leads a group (multiroom.Env.Serve, every watch tick): its _snapcast._tcp announcement, and
+// the stream port opened to the LAN. When it stops leading the announcement goes at once and
+// the port closes when its firewall entry runs out.
+func (s *Server) serveOthers(ctx context.Context, leads bool) {
+	s.mdnsMu.Lock()
+	announcer, _ := s.mdns.(interface{ SetSnapcast(on bool) })
+	s.mdnsMu.Unlock()
+
+	if announcer != nil {
+		announcer.SetSnapcast(leads)
+	}
+
+	if leads {
+		multiroom.OpenStream(ctx)
+	}
+}
+
+// failMultiroom answers a failed multiroom.SetVolume, Group.SetMember or multiroom.Forget.
 func (s *Server) failMultiroom(w http.ResponseWriter, r *http.Request, err error) {
 	var failed *multiroom.JoinError
 	switch {
@@ -144,6 +185,10 @@ func (s *Server) failMultiroom(w http.ResponseWriter, r *http.Request, err error
 		apiError(w, http.StatusNotFound, multiroom.ErrNoClient.Error())
 	case errors.Is(err, multiroom.ErrRemoveLocal):
 		s.badRequest(w, multiroom.ErrRemoveLocal.Error(), nil)
+	case errors.Is(err, multiroom.ErrClientConnected):
+		apiError(w, http.StatusConflict, multiroom.ErrClientConnected.Error())
+	case errors.Is(err, multiroom.ErrForgetSpeaker):
+		apiError(w, http.StatusConflict, multiroom.ErrForgetSpeaker.Error())
 	case errors.As(err, &failed):
 		s.fail(w, failed.Step.Error(), failed.Err)
 	default:

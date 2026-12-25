@@ -43,6 +43,7 @@ const hu: Messages = {
     'ZIP-fájl a mostani és a korábbi indítások naplóival, az utolsó összeomlásból megmaradt adatokkal, diagnosztikával, verziókkal és a hangszóró állapotával. A jelszavak, kulcsok, Wi-Fi-nevek és nyilvános IP-címek nincsenek benne. A MAC-címeket számozott címkék helyettesítik.',
   supportPress: 'A hangszóró előbb gombnyomást kér. Csatolja a fájlt a hibajelentéséhez.',
   notConnected: 'Nincs kapcsolat',
+  otherDevices: 'Egyéb eszközök',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Beállítások',

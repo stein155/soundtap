@@ -40,6 +40,7 @@ const zhHans: Messages = {
     '一个 ZIP 文件，包含本次和之前几次启动的日志、上次崩溃时保留的内容、诊断信息、版本和扬声器状态。密码、密钥、Wi-Fi 名称和公网 IP 地址都会被去除。MAC 地址会替换为编号标签。',
   supportPress: '扬声器会先要求您按一下按钮。请将该文件附加到您的问题报告中。',
   notConnected: '未连接',
+  otherDevices: '其他设备',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: '以太网',
   settings: '设置',

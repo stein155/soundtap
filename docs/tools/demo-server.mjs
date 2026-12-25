@@ -21,6 +21,8 @@
 //   POST /api/demo/no-press  nobody holds a key on the speaker: going back is refused
 //   POST /api/demo/serve/<id>   that speaker answers to soundtap.local from now on
 //   POST /api/demo/unplug/<id>  that speaker is unplugged, or back
+//   POST /api/demo/others  a phone with the Snapcast app plays along with Woonkamer, and a
+//                         computer that ran snapclient left a while ago
 //   GET  /api/demo/state  what the page has sent: volumes, names, the Wi-Fi it joined,
 //                         the speakers asked to update, the test sounds, the trials still open
 //                         and the installs it asked for
@@ -28,6 +30,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import {
+  addOthers,
   answer,
   drawing,
   noPress,
@@ -108,6 +111,7 @@ function demo(path, res) {
     dropStreams();
   } else if (path === "/api/demo/back") away = false;
   else if (path === "/api/demo/offer-update") offerUpdate();
+  else if (path === "/api/demo/others") addOthers();
   else if (path === "/api/demo/trial") onTrial("keuken");
   else if (path === "/api/demo/no-press") noPress();
   else if (path.startsWith("/api/demo/serve/")) {

@@ -41,6 +41,7 @@ const sv: Messages = {
     'En ZIP-fil med loggarna från den här och tidigare starter, det som sparades från den senaste kraschen, diagnostik, versioner och högtalarens tillstånd. Lösenord, nycklar, Wi-Fi-namn och offentliga IP-adresser tas bort. MAC-adresser ersätts med numrerade etiketter.',
   supportPress: 'Högtalaren ber först om ett knapptryck. Bifoga filen i din felrapport.',
   notConnected: 'Inte ansluten',
+  otherDevices: 'Andra enheter',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Inställningar',

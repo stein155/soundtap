@@ -454,6 +454,7 @@ let pressed; // whether somebody holds a key on the speaker when asked
 let podcasts; // the household's, the same on every speaker
 let installs; // what POST /api/stock/{id} was sent
 let alarms; // speaker id -> its alarms
+let others; // speaker id -> the other Snapcast devices on its list (addOthers)
 // The first speaker wakes on workdays, and later at the weekend.
 const startAlarms = () => [
   {
@@ -524,6 +525,7 @@ export function reset() {
   recent = each(startRecent);
   favorites = each(() => []);
   sleep = {};
+  others = {};
   channels = {};
   choices = {};
   bar = { tone: TONE, ms: 40, ...SOUNDBAR_CHOICES };
@@ -566,6 +568,50 @@ export function serveFrom(id) {
 export function unplug(id) {
   for (const d of devices) if (d.id === id) d.online = !d.online;
 }
+// A phone with the Snapcast app plays along with the first speaker, and a computer that ran
+// snapclient left a while ago: the Group page's other devices.
+export function addOthers() {
+  const dev = DEVICES[0].id;
+  const other = (id, name, over) => ({
+    id,
+    kind: "snapcast",
+    name,
+    host: name,
+    ip: "",
+    percent: 35,
+    muted: false,
+    groupId: dev,
+    current: false,
+    member: true,
+    connected: true,
+    latency: 0,
+    ...over,
+  });
+  others[dev] = [
+    other("demo-phone", "Telefoon"),
+    other("demo-pc", "werkkamer-pc", {
+      member: false,
+      muted: true,
+      connected: false,
+      groupId: "demo-pc",
+      lastSeenAgo: 600,
+    }),
+  ];
+}
+// What the page asks of an other device: in the group or out, its volume, or forget it.
+function setOther(dev, id, what, method, sent) {
+  const list = others[dev] ?? [];
+  const d = list.find((x) => x.id === id);
+  if (!d) return {};
+  if (method === "DELETE" && !d.connected)
+    others[dev] = list.filter((x) => x !== d);
+  if (what === "membership") {
+    d.member = Boolean(sent.member);
+    d.muted = !d.member;
+  }
+  if (what === "volume") Object.assign(d, sent);
+  return {};
+}
 export function offerUpdate() {
   offer = true;
 }
@@ -595,6 +641,7 @@ const followers = (dev) =>
       };
       return {
         ...client,
+        kind: "soundtap",
         muted: false,
         groupId: dev,
         deviceId: id,
@@ -602,7 +649,8 @@ const followers = (dev) =>
         member: true,
         connected: true,
       };
-    });
+    })
+    .concat(others[dev] ?? []);
 
 // How far into its song a speaker is: it goes on while it plays, and starts over at the end.
 function position(dev) {
@@ -999,6 +1047,11 @@ async function write(method, path, dev, sent) {
   if (path === "/api/wifi/scan") return { networks: SURVEY };
   if (path === "/api/wifi")
     joined = { ssid: sent.ssid, security: sent.security };
+  const other = path.match(
+    /^\/api\/multiroom\/clients\/([^/]+)(?:\/(volume|membership))?$/,
+  );
+  if (other)
+    return setOther(dev, decodeURIComponent(other[1]), other[2], method, sent);
   if (path === "/api/multiroom/invite") {
     const d = speakerAt(sent.ip);
     if (d) leaders[d.id] = dev;

@@ -16,11 +16,32 @@ type Backend interface {
 	SetVolume(ctx context.Context, id string, volume snapcast.Volume) error
 	SetClients(ctx context.Context, groupID string, clients []string) error
 	SetLatency(ctx context.Context, id string, ms int) error
+	DeleteClient(ctx context.Context, id string) error
 }
 
-// Client is one speaker in the /api/multiroom list.
+// The kinds of device in the /api/multiroom list. A SoundTap speaker plays along as a
+// speaker; every other kind is listed on the Group page under other devices, with the same
+// switch, volume and forget for each. Later kinds of output (an AirPlay or Bluetooth
+// speaker) add a kind here.
+const (
+	KindSoundTap = "soundtap"
+	KindSnapcast = "snapcast"
+)
+
+// kindOf is the kind of the snapcast client clientID: a speaker by its host id, or
+// another Snapcast device (a phone or TV app, snapclient on a computer).
+func kindOf(clientID string) string {
+	if Foreign(clientID) {
+		return KindSnapcast
+	}
+
+	return KindSoundTap
+}
+
+// Client is one device in the /api/multiroom list.
 type Client struct {
 	ID      string `json:"id"`
+	Kind    string `json:"kind"`
 	Name    string `json:"name"`
 	Host    string `json:"host"`
 	IP      string `json:"ip"`
@@ -98,7 +119,7 @@ func Clients(
 		}
 
 		rows = append([]Client{{
-			ID: localID, DeviceID: DeviceIDFor(localID),
+			ID: localID, Kind: KindSoundTap, DeviceID: DeviceIDFor(localID),
 			Name: name, Percent: localVolume,
 			GroupID: localGroup, Current: true, Member: true, Connected: true,
 		}}, rows...)
@@ -142,7 +163,7 @@ func clientRow(
 	}
 
 	return Client{
-		ID: client.ID, DeviceID: DeviceIDFor(client.ID),
+		ID: client.ID, Kind: kindOf(client.ID), DeviceID: DeviceIDFor(client.ID),
 		Name: name, Host: client.Host.Name, IP: client.Host.IP,
 		Percent: client.Config.Volume.Percent, Muted: client.Config.Volume.Muted && client.ID != localID,
 		GroupID: groupID, Current: client.ID == localID,

@@ -104,6 +104,12 @@ func (c *Client) SetClients(ctx context.Context, groupID string, clients []strin
 	return c.call(ctx, "Group.SetClients", map[string]any{"id": groupID, "clients": clients}, nil)
 }
 
+// DeleteClient drops a client from snapserver's own records; one that connects again comes
+// back as new.
+func (c *Client) DeleteClient(ctx context.Context, id string) error {
+	return c.call(ctx, "Server.DeleteClient", map[string]any{"id": id}, nil)
+}
+
 // rpcRequest is one JSON-RPC 2.0 call; this client always uses id 1.
 type rpcRequest struct {
 	JSONRPC string `json:"jsonrpc"`

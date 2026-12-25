@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, waitFor } from '@testing-library/react';
+import { renderWithI18n } from '../../../test/render';
+import { multiroomClient, room } from '../../../hooks/testFixtures';
+import * as multiroom from '../../../lib/api/multiroom';
+import { Others } from './Others';
+
+vi.mock('../../../lib/api/multiroom', () => ({
+  getMultiroom: vi.fn(),
+  setClientMember: vi.fn(async () => ({})),
+  setClientVolume: vi.fn(async () => ({})),
+  forgetClient: vi.fn(async () => undefined),
+}));
+
+const lead = room({ id: 'zolder', name: 'Zolder' });
+const own = multiroomClient({ id: 'soundtap-zolder', current: true, member: true });
+const kitchen = multiroomClient({ id: 'soundtap-keuken', deviceId: 'keuken', member: true });
+const phone = multiroomClient({
+  id: 'phone',
+  kind: 'snapcast',
+  name: 'Telefoon',
+  connected: true,
+  member: true,
+  percent: 40,
+});
+const pc = multiroomClient({ id: 'pc', kind: 'snapcast', name: 'werkkamer', connected: false });
+
+const open = async (view: ReturnType<typeof renderWithI18n>) => {
+  const button = await view.findByRole('button', { name: /Other devices/u });
+  expect(button).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded', 'true');
+};
+
+describe('Others', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('shows nothing while only speakers play along', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, kitchen]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await waitFor(() => expect(multiroom.getMultiroom).toHaveBeenCalledWith('zolder'));
+    expect(view.container.textContent).toBe('');
+  });
+
+  it('is closed at first, and lists the other devices by name once opened', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, kitchen, phone, pc]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await view.findByRole('button', { name: /Other devices/u });
+    expect(view.queryByRole('switch', { name: /Telefoon/u })).toBeNull();
+    await open(view);
+    expect(view.getByRole('switch', { name: /Telefoon/u })).toBeChecked();
+    expect(view.getByRole('switch', { name: /werkkamer/u })).not.toBeChecked();
+    expect(view.queryByRole('switch', { name: /keuken/u })).toBeNull();
+  });
+
+  it('adds a device to the group and takes it out on the leader', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone, pc]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    fireEvent.click(view.getByRole('switch', { name: /werkkamer/u }));
+    fireEvent.click(view.getByRole('switch', { name: /Telefoon/u }));
+    await waitFor(() => expect(multiroom.setClientMember).toHaveBeenCalledTimes(2));
+    expect(multiroom.setClientMember).toHaveBeenCalledWith('pc', true, 'zolder');
+    expect(multiroom.setClientMember).toHaveBeenCalledWith('phone', false, 'zolder');
+  });
+
+  it('mutes a device in the group', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    fireEvent.click(view.getByRole('button', { name: 'Mute' }));
+    await waitFor(() =>
+      expect(multiroom.setClientVolume).toHaveBeenCalledWith(
+        'phone',
+        { percent: 40, muted: true },
+        'zolder'
+      )
+    );
+  });
+
+  it('says a device is not connected, and forgets only such a one', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone, pc]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    expect(view.getAllByText('Not connected')).toHaveLength(1);
+    expect(view.queryByRole('button', { name: 'Forget Telefoon' })).toBeNull();
+    fireEvent.click(view.getByRole('button', { name: 'Forget werkkamer' }));
+    await waitFor(() => expect(multiroom.forgetClient).toHaveBeenCalledWith('pc', 'zolder'));
+    await waitFor(() => expect(view.queryByRole('switch', { name: /werkkamer/u })).toBeNull());
+  });
+});

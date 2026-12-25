@@ -116,6 +116,7 @@ export const station = (over: Partial<Station> = {}): Station => ({
 
 export const multiroomClient = (over: Partial<MultiroomClient> = {}): MultiroomClient => ({
   id: 'client',
+  kind: 'soundtap',
   name: '',
   host: '',
   ip: '192.0.2.20',

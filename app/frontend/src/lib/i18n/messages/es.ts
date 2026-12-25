@@ -44,6 +44,7 @@ const es: Messages = {
   supportPress:
     'El altavoz pide primero que pulses un botón. Adjunta el archivo a tu informe de error.',
   notConnected: 'No conectado',
+  otherDevices: 'Otros dispositivos',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   setupWelcome: 'SoundTap te da la bienvenida',

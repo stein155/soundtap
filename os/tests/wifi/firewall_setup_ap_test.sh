@@ -8,7 +8,8 @@
 # is answered only from the speaker's own subnets: refused before lan-allow.sh adds the
 # subnet, accepted after, and still refused from a routed address; then the same over IPv6
 # with lan_nets6. Then the Snapcast stream port (1704), only for followers that are also on
-# the speaker's own subnets, and marked DSCP AF41 on its way out, and the ST20 BCO
+# the speaker's own subnets, then for any device on them while the speaker leads (snap_open),
+# and marked DSCP AF41 on its way out, and the ST20 BCO
 # bootloader's TFTP replies, only on its own link (bcoboot0). Needs root and nft:
 #   docker run --rm --privileged -v "$PWD":/w alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc sh /w/os/tests/wifi/firewall_setup_ap_test.sh
 #
@@ -147,6 +148,28 @@ stream 4 198.51.100.7 192.168.50.1 && { echo "1704 from a follower off the LAN: 
 # shellcheck disable=SC2310 # the probe's status is what this test checks
 stream 6 '[2001:db8:77::7]' '[2001:db8:50::1]' && { echo "IPv6 1704 from a follower off the LAN: accepted"; fail=1; } \
 	|| echo "IPv6 1704 from a follower off the LAN: dropped"
+# Another Snapcast device on the LAN (a phone) is not a follower: dropped until soundtapd puts
+# the stream port in snap_open while the speaker leads, accepted then, and still dropped from
+# a routed address and from the setup AP.
+ip addr add 192.168.50.11/24 dev lan
+ip -6 addr add 2001:db8:50::11/64 dev lan nodad
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+stream 4 192.168.50.11 192.168.50.1 && { echo "1704 from another device before snap_open: accepted"; fail=1; } \
+	|| echo "1704 from another device before snap_open: dropped"
+printf 'add element inet filter snap_open { 1704 timeout 10m }\n' | spk nft -f -
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+{ stream 4 192.168.50.11 192.168.50.1 && echo "1704 from another device in snap_open: accepted"; } \
+	|| { echo "1704 from another device in snap_open: DROPPED"; fail=1; }
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+{ stream 6 '[2001:db8:50::11]' '[2001:db8:50::1]' && echo "IPv6 1704 from another device in snap_open: accepted"; } \
+	|| { echo "IPv6 1704 from another device in snap_open: DROPPED"; fail=1; }
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+stream 4 198.51.100.7 192.168.50.1 && { echo "1704 in snap_open from off the LAN: accepted"; fail=1; } \
+	|| echo "1704 in snap_open from off the LAN: dropped"
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+stream 4 192.168.42.10 192.168.42.1 && { echo "1704 in snap_open from the setup AP: accepted"; fail=1; } \
+	|| echo "1704 in snap_open from the setup AP: dropped"
+printf 'flush set inet filter snap_open\n' | spk nft -f -
 # The stream leaves the leader as DSCP AF41 (stock's marking), over IPv4 and IPv6: the
 # follower's side counts what arrives from 1704 with that mark.
 nft -f - <<'NFT'

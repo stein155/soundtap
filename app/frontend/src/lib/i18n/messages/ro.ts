@@ -42,6 +42,7 @@ const ro: Messages = {
   supportPress:
     'Difuzorul cere mai întâi apăsarea unui buton. Atașați fișierul la raportul dvs. de eroare.',
   notConnected: 'Neconectat',
+  otherDevices: 'Alte dispozitive',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Setări',

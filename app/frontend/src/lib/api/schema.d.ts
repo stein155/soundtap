@@ -1925,7 +1925,7 @@ export interface paths {
         };
         /**
          * Get the group this speaker leads
-         * @description The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in.
+         * @description The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it.
          */
         get: {
             parameters: {
@@ -2120,6 +2120,63 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/multiroom/clients/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget another device
+         * @description Removes a Snapcast device that is not a SoundTap speaker (a row of kind snapcast) from this speaker's list. Only a device that is no longer connected can be forgotten; it comes back when it connects again.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Client id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Forgotten. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Client not found. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description The device is still connected, or it is a SoundTap speaker. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -6958,6 +7015,11 @@ export interface components {
         };
         MultiroomClient: {
             id: string;
+            /**
+             * @description What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer). Later kinds of output may add values; a controller shows a kind it does not know as another device.
+             * @example snapcast
+             */
+            kind: string;
             name: string;
             host: string;
             ip: string;

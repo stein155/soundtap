@@ -41,6 +41,7 @@ const fi: Messages = {
     'ZIP-tiedosto, jossa on tämän ja aiempien käynnistysten lokit, viimeisimmästä kaatumisesta talteen jääneet tiedot, diagnostiikka, versiot ja kaiuttimen tila. Salasanat, avaimet, Wi-Fi-nimet ja julkiset IP-osoitteet on poistettu. MAC-osoitteet korvataan numeroiduilla tunnisteilla.',
   supportPress: 'Kaiutin pyytää ensin painamaan painiketta. Liitä tiedosto vikailmoitukseesi.',
   notConnected: 'Ei yhdistetty',
+  otherDevices: 'Muut laitteet',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Asetukset',

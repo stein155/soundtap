@@ -19,6 +19,15 @@ table inet filter {
 		timeout 10m
 	}
 
+	# Ports open to the speaker's own subnets while it leads a group, for other Snapcast
+	# devices (a phone, a TV, a computer) that found it: soundtapd refreshes the entry while it
+	# leads (internal/multiroom OpenStream), and it runs out 10 minutes after.
+	set snap_open {
+		type inet_service
+		flags timeout
+		timeout 10m
+	}
+
 	# The subnets this speaker has an address on, kept by /opt/soundtap/lan-allow.sh. As on
 	# stock, only hosts on the speaker's own links are answered: a port forward or a routed
 	# network does not reach it.
@@ -56,6 +65,10 @@ table inet filter {
 		iifname "wlan1" tcp dport 1704 drop
 		tcp dport 1704 ip saddr @snap_followers ip saddr @lan_nets accept
 		tcp dport 1704 ip6 saddr @snap_followers6 iifname . ip6 saddr @lan_nets6 accept
+		# Snapcast for other devices: the whole LAN, only while the speaker leads
+		iifname "wlan1" tcp dport @snap_open drop
+		tcp dport @snap_open ip saddr @lan_nets accept
+		tcp dport @snap_open iifname . ip6 saddr @lan_nets6 accept
 		# PTP (nqptp): AirPlay is not used from the setup AP
 		iifname "wlan1" udp dport { 319, 320 } drop
 		# mDNS (avahi), SSDP (soundtapd), PTP (nqptp)

@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- Group: a phone or TV with the Snapcast app, or a computer with snapclient, can play along with your speakers. While a speaker leads a group, the Snapcast app finds it by its name. The device then shows up on the Group page under *Other devices*, where you add it to the group, set its volume, mute it, or forget it once it is gone. It does not play until you add it. `GET /api/multiroom` now gives each row's `kind`, and `DELETE /api/multiroom/clients/{id}` forgets a device.
+
 ### Changed
 
 - Podcasts: when you stop following a show, the speakers also forget how far you got in its episodes and which ones you heard, so they no longer show up under episodes to go on with. A show that a preset, an alarm or a scene still starts keeps them, so the preset still knows where you were. What earlier versions kept of shows you no longer follow goes too: on a speaker with other SoundTap speakers on the network within the hour, on a speaker alone the next time you stop following a show.

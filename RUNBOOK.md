@@ -82,12 +82,17 @@ phone's keys reaches the speaker.
 ## Snapcast clients
 
 External Snapcast clients connect to `tcp://SPEAKER_IP:1704`. On a release image the stream
-port lets in only an address that asked first with `POST /api/multiroom/listen` from that
+port lets in an address that asked first with `POST /api/multiroom/listen` from that
 address (refused while the speaker follows another); the entry lasts 10 minutes unless it is
-asked again. Connected SoundTap speakers, laptops and other clients are listed by
-`GET /api/multiroom`, and `PUT /api/multiroom/clients/{id}/membership` and
-`PUT /api/multiroom/clients/{id}/volume` set grouping, volume and mute. The app's Group sheet,
-opened from the player, groups SoundTap speakers only. Add a client to this speaker's group to
+asked again. While the speaker leads a group it also announces `_snapcast._tcp` as
+`Snapcast <name>` and opens the port to the whole home network (the `snap_open` set, renewed
+every minute, gone 10 minutes after it stops leading). Connected SoundTap speakers, laptops and
+other clients are listed by `GET /api/multiroom` with their `kind`, and
+`PUT /api/multiroom/clients/{id}/membership` and `PUT /api/multiroom/clients/{id}/volume` set
+grouping, volume and mute; `DELETE /api/multiroom/clients/{id}` forgets another device that is
+no longer connected. A client that is not a SoundTap speaker starts outside the group and muted.
+The app's Group sheet, opened from the player, groups SoundTap speakers and lists the other
+clients under *Other devices*. Add a client to this speaker's group to
 receive its source: discovery alone does not enable audio distribution. The tap stays quiet
 without a follower and stops feeding prolonged digital silence to avoid unnecessary traffic
 ([ADR 0013](docs/decisions/0013-multiroom-through-snapcast.md)). Docker Desktop clients are

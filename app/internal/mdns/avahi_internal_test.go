@@ -158,7 +158,7 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 		},
 	}
 	group := map[string]any{
-		"AddService": func(msg dbus.Message, _, _ int32, flags uint32, name, typ, domain, host string, port uint16,
+		"AddService": func(msg dbus.Message, _, proto int32, flags uint32, name, typ, domain, host string, port uint16,
 			txt [][]byte,
 		) *dbus.Error {
 			items := make([]string, 0, len(txt))
@@ -166,8 +166,13 @@ func newAvahi(t *testing.T, bus *dbustest.Bus) *fakeAvahi {
 				items = append(items, string(b))
 			}
 
-			fake.add(path(msg), fmt.Sprintf("AddService %s %s %d %d [%s] domain=%q host=%q",
-				name, typ, port, flags, strings.Join(items, " "), domain, host))
+			only := ""
+			if proto == protoIPv4 {
+				only = " ipv4"
+			}
+
+			fake.add(path(msg), fmt.Sprintf("AddService %s %s %d %d [%s] domain=%q host=%q%s",
+				name, typ, port, flags, strings.Join(items, " "), domain, host, only))
 
 			return nil
 		},
@@ -457,6 +462,35 @@ func TestRenameRepublishes(t *testing.T) {
 	}
 
 	waitFor(t, "the new name and address", func() bool { return slices.Equal(fake.published(), want) })
+}
+
+// While the speaker leads, it announces snapserver's stream port as _snapcast._tcp, IPv4 only
+// and under a name the Snapcast Android app resolves (it takes only instances starting with
+// "Snapcast"). Turning it on and off touches nothing else that is published.
+func TestSnapcastServiceFollowsServe(t *testing.T) {
+	t.Parallel()
+
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	speaker, _ := responder(t, bus, 0)
+	base := []string{"AddAddress soundtap.local 192.0.2.10 16", wantService}
+
+	waitFor(t, "first publish", func() bool { return slices.Equal(fake.published(), base) })
+
+	own := fake.groupOf("AddService Keuken ")
+	snap := `AddService Snapcast Keuken _snapcast._tcp 1704 0 [] domain="" host="" ipv4`
+
+	speaker.SetSnapcast(true)
+	waitFor(t, "the snapcast service", func() bool {
+		return slices.Equal(fake.published(), []string{base[0], base[1], snap})
+	})
+
+	speaker.SetSnapcast(false)
+	waitFor(t, "the snapcast service withdrawn", func() bool { return slices.Equal(fake.published(), base) })
+
+	if fake.groupOf("AddService Keuken ") != own {
+		t.Fatal("the speaker's own service was published again")
+	}
 }
 
 // An instance name another host has is renamed as avahi-publish -s does ("Keuken #2").

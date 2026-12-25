@@ -1829,7 +1829,7 @@
       "get": {
         "tags": ["Groups"],
         "summary": "Get the group this speaker leads",
-        "description": "The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in.",
+        "description": "The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it.",
         "responses": {
           "200": {
             "description": "OK",
@@ -1981,6 +1981,41 @@
             "$ref": "#/components/parameters/Device"
           }
         ]
+      }
+    },
+    "/api/devices/{device}/multiroom/clients/{id}": {
+      "delete": {
+        "tags": ["Groups"],
+        "summary": "Forget another device",
+        "description": "Removes a Snapcast device that is not a SoundTap speaker (a row of kind snapcast) from this speaker's list. Only a device that is no longer connected can be forgotten; it comes back when it connects again.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Client id.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Forgotten."
+          },
+          "404": {
+            "description": "Client not found."
+          },
+          "409": {
+            "description": "The device is still connected, or it is a SoundTap speaker."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
       }
     },
     "/api/devices/{device}/multiroom/clients/{id}/volume": {
@@ -6766,6 +6801,11 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "type": "string",
+            "description": "What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer). Later kinds of output may add values; a controller shows a kind it does not know as another device.",
+            "example": "snapcast"
+          },
           "name": {
             "type": "string"
           },
@@ -6816,6 +6856,7 @@
         },
         "required": [
           "id",
+          "kind",
           "name",
           "host",
           "ip",

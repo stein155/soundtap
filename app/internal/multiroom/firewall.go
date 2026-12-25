@@ -23,7 +23,8 @@ const allowRefresh = time.Minute
 // the nft run.
 const allowTimeout = 2 * time.Second
 
-// allowList remembers which follower addresses were added to snap_followers, and when.
+// allowList remembers which follower addresses were added to snap_followers, and the ports
+// to snap_open, and when.
 type allowList struct {
 	mu sync.Mutex
 	at map[string]time.Time
@@ -178,7 +179,35 @@ func (l *allowList) add(ctx context.Context, addr netip.Addr) {
 		set = "snap_followers6"
 	}
 
-	key := addr.String()
+	l.put(ctx, set, addr.String())
+}
+
+// streamPorts are the ports OpenStream opens: snapserver's stream.
+var streamPorts = []string{"1704"} //nolint:gochecknoglobals // the filter's own list
+
+// OpenStream lets every host on the speaker's own subnets reach the stream port for 10
+// minutes: the production filter accepts it from lan_nets and lan_nets6 while the port is in
+// snap_open. soundtapd calls it on every watch tick while the speaker leads (Env.Serve), so
+// other Snapcast devices that found it can connect, and stops calling when it no longer leads:
+// the entry then runs out, and a connection already made stays. Without nft or the set (dev
+// images) it does nothing.
+func OpenStream(ctx context.Context) {
+	followerAllow.open(ctx)
+}
+
+// open is OpenStream on this list.
+func (l *allowList) open(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, allowTimeout)
+	defer cancel()
+
+	for _, port := range streamPorts {
+		l.put(ctx, "snap_open", port)
+	}
+}
+
+// put adds element to the nft set, unless it went in less than allowRefresh ago.
+func (l *allowList) put(ctx context.Context, set, element string) {
+	key := set + " " + element
 	now := time.Now()
 
 	l.mu.Lock()
@@ -207,7 +236,7 @@ func (l *allowList) add(ctx context.Context, addr netip.Addr) {
 
 	defer func() { <-l.slot }()
 
-	if l.run(ctx, "add", "element", "inet", "filter", set, "{", key, "timeout", "10m", "}") != nil {
+	if l.run(ctx, "add", "element", "inet", "filter", set, "{", element, "timeout", "10m", "}") != nil {
 		l.forget(key)
 	}
 }

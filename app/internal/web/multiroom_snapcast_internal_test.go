@@ -38,6 +38,7 @@ type fakeMultiroom struct {
 	groupID  string
 	clients  []string
 	latency  map[string]int
+	deleted  []string
 }
 
 func (f *fakeMultiroom) GetStatus(context.Context) (snapcast.Status, error) {
@@ -67,6 +68,12 @@ func (f *fakeMultiroom) SetLatency(_ context.Context, id string, ms int) error {
 
 func (f *fakeMultiroom) SetClients(_ context.Context, groupID string, clients []string) error {
 	f.groupID, f.clients = groupID, append([]string(nil), clients...)
+
+	return nil
+}
+
+func (f *fakeMultiroom) DeleteClient(_ context.Context, id string) error {
+	f.deleted = append(f.deleted, id)
 
 	return nil
 }
@@ -2077,11 +2084,11 @@ func TestLeaderSyncsFollowerLatency(t *testing.T) {
 		return c
 	}
 	status := snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: []snapcast.ClientInfo{
-		client("local", true), client("st10", true), client("gone", false),
+		client("local", true), client("soundtap-st10", true), client("soundtap-gone", false),
 	}}}}
 	multiroom.SyncLatencies(context.Background(), leader.groupEnv(), status)
 
-	if len(fake.latency) != 1 || fake.latency["st10"] != 412 {
+	if len(fake.latency) != 1 || fake.latency["soundtap-st10"] != 412 {
 		t.Fatalf("latencies set = %v, want only st10 at 412", fake.latency)
 	}
 
@@ -2089,7 +2096,7 @@ func TestLeaderSyncsFollowerLatency(t *testing.T) {
 	status.Groups[0].Clients[1].Config.Latency = 405
 	multiroom.SyncLatencies(context.Background(), leader.groupEnv(), status)
 
-	if len(fake.latency) != 1 || fake.latency["st10"] != 406 {
+	if len(fake.latency) != 1 || fake.latency["soundtap-st10"] != 406 {
 		t.Fatalf("a follower 7 ms off was not walked a step: %v", fake.latency)
 	}
 
@@ -2107,7 +2114,7 @@ func TestLeaderSyncsFollowerLatency(t *testing.T) {
 
 	multiroom.SyncLatencies(context.Background(), leader.groupEnv(), status)
 
-	if fake.latency["st10"] != 430 {
+	if fake.latency["soundtap-st10"] != 430 {
 		t.Fatalf("latencies set = %v, want st10 at 412 + 18", fake.latency)
 	}
 }

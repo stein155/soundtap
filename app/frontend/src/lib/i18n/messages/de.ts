@@ -45,6 +45,7 @@ const de: Messages = {
   supportPress:
     'Der Lautsprecher bittet zuerst um einen Tastendruck. Hängen Sie die Datei an Ihre Fehlermeldung an.',
   notConnected: 'Nicht verbunden',
+  otherDevices: 'Weitere Geräte',
   wifiLabel: 'WLAN',
   ethernetLabel: 'Ethernet',
   setupWelcome: 'Willkommen bei SoundTap',

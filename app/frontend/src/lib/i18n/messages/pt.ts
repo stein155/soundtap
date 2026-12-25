@@ -44,6 +44,7 @@ const pt: Messages = {
   supportPress:
     'O alto-falante pede primeiro que você pressione um botão. Anexe o arquivo ao seu relatório de erro.',
   notConnected: 'Não conectado',
+  otherDevices: 'Outros dispositivos',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Configurações',

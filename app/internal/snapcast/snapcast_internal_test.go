@@ -35,10 +35,10 @@ func TestRPCMethods(t *testing.T) {
 		Params  map[string]any `json:"params"`
 	}
 
-	requests := make(chan request, 3)
+	requests := make(chan request, 4)
 
 	go func() {
-		for range 3 {
+		for range 4 {
 			conn, acceptErr := listener.Accept()
 			if acceptErr != nil {
 				return
@@ -82,7 +82,12 @@ func TestRPCMethods(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	get, volume, clients := <-requests, <-requests, <-requests
+	err = client.DeleteClient(context.Background(), "c2")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	get, volume, clients, deleted := <-requests, <-requests, <-requests, <-requests
 	if get.JSONRPC != "2.0" || get.ID != 1 || get.Method != "Server.GetStatus" {
 		t.Fatalf("status request = %+v", get)
 	}
@@ -97,6 +102,10 @@ func TestRPCMethods(t *testing.T) {
 	if clients.Method != "Group.SetClients" || clients.Params["id"] != "g1" ||
 		len(gotClients) != 2 || gotClients[1] != "c2" {
 		t.Fatalf("clients request = %+v", clients)
+	}
+
+	if deleted.Method != "Server.DeleteClient" || deleted.Params["id"] != "c2" {
+		t.Fatalf("delete request = %+v", deleted)
 	}
 }
 

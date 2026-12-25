@@ -194,8 +194,8 @@ line pointing at the bus config.
    ([`snapclientArgs`](../../app/cmd/soundtapd/procs.go)). Source daemons may use ALSA `default`:
    in arbiter mode it must resolve to that FIFO, not the physical card
    ([bus configuration](../../os/overlay/etc/asound.conf.bus)).
-3. Connect a Docker laptop client (by the leader's address: snapserver announces no mDNS
-   service) and a second physical room. Verify pitch, dropouts,
+3. Connect a Docker laptop client (by the leader's address, or found as `Snapcast <name>`
+   while the speaker leads) and a second physical room. Verify pitch, dropouts,
    synchronization, reconnect behaviour and grouping/volume/mute in SoundTap Settings > Multiroom.
 4. Capture RSS for Snapserver, local Snapclient and soundtapd during a one-hour stream.
    Hardware synchronization remains unvalidated until these checks pass.
@@ -226,6 +226,20 @@ line pointing at the bus config.
    leader logs `multiroom leader delay`. A steady offset the same on every pair points at
    what the meter cannot see (the Mixer's block in hand while aplay's pipe is full); record
    it here with the build, not as a constant.
+8. Other devices: a real Android phone with the Snapcast app, and a real Android TV device
+   (a Google TV) with the same app, at volume 0 or with the speaker muted unless permission
+   for sound was given. With two speakers grouped: `avahi-browse -rt _snapcast._tcp` on the
+   LAN shows `Snapcast <leader name>` on port 1704, IPv4 only; with the group ended it is gone
+   within a minute. The app on each device finds the leader by that name, shows its play
+   button, and plays only after the device is turned on under *Other devices* on the Group
+   page; until then the leader's `GET /api/multiroom` lists it with kind `snapcast`, outside
+   the group and muted. Then, on both a phone-sized and a desktop browser, and with the page
+   served by the leader and by a follower: the row's switch, volume and mute act on the
+   device; *Not connected* shows within a few seconds after the app is closed; *Forget*
+   removes it, and it comes back when the app connects again. Record the device models and
+   app versions, whether each plays the stream's sample rate without the app's resampling,
+   the offset against the speakers by ear, and whether the app keeps playing for an hour
+   with the screen off. A device that is not added must never be heard.
 
 ### Multiroom measurements
 

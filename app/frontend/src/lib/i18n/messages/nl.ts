@@ -42,6 +42,7 @@ const nl: Messages = {
   supportPress:
     'De speaker vraagt eerst om een druk op een knop. Stuur het bestand mee met je foutmelding.',
   notConnected: 'Niet verbonden',
+  otherDevices: 'Overige apparaten',
   wifiLabel: 'Wifi',
   ethernetLabel: 'Ethernet',
   settings: 'Instellingen',

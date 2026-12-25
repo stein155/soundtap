@@ -42,6 +42,7 @@ const sl: Messages = {
     'Datoteka ZIP z dnevniki tega in prejšnjih zagonov, s tem, kar se je ohranilo od zadnjega sesutja, z diagnostiko, različicami in stanjem zvočnika. Gesla, ključi, imena omrežij Wi-Fi in javni naslovi IP so odstranjeni. Naslovi MAC se zamenjajo z oštevilčenimi oznakami.',
   supportPress: 'Zvočnik najprej zahteva pritisk na gumb. Datoteko priložite poročilu o napaki.',
   notConnected: 'Ni povezave',
+  otherDevices: 'Druge naprave',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Nastavitve',

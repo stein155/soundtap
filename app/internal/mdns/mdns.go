@@ -12,6 +12,7 @@
 //	Server.SetHostName soundtap-<id>                    the speaker's own name
 //	EntryGroup.AddService <name> _soundtap._tcp <port>  the service and its TXT record
 //	EntryGroup.AddAddress soundtap.local <ip>           the shared name, no reverse record
+//	EntryGroup.AddService "Snapcast <name>" _snapcast._tcp 1704   while leading (SetSnapcast)
 //	ServiceBrowserNew _soundtap._tcp, ResolveService    the other speakers
 //
 // Everything is published over one bus connection; closing it withdraws it all, with
@@ -37,6 +38,14 @@ import (
 )
 
 const serviceType = "_soundtap._tcp"
+
+// snapcastType and snapcastPort are what snapserver announced itself before its own Avahi
+// client was turned off (snapserver.conf, mdns_enabled): the stream port, which Snapcast
+// clients browse for.
+const (
+	snapcastType = "_snapcast._tcp"
+	snapcastPort = uint16(1704)
+)
 
 // MaxBrowseDelay is how often every known peer is reported again. avahi reports a
 // speaker once and then stays quiet while it stays up, but the registry behind GET
@@ -121,8 +130,11 @@ type Responder struct {
 	peers   chan<- Peer
 	shared  string // e.g. "soundtap.local"; "" when off
 	changed chan struct{}
-	recent  []string // the last browse events and what came of them, for /api/debug
-	onHost  func(host string)
+	// snapcast says whether _snapcast._tcp is announced; serve tells the session it changed.
+	snapcast bool
+	serve    chan struct{}
+	recent   []string // the last browse events and what came of them, for /api/debug
+	onHost   func(host string)
 }
 
 // recentLines bounds Recent.
@@ -142,7 +154,7 @@ func New(ip, name string, log *slog.Logger) *Responder {
 	return &Responder{
 		timings: defaultTimings(), log: log, bus: sysbus.Address,
 		ip: ip, name: name, host: slug(name) + ".local",
-		changed: make(chan struct{}, 1),
+		changed: make(chan struct{}, 1), serve: make(chan struct{}, 1),
 	}
 }
 
@@ -185,6 +197,23 @@ func (r *Responder) SetName(name string) {
 	r.name = name
 	r.mu.Unlock()
 	r.kick()
+}
+
+// SetSnapcast announces snapserver's stream as _snapcast._tcp, or withdraws it, so other
+// Snapcast devices on the LAN find this speaker while it leads a group. Only a change does
+// anything; nothing else that is published is touched.
+func (r *Responder) SetSnapcast(on bool) {
+	r.mu.Lock()
+	changed := r.snapcast != on
+	r.snapcast = on
+	r.mu.Unlock()
+
+	if changed {
+		select {
+		case r.serve <- struct{}{}:
+		default:
+		}
+	}
 }
 
 // EnableDNSService advertises _soundtap._tcp and browses for it once Run starts.
@@ -321,6 +350,10 @@ func (r *Responder) session(ctx context.Context) error {
 			if state == serverRunning {
 				pub.publish(ctx)
 			}
+		case <-r.serve:
+			if state == serverRunning {
+				pub.retry(ctx)
+			}
 		case sig := <-conn.Signals():
 			if avahiLeft(sig) {
 				return errAvahiGone
@@ -358,6 +391,9 @@ type publisher struct {
 	claim     *group    // the shared name's group; nil while not held
 	claimAt   time.Time // when to try the shared name again
 	lastClaim string    // what the last claim attempt came to, logged once per change
+	snap      *group    // _snapcast._tcp's group; nil while not published
+	snapName  string    // its instance name; "" until first published under the current name
+	snapAt    time.Time // when to try it again after a failure
 }
 
 func newPublisher(r *Responder, conn *sysbus.Conn) *publisher {
@@ -373,7 +409,8 @@ func (p *publisher) publish(ctx context.Context) {
 	p.r.mu.Unlock()
 	p.published = true
 	p.hostSet = false
-	p.serviceAt, p.claimAt, p.nextHost = time.Time{}, time.Time{}, time.Time{}
+	p.serviceAt, p.claimAt, p.nextHost, p.snapAt = time.Time{}, time.Time{}, time.Time{}, time.Time{}
+	p.snapName = ""
 	p.retry(ctx)
 }
 
@@ -403,6 +440,68 @@ func (p *publisher) retry(ctx context.Context) {
 	if p.shared != "" && p.ip != "" && p.claim == nil && !now.Before(p.claimAt) {
 		p.claimShared(ctx)
 	}
+
+	p.r.mu.Lock()
+	snapcast := p.r.snapcast
+	p.r.mu.Unlock()
+
+	switch {
+	case snapcast && p.snap == nil && !now.Before(p.snapAt):
+		p.addSnapcast(ctx)
+	case !snapcast && p.snap != nil:
+		p.free(ctx, p.snap)
+		p.snap = nil
+	default:
+		// As it should be, or waiting for a retry.
+	}
+}
+
+// addSnapcast publishes _snapcast._tcp on the stream port, IPv4 only: snapserver streams on
+// 0.0.0.0 alone. The instance starts with "Snapcast", the only names the Snapcast Android app
+// resolves.
+func (p *publisher) addSnapcast(ctx context.Context) {
+	if p.snapName == "" {
+		p.snapName = instance("Snapcast " + p.name)
+	}
+
+	grp, err := p.newGroup(ctx, p.snapName, func(path dbus.ObjectPath) error {
+		return call(ctx, p.c, path, avahiEntryGroup, "AddService", ifaceAny, protoIPv4, noFlags,
+			p.snapName, snapcastType, anyDomain, ownHost, snapcastPort, [][]byte{}).Err
+	})
+	if err != nil {
+		if ctx.Err() == nil {
+			p.r.log.Info("avahi snapcast service not published", "name", p.snapName, "err", err)
+		}
+
+		p.snapAt = time.Now().Add(p.r.restartDelay)
+
+		return
+	}
+
+	p.snap = grp
+}
+
+// snapState follows avahi's verdict on the _snapcast._tcp group: another host with the name
+// gets avahi's alternative ("Snapcast Keuken #2"); either way it is published again on the
+// next retry.
+func (p *publisher) snapState(ctx context.Context, state int32) {
+	if state != groupCollision && state != groupFailure {
+		return
+	}
+
+	if state == groupCollision {
+		var alt string
+
+		err := call(ctx, p.c, "/", avahiServer, "GetAlternativeServiceName", p.snapName).Store(&alt)
+		if err != nil {
+			alt = p.snapName + " #2"
+		}
+
+		p.snapName = alt
+	}
+
+	p.free(ctx, p.snap)
+	p.snap, p.snapAt = nil, time.Now().Add(p.r.restartDelay)
 }
 
 // setHostName gives avahi our host name. "Redundant" means avahi already has it, which is
@@ -571,6 +670,8 @@ func (p *publisher) groupState(ctx context.Context, path dbus.ObjectPath, state 
 		p.serviceState(ctx, path, state, text)
 	case p.claim != nil && path == p.claim.path:
 		p.claimState(ctx, state)
+	case p.snap != nil && path == p.snap.path:
+		p.snapState(ctx, state)
 	default:
 		// A group of before a withdraw: already freed.
 	}
@@ -639,7 +740,8 @@ func (p *publisher) serverState(ctx context.Context, state int32) {
 func (p *publisher) withdraw(ctx context.Context) {
 	p.free(ctx, p.service)
 	p.free(ctx, p.claim)
-	p.service, p.claim = nil, nil
+	p.free(ctx, p.snap)
+	p.service, p.claim, p.snap = nil, nil, nil
 	p.published = false
 }
 

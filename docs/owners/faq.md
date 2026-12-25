@@ -389,11 +389,30 @@ presets and what is playing.
 Yes, through [Snapcast](https://github.com/badaix/snapcast): group speakers and play the same
 music everywhere, in sync, with a volume per room. As on stock, the volume buttons and the
 remote change only the speaker they belong to; play, pause and skip on a grouped speaker act
-on the whole group. Any SoundTap speaker can lead; the leader
-serves Snapcast on port 1704, so any Snapcast client (a Raspberry Pi, a laptop) can join when you give it the speaker's address; the speakers do not announce Snapcast over mDNS.
+on the whole group. Any SoundTap speaker can lead. A phone, a TV or a computer with Snapcast
+can play along too: see the next question.
 The stream is lossless FLAC, which Snapcast clients play as built upstream. Keep every speaker
 on the same SoundTap version: one on an older version stays silent when it follows an updated one.
 SoundTap speakers do not group with speakers that still run Bose's software.
+
+### Can a phone, a TV or a computer play along?
+
+Yes, with the Snapcast app on an Android phone or TV, or with `snapclient` on a computer. Only
+a speaker that leads a group lets them in, so group two speakers first.
+
+1. In the SoundTap app, open the player, tap *Group* and turn on a second speaker.
+2. On the phone or TV, on the same Wi-Fi, open the Snapcast app. It finds the speaker that
+   leads as *Snapcast* followed by the speaker's name. Pick it and press play. On a computer,
+   run `snapclient`; it finds the speaker by itself, or give it the address with
+   `snapclient --host SPEAKER_ADDRESS`.
+3. Back on the *Group* page, open *Other devices*. The phone, TV or computer is listed by its
+   name, not yet playing along and muted. Turn its switch on to play along, and set its volume
+   or mute it there.
+
+A device that is gone shows *Not connected*; *Forget* takes it off the list until it connects
+again. If a device plays a little ahead of or behind the speakers, set its latency in the
+Snapcast app's own settings. While the group plays, the speaker that leads lets every device on
+your home network connect to it, and lists each one on the *Group* page.
 
 ### Does my remote work?
 

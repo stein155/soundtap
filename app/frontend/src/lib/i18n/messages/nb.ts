@@ -42,6 +42,7 @@ const nb: Messages = {
     'En ZIP-fil med loggene fra denne og tidligere oppstarter, det som ble tatt vare på fra det siste krasjet, diagnostikk, versjoner og tilstanden til høyttaleren. Passord, nøkler, Wi-Fi-navn og offentlige IP-adresser er fjernet. MAC-adresser erstattes med nummererte etiketter.',
   supportPress: 'Høyttaleren ber først om et knappetrykk. Legg ved filen i feilrapporten din.',
   notConnected: 'Ikke tilkoblet',
+  otherDevices: 'Andre enheter',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Innstillinger',

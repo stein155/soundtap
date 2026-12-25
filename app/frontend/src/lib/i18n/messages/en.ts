@@ -43,6 +43,7 @@ const en = {
     'A ZIP file with the logs of this and earlier boots, what was kept of the last crash, diagnostics, versions and the state of the speaker. Passwords, keys, Wi-Fi names and public IP addresses are taken out. MAC addresses are replaced with numbered labels.',
   supportPress: 'The speaker first asks for a button press. Attach the file to your bug report.',
   notConnected: 'Not connected',
+  otherDevices: 'Other devices',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Settings',

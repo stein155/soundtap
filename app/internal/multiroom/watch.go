@@ -32,6 +32,7 @@ func SyncListeners(ctx context.Context, env Env) {
 	}
 
 	MuteAnchor(ctx, &env, status)
+	MuteOutsiders(ctx, &env, &status)
 
 	for _, group := range status.Groups {
 		for _, client := range group.Clients {
@@ -43,6 +44,10 @@ func SyncListeners(ctx context.Context, env Env) {
 
 	listening := HasListener(status, env.LocalID)
 	env.Active(listening)
+
+	if env.Serve != nil {
+		env.Serve(ctx, listening)
+	}
 	// A leader keeps its anchor while it has listeners, and for AnchorHold after the last.
 	if listening && env.WantAnchor != nil {
 		env.WantAnchor()
@@ -74,6 +79,44 @@ func MuteAnchor(ctx context.Context, env *Env, status snapcast.Status) {
 			if err != nil {
 				env.Log.Warn("mute multiroom anchor", "err", err)
 			}
+		}
+	}
+}
+
+// MuteOutsiders mutes every connected client that is neither a SoundTap speaker nor in this
+// speaker's group. Such a client is a Snapcast app or snapclient that found this speaker while
+// it leads (Env.Serve); snapserver puts a newcomer in a group of its own, unmuted, playing the
+// one stream. It stays out, and hears nothing, until somebody turns it on in the Group page
+// (Group.SetMember), which also unmutes it. status is updated to match, so the rest of the
+// tick sees the client muted.
+func MuteOutsiders(ctx context.Context, env *Env, status *snapcast.Status) {
+	localGroup, _ := FindClient(*status, env.LocalID)
+
+	for g := range status.Groups {
+		group := &status.Groups[g]
+		if localGroup != "" && group.ID == localGroup {
+			continue
+		}
+
+		for c := range group.Clients {
+			client := &group.Clients[c]
+			if !client.Connected || client.Config.Volume.Muted || !Foreign(client.ID) {
+				continue
+			}
+
+			muteCtx, cancel := context.WithTimeout(ctx, tickCallTimeout)
+			err := env.Snapcast.SetVolume(muteCtx, client.ID,
+				snapcast.Volume{Percent: client.Config.Volume.Percent, Muted: true})
+
+			cancel()
+
+			if err != nil {
+				env.Log.Warn("mute device outside the group", "client", client.ID, "err", err)
+
+				continue
+			}
+
+			client.Config.Volume.Muted = true
 		}
 	}
 }
@@ -137,7 +180,9 @@ func SyncLatencies(ctx context.Context, env Env, status snapcast.Status) {
 
 	for _, group := range status.Groups {
 		for _, client := range group.Clients {
-			if !client.Connected || client.ID == env.LocalID {
+			// Another Snapcast device has no SoundTap API to ask, and its own player
+			// accounts for its output chain: it keeps the latency it has.
+			if !client.Connected || client.ID == env.LocalID || Foreign(client.ID) {
 				continue
 			}
 
