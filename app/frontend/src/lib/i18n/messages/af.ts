@@ -87,7 +87,8 @@ const af: Messages = {
   outputLost: 'Deur die toestel gestop',
   outputLate: 'Speel later as die luidsprekers',
   outputMoved: 'Op ’n nuwe adres: skakel aan om daar te speel',
-  outputFull: 'Hoogstens 4 AirPlay- en Cast-toestelle speel gelyktydig saam: skakel eers een af',
+  outputFull:
+    'Hoogstens 4 AirPlay-, Cast- en Bluetooth-toestelle speel gelyktydig saam: skakel eers een af',
   outputPhone: 'Onderbreek terwyl ’n foon oor Bluetooth speel',
   btOutputAdd: 'Voeg ’n Bluetooth-luidspreker by',
   btOutputLooking: 'Sit die luidspreker of oorfone in paarmodus. Soek vir 15 sekondes…',

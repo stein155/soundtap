@@ -85,7 +85,8 @@ const nl: Messages = {
   outputLost: 'Gestopt door het apparaat',
   outputLate: 'Speelt later dan de speakers',
   outputMoved: 'Op een nieuw adres: zet aan om daar te spelen',
-  outputFull: 'Hooguit 4 AirPlay- en Cast-apparaten spelen tegelijk mee: zet er eerst een uit',
+  outputFull:
+    'Hooguit 4 AirPlay-, Cast- en Bluetooth-apparaten spelen tegelijk mee: zet er eerst een uit',
   outputPhone: 'Gepauzeerd zolang een telefoon via Bluetooth speelt',
   btOutputAdd: 'Bluetooth-speaker toevoegen',
   btOutputLooking: 'Zet de speaker of koptelefoon in koppelmodus. Er wordt 15 seconden gezocht…',

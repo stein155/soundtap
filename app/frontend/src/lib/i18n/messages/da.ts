@@ -84,7 +84,8 @@ const da: Messages = {
   outputLost: 'Stoppet af enheden',
   outputLate: 'Spiller senere end højttalerne',
   outputMoved: 'På en ny adresse: tænd for at spille der',
-  outputFull: 'Højst 4 AirPlay- og Cast-enheder spiller med ad gangen: sluk først for én',
+  outputFull:
+    'Højst 4 AirPlay-, Cast- og Bluetooth-enheder spiller med ad gangen: sluk først for én',
   outputPhone: 'Sat på pause, mens en telefon spiller via Bluetooth',
   btOutputAdd: 'Tilføj en Bluetooth-højttaler',
   btOutputLooking:

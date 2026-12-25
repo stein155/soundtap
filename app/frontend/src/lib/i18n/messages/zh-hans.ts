@@ -80,7 +80,7 @@ const zhHans: Messages = {
   outputLost: '已被该设备停止',
   outputLate: '播放晚于扬声器',
   outputMoved: '位于新地址：打开即可在那里播放',
-  outputFull: '最多可同时播放 4 台 AirPlay 和 Cast 设备：请先关闭一台',
+  outputFull: '最多可同时播放 4 台 AirPlay、Cast 和蓝牙设备：请先关闭一台',
   outputPhone: '手机通过蓝牙播放时暂停',
   btOutputAdd: '添加蓝牙扬声器',
   btOutputLooking: '请将扬声器或耳机置于配对模式。正在搜索 15 秒…',

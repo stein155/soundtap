@@ -87,7 +87,8 @@ const el: Messages = {
   outputLost: 'Διακόπηκε από τη συσκευή',
   outputLate: 'Παίζει αργότερα από τα ηχεία',
   outputMoved: 'Σε νέα διεύθυνση: ενεργοποιήστε για αναπαραγωγή εκεί',
-  outputFull: 'Έως 4 συσκευές AirPlay και Cast παίζουν μαζί ταυτόχρονα: απενεργοποιήστε πρώτα μία',
+  outputFull:
+    'Έως 4 συσκευές AirPlay, Cast και Bluetooth παίζουν μαζί ταυτόχρονα: απενεργοποιήστε πρώτα μία',
   outputPhone: 'Σε παύση όσο ένα τηλέφωνο παίζει μέσω Bluetooth',
   btOutputAdd: 'Προσθήκη ηχείου Bluetooth',
   btOutputLooking:

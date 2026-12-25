@@ -86,7 +86,8 @@ const ro: Messages = {
   outputLost: 'Oprit de dispozitiv',
   outputLate: 'Redă mai târziu decât difuzoarele',
   outputMoved: 'La o adresă nouă: activați pentru a reda acolo',
-  outputFull: 'Cel mult 4 dispozitive AirPlay și Cast redau deodată: dezactivați mai întâi unul',
+  outputFull:
+    'Cel mult 4 dispozitive AirPlay, Cast și Bluetooth redau deodată: dezactivați mai întâi unul',
   outputPhone: 'În pauză cât timp un telefon redă prin Bluetooth',
   btOutputAdd: 'Adaugă un difuzor Bluetooth',
   btOutputLooking: 'Pune difuzorul sau căștile în modul de asociere. Se caută timp de 15 secunde…',

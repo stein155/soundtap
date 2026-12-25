@@ -87,7 +87,8 @@ const en = {
   outputLost: 'Stopped by the device',
   outputLate: 'Plays later than the speakers',
   outputMoved: 'At a new address: switch on to play there',
-  outputFull: 'At most 4 AirPlay and Cast devices play along at once: switch one off first',
+  outputFull:
+    'At most 4 AirPlay, Cast and Bluetooth devices play along at once: switch one off first',
   outputPhone: 'Paused while a phone plays over Bluetooth',
   btOutputAdd: 'Add a Bluetooth speaker',
   btOutputLooking: 'Put the speaker or headphones in pairing mode. Looking for 15 seconds…',

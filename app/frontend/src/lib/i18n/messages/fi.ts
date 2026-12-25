@@ -85,7 +85,8 @@ const fi: Messages = {
   outputLost: 'Laite lopetti toiston',
   outputLate: 'Soi myöhemmin kuin kaiuttimet',
   outputMoved: 'Uudessa osoitteessa: kytke päälle soittaaksesi siellä',
-  outputFull: 'Enintään 4 AirPlay- ja Cast-laitetta soittaa mukana kerralla: kytke ensin yksi pois',
+  outputFull:
+    'Enintään 4 AirPlay-, Cast- ja Bluetooth-laitetta soittaa mukana kerralla: kytke ensin yksi pois',
   outputPhone: 'Tauolla, kun puhelin soittaa Bluetoothin kautta',
   btOutputAdd: 'Lisää Bluetooth-kaiutin',
   btOutputLooking: 'Laita kaiutin tai kuulokkeet pariliitostilaan. Haetaan 15 sekuntia…',

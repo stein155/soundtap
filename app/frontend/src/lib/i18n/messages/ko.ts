@@ -84,7 +84,8 @@ const ko: Messages = {
   outputLost: '기기에서 중지됨',
   outputLate: '스피커보다 늦게 재생됨',
   outputMoved: '새 주소에서 발견됨: 켜면 그곳에서 재생됩니다',
-  outputFull: 'AirPlay 및 Cast 기기는 한 번에 최대 4대까지 함께 재생됩니다: 먼저 하나를 끄세요',
+  outputFull:
+    'AirPlay, Cast 및 Bluetooth 기기는 한 번에 최대 4대까지 함께 재생됩니다: 먼저 하나를 끄세요',
   outputPhone: '전화기가 Bluetooth로 재생하는 동안 일시 정지됨',
   btOutputAdd: 'Bluetooth 스피커 추가',
   btOutputLooking: '스피커나 헤드폰을 페어링 모드로 설정하세요. 15초 동안 찾는 중…',

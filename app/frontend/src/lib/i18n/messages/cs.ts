@@ -84,7 +84,8 @@ const cs: Messages = {
   outputLost: 'Zastaveno zařízením',
   outputLate: 'Hraje později než reproduktory',
   outputMoved: 'Na nové adrese: zapněte pro přehrávání tam',
-  outputFull: 'Najednou mohou hrát nejvýše 4 zařízení AirPlay a Cast: nejprve jedno vypněte',
+  outputFull:
+    'Najednou mohou hrát nejvýše 4 zařízení AirPlay, Cast a Bluetooth: nejprve jedno vypněte',
   outputPhone: 'Pozastaveno, dokud telefon hraje přes Bluetooth',
   btOutputAdd: 'Přidat reproduktor Bluetooth',
   btOutputLooking: 'Přepněte reproduktor nebo sluchátka do režimu párování. Hledá se 15 sekund…',

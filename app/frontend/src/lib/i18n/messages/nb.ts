@@ -86,7 +86,7 @@ const nb: Messages = {
   outputLost: 'Stoppet av enheten',
   outputLate: 'Spiller senere enn høyttalerne',
   outputMoved: 'På en ny adresse: slå på for å spille der',
-  outputFull: 'Høyst 4 AirPlay- og Cast-enheter spiller med samtidig: slå av én først',
+  outputFull: 'Høyst 4 AirPlay-, Cast- og Bluetooth-enheter spiller med samtidig: slå av én først',
   outputPhone: 'Satt på pause mens en telefon spiller over Bluetooth',
   btOutputAdd: 'Legg til en Bluetooth-høyttaler',
   btOutputLooking: 'Sett høyttaleren eller hodetelefonene i paringsmodus. Søker i 15 sekunder…',

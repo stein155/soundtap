@@ -86,7 +86,8 @@ const it: Messages = {
   outputLost: 'Interrotto dal dispositivo',
   outputLate: 'Suona più tardi dei diffusori',
   outputMoved: 'A un nuovo indirizzo: attivalo per suonare lì',
-  outputFull: 'Al massimo 4 dispositivi AirPlay e Cast suonano insieme: prima disattivane uno',
+  outputFull:
+    'Al massimo 4 dispositivi AirPlay, Cast e Bluetooth suonano insieme: prima disattivane uno',
   outputPhone: 'In pausa mentre un telefono suona via Bluetooth',
   btOutputAdd: 'Aggiungi un diffusore Bluetooth',
   btOutputLooking:

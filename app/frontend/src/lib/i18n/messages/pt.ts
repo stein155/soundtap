@@ -88,7 +88,8 @@ const pt: Messages = {
   outputLost: 'Interrompido pelo dispositivo',
   outputLate: 'Toca mais tarde que os alto-falantes',
   outputMoved: 'Em um novo endereço: ative para tocar lá',
-  outputFull: 'No máximo 4 dispositivos AirPlay e Cast tocam ao mesmo tempo: desative um primeiro',
+  outputFull:
+    'No máximo 4 dispositivos AirPlay, Cast e Bluetooth tocam ao mesmo tempo: desative um primeiro',
   outputPhone: 'Em pausa enquanto um telefone toca por Bluetooth',
   btOutputAdd: 'Adicionar um alto-falante Bluetooth',
   btOutputLooking:

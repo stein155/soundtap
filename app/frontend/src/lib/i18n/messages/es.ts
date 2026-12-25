@@ -87,7 +87,8 @@ const es: Messages = {
   outputLost: 'Detenido por el dispositivo',
   outputLate: 'Suena más tarde que los altavoces',
   outputMoved: 'En una dirección nueva: actívalo para que suene allí',
-  outputFull: 'Como máximo 4 dispositivos AirPlay y Cast suenan a la vez: desactiva uno primero',
+  outputFull:
+    'Como máximo 4 dispositivos AirPlay, Cast y Bluetooth suenan a la vez: desactiva uno primero',
   outputPhone: 'En pausa mientras un teléfono suena por Bluetooth',
   btOutputAdd: 'Añadir un altavoz Bluetooth',
   btOutputLooking:

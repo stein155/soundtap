@@ -84,7 +84,8 @@ const pl: Messages = {
   outputLost: 'Zatrzymane przez urządzenie',
   outputLate: 'Gra później niż głośniki',
   outputMoved: 'Pod nowym adresem: włącz, aby grać tam',
-  outputFull: 'Naraz mogą grać najwyżej 4 urządzenia AirPlay i Cast: najpierw wyłącz jedno',
+  outputFull:
+    'Naraz mogą grać najwyżej 4 urządzenia AirPlay, Cast i Bluetooth: najpierw wyłącz jedno',
   outputPhone: 'Wstrzymano, gdy telefon gra przez Bluetooth',
   btOutputAdd: 'Dodaj głośnik Bluetooth',
   btOutputLooking: 'Przełącz głośnik lub słuchawki w tryb parowania. Wyszukiwanie przez 15 sekund…',

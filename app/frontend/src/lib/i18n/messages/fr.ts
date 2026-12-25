@@ -86,7 +86,8 @@ const fr: Messages = {
   outputLost: 'Arrêté par l’appareil',
   outputLate: 'Joue plus tard que les enceintes',
   outputMoved: 'À une nouvelle adresse : activez pour y jouer',
-  outputFull: 'Au plus 4 appareils AirPlay et Cast jouent en même temps : désactivez-en d’abord un',
+  outputFull:
+    'Au plus 4 appareils AirPlay, Cast et Bluetooth jouent en même temps : désactivez-en d’abord un',
   outputPhone: 'En pause pendant qu’un téléphone joue en Bluetooth',
   btOutputAdd: 'Ajouter une enceinte Bluetooth',
   btOutputLooking:

@@ -85,7 +85,8 @@ const sl: Messages = {
   outputLost: 'Ustavila naprava',
   outputLate: 'Predvaja pozneje kot zvočniki',
   outputMoved: 'Na novem naslovu: vklopite za predvajanje tam',
-  outputFull: 'Hkrati predvajajo največ 4 naprave AirPlay in Cast: najprej izklopite eno',
+  outputFull:
+    'Hkrati predvajajo največ 4 naprave AirPlay, Cast in Bluetooth: najprej izklopite eno',
   outputPhone: 'Začasno ustavljeno, dokler telefon predvaja prek Bluetootha',
   btOutputAdd: 'Dodaj zvočnik Bluetooth',
   btOutputLooking: 'Zvočnik ali slušalke preklopite v način seznanjanja. Iskanje 15 sekund…',

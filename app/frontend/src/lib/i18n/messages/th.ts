@@ -81,7 +81,7 @@ const th: Messages = {
   outputLost: 'อุปกรณ์หยุดเล่นเอง',
   outputLate: 'เล่นช้ากว่าลำโพง',
   outputMoved: 'พบที่อยู่ใหม่: เปิดเพื่อเล่นที่นั่น',
-  outputFull: 'อุปกรณ์ AirPlay และ Cast เล่นพร้อมกันได้สูงสุด 4 เครื่อง: ปิดเครื่องหนึ่งก่อน',
+  outputFull: 'อุปกรณ์ AirPlay, Cast และ Bluetooth เล่นพร้อมกันได้สูงสุด 4 เครื่อง: ปิดเครื่องหนึ่งก่อน',
   outputPhone: 'หยุดชั่วคราวขณะที่โทรศัพท์เล่นผ่าน Bluetooth',
   btOutputAdd: 'เพิ่มลำโพง Bluetooth',
   btOutputLooking: 'ตั้งลำโพงหรือหูฟังให้อยู่ในโหมดจับคู่ กำลังค้นหา 15 วินาที…',

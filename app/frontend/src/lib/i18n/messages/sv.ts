@@ -84,7 +84,7 @@ const sv: Messages = {
   outputLost: 'Stoppad av enheten',
   outputLate: 'Spelar senare än högtalarna',
   outputMoved: 'På en ny adress: slå på för att spela där',
-  outputFull: 'Högst 4 AirPlay- och Cast-enheter spelar med samtidigt: slå av en först',
+  outputFull: 'Högst 4 AirPlay-, Cast- och Bluetooth-enheter spelar med samtidigt: slå av en först',
   outputPhone: 'Pausad medan en telefon spelar via Bluetooth',
   btOutputAdd: 'Lägg till en Bluetooth-högtalare',
   btOutputLooking: 'Sätt högtalaren eller hörlurarna i parkopplingsläge. Söker i 15 sekunder…',

@@ -88,7 +88,8 @@ const ja: Messages = {
   outputLost: '機器側で停止されました',
   outputLate: 'スピーカーより遅れて再生されます',
   outputMoved: '新しいアドレスで見つかりました。オンにするとそこで再生します',
-  outputFull: 'AirPlayとCastの機器は同時に4台まで再生できます。先に1台をオフにしてください',
+  outputFull:
+    'AirPlay、Cast、Bluetoothの機器は同時に4台まで再生できます。先に1台をオフにしてください',
   outputPhone: '電話が Bluetooth で再生中は一時停止',
   btOutputAdd: 'Bluetooth スピーカーを追加',
   btOutputLooking: 'スピーカーまたはヘッドホンをペアリングモードにしてください。15 秒間検索します…',

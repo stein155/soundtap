@@ -84,7 +84,7 @@ const tr: Messages = {
   outputLost: 'Cihaz tarafından durduruldu',
   outputLate: 'Hoparlörlerden daha geç çalıyor',
   outputMoved: 'Yeni bir adreste: orada çalmak için açın',
-  outputFull: 'Aynı anda en fazla 4 AirPlay ve Cast cihazı çalar: önce birini kapatın',
+  outputFull: 'Aynı anda en fazla 4 AirPlay, Cast ve Bluetooth cihazı çalar: önce birini kapatın',
   outputPhone: 'Bir telefon Bluetooth ile çalarken duraklatıldı',
   btOutputAdd: 'Bluetooth hoparlör ekle',
   btOutputLooking: 'Hoparlörü veya kulaklığı eşleştirme moduna alın. 15 saniye boyunca aranıyor…',

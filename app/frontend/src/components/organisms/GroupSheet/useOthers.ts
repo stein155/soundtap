@@ -100,9 +100,14 @@ function useRowsOf(speaker: string) {
   return [read?.speaker === speaker ? read.rows : null, setRows] as const;
 }
 
-// Whether the leader refused to switch output d on: as many as can play along already do.
-const tooMany = (d: MultiroomClient, e: unknown) =>
-  !d.member && (d.kind === 'airplay' || d.kind === 'cast') && statusOf(e) === 409;
+// Whether the leader refused to switch output d on: as many as can play along already do. A
+// Bluetooth device is also refused while another one plays, which its row says already.
+const tooMany = (d: MultiroomClient, e: unknown, rows: MultiroomClient[]) =>
+  !d.member &&
+  (d.kind === 'airplay' ||
+    d.kind === 'cast' ||
+    (d.kind === 'bluetooth' && !rows.some((r) => r.kind === 'bluetooth' && r.member))) &&
+  statusOf(e) === 409;
 
 // What useOthers gives: the rows and the calls on them.
 export interface OthersCalls {
@@ -185,9 +190,10 @@ export function useOthers(lead: Room): OthersCalls {
     full: full?.speaker === speaker ? full.id : null,
     toggle: (d: MultiroomClient) => {
       setFull(null);
+      const shown = rows ?? [];
       patch(d.id, { member: !d.member });
       setClientMember(d.id, !d.member, speaker).catch((e: unknown) => {
-        if (tooMany(d, e)) setFull({ speaker, id: d.id });
+        if (tooMany(d, e, shown)) setFull({ speaker, id: d.id });
         again();
       });
     },

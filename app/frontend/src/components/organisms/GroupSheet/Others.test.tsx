@@ -243,9 +243,45 @@ describe('Others', () => {
     await open(view);
     fireEvent.click(view.getByRole('switch', { name: /Hal/u }));
     expect((await view.findByRole('alert')).textContent).toBe(
-      'At most 4 AirPlay and Cast devices play along at once: switch one off first'
+      'At most 4 AirPlay, Cast and Bluetooth devices play along at once: switch one off first'
     );
     await waitFor(() => expect(view.getByRole('switch', { name: /Hal/u })).not.toBeChecked());
+  });
+
+  it('says why a Bluetooth device does not switch on as a fifth output', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, btSpeaker]);
+    vi.mocked(multiroom.setClientMember).mockRejectedValueOnce(
+      Object.assign(new Error('no more outputs can play along'), { status: 409, code: 'conflict' })
+    );
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    fireEvent.click(view.getByRole('switch', { name: /Tuinspeaker/u }));
+    expect((await view.findByRole('alert')).textContent).toBe(
+      'At most 4 AirPlay, Cast and Bluetooth devices play along at once: switch one off first'
+    );
+  });
+
+  it('does not count a second Bluetooth device as a fifth output', async () => {
+    const playing = {
+      ...btSpeaker,
+      id: 'bluetooth-aabbccddee03',
+      name: 'Koptelefoon',
+      member: true,
+    };
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, playing, btSpeaker]);
+    vi.mocked(multiroom.setClientMember).mockRejectedValueOnce(
+      Object.assign(new Error('one Bluetooth device plays along at a time'), {
+        status: 409,
+        code: 'conflict',
+      })
+    );
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    fireEvent.click(view.getByRole('switch', { name: /Tuinspeaker/u }));
+    await waitFor(() =>
+      expect(view.getByRole('switch', { name: /Tuinspeaker/u })).not.toBeChecked()
+    );
+    expect(view.queryByRole('alert')).toBeNull();
   });
 
   it('asks the leader to look for outputs, and says what one is doing', async () => {

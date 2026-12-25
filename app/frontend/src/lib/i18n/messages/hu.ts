@@ -86,7 +86,8 @@ const hu: Messages = {
   outputLost: 'Az eszköz leállította',
   outputLate: 'Később szól, mint a hangszórók',
   outputMoved: 'Új címen: kapcsolja be, hogy ott szóljon',
-  outputFull: 'Egyszerre legfeljebb 4 AirPlay- és Cast-eszköz szólhat: előbb kapcsoljon ki egyet',
+  outputFull:
+    'Egyszerre legfeljebb 4 AirPlay-, Cast- és Bluetooth-eszköz szólhat: előbb kapcsoljon ki egyet',
   outputPhone: 'Szünetel, amíg egy telefon Bluetooth-on játszik',
   btOutputAdd: 'Bluetooth-hangszóró hozzáadása',
   btOutputLooking:
