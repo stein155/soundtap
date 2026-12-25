@@ -9,8 +9,11 @@ Sigstore with the run's OIDC token, of which workflow run built which package fr
 `gh attestation verify SoundTap-X.Y.Z.stu -R stein155/soundtap` checks it (RELEASING.md).
 
 The attestation step sat in the `package` job, which runs every Buildroot package's build
-scripts, and a job's permissions hold for each of its steps. So any of those scripts could have
-asked for an OIDC token of this repository's Build and had a statement of its own signed.
+scripts, and a job's permissions hold for each of its steps. Those scripts run in the builder
+container, which gets no token variables, but it mounts the checkout read-write, and later steps
+of the same job run files from it on the runner (`tools/ci/run-build.sh`, the Buildroot cache
+action, `make legal-info`). A script that rewrote one of those could have reached an OIDC token
+of this repository's Build and had a statement of its own signed.
 
 ## Decision
 
@@ -24,17 +27,20 @@ identifies the workflow and the run, not the job. The subjects are the same file
 (`dist/SoundTap-*.stu`, the package and its preview) with the same digests, read from the
 artifact the install gate, release.yml and the hardware test read too. Nothing that reads a
 Build's result changes: release tooling takes the run's conclusion and a step of `package` by
-name, and an `attest` that fails turns the run red as the step did.
+name, and an `attest` that fails turns the run red as the step did. Unlike the step, it fails
+after the candidate is uploaded, so a red run can hold a whole candidate; release tooling still
+takes only a green run, and re-running the failed job signs it without a rebuild (the
+certificate then names that attempt).
 
 Alternative that lost: keeping the step in `package` behind a narrower condition. A job's token
 permissions cannot be narrowed per step.
 
 ## Consequences
 
-- A Buildroot package's scripts can no longer obtain a signing token for this repository.
+- A Buildroot package's scripts can no longer reach a signing token for this repository.
 - One more job per Build, about a minute, beside the install gate and the CVE check.
-- Do not add a checkout or a build step to `attest`, nor `id-token` to another Build job
-  (`os/tests/build/test_release_workflows.py` holds both).
+- Do not add a checkout, a `run:` step or a local action to `attest`, nor `id-token` to another
+  Build job (`os/tests/build/test_release_workflows.py` holds both).
 
 ## Code
 

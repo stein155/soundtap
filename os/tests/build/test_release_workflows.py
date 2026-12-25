@@ -730,7 +730,11 @@ class AttestJobTest(unittest.TestCase):
         self.assertIn("      attestations: write", block)
         self.assertIn("          name: candidate\n", block)
         self.assertIn("          subject-path: dist/SoundTap-*.stu\n", block)
-        self.assertNotIn("actions/checkout", block)
+        self.assertIn("    if: ${{ !github.event.repository.private }}\n", block)
+        # Two pinned actions and nothing of the tree: no checkout, no run step, no local action.
+        self.assertEqual(re.findall(r"\n      - (?:name: .*\n        )?(\w+):", block), ["uses", "uses"])
+        self.assertEqual(re.findall(r"uses: ([\w/-]+)@[0-9a-f]{40} ", block),
+                         ["actions/download-artifact", "actions/attest-build-provenance"])
         self.assertEqual([job for job, text in jobs_of(workflow).items() if "id-token" in text], ["attest"])
 
 

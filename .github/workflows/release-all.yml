@@ -121,7 +121,8 @@ jobs:
   # (build.yml), so a release is built once, and a second dispatch of this run builds nothing.
   # When that Build is missing (a push of only docs, or a release commit that was not the last of
   # its push), this job dispatches one production Build of main, once, and only while main is
-  # still this commit. A green run is the whole Build: package, install gate and CVE check.
+  # still this commit. A green run is the whole Build: package, attest, install gate, boot test
+  # and CVE check.
   # release.yml checks that the candidate is production and was built from this very commit.
   # While it waits, CI on this commit that finished without passing fails the run at once;
   # release.yml's ci-passed still waits for a green CI.
