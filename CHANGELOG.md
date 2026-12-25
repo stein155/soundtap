@@ -9,6 +9,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Added
 
+- Group: AirPlay speakers of other makers that play only AirPlay 2 now play along under *Other devices*. Before, such a speaker could be switched on but stayed silent. The speaker picks AirPlay 2 for each device that asks for it, and classic AirPlay for the rest, as before; a device that wants a code is still left out.
 - Group: a Bluetooth speaker or headphones can play along with your speakers, on models whose Bluetooth can send audio. *Add a Bluetooth speaker* under *Other devices* on the Group page looks for 15 seconds for a device in pairing mode; pairing needs no press on the speaker. The device then gets the same row, switch, volume and delay as the other devices. One Bluetooth device plays at a time, and it pauses while a phone plays to the speaker over Bluetooth, with its row saying so. *Forget* unpairs it, also without a press. `GET /api/multiroom` gives these rows the kind `bluetooth` and the new state `phone`; `POST /api/multiroom/bluetooth/find` starts the search.
 
 ### Fixed

@@ -1,0 +1,90 @@
+# 0159. AirPlay 2 receivers play along through AirPlay 2, paired for the session and on the leader's PTP clock
+
+Status: proposed — 2026-12-25
+
+## Context
+
+[ADR 0152](0152-outputs-of-another-kind.md) sends classic AirPlay (RAOP) to AirPlay speakers of
+other makers. Some receivers announce classic AirPlay and take a classic session without an
+error, yet stay silent: they play only what comes by AirPlay 2. That means a pair-setup first,
+an encrypted control connection, realtime audio sealed per packet, and the timing of a PTP clock
+(IEEE 1588) that the sender is master of. Such a receiver says so in the features word (`ft`)
+of its `_raop._tcp` TXT record.
+
+The speaker runs its own AirPlay 2 receiver with nqptp, the PTP clock daemon, which holds UDP
+ports 319 and 320. A receiver's clock daemon takes PTP only from the sender's address and only
+when a message comes from the port it goes to, 319 or 320.
+
+## Decision
+
+- **Per receiver, from its features.** A receiver whose features word has transient pairing
+  (bit 48) and PTP (bit 41) gets the AirPlay 2 sender; every other one plays classic AirPlay as
+  before (`internal/outputs`). A later search that finds the word changed updates the output.
+  Receivers that want a password or a code stay refused, as in ADR 0152. AirPlay 2 timed by NTP
+  is not offered: there is no receiver to prove it against.
+- **Transient pair-setup.** `POST /pair-setup` with TLV8 records, SRP-6a over the 3072-bit
+  group of RFC 5054 with SHA-512, user `Pair-Setup` and the fixed code `3939`. The server's
+  proof is checked. The SRP session key gives, by HKDF-SHA512 (`Control-Salt`), the keys of the
+  control connection, whose frames from then on are a 2-byte length (at most 1024) and
+  ChaCha20-Poly1305 (RFC 8439) with the length as additional data and a counting nonce.
+- **The session.** `SETUP` with a binary property list asks for PTP timing with this speaker's
+  address as the timing peer; the event connection it offers is opened and drained. A second
+  `SETUP` asks for one realtime stream (type 96): ALAC 44100 Hz 16-bit stereo, 352 frames a
+  packet, a random 32-byte key. Then `RECORD`, the volume as `SET_PARAMETER`, and
+  `POST /feedback` every 2 s as the keep-alive. The rest is ADR 0152's: the ring, the lead,
+  the release when idle, the states of the row.
+- **Audio.** Each RTP packet is sealed with ChaCha20-Poly1305 under the stream key, with the
+  RTP timestamp and SSRC as additional data and the last 8 bytes of the nonce at the end. Lost
+  packets are sent again as the sealed packet behind a type `0xd6` header. The sync packet
+  (type `0xd7`, every second) ties a frame to PTP time and names the clock. It is a quarter
+  second ahead, because the receiver anchors that frame 11025 frames earlier.
+- **The leader is PTP master.** For each AirPlay 2 session soundtapd sends to the receiver an
+  Announce four times a second, and every 125 ms a two-step Sync and its Follow_Up. The
+  Follow_Up carries the information TLV of IEEE 802.1AS. The clock is the session's: its epoch
+  on the monotonic clock, as the sync packets have it. The clock id is random per session.
+  The messages go from ports 319 and 320 through a raw socket with a UDP header of their own,
+  using the CAP_NET_RAW soundtapd already holds. nqptp is left as it is.
+- **One dependency more.** `golang.org/x/crypto` (BSD-3-Clause, the Go project) is vendored
+  for ChaCha20-Poly1305 only. It brings `golang.org/x/sys/cpu` into soundtapd, so `x/sys` is
+  now compiled for the speakers, which ADR 0124 said was not so. HKDF comes from the standard
+  library. SRP, TLV8, binary property lists (`internal/bplist`) and the PTP messages are
+  written here.
+
+Lost: sending PTP from ports of our own. The receiver's clock daemon drops it. Lost: patching
+nqptp to pass the receiver's Delay_Req on, which the receivers here do not need. Lost: stopping
+nqptp while an AirPlay 2 output plays. That breaks AirPlay 2 into the leader itself, the case
+where a phone plays to the leader and the leader to its outputs.
+
+The protocol is taken from public descriptions and from reading open implementations. No code
+is copied:
+- the HomeKit Accessory Protocol specification (pair-setup, TLV8);
+- RFC 5054 and RFC 3526 (SRP and its group), RFC 5869 (HKDF) and RFC 8439 (ChaCha20-Poly1305);
+- IEEE 1588-2008 and IEEE 802.1AS;
+- read only: shairport-sync (`rtsp.c`, `rtp.c`; the receiver side, MIT-style), nqptp
+  (GPL-2.0), OwnTone's AirPlay output (GPL-2.0-or-later), and pair_ap (MIT).
+
+## Consequences
+
+Receivers that play only AirPlay 2 play along like any other output, in time with the speakers
+by the same lead. CI proves the sender twice. Against a stand-in receiver it checks the pairing,
+the decrypted plists, the PCM, the sync and the resend. Against an unpatched shairport-sync 5.6
+with AirPlay 2 and nqptp 1.2.9, the versions the image carries (`make raop-check-airplay2`), it
+checks the stream sample for sample, with that receiver's clock daemon following our clock. The
+sender runs in a second container, since the daemon takes no PTP from its own address.
+Receivers of other makers are proven by hand.
+
+Each AirPlay 2 output adds twenty small PTP packets a second to the leader's Wi-Fi. While one
+plays, the raw socket is handed a copy of every UDP packet the speaker gets, and throws them
+away. A socket filter can spare that if it ever shows in the CPU. A receiver that wants HomeKit
+pairing with a code, such as Apple's own boxes, is still refused.
+
+## Code
+
+- `app/internal/raop/pair.go`: `pairSetup`, SRP-6a and TLV8.
+- `app/internal/raop/secure.go`: `secureConn`, the encrypted control connection.
+- `app/internal/raop/airplay2.go`: `handshake2`, `setupStream`, `seal`.
+- `app/internal/raop/ptp.go`: `startPTP`, `ptpMaster`.
+- `app/internal/raop/wire.go`: `packSyncPTP`.
+- `app/internal/bplist`: binary property lists.
+- `app/internal/outputs/find.go`: `airPlay2`, the choice from the features word.
+- `tools/dev/raop-receiver/`: `check.sh airplay2`, the unpatched receiver on CI.
