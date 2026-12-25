@@ -9,7 +9,8 @@
 Each class runs as `python3 -B -m unittest discover -s <file's directory> -t <os/tests or recovery/tests> -p <file>
 -k <class>.*`, the same import path as one run over the whole tree; a file that does not load runs
 whole, so its error shows. The classes of the largest files start first. A passing class prints
-one line; a failing one prints its whole output. Exits 1 when one fails (make test-python).
+one line, with the number of tests it skipped, if any; a failing one prints its whole output.
+Exits 1 when one fails (make test-python).
 """
 
 import os
@@ -60,20 +61,24 @@ def main() -> int:
     files = sorted((f for paths in by_top.values() for f in paths), key=lambda f: f.stat().st_size, reverse=True)
     sys.path.insert(0, str(ROOT / "os/tests"))
     todo = [u for f in files for u in units(f, next(top for top in tops if f.is_relative_to(ROOT / top)))]
-    failed, ran = [], 0
+    failed, ran, skipped = [], 0, 0
     with ThreadPoolExecutor(jobs) as pool:
         for done in as_completed([pool.submit(run, *u) for u in todo]):
             name, rc, secs, out = done.result()
             m = re.search(r"^Ran (\d+) tests?", out, re.MULTILINE)
             ran += int(m.group(1)) if m else 0
+            # unittest's last line: "OK (skipped=2)", or "FAILED (failures=1, skipped=2)".
+            verdict = re.search(r"^(?:OK|FAILED) \(.*\bskipped=(\d+)", out, re.MULTILINE)
+            skips = int(verdict.group(1)) if verdict else 0
+            skipped += skips
             # Python 3.12 and later exit 5 when a file has no tests, earlier ones exit 0 with "Ran 0 tests".
             if m and (rc == 0 or (rc == NO_TESTS_RAN and int(m.group(1)) == 0)):
-                count_note = " (zero tests)" if int(m.group(1)) == 0 else ""
+                count_note = " (zero tests)" if int(m.group(1)) == 0 else f" ({skips} skipped)" if skips else ""
                 print(f"ok   {name} {secs:.0f}s{count_note}", flush=True)
             else:
                 failed.append(name)
                 print(f"FAIL {name} {secs:.0f}s\n{out}", flush=True)
-    summary = f"Ran {ran} tests in {len(files)} files, {len(todo)} processes"
+    summary = f"Ran {ran} tests in {len(files)} files, {len(todo)} processes" + (f", {skipped} skipped" if skipped else "")
     print(f"{summary}; {len(failed)} failed: {', '.join(failed)}" if failed else f"{summary}: OK")
     return 1 if failed else 0
 

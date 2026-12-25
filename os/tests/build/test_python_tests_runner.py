@@ -93,10 +93,12 @@ class PythonTestsRunnerTest(unittest.TestCase):
         self.assertIn("(zero tests)", output)
 
     def test_skipped_test_is_counted(self) -> None:
-        """A legitimate skip counts as a discovered test."""
+        """A legitimate skip counts as a discovered test, and shows on its line and in the summary."""
         result, output = self.run_fixture('import unittest\nclass Fixture(unittest.TestCase):\n @unittest.skip("reason")\n def test_skip(self): pass\n')
         self.assertEqual(result, 0)
         self.assertIn("Ran 2 tests", output)
+        self.assertRegex(output, r"(?m)^ok   test_fixture\.py Fixture \d+s \(1 skipped\)$")
+        self.assertRegex(output, r"(?m)^Ran 2 tests in 2 files, 2 processes, 1 skipped: OK$")
         self.assertNotIn("(zero tests)", output)
         self.assertNotIn("(missing test count)", output)
 
