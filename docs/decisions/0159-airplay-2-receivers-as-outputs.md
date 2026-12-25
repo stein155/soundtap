@@ -48,7 +48,8 @@ when a message comes from the port it goes to, 319 or 320.
   for ChaCha20-Poly1305 only. It brings `golang.org/x/sys/cpu` into soundtapd, so `x/sys` is
   now compiled for the speakers, which ADR 0124 said was not so. HKDF comes from the standard
   library. SRP, TLV8, binary property lists (`internal/bplist`) and the PTP messages are
-  written here.
+  written here. The property list reader bounds what an answer may make it read and allocate,
+  as the answers come from the network.
 
 Lost: sending PTP from ports of our own. The receiver's clock daemon drops it. Lost: patching
 nqptp to pass the receiver's Delay_Req on, which the receivers here do not need. Lost: stopping
@@ -75,8 +76,9 @@ Receivers of other makers are proven by hand.
 
 Each AirPlay 2 output adds twenty small PTP packets a second to the leader's Wi-Fi. While one
 plays, the raw socket is handed a copy of every UDP packet the speaker gets, and throws them
-away. A socket filter can spare that if it ever shows in the CPU. A receiver that wants HomeKit
-pairing with a code, such as Apple's own boxes, is still refused.
+away. A socket filter can spare that if it ever shows in the CPU. The event connection is read and never answered, which shairport-sync does not mind; a
+receiver that asks there and waits is unproven. A receiver that wants HomeKit pairing with
+a code, such as Apple's own boxes, is still refused.
 
 ## Code
 

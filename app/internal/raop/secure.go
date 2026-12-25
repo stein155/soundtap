@@ -119,9 +119,10 @@ func (c *secureConn) Write(text []byte) (int, error) {
 	return len(text), nil
 }
 
-// Read returns decrypted text, reading a frame when none is left over.
+// Read returns decrypted text, reading frames when none is left over: an empty one gives
+// none.
 func (c *secureConn) Read(dst []byte) (int, error) {
-	if len(c.text) == 0 && c.err == nil {
+	for len(c.text) == 0 && c.err == nil {
 		c.err = c.frame()
 	}
 

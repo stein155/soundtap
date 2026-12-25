@@ -282,13 +282,20 @@ func TestSecureConn(t *testing.T) {
 		t.Fatal("the data changed on the way")
 	}
 
-	go func() { _, _ = server.Write([]byte("answer")) }()
+	// An empty frame before the answer: Read waits for text rather than returning none.
+	go func() {
+		empty := server.seal.Seal([]byte{0, 0}, nonce(server.sent), nil, []byte{0, 0})
+		server.sent++
+
+		_, _ = far.Write(empty)
+		_, _ = server.Write([]byte("answer"))
+	}()
 
 	answer := make([]byte, len("answer"))
 
-	_, err = io.ReadFull(client, answer)
-	if err != nil || string(answer) != "answer" {
-		t.Fatalf("answer %q: %v", answer, err)
+	n, err := client.Read(answer)
+	if err != nil || string(answer[:n]) != "answer" {
+		t.Fatalf("answer %q: %v", answer[:n], err)
 	}
 
 	// A clean close reaches the reader as io.EOF, which HungUp looks for.

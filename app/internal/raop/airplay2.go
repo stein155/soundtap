@@ -122,7 +122,7 @@ func (s *Sender) setupStream(ctx context.Context, connection uint64) error {
 	controlPort, hasControl := stream["controlPort"].(int64)
 
 	if !hasAudio || !hasControl || audioPort <= 0 || audioPort > 0xffff || controlPort <= 0 || controlPort > 0xffff {
-		return fmt.Errorf("%w: stream setup without ports: %v", ErrAnswer, stream)
+		return fmt.Errorf("%w: stream setup without ports (%d keys)", ErrAnswer, len(stream))
 	}
 
 	audio, err := net.DialUDP("udp4", &net.UDPAddr{IP: s.local},
