@@ -90,9 +90,10 @@ const ro: Messages = {
     'Cel mult 4 dispozitive AirPlay, Cast și Bluetooth redau deodată: dezactivați mai întâi unul',
   outputPhone: 'În pauză cât timp un telefon redă prin Bluetooth',
   btOutputAdd: 'Adaugă un difuzor Bluetooth',
-  btOutputLooking: 'Pune difuzorul sau căștile în modul de asociere. Se caută timp de 15 secunde…',
+  btOutputLooking:
+    'Puneți difuzorul sau căștile în modul de asociere. Se caută timp de 15 secunde…',
   btOutputNone: 'Nu s-a găsit niciun difuzor Bluetooth. Este în modul de asociere?',
-  btOutputOne: 'Cântă un singur dispozitiv Bluetooth odată. Oprește-l mai întâi pe celălalt.',
+  btOutputOne: 'Cântă un singur dispozitiv Bluetooth odată. Opriți-l mai întâi pe celălalt.',
   outputDelay: 'Întârziere',
   outputDelayOf: 'Întârziere pentru {name}',
   wifiLabel: 'Wi-Fi',
