@@ -710,6 +710,48 @@ func TestLimitHoldAndForget(t *testing.T) {
 	}
 }
 
+// A list opened again shows no device from the search of the last time it was open as
+// there: that device may have left since. Only a kept output keeps its row meanwhile.
+func TestListOpenedAgainShowsNoOldSearch(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+
+	err := hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	env.mu.Lock()
+	env.instances = nil // the study has left since
+	env.mu.Unlock()
+
+	hub.Find()
+
+	rows := hub.Rows()
+	if len(rows) != 1 || rows[0].ID != kitchen {
+		t.Fatalf("rows before the new search %+v", rows)
+	}
+
+	if hub.Has(study) {
+		t.Fatal("the study from the old search can still be switched on")
+	}
+
+	// What a search finds while the list is open stands when the page asks again.
+	env.mu.Lock()
+	env.instances = []mdns.Instance{
+		instance("001122334455", "Study", "192.168.1.21:5000", map[string]string{"et": "0,1"}),
+	}
+	env.mu.Unlock()
+
+	hub.scan(t.Context())
+	hub.Find()
+
+	if rowOf(t, hub, study).Connected != true {
+		t.Fatal("the study found while the list is open is not there")
+	}
+}
+
 // values are the blocks a session got, by the value they were filled with.
 func values(t *testing.T, got []written, lead time.Duration) []int16 {
 	t.Helper()
