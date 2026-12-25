@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/snapcast"
 )
 
@@ -48,11 +49,12 @@ func kindOf(clientID string) string {
 // NameMax is the longest name a row shows, in characters.
 const NameMax = 64
 
-// CleanName is name as a row shows it: printable, and of a row's length. Every name a
+// CleanName is name as a row shows it: without control characters or the directional
+// characters a speaker name may not hold either, and of a row's length. Every name a
 // device on the network sends itself goes through it.
 func CleanName(name string) string {
 	name = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if !unicode.IsPrint(r) {
+		if unicode.IsControl(r) || settings.IsBidiControl(r) {
 			return -1
 		}
 
@@ -63,7 +65,7 @@ func CleanName(name string) string {
 		name = string(runes[:NameMax])
 	}
 
-	return name
+	return strings.TrimSpace(name) // a cut can end in a space
 }
 
 // Client is one device in the /api/multiroom list.
@@ -176,20 +178,19 @@ func clientRow(
 	// what snapclient sent at start, which on the ST20 is the hostname "(none)".
 	name := names[DeviceIDFor(client.ID)]
 	if name == "" {
-		name = client.Config.Name
+		name = CleanName(client.Config.Name)
 	}
 
 	if client.ID == localID && localName != "" {
 		name = localName
 	}
 
+	// The name, the host name and the id are whatever the device sent: any host on the
+	// network can connect to the stream port while this speaker leads.
 	if name == "" && client.Host.Name != "(none)" {
-		name = client.Host.Name
+		name = CleanName(client.Host.Name)
 	}
 
-	// The host name and the id are whatever the device sent: any host on the network can
-	// connect to the stream port while this speaker leads.
-	name = CleanName(name)
 	if name == "" {
 		name = CleanName(client.ID)
 	}

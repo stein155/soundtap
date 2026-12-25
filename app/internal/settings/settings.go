@@ -129,9 +129,9 @@ type Audio struct {
 	MaxVolume int `json:"maxVolume,omitempty"`
 }
 
-// isBidiControl is a Unicode directional formatting character: invisible, and able to
+// IsBidiControl is a Unicode directional formatting character: invisible, and able to
 // make a name read reversed or reorder the text around it in the page and on the OLED.
-func isBidiControl(r rune) bool {
+func IsBidiControl(r rune) bool {
 	return r == '\u061c' || r == '\u200e' || r == '\u200f' ||
 		r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069'
 }
@@ -155,7 +155,7 @@ func NormalizeName(name string) (string, error) {
 	}
 
 	name = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if isBidiControl(r) {
+		if IsBidiControl(r) {
 			return -1
 		}
 

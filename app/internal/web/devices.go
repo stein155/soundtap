@@ -129,6 +129,7 @@ func (s *Server) SetDevice(dev Device) { //nolint:gocritic // hugeParam: cmd/sou
 	}
 
 	dev.ID, dev.Name = deviceID, multiroom.CleanName(dev.Name)
+	dev.Model, dev.Firmware = multiroom.CleanName(dev.Model), multiroom.CleanName(dev.Firmware)
 	// The proxy forwards to this address, and a request it makes to loopback passes every
 	// loopbackOnly check on this speaker. Only a private LAN address is a peer.
 	if dev.IP != "" && !s.peerNet.allowed(literalIP(dev.IP)) {

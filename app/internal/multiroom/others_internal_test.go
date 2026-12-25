@@ -12,8 +12,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/stein155/soundtap/app/internal/snapcast"
 )
@@ -386,24 +384,28 @@ func TestSyncListenersForgetsGoneOutsiders(t *testing.T) {
 func TestAnotherDevicesNameIsCleaned(t *testing.T) {
 	t.Parallel()
 
-	var named, unnamed snapcast.ClientInfo
+	var named, unnamed, local snapcast.ClientInfo
 
 	override := string(rune(0x202e)) // right-to-left override
+	// An owner's name keeps what the name field lets in: an ideographic space and the
+	// joiners that hold an emoji and Persian or Indic script together.
+	ownerName := "\u5c45\u9593\u3000\U0001f468\u200d\U0001f469\u200d\U0001f467 \u0645\u06cc\u200c\u0631\u0648\u062f"
 
 	named.ID, named.Connected = "4f1c-uuid", true
 	named.Host.Name = "\x1b[2J" + override + "enohP" + strings.Repeat("x", 5000) + "\a"
 	unnamed.ID, unnamed.Connected, unnamed.Host.Name = "pi-"+override+"keuken"+strings.Repeat("y", 200), true, "(none)"
-	status := snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: []snapcast.ClientInfo{named, unnamed}}}}
+	local.ID, local.Connected = "soundtap-zolder", true
+	clients := []snapcast.ClientInfo{named, unnamed, local}
+	status := snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: clients}}}
+	want := map[string]string{
+		named.ID:   "[2JenohP" + strings.Repeat("x", 56),
+		unnamed.ID: "pi-keuken" + strings.Repeat("y", 55),
+		local.ID:   ownerName,
+	}
 
-	for _, row := range Clients(status, "soundtap-zolder", nil, "", 0, nil) {
-		if row.Current {
-			continue
-		}
-
-		if utf8.RuneCountInString(row.Name) > 64 || strings.ContainsFunc(row.Name, func(r rune) bool {
-			return !unicode.IsPrint(r)
-		}) {
-			t.Errorf("row %.20q is named %.40q, want printable and at most 64 characters", row.ID, row.Name)
+	for _, row := range Clients(status, local.ID, nil, ownerName, 0, nil) {
+		if row.Name != want[row.ID] {
+			t.Errorf("row %.20q is named %.40q, want %.40q", row.ID, row.Name, want[row.ID])
 		}
 	}
 }
