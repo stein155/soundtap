@@ -143,6 +143,8 @@ function Shade({
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onPress}
+          // A button, so its name is read out: a name without a role is not.
+          role="button"
           aria-label={t('dismiss')}
           tabIndex={-1}
           {...tvSkip()}

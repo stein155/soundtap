@@ -6,6 +6,7 @@
 // keeps the rest of index.ts's interface.
 import { getLocales } from 'expo-localization';
 import { createContext, useContext } from 'react';
+import { format, type Vars } from './format';
 import { langOfTag } from './langs';
 import en, { type I18nKey, type Messages } from './messages/en';
 import af from './messages/af';
@@ -66,7 +67,7 @@ const MESSAGES: Record<string, Messages> = {
 
 export const DEFAULT_LANG = 'en';
 
-export type Vars = Record<string, string | number>;
+export type { Vars } from './format';
 export type TranslateFn = (key: I18nKey, vars?: Vars) => string;
 
 export const isSupportedLang = (code: string): boolean => code in MESSAGES;
@@ -88,16 +89,10 @@ export function detectInitialLang(): string {
   return DEFAULT_LANG;
 }
 
-const interpolate = (text: string, vars?: Vars) =>
-  vars
-    ? text.replace(/\{(?<name>\w+)\}/gu, (match, name: string) =>
-        name in vars ? String(vars[name]) : match
-      )
-    : text;
-
 export function makeT(lang: string): TranslateFn {
-  const messages: Partial<Messages> = MESSAGES[lang] ?? en;
-  return (key, vars) => interpolate(messages[key] ?? en[key], vars);
+  const shown = shownLang(lang);
+  const messages: Partial<Messages> = MESSAGES[shown] ?? en;
+  return (key, vars) => format(messages[key] ?? en[key], shown, vars);
 }
 
 export interface I18n {

@@ -6,6 +6,7 @@
 import { createContext, useContext } from 'react';
 import en, { type I18nKey, type Messages } from './messages/en';
 
+import { format, type Vars } from './format';
 import { LANGS, langOfTag } from './langs';
 
 export type { I18nKey } from './messages/en';
@@ -29,8 +30,7 @@ export async function loadLanguage(lang: string): Promise<void> {
 // The language a page can actually show: one whose chunk failed to load falls back.
 export const shownLang = (lang: string): string => (loaded[lang] ? lang : DEFAULT_LANG);
 
-// Values for {placeholders} in a message: t('groupOf', { name: 'Kitchen' }).
-export type Vars = Record<string, string | number>;
+export type { Vars } from './format';
 export type TranslateFn = (key: I18nKey, vars?: Vars) => string;
 
 export const isSupportedLang = (code: string): boolean => LANGS.some((l) => l.code === code);
@@ -46,16 +46,10 @@ export function detectInitialLang(): string {
   return DEFAULT_LANG;
 }
 
-const interpolate = (text: string, vars?: Vars) =>
-  vars
-    ? text.replace(/\{(?<name>\w+)\}/gu, (match, name: string) =>
-        name in vars ? String(vars[name]) : match
-      )
-    : text;
-
 export function makeT(lang: string): TranslateFn {
-  const messages: Partial<Messages> = loaded[shownLang(lang)] ?? en;
-  return (key, vars) => interpolate(messages[key] ?? key, vars);
+  const shown = shownLang(lang);
+  const messages: Partial<Messages> = loaded[shown] ?? en;
+  return (key, vars) => format(messages[key] ?? key, shown, vars);
 }
 
 export interface I18n {

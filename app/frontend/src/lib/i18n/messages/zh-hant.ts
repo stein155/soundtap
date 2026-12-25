@@ -40,6 +40,8 @@ const zhHant: Messages = {
   checksBusy: '正在檢查揚聲器…',
   checksAllGood: '未發現問題。',
   checksFailed: '無法檢查揚聲器。',
+  checkFail: '問題：{what}',
+  checkWarn: '注意：{what}',
   checkOpenWifi: '開啟 Wi-Fi',
   checkOpenUpdates: '開啟更新',
   checkRestart: '重新啟動揚聲器',

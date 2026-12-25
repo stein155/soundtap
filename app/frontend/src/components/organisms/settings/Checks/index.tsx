@@ -163,7 +163,13 @@ export function Checks(props: Props): ReactElement {
           {wrong.map((c) => {
             const [says, todo] = SAYS[c.id];
             return (
-              <View key={c.id} role="group" aria-label={t(says)} style={line}>
+              <View
+                key={c.id}
+                role="group"
+                // A fault or a warning in words too, as the icon and its colour say it.
+                aria-label={t(c.status === 'fail' ? 'checkFail' : 'checkWarn', { what: t(says) })}
+                style={line}
+              >
                 <StatusCard
                   icon={
                     // A fail in red and in its own shape: red alone is lost on some eyes.

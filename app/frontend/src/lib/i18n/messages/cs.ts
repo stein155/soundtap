@@ -41,6 +41,8 @@ const cs: Messages = {
   checksBusy: 'Kontroluji reproduktor…',
   checksAllGood: 'Nebyl nalezen žádný problém.',
   checksFailed: 'Reproduktor se nepodařilo zkontrolovat.',
+  checkFail: 'Problém: {what}',
+  checkWarn: 'Upozornění: {what}',
   checkOpenWifi: 'Otevřít Wi-Fi',
   checkOpenUpdates: 'Otevřít aktualizace',
   checkRestart: 'Restartovat reproduktor',

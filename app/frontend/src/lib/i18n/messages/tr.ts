@@ -41,6 +41,8 @@ const tr: Messages = {
   checksBusy: 'Hoparlör kontrol ediliyor…',
   checksAllGood: 'Sorun bulunamadı.',
   checksFailed: 'Hoparlör kontrol edilemedi.',
+  checkFail: 'Sorun: {what}',
+  checkWarn: 'Uyarı: {what}',
   checkOpenWifi: 'Wi-Fi’yi aç',
   checkOpenUpdates: 'Güncellemeleri aç',
   checkRestart: 'Hoparlörü yeniden başlat',

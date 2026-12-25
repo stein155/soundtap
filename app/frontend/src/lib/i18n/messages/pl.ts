@@ -41,6 +41,8 @@ const pl: Messages = {
   checksBusy: 'Sprawdzanie głośnika…',
   checksAllGood: 'Nie znaleziono problemów.',
   checksFailed: 'Nie udało się sprawdzić głośnika.',
+  checkFail: 'Problem: {what}',
+  checkWarn: 'Ostrzeżenie: {what}',
   checkOpenWifi: 'Otwórz Wi-Fi',
   checkOpenUpdates: 'Otwórz aktualizacje',
   checkRestart: 'Uruchom głośnik ponownie',

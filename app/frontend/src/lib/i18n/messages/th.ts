@@ -41,6 +41,8 @@ const th: Messages = {
   checksBusy: 'กำลังตรวจสอบลำโพง…',
   checksAllGood: 'ไม่พบสิ่งผิดปกติ',
   checksFailed: 'ไม่สามารถตรวจสอบลำโพงได้',
+  checkFail: 'ปัญหา: {what}',
+  checkWarn: 'คำเตือน: {what}',
   checkOpenWifi: 'เปิด Wi-Fi',
   checkOpenUpdates: 'เปิดการอัปเดต',
   checkRestart: 'รีสตาร์ทลำโพง',

@@ -42,6 +42,8 @@ const ru: Messages = {
   checksBusy: 'Проверяем динамик…',
   checksAllGood: 'Проблем не найдено.',
   checksFailed: 'Не удалось проверить динамик.',
+  checkFail: 'Проблема: {what}',
+  checkWarn: 'Предупреждение: {what}',
   checkOpenWifi: 'Открыть Wi-Fi',
   checkOpenUpdates: 'Открыть обновления',
   checkRestart: 'Перезапустить динамик',

@@ -42,6 +42,8 @@ const sl: Messages = {
   checksBusy: 'Preverjanje zvočnika…',
   checksAllGood: 'Ni najdenih težav.',
   checksFailed: 'Zvočnika ni bilo mogoče preveriti.',
+  checkFail: 'Težava: {what}',
+  checkWarn: 'Opozorilo: {what}',
   checkOpenWifi: 'Odpri Wi-Fi',
   checkOpenUpdates: 'Odpri posodobitve',
   checkRestart: 'Znova zaženi zvočnik',

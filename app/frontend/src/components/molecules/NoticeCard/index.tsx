@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactElement, ReactNode } from 'react';
+import { useRef, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useFocusOnward } from '../../../hooks/useFocusOnward';
 import { PageBoxesContext, usePageBox } from '../../../ui/pageSlot';
 import { placed } from '../../../ui/placed';
 import { asDiv, color, radius } from '../../../ui/tokens';
@@ -30,8 +31,14 @@ export function NoticeCard({
   readonly children: ReactNode;
 }): ReactElement {
   const { own, margin, onY } = usePageBox('card');
+  // Its OK or Dismiss takes the card away: focus goes on to what follows it.
+  const card = useRef<unknown>(null);
+  useFocusOnward(card);
   return (
     <View
+      ref={(el) => {
+        card.current = el;
+      }}
       role="region"
       {...placed(onY)}
       aria-label={label}

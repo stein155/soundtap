@@ -40,6 +40,8 @@ const zhHans: Messages = {
   checksBusy: '正在检查扬声器…',
   checksAllGood: '未发现问题。',
   checksFailed: '无法检查扬声器。',
+  checkFail: '问题：{what}',
+  checkWarn: '注意：{what}',
   checkOpenWifi: '打开 Wi-Fi',
   checkOpenUpdates: '打开更新',
   checkRestart: '重启扬声器',

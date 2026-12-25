@@ -43,6 +43,8 @@ const ja: Messages = {
   checksBusy: 'スピーカーを確認しています…',
   checksAllGood: '問題は見つかりませんでした。',
   checksFailed: 'スピーカーを確認できませんでした。',
+  checkFail: '問題：{what}',
+  checkWarn: '注意：{what}',
   checkOpenWifi: 'Wi-Fiを開く',
   checkOpenUpdates: '更新を開く',
   checkRestart: 'スピーカーを再起動',
