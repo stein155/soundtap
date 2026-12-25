@@ -4,9 +4,12 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -395,5 +398,34 @@ func TestAlarmOnASceneWakesThisSpeakerOnly(t *testing.T) {
 
 	if level, _ := spk.Volume(ctx); level >= 90 {
 		t.Fatalf("at the scene's volume for another speaker: %d", level)
+	}
+}
+
+// An alarm whose day went by keeps being looked at every tick. On a network where NTP never
+// answers that must not write a line each time: the log in RAM and its copy on flash are
+// small, and the lines pushed everything else out of them.
+func TestAMissedAlarmOnAnUnsetClockStaysOutOfTheLog(t *testing.T) {
+	t.Parallel()
+
+	missed := wake("missed")
+	missed.Date = "2026-12-20"
+
+	srv, _ := wakeServer(t, missed, wake("undated"))
+	srv.clockSync = func() bool { return false }
+
+	var logged bytes.Buffer
+
+	srv.log = slog.New(slog.NewTextHandler(&logged, nil))
+
+	if srv.checkAlarm(context.Background(), december(22).Add(time.Hour)) {
+		t.Fatal("an alarm went off on a clock NTP has not set")
+	}
+
+	if logged.Len() != 0 {
+		t.Fatalf("a tick with nothing due logged: %s", logged.String())
+	}
+
+	if srv.checkAlarm(context.Background(), december(22)) || !strings.Contains(logged.String(), "clock is not set") {
+		t.Fatalf("an alarm that is due on an unset clock must say why it stays silent, logged: %q", logged.String())
 	}
 }
