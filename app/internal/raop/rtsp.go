@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/safego"
 )
 
 // What a receiver says no with.
@@ -72,7 +74,7 @@ type rtsp struct {
 func newRTSP(conn net.Conn, common string) *rtsp {
 	c := &rtsp{conn: conn, common: common, answers: make(chan answer, 1), done: make(chan struct{})}
 
-	go c.read()
+	safego.Go("raop answers", c.read)
 
 	return c
 }
