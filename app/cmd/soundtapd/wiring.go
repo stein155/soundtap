@@ -410,6 +410,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 		Battery:           pack.status,
 	})
 	goSafe("watchMultiroom", func() { webSrv.WatchMultiroom(ctx, watchMultiroomEvery) })
+	goSafe("watchNewcomers", func() { webSrv.WatchNewcomers(ctx) })
 	goSafe("watchLeader", func() { webSrv.WatchLeader(ctx, watchLeaderEvery) })
 	goSafe("watchLeaderPower", func() { webSrv.WatchLeaderPower(ctx, watchLeaderPowerEvery) })
 	goSafe("watchPeers", func() { webSrv.WatchPeers(ctx, watchPeersEvery) })

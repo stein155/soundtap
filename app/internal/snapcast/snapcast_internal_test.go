@@ -198,3 +198,67 @@ func TestRPCReturnsOnCancellation(t *testing.T) {
 		t.Fatal("GetStatus still blocked after cancellation")
 	}
 }
+
+// Watch calls back for each client snapserver reports connecting, a known one
+// (Client.OnConnect) or a new one (Server.OnUpdate), and not for other notifications; when
+// snapserver drops the connection, as it does on a restart, Watch dials again.
+func TestWatchReportsConnects(t *testing.T) {
+	t.Parallel()
+
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	go func() {
+		notes := [][]string{
+			{
+				`{"jsonrpc":"2.0","method":"Client.OnVolumeChanged","params":{"id":"c1"}}`,
+				`{"jsonrpc":"2.0","method":"Client.OnConnect","params":{"id":"phone"}}`,
+			},
+			{`{"jsonrpc":"2.0","method":"Server.OnUpdate","params":{"server":{}}}`},
+		}
+		for _, lines := range notes {
+			conn, acceptErr := listener.Accept()
+			if acceptErr != nil {
+				return
+			}
+
+			for _, line := range lines {
+				_, _ = conn.Write([]byte(line + "\n"))
+			}
+
+			_ = conn.Close()
+		}
+	}()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	joins := make(chan struct{}, 4)
+	done := make(chan struct{})
+
+	go func() {
+		(&Client{addr: listener.Addr().String()}).Watch(ctx, func() { joins <- struct{}{} })
+		close(done)
+	}()
+
+	for range 2 {
+		select {
+		case <-joins:
+		case <-time.After(3 * watchRetry):
+			t.Fatal("a connect was not reported")
+		}
+	}
+
+	cancel()
+
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("Watch still running after cancellation")
+	}
+
+	if len(joins) != 0 {
+		t.Fatalf("%d calls too many: a volume change is no connect", len(joins))
+	}
+}

@@ -268,3 +268,34 @@ func TestClientsNameTheirKind(t *testing.T) {
 		}
 	}
 }
+
+// The moment snapserver reports a connect, a device nobody added is muted without waiting
+// for the watch tick; one the owner added, and SoundTap speakers, keep their sound.
+func TestMuteNewcomersMutesOnlyAnUnaddedDevice(t *testing.T) {
+	t.Parallel()
+
+	fake := &othersFake{status: snapcast.Status{Groups: []snapcast.Group{
+		{ID: "g-local", Clients: []snapcast.ClientInfo{
+			othersClient("soundtap-local", true, true), othersClient("4f2c9a1e-added", true, false),
+		}},
+		{ID: "g-phone", Clients: []snapcast.ClientInfo{othersClient("b81d-phone", true, false)}},
+		{ID: "g-other", Clients: []snapcast.ClientInfo{othersClient("soundtap-tv", true, false)}},
+	}}}
+
+	var (
+		active, serve []bool
+		asked         []string
+	)
+
+	env := othersEnv(fake, &active, &serve, &asked)
+	MuteNewcomers(context.Background(), &env)
+
+	if !slices.Equal(fake.muted, []string{"b81d-phone"}) {
+		t.Fatalf("muted %v, want only the phone nobody added", fake.muted)
+	}
+
+	if len(active)+len(serve)+len(asked)+len(fake.latency) != 0 {
+		t.Fatalf("a connect changed more than the mute: active %v serve %v asked %v latency %v",
+			active, serve, asked, fake.latency)
+	}
+}

@@ -98,7 +98,7 @@ def fixture(root: str | Path) -> Path:
     write(root / "etc/snapserver.conf",
           b"[server]\ndatadir = /run/soundtap/snapserver\nmdns_enabled = false\n[http]\nenabled = false\n"
           b"[tcp-control]\nenabled = true\nbind_to_address = 127.0.0.1\nport = 1705\n"
-          b"[tcp-streaming]\nbind_to_address = 0.0.0.0\nport = 1704\n[stream]\n"
+          b"[tcp-streaming]\nbind_to_address = 0.0.0.0\nport = 1704\n[streaming_client]\ninitial_volume = 0\n[stream]\n"
           b"source = pipe:///run/soundtap/snapcast.pcm?name=SoundTap&sampleformat=46875:16:2&codec=flac:1&chunk_ms=20\n"
           b"buffer = 1000\n")
     return root
@@ -404,6 +404,9 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
         self.assertIn("[http]\nenabled = false", config)
         self.assertIn("codec=flac:1&chunk_ms=20", config)
         self.assertIn("buffer = 1000", config)
+        # A device nobody added starts silent, not at 100, until soundtapd mutes it.
+        self.assertIn("[streaming_client]\n", config)
+        self.assertIn("\ninitial_volume = 0\n", config)
         # The group stream is FLAC, encoded and decoded through libFLAC (ADR 0013).
         self.assertIn("-DBUILD_WITH_FLAC=ON", snapcast)
         self.assertIn("\tflac \\", snapcast)

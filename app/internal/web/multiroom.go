@@ -283,5 +283,22 @@ func (s *Server) WatchMultiroom(ctx context.Context, every time.Duration) {
 	}
 }
 
+// WatchNewcomers mutes, at once, every Snapcast device that connects and that nobody added
+// (multiroom.MuteNewcomers), on snapserver's own notice (snapcast.Client.Watch) rather than a
+// WatchMultiroom tick later. It returns when ctx ends, or at once without a snapserver.
+func (s *Server) WatchNewcomers(ctx context.Context) {
+	watcher, ok := s.multiroom.(interface {
+		Watch(ctx context.Context, onJoin func())
+	})
+	if !ok {
+		return
+	}
+
+	watcher.Watch(ctx, func() {
+		env := s.groupEnv()
+		multiroom.MuteNewcomers(ctx, &env)
+	})
+}
+
 // standbySource is the source name of a speaker that is off.
 const standbySource = "STANDBY"

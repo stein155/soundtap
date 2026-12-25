@@ -393,7 +393,7 @@ def validate_snapcast(root: Path, init: str) -> None:
                      "bind_to_address = 0.0.0.0",
                      "port = 1705", "port = 1704",
                      "pipe:///run/soundtap/snapcast.pcm?name=SoundTap&sampleformat=46875:16:2&codec=flac:1&chunk_ms=20",
-                     "buffer = 1000"):
+                     "buffer = 1000", "[streaming_client]", "initial_volume = 0"):
         if contract not in snapserver:
             fail(f"Snapserver configuration contract missing: {contract}")
     # The group stream is FLAC (ADR 0013): a snapserver without libFLAC refuses the stream,

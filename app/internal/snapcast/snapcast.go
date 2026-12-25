@@ -110,6 +110,63 @@ func (c *Client) DeleteClient(ctx context.Context, id string) error {
 	return c.call(ctx, "Server.DeleteClient", map[string]any{"id": id}, nil)
 }
 
+// watchRetry is how long Watch waits before it dials again after the connection failed or
+// closed, as it does while snapserver restarts.
+const watchRetry = time.Second
+
+// Watch holds a control connection open and calls onJoin for every client snapserver reports
+// connecting, until ctx ends. snapserver tells its control sessions Server.OnUpdate for a
+// client it has not seen before (it gets a group of its own) and Client.OnConnect for one it
+// knows; Server.OnUpdate also follows other sessions' group changes, so onJoin must be
+// harmless to call more often than a client joins.
+func (c *Client) Watch(ctx context.Context, onJoin func()) {
+	addr := c.addr
+	if addr == "" {
+		addr = address
+	}
+
+	for ctx.Err() == nil {
+		conn, err := (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", addr)
+		if err == nil {
+			watchConn(ctx, conn, onJoin)
+		}
+
+		select {
+		case <-ctx.Done():
+		case <-time.After(watchRetry):
+		}
+	}
+}
+
+// watchConn reads notifications from conn until it fails or ctx ends.
+func watchConn(ctx context.Context, conn net.Conn, onJoin func()) {
+	defer conn.Close()
+
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+
+	reader := bufio.NewReader(conn)
+
+	for {
+		line, err := readLine(reader)
+		if err != nil {
+			return
+		}
+
+		var note struct {
+			Method string `json:"method"`
+		}
+
+		if json.Unmarshal(line, &note) != nil {
+			continue
+		}
+
+		if note.Method == "Client.OnConnect" || note.Method == "Server.OnUpdate" {
+			onJoin()
+		}
+	}
+}
+
 // rpcRequest is one JSON-RPC 2.0 call; this client always uses id 1.
 type rpcRequest struct {
 	JSONRPC string `json:"jsonrpc"`

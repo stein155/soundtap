@@ -90,10 +90,11 @@ func MuteAnchor(ctx context.Context, env *Env, status snapcast.Status) {
 
 // MuteOutsiders mutes every connected client that is neither a SoundTap speaker nor in this
 // speaker's group. Such a client is a Snapcast app or snapclient that found this speaker while
-// it leads (Env.Serve); snapserver puts a newcomer in a group of its own, unmuted, playing the
-// one stream. It stays out, and hears nothing, until somebody turns it on in the Group page
-// (Group.SetMember), which also unmutes it. status is updated to match, so the rest of the
-// tick sees the client muted.
+// it leads (Env.Serve); snapserver puts a newcomer in a group of its own, unmuted at volume 0
+// (snapserver.conf initial_volume), playing the one stream. It stays out, and hears nothing,
+// until somebody turns it on in the Group page (Group.SetMember), which also unmutes it. The
+// watch tick calls it, and MuteNewcomers as soon as a client connects. status is updated to
+// match, so the rest of the tick sees the client muted.
 func MuteOutsiders(ctx context.Context, env *Env, status *snapcast.Status) {
 	localGroup, _ := FindClient(*status, env.LocalID)
 
@@ -123,6 +124,21 @@ func MuteOutsiders(ctx context.Context, env *Env, status *snapcast.Status) {
 
 			client.Config.Volume.Muted = true
 		}
+	}
+}
+
+// MuteNewcomers mutes the clients MuteOutsiders would, at once: soundtapd calls it when
+// snapserver reports a client connecting (snapcast.Client.Watch), so a device the owner has
+// not added is muted before the next watch tick. snapserver starts a new client at volume 0
+// (snapserver.conf initial_volume); this covers one it already knew, unmuted.
+func MuteNewcomers(ctx context.Context, env *Env) {
+	statusCtx, cancel := context.WithTimeout(ctx, tickCallTimeout)
+	status, err := env.Snapcast.GetStatus(statusCtx)
+
+	cancel()
+
+	if err == nil {
+		MuteOutsiders(ctx, env, &status)
 	}
 }
 

@@ -85,3 +85,36 @@ func TestLeaderAnnouncesSnapcastWhileItLeads(t *testing.T) {
 		t.Fatalf("SetSnapcast %v, want on while leading, then off", mdns.set)
 	}
 }
+
+// watchingMultiroom is a snapserver that reports one connect as soon as it is watched.
+type watchingMultiroom struct{ *fakeMultiroom }
+
+func (watchingMultiroom) Watch(_ context.Context, onJoin func()) { onJoin() }
+
+// A device that connects is muted on snapserver's notice, before any watch tick; the real
+// client offers the watch this needs.
+func TestWatchNewcomersMutesOnConnect(t *testing.T) {
+	t.Parallel()
+
+	var _ interface {
+		Watch(ctx context.Context, onJoin func())
+	} = snapcast.New()
+
+	phone := snapcast.ClientInfo{ID: "4f2c9a1e-phone", Connected: true}
+	phone.Config.Volume.Percent = 100
+	fake := &fakeMultiroom{statuses: []snapcast.Status{{Groups: []snapcast.Group{
+		{ID: "g", Clients: []snapcast.ClientInfo{{ID: "local", Connected: true}}},
+		{ID: "g-phone", Clients: []snapcast.ClientInfo{phone}},
+	}}}}
+	srv := testServer()
+	srv.log = slog.New(slog.DiscardHandler)
+	srv.ReconfigureForTest(func(o *Options) {
+		o.Multiroom.Backend, o.Multiroom.LocalID = watchingMultiroom{fake}, "local"
+	})
+
+	srv.WatchNewcomers(t.Context())
+
+	if fake.volumeID != "4f2c9a1e-phone" || !fake.volume.Muted {
+		t.Fatalf("set %q to %+v, want the phone muted", fake.volumeID, fake.volume)
+	}
+}

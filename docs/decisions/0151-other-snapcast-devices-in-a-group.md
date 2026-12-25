@@ -23,6 +23,11 @@ next to the speakers, and later other kinds of device too.
 - **A device plays only once it is added.** A connected client that is not a SoundTap speaker
   and is outside the leader's group is muted by soundtapd; adding it to the group unmutes it. A
   muted outsider does not count as a listener, so it alone never keeps a speaker leading.
+  snapserver starts a client it has not seen before at volume 0 (`initial_volume`), and
+  soundtapd mutes it as soon as snapserver's control connection reports the connect, with the
+  watch tick as the fallback: at snapserver's default of 100 a newcomer played the group at its
+  own volume until the next tick (seen on the Zolder, 2026-12-25). Once added it plays at 0
+  until somebody raises its volume.
 - **The page lists every row by kind.** `GET /api/multiroom` gives each row a `kind`: `soundtap`
   for a speaker, `snapcast` for another Snapcast device. The Group page shows every row whose kind
   is not `soundtap` under *Other devices*, with a speaker row's switch and volume, a mute, and
