@@ -571,6 +571,58 @@ func TestGivesUpAfterMaxOutage(t *testing.T) {
 	}
 }
 
+// A station that takes every connection and ends it without a byte is asked again more and
+// more slowly, as one that refuses the connection is: not at BackoffMin for all of MaxOutage.
+func TestAStationThatAnswersAndSendsNothingIsAskedLessOften(t *testing.T) {
+	t.Parallel()
+
+	const conns = 5
+
+	var (
+		mu    sync.Mutex
+		times []time.Time
+	)
+
+	fifth := make(chan struct{})
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		times = append(times, time.Now())
+		if len(times) == conns {
+			close(fifth)
+		}
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "audio/mpeg")
+		w.(http.Flusher).Flush() // the headers, and then the end of the body
+	}))
+	defer srv.Close()
+
+	cfg := testCfg()
+	cfg.BackoffMin, cfg.BackoffMax, cfg.MaxOutage = 50*time.Millisecond, time.Minute, time.Minute
+
+	stream, err := readahead.Open(t.Context(), t.Context(), cfg, srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+
+	select {
+	case <-fifth:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the station was not asked five times")
+	}
+
+	mu.Lock()
+	took := times[conns-1].Sub(times[0])
+	mu.Unlock()
+
+	// Four waits that double from BackoffMin are 15 of it; four of BackoffMin are 4.
+	if least := 10 * cfg.BackoffMin; took < least {
+		t.Fatalf("five connections in %v: the wait between them did not grow (want at least %v)", took, least)
+	}
+}
+
 // A stall that finds nothing queued ends the stream at the idle timeout, not after
 // MaxOutage: the listener already hears silence, and the player should say so.
 func TestStallWithEmptyQueueEndsAtOnce(t *testing.T) {
