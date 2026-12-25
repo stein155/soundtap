@@ -7,6 +7,7 @@ import {
   spotifyFollowing,
   spotifyMyPlaylists,
   spotifyRecent,
+  SpotifyError,
   type SpotifyArtist,
   type SpotifyPage,
   type SpotifyPlaylist,
@@ -16,6 +17,16 @@ import {
 
 // How long after a failed first rootlist page it is read again.
 const ROOTLIST_RETRY_MS = 15000;
+// A list of followed podcasts that did not come is asked for again this long after: the
+// speaker gives no part of a list it could not read whole in its 15 s, and keeps what it
+// did read, so the next try is quicker.
+const SHOWS_RETRY_MS = 5000;
+
+// Whether asking again can help: the session was away or too slow, or the request did not
+// reach the speaker. Any other answer is the same the next time, as from a speaker that
+// has no such list.
+const worthAsking = (err: unknown) =>
+  !(err instanceof SpotifyError) || err.code === 'spotify_not_connected';
 // 20 pages of 50 = 1000 rootlist entries; add a More button if anyone has more.
 const MAX_PLAYLIST_PAGES = 20;
 
@@ -83,7 +94,8 @@ interface Extras {
 // loaded once the extras have answered too: the recent plays came in above the playlists,
 // and the artists below them, after the page had shown, and pushed it about. The followed
 // podcasts do not hold it up: each needs a request of its own, which for many shows takes
-// seconds; their row comes in below the artists when they are there.
+// seconds; their row comes in below the artists when they are there. A failed list leaves
+// the row out and is asked for again, here and on the next visit.
 export function useSpotifyHome(ready: boolean): SpotifyHome {
   const { playlists, homeLoaded } = usePlaylists(ready);
   const [extras, setExtras] = useState<Extras | null>(null);
@@ -96,13 +108,29 @@ export function useSpotifyHome(ready: boolean): SpotifyHome {
         if (alive) setExtras({ recent, following });
       }
     );
-    void spotifyFollowedShows().then(
-      (followed) => alive && setShows(followed),
-      // Another account may have been linked since: its shows are not the ones last read.
-      () => alive && setShows([])
-    );
     return () => {
       alive = false;
+    };
+  }, [ready]);
+  useEffect(() => {
+    if (!ready) return undefined;
+    let alive = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      void spotifyFollowedShows().then(
+        (followed) => alive && setShows(followed),
+        (err: unknown) => {
+          if (!alive) return;
+          // Another account may have been linked since: its shows are not the ones last read.
+          setShows([]);
+          if (worthAsking(err)) retry = setTimeout(load, SHOWS_RETRY_MS);
+        }
+      );
+    };
+    load();
+    return () => {
+      alive = false;
+      clearTimeout(retry);
     };
   }, [ready]);
   return {
