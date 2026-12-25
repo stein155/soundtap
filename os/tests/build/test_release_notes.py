@@ -40,16 +40,19 @@ class ReleaseNotes(unittest.TestCase):
         supported = text.split("### Supported speakers")[1].split("###")[0]
         table = json.loads((ROOT / "docs/installer/versions.json").read_text())
         self.assertEqual([line[2:] for line in supported.splitlines() if line.startswith("- ")],
-                         [rule["model"] for rule in table["supported"]])
-        self.assertIn("- SoundTouch 300\n", supported)
+                         [f"Bose {rule['model']}" for rule in table["supported"]])
+        self.assertIn("- Bose SoundTouch 300\n", supported)
         update = text.split("### How to update")[1].split("###")[0]
         self.assertLess(update.index("tap **Update** and confirm once"), update.index("**Other ways → Upload a file**"))
         self.assertIn("SoundTap app", update)
 
     def test_no_other_maker_is_named(self) -> None:
-        """The notes' own words name no other maker; models go by their own names."""
+        """The notes' own words name Bose, who makes the speakers, and no other maker's speaker brand."""
         text = notes.render(notes.Release("0.1.0", "a.stu", "00", preview=("p.stu", "11")), CHANGED)
-        self.assertNotIn("Bose", text)
+        self.assertIn("Bose SoundTouch 10", text)
+        for brand in ("Sonos", "JBL", "Sony", "Bang & Olufsen", "B&O", "Harman", "Denon", "Marshall",
+                      "Yamaha", "Ultimate Ears", "Bowers", "Libratone", "Teufel", "Philips", "Samsung", "LG "):
+            self.assertNotIn(brand, text)
 
     def test_what_changed_is_the_changelog_section(self) -> None:
         """What changed is the tag's section, its headings under the notes' own; a missing one stops the notes."""

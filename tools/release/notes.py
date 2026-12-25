@@ -86,11 +86,11 @@ def render(release: Release, changed: str) -> str:
         "3. Hold a button on the speaker when the page asks, then choose **Reboot into the new "
         "firmware** and hold it once more. The speaker comes back on the new version.",
         "",
-        "Not on SoundTap yet? Follow "
-        "[installing SoundTap](../../blob/main/docs/owners/install.md).",
+        "Still on Bose firmware? Follow "
+        "[installing the universal package](../../blob/main/docs/owners/install.md).",
     ]
     lines = [f"## SoundTap {version}", "", intro, "",
-             "### Supported speakers", "", *[f"- {model}" for model in models("supported")], "",
+             "### Supported speakers", "", *[f"- Bose {model}" for model in models("supported")], "",
              "### How to update", "", *update, "",
              "### What changed", "", changed]
     untested = models("untested")
@@ -106,7 +106,7 @@ def render(release: Release, changed: str) -> str:
     if preview:
         lines += ["", "### Preview package", "",
                   f"**{preview[0]}** is the same release for the preview models (ADR 0133): models "
-                  "whose SoundTap build is worked out from their original software. Only it installs on them; the "
+                  "whose SoundTap build is worked out from Bose's own software. Only it installs on them; the "
                   "installers send a preview model to it after their extra confirmation. On every other model it "
                   f"installs the same system as **{asset}**. It has its own **{preview[0]}.sig**."]
     lines += ["", "### Checksum", "", f"`{sha256}  {asset}`"]
