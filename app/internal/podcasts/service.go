@@ -157,13 +157,13 @@ func (s *Service) State() State {
 
 	now := played.progress()
 	now.Updated = time.Now().UnixMilli()
-	state.Progress = slices.DeleteFunc(state.Progress, func(x Progress) bool {
-		if !same(&x, &now) {
+	state.Progress = slices.DeleteFunc(state.Progress, func(kept Progress) bool {
+		if !same(&kept, &now) {
 			return false
 		}
 		// Not before its own record: a clock NTP has not set stamps behind what the store
 		// gave it, and an older episode of another speaker would pass for the last heard.
-		now.Updated = max(now.Updated, x.Updated)
+		now.Updated = max(now.Updated, kept.Updated)
 
 		return true
 	})
