@@ -67,8 +67,11 @@ func restoreAudioPrefs(ctx context.Context, state *speakerstate.Speaker, set *se
 	log.Info("restored audio prefs", "volume", saved.Volume, "bass", saved.Bass)
 }
 
-// runPrefsSaver persists volume and bass whenever they settle on a new value.
-func runPrefsSaver(ctx context.Context, state *speakerstate.Speaker, set *settings.Store, log *slog.Logger) {
+// runPrefsSaver persists volume and bass whenever they settle on a new value. keep turns the
+// live level into the one to save (web.Server.VolumeToSave).
+func runPrefsSaver(
+	ctx context.Context, state *speakerstate.Speaker, set *settings.Store, keep func(int) int, log *slog.Logger,
+) {
 	ticker := time.NewTicker(prefsSaveInterval)
 	defer ticker.Stop()
 
@@ -81,7 +84,7 @@ func runPrefsSaver(ctx context.Context, state *speakerstate.Speaker, set *settin
 		case <-ticker.C:
 		}
 
-		next, err := currentAudioPrefs(ctx, state)
+		next, err := currentAudioPrefs(ctx, state, keep)
 		if err != nil {
 			continue // shutting down
 		}
@@ -107,11 +110,11 @@ func runPrefsSaver(ctx context.Context, state *speakerstate.Speaker, set *settin
 
 // saveAudioPrefs is the saver's last pass, run on shutdown with its own deadline
 // because the daemon's context is about to be cancelled.
-func saveAudioPrefs(state *speakerstate.Speaker, set *settings.Store, log *slog.Logger) {
+func saveAudioPrefs(state *speakerstate.Speaker, set *settings.Store, keep func(int) int, log *slog.Logger) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 
-	next, err := currentAudioPrefs(ctx, state)
+	next, err := currentAudioPrefs(ctx, state, keep)
 	if err != nil {
 		return
 	}
@@ -127,14 +130,21 @@ func saveAudioPrefs(state *speakerstate.Speaker, set *settings.Store, log *slog.
 	}
 }
 
-func currentAudioPrefs(ctx context.Context, state *speakerstate.Speaker) (settings.Audio, error) {
+// currentAudioPrefs is what the speaker plays at, to save: its level as keep has it, nil
+// for the level itself, and its bass.
+func currentAudioPrefs(ctx context.Context, state *speakerstate.Speaker, keep func(int) int) (settings.Audio, error) {
 	bass, err := state.Bass(ctx)
 	if err != nil {
 		return settings.Audio{}, fmt.Errorf("read the bass: %w", err)
 	}
 
+	volume := state.StatusSnapshot().Volume
+	if keep != nil {
+		volume = keep(volume)
+	}
+
 	return settings.Audio{
-		Volume:    state.StatusSnapshot().Volume,
+		Volume:    volume,
 		Bass:      bass.Target,
 		HasVolume: true,
 		AutoOff:   0, // SetAudio keeps the stored one: SetAutoOff owns it

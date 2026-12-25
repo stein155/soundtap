@@ -315,3 +315,20 @@ func (s *Server) restorePeer(ctx context.Context, base string, peer *fadedLevel)
 		s.log.Info("sleep timer: follower volume not given back", "peer", base, "err", err)
 	}
 }
+
+// VolumeToSave is the level to keep for the next start while this speaker is at level: the
+// one from before the sleep timer's fade while the fade's own level stands, else level. A
+// restart or a power cut during the fade, or after a timer that could not turn the speaker
+// off, then brings it back at the evening's level, not at a faded one or at 0. It waits for
+// a fade step that is asking the followers.
+func (s *Server) VolumeToSave(level int) int {
+	fade := &s.sleepFading
+	fade.mu.Lock()
+	defer fade.mu.Unlock()
+
+	if fade.active && fade.lead != nil && fade.lead.ours(level) {
+		return fade.lead.from
+	}
+
+	return level
+}

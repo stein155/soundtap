@@ -440,11 +440,14 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap, ro
 	// Volume and tone before anything can play, so the first note is at the
 	// level the user left it at rather than the built-in default.
 	restoreAudioPrefs(ctx, speaker, set, log.With("comp", "prefs"))
-	goSafe("prefsSaver", func() { runPrefsSaver(ctx, speaker, set, log.With("comp", "prefs")) })
+	// The level from before a sleep timer's fade is the one to keep (ADR 0155).
+	keep := wiring.web.VolumeToSave
+
+	goSafe("prefsSaver", func() { runPrefsSaver(ctx, speaker, set, keep, log.With("comp", "prefs")) })
 
 	//nolint:contextcheck // the shutdown's last save runs after ctx is cancelled and must not be cut short
 	finalSave := func() {
-		saveAudioPrefs(speaker, set, log.With("comp", "prefs"))
+		saveAudioPrefs(speaker, set, keep, log.With("comp", "prefs"))
 		// The place in a podcast that plays, which is otherwise written every ten minutes.
 		wiring.web.SavePodcasts()
 	}

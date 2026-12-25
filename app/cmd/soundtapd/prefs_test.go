@@ -238,13 +238,34 @@ func TestCurrentAudioPrefs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := currentAudioPrefs(ctx, state)
+	got, err := currentAudioPrefs(ctx, state, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	if got.Volume != 0 || !got.HasVolume {
 		t.Fatalf("got %+v, want volume 0 marked as saved", got)
+	}
+}
+
+// The saver keeps the level keep gives for the live one: during a sleep timer's fade, the
+// level from before it, so a restart in the fade does not start at a faded level.
+func TestSaveAudioPrefsKeepsTheLevelBeforeTheFade(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	set := settings.Open(filepath.Join(t.TempDir(), "settings.json"))
+	state := speakerstate.New()
+
+	err := state.SetVolume(ctx, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	saveAudioPrefs(state, set, func(level int) int { return level + 26 }, quietLog())
+
+	if got := set.Get().Audio; got.Volume != 30 || !got.HasVolume {
+		t.Fatalf("saved %+v, want volume 30", got)
 	}
 }
 
