@@ -18,6 +18,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Of two Spotify episodes with the same name, only the one that plays is marked.
 - Podcasts: when the company that hosts an episode refuses it, the speaker says so at once and stops asking. Before, it went on asking for ten minutes. On a slow internet connection the speaker now takes more time to find an episode's file before it gives up.
 - Podcasts: a speaker whose clock has not been set from the internet yet, after a power cut or on a network without internet time, takes over what you followed and how far you listened on the other speakers. Before, such a speaker kept its own older list until its clock was set, and what you listened to on it could lose from an older place on another speaker.
+- SoundTouch 20: the three dots under *Connecting…* and *Waiting…* on the Bluetooth screen light up one after the other. Before, only the first dot lit up now and then, and the words jumped up and down as the dots came and went.
 
 ## [v0.1.0-alpha.48] - 2026-12-25
 

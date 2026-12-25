@@ -418,7 +418,9 @@ func viewAt(now time.Time, since time.Duration, dimmed bool) view {
 
 	return view{
 		page: page, dimmed: dimmed, orbit: minute, drift: minute,
-		dotStep: int(now.UnixMilli() / dotStep.Milliseconds()), fade: fade,
+		// The remainder first: int has 32 bits on the speaker, and the half seconds since
+		// 1970 do not fit it.
+		dotStep: int(now.UnixMilli() / dotStep.Milliseconds() % offlineDots), fade: fade,
 	}
 }
 
