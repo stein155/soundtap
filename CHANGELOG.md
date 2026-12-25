@@ -31,6 +31,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Group: the name another device on your network sends, a Snapcast device under *Other devices* or another speaker in the list of speakers, is shown as AirPlay and Cast names already were: control characters and text that turns the row around are left out, and a name longer than 64 characters is cut off. Before, a device could put a whole page of text or a reversed name in its row.
 - Phone app: after *Done* on a finished update, its notice no longer stays above the player until the app is closed.
 - Updates: when the phone lost the speaker's answer during an update, for example because it was locked while the speaker restarted, the page said *SoundTap couldn't be installed* while the update went on. It now follows the speaker back and says *Updated to* once it is.
+- Phone app: once you close a finished update's screen, its notice no longer stays above the player until the app is closed.
+- Updates: when the phone lost the speaker's answer during an update, for example because it was locked while the speaker restarted, the page said *SoundTap couldn't be installed* while the update went on. It now follows the speaker until it is back and then says *Updated to*.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 
