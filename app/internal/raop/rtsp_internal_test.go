@@ -21,6 +21,7 @@ func TestALateAnswerDoesNotHideTheNextOne(t *testing.T) {
 	t.Parallel()
 
 	near, far := net.Pipe()
+
 	t.Cleanup(func() { _ = near.Close(); _ = far.Close() })
 
 	ctl := newRTSP(near, "")
