@@ -73,7 +73,12 @@ def main() -> int:
     )
     with LOG.open("w") as log:
         srv = subprocess.Popen(["snapserver", "-c", str(CONF)], stdout=log, stderr=subprocess.STDOUT)
-    time.sleep(2)
+    for _ in range(100):  # until the stream port listens
+        try:
+            socket.create_connection(("127.0.0.1", 1704), timeout=1).close()
+            break
+        except OSError:
+            time.sleep(0.1)
 
     connect(hello("phone"))
     for i in range(2):

@@ -38,7 +38,6 @@ func SyncListeners(ctx context.Context, env Env) {
 
 	MuteAnchor(ctx, &env, status)
 	MuteOutsiders(ctx, &env, &status)
-	ForgetOutsiders(ctx, &env, status)
 
 	for _, group := range status.Groups {
 		for _, client := range group.Clients {
@@ -62,6 +61,8 @@ func SyncListeners(ctx context.Context, env Env) {
 	if listening {
 		SyncLatencies(ctx, env, status)
 	}
+
+	ForgetOutsiders(ctx, &env, status) // last: the group's own work comes first in a tick
 }
 
 // MuteAnchor keeps this speaker's own snapclient muted in its own snapserver. That client
@@ -134,13 +135,20 @@ func MuteOutsiders(ctx context.Context, env *Env, status *snapcast.Status) {
 // status, at most snapcast's 1 MiB.
 const strangerRoom = 32
 
+// forgetPerTick is how many clients one tick forgets at most. Each delete makes snapserver
+// send the whole status to every control connection, and a speaker can come up with a
+// thousand made-up clients in its kept server.json; the rest go in the ticks after.
+const forgetPerTick = 32
+
 // ForgetOutsiders deletes from snapserver the disconnected clients outside this speaker's
 // group that are gone: those the Group page no longer shows (offline longer than
 // forgetAfter), and all of them while snapserver knows more than strangerRoom clients.
 // snapserver keeps every client it ever saw, and any host on the network can connect to the
 // stream port under any id while this speaker leads. A member stays, connected or not: a
 // follower comes back to its membership. Nothing goes while this speaker's own client is
-// unknown, as nobody is then a member.
+// unknown, as nobody is then a member. Unlike Forget it also drops another SoundTap
+// speaker's record outside the group: such a speaker comes back as a newcomer, whose
+// latency SyncLatencies sets again.
 func ForgetOutsiders(ctx context.Context, env *Env, status snapcast.Status) {
 	localGroup, _ := FindClient(status, env.LocalID)
 	if localGroup == "" {
@@ -153,6 +161,7 @@ func ForgetOutsiders(ctx context.Context, env *Env, status snapcast.Status) {
 	}
 
 	nowSec := time.Now().Unix()
+	forgotten := 0
 
 	for _, group := range status.Groups {
 		for _, client := range group.Clients {
@@ -160,6 +169,12 @@ func ForgetOutsiders(ctx context.Context, env *Env, status snapcast.Status) {
 			if group.ID == localGroup || client.Connected || !gone && known <= strangerRoom {
 				continue
 			}
+
+			if forgotten == forgetPerTick {
+				return
+			}
+
+			forgotten++
 
 			deleteCtx, cancel := context.WithTimeout(ctx, tickCallTimeout)
 			err := env.Snapcast.DeleteClient(deleteCtx, client.ID)

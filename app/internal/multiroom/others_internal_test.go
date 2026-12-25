@@ -367,9 +367,11 @@ func TestSyncListenersForgetsGoneOutsiders(t *testing.T) {
 	fake = &othersFake{status: snapcast.Status{Groups: groups}}
 	SyncListeners(context.Background(), othersEnv(fake, &active, &serve, &asked))
 
-	if len(fake.deleted) != 42 || slices.Contains(fake.deleted, "here-phone") ||
+	// 42 disconnected clients outside the group; one tick forgets forgetPerTick of them.
+	if len(fake.deleted) != forgetPerTick || slices.Contains(fake.deleted, "here-phone") ||
 		slices.Contains(fake.deleted, "soundtap-keuken") || slices.Contains(fake.deleted, "old-phone") ||
 		!slices.Contains(fake.deleted, "left-phone") {
-		t.Fatalf("deleted %d: %v, want every disconnected client outside the group", len(fake.deleted), fake.deleted)
+		t.Fatalf("deleted %d: %v, want a tick's worth of the disconnected clients outside the group",
+			len(fake.deleted), fake.deleted)
 	}
 }
