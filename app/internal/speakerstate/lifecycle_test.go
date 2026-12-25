@@ -300,6 +300,7 @@ func TestHeldPresetLoadsAgain(t *testing.T) {
 		{"UPNP", "http://192.0.2.1/music/09.flac", "Side A\nSide B\x07", ""},
 		{"TUNEIN", "/v1/playback/station/s6712", "", ""},
 		{"TUNEIN", "/v1/playback/station/s6712", "Radio 2", "http://192.0.2.1/" + strings.Repeat("a", 2100)},
+		{"TUNEIN", "http://fan:hunter2@radio.example:8000/live?token=f00d", "", ""},
 	} {
 		ctx := context.Background()
 		spk := speakerstate.New()
@@ -318,6 +319,11 @@ func TestHeldPresetLoadsAgain(t *testing.T) {
 		}
 
 		got := presets[i]
+		// A nameless stream is named by its address, which the display and MQTT show.
+		if strings.Contains(got.Name, "hunter2") || strings.Contains(got.Name, "f00d") {
+			t.Errorf("%q: named %q, with the stream's password or token", play.location, got.Name)
+		}
+
 		if got.Location != play.location {
 			t.Fatalf("%q: preset 2 plays %q, want %q", play.name, got.Location, play.location)
 		}
