@@ -86,7 +86,11 @@ without anything added to the image: BlueZ and bluez-alsa were there already. Th
 bluez-alsa restarts once when the first output is kept and once when the last is forgotten;
 bt.sh starts it again if it does not come back, under the restart budget it keeps for
 bluetoothd. While an output plays, a phone cannot also play to the speaker, and while a phone
-plays the output rests. If `outputs.json` is lost or set aside while BlueZ keeps an output's
+plays the output rests. When bt.sh restarts a bluez-alsa that died while an output plays, the
+output's stream breaks as it would when the device goes, so the output is switched off as lost
+and the owner switches it on again. Telling the two apart needs bluez-alsa's bus name tracked
+next to the stream, and the broken stream can come before the name goes; that is left until a
+restart under a playing output is seen. If `outputs.json` is lost or set aside while BlueZ keeps an output's
 pairing, that device is a trusted phone again: it counts toward the eight and can be taken
 over, until the owner forgets it or adds it again. CI covers the D-Bus side against a stand-in
 BlueZ and bluez-alsa (`internal/btout`), the agent's exemptions (`internal/bluez`) and the

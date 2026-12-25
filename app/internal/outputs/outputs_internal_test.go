@@ -571,6 +571,32 @@ func TestSessionThatEndsSwitchesTheOutputOff(t *testing.T) {
 	}
 }
 
+// A dial that comes back after soundtapd's shutdown began is hung up: closeAll has gone by and
+// would not close it.
+func TestDialAfterShutdownHangsUp(t *testing.T) {
+	t.Parallel()
+
+	hub, _ := newHub(t, "")
+
+	err := hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	session := &fakeSession{done: make(chan struct{})}
+
+	hub.dial(ctx, kitchen, func(context.Context) (Session, error) { return session, nil }, 3, time.Minute)
+
+	eventually(t, session.closed.Load)
+
+	if row := rowOf(t, hub, kitchen); row.State == StatePlaying {
+		t.Fatalf("row %+v", row)
+	}
+}
+
 func TestSessionThatDropsIsTriedAgain(t *testing.T) {
 	t.Parallel()
 

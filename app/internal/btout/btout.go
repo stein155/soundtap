@@ -427,7 +427,8 @@ func findPCM(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) (pcm, 
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 
-	// bluealsa lists its PCMs as objects only since 4.1, which dropped the manager's GetPCMs.
+	// bluealsa 4.3, which the image ships, lists its PCMs as objects only: its manager has no
+	// GetPCMs.
 	var objs objects
 
 	err := conn.Object(bluealsa, managerPath).CallWithContext(ctx, objectsCall, 0).Store(&objs)
