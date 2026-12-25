@@ -54,6 +54,36 @@ describe('useSpeaker changeVolume', () => {
     await waitFor(() => expect(api.setVolume).toHaveBeenCalledTimes(2));
     expect(api.setVolume).toHaveBeenNthCalledWith(2, 30, '', { group: false }); // 20 was dropped
   });
+
+  it('shows the level the speaker set when its maximum volume holds it down', async () => {
+    vi.mocked(api.setVolume).mockResolvedValue({ volume: 40 });
+    const { result } = renderHook(() => useSpeaker());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.changeVolume(80));
+    await waitFor(() => expect(result.current.volume).toBe(40));
+  });
+
+  it('keeps a newer level when the answer to an older one comes', async () => {
+    let answer: (body: unknown) => void = vi.fn();
+    vi.mocked(api.setVolume)
+      .mockImplementationOnce(
+        async () =>
+          new Promise((r) => {
+            answer = r;
+          })
+      )
+      .mockResolvedValue({ volume: 30 });
+    const { result } = renderHook(() => useSpeaker());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.changeVolume(80));
+    act(() => result.current.changeVolume(30));
+    await act(async () => answer({ volume: 40 }));
+
+    await waitFor(() => expect(api.setVolume).toHaveBeenCalledTimes(2));
+    expect(result.current.volume).toBe(30);
+  });
 });
 
 describe('useSpeaker optimistic playback', () => {
