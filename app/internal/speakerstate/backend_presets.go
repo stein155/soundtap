@@ -4,7 +4,6 @@
 package speakerstate
 
 import (
-	"cmp"
 	"context"
 	"strconv"
 
@@ -318,9 +317,11 @@ func (s *Speaker) StoreCurrentAsPreset(key string) (bool, error) {
 		itemType = "uri"
 	default: // a station
 	}
-	// Spotify picked on a phone has no list name here: the track names it.
-	name := cmp.Or(s.station, s.track)
-	preset := Preset{Source: s.source, Type: itemType, Location: s.location, Name: name, Art: s.art}
+	// Spotify picked on a phone has no list name here: the track names it. Without either,
+	// the station or the address does. The preset must load again at the next start, which
+	// refuses a name or a logo CheckPreset refuses, as a restored backup does.
+	name, art := speaker.FitPreset(s.art, s.station, s.track, stationIDFromLocation(s.location), s.location)
+	preset := Preset{Source: s.source, Type: itemType, Location: s.location, Name: name, Art: art}
 
 	if s.source == sourceUPnP && s.upnp.podcast != nil {
 		// The show, not the file this episode is.

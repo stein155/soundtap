@@ -719,7 +719,11 @@ func loadPresets(
 			source, itemType, loc = sourceTuneIn, "stationurl", speaker.StationLocation(preset.StationID)
 		}
 
-		err := state.StorePreset(ctx, preset.Slot, source, itemType, loc, preset.Name, preset.Logo)
+		// A held key of an earlier build stored what played under any name it had; refused
+		// here, such a preset went at every start.
+		name, logo := speaker.FitPreset(preset.Logo, preset.Name, preset.StationID, loc)
+
+		err := state.StorePreset(ctx, preset.Slot, source, itemType, loc, name, logo)
 		if err != nil {
 			log.Warn("stored preset not loaded", "slot", preset.Slot, "err", err)
 		}

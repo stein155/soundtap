@@ -131,6 +131,36 @@ func CheckPreset(name, logo string) error {
 	return nil
 }
 
+// FitPreset is a name and a logo a preset can hold (CheckPreset), for a preset the speaker
+// stores from what plays, whose name no client typed: a file's title, a track, nothing at
+// all. A control character becomes a space and the name is cut to its longest; the first of
+// names that is not empty then is the name. A logo CheckPreset refuses goes. A client's own
+// name is refused instead, so it learns why.
+func FitPreset(logo string, names ...string) (string, string) {
+	for _, name := range names {
+		name = strings.TrimSpace(strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return ' '
+			}
+
+			return r // Map writes an invalid byte as U+FFFD
+		}, name))
+		if runes := []rune(name); len(runes) > maxPresetNameRunes {
+			name = strings.TrimSpace(string(runes[:maxPresetNameRunes]))
+		}
+
+		if name != "" {
+			if CheckPreset(name, logo) != nil {
+				logo = ""
+			}
+
+			return name, logo
+		}
+	}
+
+	return "", logo
+}
+
 // Item is something the speaker can start by itself, besides what a preset holds: a station,
 // a stream address or a Spotify list. Location is a TuneIn guide id, a stream URL or a
 // Spotify URI.

@@ -240,7 +240,8 @@ func validatePresets(presets []store.Preset) error {
 
 	seen := map[int]bool{}
 
-	for _, preset := range presets {
+	for i := range presets {
+		preset := &presets[i]
 		if preset.Slot < 1 || preset.Slot > speaker.PresetSlots {
 			return fmt.Errorf("preset slot %d %w 1..%d", preset.Slot, errOutside, speaker.PresetSlots)
 		}
@@ -251,12 +252,16 @@ func validatePresets(presets []store.Preset) error {
 
 		seen[preset.Slot] = true
 
+		// A held key of an earlier build stored what played under any name it had, and its
+		// backups carry that name: one a preset cannot hold is fitted, as at a start.
+		preset.Name, preset.Logo = speaker.FitPreset(preset.Logo, preset.Name, preset.StationID, preset.Location)
+
 		err := speaker.CheckPreset(preset.Name, preset.Logo)
 		if err != nil {
 			return fmt.Errorf("preset %d: %w", preset.Slot, err)
 		}
 
-		err = checkBackupPresetSource(&preset)
+		err = checkBackupPresetSource(preset)
 		if err != nil {
 			return err
 		}

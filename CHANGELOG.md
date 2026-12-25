@@ -14,6 +14,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Settings: a speaker can have a maximum volume. Switch on *Maximum volume* on the speaker's settings page and set the level; nothing turns that speaker louder any more: not the app, Spotify, AirPlay, Bluetooth, presets, alarms, notifications, the group slider, the speaker's buttons or its remote. A speaker playing louder comes down to it at once. It is off until you switch it on. `GET` and `PUT /api/settings` have `maxVolume`.
 - Sleep timer: the music fades out over the last half minute instead of stopping at full volume, and in a group every speaker fades with it. After the speaker has turned off, or when the timer is cancelled, each one gets its volume back, so it plays at the usual level next time. Setting the volume or muting during the fade stops the fade; the speaker still turns off at the end.
 
+### Fixed
+
+- A preset you store by holding its key no longer goes away when the speaker restarts. Holding the key while a song from your music library or a station played under a long name, a name with odd characters or no name at all stored it as it was, and the speaker refused to load it at the next start. It now gets a name it can keep: a long name is cut short, and without a name it takes the station's. A backup with such a preset in it can be restored again too: before, the whole restore was refused for it. Presets stored this way before come back at the next start.
+
 ## [v0.1.0-alpha.50] - 2026-12-25
 
 ### Added
