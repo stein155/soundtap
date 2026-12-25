@@ -60,6 +60,15 @@ export const following = (run: UpdateRun): boolean =>
 export const shownProgress = (run: UpdateRun): number | null =>
   run.phase === 'busy' && run.stage === 'download' ? run.progress : null;
 
+// Forgets this speaker's update: in the app, which loads nothing anew, once its owner closed
+// the finished one.
+export function forgetRun(speaker: string): void {
+  const next = new Map(runs);
+  next.delete(speaker);
+  runs = next;
+  notify();
+}
+
 // A new attempt for this speaker: answers and timers of an earlier one no longer land.
 export function nextRun(speaker: string): number {
   const n = (generations.get(speaker) ?? 0) + 1;
