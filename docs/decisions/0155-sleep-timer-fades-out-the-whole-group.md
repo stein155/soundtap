@@ -63,8 +63,14 @@ seek; left for the owner to ask for).
 - A volume write lands on a speaker in standby when the level is given back. That stores the level
   and does not wake it.
 - An output or another Snapcast device keeps its level where it is stored (`outputs.json`,
-  snapserver's own file), so a power cut during the fade leaves it at the faded level until
-  someone raises it.
+  snapserver's own file), so a power cut during the fade, or a restore that does not reach it,
+  leaves it at the faded level until someone raises it; a Cast device at 0 is muted on the
+  device itself.
+- After standby an output or device gets its level back 10 s later, not at once: it plays the
+  mix a second or more late and would otherwise play the last of the music at its old level.
+- Only a level or mute set through SoundTap takes an output out of the fade: SoundTap does not
+  read an AirPlay or Cast device's own volume back, so one turned down with its own buttons or
+  app is set again by the next step and given its level back after standby.
 - The leader's maximum volume does not hold outputs and other devices
   ([ADR 0156](0156-maximum-volume-per-speaker.md)); the fade only turns them down.
 

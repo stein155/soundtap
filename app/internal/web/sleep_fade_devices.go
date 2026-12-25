@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
+	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/sleeptimer"
 	"github.com/stein155/soundtap/app/internal/snapcast"
 )
@@ -100,12 +101,33 @@ func (s *Server) stepDevices(ctx context.Context, devices map[string]*fadedLevel
 	}
 }
 
-// restoreDevices gives each faded device its level back if it still has the fade's.
+// sleepSettleShare is how long a restore after standby waits before it turns the devices
+// back up, in parts of the timer's minute: a sixth, 10 s.
+const sleepSettleShare = 6
+
+// restoreDevices gives each faded device its level back if it still has the fade's. After
+// standby it first waits: a device plays the mix a second or more late (snapserver's
+// buffer, the leader's delay for an output, a Cast device's own buffer), and turned up at
+// once it would play the last of the music it still holds at the old level.
 func (s *Server) restoreDevices(ctx context.Context, devices map[string]*fadedLevel) {
 	if len(devices) == 0 {
 		return
 	}
 
+	if s.inStandby(ctx) {
+		safego.Go("sleep.restore", func() {
+			time.Sleep(s.sleepMinute() / sleepSettleShare)
+			s.giveDevices(ctx, devices)
+		})
+
+		return
+	}
+
+	s.giveDevices(ctx, devices)
+}
+
+// giveDevices is restoreDevices once the devices may be turned up.
+func (s *Server) giveDevices(ctx context.Context, devices map[string]*fadedLevel) {
 	ctx, cancel := context.WithTimeout(ctx, sleepRestoreTimeout)
 	defer cancel()
 

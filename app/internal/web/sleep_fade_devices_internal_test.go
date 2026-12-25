@@ -20,20 +20,25 @@ type devicesMultiroom struct {
 	status snapcast.Status
 }
 
+// newDevicesMultiroom has this speaker's own client at 100, a phone at phone and a TV muted
+// at 50.
 func newDevicesMultiroom(phone int) *devicesMultiroom {
-	client := func(id string, percent int) snapcast.ClientInfo {
+	client := func(id string, percent int, muted bool) snapcast.ClientInfo {
 		var c snapcast.ClientInfo
 
 		c.ID, c.Connected, c.Host.IP = id, true, "10.0.0.9"
-		c.Config.Volume = snapcast.Volume{Percent: percent}
+		c.Config.Volume = snapcast.Volume{Percent: percent, Muted: muted}
 
 		return c
 	}
 
-	return &devicesMultiroom{status: snapcast.Status{Groups: []snapcast.Group{
-		{ID: "g", Clients: []snapcast.ClientInfo{client("local", 100), client("phone", phone)}},
-	}}}
+	return &devicesMultiroom{status: snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: []snapcast.ClientInfo{
+		client(localClient, 100, false), client("phone", phone, false), client("tv", 50, true),
+	}}}}}
 }
+
+// localClient is this speaker's own snapclient.
+const localClient = "soundtap-local"
 
 func (f *devicesMultiroom) GetStatus(context.Context) (snapcast.Status, error) {
 	f.mu.Lock()
@@ -61,11 +66,14 @@ func (*devicesMultiroom) SetClients(context.Context, string, []string) error { r
 func (*devicesMultiroom) SetLatency(context.Context, string, int) error      { return nil }
 func (*devicesMultiroom) DeleteClient(context.Context, string) error         { return nil }
 
-func (f *devicesMultiroom) phone() snapcast.Volume {
+func (f *devicesMultiroom) phone() snapcast.Volume { return f.client(1) }
+
+// client is the volume of the client at i: 0 this speaker, 1 the phone, 2 the TV.
+func (f *devicesMultiroom) client(i int) snapcast.Volume {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	return f.status.Groups[0].Clients[1].Config.Volume
+	return f.status.Groups[0].Clients[i].Config.Volume
 }
 
 // fadeOutputs is one AirPlay output that is on.
@@ -117,7 +125,7 @@ func TestSleepTimerFadesOutputsAndOtherDevices(t *testing.T) {
 	out := &fadeOutputs{row: multiroom.Client{
 		ID: "airplay-kitchen", Kind: multiroom.KindAirPlay, Member: true, Connected: true, Percent: 60,
 	}}
-	srv.multiroom, srv.snapclientID = snap, "local"
+	srv.multiroom, srv.snapclientID = snap, localClient
 	srv.SetOutputs(out)
 
 	playStation(t, spk)
@@ -132,5 +140,10 @@ func TestSleepTimerFadesOutputsAndOtherDevices(t *testing.T) {
 
 	if snap.phone().Muted {
 		t.Fatal("the phone was muted")
+	}
+
+	own, tv := snap.client(0), snap.client(2)
+	if own.Percent != 100 || tv != (snapcast.Volume{Percent: 50, Muted: true}) {
+		t.Fatalf("this speaker's own client %+v and the muted TV %+v were faded", own, tv)
 	}
 }
