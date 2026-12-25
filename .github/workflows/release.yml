@@ -80,7 +80,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write # create the draft release
-      actions: read # fetch the Build's candidate artifact
+      actions: read # find the Build run when none is given, and fetch its candidate artifact
     outputs:
       tag: ${{ steps.draft.outputs.tag }}
     steps:

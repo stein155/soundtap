@@ -149,7 +149,7 @@ jobs:
     needs: build
     permissions:
       actions: read # release.yml finds the CI run and downloads the Build's candidate
-      contents: write # release.yml makes the draft release
+      contents: write # release.yml makes the draft release; for an alpha its sign-os uploads the .sig
     uses: ./.github/workflows/release.yml
     with:
       build-run: ${{ needs.build.outputs.run }}
@@ -198,7 +198,7 @@ jobs:
   publish-os:
     needs: [release-os, rollout]
     permissions:
-      contents: write # sign.yml uploads the .sig and publishes the release
+      contents: write # sign.yml uploads the .sig and the first-install feeds, and publishes the release
     uses: ./.github/workflows/sign.yml
     with:
       tag: ${{ needs.release-os.outputs.tag }}
