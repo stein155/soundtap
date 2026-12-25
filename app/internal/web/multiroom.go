@@ -134,8 +134,8 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 
 // deleteMultiroomClient forgets another Snapcast device that is gone (multiroom.Forget).
 func (s *Server) deleteMultiroomClient(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if !snapcastIDRE.MatchString(id) {
+	clientID := r.PathValue("id")
+	if !snapcastIDRE.MatchString(clientID) {
 		s.badRequest(w, "invalid client id", nil)
 
 		return
@@ -145,7 +145,7 @@ func (s *Server) deleteMultiroomClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err := multiroom.Forget(r.Context(), s.groupEnv(), id)
+	err := multiroom.Forget(r.Context(), s.groupEnv(), clientID)
 	if err != nil {
 		s.failMultiroom(w, r, err)
 
@@ -159,6 +159,8 @@ func (s *Server) deleteMultiroomClient(w http.ResponseWriter, r *http.Request) {
 // leads a group (multiroom.Env.Serve, every watch tick): its _snapcast._tcp announcement, and
 // the stream port opened to the LAN. When it stops leading the announcement goes at once and
 // the port closes when its firewall entry runs out.
+//
+//nolint:revive // flag-parameter: leads is the group's state, passed through as data
 func (s *Server) serveOthers(ctx context.Context, leads bool) {
 	s.mdnsMu.Lock()
 	announcer, _ := s.mdns.(interface{ SetSnapcast(on bool) })

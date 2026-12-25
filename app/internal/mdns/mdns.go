@@ -351,9 +351,7 @@ func (r *Responder) session(ctx context.Context) error {
 				pub.publish(ctx)
 			}
 		case <-r.serve:
-			if state == serverRunning {
-				pub.retry(ctx)
-			}
+			pub.retryRunning(ctx, state)
 		case sig := <-conn.Signals():
 			if avahiLeft(sig) {
 				return errAvahiGone
@@ -361,9 +359,7 @@ func (r *Responder) session(ctx context.Context) error {
 
 			pub.signal(ctx, sig, &state)
 		case <-tick.C:
-			if state == serverRunning {
-				pub.retry(ctx)
-			}
+			pub.retryRunning(ctx, state)
 		}
 	}
 }
@@ -414,6 +410,13 @@ func (p *publisher) publish(ctx context.Context) {
 	p.retry(ctx)
 }
 
+// retryRunning retries what is not published yet, while avahi's server runs.
+func (p *publisher) retryRunning(ctx context.Context, state int32) {
+	if state == serverRunning {
+		p.retry(ctx)
+	}
+}
+
 // retry does whatever is due: the host name, the service, the shared name.
 func (p *publisher) retry(ctx context.Context) {
 	if !p.published {
@@ -441,6 +444,11 @@ func (p *publisher) retry(ctx context.Context) {
 		p.claimShared(ctx)
 	}
 
+	p.syncSnapcast(ctx, now)
+}
+
+// syncSnapcast publishes or withdraws _snapcast._tcp as SetSnapcast last said.
+func (p *publisher) syncSnapcast(ctx context.Context, now time.Time) {
 	p.r.mu.Lock()
 	snapcast := p.r.snapcast
 	p.r.mu.Unlock()

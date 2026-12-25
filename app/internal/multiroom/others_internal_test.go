@@ -93,7 +93,9 @@ func TestSyncListenersMutesAnOutsider(t *testing.T) {
 	phone := othersClient("4f2c9a1e-phone", true, false)
 	phone.Host.IP = "192.0.2.30"
 	fake := &othersFake{status: snapcast.Status{Groups: []snapcast.Group{
-		{ID: "g-local", Clients: []snapcast.ClientInfo{othersClient("soundtap-local", true, true), othersClient("soundtap-keuken", true, false)}},
+		{ID: "g-local", Clients: []snapcast.ClientInfo{
+			othersClient("soundtap-local", true, true), othersClient("soundtap-keuken", true, false),
+		}},
 		{ID: "g-phone", Clients: []snapcast.ClientInfo{phone}},
 		{ID: "g-other", Clients: []snapcast.ClientInfo{othersClient("soundtap-tv", true, false)}},
 	}}}
@@ -165,10 +167,12 @@ func TestAMutedMemberStillListens(t *testing.T) {
 
 // When snapserver does not answer nobody can listen: the announcement and the control port
 // go rather than stay up for a server that is not there.
+var errRefused = errors.New("connection refused")
+
 func TestNoServerServesNothing(t *testing.T) {
 	t.Parallel()
 
-	fake := &othersFake{status: snapcast.Status{}, statusErr: errors.New("connection refused")}
+	fake := &othersFake{status: snapcast.Status{}, statusErr: errRefused}
 
 	var (
 		active, serve []bool
@@ -188,7 +192,9 @@ func TestAnAddedDeviceListens(t *testing.T) {
 	t.Parallel()
 
 	fake := &othersFake{status: snapcast.Status{Groups: []snapcast.Group{
-		{ID: "g-local", Clients: []snapcast.ClientInfo{othersClient("soundtap-local", true, true), othersClient("tv-uuid", true, false)}},
+		{ID: "g-local", Clients: []snapcast.ClientInfo{
+			othersClient("soundtap-local", true, true), othersClient("tv-uuid", true, false),
+		}},
 	}}}
 
 	var (

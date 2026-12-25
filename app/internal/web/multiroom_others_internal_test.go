@@ -23,7 +23,7 @@ func TestForgetMultiroomClient(t *testing.T) {
 	fake := &fakeMultiroom{statuses: []snapcast.Status{multiroomStatus()}}
 	handler := multiroomHandler(fake)
 
-	for _, c := range []struct {
+	for _, test := range []struct {
 		id   string
 		want int
 	}{
@@ -33,9 +33,9 @@ func TestForgetMultiroomClient(t *testing.T) {
 		{"nobody", http.StatusNotFound},
 		{"bad%20id", http.StatusBadRequest},
 	} {
-		rec := multiroomRequest(t, handler, http.MethodDelete, "/api/multiroom/clients/"+c.id, "")
-		if rec.Code != c.want {
-			t.Errorf("DELETE %s = %d %s, want %d", c.id, rec.Code, rec.Body, c.want)
+		rec := multiroomRequest(t, handler, http.MethodDelete, "/api/multiroom/clients/"+test.id, "")
+		if rec.Code != test.want {
+			t.Errorf("DELETE %s = %d %s, want %d", test.id, rec.Code, rec.Body, test.want)
 		}
 	}
 

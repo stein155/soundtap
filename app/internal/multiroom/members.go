@@ -25,7 +25,7 @@ var (
 	ErrSetClients   = errors.New("set multiroom membership failed")
 	ErrMemberVolume = errors.New("set multiroom membership volume failed")
 	ErrPersist      = errors.New("persist multiroom state failed")
-	// The refusals of Forget.
+	// ErrClientConnected and ErrForgetSpeaker are the refusals of Forget.
 	ErrClientConnected = errors.New("client is connected")
 	ErrForgetSpeaker   = errors.New("a SoundTap speaker is not forgotten")
 	ErrForget          = errors.New("forget client failed")
