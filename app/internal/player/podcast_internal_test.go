@@ -9,9 +9,13 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/safehttp"
+	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
 // podcastHost stands in for the hosts podcast companies run. Every hop refuses a client that
@@ -114,5 +118,128 @@ func TestPodcastFileRefusedByTheHostIsAnError(t *testing.T) {
 	status, ok := errors.AsType[safehttp.HTTPStatusError](err)
 	if !ok || status.Status != http.StatusNotFound || got != "" {
 		t.Fatalf("podcastFile = %q, %v, want no file and status 404", got, err)
+	}
+}
+
+func playEpisode(t *testing.T, speakerState *speakerstate.Speaker, url string) {
+	t.Helper()
+
+	err := speakerState.PlayPodcast(t.Context(), &podcasts.Track{
+		Feed: "https://feed.example/rss", Episode: "1", URL: url, Title: "Episode", Show: "Show", Art: "",
+		Start: 0, Duration: time.Hour,
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A host that refuses the episode says the same at every later question: the speaker asks
+// once, shows that the episode has no address and stops asking until it is played again.
+func TestRunPlayerRefusedEpisodeIsNotAskedAgain(t *testing.T) {
+	t.Parallel()
+
+	var asked atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		http.Error(w, "{}", http.StatusForbidden)
+	}))
+	defer srv.Close()
+
+	cfg := testConfig()
+	cfg.episode = srv.Client()
+	spawns := fakeDecoder(t, cfg, "sleep 30")
+	cfg.resolve = nil // the episode's own lookup, not the stand-in
+	speakerState := startPlayerWith(t, nil, cfg)
+	playEpisode(t, speakerState, srv.URL+"/episode.mp3")
+	waitStatus(t, speakerState, playStopped)
+	noSpawn(t, spawns, 5*time.Second) // the first retry came after 2 s
+
+	if got := asked.Load(); got != 1 {
+		t.Fatalf("the host was asked %d times, want once", got)
+	}
+
+	now, err := speakerState.NowPlaying(t.Context())
+	if err != nil || !now.Failed || now.FailReason != reasonNoStream {
+		t.Fatalf("now playing %+v, %v, want failed with %q", now, err, reasonNoStream)
+	}
+}
+
+// An episode that played and dropped, and whose host then refuses it, is shown as failed at
+// once: nothing asks again, so "buffering" would stay for good.
+func TestRunPlayerEpisodeRefusedAfterADropIsShownAsFailed(t *testing.T) {
+	t.Parallel()
+
+	var asked atomic.Int32
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if asked.Add(1) > 1 {
+			http.Error(w, "{}", http.StatusGone)
+
+			return
+		}
+
+		_, _ = w.Write([]byte("ID3"))
+	}))
+	defer srv.Close()
+
+	cfg := testConfig()
+	cfg.episode = srv.Client()
+	spawns := fakeDecoder(t, cfg, "sleep 3; exit 1")
+	cfg.resolve = nil // the episode's own lookup, not the stand-in
+	speakerState := startPlayerWith(t, nil, cfg)
+	playEpisode(t, speakerState, srv.URL+"/episode.mp3")
+	nextSpawn(t, spawns, 2*time.Second)
+	waitStatus(t, speakerState, playPlaying)
+	time.Sleep(6 * time.Second) // the drop, and the retry 2 s after it
+	waitStatus(t, speakerState, playStopped)
+	noSpawn(t, spawns, 3*time.Second)
+
+	if got := asked.Load(); got != 2 {
+		t.Fatalf("the host was asked %d times, want twice", got)
+	}
+}
+
+// The lookup of an episode's file may take long on a slow line, so it ends when something
+// else is selected: the speaker does not sit out the lookup first.
+func TestRunPlayerEpisodeLookupEndsWhenSomethingElseIsSelected(t *testing.T) {
+	t.Parallel()
+
+	asked, release := make(chan struct{}, 1), make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/next.mp3" {
+			_, _ = w.Write([]byte("ID3"))
+
+			return
+		}
+
+		asked <- struct{}{}
+
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+
+	defer srv.Close()
+	defer close(release)
+
+	cfg := testConfig()
+	cfg.episode = srv.Client()
+	spawns := fakeDecoder(t, cfg, "sleep 30")
+	cfg.resolve = nil // the episode's own lookup, not the stand-in
+	speakerState := startPlayerWith(t, nil, cfg)
+	playEpisode(t, speakerState, srv.URL+"/episode.mp3")
+
+	select {
+	case <-asked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the episode's host was never asked")
+	}
+
+	playEpisode(t, speakerState, srv.URL+"/next.mp3")
+
+	if got := nextSpawn(t, spawns, 3*time.Second); got.url != srv.URL+"/next.mp3" {
+		t.Fatalf("started %s, want the episode chosen last", got.url)
 	}
 }

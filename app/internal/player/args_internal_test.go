@@ -73,7 +73,7 @@ func TestFFmpegOpensOnlyMediaURLs(t *testing.T) {
 		"http://127.0.0.1:4071/token", "http://localhost:4071/token", "http://[::1]:6060/debug/pprof/",
 		"http://169.254.169.254/latest/meta-data/", "file:///etc/shadow",
 	} {
-		got, err := l.followRedirects(t.Context(), url)
+		got, _, err := l.followRedirects(t.Context(), url, func() bool { return true })
 		if !errors.Is(err, errNotMedia) || got != "" {
 			t.Errorf("followRedirects(%q) = %q, %v; want errNotMedia", url, got, err)
 		}

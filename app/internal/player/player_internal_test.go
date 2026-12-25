@@ -73,7 +73,7 @@ func testConfig() *Config {
 	return &Config{
 		Sink: "", Health: nil, Flush: nil, StreamEnded: nil, MarkStreamEnd: nil,
 		Receivers: supervise.NewProcesses(), Handoff: nil, Streams: newCache(), DecoderUser: "",
-		decoder: nil, resolve: nil, playlist: nil, readAhead: nil, outageBuffering: 0, outageGiveUp: 0,
+		decoder: nil, resolve: nil, playlist: nil, readAhead: nil, episode: nil, outageBuffering: 0, outageGiveUp: 0,
 	}
 }
 

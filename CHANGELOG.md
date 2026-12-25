@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Spotify: after you link another account, the podcasts the earlier account follows no longer stay in the list when the new account's cannot be read.
 - The list of your speakers shows a speaker's new version within seconds of its update. Before, the other speakers went on showing its old version for up to ten minutes after it restarted.
 - Of two Spotify episodes with the same name, only the one that plays is marked.
+- Podcasts: when the company that hosts an episode refuses it, the speaker says so at once and stops asking. Before, it went on asking for ten minutes. On a slow internet connection the speaker now takes more time to find an episode's file before it gives up.
 
 ## [v0.1.0-alpha.48] - 2026-12-25
 

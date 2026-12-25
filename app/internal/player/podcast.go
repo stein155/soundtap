@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/safehttp"
 )
@@ -16,7 +17,15 @@ import (
 // is reached: every hop must be on the public internet.
 //
 //nolint:gochecknoglobals // built once
-var podcastClient = &http.Client{Timeout: playlistTimeout, Transport: safehttp.SafeTransport()}
+var podcastClient = &http.Client{Timeout: episodeTimeout, Transport: safehttp.SafeTransport()}
+
+// episodeTimeout bounds the lookup of an episode's file, all its hops together. A feed's
+// address often passes four or five download counters, each another host with its own DNS
+// lookup, connection and TLS handshake: four round trips and the speaker's own handshake
+// work. On a line with 500 ms round trips that is over two seconds a hop, more than the 8 s
+// a playlist on the home network gets. The lookup ends when something else is selected
+// (followRedirects), so the limit only bounds how long "buffering" may show.
+const episodeTimeout = 20 * time.Second
 
 // podcastOn reports whether the file to play is a podcast's episode.
 func (l *loop) podcastOn() bool { return l.sp.Podcast().Track != nil }

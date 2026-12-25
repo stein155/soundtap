@@ -72,12 +72,12 @@ type Config struct {
 	DecoderUser string
 
 	// Stand-ins a test sets, zero on the speaker: decoder starts instead of ffmpeg
-	// (decoderCommand), resolve replaces ffmpegURL, playlist and readAhead replace
-	// playlistClient and readahead's clients, and the outage timings replace
+	// (decoderCommand), resolve replaces ffmpegURL, playlist, readAhead and episode replace
+	// playlistClient, readahead's clients and podcastClient, and the outage timings replace
 	// outageBuffering and outageGiveUp.
 	decoder                       func(ctx context.Context, user, name string, args ...string) (*exec.Cmd, error)
 	resolve                       func(ctx context.Context, url string) string
-	playlist, readAhead           *http.Client
+	playlist, readAhead, episode  *http.Client
 	outageBuffering, outageGiveUp time.Duration
 }
 
@@ -382,7 +382,10 @@ func (l *loop) fail(playGen uint64, reason string) {
 		l.troubleAt = time.Now()
 	}
 
-	giveUp := time.Since(l.troubleAt) >= cmp.Or(l.cfg.outageGiveUp, outageGiveUp)
+	// A failure nothing retries is shown at once, also for a stream that played: "buffering"
+	// would otherwise stay for good.
+	giveUp := time.Since(l.troubleAt) >= cmp.Or(l.cfg.outageGiveUp, outageGiveUp) ||
+		l.refusedOwnStream() || l.refusedEpisode()
 	if !l.heard || giveUp || time.Since(l.troubleAt) >= cmp.Or(l.cfg.outageBuffering, outageBuffering) {
 		l.sp.FailPlaybackWhy(playGen, reason)
 	} else if attempt := l.sp.BeginBuffering(l.cur.src); attempt != 0 {
@@ -391,7 +394,7 @@ func (l *loop) fail(playGen uint64, reason string) {
 		l.activePlayGen = attempt
 	}
 
-	if giveUp || l.refusedOwnStream() {
+	if giveUp {
 		l.log.Warn("stream failed for good, no retry until the next selection or play", "reason", reason)
 		l.retryAt = time.Time{}
 
@@ -500,13 +503,25 @@ func (l *loop) refusedOwnStream() bool {
 	}
 
 	if response, ok := errors.AsType[*readahead.NotDirectError](l.openErr); ok {
-		code := response.StatusCode
-
-		return code >= http.StatusBadRequest && code < http.StatusInternalServerError &&
-			code != http.StatusRequestTimeout && code != http.StatusTooManyRequests
+		return saysNo(response.StatusCode)
 	}
 
 	return errors.Is(l.openErr, syscall.ECONNREFUSED)
+}
+
+// refusedEpisode: the host of a podcast's episode answered the question where its file is
+// with 4xx other than "try later". It says so again at every retry, and the UI shows the
+// failure: final, until the episode is played again.
+func (l *loop) refusedEpisode() bool {
+	status, ok := errors.AsType[safehttp.HTTPStatusError](l.openErr)
+
+	return ok && l.cur.src == sourceUPnP && l.podcastOn() && saysNo(status.Status)
+}
+
+// saysNo: an HTTP status that a retry meets again, 4xx other than "try later" (408, 429).
+func saysNo(code int) bool {
+	return code >= http.StatusBadRequest && code < http.StatusInternalServerError &&
+		code != http.StatusRequestTimeout && code != http.StatusTooManyRequests
 }
 
 // finishesOnCleanExit: a custom URL ends for good only when no attempt of this play
@@ -797,7 +812,11 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 	// A stream read ahead arrives on stdin; ffmpeg opens anything else itself.
 	input := pipeInput
 	if feed == nil {
-		input, err = l.followRedirects(ctx, url)
+		input, current, err = l.followRedirects(ctx, url, wanted)
+		if !current {
+			return
+		}
+
 		if err != nil {
 			l.log.Warn("refusing a stream that is not a media URL", "src", src, "url", safehttp.LogURL(url),
 				"err", err)
@@ -887,21 +906,26 @@ func (l *loop) playlistHTTP() *http.Client {
 // it itself, so url must be a media URL first (ADR 0041): a TuneIn stream comes here
 // unchecked when its read-ahead refused a non-public address, and a station listed at
 // loopback would otherwise reach the speaker's own loopback services.
-func (l *loop) followRedirects(ctx context.Context, url string) (string, error) {
+//
+// An episode's file is looked up past the open internet's download counters, which may take
+// episodeTimeout: that lookup ends when the selection moves on, and current is then false.
+func (l *loop) followRedirects(ctx context.Context, url string, wanted func() bool) (string, bool, error) {
 	if l.cfg.resolve != nil {
-		return l.cfg.resolve(ctx, url), nil
+		return l.cfg.resolve(ctx, url), true, nil
 	}
 
 	if l.cur.src == sourceUPnP && l.podcastOn() {
-		return podcastFile(ctx, podcastClient, url)
+		return lookupWhileWanted(ctx, l.sp.Changed, wanted, func(lookupCtx context.Context) (string, error) {
+			return podcastFile(lookupCtx, cmp.Or(l.cfg.episode, podcastClient), url)
+		})
 	}
 
 	err := upnp.MediaErr(ctx, url)
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", errNotMedia, err)
+		return "", true, fmt.Errorf("%w: %w", errNotMedia, err)
 	}
 
-	return ffmpegURL(ctx, l.playlistHTTP(), url), nil
+	return ffmpegURL(ctx, l.playlistHTTP(), url), true, nil
 }
 
 // readAhead opens url for reading ahead; a nil stream leaves ffmpeg to open it. ok is
