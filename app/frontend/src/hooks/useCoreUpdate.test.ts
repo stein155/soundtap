@@ -173,6 +173,36 @@ describe('useCoreUpdate', () => {
     expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
   });
 
+  // A read of the progress still on its way when the answer is lost must not keep the page
+  // on the download: the page follows the restart and ends either way.
+  it('ends a followed update even when a progress read was still on its way', async () => {
+    vi.useFakeTimers();
+    let lose: (err: unknown) => void = vi.fn();
+    let late: (v: VersionInfo | null) => void = vi.fn();
+    vi.mocked(api.startCoreUpdate).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        lose = reject;
+      })
+    );
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
+      .mockReturnValueOnce(
+        new Promise((r) => {
+          late = r;
+        })
+      )
+      .mockResolvedValue(core('0.2.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => {
+      void result.current.install();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS / 2 + UPDATE_POLL_MS));
+    await act(async () => lose(new TypeError('Load failed')));
+    await act(async () => late(version({ version: '0.1.0', os: '0.1.0', updateProgress: 90 })));
+    await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+  });
+
   // One that never said so may never have had the request: that is a failure to say.
   it('says the install failed when the answer is lost before the speaker took it on', async () => {
     vi.mocked(api.startCoreUpdate).mockRejectedValueOnce(new TypeError('Load failed'));
