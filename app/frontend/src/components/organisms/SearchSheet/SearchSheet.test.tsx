@@ -67,6 +67,21 @@ describe('SearchSheet', () => {
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
 
+  // The owner wants TuneIn's mark plain: black and white in the text's colour, never on a
+  // tile or badge of TuneIn's own colours.
+  it("shows TuneIn's mark in the bar in the text's colour, on no background", async () => {
+    await act(async () => {
+      renderSearch();
+    });
+    const heading = screen.getByRole('heading', { level: 1, name: 'Search' });
+    const mark = heading.querySelector<SVGSVGElement>('svg.tunein-logo');
+    expect(mark).not.toBeNull();
+    for (let el: Element | null = mark; el && el !== heading; el = el.parentElement) {
+      expect(getComputedStyle(el).backgroundColor).toMatch(/^(|transparent|rgba\(0, 0, 0, 0\))$/u);
+    }
+    expect(mark?.style.color).toBe('var(--ink)');
+  });
+
   it('stays on the results after a pick, puts the keyboard away and marks what plays', async () => {
     const jazz = station({ tuneInId: 's1', name: 'Jazz' });
     const news = station({ tuneInId: 's2', name: 'News' });

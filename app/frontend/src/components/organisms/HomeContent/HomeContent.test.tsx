@@ -53,4 +53,17 @@ describe('HomeContent', () => {
     rerender(<HomeContent {...props} spotifyReady={false} />);
     expect(screen.getByText(/Woonkamer/u)).toBeInTheDocument();
   });
+
+  // TuneIn's mark on the Find new row: black and white in the text's colour, on no tile.
+  it("shows TuneIn's mark on no tile colour, in the text's colour", () => {
+    const { container } = render(<HomeContent {...props} spotifyReady />);
+    const mark = container.querySelector<SVGSVGElement>('svg.tunein-logo');
+    expect(mark).not.toBeNull();
+    for (const el of [mark, mark?.parentElement]) {
+      expect(getComputedStyle(el as Element).backgroundColor).toMatch(
+        /^(|transparent|rgba\(0, 0, 0, 0\))$/u
+      );
+    }
+    expect(mark?.style.color).toBe('var(--ink)');
+  });
 });
