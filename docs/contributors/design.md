@@ -572,6 +572,9 @@ flowchart LR
   with the same pinned images, and uploads `docs/assets`, images and `screenshots.source`, as the
   artifact `docs-assets`. Unpack it over a checkout of that ref, look at the images and commit
   `docs/assets`; the record names the ref's trees, so the release check passes as after a local run.
+  With `what` set to `e2e` it runs `make update-e2e-screens` instead and uploads the reference
+  shots of `e2e/visual.spec.mjs` that differ from the ref's as the artifact `e2e-screens`, under
+  their paths in the tree: unpack it over the checkout, look at each shot and commit them.
 - Release rules: [RELEASING.md](../../RELEASING.md) and the [hardware checklist](../hardware/hardware-test.md).
 
 ## 10. Security

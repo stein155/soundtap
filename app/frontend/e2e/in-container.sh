@@ -63,7 +63,9 @@ until node -e "fetch('http://127.0.0.1:8080/').then((r) => process.exit(r.ok ? 0
 	sleep 0.2
 done
 if [ "${UPDATE_SCREENS:-}" = 1 ]; then
-	npx playwright test --config playwright.config.mjs --update-snapshots=all visual.spec.mjs
+	# Only the shots the comparison would fail, and new ones: a shot with the same pixels keeps
+	# its bytes, which the PNG encoder of another host would write differently.
+	npx playwright test --config playwright.config.mjs --update-snapshots=changed visual.spec.mjs
 	mkdir -p /e2e/screenshots && cp screenshots/*.png /e2e/screenshots/
 else
 	# The parts together are the whole suite, test for test: a test that fell between them

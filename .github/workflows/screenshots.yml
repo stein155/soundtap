@@ -8,10 +8,18 @@ name: Screenshots
 # photographs it with the fake speaker in docs/tools and writes docs/assets with its
 # screenshots.source record. The job uploads docs/assets as an artifact; unpack it over a
 # checkout of the same ref, look at the images and commit docs/assets (RELEASING.md, Steps).
+# With `what` set to `e2e` it takes the reference shots of the end-to-end tests instead
+# (`make update-e2e-screens`, app/frontend/e2e/screenshots) and uploads the ones that differ
+# from the ref's as the artifact `e2e-screens`, under their paths in the tree.
 # Nothing is pushed from here.
 on:
   workflow_dispatch:
     inputs:
+      what:
+        description: readme for docs/assets, e2e for the end-to-end tests' reference shots
+        type: choice
+        options: [readme, e2e]
+        default: readme
       ref:
         description: Branch, tag or commit to make the screenshots from
         required: true
@@ -22,6 +30,7 @@ permissions:
 
 jobs:
   screenshots:
+    if: inputs.what == 'readme'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -37,3 +46,29 @@ jobs:
           name: docs-assets
           path: docs/assets
           if-no-files-found: error
+
+  # The reference shots are the design as it holds: they are taken again on purpose, when the
+  # design changes (ADR 0141), and whoever asked looks at each one before committing it.
+  e2e-screens:
+    if: inputs.what == 'e2e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - run: make update-e2e-screens
+      - name: Collect the shots that differ from the ref's
+        shell: bash # with pipefail: a git diff that fails fails the step
+        run: |
+          git add -A -- app/frontend/e2e/screenshots
+          git diff --cached --name-status -- app/frontend/e2e/screenshots
+          mkdir -p "$RUNNER_TEMP/e2e-screens"
+          git diff --cached --name-only --diff-filter=AM -z -- app/frontend/e2e/screenshots |
+            xargs -0 -r cp --parents -t "$RUNNER_TEMP/e2e-screens"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-screens
+          path: ${{ runner.temp }}/e2e-screens
+          if-no-files-found: warn
