@@ -42,8 +42,14 @@ const (
 )
 
 // fadedLevel is one speaker's level before the fade, the one the fade set last, and the
-// one it last tried to set: a follower may have taken a level whose answer was lost.
-type fadedLevel struct{ from, at, tried int }
+// one it last tried to set: a follower may have taken a level whose answer was lost. gone
+// counts the steps in a row a follower was not connected.
+type fadedLevel struct{ from, at, tried, gone int }
+
+// followerGoneSteps is how many steps in a row a follower is not connected before it counts
+// as having left: snapserver also shows a snapclient that reconnects after a network
+// hiccup as not connected for a moment.
+const followerGoneSteps = 2
 
 // ours is whether level is one the fade set.
 func (l *fadedLevel) ours(level int) bool { return level == l.at || level == l.tried }
@@ -139,7 +145,7 @@ func (s *Server) startFade(ctx context.Context) bool {
 
 	level, err := s.backend.Volume(ctx)
 	if err == nil && level > 0 && !muted(s.backend) {
-		lead = &fadedLevel{level, level, level}
+		lead = &fadedLevel{from: level, at: level, tried: level}
 	}
 
 	peers := map[string]*fadedLevel{}
@@ -151,7 +157,7 @@ func (s *Server) startFade(ctx context.Context) bool {
 		cancel()
 
 		if err == nil && peerLevel > 0 && !isMuted {
-			peers[base] = &fadedLevel{peerLevel, peerLevel, peerLevel}
+			peers[base] = &fadedLevel{from: peerLevel, at: peerLevel, tried: peerLevel}
 		}
 	}
 
@@ -178,7 +184,7 @@ func (s *Server) startFade(ctx context.Context) bool {
 // fadeStep sets every faded speaker to its level with left of span to go, and says whether
 // to go on. It holds the fade's lock, as giving the levels back does: a step after that would
 // turn down again what was just given back. A follower that left the group plays on by
-// itself: it gets its level back at once, as a cancel gives it.
+// itself: it gets its level back once it is gone for followerGoneSteps, as a cancel gives it.
 func (s *Server) fadeStep(ctx context.Context, left, span time.Duration) bool {
 	following, known := s.followerPeersKnown(ctx) // before the lock: it asks snapserver
 
@@ -215,7 +221,15 @@ func (s *Server) fadeStep(ctx context.Context, left, span time.Duration) bool {
 			return false
 		}
 
-		if known && !slices.Contains(following, base) {
+		switch {
+		case !known: // snapserver did not say: as it was
+		case slices.Contains(following, base):
+			peer.gone = 0
+		default:
+			peer.gone++
+		}
+
+		if peer.gone >= followerGoneSteps {
 			delete(fade.peers, base)
 			//nolint:contextcheck // its level goes back past the fade, which may end first
 			safego.Go("sleep.restore", func() {
