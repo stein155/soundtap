@@ -134,7 +134,8 @@ func (s *Server) giveDevices(ctx context.Context, devices map[string]*fadedLevel
 	levels := s.deviceLevels(ctx)
 
 	// An output switched off since, or hung up on by its device, keeps the level the fade
-	// left it at for the next time it plays: it gets its own back as well.
+	// left it at for the next time it plays: it gets its own back as well. So does one that
+	// rests because this speaker follows another since: its level is still this speaker's.
 	if s.outputs != nil {
 		rows := s.outputs.Rows()
 		for i := range rows {
