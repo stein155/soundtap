@@ -719,17 +719,10 @@ const fi: Messages = {
   crashReportDismiss: 'Ohita',
   selfTestOk: 'Päivitys versioon {version}: kaikki kunnossa.',
   selfTestFailed: 'Päivitys versioon {version}: kaikki ei toimi.',
-  selfTest_soundtapd:
-    'SoundTap käynnistyi itsestään uudelleen päivityksen jälkeen. Jos se toistuu, lähetä tukipaketti vikailmoituksen kanssa.',
   selfTest_audio: 'Ääni ei käynnistynyt. Käynnistä kaiutin uudelleen.',
-  selfTest_wifi: 'Kaiutin ei ole Wi-Fi-verkossaan. Avaa Wi-Fi ja valitse verkko uudelleen.',
-  selfTest_spotify: 'Spotify Connect ei ole käynnissä. Käynnistä kaiutin uudelleen.',
-  selfTest_airplay: 'AirPlay ei ole käynnissä. Käynnistä kaiutin uudelleen.',
+  selfTest_network: 'Kaiutin ei ole Wi-Fi-verkossaan. Avaa Wi-Fi ja valitse verkko uudelleen.',
   selfTest_bluetooth:
     'Bluetooth ei käynnistynyt. Irrota kaiutin verkkovirrasta minuutiksi ja kytke se takaisin.',
-  selfTest_multiroom: 'Ryhmätoisto ei ole käynnissä. Käynnistä kaiutin uudelleen.',
-  selfTest_clock:
-    'Kaiuttimella ei ole vielä aikaa internetistä, joten herätykset odottavat. Tarkista, että Wi-Fi-verkossa on internet.',
   selfTest_settings:
     'Joitakin asetuksia tai pikavalintoja ei voitu lukea. Lähetä tukipaketti vikailmoituksen kanssa.',
   selfTest_group: 'Kaiutin poistui ryhmästään. Lisää se ryhmään uudelleen.',

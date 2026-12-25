@@ -20,17 +20,18 @@ import (
 // fine is a speaker on Wi-Fi with Bluetooth, Spotify, AirPlay and Snapcast all up.
 func fine() selfTestFacts {
 	return selfTestFacts{
+		checkFacts: checkFacts{firmware: true, clockSet: true},
 		audioKnown: true, audioFlows: true, network: "wifi", spotifyOn: true, spotifyUp: true,
 		daemons: map[string]bool{
 			"librespot": true, "shairport-sync": true, "nqptp": true, "snapserver": true, "snapclient": true,
 		},
-		bluetooth: true, btUp: true, clockSet: true, storesRead: true,
+		bluetooth: true, btUp: true, storesRead: true,
 		followedBefore: "kitchen.local", followed: "kitchen.local",
 	}
 }
 
-func selfStatus(list []selfCheck, id string) string {
-	i := slices.IndexFunc(list, func(c selfCheck) bool { return c.ID == id })
+func selfStatus(list []check, id string) string {
+	i := slices.IndexFunc(list, func(c check) bool { return c.ID == id })
 	if i < 0 {
 		return "absent"
 	}
@@ -48,13 +49,14 @@ func TestSelfTestAllUp(t *testing.T) {
 	for _, c := range got {
 		ids = append(ids, c.ID)
 
-		if c.Status != selfOK {
+		if c.Status != checkOK {
 			t.Errorf("%s = %s on a speaker with everything up", c.ID, c.Status)
 		}
 	}
 
 	want := []string{
-		"soundtapd", "audio", "wifi", "spotify", "airplay", "bluetooth", "multiroom", "clock", "settings", "group",
+		"restarts", "amp", "audio", "network", "spotify", "airplay", "bluetooth", "multiroom", "clock", "settings",
+		"group",
 	}
 	if !slices.Equal(ids, want) {
 		t.Errorf("checks %v, want %v", ids, want)
@@ -69,12 +71,13 @@ func TestSelfTestEachCheckFails(t *testing.T) {
 		id   string
 		fail func(*selfTestFacts)
 	}{
-		{"soundtapd", func(f *selfTestFacts) { f.restarted = true }},
+		{"restarts", func(f *selfTestFacts) { f.restarts = 1 }},
+		{"amp", func(f *selfTestFacts) { f.ampFault = true }},
 		{"audio", func(f *selfTestFacts) { f.audioFlows = false }},
-		{"audio", func(f *selfTestFacts) { f.ampFault = true }},
-		{"wifi", func(f *selfTestFacts) { f.network = "lost" }},
+		{"network", func(f *selfTestFacts) { f.network = "lost" }},
 		{"spotify", func(f *selfTestFacts) { f.spotifyUp = false }},
-		{"spotify", func(f *selfTestFacts) { f.restarts = map[string]uint64{"librespot": selfTestRestarts} }},
+		{"spotify", func(f *selfTestFacts) { f.daemonRestarts = map[string]uint64{"librespot": selfTestRestarts} }},
+		{"spotify", func(f *selfTestFacts) { f.resting = []string{"librespot"} }},
 		{"airplay", func(f *selfTestFacts) { f.daemons["nqptp"] = false }},
 		{"bluetooth", func(f *selfTestFacts) { f.btUp, f.btBefore = false, true }},
 		{"multiroom", func(f *selfTestFacts) { f.daemons["snapserver"] = false }},
@@ -86,12 +89,12 @@ func TestSelfTestEachCheckFails(t *testing.T) {
 		test.fail(&facts)
 
 		got := decideSelfTest(&facts)
-		if got[0] != (selfCheck{ID: test.id, Status: selfFail}) {
+		if got[0] != (check{ID: test.id, Status: checkFail}) {
 			t.Errorf("%s: first check %+v, want it failed", test.id, got[0])
 		}
 
 		for _, c := range got[1:] {
-			if c.Status != selfOK {
+			if c.Status != checkOK {
 				t.Errorf("%s broken: %s = %s too", test.id, c.ID, c.Status)
 			}
 		}
@@ -109,9 +112,10 @@ func TestSelfTestLeavesOutWhatDoesNotApply(t *testing.T) {
 	facts.daemons = map[string]bool{}         // no AirPlay on this model, no Snapcast
 	facts.btUp, facts.btBefore = false, false // an ST20 sold without Bluetooth
 	facts.followedBefore = ""
+	facts.firmware = false // in development: no NTP clock to judge
 
 	got := decideSelfTest(&facts)
-	for _, id := range []string{"audio", "wifi", "spotify", "airplay", "bluetooth", "multiroom", "group"} {
+	for _, id := range []string{"audio", "network", "spotify", "airplay", "bluetooth", "multiroom", "clock", "group"} {
 		if s := selfStatus(got, id); s != "absent" {
 			t.Errorf("%s = %s, want it left out", id, s)
 		}
@@ -209,7 +213,7 @@ func TestSelfTestOncePerVersionAndShownOnce(t *testing.T) {
 		t.Fatalf("the next version: %+v", next)
 	}
 
-	if s := selfStatus(next.Checks, "audio"); s != selfFail {
+	if s := selfStatus(next.Checks, "audio"); s != checkFail {
 		t.Errorf("audio = %s with nothing reaching the DAC", s)
 	}
 
@@ -252,7 +256,7 @@ func TestSelfTestWaitsForTheNetwork(t *testing.T) {
 func TestSelfTestKeepsCheckingBluetoothThatFailed(t *testing.T) {
 	t.Parallel()
 
-	if !checked([]selfCheck{{ID: "bluetooth", Status: selfFail}}, "bluetooth") {
+	if !checked([]check{{ID: "bluetooth", Status: checkFail}}, "bluetooth") {
 		t.Error("a failed bluetooth check is not remembered as checked")
 	}
 }

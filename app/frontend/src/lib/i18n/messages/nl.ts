@@ -711,17 +711,11 @@ const nl: Messages = {
   crashReportDismiss: 'Negeren',
   selfTestOk: 'Update naar {version}: alles werkt.',
   selfTestFailed: 'Update naar {version}: niet alles werkt.',
-  selfTest_soundtapd:
-    'SoundTap is na de update vanzelf opnieuw gestart. Gebeurt het weer, stuur dan de supportbundel mee met een bugmelding.',
   selfTest_audio: 'Het geluid is niet gestart. Herstart de speaker.',
-  selfTest_wifi: 'De speaker zit niet op zijn wifi-netwerk. Open Wifi en kies het netwerk opnieuw.',
-  selfTest_spotify: 'Spotify Connect draait niet. Herstart de speaker.',
-  selfTest_airplay: 'AirPlay draait niet. Herstart de speaker.',
+  selfTest_network:
+    'De speaker zit niet op zijn wifi-netwerk. Open Wifi en kies het netwerk opnieuw.',
   selfTest_bluetooth:
     'Bluetooth is niet opgestart. Haal de stekker er een minuut uit en steek hem er weer in.',
-  selfTest_multiroom: 'Samen afspelen in een groep draait niet. Herstart de speaker.',
-  selfTest_clock:
-    'De speaker heeft nog geen tijd van internet, dus wekkers wachten. Controleer of het wifi-netwerk internet heeft.',
   selfTest_settings:
     'Sommige instellingen of presets konden niet worden gelezen. Stuur de supportbundel mee met een bugmelding.',
   selfTest_group: 'De speaker is uit zijn groep gegaan. Voeg hem opnieuw toe aan de groep.',

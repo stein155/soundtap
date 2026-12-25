@@ -712,16 +712,9 @@ const tr: Messages = {
   crashReportDismiss: 'Kapat',
   selfTestOk: '{version} sürümüne güncelleme: her şey yolunda.',
   selfTestFailed: '{version} sürümüne güncelleme: her şey çalışmıyor.',
-  selfTest_soundtapd:
-    'SoundTap güncellemeden sonra kendi kendine yeniden başladı. Yine olursa destek paketini bir hata raporuyla gönderin.',
   selfTest_audio: 'Ses başlamadı. Hoparlörü yeniden başlatın.',
-  selfTest_wifi: 'Hoparlör kendi Wi-Fi ağında değil. Wi-Fi’yi açın ve ağı yeniden seçin.',
-  selfTest_spotify: 'Spotify Connect çalışmıyor. Hoparlörü yeniden başlatın.',
-  selfTest_airplay: 'AirPlay çalışmıyor. Hoparlörü yeniden başlatın.',
+  selfTest_network: 'Hoparlör kendi Wi-Fi ağında değil. Wi-Fi’yi açın ve ağı yeniden seçin.',
   selfTest_bluetooth: 'Bluetooth açılmadı. Hoparlörün fişini bir dakika çekin ve yeniden takın.',
-  selfTest_multiroom: 'Grupta çalma çalışmıyor. Hoparlörü yeniden başlatın.',
-  selfTest_clock:
-    'Hoparlör henüz internetten saati almadı, bu yüzden alarmlar bekliyor. Wi-Fi ağında internet olduğunu kontrol edin.',
   selfTest_settings:
     'Bazı ayarlar veya ön ayarlar okunamadı. Destek paketini bir hata raporuyla gönderin.',
   selfTest_group: 'Hoparlör grubundan ayrıldı. Onu gruba yeniden ekleyin.',

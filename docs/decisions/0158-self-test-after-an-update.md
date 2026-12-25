@@ -11,9 +11,8 @@ and soundtapd confirms the new slot once it has run a minute and answers `/api/v
 speaker that starts but has lost a part passes that gate and keeps the new version, which is
 right, since rolling back over a missing AirPlay would be worse than telling the owner.
 
-The checks of "what is wrong" (on the branch `wip/whats-wrong`, not on `main` yet) answer the
-owner's question at any time. This one answers a narrower question once: did this update leave
-everything working?
+The checks of what is wrong (ADR 0157, `GET /api/checks`) answer the owner's question at any
+time. This one answers a narrower question once: did this update leave everything working?
 
 ## Decision
 
@@ -23,15 +22,18 @@ differs from the one in `selftest.json`. It reads and changes nothing: no sound,
 setting written, no daemon restarted. Each check is `ok` or `fail`, in a fixed order with the
 failures first:
 
-- `soundtapd`: soundtapd itself did not start again in this boot.
+- `restarts`: soundtapd itself did not start again in this boot (ADR 0157 warns at two; here one
+  fails).
+- `amp`: the amplifier reports no fault.
 - `audio`: the mixer's bytes to the sink move (awake, the mixer writes silence too); left out
   while its pump rests after 30 s idle in standby, when nothing moves by design.
-- `wifi`: the speaker has a network link; left out on a cable.
-- `spotify`, `airplay`, `multiroom`: their daemons run now and restarted fewer than three times;
-  Spotify only when it is switched on, the multiroom daemons only when they run.
+- `network`: the speaker has a network link; left out on a cable.
+- `spotify`, `airplay`, `multiroom`: their daemons run now, restarted fewer than three times and
+  do not rest after a crash loop; Spotify only when it is switched on and its control API
+  answers, the multiroom daemons only when they run.
 - `bluetooth`: the adapter is there, on a model with Bluetooth whose adapter is there now or was
   checked at the last self-test.
-- `clock`: the clock is set from the network.
+- `clock`: the clock is set from the network (on firmware, as in ADR 0157).
 - `settings`: settings, presets and the other stores were read without error.
 - `group`: a follower still follows the leader it followed when soundtapd started. A leader is
   not checked: its followers are theirs to report.
@@ -52,10 +54,15 @@ daemon as up when it starts and down when it exits (`counters.DaemonUp`).
 The rollback rules and boot marking stay as they are. The self-test runs after the confirmation
 and never feeds it: a change there touches the init and update path and needs its own review.
 
-When those checks land, the two join: the self-test's `check` shape (id, status) is the same,
-its facts come from `checkFacts`, its shared ids (`wifi`, `clock`, `spotify`, `airplay`,
-`multiroom`) take their wording and actions, and it keeps only the update-only ids (`soundtapd`,
-`settings`, `group`).
+The self-test joins the checks of what is wrong (ADR 0157). Its lines are that ADR's `check`
+(id, status; no action yet), and its facts start from `checkFacts`: the amplifier, the clock,
+soundtapd's restarts and the daemons at rest come from there, and the self-test adds only what
+an update needs looked at (the audio flow, the network link, Spotify's API, which daemons run,
+Bluetooth, the stores, the group). The ids the two share (`restarts`, `amp`, `clock`, `spotify`,
+`airplay`, `multiroom`) mean the same in both and the app says them in ADR 0157's words with its
+line on what to do. The self-test's own ids (`audio`, `network`, `bluetooth`, `settings`,
+`group`) have their own lines. `network` is not ADR 0157's `wifi`, which is a weak signal, not a
+missing link.
 
 Lost: a self-test that plays a tone (the owner hears nothing unasked); one that rolls back on a
 failure (a part missing is not a speaker that does not start, and a rollback loses the fixes);
@@ -67,18 +74,26 @@ noise).
 - An update that broke a part is reported the first time the owner opens the speaker, and kept
   in the support bundle for a bug report.
 - Three minutes is a guess at the time Wi-Fi, the clock and the daemons need; a slow network may
-  show a `wifi` or `clock` failure that clears soon after. The line says what to check, not that
-  the update failed.
+  show a `network` or `clock` failure that clears soon after. The line says what to check, not
+  that the update failed.
 - A follower whose leader leaves the group in those three minutes shows `group` failing.
 - A speaker that rolled back is not reported here: its running version is the old one, which
-  already has a result. Reporting a rollback is left for later.
-- Do not let the self-test change state or feed the boot confirmation without a separate review.
+  already has a result.
+- ADR 0157's lines for `spotify`, `airplay` and `multiroom` say the part keeps stopping; after
+  an update it may also not have started at all, which the same advice covers.
+
+Later options, each a change of its own: report a rollback (the `firmware-pending.json` target
+against the slot that booted); another delay than three minutes; the notice on the Updates page
+as well as the speaker page; ADR 0157's buttons beside the self-test's lines; telling a follower
+whose leader left on purpose from one that lost it. - Do not let the self-test change state or
+feed the boot confirmation without a separate review.
 
 ## Code
 
 - `app/internal/web/selftest.go`: `decideSelfTest`, `selfTestFacts`, `RunSelfTest`,
   `getSelfTest`, `selfTestSeen`, `writeDebugSelfTest`.
 - `app/cmd/soundtapd/selftest.go`: `selfTestAfterUpdate`, started from `serveUntilDone`.
-- `app/internal/counters/counters.go`: `DaemonUp`, `DaemonGone`, `DaemonsUp`;
+- `app/internal/web/checks.go`: `checkFacts`, `check`, which the self-test reuses.
+- `app/internal/counters/counters.go`: `DaemonUp`, `DaemonDown`, `DaemonGone`, `DaemonsUp`;
   `app/internal/supervise/supervise.go` sets them.
 - `app/frontend/src/components/organisms/settings/SelfTest/index.tsx`: `SelfTestNotice`.

@@ -719,17 +719,11 @@ const ro: Messages = {
   crashReportDismiss: 'Ignorați',
   selfTestOk: 'Actualizare la {version}: totul e în regulă.',
   selfTestFailed: 'Actualizare la {version}: nu totul funcționează.',
-  selfTest_soundtapd:
-    'SoundTap a repornit singur după actualizare. Dacă se întâmplă din nou, trimite pachetul de asistență cu un raport de eroare.',
   selfTest_audio: 'Sunetul nu a pornit. Repornește difuzorul.',
-  selfTest_wifi: 'Difuzorul nu este în rețeaua lui Wi-Fi. Deschide Wi-Fi și alege din nou rețeaua.',
-  selfTest_spotify: 'Spotify Connect nu rulează. Repornește difuzorul.',
-  selfTest_airplay: 'AirPlay nu rulează. Repornește difuzorul.',
+  selfTest_network:
+    'Difuzorul nu este în rețeaua lui Wi-Fi. Deschide Wi-Fi și alege din nou rețeaua.',
   selfTest_bluetooth:
     'Bluetooth nu a pornit. Scoate difuzorul din priză un minut și pune-l la loc.',
-  selfTest_multiroom: 'Redarea în grup nu rulează. Repornește difuzorul.',
-  selfTest_clock:
-    'Difuzorul nu are încă ora de pe internet, așa că alarmele așteaptă. Verifică dacă rețeaua Wi-Fi are internet.',
   selfTest_settings:
     'Unele setări sau presetări nu au putut fi citite. Trimite pachetul de asistență cu un raport de eroare.',
   selfTest_group: 'Difuzorul a ieșit din grupul lui. Adaugă-l din nou în grup.',

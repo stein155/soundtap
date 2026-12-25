@@ -720,18 +720,11 @@ const ja: Messages = {
   crashReportDismiss: '閉じる',
   selfTestOk: '{version} へのアップデート：すべて正常です。',
   selfTestFailed: '{version} へのアップデート：一部が動作していません。',
-  selfTest_soundtapd:
-    'アップデート後に SoundTap が自動で再起動しました。再び起きた場合は、サポートバンドルをバグ報告に添えて送ってください。',
   selfTest_audio: 'サウンドが起動しませんでした。スピーカーを再起動してください。',
-  selfTest_wifi:
+  selfTest_network:
     'スピーカーが Wi-Fi ネットワークに接続していません。Wi-Fi を開いてネットワークを選び直してください。',
-  selfTest_spotify: 'Spotify Connect が動作していません。スピーカーを再起動してください。',
-  selfTest_airplay: 'AirPlay が動作していません。スピーカーを再起動してください。',
   selfTest_bluetooth:
     'Bluetooth が起動しませんでした。スピーカーの電源プラグを 1 分間抜いてから差し直してください。',
-  selfTest_multiroom: 'グループ再生が動作していません。スピーカーを再起動してください。',
-  selfTest_clock:
-    'スピーカーはまだインターネットから時刻を取得していないため、アラームは待機しています。Wi-Fi ネットワークがインターネットにつながっているか確認してください。',
   selfTest_settings:
     '一部の設定またはプリセットを読み込めませんでした。サポートバンドルをバグ報告に添えて送ってください。',
   selfTest_group: 'スピーカーがグループから外れました。もう一度グループに追加してください。',

@@ -722,17 +722,10 @@ const pt: Messages = {
   crashReportDismiss: 'Dispensar',
   selfTestOk: 'Atualização para {version}: tudo certo.',
   selfTestFailed: 'Atualização para {version}: nem tudo funciona.',
-  selfTest_soundtapd:
-    'O SoundTap reiniciou sozinho depois da atualização. Se voltar a acontecer, envie o pacote de suporte com um relatório de erro.',
   selfTest_audio: 'O som não começou. Reinicie o alto-falante.',
-  selfTest_wifi: 'O alto-falante não está na rede Wi-Fi. Abra Wi-Fi e escolha a rede de novo.',
-  selfTest_spotify: 'O Spotify Connect não está funcionando. Reinicie o alto-falante.',
-  selfTest_airplay: 'O AirPlay não está funcionando. Reinicie o alto-falante.',
+  selfTest_network: 'O alto-falante não está na rede Wi-Fi. Abra Wi-Fi e escolha a rede de novo.',
   selfTest_bluetooth:
     'O Bluetooth não ligou. Tire o alto-falante da tomada por um minuto e ligue de novo.',
-  selfTest_multiroom: 'A reprodução em grupo não está funcionando. Reinicie o alto-falante.',
-  selfTest_clock:
-    'O alto-falante ainda não tem a hora da internet, por isso os alarmes esperam. Verifique se a rede Wi-Fi tem internet.',
   selfTest_settings:
     'Não foi possível ler algumas definições ou predefinições. Envie o pacote de suporte com um relatório de erro.',
   selfTest_group: 'O alto-falante saiu do grupo. Adicione-o de novo ao grupo.',

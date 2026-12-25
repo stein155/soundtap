@@ -725,18 +725,11 @@ const fr: Messages = {
   crashReportDismiss: 'Ignorer',
   selfTestOk: 'Mise à jour vers {version} : tout fonctionne.',
   selfTestFailed: 'Mise à jour vers {version} : certaines choses ne fonctionnent pas.',
-  selfTest_soundtapd:
-    'SoundTap a redémarré tout seul après la mise à jour. Si cela se reproduit, envoyez le paquet d’assistance avec un rapport de bug.',
   selfTest_audio: 'Le son n’a pas démarré. Redémarrez l’enceinte.',
-  selfTest_wifi:
+  selfTest_network:
     'L’enceinte n’est pas sur son réseau Wi-Fi. Ouvrez Wi-Fi et choisissez à nouveau le réseau.',
-  selfTest_spotify: 'Spotify Connect ne fonctionne pas. Redémarrez l’enceinte.',
-  selfTest_airplay: 'AirPlay ne fonctionne pas. Redémarrez l’enceinte.',
   selfTest_bluetooth:
     'Le Bluetooth n’a pas démarré. Débranchez l’enceinte une minute, puis rebranchez-la.',
-  selfTest_multiroom: 'La lecture en groupe ne fonctionne pas. Redémarrez l’enceinte.',
-  selfTest_clock:
-    'L’enceinte n’a pas encore l’heure d’internet, les alarmes attendent donc. Vérifiez que le réseau Wi-Fi a accès à internet.',
   selfTest_settings:
     'Certains réglages ou présélections n’ont pas pu être lus. Envoyez le paquet d’assistance avec un rapport de bug.',
   selfTest_group: 'L’enceinte a quitté son groupe. Ajoutez-la de nouveau au groupe.',

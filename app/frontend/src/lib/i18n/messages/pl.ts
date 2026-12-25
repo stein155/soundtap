@@ -717,17 +717,10 @@ const pl: Messages = {
   crashReportDismiss: 'Zamknij',
   selfTestOk: 'Aktualizacja do {version}: wszystko w porządku.',
   selfTestFailed: 'Aktualizacja do {version}: nie wszystko działa.',
-  selfTest_soundtapd:
-    'SoundTap uruchomił się ponownie sam po aktualizacji. Jeśli to się powtórzy, wyślij pakiet pomocy ze zgłoszeniem błędu.',
   selfTest_audio: 'Dźwięk się nie uruchomił. Uruchom głośnik ponownie.',
-  selfTest_wifi: 'Głośnik nie jest w swojej sieci Wi-Fi. Otwórz Wi-Fi i wybierz sieć ponownie.',
-  selfTest_spotify: 'Spotify Connect nie działa. Uruchom głośnik ponownie.',
-  selfTest_airplay: 'AirPlay nie działa. Uruchom głośnik ponownie.',
+  selfTest_network: 'Głośnik nie jest w swojej sieci Wi-Fi. Otwórz Wi-Fi i wybierz sieć ponownie.',
   selfTest_bluetooth:
     'Bluetooth się nie uruchomił. Odłącz głośnik od zasilania na minutę i podłącz go ponownie.',
-  selfTest_multiroom: 'Odtwarzanie w grupie nie działa. Uruchom głośnik ponownie.',
-  selfTest_clock:
-    'Głośnik nie ma jeszcze czasu z internetu, więc alarmy czekają. Sprawdź, czy sieć Wi-Fi ma internet.',
   selfTest_settings:
     'Nie udało się odczytać niektórych ustawień lub presetów. Wyślij pakiet pomocy ze zgłoszeniem błędu.',
   selfTest_group: 'Głośnik opuścił swoją grupę. Dodaj go ponownie do grupy.',

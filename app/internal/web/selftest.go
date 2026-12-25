@@ -40,14 +40,8 @@ const (
 	selfTestTimeout = 5 * time.Second
 )
 
-// The states of a self-test check.
-const (
-	selfOK   = "ok"
-	selfFail = "fail"
-)
-
-// What the self-test found of the network: on Wi-Fi, or lost (no link, or back on the setup
-// network). On a wire it is left empty and the Wi-Fi check out.
+// What the self-test found of the network: on Wi-Fi, or lost (no link). On a wire it is left
+// empty and the network check out.
 const (
 	selfNetWifi = "wifi"
 	selfNetLost = "lost"
@@ -56,66 +50,65 @@ const (
 	selfNetSetup = "setup"
 )
 
-// selfCheck is one line of the self-test: what the app words by id, and whether it passed.
-type selfCheck struct {
-	ID     string `json:"id"`
-	Status string `json:"status"`
-}
-
 // selfTest is GET /api/selftest and selftest.json: which version was tested, when, what was
 // found, and whether the owner has seen it.
 type selfTest struct {
-	Version string      `json:"version"`
-	At      time.Time   `json:"at"`
-	Checks  []selfCheck `json:"checks"`
-	Seen    bool        `json:"seen"`
+	Version string    `json:"version"`
+	At      time.Time `json:"at"`
+	Checks  []check   `json:"checks"`
+	Seen    bool      `json:"seen"`
 }
 
-// selfTestFacts is what the self-test decides from, read by Server.selfTestFacts.
+// selfTestFacts is what the self-test decides from, read by Server.selfTestFacts: the facts
+// of GET /api/checks (ADR 0157), and what only an update needs looked at.
 type selfTestFacts struct {
-	restarted bool // soundtapd started again in this boot
-	// audioKnown is false where soundtapd runs without an audio path to watch.
+	checkFacts
+
+	// audioKnown is false where soundtapd runs without an audio path to watch, or while the
+	// Mixer pump rests.
 	audioKnown, audioFlows bool
-	ampFault               bool
 	// network: "wifi" (on its network), "lost" (no network), "setup" (on its setup network),
 	// "" on a cable.
 	network string
 	// spotifyOn is Spotify Connect switched on; spotifyUp its control API answering.
 	spotifyOn, spotifyUp bool
 	// daemons is each supervised daemon soundtapd wants running: whether it runs now.
-	daemons  map[string]bool
-	restarts map[string]uint64
+	daemons        map[string]bool
+	daemonRestarts map[string]uint64
 	// bluetooth: the model can have it; btUp an adapter is there; btBefore it was there at the
 	// last self-test, so an ST20 sold without Bluetooth is not flagged for it.
 	bluetooth, btUp, btBefore bool
-	clockSet                  bool
 	storesRead                bool
 	// followedBefore is the leader this speaker followed when soundtapd started, followed now.
 	followedBefore, followed string
 }
 
 // decideSelfTest turns facts into the checks, in a fixed order, the failing ones first. A
-// check that does not apply to this speaker is left out.
-func decideSelfTest(facts *selfTestFacts) []selfCheck {
-	var out []selfCheck
+// check that does not apply to this speaker is left out. The ids it shares with GET
+// /api/checks (restarts, amp, clock, spotify, airplay, multiroom) mean the same there and
+// take its wording in the app. The self-test is stricter: one soundtapd restart already
+// fails it, and it carries no action (its lines are text only).
+func decideSelfTest(facts *selfTestFacts) []check {
+	var out []check
 
 	add := func(checkID string, good bool) {
-		status := selfFail
+		status := checkFail
 		if good {
-			status = selfOK
+			status = checkOK
 		}
 
-		out = append(out, selfCheck{ID: checkID, Status: status})
+		out = append(out, check{ID: checkID, Status: status})
 	}
 
-	add("soundtapd", !facts.restarted)
+	add("restarts", facts.restarts == 0)
+	add("amp", !facts.ampFault)
 
 	if facts.audioKnown {
-		add("audio", facts.audioFlows && !facts.ampFault)
+		add("audio", facts.audioFlows)
 	}
 
 	if facts.network != "" {
-		add("wifi", facts.network == selfNetWifi)
+		add("network", facts.network == selfNetWifi)
 	}
 
 	if facts.spotifyOn {
@@ -135,14 +128,17 @@ func decideSelfTest(facts *selfTestFacts) []selfCheck {
 		add("multiroom", good)
 	}
 
-	add("clock", facts.clockSet)
+	if facts.firmware {
+		add("clock", facts.clockSet)
+	}
+
 	add("settings", facts.storesRead)
 
 	if facts.followedBefore != "" {
 		add("group", facts.followed == facts.followedBefore)
 	}
 
-	slices.SortStableFunc(out, func(a, b selfCheck) int {
+	slices.SortStableFunc(out, func(a, b check) int {
 		return cmp.Compare(a.Status, b.Status) // "fail" before "ok"
 	})
 
@@ -150,7 +146,7 @@ func decideSelfTest(facts *selfTestFacts) []selfCheck {
 }
 
 // daemonsOK reports whether a supervisor runs any of names (wanted) and whether each of those
-// runs now and did not keep stopping (good).
+// runs now, did not keep stopping and is not resting after a crash loop (good).
 func (f *selfTestFacts) daemonsOK(names ...string) (bool, bool) {
 	wanted, good := false, true
 
@@ -158,7 +154,7 @@ func (f *selfTestFacts) daemonsOK(names ...string) (bool, bool) {
 		up, found := f.daemons[name]
 		if found {
 			wanted = true
-			good = good && up && f.restarts[name] < selfTestRestarts
+			good = good && up && f.daemonRestarts[name] < selfTestRestarts && !slices.Contains(f.resting, name)
 		}
 	}
 
@@ -166,8 +162,8 @@ func (f *selfTestFacts) daemonsOK(names ...string) (bool, bool) {
 }
 
 // checked reports whether the check id is in checks, passed or not.
-func checked(checks []selfCheck, id string) bool {
-	return slices.ContainsFunc(checks, func(c selfCheck) bool { return c.ID == id })
+func checked(checks []check, id string) bool {
+	return slices.ContainsFunc(checks, func(c check) bool { return c.ID == id })
 }
 
 // SinkFlow is the Mixer's count of bytes written to the DAC, and whether its pump rests: idle
@@ -177,16 +173,16 @@ type SinkFlow func() (sinkBytes uint64, resting bool)
 // selfTestFacts reads what the self-test needs. sink is nil where soundtapd runs without its
 // audio path.
 func (s *Server) selfTestFacts(ctx context.Context, sink SinkFlow, before *selfTest) selfTestFacts {
+	checksCtx, cancel := context.WithTimeout(ctx, checksTimeout)
+	defer cancel()
+
 	facts := selfTestFacts{
-		restarted:      counters.SoundtapdRestarts.Load() > 0,
-		audioKnown:     sink != nil,
-		ampFault:       s.ampFaultFn != nil && s.ampFaultFn(),
+		checkFacts:     s.checkFacts(checksCtx),
 		daemons:        counters.DaemonsUp(),
-		restarts:       counters.DaemonRestarts(),
+		daemonRestarts: counters.DaemonRestarts(),
 		bluetooth:      slices.Contains(s.capabilities, "bluetooth"),
 		btUp:           s.bluetoothPresent(),
 		btBefore:       before != nil && checked(before.Checks, "bluetooth"),
-		clockSet:       s.clockSet(s.wallClock()),
 		storesRead:     true,
 		followedBefore: s.followAtStart,
 		followed:       s.followedHost(),
@@ -320,7 +316,7 @@ func (s *Server) RunSelfTest(ctx context.Context, sink SinkFlow) {
 	failed := []string{}
 
 	for _, c := range result.Checks {
-		if c.Status != selfOK {
+		if c.Status != checkOK {
 			failed = append(failed, c.ID)
 		}
 	}

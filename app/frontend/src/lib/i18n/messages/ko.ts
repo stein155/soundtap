@@ -702,18 +702,11 @@ const ko: Messages = {
   crashReportDismiss: '닫기',
   selfTestOk: '{version}(으)로 업데이트: 모두 정상입니다.',
   selfTestFailed: '{version}(으)로 업데이트: 일부가 작동하지 않습니다.',
-  selfTest_soundtapd:
-    '업데이트 후 SoundTap이 스스로 다시 시작했습니다. 다시 일어나면 지원 번들을 버그 신고와 함께 보내 주세요.',
   selfTest_audio: '소리가 시작되지 않았습니다. 스피커를 다시 시작하세요.',
-  selfTest_wifi:
+  selfTest_network:
     '스피커가 Wi-Fi 네트워크에 연결되어 있지 않습니다. Wi-Fi를 열고 네트워크를 다시 선택하세요.',
-  selfTest_spotify: 'Spotify Connect가 실행되지 않고 있습니다. 스피커를 다시 시작하세요.',
-  selfTest_airplay: 'AirPlay가 실행되지 않고 있습니다. 스피커를 다시 시작하세요.',
   selfTest_bluetooth:
     'Bluetooth가 켜지지 않았습니다. 스피커 전원을 1분 동안 뽑았다가 다시 꽂으세요.',
-  selfTest_multiroom: '그룹 재생이 실행되지 않고 있습니다. 스피커를 다시 시작하세요.',
-  selfTest_clock:
-    '스피커가 아직 인터넷에서 시간을 받지 못해 알람이 대기 중입니다. Wi-Fi 네트워크가 인터넷에 연결되어 있는지 확인하세요.',
   selfTest_settings:
     '일부 설정이나 프리셋을 읽지 못했습니다. 지원 번들을 버그 신고와 함께 보내 주세요.',
   selfTest_group: '스피커가 그룹에서 빠졌습니다. 그룹에 다시 추가하세요.',

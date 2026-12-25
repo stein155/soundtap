@@ -6554,6 +6554,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/{device}/selftest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the self-test after the last update
+         * @description What the speaker found when it looked at itself after the first boot on a new version (ADR 0158): a few minutes into a confirmed boot it checks that its services run, the clock is set, the stores read and the group is kept, once per version. Nothing plays, restarts or changes for it. selfTest is null before the first one; the next version replaces it.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            selfTest: components["schemas"]["SelfTest"] | null;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/selftest/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark the self-test seen
+         * @description The app showed the self-test to the owner, so it is not shown again. 404 before the first self-test.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            status?: string;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{device}/crash-report": {
         parameters: {
             query?: never;
@@ -7562,6 +7652,44 @@ export interface components {
              * @enum {string}
              */
             action?: "wifi" | "update" | "restart" | "support";
+        };
+        /**
+         * @description The self-test of one version (ADR 0158).
+         * @example {
+         *       "version": "0.1.0-alpha.46",
+         *       "at": "2026-12-25T18:00:00Z",
+         *       "checks": [
+         *         {
+         *           "id": "spotify",
+         *           "status": "fail"
+         *         },
+         *         {
+         *           "id": "restarts",
+         *           "status": "ok"
+         *         }
+         *       ],
+         *       "seen": false
+         *     }
+         */
+        SelfTest: {
+            /** @description The SoundTap release it tested. */
+            version: string;
+            /**
+             * Format: date-time
+             * @description When it ran, by the speaker's clock (which may not have been set yet).
+             */
+            at: string;
+            /** @description The failing checks first. */
+            checks: components["schemas"]["SelfTestCheck"][];
+            /** @description The app has shown it; it is not shown again. */
+            seen: boolean;
+        };
+        /** @description One check of the self-test. The ids it shares with GET /api/checks (restarts, amp, clock, spotify, airplay, multiroom) mean the same as there; the self-test carries no action. restarts: soundtapd did not restart in this boot (one restart fails it). amp: the amplifier reports no fault. audio: the Mixer writes to the DAC (silence too; left out while the Mixer rests in standby). network: the speaker has a network link (left out on a cable). On its setup network no self-test is kept; it runs at the next boot. spotify: Spotify Connect is switched on, its control API answers and librespot runs (left out when switched off). airplay, multiroom: shairport-sync and nqptp, snapserver and snapclient run, did not restart three times and do not rest after a crash loop (left out where soundtapd runs none of them). bluetooth: the adapter is there (left out on a model without Bluetooth, and on an ST20 that had no adapter at the last self-test either and was not checked then). clock: NTP set the clock. settings: every on-box store read. group: the speaker still follows the leader it followed when soundtapd started (left out when it followed none). */
+        SelfTestCheck: {
+            /** @enum {string} */
+            id: "restarts" | "amp" | "audio" | "network" | "spotify" | "airplay" | "bluetooth" | "multiroom" | "clock" | "settings" | "group";
+            /** @enum {string} */
+            status: "ok" | "fail";
         };
         /** @description A crash written up as a GitHub issue the owner opens and submits: the exact title and body the link carries, already redacted as the support bundle is. Nothing is sent by the speaker. */
         CrashReport: {

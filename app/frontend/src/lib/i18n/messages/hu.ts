@@ -723,18 +723,11 @@ const hu: Messages = {
   crashReportDismiss: 'Elvetés',
   selfTestOk: 'Frissítés erre: {version}: minden rendben.',
   selfTestFailed: 'Frissítés erre: {version}: nem minden működik.',
-  selfTest_soundtapd:
-    'A SoundTap a frissítés után magától újraindult. Ha újra megtörténik, küldd el a támogatási csomagot egy hibajelentéssel.',
   selfTest_audio: 'A hang nem indult el. Indítsd újra a hangszórót.',
-  selfTest_wifi:
+  selfTest_network:
     'A hangszóró nincs a saját Wi-Fi-hálózatán. Nyisd meg a Wi-Fi-t, és válaszd ki újra a hálózatot.',
-  selfTest_spotify: 'A Spotify Connect nem fut. Indítsd újra a hangszórót.',
-  selfTest_airplay: 'Az AirPlay nem fut. Indítsd újra a hangszórót.',
   selfTest_bluetooth:
     'A Bluetooth nem indult el. Húzd ki a hangszórót egy percre, majd dugd vissza.',
-  selfTest_multiroom: 'A csoportos lejátszás nem fut. Indítsd újra a hangszórót.',
-  selfTest_clock:
-    'A hangszórónak még nincs pontos ideje az internetről, ezért az ébresztők várnak. Ellenőrizd, hogy a Wi-Fi-hálózaton van-e internet.',
   selfTest_settings:
     'Néhány beállítást vagy előbeállítást nem sikerült beolvasni. Küldd el a támogatási csomagot egy hibajelentéssel.',
   selfTest_group: 'A hangszóró kilépett a csoportjából. Add hozzá újra a csoporthoz.',

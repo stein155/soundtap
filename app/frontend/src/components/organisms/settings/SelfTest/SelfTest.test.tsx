@@ -17,7 +17,7 @@ const result = (over: Partial<SelfTest> = {}): SelfTest => ({
   version: '0.1.0-alpha.46',
   at: '2026-12-25T10:03:00Z',
   checks: [
-    { id: 'soundtapd', status: 'ok' },
+    { id: 'restarts', status: 'ok' },
     { id: 'audio', status: 'ok' },
     { id: 'clock', status: 'ok' },
   ],
@@ -45,17 +45,20 @@ describe('SelfTestNotice', () => {
     vi.mocked(api.getSelfTest).mockResolvedValue(
       result({
         checks: [
-          { id: 'wifi', status: 'fail' },
+          { id: 'network', status: 'fail' },
           { id: 'clock', status: 'fail' },
+          { id: 'spotify', status: 'fail' },
           { id: 'audio', status: 'ok' },
         ],
       })
     );
     const { findByText, container } = renderWithI18n(<SelfTestNotice speaker="hall" />);
     expect(await findByText('Update to 0.1.0-alpha.46: not everything works.')).toBeTruthy();
-    expect(container.textContent).toContain('Wi-Fi');
-    expect(container.textContent).toContain('alarms');
-    expect(container.textContent).not.toContain('Restart the speaker');
+    expect(container.textContent).toContain('not on its Wi-Fi network');
+    // Shared with what is wrong (ADR 0157): its words, and what to do.
+    expect(container.textContent).toContain('Alarms wait for it');
+    expect(container.textContent).toContain('Spotify Connect keeps stopping. SoundTap tries again');
+    expect(container.textContent).not.toContain('The sound did not start');
   });
 
   it('goes away on OK and tells the speaker it was seen', async () => {

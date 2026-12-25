@@ -8126,21 +8126,22 @@
           "at": "2026-12-25T18:00:00Z",
           "checks": [
             { "id": "spotify", "status": "fail" },
-            { "id": "soundtapd", "status": "ok" }
+            { "id": "restarts", "status": "ok" }
           ],
           "seen": false
         }
       },
       "SelfTestCheck": {
         "type": "object",
-        "description": "One check of the self-test. soundtapd: it did not restart in this boot. audio: the Mixer writes to the DAC (silence too) and the amplifier reports no fault (left out while the Mixer rests in standby). wifi: the speaker has a network link (left out on a cable). On its setup network no self-test is kept; it runs at the next boot. spotify: Spotify Connect is switched on and its control API answers (left out when switched off). airplay, multiroom: shairport-sync and nqptp, snapserver and snapclient run and did not restart three times (left out where soundtapd runs none of them). bluetooth: the adapter is there (left out on a model without Bluetooth, and on an ST20 that had no adapter at the last self-test either and was not checked then). clock: NTP set the clock. settings: every on-box store read. group: the speaker still follows the leader it followed when soundtapd started (left out when it followed none).",
+        "description": "One check of the self-test. The ids it shares with GET /api/checks (restarts, amp, clock, spotify, airplay, multiroom) mean the same as there; the self-test carries no action. restarts: soundtapd did not restart in this boot (one restart fails it). amp: the amplifier reports no fault. audio: the Mixer writes to the DAC (silence too; left out while the Mixer rests in standby). network: the speaker has a network link (left out on a cable). On its setup network no self-test is kept; it runs at the next boot. spotify: Spotify Connect is switched on, its control API answers and librespot runs (left out when switched off). airplay, multiroom: shairport-sync and nqptp, snapserver and snapclient run, did not restart three times and do not rest after a crash loop (left out where soundtapd runs none of them). bluetooth: the adapter is there (left out on a model without Bluetooth, and on an ST20 that had no adapter at the last self-test either and was not checked then). clock: NTP set the clock. settings: every on-box store read. group: the speaker still follows the leader it followed when soundtapd started (left out when it followed none).",
         "properties": {
           "id": {
             "type": "string",
             "enum": [
-              "soundtapd",
+              "restarts",
+              "amp",
               "audio",
-              "wifi",
+              "network",
               "spotify",
               "airplay",
               "bluetooth",

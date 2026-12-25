@@ -713,16 +713,10 @@ const sv: Messages = {
   crashReportDismiss: 'Stäng',
   selfTestOk: 'Uppdatering till {version}: allt OK.',
   selfTestFailed: 'Uppdatering till {version}: allt fungerar inte.',
-  selfTest_soundtapd:
-    'SoundTap startade om av sig själv efter uppdateringen. Händer det igen, skicka supportpaketet med en felrapport.',
   selfTest_audio: 'Ljudet startade inte. Starta om högtalaren.',
-  selfTest_wifi: 'Högtalaren är inte på sitt Wi-Fi-nätverk. Öppna Wi-Fi och välj nätverket igen.',
-  selfTest_spotify: 'Spotify Connect körs inte. Starta om högtalaren.',
-  selfTest_airplay: 'AirPlay körs inte. Starta om högtalaren.',
+  selfTest_network:
+    'Högtalaren är inte på sitt Wi-Fi-nätverk. Öppna Wi-Fi och välj nätverket igen.',
   selfTest_bluetooth: 'Bluetooth startade inte. Dra ur sladden en minut och sätt i den igen.',
-  selfTest_multiroom: 'Uppspelning i grupp körs inte. Starta om högtalaren.',
-  selfTest_clock:
-    'Högtalaren har ännu ingen tid från internet, så larm väntar. Kontrollera att Wi-Fi-nätverket har internet.',
   selfTest_settings:
     'Vissa inställningar eller förval kunde inte läsas. Skicka supportpaketet med en felrapport.',
   selfTest_group: 'Högtalaren lämnade sin grupp. Lägg till den i gruppen igen.',
