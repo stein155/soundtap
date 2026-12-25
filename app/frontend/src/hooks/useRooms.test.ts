@@ -89,6 +89,27 @@ describe('useRooms state polls', () => {
     expect(api.getSettings).not.toHaveBeenCalled();
   });
 
+  // A speaker that cannot read its own state leaves itself out of its list. Taken for one
+  // without a registry, it became a room without an id, reached and named through whichever
+  // speaker answered soundtap.local: an update of Kantoor then said Keuken.
+  it('keeps the last list when the device list leaves out the speaker that answers it', async () => {
+    const kantoor = { id: 'k', name: 'Kantoor', ip: '', model: 'ST10', online: true, self: true };
+    const keuken = { id: 'j', name: 'Keuken', ip: '10.0.0.2', model: 'ST20', online: true };
+    vi.mocked(api.getDevices)
+      .mockReset()
+      .mockResolvedValueOnce([kantoor, { ...keuken, self: false }])
+      .mockResolvedValue([{ ...keuken, self: false }]);
+    const { result } = renderHook(() => useRooms(null));
+    await waitFor(() => expect(result.current.rooms).toHaveLength(2));
+    await act(async () => {
+      await result.current.reconnect('k');
+    });
+    expect(result.current.rooms.map((r) => [r.id, r.name])).toEqual([
+      ['k', 'Kantoor'],
+      ['j', 'Keuken'],
+    ]);
+  });
+
   it('takes room state from the household stream and stops polling while it is open', async () => {
     vi.mocked(api.getDevices)
       .mockReset()
