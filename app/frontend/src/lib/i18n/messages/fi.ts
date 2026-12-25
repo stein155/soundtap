@@ -425,6 +425,9 @@ const fi: Messages = {
     'Edellinen yritys: verkko ei vastannut ajoissa. Siirrä kaiutin lähemmäs reititintä ja yritä uudelleen.',
   autoOff: 'Automaattinen sammutus',
   autoOffHint: '20 minuutin jälkeen ilman ääntä tai painalluksia',
+  maxVolume: 'Suurin äänenvoimakkuus',
+  maxVolumeHint:
+    'Mikään ei soita kovempaa: eivät sovellukset, Spotify, AirPlay, Bluetooth, herätykset, painikkeet eikä kaukosäädin.',
   mono: 'Stereolähtö',
   monoHint: 'Poista käytöstä, jos haluat kuunnella monoääntä',
   setupNameNotSaved:

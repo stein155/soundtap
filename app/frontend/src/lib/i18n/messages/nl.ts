@@ -423,6 +423,9 @@ const nl: Messages = {
     'Vorige poging: het netwerk antwoordde niet op tijd. Zet de speaker dichter bij de router en probeer het opnieuw.',
   autoOff: 'Automatisch uit',
   autoOffHint: 'Na 20 minuten zonder geluid of knopdruk',
+  maxVolume: 'Maximaal volume',
+  maxVolumeHint:
+    'Niets gaat harder: niet de apps, Spotify, AirPlay, Bluetooth, wekkers, de knoppen of de afstandsbediening.',
   mono: 'Stereo-uitgang',
   monoHint: 'Uitschakelen voor mono',
   setupNameNotSaved:

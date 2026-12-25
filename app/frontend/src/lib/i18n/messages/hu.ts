@@ -431,6 +431,9 @@ const hu: Messages = {
     'Utolsó próbálkozás: a hálózat nem válaszolt időben. Vigye közelebb a hangszórót a routerhez, és próbálja újra.',
   autoOff: 'Automatikus kikapcsolás',
   autoOffHint: '20 perc hang vagy gombnyomás nélkül',
+  maxVolume: 'Maximális hangerő',
+  maxVolumeHint:
+    'Semmi sem szól hangosabban: sem az appok, a Spotify, az AirPlay, a Bluetooth, az ébresztők, a gombok, sem a távirányító.',
   mono: 'Sztereó kimenet',
   monoHint: 'Kapcsolja ki a mono hangzáshoz',
   setupNameNotSaved: 'A nevet itt nem sikerült menteni; később módosíthatja a Beállításokban.',

@@ -137,9 +137,10 @@ func (s *Speaker) Volume(ctx context.Context) (int, error) {
 	return s.volume, nil
 }
 
-// SetVolume sets the master volume as a percentage, clamped to 0..100. It lifts a mute
-// only when the level goes up, as stock SetTargetVolume does: the same or a lower level
-// on a muted speaker is stored for the unmute and stays silent.
+// SetVolume sets the master volume as a percentage, clamped to 0 and the owner's maximum
+// volume (ADR 0156), else 100. It lifts a mute only when the level goes up, as stock
+// SetTargetVolume does: the same or a lower level on a muted speaker is stored for the
+// unmute and stays silent.
 //
 // A change is pushed to listeners, because this is not only the web UI's own
 // slider: AirPlay senders carry their own volume control, and the Home app,
@@ -198,7 +199,11 @@ func (s *Speaker) writeVolumeIf(
 		return 0, false, nil
 	}
 
-	level = clamp(level, 0, maxVolume)
+	// Asked above the owner's maximum: the level stops there, and the volume hooks fire
+	// even when it sat there already, so a processor, host or Spotify app that asked for
+	// more is set back to it rather than left playing or showing the louder level.
+	clipped := level > s.topLocked()
+	level = clamp(level, 0, s.topLocked())
 	before := s.outputLocked()
 
 	// The level a raise is measured from; -1 makes any level end the mute.
@@ -206,9 +211,14 @@ func (s *Speaker) writeVolumeIf(
 
 	unmute := s.muted && level > from // turning it up is asking to hear it
 
-	changed := level != s.volume || unmute
+	changed := level != s.volume || unmute || clipped
 	s.volume, s.muted = level, s.muted && !unmute
 	notify := s.onPlayChange
+
+	if clipped && !s.muted {
+		before = -1 // no level is -1: the hooks fire
+	}
+
 	volChanged := s.volumeHookLocked(before)
 	s.unlock()
 

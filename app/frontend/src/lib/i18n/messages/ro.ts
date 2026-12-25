@@ -427,6 +427,9 @@ const ro: Messages = {
     'Ultima încercare: rețeaua nu a răspuns la timp. Apropiați difuzorul de router și încercați din nou.',
   autoOff: 'Oprire automată',
   autoOffHint: 'După 20 de minute fără sunet sau apăsare de buton',
+  maxVolume: 'Volum maxim',
+  maxVolumeHint:
+    'Nimic nu cântă mai tare: nici aplicațiile, Spotify, AirPlay, Bluetooth, alarmele, butoanele sau telecomanda.',
   mono: 'Ieșire stereo',
   monoHint: 'Dezactivați pentru sunet mono',
   setupNameNotSaved: 'Numele nu a putut fi salvat aici; îl puteți schimba mai târziu în Setări.',

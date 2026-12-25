@@ -371,6 +371,9 @@ func (s *Server) applyRestoredLive(
 		try("name", s.applyName(ctx, name))
 	}
 
+	// Before the volume, which it may hold down.
+	try("maximum volume", s.applyMaxVolume(ctx, restored.Audio.MaxVolume))
+
 	if a := restored.Audio; a.HasVolume {
 		// Live as well as stored: the prefs saver persists whatever the speaker plays at,
 		// so a value only in the settings file would be overwritten ten seconds later.

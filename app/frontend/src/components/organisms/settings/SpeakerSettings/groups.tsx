@@ -13,6 +13,7 @@ import { DisplaySettings } from '../DisplaySettings';
 import { BluetoothSettings } from '../BluetoothSettings';
 import { StereoPair } from '../StereoPair';
 import { SoundSettings, hasSound } from '../SoundSettings';
+import { MaxVolumeRow } from './MaxVolumeRow';
 import { NetworkSettings } from '../NetworkSettings';
 import { UpdateSettings } from '../UpdateSettings';
 import { SupportSettings } from '../SystemSettings';
@@ -30,6 +31,7 @@ import { speakerArg, type Room } from '../../../../hooks/useRooms';
 export type Section =
   | 'name'
   | 'sound'
+  | 'maxVolume'
   | 'alarm'
   | 'display'
   | 'bluetooth'
@@ -207,6 +209,7 @@ export function SpeakerGroup({
         on={form.autoOff >= 0}
         onToggle={() => commit('autoOff', form.autoOff >= 0 ? -1 : 0)}
       />
+      <MaxVolumeRow page={page} commit={commit} open={section('maxVolume')} />
       <AlarmsRow
         page={page}
         settings={settings}

@@ -433,6 +433,9 @@ const de: Messages = {
     'Letzter Versuch: Das Netzwerk hat nicht rechtzeitig geantwortet. Stellen Sie den Lautsprecher näher an den Router und versuchen Sie es erneut.',
   autoOff: 'Automatische Abschaltung',
   autoOffHint: 'Nach 20 Minuten ohne Ton oder Tastendruck',
+  maxVolume: 'Maximale Lautstärke',
+  maxVolumeHint:
+    'Nichts wird lauter: weder Apps, Spotify, AirPlay, Bluetooth, Wecker noch die Tasten oder die Fernbedienung.',
   mono: 'Stereo-Ausgang',
   monoHint: 'Für Mono deaktivieren',
   setupNameNotSaved:

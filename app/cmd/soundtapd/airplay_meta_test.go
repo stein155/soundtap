@@ -141,6 +141,32 @@ func TestAirplayStartupVolume(t *testing.T) {
 	}
 }
 
+// A sender's slider at full goes no louder than the owner's maximum volume (ADR 0156).
+func TestAirplayVolumeHoldsTheMaximum(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	spk := speakerstate.New()
+
+	err := spk.SetSource(ctx, "AIRPLAY")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = spk.SetVolumeMax(ctx, 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !airplayVolumeItem(ctx, spk, "0.00,0,0,0", slog.New(slog.DiscardHandler)) {
+		t.Fatal("pvol refused")
+	}
+
+	if got := spk.StatusSnapshot().Volume; got != 40 {
+		t.Fatalf("volume = %d, want the maximum 40", got)
+	}
+}
+
 // End to end: a sender moving its slider must move our master volume, which is
 // what makes the Home app, Control Center and the phone's volume keys work while
 // shairport itself stays at ignore_volume_control.

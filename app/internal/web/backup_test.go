@@ -757,7 +757,7 @@ func TestRestoreRoundTripsEverySetting(t *testing.T) {
 			Enabled: true, Host: "broker.example", Port: 8883, Username: "speaker", Password: "secret",
 			BaseTopic: "soundtap/keuken", DiscoveryPrefix: "ha", TLS: true,
 		},
-		Audio:   settings.Audio{Volume: 23, Bass: -3, HasVolume: true, AutoOff: 45},
+		Audio:   settings.Audio{Volume: 23, Bass: -3, HasVolume: true, AutoOff: 45, MaxVolume: 80},
 		Display: settings.Display{ClockOff: true, Hour12: true, Timezone: "Europe/Amsterdam"},
 		Alarm:   settings.Alarm{Enabled: true, Time: "06:45", Slot: 3, Timezone: "Europe/Amsterdam"},
 		Alarms: []settings.WakeAlarm{

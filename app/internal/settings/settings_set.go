@@ -67,7 +67,8 @@ func (s *Store) SetAudio(audio Audio) error {
 	defer s.mu.Unlock()
 
 	next := s.s
-	audio.AutoOff = next.Audio.AutoOff // owned by SetAutoOff, not by the audio sampler
+	audio.AutoOff = next.Audio.AutoOff     // owned by SetAutoOff, not by the audio sampler
+	audio.MaxVolume = next.Audio.MaxVolume // owned by PUT /api/settings, as is AutoOff
 	next.Audio = audio
 
 	return s.replaceLocked(&next)

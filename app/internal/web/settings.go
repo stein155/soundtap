@@ -55,6 +55,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	out["autoOff"] = s.settings.Get().Audio.AutoOff
+	out["maxVolume"] = s.settings.Get().Audio.MaxVolume
 
 	out["auxName"] = s.settings.Get().AuxName
 
@@ -134,13 +135,15 @@ var errCrashReportsNeedPress = errors.New("crash reports turn on behind the pres
 // settingsPatch is the body of PUT /api/settings. Every field is optional: what is
 // absent keeps its stored value.
 type settingsPatch struct {
-	Name     *string       `json:"name"`
-	AuxName  *string       `json:"auxName"` // empty puts back "AUX"
-	Bass     *int          `json:"bass"`
-	Language *string       `json:"language"`
-	AutoOff  *int          `json:"autoOff"` // idle minutes; 0 = default, negative = off
-	MQTT     *mqttPatch    `json:"mqtt"`
-	Display  *displayPatch `json:"display"`
+	Name     *string `json:"name"`
+	AuxName  *string `json:"auxName"` // empty puts back "AUX"
+	Bass     *int    `json:"bass"`
+	Language *string `json:"language"`
+	AutoOff  *int    `json:"autoOff"` // idle minutes; 0 = default, negative = off
+	// MaxVolume is the loudest level anything may set, 1..100; 0 is none (ADR 0156).
+	MaxVolume *int          `json:"maxVolume"`
+	MQTT      *mqttPatch    `json:"mqtt"`
+	Display   *displayPatch `json:"display"`
 	// Alarm and Multiroom are patches: each field that is present overrides the
 	// stored one, so the UI can flip one switch without resending the rest.
 	Alarm        *alarmPatch        `json:"alarm"`
@@ -290,8 +293,9 @@ func (p *settingsPatch) normalize() (string, error) {
 		p.Display = &displayPatch{Display: d}
 	}
 
-	if p.AutoOff != nil && *p.AutoOff > settings.MaxAutoOff {
-		return "invalid autoOff", fmt.Errorf("%d %w %d", *p.AutoOff, errAutoOffTooLong, settings.MaxAutoOff)
+	msg, err := p.normalizeAudio()
+	if err != nil {
+		return msg, err
 	}
 
 	if p.Language != nil && *p.Language != "" && !settings.ValidLanguage(*p.Language) {
@@ -301,10 +305,25 @@ func (p *settingsPatch) normalize() (string, error) {
 	return "", nil
 }
 
+// normalizeAudio checks the idle timeout and the maximum volume. On a refusal it returns
+// the message to answer with.
+func (p *settingsPatch) normalizeAudio() (string, error) {
+	if p.AutoOff != nil && *p.AutoOff > settings.MaxAutoOff {
+		return "invalid autoOff", fmt.Errorf("%d %w %d", *p.AutoOff, errAutoOffTooLong, settings.MaxAutoOff)
+	}
+
+	if p.MaxVolume != nil && (*p.MaxVolume < 0 || *p.MaxVolume > maxVolume) {
+		return "invalid maxVolume", fmt.Errorf("maxVolume %d %w", *p.MaxVolume, errVolumeRange)
+	}
+
+	return "", nil
+}
+
 // stored reports whether the patch changes anything in the settings file. Bass alone
 // lives in the audio prefs.
 func (p *settingsPatch) stored() bool {
-	return p.Name != nil || p.AuxName != nil || p.Language != nil || p.AutoOff != nil || p.MQTT != nil ||
+	return p.Name != nil || p.AuxName != nil || p.Language != nil || p.AutoOff != nil || p.MaxVolume != nil ||
+		p.MQTT != nil ||
 		p.Display != nil || p.Alarm != nil || p.Multiroom != nil || p.Integrations != nil || p.CrashReports != nil
 }
 
@@ -355,6 +374,10 @@ func (p *settingsPatch) apply(next *settings.Settings) (string, error) {
 
 	if p.AutoOff != nil {
 		next.Audio.AutoOff = settings.NormalizeAutoOff(*p.AutoOff)
+	}
+
+	if p.MaxVolume != nil {
+		next.Audio.MaxVolume = *p.MaxVolume
 	}
 
 	err := p.applyCrashReports(next)
@@ -493,6 +516,15 @@ func (s *Server) applyLiveSettings(w http.ResponseWriter, r *http.Request, patch
 		}
 	}
 
+	if patch.MaxVolume != nil {
+		err := s.applyMaxVolume(ctx, *patch.MaxVolume)
+		if err != nil {
+			s.fail(w, "set maximum volume failed", err)
+
+			return false
+		}
+	}
+
 	if patch.MQTT != nil && s.mqtt != nil {
 		s.mqtt.Reload() // apply the new config: reconnect (or disconnect)
 	}
@@ -502,6 +534,16 @@ func (s *Server) applyLiveSettings(w http.ResponseWriter, r *http.Request, patch
 	}
 
 	return true
+}
+
+// applyMaxVolume puts a stored maximum volume live, on a backend that keeps one.
+func (s *Server) applyMaxVolume(ctx context.Context, level int) error {
+	c, ok := s.backend.(VolumeCapper)
+	if !ok {
+		return nil
+	}
+
+	return c.SetVolumeMax(ctx, level) //nolint:wrapcheck // the caller says what it was for
 }
 
 // applyName puts a stored name live: the speaker, its .local name, the receivers and the

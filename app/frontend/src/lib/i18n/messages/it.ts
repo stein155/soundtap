@@ -426,6 +426,9 @@ const it: Messages = {
     'Ultimo tentativo: la rete non ha risposto in tempo. Avvicina il diffusore al router e riprova.',
   autoOff: 'Spegnimento automatico',
   autoOffHint: 'Dopo 20 minuti senza suono né pressione di tasti',
+  maxVolume: 'Volume massimo',
+  maxVolumeHint:
+    'Niente va più forte: né le app, Spotify, AirPlay, Bluetooth, le sveglie, i tasti o il telecomando.',
   mono: 'Uscita stereo',
   monoHint: 'Disattiva per l’audio mono',
   setupNameNotSaved: 'Impossibile salvare il nome qui; puoi cambiarlo più tardi in Impostazioni.',

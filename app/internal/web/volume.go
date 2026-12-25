@@ -164,7 +164,7 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 
 	if syncing {
 		v, levelErr := s.backend.Volume(ctx)
-		before, syncing = s.group.LeaderLevel(v), levelErr == nil
+		before, syncing = s.group.LeaderLevel(v, s.volumeTop()), levelErr == nil
 	}
 
 	// Spotify's slider was shown the level heard, 0 while muted, so its raise is measured
@@ -192,7 +192,21 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.hub.nudge() // push the new volume to other browsers at once
-	writeJSON(w, http.StatusOK, map[string]int{"volume": volume})
+	writeJSON(w, http.StatusOK, map[string]int{"volume": min(volume, s.volumeTop())})
+}
+
+// volumeTop is the loudest level this speaker is set to: 100, or the owner's maximum
+// volume (ADR 0156), which the backend holds every level to.
+func (s *Server) volumeTop() int {
+	if s.settings == nil {
+		return maxVolume
+	}
+
+	if top := s.settings.Get().Audio.MaxVolume; top > 0 {
+		return top
+	}
+
+	return maxVolume
 }
 
 // volumeRange is the lowest and highest level a POST /api/volume may ask for: 0..100, or

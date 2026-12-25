@@ -412,6 +412,9 @@ const ko: Messages = {
     '지난 시도: 네트워크가 제때 응답하지 않았습니다. 스피커를 공유기 가까이 옮긴 후 다시 시도하십시오.',
   autoOff: '자동 꺼짐',
   autoOffHint: '소리나 버튼 조작 없이 20분이 지나면',
+  maxVolume: '최대 음량',
+  maxVolumeHint:
+    '앱, Spotify, AirPlay, Bluetooth, 알람, 버튼, 리모컨 모두 이보다 크게 할 수 없습니다.',
   mono: '스테레오 출력',
   monoHint: '끄면 모노로 재생',
   setupNameNotSaved: '여기서는 이름을 저장할 수 없습니다. 나중에 설정에서 변경할 수 있습니다.',

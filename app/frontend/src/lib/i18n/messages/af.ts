@@ -423,6 +423,9 @@ const af: Messages = {
     'Vorige poging: die netwerk het nie betyds geantwoord nie. Skuif die luidspreker nader aan die router en probeer weer.',
   autoOff: 'Outomaties af',
   autoOffHint: 'Ná 20 minute sonder klank of ’n knoppiedruk',
+  maxVolume: 'Maksimum volume',
+  maxVolumeHint:
+    'Niks gaan harder nie: nie die toepassings, Spotify, AirPlay, Bluetooth, wekkers, die knoppies of die afstandbeheer nie.',
   mono: 'Stereo-uitset',
   monoHint: 'Skakel af vir mono',
   setupNameNotSaved:

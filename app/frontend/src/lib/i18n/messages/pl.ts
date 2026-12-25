@@ -424,6 +424,9 @@ const pl: Messages = {
     'Ostatnia próba: sieć nie odpowiedziała na czas. Przysuń głośnik bliżej routera i spróbuj ponownie.',
   autoOff: 'Automatyczne wyłączanie',
   autoOffHint: 'Po 20 minutach bez dźwięku ani naciśnięcia przycisku',
+  maxVolume: 'Maksymalna głośność',
+  maxVolumeHint:
+    'Nic nie zagra głośniej: ani aplikacje, Spotify, AirPlay, Bluetooth, budziki, przyciski, ani pilot.',
   mono: 'Wyjście stereo',
   monoHint: 'Wyłącz, aby słuchać w mono',
   setupNameNotSaved: 'Nie udało się tu zapisać nazwy; możesz ją zmienić później w Ustawieniach.',

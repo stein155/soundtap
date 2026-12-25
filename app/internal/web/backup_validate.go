@@ -141,6 +141,10 @@ func (bs *backupSettings) validate() error { //nolint:gocognit,cyclop // moved u
 		return fmt.Errorf("autoOff %d %w %d", a.AutoOff, errAutoOffTooLong, settings.MaxAutoOff)
 	}
 
+	if a := bs.Audio; a.MaxVolume < 0 || a.MaxVolume > maxVolume {
+		return fmt.Errorf("maxVolume %d %w", a.MaxVolume, errVolumeRange)
+	}
+
 	if a := bs.Audio; a.HasVolume && (a.Volume < 0 || a.Volume > 100) {
 		return fmt.Errorf("volume %d %w", a.Volume, errVolumeRange)
 	}

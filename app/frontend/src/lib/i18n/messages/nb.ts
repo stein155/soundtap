@@ -421,6 +421,9 @@ const nb: Messages = {
     'Siste forsøk: nettverket svarte ikke i tide. Flytt høyttaleren nærmere ruteren og prøv igjen.',
   autoOff: 'Automatisk avslåing',
   autoOffHint: 'Etter 20 minutter uten lyd eller knappetrykk',
+  maxVolume: 'Maksimalt volum',
+  maxVolumeHint:
+    'Ingenting spiller høyere: verken apper, Spotify, AirPlay, Bluetooth, alarmer, knappene eller fjernkontrollen.',
   mono: 'Stereo-utgang',
   monoHint: 'Slå av for mono',
   setupNameNotSaved: 'Navnet kunne ikke lagres her; du kan endre det senere under Innstillinger.',

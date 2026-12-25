@@ -44,11 +44,17 @@ const (
 // default volume is a nuisance, one that refuses to come up is not usable.
 func restoreAudioPrefs(ctx context.Context, state *speakerstate.Speaker, set *settings.Store, log *slog.Logger) {
 	saved := set.Get().Audio
+	// First: the start volume and the saved one are held to it (ADR 0156).
+	err := state.SetVolumeMax(ctx, saved.MaxVolume)
+	if err != nil {
+		log.Warn("restore maximum volume", "err", err)
+	}
+
 	if !saved.HasVolume {
 		return // nothing saved yet: keep the built-in defaults
 	}
 
-	err := state.SetVolume(speaker.WithOrigin(ctx, "restore", ""), saved.Volume)
+	err = state.SetVolume(speaker.WithOrigin(ctx, "restore", ""), saved.Volume)
 	if err != nil {
 		log.Warn("restore volume", "err", err)
 	}

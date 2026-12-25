@@ -417,6 +417,9 @@ const en = {
     'Last try: the network did not answer in time. Move the speaker closer to the router and try again.',
   autoOff: 'Auto-off',
   autoOffHint: 'After 20 minutes without sound or a button press',
+  maxVolume: 'Maximum volume',
+  maxVolumeHint:
+    'Nothing goes louder: not the apps, Spotify, AirPlay, Bluetooth, alarms, the buttons or the remote.',
   mono: 'Stereo output',
   monoHint: 'Turn off for mono',
   setupNameNotSaved: 'The name couldn’t be saved here; you can change it later under Settings.',

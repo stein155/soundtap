@@ -425,6 +425,9 @@ const ja: Messages = {
     '前回の試行：ネットワークが時間内に応答しませんでした。スピーカーをルーターに近づけてもう一度お試しください。',
   autoOff: '自動オフ',
   autoOffHint: '音もボタン操作もないまま20分たったとき',
+  maxVolume: '最大音量',
+  maxVolumeHint:
+    'アプリ、Spotify、AirPlay、Bluetooth、アラーム、本体のボタン、リモコンのどれでも、これより大きくなりません。',
   mono: 'ステレオ出力',
   monoHint: 'オフにするとモノラルになります',
   setupNameNotSaved: 'ここでは名前を保存できませんでした。後から設定で変更できます。',

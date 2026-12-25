@@ -428,6 +428,9 @@ const pt: Messages = {
     'Última tentativa: a rede não respondeu a tempo. Aproxime o alto-falante do roteador e tente novamente.',
   autoOff: 'Desligamento automático',
   autoOffHint: 'Após 20 minutos sem som e sem nenhum botão pressionado',
+  maxVolume: 'Volume máximo',
+  maxVolumeHint:
+    'Nada fica mais alto: nem as apps, o Spotify, o AirPlay, o Bluetooth, os alarmes, os botões ou o comando.',
   mono: 'Saída estéreo',
   monoHint: 'Desative para ouvir em mono',
   setupNameNotSaved:

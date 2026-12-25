@@ -420,6 +420,9 @@ const cs: Messages = {
     'Poslední pokus: síť neodpověděla včas. Přesuňte reproduktor blíž k routeru a zkuste to znovu.',
   autoOff: 'Automatické vypnutí',
   autoOffHint: 'Po 20 minutách bez zvuku nebo stisku tlačítka',
+  maxVolume: 'Maximální hlasitost',
+  maxVolumeHint:
+    'Nic nehraje hlasitěji: aplikace, Spotify, AirPlay, Bluetooth, budíky, tlačítka ani dálkový ovladač.',
   mono: 'Stereofonní výstup',
   monoHint: 'Vypnutím přepnete na mono',
   setupNameNotSaved: 'Název se zde nepodařilo uložit; můžete ho později změnit v Nastavení.',

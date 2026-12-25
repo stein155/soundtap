@@ -387,6 +387,8 @@ const zhHans: Messages = {
   wifiFailTimeout: '上次尝试：网络未及时响应。请将扬声器移近路由器后重试。',
   autoOff: '自动关机',
   autoOffHint: '20 分钟没有声音或按键操作后',
+  maxVolume: '最大音量',
+  maxVolumeHint: '应用、Spotify、AirPlay、蓝牙、闹钟、按键和遥控器都无法让音量超过此值。',
   mono: '立体声输出',
   monoHint: '关闭后为单声道',
   setupNameNotSaved: '此处无法保存名称；您可以稍后在“设置”中更改。',

@@ -16,12 +16,14 @@ export interface SpeakerForm {
   bass: number;
   // Idle minutes before standby: 0 is the default 20, below 0 is never.
   autoOff: number;
+  // The loudest anything may set the speaker, 1..100; 0 is none (ADR 0156).
+  maxVolume: number;
   // What the AUX input is called; empty is "AUX".
   auxName: string;
   display: DisplayConfig | null;
 }
 
-const FIELDS = ['name', 'bass', 'autoOff', 'auxName', 'display'] as const;
+const FIELDS = ['name', 'bass', 'autoOff', 'maxVolume', 'auxName', 'display'] as const;
 
 // How often an open page rereads what the speaker reports.
 const REFRESH_MS = 15000;
@@ -45,6 +47,7 @@ const formFrom = (s: Settings, fallbackName: string): SpeakerForm => ({
   name: s.name || fallbackName,
   bass: s.bass?.actual ?? 0,
   autoOff: s.autoOff,
+  maxVolume: s.maxVolume,
   auxName: s.auxName,
   display: s.hasDisplay ? s.display : null,
 });

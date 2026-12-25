@@ -429,6 +429,9 @@ const fr: Messages = {
     'Dernier essai : le réseau n’a pas répondu à temps. Rapprochez l’enceinte du routeur et réessayez.',
   autoOff: 'Arrêt automatique',
   autoOffHint: 'Après 20 minutes sans son ni appui sur un bouton',
+  maxVolume: 'Volume maximal',
+  maxVolumeHint:
+    'Rien ne monte plus fort : ni les apps, Spotify, AirPlay, le Bluetooth, les réveils, les boutons ou la télécommande.',
   mono: 'Sortie stéréo',
   monoHint: 'Désactivez pour passer en mono',
   setupNameNotSaved:

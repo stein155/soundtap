@@ -422,6 +422,9 @@ const sv: Messages = {
     'Senaste försöket: nätverket svarade inte i tid. Flytta högtalaren närmare routern och försök igen.',
   autoOff: 'Automatisk avstängning',
   autoOffHint: 'Efter 20 minuter utan ljud eller knapptryck',
+  maxVolume: 'Maximal volym',
+  maxVolumeHint:
+    'Inget spelar högre: varken appar, Spotify, AirPlay, Bluetooth, alarm, knapparna eller fjärrkontrollen.',
   mono: 'Stereoutgång',
   monoHint: 'Slå av för mono',
   setupNameNotSaved: 'Namnet kunde inte sparas här; du kan ändra det senare under Inställningar.',

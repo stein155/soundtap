@@ -422,6 +422,9 @@ const tr: Messages = {
     'Son deneme: ağ zamanında yanıt vermedi. Hoparlörü modeme yaklaştırıp tekrar deneyin.',
   autoOff: 'Otomatik kapanma',
   autoOffHint: '20 dakika ses ya da düğmeye basılmadığında',
+  maxVolume: 'En yüksek ses',
+  maxVolumeHint:
+    'Hiçbir şey daha yüksek çalmaz: uygulamalar, Spotify, AirPlay, Bluetooth, alarmlar, düğmeler ya da kumanda.',
   mono: 'Stereo çıkışı',
   monoHint: 'Mono için kapatın',
   setupNameNotSaved: 'Ad burada kaydedilemedi; daha sonra Ayarlar’dan değiştirebilirsiniz.',

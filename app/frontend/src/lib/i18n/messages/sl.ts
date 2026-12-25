@@ -423,6 +423,9 @@ const sl: Messages = {
     'Zadnji poskus: omrežje ni pravočasno odgovorilo. Premaknite zvočnik bliže usmerjevalniku in poskusite znova.',
   autoOff: 'Samodejni izklop',
   autoOffHint: 'Po 20 minutah brez zvoka ali pritiska na gumb',
+  maxVolume: 'Največja glasnost',
+  maxVolumeHint:
+    'Nič ne igra glasneje: ne aplikacije, Spotify, AirPlay, Bluetooth, budilke, gumbi ali daljinec.',
   mono: 'Stereo izhod',
   monoHint: 'Izklopite za mono',
   setupNameNotSaved:

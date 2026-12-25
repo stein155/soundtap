@@ -68,6 +68,32 @@ describe('SpeakerSettings', () => {
     expect(screen.queryByText('Not responding')).toBeNull();
   });
 
+  it('switches the maximum volume on at 60 and off again, off by default', async () => {
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: /^Maximum volume.*Off$/u }));
+    const cap = screen.getByRole('switch', { name: 'Maximum volume' });
+    expect(cap).not.toBeChecked();
+    expect(screen.queryByRole('slider')).toBeNull();
+
+    await userEvent.click(cap);
+    expect(api.saveSettings).toHaveBeenLastCalledWith({ maxVolume: 60 }, expect.anything());
+    expect(await screen.findByRole('slider', { name: 'Maximum volume' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Maximum volume' }));
+    expect(api.saveSettings).toHaveBeenLastCalledWith({ maxVolume: 0 }, expect.anything());
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  it('names a maximum volume that is on in its row', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue(
+      settingsFixture({ name: 'Kitchen', maxVolume: 40 })
+    );
+    show();
+    expect(
+      await screen.findByRole('button', { name: /^Maximum volume.*40$/u })
+    ).toBeInTheDocument();
+  });
+
   it('opens at the stereo pair page, also for half a pair with no other speaker left', async () => {
     vi.mocked(api.getChannel).mockResolvedValue('left');
     const only = room({ name: 'Kitchen' });

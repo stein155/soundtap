@@ -125,3 +125,4 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0151](0151-other-snapcast-devices-in-a-group.md) | Other Snapcast devices play along with a group the speaker leads | accepted |
 | [0152](0152-outputs-of-another-kind.md) | AirPlay speakers of other makers play along as outputs of the speaker that leads | accepted |
 | [0153](0153-cast-devices-as-outputs.md) | Cast devices play along as outputs, late by their own buffer | accepted |
+| [0156](0156-maximum-volume-per-speaker.md) | A maximum volume per speaker holds for every source, key and controller | accepted |

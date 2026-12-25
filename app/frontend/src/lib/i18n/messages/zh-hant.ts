@@ -389,6 +389,8 @@ const zhHant: Messages = {
   wifiFailTimeout: '上次嘗試：網路未及時回應。請將揚聲器移近路由器後再試一次。',
   autoOff: '自動關閉',
   autoOffHint: '20 分鐘沒有聲音或按鍵操作後',
+  maxVolume: '最大音量',
+  maxVolumeHint: '應用程式、Spotify、AirPlay、藍牙、鬧鐘、按鍵和遙控器都無法讓音量超過此值。',
   mono: '立體聲輸出',
   monoHint: '關閉以使用單聲道',
   setupNameNotSaved: '此處無法儲存名稱；您可以稍後在「設定」中變更。',

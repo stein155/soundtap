@@ -158,6 +158,9 @@ type Speaker struct {
 	// wakeVolumeMin is stock's volume thresholdLow: a wake never comes back quieter
 	// than this. 0 leaves the volume unbounded.
 	wakeVolumeMin int
+	// volumeMax is the owner's maximum volume (ADR 0156): no level is set above it,
+	// whoever asks. 0 is none. Read it through topLocked.
+	volumeMax int
 	// releasedAt is when a controller last stopped its source (ReleaseSource). A wake
 	// right after it is the same controller moving to the next track, not a wake.
 	releasedAt time.Time
@@ -247,7 +250,7 @@ func (s *Speaker) SetStartVolume(level int) {
 
 	s.lock()
 	s.origin.Name = "boot"
-	s.volume = level
+	s.volume = min(level, s.topLocked())
 	s.unlock()
 }
 
@@ -265,6 +268,21 @@ func (s *Speaker) SetWakeVolumeMin(level int) {
 	s.lock()
 	s.wakeVolumeMin = level
 	s.unlock()
+}
+
+// SetVolumeMax sets the owner's maximum volume (ADR 0156): from now on no source, key,
+// controller, alarm or notification sets a level above it. 0 or 100 is none. A louder
+// level comes down to it at once.
+func (s *Speaker) SetVolumeMax(ctx context.Context, level int) error {
+	_, _, err := s.writeVolumeIf(ctx, raiseFromStored, func(stored int) (int, bool) {
+		// Under the lock writeVolumeIf holds, so the new maximum and the level it brings
+		// down are one step.
+		s.volumeMax = clamp(level, 0, maxVolume)
+
+		return stored, true
+	})
+
+	return err
 }
 
 // StatusSnapshot is the compact live state sidecars like leds need.
@@ -545,6 +563,8 @@ func (s *Speaker) boundWakeVolumeLocked(incomingSource string) {
 	if incomingSource != sourceAirPlay && s.wakeVolumeMin > 0 && s.volume > 0 && !s.muted {
 		s.volume = max(s.volume, s.wakeVolumeMin)
 	}
+
+	s.volume = min(s.volume, s.topLocked()) // the floor does not lift it past the maximum
 }
 
 // wakeIntoPresetLocked loads the lowest-numbered preset into a wake that has no station
@@ -579,4 +599,14 @@ func (s *Speaker) wakeIntoPresetLocked() func() {
 	}
 
 	return nil
+}
+
+// topLocked is the loudest level allowed: the owner's maximum volume, else 100. Caller
+// holds s.mu.
+func (s *Speaker) topLocked() int {
+	if s.volumeMax > 0 {
+		return s.volumeMax
+	}
+
+	return maxVolume
 }

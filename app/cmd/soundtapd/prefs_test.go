@@ -174,6 +174,40 @@ func TestRestoreAudioPrefs(t *testing.T) {
 	}
 }
 
+// The owner's maximum volume (ADR 0156) holds from boot: a louder saved level comes
+// back at the maximum, and the audio sampler's saves keep it.
+func TestRestoreAudioPrefsHoldsTheMaximum(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	set := settings.Open(filepath.Join(t.TempDir(), "settings.json"))
+
+	err := set.Update(func(next *settings.Settings) error {
+		next.Audio = settings.Audio{Volume: 90, HasVolume: true, MaxVolume: 40}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	state := speakerstate.New()
+	restoreAudioPrefs(ctx, state, set, quietLog())
+
+	if got := state.StatusSnapshot().Volume; got != 40 {
+		t.Fatalf("volume = %d, want the maximum 40", got)
+	}
+
+	err = set.SetAudio(settings.Audio{Volume: 40, HasVolume: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := set.Get().Audio.MaxVolume; got != 40 {
+		t.Fatalf("the sampler's save left maxVolume %d, want 40", got)
+	}
+}
+
 // Nothing saved yet must leave the built-in defaults alone rather than writing a
 // zero volume over them.
 func TestRestoreAudioPrefsSkipsUnsaved(t *testing.T) {

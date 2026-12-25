@@ -45,18 +45,16 @@ type volumeSync struct {
 // volumeDrag is how long after its last step a drag still counts as going on.
 const volumeDrag = 2 * time.Second
 
-// maxVolume is the top of the 0-100 volume scale.
-const maxVolume = 100
-
 // peerRounds is how many peer calls one background job may take: its deadline is this
 // many PeerTimeouts.
 const peerRounds = 2
 
 // LeaderLevel is the leader's level to measure the next step from: the unclamped level
-// last asked in this drag if the speaker still sits at its clamped value, else cur.
-func (g *Group) LeaderLevel(cur int) int {
+// last asked in this drag if the speaker still sits at its clamped value, else cur. top
+// is the loudest the leader goes: 100, or its owner's maximum volume.
+func (g *Group) LeaderLevel(cur, top int) int {
 	state := &g.volSync
-	if time.Since(state.askedAt) < volumeDrag && min(max(state.asked, 0), maxVolume) == cur {
+	if time.Since(state.askedAt) < volumeDrag && min(max(state.asked, 0), top) == cur {
 		return state.asked
 	}
 

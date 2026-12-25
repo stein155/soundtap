@@ -390,7 +390,7 @@ func (s *Speaker) PlayNotification(ctx context.Context, notice speaker.Notificat
 	// web API sets its own floor for clips from outside.
 	volume := s.volume
 	if notice.Volume > 0 {
-		volume = clamp(notice.Volume, 1, maxVolume)
+		volume = clamp(notice.Volume, 1, s.topLocked())
 	}
 
 	note := &Notification{

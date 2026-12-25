@@ -425,6 +425,9 @@ const es: Messages = {
     'Último intento: la red no respondió a tiempo. Acerca el altavoz al router e inténtalo de nuevo.',
   autoOff: 'Apagado automático',
   autoOffHint: 'Tras 20 minutos sin sonido ni pulsaciones de botones',
+  maxVolume: 'Volumen máximo',
+  maxVolumeHint:
+    'Nada sube más: ni las apps, Spotify, AirPlay, Bluetooth, las alarmas, los botones ni el mando.',
   mono: 'Salida estéreo',
   monoHint: 'Desactívala para escuchar en mono',
   setupNameNotSaved:

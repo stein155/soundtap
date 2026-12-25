@@ -49,3 +49,8 @@ no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and 
 
 Auto-off (standby after 20 minutes without sound or a button press, as on stock) is a switch
 under Settings → Speaker. The screensaver has no setting in SoundTap.
+
+*Maximum volume*, under Settings → Speaker, keeps a speaker from going louder than a level you
+set, whatever turns it up: the app, Spotify, AirPlay, Bluetooth, presets, alarms, the group
+slider, its buttons, its remote or the soundbar's own remote. Stock has no such setting. It is
+off until you switch it on.

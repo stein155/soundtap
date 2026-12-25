@@ -420,6 +420,9 @@ const da: Messages = {
     'Sidste forsøg: netværket svarede ikke i tide. Flyt højttaleren tættere på routeren, og prøv igen.',
   autoOff: 'Automatisk slukning',
   autoOffHint: 'Efter 20 minutter uden lyd eller tryk på en knap',
+  maxVolume: 'Maksimal lydstyrke',
+  maxVolumeHint:
+    'Intet spiller højere: hverken apps, Spotify, AirPlay, Bluetooth, vækkeure, knapperne eller fjernbetjeningen.',
   mono: 'Stereo-udgang',
   monoHint: 'Slå fra for at få mono',
   setupNameNotSaved: 'Navnet kunne ikke gemmes her; du kan ændre det senere under Indstillinger.',

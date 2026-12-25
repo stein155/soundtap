@@ -501,7 +501,7 @@ export interface paths {
         put?: never;
         /**
          * Set the volume
-         * @description Any level outside 0 to 100 is refused, not rounded. With `group` true the speakers that play along move by the same step, if the owner turned that on.
+         * @description Any level outside 0 to 100 is refused, not rounded. With `group` true the speakers that play along move by the same step, if the owner turned that on. A level above the speaker's maximum volume (settings `maxVolume`) sets the maximum.
          */
         post: {
             parameters: {
@@ -538,6 +538,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @description The level set: the one asked for, held to the maximum volume. */
                             volume?: number;
                         };
                     };
@@ -6900,6 +6901,8 @@ export interface components {
             language?: string;
             /** @description Idle minutes; 0 default, negative off. */
             autoOff?: number;
+            /** @description The loudest level anything may set on this speaker, 1..100: the apps, Spotify Connect, AirPlay, Bluetooth, presets, alarms, notifications, group volume, its keys and remote (ADR 0156). 0 is none, the default. */
+            maxVolume?: number;
             /** @description What the AUX input is called where it plays; empty is AUX. */
             auxName?: string;
             mqtt?: {
@@ -7364,6 +7367,8 @@ export interface components {
             soundbar?: components["schemas"]["Soundbar"] | null;
             /** @description Idle minutes; 0 default, negative off. */
             autoOff: number;
+            /** @description The loudest level anything may set on this speaker, 1..100: the apps, Spotify Connect, AirPlay, Bluetooth, presets, alarms, notifications, group volume, its keys and remote (ADR 0156). 0 is none, the default. */
+            maxVolume: number;
             auxName: string;
             network?: components["schemas"]["NetworkInfo"];
             /** @description This speaker's own .local name. */

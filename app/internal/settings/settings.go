@@ -124,6 +124,9 @@ type Audio struct {
 	// value disables auto-off. JSON cannot tell an absent int from a zero one, so
 	// "off" needs a value of its own rather than borrowing zero.
 	AutoOff int `json:"autoOff"`
+	// MaxVolume is the owner's maximum volume, 1..100 (ADR 0156): nothing sets the speaker
+	// louder. 0, also absent from an older file, is none.
+	MaxVolume int `json:"maxVolume,omitempty"`
 }
 
 // isBidiControl is a Unicode directional formatting character: invisible, and able to

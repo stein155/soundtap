@@ -10,6 +10,7 @@ type Overrides = Omit<Partial<Settings>, 'mqtt'> & { mqtt?: Partial<Settings['mq
 export const settingsFixture = ({ mqtt, ...rest }: Overrides = {}): Settings => ({
   language: 'en',
   autoOff: 0,
+  maxVolume: 0,
   auxName: '',
   mqtt: {
     enabled: false,

@@ -86,6 +86,12 @@ type MuteLifter interface {
 	SetHeardVolume(ctx context.Context, level int) error
 }
 
+// VolumeCapper is a Backend that keeps the owner's maximum volume (ADR 0156) and holds
+// every level it is asked for to it.
+type VolumeCapper interface {
+	SetVolumeMax(ctx context.Context, level int) error
+}
+
 // muted is whether the backend is muted; one without the flag never is.
 func muted(b Backend) bool {
 	m, ok := b.(MuteReporter)
