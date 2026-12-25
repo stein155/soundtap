@@ -145,13 +145,13 @@ func installBCOImage(
 	ctx context.Context, image, marker, persistent string, ownApp func() bool,
 	flash func(context.Context, []byte) (string, error), guarded func() bool, log *slog.Logger,
 ) (bool, error) {
-	_, err := os.Stat(persistent)
-	if err != nil {
+	if !exists(persistent) {
 		log.Info("BCO image install", "skipped", "no persistent storage to record the image in")
 
 		return false, nil
 	}
 
+	//nolint:wrapcheck // AutoInstall names the image and the cause
 	return bco.AutoInstall(ctx, image, marker, ownApp, flash, guarded, os.Stderr)
 }
 
