@@ -32,4 +32,17 @@ describe('SetItem', () => {
     fireEvent.click(getByRole('button', { name: /Sound/u }));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  // A row cut its label off: beside a value at 70% of the row ("Maximale Lautstär…" next to
+  // "60", "Suurin äänenvo…"), alone at the row's end ("Πληροφορίες για το SoundT…").
+  it.each([
+    ['beside a value', 'Maximale Lautstärke', '60'],
+    ['alone', 'Presets und Einstellungen löschen', undefined],
+  ])('lets its label wrap %s, not cut it off', (_, label, meta) => {
+    const { getByText } = render(<SetItem label={label} meta={meta} onPress={vi.fn()} />);
+    const style = getComputedStyle(getByText(label));
+    expect(style.whiteSpace).not.toBe('nowrap');
+    expect(style.textOverflow).not.toBe('ellipsis');
+    expect(style.maxWidth).not.toBe('70%');
+  });
 });
