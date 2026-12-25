@@ -448,6 +448,11 @@ def validate_leftovers(root: Path) -> None:
     for gone in ("opt/soundtap/wifi.sh", "opt/soundtap/wifi-event.sh"):
         if os.path.lexists(root / gone):
             fail(f"{gone} is back: soundtapd owns Wi-Fi")
+    # no_new_privs keeps a set-id bit from working under soundtapd (ADR 0066); nothing keeps it
+    # from working for root's own children, so the image carries none.
+    for path in root.rglob("*"):
+        if not path.is_symlink() and path.is_file() and path.stat().st_mode & 0o6000:
+            fail(f"/{path.relative_to(root)} has a set-user-id or set-group-id bit")
 
 
 REPO = Path(__file__).resolve().parents[2]

@@ -265,6 +265,20 @@ func checkRefuseZero(t *testing.T, arch string, call idCall, verdict func(uint32
 	}
 }
 
+// skipOrFail skips a test this host cannot run: no root, no seccomp, or a test binary that
+// links cgo, where Go refuses the calls that reach every thread. Under CHILDPROC_MUST_RUN=1,
+// which `make test-go` sets for its run of this package without cgo and as root, the same
+// is a failure, so a change to that run cannot drop these tests in silence.
+func skipOrFail(t *testing.T, why ...any) {
+	t.Helper()
+
+	if os.Getenv("CHILDPROC_MUST_RUN") == "1" {
+		t.Fatal(append([]any{"CHILDPROC_MUST_RUN is set and this did not run: "}, why...)...)
+	}
+
+	t.Skip(why...)
+}
+
 // With the filter on, this process and what it starts can no longer take user or group 0,
 // not even as root with every capability, while starting a command as a daemon's user (RunAs)
 // still works and the command inherits the filter. The filter cannot be taken off again, so
@@ -289,7 +303,7 @@ func TestDenyRootRefusesRootAndStillStartsADaemonUser(t *testing.T) {
 	}
 
 	if strings.Contains(string(out), "--- SKIP") {
-		t.Skip(strings.TrimSpace(string(out)))
+		skipOrFail(t, strings.TrimSpace(string(out)))
 	}
 }
 
@@ -299,7 +313,7 @@ func denyRootChild(t *testing.T) {
 
 	err := DenyRoot()
 	if errors.Is(err, syscall.ENOSYS) {
-		t.Skip("this kernel has no seccomp filter")
+		skipOrFail(t, "this kernel has no seccomp filter")
 	} else if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +341,7 @@ func denyRootChild(t *testing.T) {
 			t.Errorf("setfsuid(0): %v, want EPERM", err)
 		}
 
-		t.Skip("refusing root to a process that could take it needs root")
+		skipOrFail(t, "refusing root to a process that could take it needs root")
 	}
 
 	for _, attempt := range AttemptRoot() {
@@ -345,7 +359,7 @@ func daemonUserStarts(t *testing.T) {
 
 	uid, _, err := Lookup("nobody")
 	if err != nil {
-		t.Skip(err)
+		skipOrFail(t, err)
 	}
 
 	cmd := exec.CommandContext(t.Context(), "sh", "-c", `id -u; grep -E "^(NoNewPrivs|Seccomp):" /proc/self/status`)
@@ -372,20 +386,20 @@ func daemonUserStarts(t *testing.T) {
 func TestExecAsStartsTheProgramFiltered(t *testing.T) {
 	t.Parallel()
 
-	const status = `grep -E "^(Uid|CapEff|NoNewPrivs|Seccomp):" /proc/self/status`
+	const status = `grep -E "^(Uid|Gid|Groups|CapEff|NoNewPrivs|Seccomp):" /proc/self/status`
 
 	if os.Getenv("CHILDPROC_EXEC_AS") == "1" {
 		err := ExecAs("nobody", nil, []uintptr{CapSetgid, CapSetuid}, "/bin/sh", []string{"sh", "-c", status}, nil)
 		if errors.Is(err, errNotRoot) || errors.Is(err, syscall.ENOTSUP) {
-			t.Skip("needs root and a pure Go build: ", err)
+			skipOrFail(t, "needs root and a pure Go build: ", err)
 		}
 
 		t.Fatal(err)
 	}
 
-	uid, _, err := Lookup("nobody")
+	uid, gid, err := Lookup("nobody")
 	if err != nil {
-		t.Skip(err)
+		skipOrFail(t, err)
 	}
 
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.v", "-test.run=^TestExecAsStartsTheProgramFiltered$")
@@ -394,7 +408,7 @@ func TestExecAsStartsTheProgramFiltered(t *testing.T) {
 
 	out, err := cmd.CombinedOutput()
 	if strings.Contains(string(out), "--- SKIP") {
-		t.Skip(strings.TrimSpace(string(out)))
+		skipOrFail(t, strings.TrimSpace(string(out)))
 	}
 
 	if err != nil {
@@ -402,8 +416,11 @@ func TestExecAsStartsTheProgramFiltered(t *testing.T) {
 	}
 
 	id := strconv.FormatUint(uint64(uid), 10)
+	group := strconv.FormatUint(uint64(gid), 10)
+
 	for _, want := range []string{
 		"Uid:\t" + id + "\t" + id + "\t" + id + "\t" + id + "\n",
+		"Gid:\t" + group + "\t" + group + "\t" + group + "\t" + group + "\n", "Groups:\t" + group + " \n",
 		"CapEff:\t00000000000000c0\n", "NoNewPrivs:\t1\n", "Seccomp:\t2\n",
 	} {
 		if !strings.Contains(string(out), want) {

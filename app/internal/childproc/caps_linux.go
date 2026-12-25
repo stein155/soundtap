@@ -8,6 +8,7 @@ package childproc
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"slices"
@@ -209,8 +210,11 @@ func ExecAs(user string, groups []string, caps []uintptr, path string, argv, env
 	// its user left behind by an earlier one could otherwise stop a fresh one, attach to it
 	// and have it ask for root before it had installed the filter itself. A kernel that
 	// refuses does not stop the speaker: soundtapd finds itself unfiltered, tries again and
-	// logs it (ADR 0066).
-	_ = DenyRoot()
+	// reports it (ADR 0066).
+	err = DenyRoot()
+	if err != nil {
+		slog.Warn("exec without the seccomp filter", "program", path, "err", err)
+	}
 
 	err = syscall.Exec(path, argv, env)
 

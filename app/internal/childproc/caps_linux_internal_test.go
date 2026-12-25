@@ -38,7 +38,7 @@ func TestHasCapMatchesRoot(t *testing.T) {
 	t.Parallel()
 
 	if os.Geteuid() != 0 {
-		t.Skip("needs root")
+		skipOrFail(t, "needs root")
 	}
 
 	if !HasCap(CapSetuid) || !mayRunAs() {
@@ -53,7 +53,7 @@ func TestClearAmbient(t *testing.T) {
 
 	err := ClearAmbient()
 	if errors.Is(err, syscall.ENOTSUP) {
-		t.Skip("a cgo build: AllThreadsSyscall is pure Go only, as soundtapd is built")
+		skipOrFail(t, "a cgo build: AllThreadsSyscall is pure Go only, as soundtapd is built")
 	} else if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestClearInheritableKeepsWhatChildrenGet(t *testing.T) {
 	}
 
 	if strings.Contains(string(out), "--- SKIP") {
-		t.Skip(strings.TrimSpace(string(out)))
+		skipOrFail(t, strings.TrimSpace(string(out)))
 	}
 }
 
@@ -98,7 +98,7 @@ func clearInheritableChild(t *testing.T) {
 
 	err = ClearInheritable()
 	if errors.Is(err, syscall.ENOTSUP) {
-		t.Skip("a cgo build: AllThreadsSyscall is pure Go only, as soundtapd is built")
+		skipOrFail(t, "a cgo build: AllThreadsSyscall is pure Go only, as soundtapd is built")
 	} else if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func clearInheritableChild(t *testing.T) {
 	}
 
 	if os.Geteuid() != 0 {
-		t.Skip("the child-capability half needs root")
+		skipOrFail(t, "the child-capability half needs root")
 	}
 
 	cmd := exec.CommandContext(t.Context(), "grep", "^CapAmb:", "/proc/self/status")

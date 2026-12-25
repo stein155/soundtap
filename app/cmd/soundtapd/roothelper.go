@@ -45,7 +45,9 @@ func useRootHelper(names *identity.NameFiles, log *slog.Logger) {
 			log.Warn("inheritable capabilities stay", "err", err)
 		}
 
-		denyRoot(log)
+		if childproc.HasCap(childproc.CapSetuid) || childproc.HasCap(childproc.CapSetgid) {
+			rootFilterState = denyRoot(log, childproc.Filtered, childproc.DenyRoot)
+		}
 	}
 
 	helper := rootd.FromEnv()
@@ -63,46 +65,70 @@ func useRootHelper(names *identity.NameFiles, log *slog.Logger) {
 	names.SetHostname = func(b []byte) error { return helper.SetHostname(string(b)) }
 }
 
+// rootFilter is how soundtapd found the seccomp filter that refuses user and group 0.
+type rootFilter int
+
+const (
+	// filterNotNeeded: without CAP_SETUID and CAP_SETGID there is nothing to take root with.
+	filterNotNeeded rootFilter = iota
+	// filterBorn: soundtap-root set it before the exec, as it should.
+	filterBorn
+	// filterLate: soundtapd was started without it and set it itself.
+	filterLate
+	// filterMissing: the kernel refused it.
+	filterMissing
+)
+
+// rootFilterState is denyRoot's outcome, for `soundtapd -deny-root-check`.
+//
+//nolint:gochecknoglobals // process-wide state: set once at start-up
+var rootFilterState rootFilter
+
+// problemRootFilter is the subject of the filter's line in /api/health.
+const problemRootFilter = "root-filter"
+
 // denyRoot sees to it that soundtapd cannot make itself root again (ADR 0066): it keeps
 // CAP_SETUID and CAP_SETGID to start the media daemons as their users, and with them alone
 // code running inside it could call setuid(0) and own every file of root's. soundtap-root
 // sets the seccomp filter that refuses that before it execs soundtapd; here soundtapd checks
-// it is there, and tries itself when it is not. A kernel that refuses the filter does not
-// stop the speaker: it runs without this wall and says so.
-func denyRoot(log *slog.Logger) {
-	if !childproc.HasCap(childproc.CapSetuid) && !childproc.HasCap(childproc.CapSetgid) {
-		return // a development run: nothing to take root with
-	}
-
-	if childproc.Filtered() {
+// it is there (filtered), and tries itself when it is not (install). A kernel that refuses
+// the filter does not stop the speaker: it runs without this wall. Either fault is an
+// /api/health warning, so a boot check sees it without a shell.
+func denyRoot(log *slog.Logger, filtered func() bool, install func() error) rootFilter {
+	if filtered() {
 		log.Info("seccomp filter on: no call sets user or group 0")
 
-		return
+		return filterBorn
 	}
 
-	err := childproc.DenyRoot()
+	err := install()
 	if err != nil {
 		log.Error("no seccomp filter: soundtapd could make itself root again", "err", err)
+		problems.set(problemRootFilter, "no seccomp filter: soundtapd could make itself root again: "+err.Error())
 
-		return
+		return filterMissing
 	}
 
 	log.Warn("seccomp filter set late: soundtapd was started without it")
+	problems.set(problemRootFilter, "seccomp filter set late: soundtapd was started without it")
+
+	return filterLate
 }
 
 // Exit codes of `soundtapd -deny-root-check`.
 const (
 	exitRootTaken  = 1
 	exitNotChecked = 2
+	exitNotBorn    = 3
 )
 
 // denyRootCheck is `soundtapd -deny-root-check`, the hardware test's probe of the filter (ADR
-// 0066). Started as `soundtap-root exec-soundtapd /opt/soundtap/soundtapd -deny-root-check`
-// it is what the daemon is: soundtapd's user, its six capabilities and the filter
-// soundtap-root sets before the exec. It asks for user and group 0 each way and prints the kernel's
-// answers; 0 when every call was refused.
-func denyRootCheck() int {
-	if !childproc.HasCap(childproc.CapSetuid) || !childproc.HasCap(childproc.CapSetgid) {
+// 0066). Started as `soundtap-root exec-soundtapd PATH -deny-root-check` it is what the
+// daemon is: soundtapd's user, its six capabilities and the filter soundtap-root sets before
+// the exec. It says whether it was started with the filter, asks for user and group 0 each
+// way and prints the kernel's answers; 0 when it was and every call was refused.
+func denyRootCheck(state rootFilter, attempts func() []childproc.RootAttempt) int {
+	if state == filterNotNeeded {
 		fmt.Println("not checked: without CAP_SETUID and CAP_SETGID the kernel refuses these calls anyway")
 
 		return exitNotChecked
@@ -110,7 +136,15 @@ func denyRootCheck() int {
 
 	code := 0
 
-	for _, attempt := range childproc.AttemptRoot() {
+	if state == filterBorn {
+		fmt.Println("filter: set before the exec")
+	} else {
+		fmt.Println("filter: NOT set before the exec; soundtap-root is older than this soundtapd or the kernel refused")
+
+		code = exitNotBorn
+	}
+
+	for _, attempt := range attempts() {
 		if errors.Is(attempt.Err, syscall.EPERM) {
 			fmt.Println(attempt.Call+":", "refused")
 

@@ -245,6 +245,16 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             with self.assertRaisesRegex(SystemExit, "soundtapd owns Wi-Fi"):
                 check.validate(root)
 
+    def test_rejects_an_image_with_a_set_id_file(self) -> None:
+        """A file with a set-user-id or set-group-id bit is refused."""
+        for bit in (0o4000, 0o2000):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = fixture(tmp)
+                write(root / "usr/bin/su", b"#!/bin/sh\n", executable=True)
+                (root / "usr/bin/su").chmod(0o755 | bit)
+                with self.assertRaisesRegex(SystemExit, "/usr/bin/su has a set-user-id or set-group-id bit"):
+                    check.validate(root)
+
     def test_clock_retries_after_dhcp_until_ntp_succeeds(self) -> None:
         """The background clock sync retries NTP until it succeeds."""
         with tempfile.TemporaryDirectory() as tmp_name:

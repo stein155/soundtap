@@ -166,7 +166,7 @@ func run(opt options, serial string, log *slog.Logger) int {
 	useRootHelper(&names, log)
 
 	if opt.denyRootCheck {
-		return denyRootCheck()
+		return denyRootCheck(rootFilterState, childproc.AttemptRoot)
 	}
 
 	if opt.printOSAPI {

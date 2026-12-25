@@ -366,6 +366,9 @@ test: test-go test-go-race test-web test-e2e test-shell test-bco
 # The whole repository is mounted: Go tests read fixtures outside app/. The embedded UI
 # needs one file in dist to compile; the real one comes from `make web`. test-go prints each
 # package's statement coverage (-cover) for the log; nothing gates on the figure.
+# internal/childproc runs a second time without cgo, as soundtapd is built: its tests of the
+# calls that reach every thread (capabilities, the seccomp filter, ExecAs) skip in a test binary
+# that links cgo, and CHILDPROC_MUST_RUN makes a skip there a failure.
 GO_RUN = docker run --rm -e GOFLAGS=-buildvcs=false -v "$(ROOT):/w" -w /w/app -v soundtap-gomod:/go/pkg/mod -v soundtap-gocache:/root/.cache $(GO_IMAGE)
 go-dist:
 	@mkdir -p "$(ROOT)/app/internal/web/dist" && touch "$(ROOT)/app/internal/web/dist/.keep"
@@ -374,7 +377,8 @@ test-go: go-dist
 	@$(GO_RUN) sh -c 'unformatted=$$(gofmt -l ./cmd ./internal ./oled) && \
 		{ test -z "$$unformatted" || { echo "gofmt needed: $$unformatted"; exit 1; }; } && \
 		GOOS=linux GOARCH=arm GOARM=7 go build ./... && GOOS=darwin GOARCH=arm64 go build ./... && \
-		go vet -tags integration ./... && go test -tags integration -shuffle=on -cover -timeout 300s ./...'
+		go vet -tags integration ./... && go test -tags integration -shuffle=on -cover -timeout 300s ./... && \
+		CGO_ENABLED=0 CHILDPROC_MUST_RUN=1 go test -shuffle=on -timeout 300s ./internal/childproc'
 
 # The tests once more as 32-bit code, as the speaker's ARMv7 is: an int or a pointer of 32 bits,
 # and 64-bit atomics that must be aligned by hand, fail here and never on a 64-bit runner. 386

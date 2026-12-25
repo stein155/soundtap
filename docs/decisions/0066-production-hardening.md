@@ -134,18 +134,23 @@ child inherits it and nothing can take it off again. The filter answers `EPERM` 
   kernel reads only 16 bits of their ids, and Go and musl call the `*32` forms.
 
 A call made through another architecture's call table kills the process; the kernel has none
-(`OABI_COMPAT` is off). The table of call numbers is per architecture (`arm` for the speaker,
+(`OABI_COMPAT` is off: on 32-bit ARM the kernel offers `SECCOMP_FILTER` only without it, so the
+one line that requires the filter covers both). On amd64, where only tests and a development run
+are, an x32 call number is answered `EPERM` whatever the call. The table of call numbers is per architecture (`arm` for the speaker,
 `amd64` and `arm64` for the tests and a development run), and a test reads it against the kernel's
 own list. The kernel must have `CONFIG_SECCOMP_FILTER`, and no user namespaces
 (`CONFIG_NAMESPACES` off), the other way to an id 0; `kernel_config_check.py` holds both.
 soundtapd checks at its start that it runs under the filter and logs `seccomp filter on`. When it
 does not, it installs the filter itself and logs a warning (`seccomp filter set late`); when that
 fails too it logs `no seccomp filter: soundtapd could make itself root again` as an error and runs
-on: a speaker that does not start is worse than this wall missing.
+on: a speaker that does not start is worse than this wall missing. Either fault is also a warning
+in `GET /api/health`, so a boot check and a hardware row see it without a shell.
 `soundtapd -deny-root-check`, started as root through `soundtap-root exec-soundtapd`, is the
 hardware test's probe: it becomes what the daemon is (the user, the six capabilities, the filter),
-asks for user and group 0 each way, the 16-bit calls on the speaker included, and prints what the
-kernel answered.
+says whether it was started with the filter (a soundtap-root older than soundtapd would leave it
+to set the filter late, which refuses the same calls), asks for user and group 0 each way, the
+16-bit calls on the speaker included, and prints what the kernel answered. It exits 0 only when
+the filter was there from the start and every call was refused.
 `no_new_privs` also means an exec from soundtapd honours no set-id bit and no file capability;
 nothing soundtapd starts has either (BusyBox is built without `FEATURE_SUID`, and the image keeps
 no xattrs).
@@ -267,7 +272,10 @@ it is the route to take if the filter ever cannot hold).
   non-root user or group owns are within its reach; only starting the daemons through soundtap-root
   would close that. `CAP_KILL` lets it signal root's processes. soundtapd is born with the
   filter, so a process of its user that outlived an earlier soundtapd finds no moment at which a
-  fresh one can still be made to ask for root. Root's own processes (init, bt.sh, soundtap-root, bluetoothd) are not
+  fresh one can still be made to ask for root. A filter sees calls, not messages: with
+  `CAP_SETUID` and `CAP_SETGID` soundtapd may still name user or group 0 as the sender in
+  `SCM_CREDENTIALS` on a Unix socket. Nothing on the speaker trusts that (soundtap-root and D-Bus
+  read `SO_PEERCRED`, which the kernel fills in); a later service of root's must not either. Root's own processes (init, bt.sh, soundtap-root, bluetoothd) are not
   filtered. And a kernel that refuses the filter leaves a speaker running without it, with an
   error in the log (`/api/debug`).
 - A program soundtapd starts cannot gain anything from a set-id bit or a file capability
