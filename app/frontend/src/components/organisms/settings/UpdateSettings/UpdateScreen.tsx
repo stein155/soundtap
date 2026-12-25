@@ -16,11 +16,13 @@ import { speakerArg, type Room } from '../../../../hooks/useRooms';
 import { useI18n } from '../../../../lib/i18n';
 import { DockNotice } from '../../../molecules/DockNotice';
 import { Updating } from './Updating';
-import { reload } from '../../../../ui/reload';
+import { reload, updateBringsUi } from '../../../../ui/reload';
 
 // After a finished update this page still runs the old bundle; reload into the new one.
 // Only while the update screen is on show: an owner busy with another speaker is not
-// pulled away by it, and the screen they come back to reloads.
+// pulled away by it, and the screen they come back to reloads. The app carries its own UI
+// and only says Done: its reload mounts the screens afresh, which find the same finished
+// update on show and would start the app again every few seconds.
 const RELOAD_MS = 2200;
 
 const roomOf = (rooms: readonly Room[], speaker: string) =>
@@ -54,7 +56,7 @@ export function UpdateScreen({
   const shown = onShow(speaker, run);
   const done = shown && run.phase === 'updated';
   useEffect(() => {
-    if (!done) return undefined;
+    if (!done || !updateBringsUi()) return undefined;
     const id = setTimeout(() => reload(), RELOAD_MS);
     return () => clearTimeout(id);
   }, [done]);
