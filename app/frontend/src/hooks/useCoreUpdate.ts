@@ -124,8 +124,10 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
       report(res.installed === true ? 'done' : 'error', said);
     } catch (err) {
       // Lost on the way (a phone asleep while the speaker restarts), not refused: a speaker
-      // that said it was installing goes on without the answer, and the page follows it.
+      // that said it was installing goes on without the answer, and the page follows it. The
+      // restart stage also stops the progress reads, whose timer would replace this one's.
       if (took.update && noConnection(err) && isCurrentRun(speaker, attempt)) {
+        setRun(speaker, { stage: 'restart' });
         waitForCore(attempt);
         return;
       }
