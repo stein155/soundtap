@@ -19,8 +19,9 @@ tools/ci/run-ci.sh  # make test, make vuln and make lint, side by side, as CI ru
 ```
 
 CI calls the same entry points: each job of `build-stu.yml` runs one step of
-`tools/ci/run-ci.sh` (`lint`, `web`, `go`, `go-race`, `python`, `firewall`, `bco`, `vuln`;
-`e2e` runs as four jobs, each with one part of the tests in `E2E_PART`). Pull requests that change OS build inputs also run a separate
+`tools/ci/run-ci.sh` (`web`, `go`, `go-race`, `python`, `firewall`, `bco`, `vuln`; `lint` runs
+as the three jobs `lint-quick`, `lint-c` and `lint-rust`, and `e2e` as four jobs, each with one
+part of the tests in `E2E_PART`). Pull requests that change OS build inputs also run a separate
 OS image, package and install gate. Without arguments the script runs every
 step side by side, each into `output/ci/<step>.log` (the web build goes to a scratch directory,
 not the Go embed directory), so a run takes as long as its slowest step, not the sum.

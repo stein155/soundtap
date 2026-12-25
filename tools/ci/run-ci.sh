@@ -10,6 +10,8 @@
 #   tools/ci/run-ci.sh go python     only these steps
 #
 #   lint      make lint           formatting and static analysis, workflows included
+#   lint-quick, lint-c, lint-rust   the same make targets: together they are lint, which
+#             CI runs as these three jobs; not part of a run without arguments
 #   web       make test-web       the frontend: lint, format, types, vitest, build
 #   e2e       make test-e2e       the frontend end to end: Playwright against the demo speaker
 #   go        make test-go        gofmt, both build targets, go vet, go test
@@ -29,7 +31,7 @@ MAKE=${MAKE:-make}
 
 target() {
 	case $1 in
-	lint) echo lint ;;
+	lint | lint-quick | lint-c | lint-rust) echo "$1" ;;
 	web) echo test-web ;;
 	e2e) echo test-e2e ;;
 	go) echo test-go ;;
@@ -38,7 +40,7 @@ target() {
 	firewall) echo test-firewall ;;
 	bco) echo test-bco ;;
 	vuln) echo vuln ;;
-	*) echo "unknown step $1; steps: ${ALL}" >&2; return 2 ;;
+	*) echo "unknown step $1; steps: ${ALL} lint-quick lint-c lint-rust" >&2; return 2 ;;
 	esac
 }
 

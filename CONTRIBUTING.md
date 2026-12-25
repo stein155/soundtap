@@ -123,7 +123,7 @@ CI runs the same script on GitHub-hosted runners, one job per step (`e2e` in fou
 jobs, a part of the tests each); a pull request from a fork
 gets read-only permissions and no secrets. The steps:
 
-- `lint` (`make lint`), including `actionlint` and `zizmor` on the workflows: every action is
+- `lint` (`make lint`; in CI the jobs `lint-quick`, `lint-c` and `lint-rust`), including `actionlint` and `zizmor` on the workflows: every action is
   pinned by full commit SHA, every container image by digest. `make lint-go` holds the whole Go
   module, not only what changed, to every golangci-lint linter, each configured to the project's
   contracts in `app/.golangci.yml`. `make lint-shell` holds every shell script to every

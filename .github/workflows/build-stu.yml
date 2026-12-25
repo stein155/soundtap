@@ -27,17 +27,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # make lint as three jobs (the Makefile's lint-quick): cppcheck takes five to ten minutes by
+  # the runner and the desktop app's Rust three, and in one job they came after each other.
   lint:
+    name: ${{ matrix.step }}
     runs-on: ubuntu-24.04
-    # cppcheck takes five to ten minutes of it, by the runner (the Makefile's lint-c).
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        step: [lint-quick, lint-c, lint-rust]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       # external-tree-check wants the Buildroot submodule at its pin: one commit, not its history.
-      - run: git submodule update --init --depth 1 buildroot
-      - run: tools/ci/run-ci.sh lint
+      - if: matrix.step == 'lint-quick'
+        run: git submodule update --init --depth 1 buildroot
+      - run: tools/ci/run-ci.sh "$STEP"
+        env:
+          STEP: ${{ matrix.step }}
 
   # Forks run with read-only permissions on isolated hosted runners.
   test:

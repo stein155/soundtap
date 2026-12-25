@@ -76,7 +76,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 .DEFAULT_GOAL := all
 
 .PHONY: all lint-license-hashes help demo os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
-	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-shell lint-deadcode lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
+	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-quick lint-shell lint-deadcode lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
 	check-package external-tree-check kernel-config-check test go-dist test-go test-go-race fuzz test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
 
 all: os
@@ -311,6 +311,12 @@ lint: $(LINT_FAST) external-tree-check
 # Everything lint runs except the checks that need the Buildroot submodule, so a fresh
 # worktree can run it before a merge.
 lint-fast: $(LINT_FAST)
+
+# make lint in three: its two slow checks apart, and all the others. CI runs each as a job of
+# its own, so its lint takes as long as cppcheck, not the sum (test_ci_entry.py holds the
+# three to lint's list).
+LINT_SLOW := lint-c lint-rust
+lint-quick: $(filter-out $(LINT_SLOW),$(LINT_FAST)) external-tree-check
 
 kernel-config-check:
 	@python3 "$(ROOT)/os/support/kernel_config_check.py" --fragment "$(ROOT)/os/board/image/linux.fragment"

@@ -115,6 +115,20 @@ class RunCITest(unittest.TestCase):
             self.assertEqual(targets, ["lint", "test-bco", "test-e2e", "test-firewall", "test-go",
                                        "test-go-race", "test-python", "test-web", "vuln"])
 
+    def test_the_three_lint_jobs_of_ci_are_make_lint(self) -> None:
+        """CI's lint-quick, lint-c and lint-rust jobs run every check of make lint between them."""
+        makefile = (ROOT / "Makefile").read_text()
+        self.assertIn("\nlint: $(LINT_FAST) external-tree-check\n", makefile)
+        self.assertIn("\nLINT_SLOW := lint-c lint-rust\n"
+                      "lint-quick: $(filter-out $(LINT_SLOW),$(LINT_FAST)) external-tree-check\n", makefile)
+        ci = (ROOT / ".github/workflows/build-stu.yml").read_text()
+        self.assertIn("        step: [lint-quick, lint-c, lint-rust]\n", ci)
+        with tempfile.TemporaryDirectory() as tmp:
+            t = EntryTree(tmp)
+            for step in ("lint-quick", "lint-c", "lint-rust"):
+                self.assertEqual(t.run("run-ci.sh", step).returncode, 0)
+            self.assertEqual([c.split()[-1] for c in t.calls("make.calls")], ["lint-quick", "lint-c", "lint-rust"])
+
     def test_an_unknown_step_runs_nothing(self) -> None:
         """An unknown step stops the run with exit 2 before any make runs."""
         with tempfile.TemporaryDirectory() as tmp:
