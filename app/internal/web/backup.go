@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/favorites"
 	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/scenes"
@@ -117,6 +118,13 @@ func (m *backupMQTT) stored() settings.MQTT {
 // exportBackup writes the presets and settings as one downloadable JSON file. Read
 // only — the point is that a user can take it before an update or a factory reset.
 func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
+	err := s.backupUnreadable()
+	if err != nil {
+		s.fail(w, "back up", err)
+
+		return
+	}
+
 	set := s.settings.Get()
 	alarm := set.AlarmConfig()
 
@@ -176,6 +184,24 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(doc) //nolint:errchkjson // the client may be gone; nothing left to tell it
+}
+
+// backupUnreadable is why an export would lose what the owner has: a store whose file could
+// not be read holds nothing, or the defaults, though the file may be intact. Restoring such
+// an export would reset the settings, clear every preset slot and empty the favorites.
+func (s *Server) backupUnreadable() error {
+	unreadable := func(err error) bool { return errors.Is(err, atomicjson.ErrUnreadable) }
+
+	switch {
+	case unreadable(s.settings.LoadErr()):
+		return fmt.Errorf("settings: %w", s.settings.LoadErr())
+	case unreadable(s.favoritesStore.LoadErr()):
+		return fmt.Errorf("favorites: %w", s.favoritesStore.LoadErr())
+	case s.presetsLoadErr != nil && unreadable(s.presetsLoadErr()):
+		return fmt.Errorf("presets: %w", s.presetsLoadErr())
+	default:
+		return nil
+	}
 }
 
 // restoreLists puts back what the owner kept: the favorite and the scenes. A file from before
@@ -256,9 +282,7 @@ func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
 
 	restored := s.restorePresets(ctx, parsed.Presets, try)
 	// After the presets and the scenes: what a show of theirs was heard of stays.
-	if parsed.Podcasts != nil {
-		try("podcasts", s.podcasts.Restore(*parsed.Podcasts))
-	}
+	notFollowed := s.restorePodcasts(parsed.Podcasts, try)
 
 	codec, err := restoreCodec(s.codecDir(), parsed.CodecScript, s.wantedCodec)
 	try("codec script", err)
@@ -274,7 +298,7 @@ func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
 		s.log.Warn("restored backup with failures", "presets", restored, "failed", failed)
 		s.hub.nudge()
 		writeJSON(w, http.StatusInternalServerError, map[string]any{
-			"status": "partly restored", "presets": restored, "failed": failed,
+			"status": "partly restored", "presets": restored, "failed": failed, "podcastsNotFollowed": notFollowed,
 			"error": "some settings could not be restored: " + strings.Join(failed, ", "),
 			"code":  apierror.Internal,
 		})
@@ -284,7 +308,31 @@ func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
 
 	s.log.Info("restored backup", "presets", restored, "exportedAt", parsed.ExportedAt)
 	s.hub.nudge()
-	writeJSON(w, http.StatusOK, map[string]any{"status": "restored", "presets": restored, "codecScript": codec})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status": "restored", "presets": restored, "codecScript": codec, "podcastsNotFollowed": notFollowed,
+	})
+}
+
+// restorePodcasts follows the backup's shows and takes in its episodes. It returns the names
+// of the shows the list had no room for: the result names them, they are no failure.
+func (s *Server) restorePodcasts(state *podcasts.State, try func(step string, err error)) []string {
+	notFollowed := []string{}
+	if state == nil {
+		return notFollowed
+	}
+
+	full, err := s.podcasts.Restore(*state)
+	try("podcasts", err)
+
+	for _, show := range full {
+		notFollowed = append(notFollowed, show.Name)
+	}
+
+	if len(full) > 0 {
+		s.log.Warn("restore: podcast list full, shows not followed", "count", len(full))
+	}
+
+	return notFollowed
 }
 
 // applyAlarms copies the backup's alarms into next: the list, or from a file of before the list

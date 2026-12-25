@@ -206,14 +206,15 @@ func (s *Service) Merge(theirs State) error {
 	return err
 }
 
-// Restore takes in the podcasts of a backup, and tells the other speakers.
-func (s *Service) Restore(state State) error {
-	err := s.store.Restore(state, s.pinned())
+// Restore takes in the podcasts of a backup, and tells the other speakers. It returns the
+// shows it did not follow, the list being full.
+func (s *Service) Restore(state State) ([]Show, error) {
+	full, err := s.store.Restore(state, s.pinned())
 	if err == nil {
 		s.changed()
 	}
 
-	return err
+	return full, err
 }
 
 // Follow follows a show for the household.

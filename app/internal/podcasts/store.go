@@ -251,18 +251,22 @@ func (s *Store) Merge(other State, keep map[string]bool) (bool, error) {
 
 // Restore adds the shows of a backup, as if they were followed now, and what it knows of
 // episodes not heard since. It takes away only what Merge forgets: another speaker would bring
-// back the rest.
-func (s *Store) Restore(state State, keep map[string]bool) error {
+// back the rest. It returns the shows it did not follow, the list being full (MaxShows).
+func (s *Store) Restore(state State, keep map[string]bool) ([]Show, error) {
+	var full []Show
+
 	for _, show := range followed(state.Shows) {
 		err := s.Follow(show)
-		if err != nil && !errors.Is(err, ErrFull) {
-			return err
+		if errors.Is(err, ErrFull) {
+			full = append(full, show)
+		} else if err != nil {
+			return full, err
 		}
 	}
 
 	_, err := s.Merge(State{Shows: nil, Progress: state.Progress}, keep)
 
-	return err
+	return full, err
 }
 
 // unforgotten leaves out a followed show that one side holds and the other does not, when
