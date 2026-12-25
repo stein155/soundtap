@@ -35,9 +35,9 @@ func newPodcasts(s *Server, path string) *podcasts.Service {
 }
 
 // pinnedPodcasts is the feeds this speaker's presets, alarms and scenes start; nil when the
-// presets cannot be read, which forgets nothing.
+// presets or the alarms are not known for sure, which forgets nothing.
 func (s *Server) pinnedPodcasts() map[string]bool {
-	if s.backend == nil {
+	if s.backend == nil || s.settings.LoadErr() != nil || s.presetsLoadErr != nil && s.presetsLoadErr() != nil {
 		return nil
 	}
 
@@ -70,8 +70,12 @@ func (s *Server) pinnedPodcasts() map[string]bool {
 	pinned := map[string]bool{}
 
 	for _, item := range items {
+		if item.Source != podcasts.Source {
+			continue
+		}
+
 		pick, err := podcasts.ParsePick(item.Location)
-		if item.Source == podcasts.Source && err == nil {
+		if err == nil {
 			pinned[pick.Feed] = true
 		}
 	}

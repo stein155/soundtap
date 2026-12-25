@@ -312,7 +312,7 @@ func writeNV(t *testing.T, nvDir string) {
 
 	must(t, favorites.Open(filepath.Join(home, "favorites.json")).Replace(nvFavoritesFixture()))
 
-	_, mergeErr := podcasts.Open(filepath.Join(home, "podcasts.json")).Merge(nvPodcastsFixture())
+	_, mergeErr := podcasts.Open(filepath.Join(home, "podcasts.json")).Merge(nvPodcastsFixture(), nil)
 	must(t, mergeErr)
 
 	_, err = scenes.Open(filepath.Join(home, "scenes.json")).Merge(nvScenesFixture())

@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/favorites"
 	"github.com/stein155/soundtap/app/internal/settings"
@@ -826,5 +827,49 @@ func TestRestoreRoundTripsEverySetting(t *testing.T) {
 	got.SchemaVersion = want.SchemaVersion
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("after restore:\n got %+v\nwant %+v", got, want)
+	}
+}
+
+// A backup restore keeps what was heard of a show its own preset starts, also when the other
+// speakers told this one the show is no longer followed: the presets come back first.
+func TestRestoreKeepsTheEpisodesOfAPresetShow(t *testing.T) {
+	t.Parallel()
+
+	const feed = "https://feeds.example.org/a.xml"
+
+	handler, _ := newServer(t)
+	heardMs := time.Now().Add(-time.Hour).UnixMilli()
+
+	rec := do(t, handler, "PUT", "/api/presets/1",
+		`{"source":"PODCAST","location":"resume:`+feed+`","name":"A"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("preset: %d %s", rec.Code, rec.Body)
+	}
+
+	var saved map[string]any
+
+	decodeBody(t, do(t, handler, "GET", "/api/backup", ""), &saved)
+	saved["podcasts"] = map[string]any{
+		"shows":    []any{},
+		"progress": []any{map[string]any{"feed": feed, "id": "1", "positionMs": 5000, "updated": heardMs}},
+	}
+
+	file, _ := json.Marshal(saved) //nolint:errchkjson // maps of plain values
+
+	do(t, handler, "DELETE", "/api/presets/1", "")
+
+	gone := fmt.Sprintf(`{"shows":[{"feed":%q,"name":"A","gone":true,"updated":%d}],"progress":[]}`, feed, heardMs+1)
+	do(t, handler, "POST", "/api/podcasts/merge", gone)
+
+	if rec := do(t, handler, "POST", "/api/restore", string(file)); rec.Code != http.StatusOK {
+		t.Fatalf("restore: %d %s", rec.Code, rec.Body)
+	}
+
+	var after map[string][]map[string]any
+
+	decodeBody(t, do(t, handler, "GET", "/api/podcasts", ""), &after)
+
+	if got := after["progress"]; len(got) != 1 || got[0]["id"] != "1" {
+		t.Errorf("progress after the restore %+v, want episode 1", got)
 	}
 }

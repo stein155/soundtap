@@ -46,9 +46,10 @@ episode was heard (the last 200). A place is written on pause, on stop, when som
 starts, and every 10 minutes while playing, to spare the flash. Every speaker holds all of it.
 After a change a speaker trades its state with each verified speaker on the network, and per show
 and per episode the newest change wins; an unfollowed show is kept as gone, so that a speaker that
-was off does not bring it back. What was heard of an unfollowed show's episodes, before the unfollow,
-goes with it on every speaker, unless a preset, an alarm or a scene of that speaker starts the show:
-a pick goes by what was heard.
+was off does not bring it back. An unfollowed show takes along, on every speaker, the places in its
+episodes left before the unfollow and every marker that one was heard, unless a preset, an alarm or
+a scene of that speaker starts the show: a pick goes by what was heard. Once its gone record is
+dropped, after 50 later unfollows, what another speaker still keeps of it may come back.
 
 Alternatives that lost:
 

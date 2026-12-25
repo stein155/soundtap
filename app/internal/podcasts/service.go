@@ -235,7 +235,7 @@ func (s *Service) Unfollow(feed string) error {
 		return err
 	}
 
-	if !keep[feed] {
+	if keep != nil && !keep[feed] {
 		s.mu.Lock()
 		delete(s.feeds, feed)
 		s.mu.Unlock()

@@ -433,11 +433,16 @@ func TestUnfollowForgetsTheEpisodes(t *testing.T) {
 		t.Fatalf("after the unfollow %v, want %v", got, want)
 	}
 
-	// The bedroom, which still has the episodes, forgets them too and does not bring them back.
-	_, err := bedroom.Merge(kitchen.State(), map[string]bool{})
+	// The bedroom, which still has the episodes, does not bring them back, and forgets them too.
+	changed, err := kitchen.Merge(bedroom.State(), preset)
+	if changed || err != nil {
+		t.Errorf("took them back: %v %v", changed, err)
+	}
+
+	_, err = bedroom.Merge(kitchen.State(), map[string]bool{})
 	must(t, err)
 
-	changed, err := kitchen.Merge(bedroom.State(), preset)
+	changed, err = kitchen.Merge(bedroom.State(), preset)
 	if changed || err != nil {
 		t.Errorf("took them back: %v %v", changed, err)
 	}
@@ -450,6 +455,7 @@ func TestUnfollowForgetsTheEpisodes(t *testing.T) {
 	now = now.Add(time.Minute)
 
 	must(t, kitchen.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 3000, DurationMs: 9000}))
+
 	_, err = kitchen.Merge(bedroom.State(), preset)
 	must(t, err)
 

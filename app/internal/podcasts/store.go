@@ -223,7 +223,8 @@ func (s *Store) Merge(other State, keep map[string]bool) (bool, error) {
 }
 
 // Restore adds the shows of a backup, as if they were followed now, and what it knows of
-// episodes not heard since. It takes nothing away: another speaker would bring it back.
+// episodes not heard since. It takes away only what Merge forgets: another speaker would bring
+// back the rest.
 func (s *Store) Restore(state State, keep map[string]bool) error {
 	for _, show := range followed(state.Shows) {
 		err := s.Follow(show)
@@ -383,8 +384,8 @@ func (s *State) clone() State {
 }
 
 // forget drops what is kept of the episodes of a show no longer followed: the place left
-// before it was unfollowed, and whether an episode was heard. A place left in it since, from
-// a search or a preset, stays. keep names the feeds a preset, an alarm or a scene of this
+// before it was unfollowed, and every marker that an episode was heard. A place left in it
+// since, from a search, stays. keep names the feeds a preset, an alarm or a scene of this
 // speaker still starts: a pick goes by what was heard. A nil keep, when that is not known,
 // forgets nothing. A speaker that keeps something brings it to one that forgot it, which
 // forgets it again without a write.

@@ -364,6 +364,7 @@ func TestUnfollowForgetsTheFeed(t *testing.T) {
 
 	for _, address := range []string{feedA, feedB} {
 		must(t, made.Follow(Show{Feed: address, Name: "x"}))
+
 		_, err := made.Feed(t.Context(), address)
 		must(t, err)
 		must(t, made.Unfollow(address))

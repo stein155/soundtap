@@ -178,15 +178,11 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 	_ = enc.Encode(doc) //nolint:errchkjson // the client may be gone; nothing left to tell it
 }
 
-// restoreLists puts back what the owner kept: the favorite, the podcasts and the scenes. A file
-// from before one of them leaves the speaker's own.
+// restoreLists puts back what the owner kept: the favorite and the scenes. A file from before
+// one of them leaves the speaker's own. The podcasts follow the presets (restorePodcasts).
 func (s *Server) restoreLists(ctx context.Context, parsed *backup, try func(step string, err error)) {
 	if parsed.Favorites != nil {
 		try("favorites", s.favoritesStore.Replace(parsed.Favorites))
-	}
-
-	if parsed.Podcasts != nil {
-		try("podcasts", s.podcasts.Restore(*parsed.Podcasts))
 	}
 
 	// Before the presets, which may hold one. The other speakers have the scenes too, so a
@@ -259,6 +255,11 @@ func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
 	s.restoreLists(ctx, &parsed, try)
 
 	restored := s.restorePresets(ctx, parsed.Presets, try)
+	// After the presets and the scenes: what a show of theirs was heard of stays.
+	if parsed.Podcasts != nil {
+		try("podcasts", s.podcasts.Restore(*parsed.Podcasts))
+	}
+
 	codec, err := restoreCodec(s.codecDir(), parsed.CodecScript, s.wantedCodec)
 	try("codec script", err)
 	// A backup carries no paired clients, and the ones paired here belong to whoever ran

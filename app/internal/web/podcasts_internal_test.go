@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -19,6 +20,8 @@ import (
 )
 
 const podcastFeed = "https://feeds.example.org/a.xml"
+
+var errPresetsUnreadable = errors.New("presets unreadable")
 
 // podcastSpeaker is a Server with its own podcasts and nothing else.
 func podcastSpeaker(t *testing.T) *Server {
@@ -238,6 +241,11 @@ func TestPresetsPinTheirShows(t *testing.T) {
 
 	if got := srv.pinnedPodcasts(); !reflect.DeepEqual(got, map[string]bool{podcastFeed: true}) {
 		t.Errorf("pinned %v", got)
+	}
+
+	srv.presetsLoadErr = func() error { return errPresetsUnreadable }
+	if got := srv.pinnedPodcasts(); got != nil {
+		t.Errorf("with unreadable presets %v, want nil: nothing is forgotten", got)
 	}
 
 	if got := podcastSpeaker(t).pinnedPodcasts(); got != nil {
