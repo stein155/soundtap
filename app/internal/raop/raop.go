@@ -17,7 +17,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/binary"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/netip"
@@ -229,6 +231,17 @@ func (s *Sender) SetVolume(ctx context.Context, percent int) error {
 // Done is closed when the session has ended: by Close, or by the receiver, which hangs up
 // when another sender takes it.
 func (s *Sender) Done() <-chan struct{} { return s.ctl.done }
+
+// HungUp reports whether the session ended because the receiver closed the connection, as
+// it does when another sender takes it, and not on a network error or Close.
+func (s *Sender) HungUp() bool {
+	select {
+	case <-s.ctl.done:
+		return errors.Is(s.ctl.err, io.EOF)
+	default:
+		return false
+	}
+}
 
 // Close ends the session and frees the receiver. It may be called more than once.
 func (s *Sender) Close() {

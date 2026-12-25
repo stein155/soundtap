@@ -45,6 +45,7 @@ type fakeSession struct {
 	volumes []int
 	done    chan struct{}
 	closed  atomic.Bool
+	hungUp  atomic.Bool
 }
 
 func (f *fakeSession) Write(pcm []byte, lead time.Duration) {
@@ -66,6 +67,8 @@ func (f *fakeSession) SetVolume(_ context.Context, percent int) error {
 }
 
 func (f *fakeSession) Done() <-chan struct{} { return f.done }
+
+func (f *fakeSession) HungUp() bool { return f.hungUp.Load() }
 
 func (f *fakeSession) Close() { f.closed.Store(true) }
 
@@ -232,10 +235,10 @@ func rowOf(t *testing.T, hub *Hub, output string) multiroom.Client {
 }
 
 // playing switches id on and has its session open, with one block of sound in the ring.
-func playing(t *testing.T, hub *Hub, env *world, output string, index int) *fakeSession {
+func playing(t *testing.T, hub *Hub, env *world, index int) *fakeSession {
 	t.Helper()
 
-	err := hub.SetMember(output, true)
+	err := hub.SetMember(kitchen, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +249,7 @@ func playing(t *testing.T, hub *Hub, env *world, output string, index int) *fake
 
 	session := env.session(t, index)
 
-	eventually(t, func() bool { return rowOf(t, hub, output).State == StatePlaying })
+	eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StatePlaying })
 
 	return session
 }
@@ -432,7 +435,7 @@ func TestSessionOpensWithSoundAndRests(t *testing.T) {
 		t.Fatalf("state %q on silence", state)
 	}
 
-	session := playing(t, hub, env, kitchen, 0)
+	session := playing(t, hub, env, 0)
 	if session.lastVolume() != 30 {
 		t.Fatalf("volume %d before the first sound", session.lastVolume())
 	}
@@ -469,14 +472,95 @@ func TestSessionThatEndsSwitchesTheOutputOff(t *testing.T) {
 	t.Parallel()
 
 	hub, env := newHub(t, "")
-	session := playing(t, hub, env, kitchen, 0)
+	session := playing(t, hub, env, 0)
 
+	session.hungUp.Store(true)
 	close(session.done)
 	hub.keep(t.Context())
 
 	row := rowOf(t, hub, kitchen)
 	if row.Member || row.State != StateLost || hub.Active() || env.changes.Load() != 2 {
 		t.Fatalf("row %+v, active %v, changes %d", row, hub.Active(), env.changes.Load())
+	}
+}
+
+func TestSessionThatDropsIsTriedAgain(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	session := playing(t, hub, env, 0)
+
+	close(session.done) // the network, not the receiver
+	hub.keep(t.Context())
+
+	if row := rowOf(t, hub, kitchen); !row.Member || row.State != StateUnreachable || !hub.Active() {
+		t.Fatalf("row %+v, active %v", row, hub.Active())
+	}
+
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	if row := rowOf(t, hub, kitchen); row.State != StateUnreachable {
+		t.Fatalf("dialled again at once: %q", row.State)
+	}
+
+	env.advance(retryAfter)
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	env.session(t, 1)
+	eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StatePlaying })
+}
+
+func TestSwitchingOnAgainKeepsTheSession(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	session := playing(t, hub, env, 0)
+
+	err := hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+
+	if row := rowOf(t, hub, kitchen); row.State != StatePlaying || session.closed.Load() {
+		t.Fatalf("state %q, closed %v", row.State, session.closed.Load())
+	}
+}
+
+func TestNothingFromBeforePlaysAgain(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	first := playing(t, hub, env, 0)
+
+	for range 40 {
+		hub.TapMix(block(7))
+	}
+
+	err := hub.SetMember(kitchen, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	eventually(t, first.closed.Load)
+	// Switched on again later: the 40 blocks of before are still in the ring, and must
+	// not be what the new session starts with.
+	env.advance(10 * time.Minute)
+
+	second := playing(t, hub, env, 1)
+
+	for range 20 {
+		hub.TapMix(block(9))
+		hub.pump()
+	}
+
+	for _, got := range second.taken() {
+		if got.value == 7 {
+			t.Fatal("the new session played audio from before the switch-off")
+		}
 	}
 }
 
@@ -488,7 +572,11 @@ func TestDialFailures(t *testing.T) {
 	try := func(cause error) multiroom.Client {
 		env.failDials(cause)
 
-		err := hub.SetMember(kitchen, true)
+		err := hub.SetMember(kitchen, false) // off and on: a switch-on of one that is on changes nothing
+		if err == nil {
+			err = hub.SetMember(kitchen, true)
+		}
+
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -568,7 +656,7 @@ func TestLimitHoldAndForget(t *testing.T) {
 	hub.keep(t.Context())
 	hub.TapMix(block(1))
 
-	if head, _ := hub.ring.flow(env.clock()); hub.Active() || head != 0 {
+	if head, _, _ := hub.ring.flow(env.clock()); hub.Active() || head != 0 {
 		t.Fatalf("held: active %v, %d blocks taken", hub.Active(), head)
 	}
 
@@ -621,7 +709,7 @@ func TestDelayLine(t *testing.T) {
 	t.Parallel()
 
 	hub, env := newHub(t, "")
-	session := playing(t, hub, env, kitchen, 0)
+	session := playing(t, hub, env, 0)
 	next := int16(100)
 
 	feed := func(count int) {

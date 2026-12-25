@@ -304,6 +304,10 @@ func TestReceiverHangsUp(t *testing.T) {
 		t.Fatal("the session did not end")
 	}
 
+	if !sender.HungUp() {
+		t.Error("a receiver that closed the connection did not hang up")
+	}
+
 	err = sender.SetVolume(t.Context(), 10)
 	if !errors.Is(err, ErrClosed) && !errors.Is(err, net.ErrClosed) {
 		t.Errorf("volume after the end: %v", err)
@@ -312,6 +316,28 @@ func TestReceiverHangsUp(t *testing.T) {
 	sender.Write(ramp(packetFrames), Latency) // must not block or panic
 	sender.Close()
 	sender.Close()
+}
+
+func TestClosingIsNoHangUp(t *testing.T) {
+	t.Parallel()
+
+	speaker := newReceiver(t)
+
+	sender, err := speaker.dial(t, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if sender.HungUp() {
+		t.Error("hung up while the session runs")
+	}
+
+	sender.Close()
+	<-sender.Done()
+
+	if sender.HungUp() {
+		t.Error("this sender's own close counted as the receiver hanging up")
+	}
 }
 
 // The UDP ports answer the receiver only.

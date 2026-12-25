@@ -55,6 +55,7 @@ type ring struct {
 	mu     sync.Mutex
 	blocks [ringBlocks][audio.BlockBytes]byte
 	head   uint64    // blocks written so far
+	start  uint64    // the first block since the mix became wanted again
 	last   time.Time // the newest block
 	sound  time.Time // the newest block that was not digital silence
 }
@@ -78,7 +79,7 @@ func (r *ring) read(index uint64, dst *[audio.BlockBytes]byte) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if index >= r.head || r.head-index > ringBlocks {
+	if index < r.start || index >= r.head || r.head-index > ringBlocks {
 		return false
 	}
 
@@ -87,12 +88,21 @@ func (r *ring) read(index uint64, dst *[audio.BlockBytes]byte) bool {
 	return true
 }
 
-// flow is how many blocks came in, and whether the mix runs and has sound.
-func (r *ring) flow(now time.Time) (uint64, bool) {
+// restart forgets what the ring holds: it is from before the mix was last wanted.
+func (r *ring) restart() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	return r.head, now.Sub(r.last) < stallAfter && now.Sub(r.sound) < silenceAfter
+	r.start, r.last, r.sound = r.head, time.Time{}, time.Time{}
+}
+
+// flow is how many blocks came in, the first one that may play, and whether the mix runs
+// and has sound.
+func (r *ring) flow(now time.Time) (uint64, uint64, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.head, r.start, now.Sub(r.last) < stallAfter && now.Sub(r.sound) < silenceAfter
 }
 
 // TapMix takes each block of the mix as the Mixer hands it to this speaker's own output
@@ -144,13 +154,25 @@ func (h *Hub) Run(ctx context.Context) {
 // keeps itself for this speaker, and answers busy when soundtapd comes back.
 func (h *Hub) closeAll() {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+
+	sessions := make([]Session, 0, len(h.devices))
 
 	for _, dev := range h.devices {
 		if dev.session != nil {
-			dev.session.Close()
+			sessions = append(sessions, dev.session)
+			dev.session, dev.resampler, dev.fed = nil, nil, false
 		}
 	}
+
+	h.mu.Unlock()
+
+	// Together and without the lock: each goodbye may take as long as a call does.
+	var wait sync.WaitGroup
+	for _, session := range sessions {
+		wait.Go(session.Close)
+	}
+
+	wait.Wait()
 }
 
 // pump gives every session the blocks that are due.
@@ -158,12 +180,12 @@ func (h *Hub) pump() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	head, _ := h.ring.flow(h.deps.Now())
+	head, start, _ := h.ring.flow(h.deps.Now())
 	sound := h.deps.SoundDelay()
 
 	for _, dev := range h.devices {
 		if dev.session != nil {
-			h.feed(dev, head, sound)
+			h.feed(dev, head, start, sound)
 		}
 	}
 }
@@ -179,9 +201,9 @@ func holdFor(total time.Duration, have int) int {
 	return int(min(max(total-raop.Latency, 0)/blockDuration, maxHold))
 }
 
-// feed writes dev's session the blocks up to its place in the delay line. The caller
-// holds mu.
-func (h *Hub) feed(dev *device, head uint64, sound time.Duration) {
+// feed writes dev's session the blocks up to its place in the delay line, never one from
+// before start. The caller holds mu.
+func (h *Hub) feed(dev *device, head, start uint64, sound time.Duration) {
 	total := sound + time.Duration(dev.DelayMS)*time.Millisecond
 
 	hold := holdFor(total, dev.hold)
@@ -189,7 +211,8 @@ func (h *Hub) feed(dev *device, head uint64, sound time.Duration) {
 		// A longer hold plays the last blocks again, a shorter one skips some: that is
 		// the delay moving.
 		dev.hold, dev.fed = hold, true
-		dev.next = head - min(head, uint64(hold)) //nolint:gosec // G115: hold is 0..maxHold
+		// Until the line has filled from start, nothing is due.
+		dev.next = max(head-min(head, uint64(hold)), start) //nolint:gosec // G115: hold is 0..maxHold
 	}
 
 	lead := max(total-time.Duration(dev.hold)*blockDuration, minLead)
@@ -211,15 +234,14 @@ func (h *Hub) keep(ctx context.Context) {
 
 	h.mu.Lock()
 	h.held = held
-	_, flowing := h.ring.flow(now)
+	_, _, flowing := h.ring.flow(now)
 	flowing = flowing && !held
 
 	for _, dev := range h.devices {
 		h.step(ctx, dev, flowing, now)
 	}
 
-	active := h.activeLocked()
-	h.live.Store(active)
+	active := h.refreshLive()
 	changed := active != h.active
 	h.active = active
 	dirty, scan := h.dirty, h.scanDue(now)
@@ -249,12 +271,13 @@ func (h *Hub) anyOn() bool {
 // step moves one output along: a session that ended, one that is no longer wanted, or one
 // that is due. The caller holds mu.
 func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time) {
+	if dev.session != nil && ended(dev.session) {
+		h.sessionEnded(dev, now)
+
+		return
+	}
+
 	switch {
-	case dev.session != nil && ended(dev.session):
-		// The receiver hung up. It is not taken back: whoever took it meant to.
-		release(dev)
-		dev.On, dev.state, h.dirty = false, StateLost, true
-		h.deps.Log.Info("output lost", "id", dev.ID)
 	case dev.session != nil && !flowing:
 		release(dev)
 		dev.state = StateIdle
@@ -271,6 +294,23 @@ func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time
 		dev.state = StateIdle
 	default:
 	}
+}
+
+// sessionEnded takes in a session that is over. The caller holds mu.
+func (h *Hub) sessionEnded(dev *device, now time.Time) {
+	hungUp := dev.session.HungUp()
+	release(dev)
+
+	if hungUp {
+		// The receiver hung up. It is not taken back: whoever took it meant to.
+		dev.On, dev.state, h.dirty = false, StateLost, true
+		h.deps.Log.Info("output lost", "id", dev.ID)
+
+		return
+	}
+	// The network failed it, this speaker's or the receiver's: tried again.
+	dev.state, dev.retry = StateUnreachable, now.Add(retryAfter)
+	h.deps.Log.Info("output dropped", "id", dev.ID)
 }
 
 // ended reports whether session is over.

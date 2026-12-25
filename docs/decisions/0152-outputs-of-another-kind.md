@@ -58,10 +58,12 @@ pairing need more, and come later.
   sets the delay. The volume is the receiver's own (RAOP volume, 0 mutes), and a session starts
   at the row's volume, 20 % for a new one. Forgetting an output needs no press on the speaker,
   as for a Snapcast device.
-- **Released when idle.** A session closes after 3 s without a block (standby, following) or
-  2 minutes of digital silence, and opens again when sound comes. A receiver that hangs up was
-  taken by someone else: its row switches off and says so, and SoundTap does not take it back.
-  A busy receiver is tried again every 30 s, one that does not answer every 10 s.
+- **Released when idle.** A session closes after 3 s without a block (the Mixer rests 30 s
+  into standby; a follower's outputs rest at once) or 2 minutes of digital silence, and opens
+  again when sound comes; what the ring held before is never played. A receiver that closes
+  the connection itself was taken by someone else: its row switches off and says so, and
+  SoundTap does not take it back. A session the network ends (no answer to the keep-alive,
+  the audio port refused) stays on and is tried again every 10 s, a busy receiver every 30 s.
 - **Not while the ST300 shares its TV input.** That sound does not pass the Mixer; outputs get
   nothing then.
 

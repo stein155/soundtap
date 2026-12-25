@@ -51,7 +51,7 @@ const (
 	StateUnreachable = "unreachable" // tried again while sound plays
 	StateRefused     = "refused"     // it wants a password or encryption this speaker has not
 	StateBusy        = "busy"        // something else plays on it; tried again
-	StateLost        = "lost"        // it hung up: something else took it, or it went away
+	StateLost        = "lost"        // it hung up: something else took it
 )
 
 // ErrFull answers a switch-on past MaxOn.
@@ -93,6 +93,8 @@ type Session interface {
 	Write(pcm []byte, lead time.Duration)
 	SetVolume(ctx context.Context, percent int) error
 	Done() <-chan struct{}
+	// HungUp reports, after Done, that the receiver ended the session itself.
+	HungUp() bool
 	Close()
 }
 
@@ -189,7 +191,7 @@ func New(deps Deps) *Hub { //nolint:gocritic // hugeParam: one call at start
 		devices: map[string]*device{}, found: map[string]Device{},
 	}
 	hub.load()
-	hub.live.Store(hub.activeLocked())
+	hub.refreshLive()
 
 	return hub
 }
@@ -261,14 +263,7 @@ func (h *Hub) Devices() []Device {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	devices := make([]Device, 0, len(h.devices))
-	for _, dev := range h.devices {
-		devices = append(devices, dev.Device)
-	}
-
-	slices.SortFunc(devices, func(a, b Device) int { return cmp.Compare(a.ID, b.ID) })
-
-	return devices
+	return h.devicesLocked()
 }
 
 // SetMember switches an output on or off. One that is found and not kept yet is kept from
@@ -290,7 +285,11 @@ func (h *Hub) SetMember(output string, member bool) error {
 		return err
 	}
 
-	if member && !dev.On && h.countOn() >= MaxOn {
+	if member && dev.On {
+		return nil // already on: its state and any retry stand
+	}
+
+	if member && h.countOn() >= MaxOn {
 		return ErrFull
 	}
 
@@ -375,6 +374,18 @@ func (h *Hub) Forget(output string) error {
 	return nil
 }
 
+// devicesLocked is Devices for a caller that holds mu.
+func (h *Hub) devicesLocked() []Device {
+	devices := make([]Device, 0, len(h.devices))
+	for _, dev := range h.devices {
+		devices = append(devices, dev.Device)
+	}
+
+	slices.SortFunc(devices, func(a, b Device) int { return cmp.Compare(a.ID, b.ID) })
+
+	return devices
+}
+
 // load reads the outputs file, and keeps of it only what this code could have written.
 func (h *Hub) load() {
 	if h.deps.Path == "" {
@@ -440,8 +451,22 @@ func (h *Hub) keepDevice(output string) (*device, error) {
 // changed marks the file as behind and has the hub look now. The caller holds mu.
 func (h *Hub) changed() {
 	h.dirty = true
-	h.live.Store(h.activeLocked())
+	h.refreshLive()
 	h.look()
+}
+
+// refreshLive tells TapMix whether the mix is wanted, and returns it. When it becomes
+// wanted the ring starts afresh: what it still holds is from before, and must not play.
+// The caller holds mu, or is New.
+func (h *Hub) refreshLive() bool {
+	active := h.activeLocked()
+	if active && !h.live.Load() {
+		h.ring.restart()
+	}
+
+	h.live.Store(active)
+
+	return active
 }
 
 // look wakes Run for a look out of turn.
@@ -470,9 +495,9 @@ func (h *Hub) countOn() int {
 
 // save writes the outputs file. Only Run calls it.
 func (h *Hub) save() {
-	devices := h.Devices()
-
+	// One look: a change that lands after it marks the file behind again.
 	h.mu.Lock()
+	devices := h.devicesLocked()
 	h.dirty = false
 	h.mu.Unlock()
 

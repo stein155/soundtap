@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 
 	"github.com/stein155/soundtap/app/internal/mdns"
@@ -26,6 +27,9 @@ type playsAlong struct {
 	listening atomic.Bool
 	outputs   func() bool
 	set       func(bool)
+	// mu makes each look and its switch one step: the watch and the outputs call apply
+	// at any time, and a stale look must not switch the tap off after a fresh one.
+	mu sync.Mutex
 }
 
 // listener takes what the multiroom watch says about Snapcast listeners.
@@ -35,7 +39,12 @@ func (p *playsAlong) listener(listening bool) {
 }
 
 // apply switches the tap and the delay for both kinds together.
-func (p *playsAlong) apply() { p.set(p.listening.Load() || p.outputs()) }
+func (p *playsAlong) apply() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	p.set(p.listening.Load() || p.outputs())
+}
 
 // startOutputs starts the outputs of another kind off this speaker's mix and hands them to
 // the web server, whose multiroom list shows them.
