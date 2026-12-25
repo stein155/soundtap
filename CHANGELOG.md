@@ -20,6 +20,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A number and the words around it agree: *1 minute* instead of *1 minutes* for a podcast's usual length and an alarm's soft start, and *1 min left* reads right in languages whose verb changes with the number, each with its own forms (Romanian *20 de minute*, Portuguese *falta 1 min*, Polish *zostały 3 min*). Hungarian no longer glues a fixed ending to an alarm's volume or time, which was wrong for some numbers, and Korean speaks formally in the update file hint, as everywhere else.
 - Screen readers: *What's wrong?* says for each item whether it is a problem or a warning, as its icon and colour do; the dim behind a sheet is read out as a button; and after *OK* on a notice at the top of a speaker's page (such as the update check), focus goes on to the next control instead of back to the start of the page.
 - Sleep timer: AirPlay and Cast speakers and other Snapcast devices playing along now fade out with the group too, and get their volume back after the speaker turns off.
+### Fixed
+
+- The phone app's home screen widget now pauses a podcast and plays it again. Before, its pause button left the podcast playing.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 

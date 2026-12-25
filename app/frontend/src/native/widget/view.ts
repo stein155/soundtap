@@ -47,7 +47,8 @@ export interface WidgetView {
   input: 'bluetooth' | 'aux' | 'tv' | null;
   // What the bar's button does; null when there is nothing to stop or resume.
   button: Exclude<Transport, 'play'> | null;
-  // Which player takes the pause: a phone's on Bluetooth, else Spotify.
+  // Whether the speaker's own keys take the pause (a phone's player on Bluetooth, or a
+  // podcast), else Spotify. Named for the phone, the first to pause this way: kept views have it.
   phone: boolean;
   offline: boolean;
 }
@@ -98,7 +99,7 @@ function playing(now: NowPlaying | null, presets: (Preset | null)[], t: Translat
     markColor: stationColor(isStation ? shown.title : null),
     input: artwork.kind === 'station' || artwork.kind === 'speaker' ? null : artwork.kind,
     button: controllable(shown) && transport !== 'play' ? transport : null,
-    phone: artwork.kind === 'bluetooth',
+    phone: artwork.kind === 'bluetooth' || now?.podcast !== undefined,
   };
 }
 
