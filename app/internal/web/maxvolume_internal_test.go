@@ -4,9 +4,13 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/settings"
 )
 
 // The maximum volume (ADR 0156) is a setting, live at once, and POST /api/volume answers
@@ -69,4 +73,43 @@ func TestMaxVolumeSettingHoldsTheVolume(t *testing.T) {
 	if v, _ := spk.Volume(t.Context()); v != 90 {
 		t.Fatalf("volume %d with the maximum off, want 90", v)
 	}
+}
+
+// An alarm that would wake louder than the maximum rings at the maximum, and dismissing it
+// still gives back the volume from before.
+func TestMaxVolumeAlarmGivesTheVolumeBack(t *testing.T) {
+	t.Parallel()
+
+	srv, spk := alarmServer(t, settings.Alarm{Enabled: true, Time: "07:00", Slot: 2, Timezone: ""}, "")
+	srv.waits.alarmFallback = time.Hour
+	handler := srv.Handler()
+	ctx := context.Background()
+
+	err := spk.SetVolume(ctx, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if rec := radioDo(t, handler, http.MethodPut, "/api/settings", `{"maxVolume":10}`); rec.Code != http.StatusOK {
+		t.Fatalf("PUT maxVolume=10 = %d %s", rec.Code, rec.Body)
+	}
+
+	if !srv.checkAlarm(ctx, time.Date(2026, 10, 4, 7, 0, 0, 0, time.Local)) {
+		t.Fatal("alarm did not fire")
+	}
+
+	if v, _ := spk.Volume(ctx); v != 10 {
+		t.Fatalf("alarm rang at %d, want the maximum 10", v)
+	}
+
+	err = srv.enterStandby(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, "volume after standby", func() bool {
+		v, _ := spk.Volume(ctx)
+
+		return v == 3
+	})
 }

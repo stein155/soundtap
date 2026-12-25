@@ -192,7 +192,18 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.hub.nudge() // push the new volume to other browsers at once
-	writeJSON(w, http.StatusOK, map[string]int{"volume": min(volume, s.volumeTop())})
+	writeJSON(w, http.StatusOK, map[string]int{"volume": s.volumeSet(ctx, volume)})
+}
+
+// volumeSet is the level a request for asked set, which the maximum volume may have held
+// down (ADR 0156): the speaker's, or asked held to the setting when it cannot be read.
+func (s *Server) volumeSet(ctx context.Context, asked int) int {
+	set, err := s.backend.Volume(ctx)
+	if err != nil {
+		return min(asked, s.volumeTop())
+	}
+
+	return set
 }
 
 // volumeTop is the loudest level this speaker is set to: 100, or the owner's maximum

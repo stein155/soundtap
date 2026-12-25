@@ -48,10 +48,13 @@ AirPlay, Bluetooth, keys, LPM) would need a check in a dozen places and miss the
 
 - A new way of setting the volume is held to the maximum as long as it goes through
   `speakerstate`; nothing may write the level around it.
-- Alarms and notifications play no louder than the maximum, also when they ask for more.
-- A muted speaker at the maximum that is asked for more stays muted; no hook sends it level 0.
-- The group volume of other Snapcast devices (ADR 0151) is theirs: the leader's maximum does not
-  hold them.
+- Alarms and notifications play no louder than the maximum, also when they ask for more. An
+  alarm's fade and the volume it gives back on dismiss count from the level it plays at.
+- A raise on a muted speaker is measured by the level asked, so asking past the maximum
+  unmutes at the maximum, as a raise below it does.
+- The Home tile is sent the level heard after its slider asked for more.
+- The volume of other Snapcast devices (ADR 0151) and of AirPlay and Cast outputs (ADR 0152,
+  ADR 0153) is theirs: the leader's maximum does not hold them.
 
 ## Code
 

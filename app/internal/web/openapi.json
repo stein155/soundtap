@@ -7550,7 +7550,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100,
-            "description": "The loudest level anything may set on this speaker, 1..100: the apps, Spotify Connect, AirPlay, Bluetooth, presets, alarms, notifications, group volume, its keys and remote (ADR 0156). 0 is none, the default."
+            "description": "The loudest level anything may set on this speaker, 1..100: the apps, Spotify Connect, AirPlay, Bluetooth, presets, alarms, notifications, group volume, its keys and remote (ADR 0156). 0 is none, the default. Absent from older firmware."
           },
           "auxName": {
             "type": "string"
@@ -7664,7 +7664,6 @@
         "required": [
           "language",
           "autoOff",
-          "maxVolume",
           "auxName",
           "mqtt",
           "hasDisplay",

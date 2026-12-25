@@ -421,7 +421,7 @@ const ru: Messages = {
   autoOffHint: 'Через 20 минут без звука и нажатий кнопок',
   maxVolume: 'Максимальная громкость',
   maxVolumeHint:
-    'Громче не станет: ни из приложений, Spotify, AirPlay, Bluetooth, ни будильником, кнопками или пультом.',
+    'Громче не сделают ни приложения, Spotify, AirPlay, Bluetooth, ни будильники, кнопки или пульт.',
   mono: 'Стереовыход',
   monoHint: 'Выключите для режима моно',
   setupNameNotSaved:

@@ -47,7 +47,7 @@ const formFrom = (s: Settings, fallbackName: string): SpeakerForm => ({
   name: s.name || fallbackName,
   bass: s.bass?.actual ?? 0,
   autoOff: s.autoOff,
-  maxVolume: s.maxVolume,
+  maxVolume: s.maxVolume ?? 0, // absent from older firmware
   auxName: s.auxName,
   display: s.hasDisplay ? s.display : null,
 });

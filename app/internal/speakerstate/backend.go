@@ -202,6 +202,7 @@ func (s *Speaker) writeVolumeIf(
 	// Asked above the owner's maximum: the level stops there, and the volume hooks fire
 	// even when it sat there already, so a processor, host or Spotify app that asked for
 	// more is set back to it rather than left playing or showing the louder level.
+	asked := level
 	clipped := level > s.topLocked()
 	level = clamp(level, 0, s.topLocked())
 	before := s.outputLocked()
@@ -209,7 +210,8 @@ func (s *Speaker) writeVolumeIf(
 	// The level a raise is measured from; -1 makes any level end the mute.
 	from := map[unmuteRule]int{raiseFromStored: s.volume, raiseFromHeard: before, playUnmuted: -1}[rule]
 
-	unmute := s.muted && level > from // turning it up is asking to hear it
+	// Turning it up is asking to hear it, also past the maximum: measured by what was asked.
+	unmute := s.muted && asked > from
 
 	changed := level != s.volume || unmute || clipped
 	s.volume, s.muted = level, s.muted && !unmute

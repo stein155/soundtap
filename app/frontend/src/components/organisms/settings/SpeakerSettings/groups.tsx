@@ -209,7 +209,9 @@ export function SpeakerGroup({
         on={form.autoOff >= 0}
         onToggle={() => commit('autoOff', form.autoOff >= 0 ? -1 : 0)}
       />
-      <MaxVolumeRow page={page} commit={commit} open={section('maxVolume')} />
+      {settings.maxVolume !== undefined && (
+        <MaxVolumeRow page={page} commit={commit} open={section('maxVolume')} />
+      )}
       <AlarmsRow
         page={page}
         settings={settings}

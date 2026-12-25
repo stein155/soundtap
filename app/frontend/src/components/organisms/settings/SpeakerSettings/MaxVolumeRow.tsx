@@ -31,13 +31,19 @@ export function MaxVolumeRow({
   const level = page.form?.maxVolume ?? 0;
   const on = level > 0;
   const shown = String(level);
+  // The switch goes the way the slider does, so a level the slider still holds back does not
+  // land after it and switch the maximum on again.
+  const send = (n: number) => {
+    page.set('maxVolume', n);
+    later(() => commit('maxVolume', n));
+  };
   return (
     <Accordion {...open} icon="volume" title={t('maxVolume')} summary={on ? shown : t('off')}>
       <SetMenu note={t('maxVolumeHint')}>
         <SetSwitch
           label={t('maxVolume')}
           on={on}
-          onToggle={() => commit('maxVolume', on ? 0 : MAX_VOLUME_START)}
+          onToggle={() => send(on ? 0 : MAX_VOLUME_START)}
         />
         {on && (
           <Card>
@@ -49,10 +55,7 @@ export function MaxVolumeRow({
               <Slider
                 tall
                 value={level}
-                onChange={(n) => {
-                  page.set('maxVolume', n);
-                  later(() => commit('maxVolume', n));
-                }}
+                onChange={send}
                 label={t('maxVolume')}
                 min={1}
                 max={100}

@@ -167,6 +167,24 @@ func TestVolumeMaxSetsBackWhoAskedMore(t *testing.T) {
 	}
 }
 
+// Asking a muted speaker at the maximum for more is turning it up: it unmutes, at the
+// maximum, as it does below it.
+func TestVolumeMaxRaiseUnmutes(t *testing.T) {
+	t.Parallel()
+
+	spk := capped(t, testVolumeMax)
+	spk.ApplyKey(keyMute)
+
+	err := spk.SetVolume(bg(), 90)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if snap := spk.StatusSnapshot(); snap.Muted || snap.Output() != testVolumeMax {
+		t.Fatalf("muted %v, heard %d; want unmuted at %d", snap.Muted, snap.Output(), testVolumeMax)
+	}
+}
+
 // A notification or announcement with a level of its own plays no louder either.
 func TestVolumeMaxHoldsNotifications(t *testing.T) {
 	t.Parallel()

@@ -7367,8 +7367,8 @@ export interface components {
             soundbar?: components["schemas"]["Soundbar"] | null;
             /** @description Idle minutes; 0 default, negative off. */
             autoOff: number;
-            /** @description The loudest level anything may set on this speaker, 1..100: the apps, Spotify Connect, AirPlay, Bluetooth, presets, alarms, notifications, group volume, its keys and remote (ADR 0156). 0 is none, the default. */
-            maxVolume: number;
+            /** @description The loudest level anything may set on this speaker, 1..100: the apps, Spotify Connect, AirPlay, Bluetooth, presets, alarms, notifications, group volume, its keys and remote (ADR 0156). 0 is none, the default. Absent from older firmware. */
+            maxVolume?: number;
             auxName: string;
             network?: components["schemas"]["NetworkInfo"];
             /** @description This speaker's own .local name. */

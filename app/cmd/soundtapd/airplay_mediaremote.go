@@ -573,7 +573,9 @@ func (b *mrpBridge) setVolume(ctx context.Context, msg mediaremote.Message) {
 	}
 
 	b.queue(mediaremote.Ack(msg.ID))
-	b.refresh(ctx, false, "")
+	// Held to the maximum volume (ADR 0156): the tile is sent the level heard, or its slider
+	// stays where it was dragged.
+	b.refresh(ctx, b.spk.StatusSnapshot().Output() != level, "")
 }
 
 func (b *mrpBridge) runCommand(ctx context.Context, msg mediaremote.Message) {

@@ -54,6 +54,9 @@ func (s *Server) alarmVolume(ctx context.Context, alarm *settings.WakeAlarm) ala
 	if level.to == 0 {
 		level.to = max(volume, alarmMinVolume)
 	}
+	// The level it plays at (ADR 0156): the steps and the restore compare the speaker's
+	// level with this one.
+	level.to = min(level.to, s.volumeTop())
 
 	level.from = level.to
 	if alarm.FadeMinutes > 0 && level.to > alarmFadeStart {

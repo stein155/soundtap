@@ -422,7 +422,7 @@ const cs: Messages = {
   autoOffHint: 'Po 20 minutách bez zvuku nebo stisku tlačítka',
   maxVolume: 'Maximální hlasitost',
   maxVolumeHint:
-    'Nic nehraje hlasitěji: aplikace, Spotify, AirPlay, Bluetooth, budíky, tlačítka ani dálkový ovladač.',
+    'Nic nehraje hlasitěji: ani aplikace, Spotify, AirPlay, Bluetooth, budíky, tlačítka, ani dálkový ovladač.',
   mono: 'Stereofonní výstup',
   monoHint: 'Vypnutím přepnete na mono',
   setupNameNotSaved: 'Název se zde nepodařilo uložit; můžete ho později změnit v Nastavení.',

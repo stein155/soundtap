@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import { settingsFixture } from '../../../../test/settings';
 import { preset, room } from '../../../../hooks/testFixtures';
@@ -76,12 +76,16 @@ describe('SpeakerSettings', () => {
     expect(screen.queryByRole('slider')).toBeNull();
 
     await userEvent.click(cap);
-    expect(api.saveSettings).toHaveBeenLastCalledWith({ maxVolume: 60 }, expect.anything());
     expect(await screen.findByRole('slider', { name: 'Maximum volume' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(api.saveSettings).toHaveBeenLastCalledWith({ maxVolume: 60 }, expect.anything());
+    });
 
     await userEvent.click(screen.getByRole('switch', { name: 'Maximum volume' }));
-    expect(api.saveSettings).toHaveBeenLastCalledWith({ maxVolume: 0 }, expect.anything());
     expect(screen.queryByRole('slider')).toBeNull();
+    await waitFor(() => {
+      expect(api.saveSettings).toHaveBeenLastCalledWith({ maxVolume: 0 }, expect.anything());
+    });
   });
 
   it('names a maximum volume that is on in its row', async () => {
@@ -92,6 +96,14 @@ describe('SpeakerSettings', () => {
     expect(
       await screen.findByRole('button', { name: /^Maximum volume.*40$/u })
     ).toBeInTheDocument();
+  });
+
+  it('offers no maximum volume on a speaker whose firmware has none', async () => {
+    const { maxVolume: _, ...older } = settingsFixture({ name: 'Kitchen' });
+    vi.mocked(api.getSettings).mockResolvedValue(older);
+    show();
+    expect(await screen.findByRole('button', { name: /^Alarm/u })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Maximum volume/u })).toBeNull();
   });
 
   it('opens at the stereo pair page, also for half a pair with no other speaker left', async () => {
