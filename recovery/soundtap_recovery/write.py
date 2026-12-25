@@ -454,10 +454,10 @@ def install(rig: session.Rig, stu_path: Path | None = None, images: Path | None 
         msg = "--erase-env goes with --boot-chain-only: a whole install sets the environment itself"
         raise RecoveryError(msg)
     data = stu.read(stu_path)  # read once: the checks and the images below all come from these bytes
-    stu.modules(data)  # every CRC, before the board is touched
+    chain = stu.modules(data)  # every CRC, before the board is touched; the one walk of the file
     signed = signature(stu_path, data)
     found, identity = writable_board(rig)
-    taken = stu.images(data, stu_path.name, found["model"], found["board"], found["module"])
+    taken = stu.images_of(data, chain, stu_path.name, (found["model"], found["board"], found["module"]))
     del data
     bad = bad_set(found)
     sessions = numbered(R.split(install_units(taken, bad)), f"{'SoundTap' if taken.kind == 'soundtap' else 'Bose firmware'} from {stu_path.name}")
@@ -477,14 +477,14 @@ def install_boot_chain(rig: session.Rig, stu_path: Path | None, images: Path | N
     A .stu is checked as a whole install checks it, before the board is touched: every CRC, and
     the .sig next to it when there is one.
     """
-    data, signed = b"", ""
+    data, signed, chain = b"", "", None
     if stu_path:
         data = stu.read(stu_path)
-        stu.modules(data)
+        chain = stu.modules(data)  # the one walk of the file
         signed = signature(stu_path, data)
     found, identity = writable_board(rig)
     model = R.MODELS[found["model"]]
-    mlo, uboot, source = refused(lambda: R.images_from_dir(images, model) if images else R.images_from_stu_bytes(data, model, str(stu_path)))
+    mlo, uboot, source = refused(lambda: R.images_from_dir(images, model) if images else R.images_from_stu_bytes(data, model, str(stu_path), chain))
     refused(lambda: (R.check_mlo(mlo, source["spl"]), R.check_uboot(uboot, source["uboot"])))
     sessions = refused(lambda: R.plan(R.Request(mlo=mlo, uboot=uboot, erase_env=erase_env)))
     refuse_bad(sessions, bad_set(found))

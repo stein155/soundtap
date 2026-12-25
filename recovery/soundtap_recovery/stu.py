@@ -18,6 +18,7 @@ import struct
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from ._restore import R
 from .bundle import RecoveryError
@@ -46,9 +47,11 @@ BOSE_CHAINS = (
 BOSE_VARIANTS = {"rhino": ("rhino", "binky"), "binky": ("binky",), "spotty": ("spotty",), "ginger": ("ginger",)}
 
 
-@dataclass(frozen=True)
-class Module:
-    """One module of the chain: where its header and image are, its declared size and its version tag."""
+class Module(NamedTuple):
+    """One module of the chain: where its header and image are, its declared size and its version tag.
+
+    A row of R.stu_chain with names, so a chain of these is one R takes as it is.
+    """
 
     name: str
     header: int
@@ -107,9 +110,7 @@ def tag_names(tag: str, module: str, variant: str) -> bool:
 
 def payload(data: bytes, chain: list[Module], name: str) -> bytes:
     """Return a module's payload: its image without the bytes the next header takes."""
-    module = next(m for m in chain if m.name == name)
-    last = module is chain[-1]
-    return data[module.image:module.image + module.size - (0 if last else OVERLAP)]
+    return R.stu_payload(data, chain, next(m for m in chain if m.name == name))
 
 
 def uimage(image: bytes, what: str, limit: int) -> bytes:
@@ -149,7 +150,7 @@ def ubi_body(data: bytes, module: Module) -> bytes:
 
 def soundtap_images(name: str, data: bytes, chain: list[Module], model: str) -> Images:
     """Return what install writes from SoundTap's package for model."""
-    mlo, uboot, source = refused(lambda: R.images_from_stu_bytes(data, R.MODELS[model], name))
+    mlo, uboot, source = refused(lambda: R.images_from_stu_bytes(data, R.MODELS[model], name, chain))
     refused(lambda: (R.check_mlo(mlo, source["spl"]), R.check_uboot(uboot, source["uboot"])))
     names = [m.name for m in chain]
     kernel_name = f"soundtap-kernel.{KERNEL_SUFFIX[model]}"
@@ -199,7 +200,15 @@ def read(path: Path) -> bytes:
 
 def images(data: bytes, name: str, model: str, board: str, module: str) -> Images:
     """Return what install writes from a .stu's bytes on this board, or raise RecoveryError for a package it does not take."""
-    chain = modules(data)
+    return images_of(data, modules(data), name, (model, board, module))
+
+
+def images_of(data: bytes, chain: list[Module], name: str, target: tuple[str, str, str]) -> Images:
+    """Return what install writes from a .stu's bytes and their chain on target: its model, board and module.
+
+    chain is modules(data), which the caller has made already: the walk checks every CRC of the file, and once is enough.
+    """
+    model, board, module = target
     if any(m.name == "soundtap-rootfs" for m in chain):
         return soundtap_images(name, data, chain, model)
     return bose_images(data, chain, board, module)

@@ -295,11 +295,13 @@ def stu_chain(data: bytes) -> list[tuple[str, int, int, int, str]]:
     return found
 
 
-def stu_payloads(data: bytes) -> dict[str, bytes]:
-    """Map each module name of a checked .stu to its payload: its image without the bytes the next header takes."""
-    chain = stu_chain(data)
-    return {name: data[image:image + size - (0 if index == len(chain) - 1 else STU_OVERLAP)]
-            for index, (name, _header, image, size, _tag) in enumerate(chain)}
+def stu_payload(data: bytes, chain: list[tuple[str, int, int, int, str]], module: tuple[str, int, int, int, str]) -> bytes:
+    """Return the payload of module, a row of chain: its image without the bytes the next header takes.
+
+    This is the one cut of a payload on the recovery side: the package's stu.payload is this one, by name.
+    """
+    _name, _header, image, size, _tag = module
+    return data[image:image + size - (0 if module is chain[-1] else STU_OVERLAP)]
 
 
 def images_from_stu(path: Path, model: Model) -> tuple[bytes, bytes, dict]:
@@ -310,9 +312,15 @@ def images_from_stu(path: Path, model: Model) -> tuple[bytes, bytes, dict]:
     return images_from_stu_bytes(path.read_bytes(), model, str(path))
 
 
-def images_from_stu_bytes(data: bytes, model: Model, source: str) -> tuple[bytes, bytes, dict]:
-    """Return the model's SPL, the U-Boot and their source from the bytes of the release's STU."""
-    modules = stu_payloads(data)
+def images_from_stu_bytes(data: bytes, model: Model, source: str,
+                          chain: list[tuple[str, int, int, int, str]] | None = None) -> tuple[bytes, bytes, dict]:
+    """Return the model's SPL, the U-Boot and their source from the bytes of the release's STU.
+
+    chain is stu_chain(data) when the caller has walked the package already; without it the walk is made here.
+    """
+    if chain is None:
+        chain = stu_chain(data)
+    modules = {module[0]: module for module in chain}
     # Releases up to 1.0 name the boot modules soundtap-spl.<suffix> and soundtap-uboot.binky (the
     # names are frozen for alpha.12 and older); a later release may call them soundtap-spl and
     # soundtap-uboot. The bare SPL is taken only for a model whose SPL is the shared one.
@@ -325,11 +333,11 @@ def images_from_stu_bytes(data: bytes, model: Model, source: str) -> tuple[bytes
         if name not in modules:
             msg = f"{source} carries no {name}"
             raise RefusedError(msg)
-    spl = modules[spl_name]
+    spl = stu_payload(data, chain, modules[spl_name])
     # build-stu.py's native_spl_payload: the MLO plus the overlap a next header would take.
     if spl.endswith(b"\xff" * STU_OVERLAP):
         spl = spl[:-STU_OVERLAP]
-    return spl, modules[uboot_name], {"stu": source, "spl": spl_name, "uboot": uboot_name}
+    return spl, stu_payload(data, chain, modules[uboot_name]), {"stu": source, "spl": spl_name, "uboot": uboot_name}
 
 
 # --- the board's own backup ---------------------------------------------------------------

@@ -525,7 +525,11 @@ class PackageTable(unittest.TestCase):
                 self.assertEqual(tool.IMAGE_PATHS["uboot"], TABLE["boot_images"]["uboot"][m["uboot"]])
 
     def test_recovery_preview_boards(self) -> None:
-        """The recovery tool's preview boards are the table's preview and untested rows: model, module and Bose's name."""
+        """The recovery tool's preview boards are the table's preview and untested rows: model, module, Bose's name and title.
+
+        The title is the table's product, but for the two Series III: their product is the
+        Series I's too (mojo is a SoundTouch 30 as well), and the tool has to tell the boards apart.
+        """
         sys.path.insert(0, str(ROOT / "recovery"))
         try:
             plan = importlib.import_module("soundtap_recovery.plan")
@@ -536,6 +540,8 @@ class PackageTable(unittest.TestCase):
         for name, v in marked.items():
             with self.subTest(variant=name):
                 self.assertEqual(plan.PREVIEW[name][:3], (v["model"], v["module_type"], models_gen.stock_name(name, v)))
+                series = " Series III" if name in ("spotty3", "mojo3") else ""
+                self.assertEqual(plan.PREVIEW[name][3], v["product"] + series)
 
     def test_a_mark_must_be_true_or_false_and_only_one(self) -> None:
         """A preview or untested mark of another type is refused, not read as true, and no board has both."""
