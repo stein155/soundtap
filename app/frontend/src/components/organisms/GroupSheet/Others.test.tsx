@@ -319,7 +319,7 @@ describe('Others', () => {
       await open(view);
       const add = view.getByRole('button', { name: 'Add a Bluetooth speaker' });
       fireEvent.click(add);
-      await vi.advanceTimersByTimeAsync(17000);
+      await act(async () => vi.advanceTimersByTimeAsync(17000));
       await waitFor(() =>
         expect(
           view.getByText('No Bluetooth speaker found. Is it in pairing mode?')
@@ -328,7 +328,7 @@ describe('Others', () => {
       // A device listed before the search counts too: it was found again.
       vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, btSpeaker]);
       fireEvent.click(add);
-      await vi.advanceTimersByTimeAsync(17000);
+      await act(async () => vi.advanceTimersByTimeAsync(17000));
       await waitFor(() => expect(view.getByText('Tuinspeaker')).toBeInTheDocument());
       expect(view.queryByText('No Bluetooth speaker found. Is it in pairing mode?')).toBeNull();
     } finally {
