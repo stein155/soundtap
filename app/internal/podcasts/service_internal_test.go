@@ -189,6 +189,37 @@ func TestWhatPlaysGoesOnFromWhereItIs(t *testing.T) {
 	}
 }
 
+// A shutdown keeps the place in the episode that plays: a restart or a reboot between two
+// checkpoints must not set it back by up to checkpointEvery.
+func TestAShutdownKeepsThePlaceOfWhatPlays(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(3) + item(2)
+	made, speaker, _ := service(t, &feed)
+	must(t, made.store.Heard(&Progress{Feed: feedA, ID: "id-2", PositionMs: 60000, DurationMs: 1320000}))
+
+	speaker.now = Played{
+		Track:    &Track{Feed: feedA, Episode: "id-2", Duration: 22 * time.Minute},
+		Position: 9 * time.Minute, Ended: false, Running: true,
+	}
+	// One that stopped just before is kept as well.
+	speaker.left = []Played{{
+		Track:    &Track{Feed: feedB, Episode: "id-3", Duration: 22 * time.Minute},
+		Position: 4 * time.Minute, Ended: false, Running: false,
+	}}
+
+	made.Save()
+
+	kept := map[string]int64{}
+	for _, progress := range made.store.State().Progress {
+		kept[progress.Feed+" "+progress.ID] = progress.PositionMs
+	}
+
+	if kept[feedA+" id-2"] != (9*time.Minute).Milliseconds() || kept[feedB+" id-3"] != (4*time.Minute).Milliseconds() {
+		t.Errorf("kept %v, want id-2 of the first show at 9 min and id-3 of the second at 4 min", kept)
+	}
+}
+
 func TestAFeedNotReadIsNotTheSpeakersFault(t *testing.T) {
 	t.Parallel()
 
