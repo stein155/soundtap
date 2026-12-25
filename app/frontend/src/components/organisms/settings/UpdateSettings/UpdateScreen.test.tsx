@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import { room } from '../../../../hooks/testFixtures';
@@ -12,6 +12,7 @@ import { UpdateSettings } from '.';
 
 const reload = vi.hoisted(() => vi.fn());
 vi.mock('../../../../ui/reload', () => ({ reload, updateBringsUi: () => true }));
+afterEach(() => reload.mockClear());
 
 vi.mock('../../../../lib/api', () => ({
   getReleases: vi.fn().mockResolvedValue(null),
