@@ -109,6 +109,15 @@ describe('UpdateScreen', () => {
     }
   });
 
+  // The web keeps a finished update until the page loads anew, which is what clears it.
+  it('keeps the notice of a finished update on the web until the page loads anew', () => {
+    const { getByRole } = app();
+    act(() => setRun('kitchen', { phase: 'updated', stage: 'check', text: 'Updated to 0.2.0' }));
+    act(() => openUpdateScreen('kitchen'));
+    fireEvent.click(getByRole('button', { name: 'Close' }));
+    expect(getByRole('button', { name: 'Update · Kitchen · Updated to 0.2.0' })).toBeTruthy();
+  });
+
   it('forgets a failed update: no screen, no notice', () => {
     const { container } = app();
     downloading('kitchen');
