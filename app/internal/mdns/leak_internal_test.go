@@ -5,6 +5,7 @@ package mdns
 
 import (
 	"runtime"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -20,6 +21,9 @@ type load struct {
 	resolvers          int
 }
 
+// measure takes each count as the middle one of 41 looks 5 ms apart. Between two browsers
+// there is for a moment one connection fewer, and one on its way out or another test's
+// goroutine that is ending is there in some looks: the middle look is the state that lasts.
 func measure(bus *dbustest.Bus, fake *fakeAvahi) load {
 	// Twice: the first run's finalizers free what the second collects.
 	runtime.GC() //nolint:revive // the test measures what a collection leaves
@@ -29,27 +33,62 @@ func measure(bus *dbustest.Bus, fake *fakeAvahi) load {
 
 	runtime.ReadMemStats(&mem)
 
-	connections, rules := bus.Load()
+	const looks = 41
+
+	goroutines, connections := make([]int, 0, looks), make([]int, 0, looks)
+	rules, resolvers := make([]int, 0, looks), make([]int, 0, looks)
+
+	for range looks {
+		open, matched := bus.Load()
+
+		goroutines = append(goroutines, runtime.NumGoroutine())
+		connections = append(connections, open)
+		rules = append(rules, matched)
+		resolvers = append(resolvers, fake.liveResolvers())
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	middle := func(of []int) int {
+		slices.Sort(of)
+
+		return of[looks/2]
+	}
 
 	return load{
-		heap: mem.HeapAlloc, goroutines: runtime.NumGoroutine(), connections: connections, rules: rules,
-		resolvers: fake.liveResolvers(),
+		heap: mem.HeapAlloc, goroutines: middle(goroutines), connections: middle(connections),
+		rules: middle(rules), resolvers: middle(resolvers),
 	}
 }
 
-// sameButHeap fails the test when anything countable grew, or the heap by more than perCycle
-// bytes a cycle: a browser runs for months, so whatever a cycle leaves behind adds up.
-func sameButHeap(t *testing.T, before, after load, cycles int, perCycle uint64) {
+// nothingLeft fails the test when anything countable is more at a later point than at the
+// first, or when the heap grew by more than perCycle bytes a cycle between every two points.
+// A browser runs for months, so whatever a cycle leaves behind adds up; a leak grows in
+// every stretch and in step with its length. What the rest of the process holds moves the
+// heap by tens of kilobytes from one look to the next, more under the race detector, but
+// not the same way in two stretches of different length, so one stretch within the bound
+// clears it. cycles[i] is how many cycles lie between points[i] and points[i+1].
+func nothingLeft(t *testing.T, points []load, cycles []int, perCycle uint64) {
 	t.Helper()
-	t.Logf("before %+v, after %d cycles %+v", before, cycles, after)
 
-	if after.goroutines > before.goroutines || after.connections > before.connections ||
-		after.rules > before.rules || after.resolvers > before.resolvers {
-		t.Fatalf("grew over %d cycles: before %+v, after %+v", cycles, before, after)
+	steady := false
+
+	for i, count := range cycles {
+		before, after := points[i], points[i+1]
+		t.Logf("%d cycles: before %+v, after %+v", count, before, after)
+
+		if after.goroutines > points[0].goroutines || after.connections > points[0].connections ||
+			after.rules > points[0].rules || after.resolvers > points[0].resolvers {
+			t.Fatalf("grew: at first %+v, after %d more cycles %+v", points[0], count, after)
+		}
+
+		if after.heap <= before.heap+uint64(count)*perCycle {
+			steady = true
+		}
 	}
 
-	if after.heap > before.heap+uint64(cycles)*perCycle {
-		t.Fatalf("heap grew %d bytes over %d cycles", after.heap-before.heap, cycles)
+	if !steady {
+		t.Fatalf("heap grew more than %d bytes a cycle in every stretch: %+v", perCycle, points)
 	}
 }
 
@@ -97,24 +136,22 @@ func TestChurnLeavesNothingBehind(t *testing.T) {
 		expect("", true)
 	}
 
-	const warmUp, cycles = 500, 5000
+	const warmUp, short, long = 500, 1500, 3500
 
-	for count := range warmUp {
-		cycle(count)
+	done := 0
+	run := func(cycles int) load {
+		for range cycles {
+			cycle(done)
+			done++
+		}
+
+		waitFor(t, "the resolvers freed", func() bool { return fake.liveResolvers() == 0 })
+
+		return measure(bus, fake)
 	}
 
-	waitFor(t, "the resolvers freed", func() bool { return fake.liveResolvers() == 0 })
-
-	before := measure(bus, fake)
-
-	for count := range cycles {
-		cycle(warmUp + count)
-	}
-
-	waitFor(t, "the resolvers freed", func() bool { return fake.liveResolvers() == 0 })
-	// What the rest of the process holds moves by tens of kilobytes between two measurements
-	// (93 kB was seen on a runner). One resolver kept per cycle would be several times this.
-	sameButHeap(t, before, measure(bus, fake), cycles, 64)
+	// One resolver kept per cycle would be several times the 64 bytes.
+	nothingLeft(t, []load{run(warmUp), run(short), run(long)}, []int{short, long}, 64)
 }
 
 // The browser is replaced every browseRefresh for as long as the speaker runs. Each one
@@ -143,13 +180,13 @@ func TestBrowserRefreshLeavesNothingBehind(t *testing.T) {
 		}
 	}
 
-	const warmUp, cycles = 20, 300
-
-	upTo(1, warmUp)
-
 	// avahi frees a client's objects when its connection closes; the fake keeps them, so
 	// the test drops them in its place and leaves the resolvers out of the comparison.
-	settled := func() load {
+	done := 0
+	run := func(refreshes int) load {
+		upTo(done+1, done+refreshes)
+		done += refreshes
+
 		fake.mu.Lock()
 		clear(fake.resolvers)
 		fake.mu.Unlock()
@@ -159,17 +196,11 @@ func TestBrowserRefreshLeavesNothingBehind(t *testing.T) {
 
 		return now
 	}
-	before := settled()
 
-	upTo(warmUp+1, warmUp+cycles)
+	const warmUp, short, long = 20, 100, 200
 
-	after := settled()
-	// A browser on its way out may still be there at either moment: one connection's worth.
-	after.goroutines -= 4
-	after.connections--
-	after.rules -= 4
 	// The heap's allowance is for the fake, which keeps a line for every browser it made, and
-	// more of it under the race detector; a heap profile at this point shows the growth there
-	// and none in the browser's own code.
-	sameButHeap(t, before, after, cycles, 2048)
+	// more of it under the race detector; a heap profile shows the growth there and none in
+	// the browser's own code.
+	nothingLeft(t, []load{run(warmUp), run(short), run(long)}, []int{short, long}, 2048)
 }
