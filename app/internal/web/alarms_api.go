@@ -25,7 +25,9 @@ const alarmIDBytes = 4
 var errBadAlarm = errors.New("invalid alarm")
 
 func (s *Server) getAlarms(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"alarms": s.settings.Get().WakeAlarms()})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"alarms": s.settings.Get().WakeAlarms(), "clockSet": s.clockSet(s.wallClock()),
+	})
 }
 
 // addAlarm stores a new alarm and answers it, with the id and date the speaker gave it.
@@ -154,7 +156,7 @@ func (s *Server) alarmDate(alarm *settings.WakeAlarm) string {
 // alarmDateIn is alarmDate with the zone the alarm's time is read in.
 func (s *Server) alarmDateIn(zone *time.Location, alarm *settings.WakeAlarm) string {
 	now := s.wallClock()
-	if len(alarm.Days) > 0 || !alarm.Enabled || now.Year() < firstPlausibleYear || !s.clockSynced() {
+	if len(alarm.Days) > 0 || !alarm.Enabled || !s.clockSet(now) {
 		return ""
 	}
 

@@ -431,6 +431,9 @@ const da: Messages = {
   alarmDelete: 'Slet vækkeur',
   alarmDeleteBody: 'Vækkeuret kl. {time} på {name} slettes.',
   alarmNeedsUpdate: 'Opdater denne højttaler for at tilføje eller ændre vækkeure.',
+  alarmNoTime:
+    'Denne højttaler har endnu ikke fået klokkeslættet fra internettet. Vækkeure går ikke i gang, før den har det.',
+  alarmNoTimeShort: 'Intet klokkeslæt endnu, går ikke i gang',
   alarmWhenTitle: 'Hvornår?',
   alarmWhenLead: 'Tid og dage. Uden dage ringer det én gang.',
   alarmHour: 'Timer',

@@ -437,6 +437,9 @@ const fi: Messages = {
   alarmDelete: 'Poista herätys',
   alarmDeleteBody: 'Kaiuttimen {name} herätys klo {time} poistetaan.',
   alarmNeedsUpdate: 'Päivitä tämä kaiutin, jotta voit lisätä tai muuttaa herätyksiä.',
+  alarmNoTime:
+    'Tämä kaiutin ei ole vielä saanut kellonaikaa internetistä. Herätykset eivät soi ennen kuin se on saanut sen.',
+  alarmNoTimeShort: 'Ei vielä kellonaikaa, ei soi',
   alarmWhenTitle: 'Milloin?',
   alarmWhenLead: 'Aika ja päivät. Ilman päiviä se soi kerran.',
   alarmHour: 'Tunnit',

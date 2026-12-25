@@ -432,6 +432,9 @@ const sv: Messages = {
   alarmDelete: 'Ta bort alarm',
   alarmDeleteBody: 'Alarmet {time} på {name} tas bort.',
   alarmNeedsUpdate: 'Uppdatera den här högtalaren för att lägga till eller ändra alarm.',
+  alarmNoTime:
+    'Den här högtalaren har inte fått tiden från internet än. Alarm går inte igång förrän den har fått den.',
+  alarmNoTimeShort: 'Ingen tid än, går inte igång',
   alarmWhenTitle: 'När?',
   alarmWhenLead: 'Tid och dagar. Utan dagar ringer det en gång.',
   alarmHour: 'Timmar',

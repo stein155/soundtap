@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { useAlarms } from '../../../../hooks/useAlarms';
 import type { Preset } from '../../../../lib/types';
-import type { AlarmHolder } from '../../../../lib/alarms';
+import { noTime, type AlarmHolder } from '../../../../lib/alarms';
+import { refreshResource } from '../../../../hooks/speaker/store';
 import { AddAlarm } from './AddAlarm';
 import { EditAlarm } from './EditAlarm';
 import { AlarmList } from './List';
@@ -18,6 +19,9 @@ export interface AlarmsProps {
   readonly onBack: () => void;
 }
 
+// How often a speaker without the time is asked whether it has it by now.
+const CLOCK_ASK_MS = 30_000;
+
 // A speaker's alarms: the list, a new one in three steps, and one of them to change. They run
 // on the speaker, so they go off with every phone asleep (ADR 0147). Each is saved on its own.
 export function Alarms({ speaker, name, settings, presets, onBack }: AlarmsProps): ReactElement {
@@ -27,6 +31,15 @@ export function Alarms({ speaker, name, settings, presets, onBack }: AlarmsProps
     page: 'list',
   });
   const toList = () => setAt({ page: 'list' });
+  // The speaker gets the time a while after it starts: asked again so the warning goes.
+  const waits = noTime(settings);
+  useEffect(() => {
+    if (!waits) return undefined;
+    const again = setInterval(() => {
+      void refreshResource('settings', speaker);
+    }, CLOCK_ASK_MS);
+    return () => clearInterval(again);
+  }, [waits, speaker]);
   const place = { speaker, name, presets };
   if (at.page === 'add') return <AddAlarm {...place} onAdd={alarms.add} onBack={toList} />;
   // One deleted from another phone meanwhile is gone here too: the list again.
@@ -36,6 +49,7 @@ export function Alarms({ speaker, name, settings, presets, onBack }: AlarmsProps
       <EditAlarm
         {...place}
         alarm={alarm}
+        noTime={waits}
         onChange={alarms.change}
         onDelete={async () => alarms.remove(alarm)}
         onBack={toList}
@@ -46,6 +60,7 @@ export function Alarms({ speaker, name, settings, presets, onBack }: AlarmsProps
       name={name}
       presets={presets}
       alarms={alarms}
+      noTime={waits}
       onAdd={() => setAt({ page: 'add' })}
       onOpen={({ id }) => setAt({ page: 'alarm', id })}
       onBack={onBack}

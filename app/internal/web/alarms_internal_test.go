@@ -220,7 +220,7 @@ func TestTheAPISaysWhetherTheAlarmsHaveAClock(t *testing.T) {
 	srv, _ := wakeServer(t, wake("a"))
 	handler := srv.Handler()
 
-	for _, at := range []struct {
+	for _, tcase := range []struct {
 		now    time.Time
 		synced bool
 		want   bool
@@ -229,8 +229,8 @@ func TestTheAPISaysWhetherTheAlarmsHaveAClock(t *testing.T) {
 		{december(21), false, false},
 		{time.Date(2015, 1, 1, 7, 0, 0, 0, time.UTC), true, false},
 	} {
-		srv.clock = func() time.Time { return at.now }
-		srv.clockSync = func() bool { return at.synced }
+		srv.clock = func() time.Time { return tcase.now }
+		srv.clockSync = func() bool { return tcase.synced }
 
 		for _, path := range []string{"/api/settings", "/api/alarms"} {
 			var got struct {
@@ -244,9 +244,9 @@ func TestTheAPISaysWhetherTheAlarmsHaveAClock(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if got.ClockSet == nil || *got.ClockSet != at.want {
+			if got.ClockSet == nil || *got.ClockSet != tcase.want {
 				t.Errorf("%s in %d, synced %v: clockSet = %v, want %v",
-					path, at.now.Year(), at.synced, got.ClockSet, at.want)
+					path, tcase.now.Year(), tcase.synced, got.ClockSet, tcase.want)
 			}
 		}
 	}

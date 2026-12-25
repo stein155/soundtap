@@ -40,6 +40,14 @@ func (s *Server) clockSynced() bool {
 	return clocksync.Synced()
 }
 
+// clockSet reports whether now is a time the alarms go by: NTP has set the clock since boot.
+// A clock that never synced reads 1970 or the build date's day, and the one restored from
+// flash after a power cut can be hours behind; stock trusts its clock only after the first
+// NTP sync, and so do the alarms.
+func (s *Server) clockSet(now time.Time) bool {
+	return now.Year() >= firstPlausibleYear && s.clockSynced()
+}
+
 // bluetoothPresent is bluetoothAdapter, or what a test says in its place.
 func (s *Server) bluetoothPresent() bool {
 	if s.btPresent != nil {

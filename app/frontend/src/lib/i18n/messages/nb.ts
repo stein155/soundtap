@@ -431,6 +431,9 @@ const nb: Messages = {
   alarmDelete: 'Slett alarm',
   alarmDeleteBody: 'Alarmen kl. {time} på {name} slettes.',
   alarmNeedsUpdate: 'Oppdater denne høyttaleren for å legge til eller endre alarmer.',
+  alarmNoTime:
+    'Denne høyttaleren har ikke fått klokkeslettet fra internett ennå. Alarmer går ikke av før den har det.',
+  alarmNoTimeShort: 'Ikke noe klokkeslett ennå, går ikke av',
   alarmWhenTitle: 'Når?',
   alarmWhenLead: 'Tid og dager. Uten dager går den av én gang.',
   alarmHour: 'Timer',

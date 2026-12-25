@@ -437,6 +437,9 @@ const ro: Messages = {
   alarmDelete: 'Șterge alarma',
   alarmDeleteBody: 'Alarma de la {time} de pe {name} va fi ștearsă.',
   alarmNeedsUpdate: 'Actualizează acest difuzor pentru a adăuga sau modifica alarme.',
+  alarmNoTime:
+    'Acest difuzor nu are încă ora de pe internet. Alarmele nu vor suna până când nu o are.',
+  alarmNoTimeShort: 'Încă fără oră, nu va suna',
   alarmWhenTitle: 'Când?',
   alarmWhenLead: 'Ora și zilele. Fără zile sună o singură dată.',
   alarmHour: 'Ore',

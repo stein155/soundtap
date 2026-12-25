@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- Alarms: the app warns you when a speaker has no time from the internet yet, after a power cut or on a network without internet time. The Alarms page, each alarm that is on, the page of an alarm and the Alarms row in the settings then say that the speaker has no time yet and that alarms will not ring until it has. Before, such an alarm stayed silent without a word. `/api/settings` and `/api/alarms` now give `clockSet`.
+
 ### Fixed
 
 - A speaker whose saved Wi-Fi settings got damaged on its own storage, for example by a failing memory chip, joins the network that worked last. Before, it opened its setup network and waited there for good, although your network was still saved beside the damaged file.

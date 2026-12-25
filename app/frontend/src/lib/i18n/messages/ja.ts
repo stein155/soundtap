@@ -436,6 +436,9 @@ const ja: Messages = {
   alarmDelete: 'アラームを削除',
   alarmDeleteBody: '{name}の{time}のアラームを削除します。',
   alarmNeedsUpdate: 'アラームを追加・変更するには、このスピーカーをアップデートしてください。',
+  alarmNoTime:
+    'このスピーカーはまだインターネットから時刻を取得していません。取得するまでアラームは鳴りません。',
+  alarmNoTimeShort: '時刻が未設定のため鳴りません',
   alarmWhenTitle: 'いつ鳴らしますか？',
   alarmWhenLead: '時刻と曜日を選びます。曜日を選ばないと1回だけ鳴ります。',
   alarmHour: '時',

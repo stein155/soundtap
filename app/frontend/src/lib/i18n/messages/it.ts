@@ -436,6 +436,9 @@ const it: Messages = {
   alarmDelete: 'Elimina sveglia',
   alarmDeleteBody: 'La sveglia delle {time} su {name} verrà eliminata.',
   alarmNeedsUpdate: 'Aggiorna questo diffusore per aggiungere o modificare le sveglie.',
+  alarmNoTime:
+    'Questo diffusore non ha ancora ricevuto l’ora da Internet. Le sveglie non suoneranno finché non l’avrà.',
+  alarmNoTimeShort: 'Ancora senza ora, non suonerà',
   alarmWhenTitle: 'Quando?',
   alarmWhenLead: 'Ora e giorni. Senza giorni suona una volta sola.',
   alarmHour: 'Ore',

@@ -78,6 +78,8 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	out["display"] = s.settings.Get().Display
 	out["alarm"] = s.settings.Get().AlarmConfig()
 	out["alarms"] = s.settings.Get().WakeAlarms()
+	// No alarm goes off until NTP has set the clock; the app warns at the alarms.
+	out["clockSet"] = s.clockSet(s.wallClock())
 	out["multiroom"] = multiroomPrefsView(s.settings.Get().Multiroom)
 	in := s.settings.Get().Integrations
 	out["integrations"] = map[string]bool{"spotify": in.Spotify(), "airplay": in.AirPlay()}

@@ -187,11 +187,9 @@ func (s *Server) checkAlarm(ctx context.Context, now time.Time) bool {
 	if len(due) == 0 && len(missed) == 0 {
 		return false
 	}
-	// A clock that never synced reads 1970 or the build date's day: its 07:00 is not the
-	// owner's, so it goes off at a random hour. Better silent and logged. The one restored
-	// from flash after a power cut can be hours behind; stock trusts its clock only after the
-	// first NTP sync, and so do the alarms.
-	if now.Year() < firstPlausibleYear || !s.clockSynced() {
+	// On a clock NTP has not set, 07:00 is not the owner's, so the alarm would go off at a
+	// random hour. Better silent and logged; the app says so at the alarm (clockSet).
+	if !s.clockSet(now) {
 		// Only for an alarm that is due: one whose day went by stays in the list until the
 		// clock is set, and a line for it on every tick would fill the logs.
 		if len(due) > 0 {

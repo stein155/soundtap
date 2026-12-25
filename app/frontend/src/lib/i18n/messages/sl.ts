@@ -435,6 +435,9 @@ const sl: Messages = {
   alarmDelete: 'Izbriši budilko',
   alarmDeleteBody: 'Budilka ob {time} na zvočniku {name} bo izbrisana.',
   alarmNeedsUpdate: 'Posodobite ta zvočnik, če želite dodati ali spremeniti budilke.',
+  alarmNoTime:
+    'Ta zvočnik še ni dobil ure z interneta. Dokler je ne dobi, se budilke ne bodo sprožile.',
+  alarmNoTimeShort: 'Ure še ni, ne bo se sprožila',
   alarmWhenTitle: 'Kdaj?',
   alarmWhenLead: 'Ura in dnevi. Brez dni zazvoni enkrat.',
   alarmHour: 'Ure',

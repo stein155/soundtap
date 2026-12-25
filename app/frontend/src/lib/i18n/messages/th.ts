@@ -399,6 +399,8 @@ const th: Messages = {
   alarmDelete: 'ลบนาฬิกาปลุก',
   alarmDeleteBody: 'นาฬิกาปลุกเวลา {time} บน {name} จะถูกลบ',
   alarmNeedsUpdate: 'อัปเดตลำโพงนี้เพื่อเพิ่มหรือเปลี่ยนนาฬิกาปลุก',
+  alarmNoTime: 'ลำโพงนี้ยังไม่ได้รับเวลาจากอินเทอร์เน็ต นาฬิกาปลุกจะไม่ดังจนกว่าจะได้รับเวลา',
+  alarmNoTimeShort: 'ยังไม่มีเวลา จะไม่ดัง',
   alarmWhenTitle: 'เมื่อไร?',
   alarmWhenLead: 'เวลาและวัน หากไม่เลือกวันจะปลุกครั้งเดียว',
   alarmHour: 'ชั่วโมง',

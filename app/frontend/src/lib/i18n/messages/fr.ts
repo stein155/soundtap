@@ -441,6 +441,9 @@ const fr: Messages = {
   alarmDelete: 'Supprimer le réveil',
   alarmDeleteBody: 'Le réveil de {time} sur {name} sera supprimé.',
   alarmNeedsUpdate: 'Mettez cette enceinte à jour pour ajouter ou modifier des réveils.',
+  alarmNoTime:
+    'Cette enceinte n’a pas encore reçu l’heure par Internet. Les réveils ne sonneront pas tant qu’elle ne l’aura pas.',
+  alarmNoTimeShort: 'Pas encore d’heure, ne sonnera pas',
   alarmWhenTitle: 'Quand ?',
   alarmWhenLead: 'Heure et jours. Sans jours, il sonne une seule fois.',
   alarmHour: 'Heures',

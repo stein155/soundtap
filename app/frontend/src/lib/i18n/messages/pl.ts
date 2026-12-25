@@ -435,6 +435,9 @@ const pl: Messages = {
   alarmDelete: 'Usuń budzik',
   alarmDeleteBody: 'Budzik {time} w głośniku {name} zostanie usunięty.',
   alarmNeedsUpdate: 'Zaktualizuj ten głośnik, aby dodawać i zmieniać budziki.',
+  alarmNoTime:
+    'Ten głośnik nie pobrał jeszcze godziny z internetu. Dopóki jej nie pobierze, budziki nie zadzwonią.',
+  alarmNoTimeShort: 'Brak godziny, nie zadzwoni',
   alarmWhenTitle: 'Kiedy?',
   alarmWhenLead: 'Godzina i dni. Bez dni zadzwoni raz.',
   alarmHour: 'Godziny',

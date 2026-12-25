@@ -399,6 +399,8 @@ const zhHant: Messages = {
   alarmDelete: '刪除鬧鐘',
   alarmDeleteBody: '將刪除{name}上 {time} 的鬧鐘。',
   alarmNeedsUpdate: '請更新此揚聲器以新增或變更鬧鐘。',
+  alarmNoTime: '此揚聲器尚未從網際網路取得時間。在取得時間之前，鬧鐘不會響。',
+  alarmNoTimeShort: '尚無時間，不會響',
   alarmWhenTitle: '什麼時候？',
   alarmWhenLead: '時間和日子。不選日子則只響一次。',
   alarmHour: '小時',

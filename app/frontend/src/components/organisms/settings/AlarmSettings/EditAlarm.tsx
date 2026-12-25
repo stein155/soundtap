@@ -30,6 +30,8 @@ const ownVolume = ({ volume = 0 }: WakeAlarm): boolean => volume === 0;
 
 interface Props extends Place {
   readonly alarm: WakeAlarm;
+  // The speaker has no time yet: the alarm will not ring until it has.
+  readonly noTime: boolean;
   readonly onChange: (alarm: WakeAlarm) => Promise<void>;
   readonly onDelete: () => Promise<void>;
   readonly onBack: () => void;
@@ -43,7 +45,7 @@ function ChangePart({
   onChange,
   onBack,
   ...place
-}: Omit<Props, 'onDelete'> & { readonly part: Part }): ReactElement {
+}: Omit<Props, 'onDelete' | 'noTime'> & { readonly part: Part }): ReactElement {
   const { t } = useI18n();
   const { busy, error, run } = useRun();
   // At the speaker's own volume the slider starts at a new alarm's, and Save sets what it shows.
@@ -67,7 +69,7 @@ function ChangePart({
 }
 
 // One alarm: its time and name, the three things to change about it, and the way to delete it.
-export function EditAlarm({ onDelete, onBack, ...props }: Props): ReactElement {
+export function EditAlarm({ onDelete, onBack, noTime, ...props }: Props): ReactElement {
   const { t, lang } = useI18n();
   const { error, run } = useRun();
   const [part, setPart] = useState<Part | null>(null);
@@ -104,6 +106,11 @@ export function EditAlarm({ onDelete, onBack, ...props }: Props): ReactElement {
           onPress={() => setPart('loud')}
         />
       </SetMenu>
+      {noTime && (
+        <Hint error role="alert">
+          {t('alarmNoTime')}
+        </Hint>
+      )}
       {error !== '' && (
         <Hint error role="alert">
           {error}

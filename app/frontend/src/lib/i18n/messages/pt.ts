@@ -440,6 +440,9 @@ const pt: Messages = {
   alarmDelete: 'Remover alarme',
   alarmDeleteBody: 'O alarme das {time} em {name} será removido.',
   alarmNeedsUpdate: 'Atualize este alto-falante para adicionar ou alterar alarmes.',
+  alarmNoTime:
+    'Este alto-falante ainda não recebeu a hora da internet. Os alarmes não tocam enquanto ele não a tiver.',
+  alarmNoTimeShort: 'Ainda sem hora, não vai tocar',
   alarmWhenTitle: 'Quando?',
   alarmWhenLead: 'Hora e dias. Sem dias, toca uma só vez.',
   alarmHour: 'Horas',

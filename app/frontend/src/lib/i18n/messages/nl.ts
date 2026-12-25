@@ -434,6 +434,9 @@ const nl: Messages = {
   alarmDelete: 'Wekker verwijderen',
   alarmDeleteBody: 'De wekker van {time} op {name} wordt verwijderd.',
   alarmNeedsUpdate: 'Werk deze speaker bij om wekkers toe te voegen of aan te passen.',
+  alarmNoTime:
+    'Deze speaker heeft nog geen tijd van internet. Wekkers gaan niet af zolang dat zo is.',
+  alarmNoTimeShort: 'Nog geen tijd, gaat niet af',
   alarmWhenTitle: 'Wanneer?',
   alarmWhenLead: 'Tijd en dagen. Zonder dagen gaat hij één keer af.',
   alarmHour: 'Uren',

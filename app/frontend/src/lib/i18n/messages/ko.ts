@@ -422,6 +422,9 @@ const ko: Messages = {
   alarmDelete: '알람 삭제',
   alarmDeleteBody: '{name}의 {time} 알람이 삭제됩니다.',
   alarmNeedsUpdate: '알람을 추가하거나 변경하려면 이 스피커를 업데이트하세요.',
+  alarmNoTime:
+    '이 스피커는 아직 인터넷에서 시간을 받지 못했습니다. 시간을 받을 때까지 알람이 울리지 않습니다.',
+  alarmNoTimeShort: '아직 시간이 없어 울리지 않음',
   alarmWhenTitle: '언제 울릴까요?',
   alarmWhenLead: '시간과 요일을 선택하세요. 요일이 없으면 한 번만 울립니다.',
   alarmHour: '시',

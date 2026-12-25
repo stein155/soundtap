@@ -20,13 +20,15 @@ import { useRun } from '../../../../hooks/useRun';
 interface RowProps {
   readonly alarm: WakeAlarm;
   readonly plays: string;
+  // The speaker has no time yet: an alarm that is on says that it will not ring.
+  readonly noTime: boolean;
   readonly onToggle: () => void;
   // Opens it; a speaker with a single alarm of old only switches it.
   readonly onOpen: (() => void) | undefined;
 }
 
 // One alarm: its time, what it is for, when it goes off and what it plays, and its switch.
-function AlarmRow({ alarm, plays, onToggle, onOpen }: RowProps): ReactElement {
+function AlarmRow({ alarm, plays, noTime, onToggle, onOpen }: RowProps): ReactElement {
   const { t, lang } = useI18n();
   const off = !alarm.enabled && a.off;
   const time = clockOf(alarm.time);
@@ -37,6 +39,7 @@ function AlarmRow({ alarm, plays, onToggle, onOpen }: RowProps): ReactElement {
       <Text style={[a.line, !alarm.name && a.unnamed, off]}>
         {`${daysText(alarm.days, lang, t)} · ${plays}`}
       </Text>
+      {noTime && alarm.enabled && <Text style={[a.line, a.wait]}>{t('alarmNoTimeShort')}</Text>}
     </>
   );
   return (
@@ -68,6 +71,7 @@ export function AlarmList({
   name,
   presets,
   alarms: { list, many, change },
+  noTime,
   onAdd,
   onOpen,
   onBack,
@@ -75,6 +79,7 @@ export function AlarmList({
   readonly name: string;
   readonly presets: readonly (Preset | null)[];
   readonly alarms: Alarms;
+  readonly noTime: boolean;
   readonly onAdd: () => void;
   readonly onOpen: (alarm: WakeAlarm) => void;
   readonly onBack: () => void;
@@ -90,11 +95,17 @@ export function AlarmList({
             key={alarm.id}
             alarm={alarm}
             plays={alarmPlays(alarm, presets, t)}
+            noTime={noTime}
             onToggle={() => run(async () => change({ ...alarm, enabled: !alarm.enabled }))}
             onOpen={many ? () => onOpen(alarm) : undefined}
           />
         ))}
       </SetMenu>
+      {noTime && (
+        <Hint error role="alert">
+          {t('alarmNoTime')}
+        </Hint>
+      )}
       {error !== '' && (
         <Hint error role="alert">
           {error}

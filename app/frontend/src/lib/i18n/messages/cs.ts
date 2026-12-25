@@ -430,6 +430,9 @@ const cs: Messages = {
   alarmDelete: 'Smazat budík',
   alarmDeleteBody: 'Budík v {time} na reproduktoru {name} bude smazán.',
   alarmNeedsUpdate: 'Chcete-li přidávat nebo měnit budíky, aktualizujte tento reproduktor.',
+  alarmNoTime:
+    'Tento reproduktor zatím nezískal čas z internetu. Dokud ho nezíská, budíky se nespustí.',
+  alarmNoTimeShort: 'Čas zatím chybí, nespustí se',
   alarmWhenTitle: 'Kdy?',
   alarmWhenLead: 'Čas a dny. Bez dnů zazvoní jednou.',
   alarmHour: 'Hodiny',

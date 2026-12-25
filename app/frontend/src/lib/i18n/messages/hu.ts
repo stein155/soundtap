@@ -442,6 +442,9 @@ const hu: Messages = {
   alarmDelete: 'Ébresztő törlése',
   alarmDeleteBody: 'A(z) {name} {time}-es ébresztője törlődik.',
   alarmNeedsUpdate: 'Frissítse ezt a hangszórót az ébresztők hozzáadásához vagy módosításához.',
+  alarmNoTime:
+    'Ez a hangszóró még nem kapta meg a pontos időt az internetről. Amíg nem kapja meg, az ébresztők nem szólalnak meg.',
+  alarmNoTimeShort: 'Még nincs pontos idő, nem szólal meg',
   alarmWhenTitle: 'Mikor?',
   alarmWhenLead: 'Időpont és napok. Napok nélkül egyszer szól.',
   alarmHour: 'Óra',

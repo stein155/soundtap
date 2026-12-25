@@ -4210,6 +4210,10 @@
                       "items": {
                         "$ref": "#/components/schemas/WakeAlarm"
                       }
+                    },
+                    "clockSet": {
+                      "type": "boolean",
+                      "description": "Whether the speaker has had the time from the internet (NTP) since it started. While false no alarm goes off, and an alarm that goes off once gets no date. A speaker from before this field does not send it."
                     }
                   },
                   "required": ["alarms"]
@@ -7472,6 +7476,10 @@
               "$ref": "#/components/schemas/WakeAlarm"
             },
             "description": "Every alarm, earliest first; written with /api/devices/{device}/alarms."
+          },
+          "clockSet": {
+            "type": "boolean",
+            "description": "Whether the speaker has had the time from the internet (NTP) since it started. While false no alarm goes off, and an alarm that goes off once gets no date. A speaker from before this field does not send it."
           },
           "multiroom": {
             "type": "object",

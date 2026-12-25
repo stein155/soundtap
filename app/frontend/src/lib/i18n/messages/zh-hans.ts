@@ -397,6 +397,8 @@ const zhHans: Messages = {
   alarmDelete: '删除闹钟',
   alarmDeleteBody: '将删除{name}上 {time} 的闹钟。',
   alarmNeedsUpdate: '请更新此扬声器以添加或更改闹钟。',
+  alarmNoTime: '此扬声器尚未从互联网获取时间。在获取时间之前，闹钟不会响。',
+  alarmNoTimeShort: '尚无时间，不会响',
   alarmWhenTitle: '什么时候？',
   alarmWhenLead: '时间和日期。不选日期则只响一次。',
   alarmHour: '小时',

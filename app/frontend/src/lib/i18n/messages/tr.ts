@@ -432,6 +432,8 @@ const tr: Messages = {
   alarmDelete: 'Alarmı sil',
   alarmDeleteBody: '{name} hoparlöründeki {time} alarmı silinecek.',
   alarmNeedsUpdate: 'Alarm eklemek veya değiştirmek için bu hoparlörü güncelleyin.',
+  alarmNoTime: 'Bu hoparlör saati henüz internetten almadı. Saati alana kadar alarmlar çalmaz.',
+  alarmNoTimeShort: 'Henüz saat yok, çalmayacak',
   alarmWhenTitle: 'Ne zaman?',
   alarmWhenLead: 'Saat ve günler. Gün seçilmezse bir kez çalar.',
   alarmHour: 'Saat',

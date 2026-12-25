@@ -59,6 +59,8 @@ export const a = StyleSheet.create({
   },
   unnamed: { marginTop: 8 },
   off: { color: color.ink3 },
+  // That it will not ring, as an error is said.
+  wait: { color: color.danger },
   switch: {
     ...asDiv,
     flexShrink: 0,

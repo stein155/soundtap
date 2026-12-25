@@ -22,7 +22,7 @@ import { useUpdateAvailable } from '../../../../hooks/useUpdateAvailable';
 import { useI18n } from '../../../../lib/i18n';
 import type { BassCaps, NetworkInfo, Settings, Soundbar } from '../../../../lib/types';
 import { versionLabel } from '../../../../lib/version';
-import { alarmsOf, alarmsSummary } from '../../../../lib/alarms';
+import { alarmsOf, alarmsSummary, noTime } from '../../../../lib/alarms';
 import { bluetoothSummary, hasBass, networkSummary } from '../../../../lib/summaries';
 import { formatBass } from '../../../../lib/format';
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
@@ -146,7 +146,7 @@ function AlarmsRow({
       <SetItem
         icon="alarm"
         label={t('alarms')}
-        meta={alarmsSummary(alarmsOf(settings).list, t)}
+        meta={alarmsSummary(alarmsOf(settings).list, t, noTime(settings))}
         onPress={onToggle}
       />
       {open && (

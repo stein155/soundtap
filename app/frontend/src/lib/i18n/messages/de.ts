@@ -445,6 +445,9 @@ const de: Messages = {
   alarmDelete: 'Wecker löschen',
   alarmDeleteBody: 'Der Wecker um {time} auf {name} wird gelöscht.',
   alarmNeedsUpdate: 'Aktualisieren Sie diesen Lautsprecher, um Wecker hinzuzufügen oder zu ändern.',
+  alarmNoTime:
+    'Dieser Lautsprecher hat noch keine Uhrzeit aus dem Internet. Wecker klingeln erst, wenn er sie hat.',
+  alarmNoTimeShort: 'Noch keine Uhrzeit, klingelt nicht',
   alarmWhenTitle: 'Wann?',
   alarmWhenLead: 'Uhrzeit und Tage. Ohne Tage klingelt er einmal.',
   alarmHour: 'Stunden',

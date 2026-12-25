@@ -427,6 +427,8 @@ const en = {
   alarmDelete: 'Delete alarm',
   alarmDeleteBody: 'The {time} alarm on {name} is deleted.',
   alarmNeedsUpdate: 'Update this speaker to add or change alarms.',
+  alarmNoTime: 'This speaker has no time from the internet yet. Alarms will not ring until it has.',
+  alarmNoTimeShort: 'No time yet, will not ring',
   alarmWhenTitle: 'When?',
   alarmWhenLead: 'Time and days. Without days it goes off once.',
   alarmHour: 'Hours',

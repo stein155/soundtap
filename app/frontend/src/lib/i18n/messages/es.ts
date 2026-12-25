@@ -436,6 +436,9 @@ const es: Messages = {
   alarmDelete: 'Eliminar alarma',
   alarmDeleteBody: 'Se eliminará la alarma de las {time} en {name}.',
   alarmNeedsUpdate: 'Actualiza este altavoz para añadir o cambiar alarmas.',
+  alarmNoTime:
+    'Este altavoz todavía no tiene la hora de internet. Las alarmas no sonarán hasta que la tenga.',
+  alarmNoTimeShort: 'Aún sin hora, no sonará',
   alarmWhenTitle: '¿Cuándo?',
   alarmWhenLead: 'Hora y días. Sin días suena una sola vez.',
   alarmHour: 'Horas',

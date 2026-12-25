@@ -256,8 +256,8 @@ update checks/downloads. AirPlay with a local source, Bluetooth, AUX, your own m
 and multiroom use the home network; an online sender or service still needs its own internet
 connection. With no time sync, the speaker may not have an accurate clock after power loss.
 Until its clock has been set after a start, the speaker skips its alarms, shows no standby clock
-(SoundTouch 20) and does not check for updates; the Updates page then says the clock is not
-set yet.
+(SoundTouch 20) and does not check for updates; the Alarms page then says that
+the speaker has no time yet, and the Updates page that the clock is not set yet.
 
 ### Does it phone home?
 

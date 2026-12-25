@@ -4599,6 +4599,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             alarms: components["schemas"]["WakeAlarm"][];
+                            /** @description Whether the speaker has had the time from the internet (NTP) since it started. While false no alarm goes off, and an alarm that goes off once gets no date. A speaker from before this field does not send it. */
+                            clockSet?: boolean;
                         };
                     };
                 };
@@ -7209,6 +7211,8 @@ export interface components {
             alarm: components["schemas"]["Alarm"];
             /** @description Every alarm, earliest first; written with /api/devices/{device}/alarms. */
             alarms: components["schemas"]["WakeAlarm"][];
+            /** @description Whether the speaker has had the time from the internet (NTP) since it started. While false no alarm goes off, and an alarm that goes off once gets no date. A speaker from before this field does not send it. */
+            clockSet?: boolean;
             multiroom: {
                 keepGroups: boolean;
                 syncVolume: boolean;

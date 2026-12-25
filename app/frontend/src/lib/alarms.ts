@@ -32,7 +32,13 @@ export const SOFT_MINUTES = 5;
 export interface AlarmHolder {
   readonly alarm: AlarmConfig;
   readonly alarms?: readonly WakeAlarm[];
+  // false until the speaker has the time from the internet; one from before it said so
+  // leaves it out.
+  readonly clockSet?: boolean | undefined;
 }
+
+// No alarm goes off yet: the speaker says that its clock has not been set.
+export const noTime = ({ clockSet }: Pick<AlarmHolder, 'clockSet'>): boolean => clockSet === false;
 
 // A speaker's alarms, earliest first. One on a SoundTap from before the list has a single
 // alarm, for every day; `many` is false there, and the page only switches it on and off.
@@ -85,9 +91,11 @@ export const alarmPlays = (
   t: TranslateFn
 ): string => alarm.item?.name ?? alarmPreset(alarm, presets)?.name ?? t('alarmTone');
 
-// The settings row: the times of the alarms that are on, or "Off".
-export function alarmsSummary(alarms: readonly WakeAlarm[], t: TranslateFn): string {
+// The settings row: the times of the alarms that are on, or "Off". On a speaker without
+// the time (noTime) it says that they will not ring.
+export function alarmsSummary(alarms: readonly WakeAlarm[], t: TranslateFn, waits = false): string {
   const on = alarms.filter((alarm) => alarm.enabled).map((alarm) => clockOf(alarm.time));
   if (on.length === 0) return t('off');
+  if (waits) return t('alarmNoTimeShort');
   return on.slice(0, ROW_TIMES).join(', ') + (on.length > ROW_TIMES ? '…' : '');
 }
