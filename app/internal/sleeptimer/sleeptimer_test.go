@@ -156,3 +156,23 @@ func TestReplaceReachesAFireInProgress(t *testing.T) {
 		}
 	}
 }
+
+// A phone counts the timer down by its own clock. The speaker's can be hours or months
+// behind until NTP sets it, so the view also says how long is left, which no clock decides.
+func TestViewSaysHowLongIsLeft(t *testing.T) {
+	t.Parallel()
+
+	var timer sleeptimer.Timer
+
+	if left, ok := timer.View()["secondsLeft"].(int); !ok || left != 0 {
+		t.Fatalf("no timer: secondsLeft = %v, want 0", timer.View()["secondsLeft"])
+	}
+
+	timer.Set(30, time.Minute, time.Second, func(context.Context, int) error { return nil })
+	defer timer.Cancel()
+
+	left, ok := timer.View()["secondsLeft"].(int)
+	if !ok || left < 30*60-5 || left > 30*60 {
+		t.Fatalf("secondsLeft = %v, want the half hour", timer.View()["secondsLeft"])
+	}
+}

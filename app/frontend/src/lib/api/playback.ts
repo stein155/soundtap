@@ -159,6 +159,9 @@ export async function setPower(on: boolean, speaker?: string): Promise<unknown> 
 export interface SleepState {
   minutes: number;
   endsAt: string; // RFC 3339, '' when no timer runs
+  // How long is left. endsAt is by the speaker's clock, which is not the phone's until the
+  // internet has set it. A SoundTap from before this field sends only endsAt.
+  secondsLeft?: number;
 }
 
 export async function getSleep(speaker?: string): Promise<SleepState | null> {

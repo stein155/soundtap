@@ -24,6 +24,20 @@ describe('useSleepTimer', () => {
     expect(result.current.timer).toBeNull();
   });
 
+  it("counts down by what the speaker says is left, not by the speaker's clock", async () => {
+    vi.useFakeTimers();
+    // A speaker without internet time: its clock stands months back, and so does its endsAt.
+    const endsAt = new Date(Date.now() - 90 * 24 * 3600_000).toISOString();
+    vi.mocked(api.getSleep)
+      .mockReset()
+      .mockResolvedValue({ minutes: 30, endsAt, secondsLeft: 1800 });
+    const { result } = renderHook(() => useSleepTimer('Kitchen', true));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    const left = (result.current.timer?.endsAt ?? 0) - Date.now();
+    expect(left).toBeGreaterThan(29 * 60000);
+    expect(left).toBeLessThanOrEqual(30 * 60000);
+  });
+
   it('keeps a timer started while the opening read was still out', async () => {
     let answer: (s: api.SleepState) => void = vi.fn();
     vi.mocked(api.getSleep)
