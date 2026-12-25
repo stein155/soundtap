@@ -253,7 +253,7 @@ func TestParkedAnchorIsStillThisSpeaker(t *testing.T) {
 	local.LastSeen.Sec = time.Now().Add(-8 * 24 * time.Hour).Unix()
 	status := snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: []snapcast.ClientInfo{local}}}}
 
-	rows := Clients(status, "soundtap-local", nil, "Kitchen", 30)
+	rows := Clients(status, "soundtap-local", nil, "Kitchen", 30, nil)
 	if len(rows) != 1 || !rows[0].Current || !rows[0].Connected || rows[0].LastSeenAgo != 0 ||
 		rows[0].GroupID != "g" {
 		t.Fatalf("rows %+v, want this speaker connected in group g", rows)

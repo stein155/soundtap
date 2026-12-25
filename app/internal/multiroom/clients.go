@@ -28,8 +28,9 @@ const (
 	KindSnapcast = "snapcast"
 )
 
-// kindOf is the kind of the snapcast client clientID: a speaker by its host id, or
-// another Snapcast device (a phone or TV app, snapclient on a computer).
+// kindOf is the kind of the snapcast client clientID by its host id: a speaker, or another
+// Snapcast device (a phone or TV app, snapclient on a computer). Clients lists a connected
+// client named as a speaker that is not one (Speaker) as another device.
 func kindOf(clientID string) string {
 	if Foreign(clientID) {
 		return KindSnapcast
@@ -88,9 +89,11 @@ func MarkLeader(rows []Client, host, deviceID string) {
 
 // Clients lists every client of status, with this speaker (localID) first when snapserver
 // has not seen its client yet. names is what discovery calls each speaker, by device id;
-// localName is this speaker's own name ("" when not set) and localVolume its volume.
+// localName is this speaker's own name ("" when not set) and localVolume its volume; speakers
+// is where discovery sees each speaker (Speaker).
 func Clients(
 	status snapcast.Status, localID string, names map[string]string, localName string, localVolume int,
+	speakers Speakers,
 ) []Client {
 	localGroup, _ := FindClient(status, localID)
 	rows := make([]Client, 0)
@@ -100,7 +103,13 @@ func Clients(
 		for i := range group.Clients {
 			client := &group.Clients[i]
 			localSeen = localSeen || client.ID == localID
-			rows = append(rows, clientRow(client, group.ID, localID, localGroup, names, localName))
+
+			row := clientRow(client, group.ID, localID, localGroup, names, localName)
+			if client.Connected && !Speaker(client, localID, speakers) {
+				row.Kind = KindSnapcast
+			}
+
+			rows = append(rows, row)
 		}
 	}
 	// One speaker, one row. Changing a speaker's snapclient host id -- which is what

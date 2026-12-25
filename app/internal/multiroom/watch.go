@@ -47,7 +47,7 @@ func SyncListeners(ctx context.Context, env Env) {
 		}
 	}
 
-	listening := HasListener(status, env.LocalID)
+	listening := HasListener(status, env.LocalID, env.DeviceIP)
 	env.Active(listening)
 
 	if env.Serve != nil {
@@ -106,7 +106,7 @@ func MuteOutsiders(ctx context.Context, env *Env, status *snapcast.Status) {
 
 		for c := range group.Clients {
 			client := &group.Clients[c]
-			if !client.Connected || client.Config.Volume.Muted || !Foreign(client.ID) {
+			if !client.Connected || client.Config.Volume.Muted || Speaker(client, env.LocalID, env.DeviceIP) {
 				continue
 			}
 
@@ -200,10 +200,11 @@ func SyncLatencies(ctx context.Context, env Env, status snapcast.Status) {
 	}
 
 	for _, group := range status.Groups {
-		for _, client := range group.Clients {
+		for i := range group.Clients {
+			client := &group.Clients[i]
 			// Another Snapcast device has no SoundTap API to ask, and its own player
 			// accounts for its output chain: it keeps the latency it has.
-			if !client.Connected || client.ID == env.LocalID || Foreign(client.ID) {
+			if !client.Connected || client.ID == env.LocalID || !Speaker(client, env.LocalID, env.DeviceIP) {
 				continue
 			}
 
@@ -258,7 +259,7 @@ func Leads(ctx context.Context, env Env) bool {
 		return false
 	}
 
-	return HasListener(status, env.LocalID)
+	return HasListener(status, env.LocalID, env.DeviceIP)
 }
 
 // LeaderReachable reports whether a leader's snapserver answers.

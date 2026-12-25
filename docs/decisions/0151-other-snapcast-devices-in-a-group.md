@@ -40,5 +40,12 @@ next to the speakers, and later other kinds of device too.
 
 Any device on the home network can connect to a leading speaker and appear in its list, as any
 device there can already open its web page. It stays silent and outside the group until someone
-adds it. A single speaker that leads nothing is not findable: an owner groups two speakers
-first.
+adds it. That silence is snapserver's: it sends no audio to a muted client (`send_to_muted` is
+off), and before the mute a new client gets the stream at volume 0, which only a player that
+obeys the volume keeps silent. So while the speaker leads, any host on the LAN can receive the
+group's audio on 1704 from its connect until soundtapd mutes it (on snapserver's connect notice,
+at the latest on the next 3 s tick), and again whenever the owner adds it. Naming itself
+`soundtap-<id>` does not make a host a speaker: soundtapd takes a client for a SoundTap speaker
+only when discovery sees speaker `<id>` at the address the client connects from, so an impostor
+is muted, listed under *Other devices* and does not keep the speaker leading. A single speaker
+that leads nothing is not findable: an owner groups two speakers first.

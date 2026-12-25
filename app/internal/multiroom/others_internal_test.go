@@ -65,6 +65,7 @@ func (f *othersFake) DeleteClient(_ context.Context, id string) error {
 func othersClient(id string, connected, muted bool) snapcast.ClientInfo {
 	info := snapClient(id, connected)
 	info.Config.Volume = snapcast.Volume{Percent: 50, Muted: muted}
+	info.Host.IP = "addr-" + id
 
 	return info
 }
@@ -73,6 +74,8 @@ func othersClient(id string, connected, muted bool) snapcast.ClientInfo {
 func othersEnv(fake *othersFake, active, serve *[]bool, asked *[]string) Env {
 	env := testEnv()
 	env.Snapcast, env.LocalID = fake, "soundtap-local"
+	// Discovery sees every speaker of these tests at the address it connects from.
+	env.DeviceIP = func(id string) string { return "addr-soundtap-" + id }
 	env.Active = func(on bool) { *active = append(*active, on) }
 	env.Serve = func(_ context.Context, on bool) { *serve = append(*serve, on) }
 	env.Downstream = func(_ context.Context, ip string) (int, error) {
@@ -92,11 +95,15 @@ func TestSyncListenersMutesAnOutsider(t *testing.T) {
 
 	phone := othersClient("4f2c9a1e-phone", true, false)
 	phone.Host.IP = "192.0.2.30"
+	// A LAN host that names itself like a speaker discovery knows elsewhere is no speaker.
+	impostor := othersClient("soundtap-keuken2", true, false)
+	impostor.Host.IP = "192.0.2.31"
 	fake := &othersFake{status: snapcast.Status{Groups: []snapcast.Group{
 		{ID: "g-local", Clients: []snapcast.ClientInfo{
 			othersClient("soundtap-local", true, true), othersClient("soundtap-keuken", true, false),
 		}},
 		{ID: "g-phone", Clients: []snapcast.ClientInfo{phone}},
+		{ID: "g-impostor", Clients: []snapcast.ClientInfo{impostor}},
 		{ID: "g-other", Clients: []snapcast.ClientInfo{othersClient("soundtap-tv", true, false)}},
 	}}}
 
@@ -107,15 +114,16 @@ func TestSyncListenersMutesAnOutsider(t *testing.T) {
 
 	SyncListeners(context.Background(), othersEnv(fake, &active, &serve, &asked))
 
-	if !slices.Equal(fake.muted, []string{"4f2c9a1e-phone"}) {
-		t.Fatalf("muted %v, want only the phone", fake.muted)
+	if !slices.Equal(fake.muted, []string{"4f2c9a1e-phone", "soundtap-keuken2"}) {
+		t.Fatalf("muted %v, want the phone and the impostor", fake.muted)
 	}
 
 	if !slices.Equal(active, []bool{true}) || !slices.Equal(serve, []bool{true}) {
 		t.Fatalf("active %v serve %v, want the group with its follower served", active, serve)
 	}
 	// A phone has no SoundTap API to ask for its chain, and plays on time by itself.
-	if slices.Contains(asked, "192.0.2.30") || slices.Contains(fake.latency, "4f2c9a1e-phone") {
+	if slices.Contains(asked, "192.0.2.30") || slices.Contains(fake.latency, "4f2c9a1e-phone") ||
+		slices.Contains(asked, "192.0.2.31") {
 		t.Fatalf("asked %v for a downstream, set latency on %v", asked, fake.latency)
 	}
 }
@@ -244,19 +252,26 @@ func TestForget(t *testing.T) {
 func TestClientsNameTheirKind(t *testing.T) {
 	t.Parallel()
 
-	var phone, speaker snapcast.ClientInfo
+	var phone, speaker, impostor snapcast.ClientInfo
 
 	phone.ID, phone.Host.Name, phone.Connected = "4f1c-uuid", "Pixel 8", true
-	speaker.ID, speaker.Connected = "soundtap-keuken", true
-	status := snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: []snapcast.ClientInfo{phone, speaker}}}}
+	speaker.ID, speaker.Connected, speaker.Host.IP = "soundtap-keuken", true, "192.0.2.10"
+	impostor.ID, impostor.Connected, impostor.Host.IP = "soundtap-woonkamer", true, "192.0.2.66"
+	status := snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: []snapcast.ClientInfo{
+		phone, speaker, impostor,
+	}}}}
+	speakers := func(id string) string {
+		return map[string]string{"keuken": "192.0.2.10", "woonkamer": "192.0.2.11"}[id]
+	}
 
 	kinds := map[string]string{}
-	for _, row := range Clients(status, "soundtap-zolder", nil, "", 0) {
+	for _, row := range Clients(status, "soundtap-zolder", nil, "", 0, speakers) {
 		kinds[row.ID] = row.Kind
 	}
 
 	want := map[string]string{
 		"soundtap-zolder": KindSoundTap, "soundtap-keuken": KindSoundTap, "4f1c-uuid": KindSnapcast,
+		"soundtap-woonkamer": KindSnapcast,
 	}
 	if len(kinds) != len(want) {
 		t.Fatalf("kinds = %v, want %v", kinds, want)

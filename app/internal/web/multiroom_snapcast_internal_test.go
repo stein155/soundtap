@@ -2075,6 +2075,11 @@ func TestLeaderSyncsFollowerLatency(t *testing.T) {
 	leader.peer.port = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
 	leader.log = slog.New(slog.DiscardHandler)
 	leader.ReconfigureForTest(func(o *Options) { o.Multiroom.Backend, o.Multiroom.LocalID = fake, "local" })
+	// Discovery sees the follower where it connects from: a speaker, so it is asked.
+	leader.SetDevice(Device{
+		ID: "st10", Name: "Werkkamer", IP: "127.0.0.1", Port: 0, Model: "", Firmware: "",
+		Departure: false, Capabilities: nil,
+	})
 
 	client := func(id string, connected bool) snapcast.ClientInfo {
 		var c snapcast.ClientInfo

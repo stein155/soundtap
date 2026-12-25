@@ -80,12 +80,15 @@ func FindClientVolume(status snapcast.Status, id string) (snapcast.Volume, bool)
 // client that is not a SoundTap speaker and is outside this speaker's group does not count:
 // a phone left connected but never turned on in the Group page must not keep a speaker
 // leading by itself. One the owner added and then muted is still in the group, and counts.
-func HasListener(status snapcast.Status, localID string) bool {
+func HasListener(status snapcast.Status, localID string, speakers Speakers) bool {
 	localGroup, _ := FindClient(status, localID)
 
 	for _, group := range status.Groups {
-		for _, client := range group.Clients {
-			outsider := Foreign(client.ID) && client.Config.Volume.Muted && (localGroup == "" || group.ID != localGroup)
+		for i := range group.Clients {
+			client := &group.Clients[i]
+
+			outsider := !Speaker(client, localID, speakers) && client.Config.Volume.Muted &&
+				(localGroup == "" || group.ID != localGroup)
 			if client.Connected && client.ID != localID && !outsider {
 				return true
 			}
@@ -95,6 +98,31 @@ func HasListener(status snapcast.Status, localID string) bool {
 	return false
 }
 
-// Foreign reports whether snapcast client id is not a SoundTap speaker: a Snapcast app on a
-// phone or TV, or snapclient on a computer, that connected to this speaker's server.
+// Foreign reports whether snapcast client id is not named as a SoundTap speaker: a Snapcast app
+// on a phone or TV, or snapclient on a computer, that connected to this speaker's server. The
+// name alone proves nothing (any snapclient can start with --hostID soundtap-x); what decides
+// whether a connected client is muted or keeps the speaker leading is Speaker.
 func Foreign(clientID string) bool { return DeviceIDFor(clientID) == "" }
+
+// Speakers gives the address discovery last saw SoundTap speaker deviceID at, "" when it
+// knows none (web's deviceIP).
+type Speakers func(deviceID string) string
+
+// Speaker reports whether client is a SoundTap speaker: this speaker's own client (localID),
+// or a client named soundtap-<id> that connected from the address discovery knows speaker
+// <id> at. A LAN host that only names itself that way is not one, and is muted like any
+// other device until it is added.
+func Speaker(client *snapcast.ClientInfo, localID string, speakers Speakers) bool {
+	if client.ID == localID {
+		return true
+	}
+
+	deviceID := DeviceIDFor(client.ID)
+	if deviceID == "" || speakers == nil {
+		return false
+	}
+
+	ip := speakers(deviceID)
+
+	return ip != "" && ip == client.Host.IP
+}

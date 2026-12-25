@@ -93,12 +93,35 @@ func TestFollowerInItsOwnGroupCountsAsListener(t *testing.T) {
 	solo := snapcast.Status{Groups: []snapcast.Group{
 		{ID: "a", Clients: []snapcast.ClientInfo{self}}, {ID: "b", Clients: []snapcast.ClientInfo{gone}},
 	}}
-	if multiroom.HasListener(solo, self.ID) {
+	if multiroom.HasListener(solo, self.ID, nil) {
 		t.Fatal("a disconnected client switched the tap on")
 	}
 
 	solo.Groups = append(solo.Groups, snapcast.Group{ID: "c", Clients: []snapcast.ClientInfo{follower}})
-	if !multiroom.HasListener(solo, self.ID) {
+	if !multiroom.HasListener(solo, self.ID, nil) {
 		t.Fatal("a follower in its own group was missed")
+	}
+}
+
+// A muted client outside the group that only names itself like a speaker keeps nobody
+// leading; the speaker discovery sees at that address does.
+func TestMutedImpostorIsNoListener(t *testing.T) {
+	t.Parallel()
+
+	self := snapClient("soundtap-leader", true)
+	muted := snapClient("soundtap-keuken", true)
+	muted.Config.Volume.Muted, muted.Host.IP = true, "192.0.2.66"
+	status := snapcast.Status{Groups: []snapcast.Group{
+		{ID: "a", Clients: []snapcast.ClientInfo{self}}, {ID: "b", Clients: []snapcast.ClientInfo{muted}},
+	}}
+	speakers := func(string) string { return "192.0.2.10" }
+
+	if multiroom.HasListener(status, self.ID, speakers) {
+		t.Fatal("a muted impostor kept the speaker leading")
+	}
+
+	status.Groups[1].Clients[0].Host.IP = "192.0.2.10"
+	if !multiroom.HasListener(status, self.ID, speakers) {
+		t.Fatal("a muted speaker in a group of its own was missed")
 	}
 }
