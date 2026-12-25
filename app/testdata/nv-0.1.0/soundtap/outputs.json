@@ -6,6 +6,7 @@
       "name": "Study",
       "addr": "192.168.1.21:7000",
       "authSetup": true,
+      "airPlay2": false,
       "on": true,
       "percent": 35,
       "muted": true,
