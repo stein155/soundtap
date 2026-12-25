@@ -27,7 +27,7 @@ type Tapper interface {
 
 // MixTapper is a Tapper that also takes each block as it was mixed: at SampleRate on every
 // model, before the conversion to the model's own rate, and like Tap's block before bass and
-// without an announcement. It is what an output of another kind plays (ADR 0151). TapMix
+// without an announcement. It is what an output of another kind plays (ADR 0152). TapMix
 // must not wait: it runs on the Mixer's own goroutine.
 type MixTapper interface {
 	TapMix(p []byte)

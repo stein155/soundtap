@@ -3,7 +3,7 @@
 
 // Package outputs plays what this speaker plays on devices of another kind: AirPlay
 // speakers of other makers. Each is a row in the multiroom list with its own switch,
-// volume and delay, kept in one file. See ADR 0151.
+// volume and delay, kept in one file. See ADR 0152.
 package outputs
 
 import (

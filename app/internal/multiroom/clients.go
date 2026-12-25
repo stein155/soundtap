@@ -22,7 +22,7 @@ type Backend interface {
 // The kinds of device in the /api/multiroom list. A SoundTap speaker plays along as a
 // speaker; every other kind is listed on the Group page under other devices, with the same
 // switch, volume and forget for each. An AirPlay speaker of another maker is an output of
-// this speaker (package outputs, ADR 0151); later kinds of output add a kind here.
+// this speaker (package outputs, ADR 0152); later kinds of output add a kind here.
 const (
 	KindSoundTap = "soundtap"
 	KindSnapcast = "snapcast"

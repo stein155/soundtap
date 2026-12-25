@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // Package raop sends audio to an AirPlay speaker of another maker with the classic protocol
-// (RAOP, "AirPlay 1"), so it can play along with a group. See ADR 0151.
+// (RAOP, "AirPlay 1"), so it can play along with a group. See ADR 0152.
 //
 // A session is an RTSP connection (announce, setup, record, the volume, teardown) and three
 // UDP ports: audio as RTP packets of 352 frames, a timing port that answers the receiver's

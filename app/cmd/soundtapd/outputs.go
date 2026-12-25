@@ -15,7 +15,7 @@ import (
 )
 
 // mixOutputs is where tapWriter.TapMix passes the mix on to: the outputs of another kind
-// (AirPlay speakers of other makers, ADR 0151). Nil until startOutputs.
+// (AirPlay speakers of other makers, ADR 0152). Nil until startOutputs.
 //
 //nolint:gochecknoglobals // process-wide: the pump builds a new tapWriter at every sink open
 var mixOutputs atomic.Pointer[outputs.Hub]
