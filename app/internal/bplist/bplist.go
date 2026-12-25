@@ -86,7 +86,7 @@ func Encode(v any) ([]byte, error) {
 		return nil, err
 	}
 
-	if len(enc.offsets) > math.MaxUint16 || len(enc.out) > math.MaxUint32 {
+	if len(enc.offsets) > math.MaxUint16 || int64(len(enc.out)) > math.MaxUint32 {
 		return nil, fmt.Errorf("%w: %d objects", ErrValue, len(enc.offsets))
 	}
 
