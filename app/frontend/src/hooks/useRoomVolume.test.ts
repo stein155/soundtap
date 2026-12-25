@@ -85,7 +85,7 @@ describe('useRoomVolume', () => {
   // that leaves its level as it was: the row shows the level the speaker answers it set.
   it('shows another room at the level its maximum volume held it to', async () => {
     const api = await import('../lib/api');
-    vi.mocked(api.setVolume).mockImplementation(async () => Promise.resolve({ volume: 40 }));
+    vi.mocked(api.setVolume).mockImplementationOnce(async () => Promise.resolve({ volume: 40 }));
     const patch = vi.fn();
     const s = group(['a', 'b'], 40, vi.fn(), patch);
     const { result } = renderHook(() => useRoomVolume(s, false));
@@ -97,7 +97,7 @@ describe('useRoomVolume', () => {
   it('leaves a room alone when the answer is to a level it has since moved on from', async () => {
     const api = await import('../lib/api');
     const answers: ((body: unknown) => void)[] = [];
-    vi.mocked(api.setVolume).mockImplementation(
+    vi.mocked(api.setVolume).mockImplementationOnce(
       async () => new Promise((done) => answers.push(done))
     );
     const patch = vi.fn();
