@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Apps smoke, desktop
+
+# Drives the built desktop app on Linux under Xvfb against the demo speaker
+# (docs/tools/demo-server.mjs), through tauri-driver, the WebDriver of the app's own web view:
+# first start, the mDNS search that finds the speaker, another speaker of the household, stop
+# and start, the volume (tools/ci/apps-smoke-desktop.mjs). Each step is checked against what
+# the demo speaker was told. Started by hand, and by a change to the desktop app on main.
+# Windows and macOS are built and started by desktop.yml, not driven: macOS has no WebDriver
+# for its web view.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - app/desktop/**
+      - app/frontend/**
+      - docs/tools/demo-*.mjs
+      - tools/ci/apps-smoke-desktop.mjs
+      - .github/workflows/apps-smoke-desktop.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-smoke-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The toolchain of make lint-rust (app/desktop/Dockerfile.lint).
+  RUSTUP_TOOLCHAIN: "1.100"
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libxdo-dev \
+            libayatana-appindicator3-dev librsvg2-dev xvfb xauth webkit2gtk-driver \
+            avahi-daemon avahi-utils
+      - name: Rust and tauri-driver
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          cargo install tauri-driver --locked --version 2.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Build the app
+        run: |
+          npm ci --no-audit --no-fund --prefix app/frontend
+          cd app/desktop/src-tauri
+          npx --prefix ../../frontend tauri build --ci --no-bundle
+      - name: Start the demo speaker and announce it
+        run: |
+          address=$(hostname -I | cut -d' ' -f1)
+          echo "DEMO=http://$address:8080" >> "$GITHUB_ENV"
+          nohup node docs/tools/demo-server.mjs . 8080 0.0.0.0 >demo.log 2>&1 &
+          sudo systemctl start avahi-daemon
+          nohup avahi-publish -s Woonkamer _soundtap._tcp 8080 id=woonkamer name=Woonkamer model=ST10 >avahi.log 2>&1 &
+          sleep 3
+          avahi-browse -rpt _soundtap._tcp | tee browse.log
+          grep '^=.*Woonkamer' browse.log >/dev/null
+      - name: Drive the app
+        timeout-minutes: 10
+        run: |
+          nohup xvfb-run -a -s "-screen 0 1280x800x24" "$HOME/.cargo/bin/tauri-driver" >driver.log 2>&1 &
+          timeout 30 bash -c 'until curl -s -o /dev/null http://127.0.0.1:4444/status; do sleep 1; done'
+          node tools/ci/apps-smoke-desktop.mjs "$PWD/app/desktop/src-tauri/target/release/SoundTap" "$DEMO" out
+      - name: Logs
+        if: failure()
+        run: |
+          mkdir -p out
+          cp demo.log avahi.log driver.log out/ || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: desktop-linux
+          path: out
+          retention-days: 7

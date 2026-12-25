@@ -18,6 +18,7 @@ environment code the installer must match live in `os/support/`, not here.
 | `python_tests.py` | Runs the Python tests in `os/tests` and `recovery/tests`, one process per test class. |
 | `todo_lint.py` | Our own code carries no open to-do marker. |
 | `android-discovery.mjs` | Speaker discovery of the Android app across two simulated LANs, in an emulator (`android-discovery.yml`). |
+| `apps-smoke-android.mjs`, `apps-smoke-desktop.mjs` | Smoke tests of the Android app (emulator phone and TV, with the home screen widgets) and of the desktop app (Linux, through `tauri-driver`) against the demo speaker (`apps-smoke-android.yml`, `apps-smoke-desktop.yml`). |
 
 ## `dev/`: the developer loop
 
