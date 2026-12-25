@@ -98,6 +98,18 @@ describe('the desktop app that found no speaker', () => {
     }
   });
 
+  it('shows the search, not Search again, after a look at the address page', async () => {
+    vi.stubGlobal('fetch', vi.fn(never).mockResolvedValueOnce(new Response('', { status: 503 })));
+    invoke.mockResolvedValueOnce([]);
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    await screen.findByText('Search again');
+    fireEvent.click(screen.getByText('Enter the address yourself'));
+    fireEvent.click(screen.getByLabelText('Back'));
+    expect(screen.getByText('Searching your Wi-Fi network…')).toBeInTheDocument();
+    expect(screen.queryByText('Search again')).not.toBeInTheDocument();
+  });
+
   it('leaves the app alone once the speaker is back', async () => {
     vi.useFakeTimers();
     try {

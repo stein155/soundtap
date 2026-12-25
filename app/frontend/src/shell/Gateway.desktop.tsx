@@ -188,7 +188,15 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
     return (
       <View style={s.frame}>
         <TitleStrip />
-        <AddressPage onBack={() => setTyping(false)} onFound={connect} />
+        <AddressPage
+          onBack={() => {
+            // The search starts again, and says so: one that failed before leaves no
+            // "Search again" over it.
+            setTyping(false);
+            again();
+          }}
+          onFound={connect}
+        />
       </View>
     );
   }

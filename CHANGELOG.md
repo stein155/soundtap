@@ -11,6 +11,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - SoundTouch 300: an alarm that rings when the bar restarts itself goes on as an alarm. It keeps turning itself up, it beeps when its station or podcast does not come back, and switching the speaker off still gives you your own volume back. Before, what the alarm played came back as ordinary music, or not at all when the bar restarted while the alarm was still turning itself up; then the alarm stayed silent. An alarm whose time comes during the restart goes off a minute or two late instead of not at all.
 - SoundTouch 300: an alarm that beeps because no preset is left to play beeps again for a minute when the bar restarts itself within the hour, unless you switched the speaker off. Before, it stayed silent after the restart.
+- Desktop app: when a search found no speaker and you go to *Enter the address yourself* and back, the page shows that it is searching again. Before, it showed *Search again* while it already was.
 - An error under a field, such as a wrong Wi-Fi password, is now easy to read in the light and the dark theme. Before, its red was too faint for small text.
 - Spotify: after you link another account, the podcasts the earlier account follows no longer stay in the list when the new account's cannot be read.
 - The list of your speakers shows a speaker's new version within seconds of its update. Before, the other speakers went on showing its old version for up to ten minutes after it restarted.
