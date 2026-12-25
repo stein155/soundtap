@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.51] - 2026-12-25
+
 ### Added
 
 - Group: AirPlay speakers of other makers can play along with your speakers. Open *Other devices* on the Group page: the AirPlay speakers on your network show up there, and switching one on has it play what the speaker plays, in time with the other speakers. Each has its own volume and mute, and a delay you can set when it plays a little early or late. If something else starts playing on it, it switches off and says so. Speakers that want a password or pairing are not offered yet. `GET /api/multiroom` gives these rows the kind `airplay` with a `state` and `delayMs`, `PUT /api/multiroom/clients/{id}/delay` sets the delay, and `POST /api/multiroom/find` has the speaker look for them for half a minute.
