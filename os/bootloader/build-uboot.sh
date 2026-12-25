@@ -129,7 +129,7 @@ fi
 # very USB link netconsole is riding on. Every WLA probe that works fetches by name.
 #
 # The console is turned off for the transfer and never turned back on. Restoring it
-# tears the gadget down -- the comment above the NAND install bootcmd says so, and the
+# tears the gadget down -- the comment above the ST10 kernel install's bootcmd says so, and the
 # bus shows it: with the restore in place U-Boot's own 0451:d022 gadget was still there
 # 90 s later and bootm had never run. Nothing after the transfer needs a console; what
 # happens next is visible on the bus, as Linux's gadget replacing U-Boot's.
@@ -279,7 +279,7 @@ export MINIMAL_INIT_CONFIG
 # U-Boot never resets (as on 2026-09-27). The SPL's 120 s timer runs through U-Boot and
 # the kernel takes it over with omap_wdt.early_enable.
 [ "${SOUNDTAP_UBOOT_NAND_BOOT:-}" = 1 ] && MINIMAL_INIT_CONFIG="--enable USB_HOST --enable USB_STORAGE --enable FS_FAT --disable FAT_WRITE --disable WATCHDOG_AUTOSTART"
-# Not empty in a netconsole build: one whose bootcmd starts with NC_PREFIX.
+# Not empty in a netconsole build.
 NETCONSOLE_BUILD=${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}${SOUNDTAP_UBOOT_PING_BACKUP_PROBE:-}${SOUNDTAP_UBOOT_NAND_DUMP:-}${NAND_WRITE}
 [ -n "${NETCONSOLE_BUILD}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable NETCONSOLE --enable CMD_SLEEP --enable CMD_MEMORY"
 # A netconsole build is a ROM-USB session: nobody is at the other end of UART0 on any model
@@ -310,7 +310,7 @@ NETCONSOLE_BUILD=${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}$
 # bootdelay -2, so an install that fails after the loader answered (crc32 refused, tftp
 # failed) now sits at the U-Boot prompt until the power is cut instead of being reset.
 [ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_SOUNDTAPMARK --disable WATCHDOG_AUTOSTART"
-# Every netconsole build moves its data over TFTP with the console on nulldev, and checksums it.
+# Every netconsole build gets TFTP both ways, crc32 and nulldev; each bootcmd uses the ones it needs.
 [ -n "${NETCONSOLE_BUILD}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable SYS_DEVICE_NULLDEV --enable CMD_ITEST --enable CRC32_VERIFY"
 # Separate knob, because the watchdog is the only NEGATIVE indicator this board gives us.
 # The 2026-08-27 14:42 rerun saw a fresh mask ROM 50.4 s after TFTP completion, which is
