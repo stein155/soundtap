@@ -15,7 +15,8 @@ import (
 )
 
 // mixOutputs is where tapWriter.TapMix passes the mix on to: the outputs of another kind
-// (AirPlay speakers of other makers, ADR 0152). Nil until startOutputs.
+// (AirPlay speakers of other makers and Cast devices, ADRs 0151 and 0152). Nil until
+// startOutputs.
 //
 //nolint:gochecknoglobals // process-wide: the pump builds a new tapWriter at every sink open
 var mixOutputs atomic.Pointer[outputs.Hub]
@@ -62,13 +63,14 @@ func startOutputs(ctx context.Context, wiring *audioWiring, tap *audioTap) *play
 			return host != ""
 		},
 		Changed: along.apply,
-		Scan: func(ctx context.Context) ([]mdns.Instance, error) {
-			return mdns.Scan(ctx, sysbus.Address, outputs.ServiceType)
+		Scan: func(ctx context.Context, serviceType string) ([]mdns.Instance, error) {
+			return mdns.Scan(ctx, sysbus.Address, serviceType)
 		},
-		Ours: webSrv.SpeakerAt,
-		Dial: nil,
-		Now:  nil,
-		Log:  wiring.log.With("comp", "outputs"),
+		Ours:     webSrv.SpeakerAt,
+		Dial:     nil,
+		DialCast: nil,
+		Now:      nil,
+		Log:      wiring.log.With("comp", "outputs"),
 	})
 	along.outputs = hub.Active
 

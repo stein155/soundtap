@@ -1925,7 +1925,7 @@ export interface paths {
         };
         /**
          * Get the group this speaker leads
-         * @description The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it. Rows of kind airplay are AirPlay speakers of other makers that this speaker can play on: those it keeps, and those found on the home network while POST /api/devices/{device}/multiroom/find is being called. One plays along while member is set and this speaker plays, at its own volume and delay; state says what its connection does.
+         * @description The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it. Rows of kind airplay are AirPlay speakers of other makers, and rows of kind cast Cast devices, that this speaker can play on: those it keeps, and those found on the home network while POST /api/devices/{device}/multiroom/find is being called. One plays along while member is set and this speaker plays, at its own volume and delay; state says what its connection does.
          */
         get: {
             parameters: {
@@ -2137,7 +2137,7 @@ export interface paths {
         post?: never;
         /**
          * Forget another device
-         * @description Removes a device that is not a SoundTap speaker (a row of kind snapcast or airplay) from this speaker's list. Only a device that is no longer connected can be forgotten; a Snapcast device comes back when it connects again, an AirPlay speaker when it is found again, with the volume and delay of a new one.
+         * @description Removes a device that is not a SoundTap speaker (a row of kind snapcast, airplay or cast) from this speaker's list. Only a device that is no longer connected can be forgotten; a Snapcast device comes back when it connects again, an AirPlay speaker or Cast device when it is found again, with the volume and delay of a new one.
          */
         delete: {
             parameters: {
@@ -2294,7 +2294,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Current client not found, or four AirPlay speakers play along already. */
+                /** @description Current client not found, or four AirPlay speakers and Cast devices play along already. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2320,8 +2320,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set an AirPlay speaker's delay
-         * @description How much later than the group a row of kind airplay plays, for a speaker that sounds early or late by itself. Kept with the row.
+         * Set an AirPlay speaker's or Cast device's delay
+         * @description How much later than the group a row of kind airplay or cast plays, for a device that sounds early or late by itself. Kept with the row. A Cast device that keeps more of the stream than the group's delay plays later than the group whatever the delay.
          */
         put: {
             parameters: {
@@ -2359,7 +2359,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Not a row of kind airplay. */
+                /** @description Not a row of kind airplay or cast. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2386,8 +2386,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Look for AirPlay speakers
-         * @description Has this speaker search the home network for AirPlay speakers of other makers for the next 30 seconds; what it finds are rows of kind airplay in GET /api/devices/{device}/multiroom. A page calls it again for as long as it shows that list. Nothing is searched otherwise.
+         * Look for AirPlay speakers and Cast devices
+         * @description Has this speaker search the home network for AirPlay speakers of other makers and Cast devices for the next 30 seconds; what it finds are rows of kind airplay and cast in GET /api/devices/{device}/multiroom. A page calls it again for as long as it shows that list. Nothing is searched otherwise.
          */
         post: {
             parameters: {
@@ -7122,7 +7122,7 @@ export interface components {
         MultiroomClient: {
             id: string;
             /**
-             * @description What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer), airplay for an AirPlay speaker of another maker that this speaker plays on. Later kinds of output may add values; a controller shows a kind it does not know as another device.
+             * @description What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer), airplay for an AirPlay speaker of another maker and cast for a Cast device that this speaker plays on. Later kinds of output may add values; a controller shows a kind it does not know as another device.
              * @example snapcast
              */
             kind: string;
@@ -7146,11 +7146,11 @@ export interface components {
             /** @description The device id of the speaker named in leader, when known. */
             leaderDeviceId?: string;
             /**
-             * @description On a row of kind airplay: what its connection does. idle: switched on, and nothing plays, so the speaker is left free. unreachable and busy (something else plays on it) are tried again while this speaker plays. refused (it wants a password or encryption) and lost (it hung up: something else took it, or it went away) switch the row off. Absent on a row that is off for no such reason.
+             * @description On a row of kind airplay or cast: what its connection does. idle: switched on, and nothing plays, so the speaker is left free. late: a Cast device that plays, later than the group, because it keeps more of the stream before it plays than the group's delay. unreachable and busy (something else plays on it) are tried again while this speaker plays. refused (it wants a password or encryption) and lost (it hung up: something else took it, or it went away) switch the row off. Absent on a row that is off for no such reason.
              * @enum {string}
              */
-            state?: "idle" | "connecting" | "playing" | "unreachable" | "busy" | "refused" | "lost";
-            /** @description On a row of kind airplay: how much later than the group it plays, in ms; negative is earlier. Absent when 0. */
+            state?: "idle" | "connecting" | "playing" | "late" | "unreachable" | "busy" | "refused" | "lost";
+            /** @description On a row of kind airplay or cast: how much later than the group it plays, in ms; negative is earlier. Absent when 0. */
             delayMs?: number;
         };
         Device: {

@@ -46,6 +46,14 @@ type fakeSession struct {
 	done    chan struct{}
 	closed  atomic.Bool
 	hungUp  atomic.Bool
+	// keeps is what a Cast device says it keeps before it sounds a block; 0 is not said.
+	keeps atomic.Int64
+}
+
+func (f *fakeSession) Buffered() (time.Duration, bool) {
+	keeps := time.Duration(f.keeps.Load())
+
+	return keeps, keeps > 0
 }
 
 func (f *fakeSession) Write(pcm []byte, lead time.Duration) {
@@ -100,6 +108,7 @@ type world struct {
 	sessions  []*fakeSession
 	dialErr   error
 	instances []mdns.Instance
+	casts     []mdns.Instance
 	sound     atomic.Int64 // the leader's sound delay
 	hold      atomic.Bool
 	changes   atomic.Int32
@@ -127,6 +136,14 @@ func (w *world) failDials(err error) {
 }
 
 func (w *world) dial(context.Context, raop.Receiver) (Session, error) { //nolint:ireturn // as Deps.Dial
+	return w.open()
+}
+
+func (w *world) dialCast(context.Context, netip.AddrPort) (Session, error) { //nolint:ireturn // as Deps.DialCast
+	return w.open()
+}
+
+func (w *world) open() (Session, error) { //nolint:ireturn // as Deps.Dial
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -193,16 +210,21 @@ func newHub(t *testing.T, path string) (*Hub, *world) {
 		SoundDelay: func() time.Duration { return time.Duration(env.sound.Load()) },
 		Hold:       env.hold.Load,
 		Changed:    func() { env.changes.Add(1) },
-		Scan: func(context.Context) ([]mdns.Instance, error) {
+		Scan: func(_ context.Context, serviceType string) ([]mdns.Instance, error) {
 			env.mu.Lock()
 			defer env.mu.Unlock()
 
+			if serviceType == castService {
+				return env.casts, nil
+			}
+
 			return env.instances, nil
 		},
-		Ours: func(addr netip.Addr) bool { return addr == netip.MustParseAddr("192.168.1.5") },
-		Dial: env.dial,
-		Now:  env.clock,
-		Log:  slog.New(slog.DiscardHandler),
+		Ours:     func(addr netip.Addr) bool { return addr == netip.MustParseAddr("192.168.1.5") },
+		Dial:     env.dial,
+		DialCast: env.dialCast,
+		Now:      env.clock,
+		Log:      slog.New(slog.DiscardHandler),
 	})
 	hub.scan(t.Context())
 
@@ -775,5 +797,154 @@ func TestDelayLine(t *testing.T) {
 
 	if got = values(t, session.taken(), minLead); len(got) != 1 || got[0] != 155 {
 		t.Fatalf("at 100 ms: %v", got)
+	}
+}
+
+// The Cast device of the tests' network.
+const den = "cast-0123456789abcdef0123456789abcdef"
+
+func castInstance(id, name, addr string) mdns.Instance {
+	return mdns.Instance{
+		Name: "Device-" + id, Addr: netip.MustParseAddrPort(addr), TXT: map[string]string{"id": id, "fn": name},
+	}
+}
+
+func TestCastDevice(t *testing.T) {
+	t.Parallel()
+
+	hub, _ := newHub(t, "")
+	upper := "0123456789ABCDEF0123456789ABCDEF"
+
+	cases := map[string]struct {
+		inst mdns.Instance
+		want bool
+	}{
+		"in the home":     {castInstance(upper, "Den", "192.168.1.30:8009"), true},
+		"a known speaker": {castInstance(upper, "Den", "192.168.1.5:8009"), false},
+		"on the internet": {castInstance(upper, "Den", "93.184.216.34:8009"), false},
+		"no id":           {castInstance("", "Den", "192.168.1.30:8009"), false},
+		"not an id":       {castInstance("../../etc/passwd", "Den", "192.168.1.30:8009"), false},
+		"no name":         {castInstance(upper, "\x07", "192.168.1.30:8009"), false},
+	}
+
+	for name, tc := range cases {
+		dev, ok := hub.castDevice(&tc.inst)
+		if ok != tc.want {
+			t.Errorf("%s: usable %v, want %v", name, ok, tc.want)
+		}
+
+		if ok && (dev.ID != den || dev.Kind != multiroom.KindCast || dev.Name != "Den" ||
+			dev.Percent != defaultPercent) {
+			t.Errorf("%s: got %+v", name, dev)
+		}
+	}
+}
+
+// A Cast device is listed next to the AirPlay receivers, and kept across a restart; one
+// that is an AirPlay receiver too is listed once, as that.
+func TestCastFoundOnceAndKept(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+	hub, env := newHub(t, path)
+	env.casts = []mdns.Instance{
+		castInstance("0123456789abcdef0123456789abcdef", "Den", "192.168.1.30:8009"),
+		castInstance("ffffffffffffffffffffffffffffffff", "Kitchen", "192.168.1.20:8009"),
+	}
+
+	hub.scan(t.Context())
+
+	rows := hub.Rows()
+	if len(rows) != 3 || rows[0].ID != den || rows[0].Kind != multiroom.KindCast || rows[0].IP != "192.168.1.30" {
+		t.Fatalf("rows %+v", rows)
+	}
+
+	err := hub.SetMember(den, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+
+	again, _ := newHub(t, path)
+	if row := rowOf(t, again, den); !row.Member || row.Kind != multiroom.KindCast || row.State != StateIdle {
+		t.Fatalf("row after a restart %+v", row)
+	}
+}
+
+// A Cast device gets the mix as it is, from the newest block: it keeps seconds of its own,
+// and its row says it plays late. Once it says it keeps less than the leader's delay, the
+// rest is held back here, and it plays with the group.
+func TestCastPlaysLateUntilItsBufferAllows(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	env.casts = []mdns.Instance{castInstance("0123456789abcdef0123456789abcdef", "Den", "192.168.1.30:8009")}
+
+	hub.scan(t.Context())
+
+	err := hub.SetMember(den, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	session := env.session(t, 0)
+
+	eventually(t, func() bool { return rowOf(t, hub, den).State == StateLate })
+
+	next := int16(100)
+	feed := func(count int) []int16 {
+		for range count {
+			hub.TapMix(block(next))
+			hub.pump()
+
+			next++
+		}
+
+		got := session.taken()
+		list := make([]int16, 0, len(got))
+
+		for _, block := range got {
+			if block.bytes != audio.BlockBytes {
+				t.Fatalf("a block of %d bytes: converted", block.bytes)
+			}
+
+			list = append(list, block.value)
+		}
+
+		return list
+	}
+
+	// Nothing is held back: each block goes as the next comes in.
+	if got := feed(40); len(got) != 39 || got[0] != 101 || got[38] != 139 {
+		t.Fatalf("not from the newest block: %v", got)
+	}
+	// It keeps 400 ms: the 1000 ms of the leader leave 600 ms, 30 blocks, to hold back.
+	session.keeps.Store(int64(400 * time.Millisecond))
+
+	if got := feed(1); len(got) != 0 {
+		t.Fatalf("right after it said: %v", got)
+	}
+
+	if got := feed(30); len(got) != 30 || got[0] != 111 {
+		t.Fatalf("held: %v", got)
+	}
+
+	hub.keep(t.Context())
+
+	if state := rowOf(t, hub, den).State; state != StatePlaying {
+		t.Fatalf("state %q in time", state)
+	}
+	// It keeps 3 s: nothing to hold back, and 2 s late.
+	session.keeps.Store(int64(3 * time.Second))
+	feed(1)
+	hub.keep(t.Context())
+
+	if state := rowOf(t, hub, den).State; state != StateLate {
+		t.Fatalf("state %q 2 s late", state)
 	}
 }

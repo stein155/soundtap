@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/cast"
+	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/raop"
 	"github.com/stein155/soundtap/app/internal/safego"
 )
@@ -18,9 +20,12 @@ import (
 const blockDuration = time.Duration(audio.BlockBytes) * time.Second / time.Duration(audio.BytesPerSecond)
 
 // An output sounds a block when the leader does, plus its own delay: the leader's sound
-// delay (Deps.SoundDelay) after the Mixer handed it over. A receiver wants a block about
-// raop.Latency before it sounds, so the block is held for the rest in whole blocks, and
-// the remainder is the lead its session is told.
+// delay (Deps.SoundDelay) after the Mixer handed it over. An AirPlay receiver wants a block
+// about raop.Latency before it sounds, so the block is held for the rest in whole blocks,
+// and the remainder is the lead its session is told. A Cast device sounds a block when it
+// has played what it keeps before it, as long as it likes (cast.Session.Buffered): it is
+// held for what that leaves, which is nothing when the device keeps more than the leader's
+// delay, and then it plays late.
 const (
 	// ringBlocks is the mix kept for the delay line: 2.56 s, more than the leader's delay
 	// and the longest delay of an output together.
@@ -34,6 +39,11 @@ const (
 	// minLead is the shortest lead a receiver is asked to keep up with. A leader that
 	// sounds sooner than this has the output play late.
 	minLead = 250 * time.Millisecond
+	// castGuess is what a Cast device is taken to keep until it says: the least seen.
+	castGuess = 2 * time.Second
+	// castLateAfter is how much later than the group a Cast device may play before its row
+	// says so.
+	castLateAfter = 300 * time.Millisecond
 )
 
 const (
@@ -191,14 +201,49 @@ func (h *Hub) pump() {
 }
 
 // holdFor is how many blocks an output that sounds total after the Mixer is held back,
-// given the hold it has: unchanged while the lead that leaves stays near raop.Latency.
-func holdFor(total time.Duration, have int) int {
+// given the hold it has and the time it keeps a block before it sounds it: unchanged while
+// the lead that leaves stays near that time.
+func holdFor(total time.Duration, have int, latency time.Duration) int {
 	lead := total - time.Duration(have)*blockDuration
-	if lead >= raop.Latency-leadUnder && lead < raop.Latency+leadOver {
+	if lead >= latency-leadUnder && lead < latency+leadOver {
 		return have
 	}
 
-	return int(min(max(total-raop.Latency, 0)/blockDuration, maxHold))
+	return int(min(max(total-latency, 0)/blockDuration, maxHold))
+}
+
+// buffered is a session that says how long its device keeps a block (cast.Session).
+type buffered interface {
+	Buffered() (time.Duration, bool)
+}
+
+// latency is how long dev keeps a block before it sounds it, and whether that is known
+// and not a guess. The caller holds mu.
+func (dev *device) latency() (time.Duration, bool) {
+	if dev.Kind != multiroom.KindCast {
+		return raop.Latency, true
+	}
+
+	if session, ok := dev.session.(buffered); ok {
+		if keeps, known := session.Buffered(); known {
+			return keeps, true
+		}
+	}
+
+	return castGuess, false
+}
+
+// castState is what a Cast session's row says: playing while it sounds with the group,
+// late while its buffer has it play later or nobody knows yet. The caller holds mu.
+func (dev *device) castState(sound time.Duration) string {
+	keeps, known := dev.latency()
+	total := sound + time.Duration(dev.DelayMS)*time.Millisecond
+
+	if known && keeps+time.Duration(dev.hold)*blockDuration-total < castLateAfter {
+		return StatePlaying
+	}
+
+	return StateLate
 }
 
 // feed writes dev's session the blocks up to its place in the delay line, never one from
@@ -206,7 +251,9 @@ func holdFor(total time.Duration, have int) int {
 func (h *Hub) feed(dev *device, head, start uint64, sound time.Duration) {
 	total := sound + time.Duration(dev.DelayMS)*time.Millisecond
 
-	hold := holdFor(total, dev.hold)
+	latency, _ := dev.latency()
+
+	hold := holdFor(total, dev.hold, latency)
 	if !dev.fed || hold != dev.hold {
 		// A longer hold plays the last blocks again, a shorter one skips some: that is
 		// the delay moving.
@@ -219,8 +266,14 @@ func (h *Hub) feed(dev *device, head, start uint64, sound time.Duration) {
 
 	for ; dev.next+uint64(dev.hold) < head; dev.next++ { //nolint:gosec // G115: hold is 0..maxHold
 		// A block that is gone was overwritten while this goroutine was kept waiting.
-		if h.ring.read(dev.next, &h.scratch) {
+		if !h.ring.read(dev.next, &h.scratch) {
+			continue
+		}
+
+		if dev.resampler != nil {
 			dev.session.Write(dev.resampler.Convert(h.scratch[:]), lead)
+		} else {
+			dev.session.Write(h.scratch[:], lead)
 		}
 	}
 }
@@ -236,9 +289,14 @@ func (h *Hub) keep(ctx context.Context) {
 	h.held = held
 	_, _, flowing := h.ring.flow(now)
 	flowing = flowing && !held
+	sound := h.deps.SoundDelay()
 
 	for _, dev := range h.devices {
 		h.step(ctx, dev, flowing, now)
+
+		if dev.session != nil && dev.Kind == multiroom.KindCast {
+			dev.state = dev.castState(sound)
+		}
 	}
 
 	active := h.refreshLive()
@@ -286,10 +344,9 @@ func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time
 		dev.state = StateUnreachable
 	case flowing && !now.Before(dev.retry):
 		dev.dialing, dev.state = true, StateConnecting
-		id, level := dev.ID, dev.level()
-		receiver := raop.Receiver{Addr: dev.Addr, AuthSetup: dev.AuthSetup}
+		id, level, open := dev.ID, dev.level(), h.opener(&dev.Device)
 
-		safego.Go("outputs.dial", func() { h.dial(ctx, id, receiver, level) })
+		safego.Go("outputs.dial", func() { h.dial(ctx, id, open, level) })
 	case !flowing && dev.state != StateUnreachable && dev.state != StateBusy:
 		dev.state = StateIdle
 	default:
@@ -335,12 +392,37 @@ func release(dev *device) {
 	dev.session, dev.resampler, dev.fed = nil, nil, false
 }
 
-// dial opens a session with receiver for output id and sets its volume before any sound.
-func (h *Hub) dial(ctx context.Context, output string, receiver raop.Receiver, level int) {
+// start takes in session, open now. The caller holds the hub's mu.
+func (dev *device) start(session Session) {
+	dev.session, dev.state = session, StatePlaying
+	if dev.Kind == multiroom.KindCast {
+		dev.state = StateLate // until the device says how much it keeps
+
+		return
+	}
+
+	dev.resampler = audio.NewResampler(raop.SampleRate)
+}
+
+// opener is how a session with dev is opened, by its kind.
+func (h *Hub) opener(dev *Device) func(ctx context.Context) (Session, error) {
+	if dev.Kind == multiroom.KindCast {
+		addr := dev.Addr
+
+		return func(ctx context.Context) (Session, error) { return h.deps.DialCast(ctx, addr) }
+	}
+
+	receiver := raop.Receiver{Addr: dev.Addr, AuthSetup: dev.AuthSetup}
+
+	return func(ctx context.Context) (Session, error) { return h.deps.Dial(ctx, receiver) }
+}
+
+// dial opens a session with open for output id and sets its volume before any sound.
+func (h *Hub) dial(ctx context.Context, output string, open func(context.Context) (Session, error), level int) {
 	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
 	defer cancel()
 
-	session, err := h.deps.Dial(ctx, receiver)
+	session, err := open(ctx)
 	if err == nil {
 		err = session.SetVolume(ctx, level)
 		if err != nil {
@@ -363,17 +445,18 @@ func (h *Hub) dial(ctx context.Context, output string, receiver raop.Receiver, l
 			safego.Go("outputs.close", session.Close)
 		}
 	case err == nil:
-		dev.session, dev.resampler, dev.state = session, audio.NewResampler(raop.SampleRate), StatePlaying
+		dev.start(session)
+
 		if now := dev.level(); now != level {
 			// The volume moved while the session opened.
 			safego.Go("outputs.volume", func() { _ = session.SetVolume(context.WithoutCancel(ctx), now) })
 		}
 
 		h.deps.Log.Info("output plays along", "id", output)
-	case errors.Is(err, raop.ErrRefused):
+	case errors.Is(err, raop.ErrRefused) || errors.Is(err, cast.ErrRefused):
 		dev.On, dev.state, h.dirty = false, StateRefused, true
 		h.deps.Log.Info("output refuses", "id", output, "err", err)
-	case errors.Is(err, raop.ErrBusy):
+	case errors.Is(err, raop.ErrBusy) || errors.Is(err, cast.ErrBusy):
 		// Tried again: it is free once the other sender stops, and after a soundtapd that
 		// died it is this speaker's own last session the receiver still holds.
 		dev.state, dev.retry = StateBusy, h.deps.Now().Add(busyRetryAfter)

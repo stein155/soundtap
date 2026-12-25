@@ -14,8 +14,8 @@ import (
 	"github.com/stein155/soundtap/app/internal/snapcast"
 )
 
-// Outputs are this speaker's outputs of another kind: AirPlay speakers of other makers
-// (outputs.Hub, ADR 0152). They are rows of the multiroom list, and the calls on a row
+// Outputs are this speaker's outputs of another kind: AirPlay speakers of other makers and
+// Cast devices (outputs.Hub, ADRs 0151 and 0152). They are rows of the multiroom list, and the calls on a row
 // reach them by its id.
 type Outputs interface {
 	Rows() []multiroom.Client

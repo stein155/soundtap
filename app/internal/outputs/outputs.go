@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // Package outputs plays what this speaker plays on devices of another kind: AirPlay
-// speakers of other makers. Each is a row in the multiroom list with its own switch,
-// volume and delay, kept in one file. See ADR 0152.
+// speakers of other makers and Cast devices. Each is a row in the multiroom list with its
+// own switch, volume and delay, kept in one file. See ADRs 0151 and 0152.
 package outputs
 
 import (
@@ -20,19 +20,20 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/audio"
+	"github.com/stein155/soundtap/app/internal/cast"
 	"github.com/stein155/soundtap/app/internal/mdns"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/raop"
 )
 
 const (
-	// MaxOn is how many outputs play along at once. Each costs a resampler and an
-	// uncompressed stream of 1.4 Mbit/s on the speaker's Wi-Fi.
+	// MaxOn is how many outputs play along at once. Each costs an uncompressed stream of
+	// 1.4 Mbit/s (AirPlay, after a resampler) or 1.5 Mbit/s (Cast) on the speaker's Wi-Fi.
 	MaxOn = 4
 	// MaxDelayMS bounds an output's delay to either side.
 	MaxDelayMS = 1000
-	// defaultPercent is the volume an output starts at. Its own volume is unknown and an
-	// AirPlay sender sets one at the start of every session: low is the safe guess.
+	// defaultPercent is the volume an output starts at. Its own volume is unknown and a
+	// session sets one at its start: low is the safe guess.
 	defaultPercent = 20
 	percentMax     = 100
 	// maxSaved bounds what is read back from the outputs file.
@@ -48,6 +49,7 @@ const (
 	StateIdle        = "idle"        // on, and nothing plays: the output is left free
 	StateConnecting  = "connecting"  //
 	StatePlaying     = "playing"     //
+	StateLate        = "late"        // plays, later than the group: a Cast device's own buffer
 	StateUnreachable = "unreachable" // tried again while sound plays
 	StateRefused     = "refused"     // it wants a password or encryption this speaker has not
 	StateBusy        = "busy"        // something else plays on it; tried again
@@ -88,7 +90,7 @@ type saved struct {
 	Devices []Device `json:"devices"`
 }
 
-// Session is one open connection to an output (raop.Sender).
+// Session is one open connection to an output (raop.Sender, cast.Session).
 type Session interface {
 	Write(pcm []byte, lead time.Duration)
 	SetVolume(ctx context.Context, percent int) error
@@ -111,12 +113,15 @@ type Deps struct {
 	Hold func() bool
 	// Changed is called after Active has changed.
 	Changed func()
-	// Scan lists the AirPlay receivers on the home network; nil finds none.
-	Scan func(ctx context.Context) ([]mdns.Instance, error)
+	// Scan lists the instances of an mDNS service type on the home network; nil finds
+	// none.
+	Scan func(ctx context.Context, serviceType string) ([]mdns.Instance, error)
 	// Ours reports whether the address is a SoundTap speaker's, this one included.
 	Ours func(addr netip.Addr) bool
-	// Dial opens a session; nil is raop.Dial.
+	// Dial opens a session with an AirPlay receiver; nil is raop.Dial.
 	Dial func(ctx context.Context, receiver raop.Receiver) (Session, error)
+	// DialCast opens a session with a Cast device; nil is cast.Dial.
+	DialCast func(ctx context.Context, addr netip.AddrPort) (Session, error)
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
@@ -183,6 +188,17 @@ func New(deps Deps) *Hub { //nolint:gocritic // hugeParam: one call at start
 			}
 
 			return sender, nil
+		}
+	}
+
+	if deps.DialCast == nil {
+		deps.DialCast = func(ctx context.Context, addr netip.AddrPort) (Session, error) {
+			session, err := cast.Dial(ctx, addr)
+			if err != nil {
+				return nil, err //nolint:wrapcheck // cast's errors are what dial tells apart
+			}
+
+			return session, nil
 		}
 	}
 
@@ -403,7 +419,7 @@ func (h *Hub) load() {
 		dev := file.Devices[i]
 
 		_, known := h.devices[dev.ID]
-		if known || len(h.devices) == maxSaved || !idRE.MatchString(dev.ID) || dev.Kind != multiroom.KindAirPlay {
+		if known || len(h.devices) == maxSaved || !idRE.MatchString(dev.ID) || dev.Kind != kindOf(dev.ID) {
 			continue
 		}
 
