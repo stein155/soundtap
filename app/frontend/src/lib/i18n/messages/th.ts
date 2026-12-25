@@ -46,6 +46,7 @@ const th: Messages = {
   outputBusy: 'อุปกรณ์อื่นกำลังใช้งานอยู่',
   outputRefused: 'ไม่ยอมรับลำโพงนี้',
   outputLost: 'อุปกรณ์หยุดเล่นเอง',
+  outputLate: 'เล่นช้ากว่าลำโพง',
   outputDelay: 'หน่วงเวลา',
   outputDelayOf: 'หน่วงเวลาของ {name}',
   wifiLabel: 'Wi-Fi',

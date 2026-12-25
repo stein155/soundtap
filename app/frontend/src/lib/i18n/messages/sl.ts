@@ -47,6 +47,7 @@ const sl: Messages = {
   outputBusy: 'Uporablja ga druga naprava',
   outputRefused: 'Ne sprejme tega zvočnika',
   outputLost: 'Ustavila naprava',
+  outputLate: 'Predvaja pozneje kot zvočniki',
   outputDelay: 'Zakasnitev',
   outputDelayOf: 'Zakasnitev: {name}',
   wifiLabel: 'Wi-Fi',

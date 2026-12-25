@@ -47,6 +47,7 @@ const nl: Messages = {
   outputBusy: 'In gebruik door een ander apparaat',
   outputRefused: 'Accepteert deze speaker niet',
   outputLost: 'Gestopt door het apparaat',
+  outputLate: 'Speelt later dan de speakers',
   outputDelay: 'Vertraging',
   outputDelayOf: 'Vertraging van {name}',
   wifiLabel: 'Wifi',

@@ -47,6 +47,7 @@ const ro: Messages = {
   outputBusy: 'Folosit de alt dispozitiv',
   outputRefused: 'Nu acceptă acest difuzor',
   outputLost: 'Oprit de dispozitiv',
+  outputLate: 'Redă mai târziu decât difuzoarele',
   outputDelay: 'Întârziere',
   outputDelayOf: 'Întârziere pentru {name}',
   wifiLabel: 'Wi-Fi',

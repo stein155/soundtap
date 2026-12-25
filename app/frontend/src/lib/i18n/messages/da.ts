@@ -46,6 +46,7 @@ const da: Messages = {
   outputBusy: 'I brug af en anden enhed',
   outputRefused: 'Accepterer ikke denne højttaler',
   outputLost: 'Stoppet af enheden',
+  outputLate: 'Spiller senere end højttalerne',
   outputDelay: 'Forsinkelse',
   outputDelayOf: 'Forsinkelse for {name}',
   wifiLabel: 'Wi-Fi',

@@ -46,6 +46,7 @@ const pl: Messages = {
   outputBusy: 'Używane przez inne urządzenie',
   outputRefused: 'Nie przyjmuje tego głośnika',
   outputLost: 'Zatrzymane przez urządzenie',
+  outputLate: 'Gra później niż głośniki',
   outputDelay: 'Opóźnienie',
   outputDelayOf: 'Opóźnienie: {name}',
   wifiLabel: 'Wi-Fi',

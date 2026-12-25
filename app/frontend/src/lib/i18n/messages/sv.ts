@@ -46,6 +46,7 @@ const sv: Messages = {
   outputBusy: 'Används av en annan enhet',
   outputRefused: 'Godtar inte den här högtalaren',
   outputLost: 'Stoppad av enheten',
+  outputLate: 'Spelar senare än högtalarna',
   outputDelay: 'Fördröjning',
   outputDelayOf: 'Fördröjning för {name}',
   wifiLabel: 'Wi-Fi',

@@ -46,6 +46,7 @@ const fi: Messages = {
   outputBusy: 'Toisen laitteen käytössä',
   outputRefused: 'Ei hyväksy tätä kaiutinta',
   outputLost: 'Laite lopetti toiston',
+  outputLate: 'Soi myöhemmin kuin kaiuttimet',
   outputDelay: 'Viive',
   outputDelayOf: 'Viive: {name}',
   wifiLabel: 'Wi-Fi',

@@ -47,6 +47,7 @@ const ru: Messages = {
   outputBusy: 'Занято другим устройством',
   outputRefused: 'Не принимает этот динамик',
   outputLost: 'Остановлено устройством',
+  outputLate: 'Играет позже, чем динамики',
   outputDelay: 'Задержка',
   outputDelayOf: 'Задержка: {name}',
   wifiLabel: 'Wi-Fi',

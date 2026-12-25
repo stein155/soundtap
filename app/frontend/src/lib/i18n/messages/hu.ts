@@ -48,6 +48,7 @@ const hu: Messages = {
   outputBusy: 'Másik eszköz használja',
   outputRefused: 'Nem fogadja el ezt a hangszórót',
   outputLost: 'Az eszköz leállította',
+  outputLate: 'Később szól, mint a hangszórók',
   outputDelay: 'Késleltetés',
   outputDelayOf: 'Késleltetés: {name}',
   wifiLabel: 'Wi-Fi',

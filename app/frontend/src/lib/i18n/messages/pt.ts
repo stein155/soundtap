@@ -49,6 +49,7 @@ const pt: Messages = {
   outputBusy: 'Em uso por outro dispositivo',
   outputRefused: 'Não aceita este alto-falante',
   outputLost: 'Interrompido pelo dispositivo',
+  outputLate: 'Toca mais tarde que os alto-falantes',
   outputDelay: 'Atraso',
   outputDelayOf: 'Atraso de {name}',
   wifiLabel: 'Wi-Fi',

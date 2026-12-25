@@ -45,6 +45,7 @@ const zhHans: Messages = {
   outputBusy: '正被其他设备使用',
   outputRefused: '不接受此扬声器',
   outputLost: '已被该设备停止',
+  outputLate: '播放晚于扬声器',
   outputDelay: '延迟',
   outputDelayOf: '{name} 的延迟',
   wifiLabel: 'Wi-Fi',

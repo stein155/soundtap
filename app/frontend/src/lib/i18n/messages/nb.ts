@@ -47,6 +47,7 @@ const nb: Messages = {
   outputBusy: 'I bruk av en annen enhet',
   outputRefused: 'Godtar ikke denne høyttaleren',
   outputLost: 'Stoppet av enheten',
+  outputLate: 'Spiller senere enn høyttalerne',
   outputDelay: 'Forsinkelse',
   outputDelayOf: 'Forsinkelse for {name}',
   wifiLabel: 'Wi-Fi',

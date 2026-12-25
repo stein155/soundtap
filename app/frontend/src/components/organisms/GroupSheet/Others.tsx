@@ -54,6 +54,7 @@ const STATE: Partial<Record<string, I18nKey>> = {
   busy: 'outputBusy',
   refused: 'outputRefused',
   lost: 'outputLost',
+  late: 'outputLate',
 };
 // The furthest an output's delay goes either way, the leader's own limit.
 const MAX_DELAY_MS = 1000;
@@ -240,8 +241,8 @@ function Delay({
   );
 }
 
-// The Snapcast app on a phone or TV, snapclient on a computer, and an AirPlay speaker of
-// another maker, playing along with the leader: folded away under one bar until asked for,
+// The Snapcast app on a phone or TV, snapclient on a computer, an AirPlay speaker of
+// another maker and a Cast device, playing along with the leader: folded away under one bar until asked for,
 // and not there at all while there are none. Each row is a speaker's row: a switch, its
 // volume with a mute, and for one that is gone, forget. An output the leader plays to
 // itself (a row with a state) also has its delay, for the buffer of its own it plays behind.

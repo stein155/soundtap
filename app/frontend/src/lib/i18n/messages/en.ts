@@ -48,6 +48,7 @@ const en = {
   outputBusy: 'In use by another device',
   outputRefused: 'Does not accept this speaker',
   outputLost: 'Stopped by the device',
+  outputLate: 'Plays later than the speakers',
   outputDelay: 'Delay',
   outputDelayOf: 'Delay of {name}',
   wifiLabel: 'Wi-Fi',

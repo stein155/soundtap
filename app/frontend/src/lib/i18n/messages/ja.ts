@@ -49,6 +49,7 @@ const ja: Messages = {
   outputBusy: '別の機器が使用中です',
   outputRefused: 'このスピーカーを受け付けません',
   outputLost: '機器側で停止されました',
+  outputLate: 'スピーカーより遅れて再生されます',
   outputDelay: '遅延',
   outputDelayOf: '{name}の遅延',
   wifiLabel: 'Wi-Fi',

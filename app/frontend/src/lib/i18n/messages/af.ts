@@ -49,6 +49,7 @@ const af: Messages = {
   outputBusy: 'In gebruik deur ’n ander toestel',
   outputRefused: 'Aanvaar nie hierdie luidspreker nie',
   outputLost: 'Deur die toestel gestop',
+  outputLate: 'Speel later as die luidsprekers',
   outputDelay: 'Vertraging',
   outputDelayOf: 'Vertraging van {name}',
   wifiLabel: 'Wi-Fi',

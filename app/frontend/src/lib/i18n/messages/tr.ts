@@ -46,6 +46,7 @@ const tr: Messages = {
   outputBusy: 'Başka bir cihaz kullanıyor',
   outputRefused: 'Bu hoparlörü kabul etmiyor',
   outputLost: 'Cihaz tarafından durduruldu',
+  outputLate: 'Hoparlörlerden daha geç çalıyor',
   outputDelay: 'Gecikme',
   outputDelayOf: '{name} gecikmesi',
   wifiLabel: 'Wi-Fi',

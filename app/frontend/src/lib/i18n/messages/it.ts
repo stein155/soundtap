@@ -49,6 +49,7 @@ const it: Messages = {
   outputBusy: 'In uso da un altro dispositivo',
   outputRefused: 'Non accetta questo diffusore',
   outputLost: 'Interrotto dal dispositivo',
+  outputLate: 'Suona più tardi dei diffusori',
   outputDelay: 'Ritardo',
   outputDelayOf: 'Ritardo: {name}',
   wifiLabel: 'Wi-Fi',
