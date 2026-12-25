@@ -4,8 +4,8 @@
 name: AirPlay sender
 
 # The AirPlay sender for speakers of other makers (app/internal/raop) against an unpatched
-# classic shairport-sync in a container (tools/dev/raop-receiver/): what it plays must be
-# what was sent, sample for sample.
+# shairport-sync in a container (tools/dev/raop-receiver/), classic and AirPlay 2: what it
+# plays must be what was sent, sample for sample.
 on:
   push:
     branches: [main, 'wip/**']
@@ -32,3 +32,14 @@ jobs:
           persist-credentials: false
       - name: Play into a classic shairport-sync, expect PASS
         run: make raop-check
+
+  airplay2-receiver:
+    name: AirPlay 2 receiver
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Play into an AirPlay 2 shairport-sync, expect PASS
+        run: make raop-check-airplay2

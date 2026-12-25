@@ -77,7 +77,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 
 .PHONY: all lint-license-hashes help demo os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build spdx-schema source source-build configure image-check builder \
 	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-quick lint-shell lint-deadcode lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
-	check-package external-tree-check kernel-config-check test go-dist test-go test-go-386 test-go-race raop-check fuzz test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
+	check-package external-tree-check kernel-config-check test go-dist test-go test-go-386 test-go-race raop-check raop-check-airplay2 fuzz test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
 
 all: os
 
@@ -390,12 +390,14 @@ test-go-386: go-dist
 test-go-race: go-dist
 	@$(GO_RUN) go test -race -shuffle=on -timeout 600s ./...
 
-# The AirPlay sender against a classic shairport-sync (tools/dev/raop-receiver/check.sh), with
-# the raop test binary built here, static, for the container.
-raop-check:
+# The AirPlay sender against a classic or an AirPlay 2 shairport-sync
+# (tools/dev/raop-receiver/check.sh), with the raop test binary built here, static, for the
+# container.
+raop-check raop-check-airplay2:
 	@mkdir -p "$(ROOT)/.cache"
 	@$(GO_RUN) env CGO_ENABLED=0 go test -c -o /w/.cache/raop.test ./internal/raop
-	@"$(ROOT)/tools/dev/raop-receiver/check.sh" "$(ROOT)/.cache/raop.test"
+	@"$(ROOT)/tools/dev/raop-receiver/check.sh" "$(ROOT)/.cache/raop.test" \
+		$(if $(filter raop-check-airplay2,$@),airplay2)
 
 # One Go fuzz target for a while, as .github/workflows/fuzz.yml runs each:
 #   make fuzz FUZZ="./internal/stu FuzzScan" FUZZTIME=7m

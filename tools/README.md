@@ -29,7 +29,7 @@ environment code the installer must match live in `os/support/`, not here.
 | `nqptp-send-fail/` | A failed control message to NQPTP does not end shairport-sync (patch 0014), in a container. |
 | `snapserver-stall/` | A stall of snapserver's pipe reader leaves no lasting backlog in the tap (snapserver patch 0001), in a container. |
 | `snapserver-hello/` | Clients with a huge host name or a burst of made-up ids do not grow snapserver's status past what soundtapd reads (snapserver patch 0004), in a container. |
-| `raop-receiver/` | The AirPlay sender for speakers of other makers plays into an unpatched classic shairport-sync, every sample unchanged (`make raop-check`), in a container. |
+| `raop-receiver/` | The AirPlay sender for speakers of other makers plays into an unpatched shairport-sync, every sample unchanged, in containers: classic (`make raop-check`) and AirPlay 2 with its PTP clock daemon (`make raop-check-airplay2`). |
 | `snapclient-resync/` | A follower's latency change does not click (snapclient patch 0003), and a 1 ms walk step does not hard sync, in a container. |
 
 ## `hil/`: a speaker on the bench, by hand
