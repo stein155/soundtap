@@ -42,7 +42,8 @@ METRICS = ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30", "cvssMetricV2")
 # past the 2 minutes the old fixed 30 s waits covered.
 ATTEMPTS = 5
 BACKOFF = 30
-RETRIED = (403, 429, 500, 502, 503, 504)
+# 520 to 524 are Cloudflare's, in front of NVD, when NVD behind it does not answer (522 most).
+RETRIED = (403, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524)
 HTTP_NOT_FOUND = 404
 ARGV_LENGTH = 2  # the program and the SBOM
 

@@ -210,6 +210,34 @@ class NvdOutage(unittest.TestCase):
               mock.patch.object(os_cves.time, "sleep")):
             self.assertEqual(os_cves.fetch(AVAHI, 0), NVD[AVAHI])
 
+    def test_cloudflare_52x_is_retried(self) -> None:
+        """NVD's Cloudflare front answers 520 to 524 when NVD behind it is down: retried like a 503."""
+        body = io.BytesIO(json.dumps(NVD[AVAHI]).encode())
+        gateway = urllib.error.HTTPError(os_cves.NVD, 522, "", None, None)
+        with (mock.patch.object(os_cves.urllib.request, "urlopen", side_effect=[gateway, gateway, body]),
+              mock.patch.object(os_cves.time, "sleep") as sleep):
+            self.assertEqual(os_cves.fetch(AVAHI, 0), NVD[AVAHI])
+        self.assertEqual([c.args[0] for c in sleep.call_args_list], [30, 60])
+        for code in range(520, 525):
+            with self.subTest(code=code):
+                err = urllib.error.HTTPError(os_cves.NVD, code, "", None, None)
+                with (mock.patch.object(os_cves.urllib.request, "urlopen", side_effect=err) as urlopen,
+                      mock.patch.object(os_cves.time, "sleep"), self.assertRaises(urllib.error.HTTPError)):
+                    os_cves.fetch(AVAHI, 0)
+                self.assertEqual(urlopen.call_count, os_cves.ATTEMPTS)
+
+    def test_cloudflare_52x_that_lasts_is_an_outage(self) -> None:
+        """A 522 that outlasts the retries is an NVD outage: a warning on an alpha, a failure on a release."""
+        def gateway(_cpe: str, _start: int) -> dict[str, object]:
+            raise urllib.error.HTTPError(os_cves.NVD, 522, "", None, None)
+
+        code, text = self.run_main(gateway, {"NVD_OUTAGE_WARNS": "1"})
+        self.assertEqual(code, 0)
+        self.assertIn("::warning title=CVE check incomplete::NVD unreadable (HTTP Error 522: )", text)
+        code, text = self.run_main(gateway, {})
+        self.assertEqual(code, 2)
+        self.assertIn("NVD unreadable (HTTP Error 522: ), not checked: avahi 0.8", text)
+
     def test_outage_fails_closed_by_default(self) -> None:
         """Without NVD_OUTAGE_WARNS, as on a release build, an unreadable NVD exits 2."""
         for env in ({}, {"NVD_OUTAGE_WARNS": ""}, {"NVD_OUTAGE_WARNS": "0"}):
