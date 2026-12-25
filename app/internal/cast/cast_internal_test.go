@@ -1,0 +1,632 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package cast
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/netip"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/audio"
+)
+
+// standIn is a Cast device for the tests: it speaks the protocol as far as a sender needs,
+// and fetches the stream it is told to load as a device does.
+type standIn struct {
+	t        *testing.T
+	listener net.Listener
+	// apps is what runs on it before the sender launches its own.
+	apps []application
+	// launchFails has it answer the launch with an error.
+	launchFails bool
+	// keeps is how much of the stream it holds before it plays, as it reports.
+	keeps time.Duration
+
+	mu       sync.Mutex
+	conn     *tls.Conn
+	said     []map[string]any // what the sender said, but for pings and pongs
+	pongs    int
+	url      string
+	stream   bytes.Buffer // what it fetched, the header included
+	fetchErr error
+}
+
+func certificate(t *testing.T) tls.Certificate {
+	t.Helper()
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	template := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: time.Now().Add(time.Hour)}
+
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
+}
+
+func newStandIn(t *testing.T) *standIn {
+	t.Helper()
+
+	listener, err := tls.Listen("tcp4", "127.0.0.1:0", &tls.Config{
+		Certificates: []tls.Certificate{certificate(t)}, MinVersion: tls.VersionTLS12,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	device := &standIn{t: t, listener: listener, keeps: 2 * time.Second}
+	t.Cleanup(func() {
+		_ = listener.Close()
+
+		device.mu.Lock()
+		defer device.mu.Unlock()
+
+		if device.conn != nil {
+			_ = device.conn.Close()
+		}
+	})
+
+	go device.serve() //nolint:nolintlint // a test's device
+
+	return device
+}
+
+func (d *standIn) addr() netip.AddrPort {
+	return netip.MustParseAddrPort(d.listener.Addr().String())
+}
+
+func (d *standIn) serve() {
+	raw, err := d.listener.Accept()
+	if err != nil {
+		return
+	}
+
+	conn, _ := raw.(*tls.Conn)
+
+	d.mu.Lock()
+	d.conn = conn
+	d.mu.Unlock()
+
+	for {
+		got, err := readFrame(conn)
+		if err != nil {
+			return
+		}
+
+		var msg map[string]any
+		if json.Unmarshal([]byte(got.payload), &msg) != nil {
+			d.t.Errorf("not JSON: %q", got.payload)
+
+			return
+		}
+
+		d.answer(got, msg)
+	}
+}
+
+// answer is the device's side of one message.
+func (d *standIn) answer(got frame, msg map[string]any) {
+	kind, _ := msg["type"].(string)
+	request, _ := msg["requestId"].(float64)
+
+	d.mu.Lock()
+
+	switch kind {
+	case "PING":
+		d.mu.Unlock()
+		d.say(nsHeartbeat, got.source, map[string]any{"type": "PONG"})
+
+		return
+	case "PONG":
+		d.pongs++
+		d.mu.Unlock()
+
+		return
+	default:
+	}
+
+	d.said = append(d.said, msg)
+	d.mu.Unlock()
+
+	switch {
+	case kind == "GET_STATUS" && got.namespace == nsReceiver:
+		d.say(nsReceiver, got.source, map[string]any{
+			"type": "RECEIVER_STATUS", "requestId": request, "status": map[string]any{"applications": d.apps},
+		})
+	case kind == "LAUNCH" && d.launchFails:
+		d.say(nsReceiver, got.source, map[string]any{
+			"type": "LAUNCH_ERROR", "requestId": request, "reason": "NOT_FOUND",
+		})
+	case kind == "LAUNCH":
+		d.running(request)
+	case kind == "LOAD":
+		media, _ := msg["media"].(map[string]any)
+		url, _ := media["contentId"].(string)
+
+		d.mu.Lock()
+		d.url = url
+		d.mu.Unlock()
+
+		go d.fetch(url) //nolint:nolintlint // a test's device
+	case kind == "GET_STATUS" && got.namespace == nsMedia:
+		d.mu.Lock()
+		played := float64(d.stream.Len()-44)/audio.BytesPerSecond - d.keeps.Seconds()
+		d.mu.Unlock()
+
+		d.say(nsMedia, got.source, map[string]any{"type": "MEDIA_STATUS", "requestId": request, "status": []any{
+			map[string]any{"mediaSessionId": 1, "playerState": "PLAYING", "currentTime": max(played, 0)},
+		}})
+	default:
+	}
+}
+
+// running says the media receiver runs, after a launch.
+func (d *standIn) running(id float64) {
+	d.say(nsReceiver, senderID, map[string]any{"type": "RECEIVER_STATUS", "requestId": id, "status": map[string]any{
+		"applications": []application{{AppID: mediaReceiver, SessionID: "session-1", TransportID: "transport-1"}},
+	}})
+}
+
+// say sends the sender a message.
+func (d *standIn) say(namespace, sender string, msg map[string]any) {
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		d.t.Error(err)
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	_, _ = d.conn.Write(encodeFrame(frame{
+		source: platformID, destination: sender, namespace: namespace, payload: string(payload),
+	}))
+}
+
+// fetch reads the stream as a device does, until it ends.
+func (d *standIn) fetch(url string) {
+	resp, err := http.Get(url) //nolint:noctx // the URL the sender gave
+	if err != nil {
+		d.mu.Lock()
+		d.fetchErr = err
+		d.mu.Unlock()
+
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.Header.Get("Content-Type") != "audio/wav" {
+		d.t.Errorf("stream of type %q", resp.Header.Get("Content-Type"))
+	}
+
+	var chunk [4096]byte
+
+	for {
+		n, err := resp.Body.Read(chunk[:])
+
+		d.mu.Lock()
+		d.stream.Write(chunk[:n])
+		d.mu.Unlock()
+
+		if err != nil {
+			return
+		}
+	}
+}
+
+func (d *standIn) fetched() []byte {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	return bytes.Clone(d.stream.Bytes())
+}
+
+func (d *standIn) types() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	types := make([]string, 0, len(d.said))
+
+	for _, msg := range d.said {
+		kind, _ := msg["type"].(string)
+		types = append(types, kind)
+	}
+
+	return types
+}
+
+func (d *standIn) last(kind string) map[string]any {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	for _, msg := range slices.Backward(d.said) {
+		if msg["type"] == kind {
+			return msg
+		}
+	}
+
+	return nil
+}
+
+func eventually(t *testing.T, check func() bool) {
+	t.Helper()
+
+	for range 600 {
+		if check() {
+			return
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	t.Fatal("did not happen within 3 s")
+}
+
+func dialStandIn(t *testing.T, device *standIn) *Session {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	session, err := Dial(ctx, device.addr())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(session.Close)
+
+	return session
+}
+
+func block(value int16) []byte {
+	pcm := make([]byte, audio.BlockBytes)
+	for i := 0; i < len(pcm); i += 2 {
+		binary.LittleEndian.PutUint16(pcm[i:], uint16(value))
+	}
+
+	return pcm
+}
+
+// A session launches the media receiver, loads its stream, and the device gets the mix as
+// it was written, sample for sample, after a WAV header of the mix's format.
+func TestStreamReachesTheDevice(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	want := []string{"CONNECT", "GET_STATUS", "LAUNCH", "CONNECT", "LOAD"}
+
+	eventually(t, func() bool { return len(device.types()) == len(want) })
+
+	if got := device.types(); !slices.Equal(got, want) {
+		t.Fatalf("said %v, want %v", got, want)
+	}
+
+	load := device.last("LOAD")
+	media, _ := load["media"].(map[string]any)
+
+	if media["contentType"] != "audio/wav" || media["streamType"] != "LIVE" {
+		t.Fatalf("loaded %v", load)
+	}
+
+	// Nothing fetches the stream until the device asks: what comes before is not kept.
+	eventually(t, func() bool { return session.streams.Load() == 1 })
+
+	var mix []byte
+
+	for i := range int16(20) {
+		pcm := block(i)
+		session.Write(pcm, 0)
+
+		mix = append(mix, pcm...)
+
+		time.Sleep(time.Millisecond)
+	}
+
+	eventually(t, func() bool { return len(device.fetched()) >= 44+len(mix) })
+
+	got := device.fetched()
+	header := got[:44]
+
+	if string(header[:4]) != "RIFF" || string(header[8:16]) != "WAVEfmt " || string(header[36:40]) != "data" {
+		t.Fatalf("header %q", header)
+	}
+
+	rate, channels := binary.LittleEndian.Uint32(header[24:]), binary.LittleEndian.Uint16(header[22:])
+	if rate != 48000 || channels != 2 {
+		t.Fatalf("%d Hz, %d channels", rate, channels)
+	}
+
+	if !bytes.Equal(got[44:], mix) {
+		t.Fatal("the stream is not what was written")
+	}
+}
+
+// The device's status tells how much it keeps before it plays.
+func TestBufferedIsMeasured(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	eventually(t, func() bool { return session.streams.Load() == 1 })
+
+	// Three seconds of mix in: the device reports having played one of them.
+	for range 150 {
+		session.Write(block(1), 0)
+		time.Sleep(time.Millisecond)
+	}
+
+	eventually(t, func() bool { return len(device.fetched()) == 44+150*audio.BlockBytes })
+
+	if _, known := session.Buffered(); known {
+		t.Fatal("known before the device said")
+	}
+
+	_ = session.send(nsMedia, session.transport, &message{Type: "GET_STATUS", RequestID: 99})
+
+	eventually(t, func() bool {
+		_, known := session.Buffered()
+
+		return known
+	})
+
+	if got, _ := session.Buffered(); got != 2*time.Second {
+		t.Fatalf("buffered %v, want 2s", got)
+	}
+}
+
+// The volume is the device's own: a level, and 0 mutes it.
+func TestVolumeIsTheDevices(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	err := session.SetVolume(t.Context(), 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, func() bool { return len(device.types()) >= 7 })
+
+	err = session.SetVolume(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, func() bool { return len(device.types()) >= 8 })
+
+	device.mu.Lock()
+	volumes := make([]any, 0, 3)
+
+	for _, msg := range device.said[5:] {
+		volumes = append(volumes, msg["volume"])
+	}
+	device.mu.Unlock()
+
+	got, err := json.Marshal(volumes)
+	if err != nil || string(got) != `[{"level":0.3},{"muted":false},{"muted":true}]` {
+		t.Fatalf("volumes %s", got)
+	}
+}
+
+// A device that runs something else is not taken from whoever uses it; its idle screen
+// does not count.
+func TestBusyDeviceIsLeftAlone(t *testing.T) {
+	t.Parallel()
+
+	idle := newStandIn(t)
+	idle.apps = []application{{AppID: "E8C28D3C", SessionID: "backdrop", IsIdleScreen: true}}
+	dialStandIn(t, idle)
+
+	busy := newStandIn(t)
+	busy.apps = []application{{AppID: "2872939A", SessionID: "other"}}
+
+	_, err := Dial(t.Context(), busy.addr())
+	if !errors.Is(err, ErrBusy) {
+		t.Fatalf("err %v, want ErrBusy", err)
+	}
+
+	if slices.Contains(busy.types(), "LAUNCH") {
+		t.Fatal("launched on a busy device")
+	}
+
+	refusing := newStandIn(t)
+	refusing.launchFails = true
+
+	_, err = Dial(t.Context(), refusing.addr())
+	if !errors.Is(err, ErrRefused) {
+		t.Fatalf("err %v, want ErrRefused", err)
+	}
+}
+
+// Somebody who casts something else to the device ends the session as the device's doing,
+// and the session does not stop what now runs.
+func TestAnotherAppHangsUp(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	device.say(nsReceiver, senderID, map[string]any{"type": "RECEIVER_STATUS", "requestId": 0, "status": map[string]any{
+		"applications": []application{{AppID: "2872939A", SessionID: "other", TransportID: "other"}},
+	}})
+
+	<-session.Done()
+
+	if !session.HungUp() {
+		t.Fatal("not hung up")
+	}
+
+	session.Close()
+	time.Sleep(50 * time.Millisecond)
+
+	if slices.Contains(device.types(), "STOP") {
+		t.Fatal("stopped another app")
+	}
+}
+
+// Close stops the media receiver, which frees the device, and closes the stream's port.
+func TestCloseFreesTheDevice(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	eventually(t, func() bool { return session.streams.Load() == 1 })
+
+	device.mu.Lock()
+	url := device.url
+	device.mu.Unlock()
+
+	session.Close()
+
+	if session.HungUp() {
+		t.Fatal("hung up")
+	}
+
+	eventually(t, func() bool { return device.last("STOP") != nil })
+
+	if stop := device.last("STOP"); stop["sessionId"] != "session-1" {
+		t.Fatalf("stopped %v", stop)
+	}
+
+	resp, err := http.Get(url) //nolint:noctx // the URL the sender gave
+	if err == nil {
+		_ = resp.Body.Close()
+
+		t.Fatal("the stream is still served")
+	}
+}
+
+// A device that goes silent is gone: the session ends, not as the device's doing.
+func TestNetworkDropIsNotAHangUp(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	device.mu.Lock()
+	_ = device.conn.Close()
+	device.mu.Unlock()
+
+	<-session.Done()
+
+	if session.HungUp() {
+		t.Fatal("a dropped connection counts as hung up")
+	}
+}
+
+// The stream answers the device's address alone, and on its own path alone.
+func TestStreamOnlyForTheDevice(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	eventually(t, func() bool { return session.streams.Load() == 1 })
+
+	device.mu.Lock()
+	url := device.url
+	device.mu.Unlock()
+
+	// Another host: 127.0.0.2 is this machine too, under an address that is not the
+	// device's.
+	other := &http.Client{Transport: &http.Transport{DialContext: (&net.Dialer{
+		LocalAddr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, 2)},
+	}).DialContext}}
+
+	resp, err := other.Get(url) //nolint:noctx // a test's request
+	if err == nil {
+		_ = resp.Body.Close()
+
+		t.Fatalf("another address got %s", resp.Status)
+	}
+
+	guess := url[:strings.LastIndex(url, "/")] + "/stream.wav"
+
+	resp, err = http.Get(guess) //nolint:noctx // a test's request
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("a guessed path got %s", resp.Status)
+	}
+}
+
+// The device's pings are answered: it drops a sender that does not.
+func TestPingsAreAnswered(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	dialStandIn(t, device)
+
+	device.say(nsHeartbeat, senderID, map[string]any{"type": "PING"})
+
+	eventually(t, func() bool {
+		device.mu.Lock()
+		defer device.mu.Unlock()
+
+		return device.pongs == 1
+	})
+}
+
+// A frame goes as protobuf with every required field, and comes back the same.
+func TestFrameRoundTrip(t *testing.T) {
+	t.Parallel()
+
+	sent := frame{source: senderID, destination: platformID, namespace: nsReceiver, payload: `{"type":"PING"}`}
+	wire := encodeFrame(sent)
+
+	if n := binary.BigEndian.Uint32(wire); int(n) != len(wire)-4 {
+		t.Fatalf("length %d of %d", n, len(wire)-4)
+	}
+
+	// protocol_version 0, as field 1 varint, comes first.
+	if wire[4] != 0x08 || wire[5] != 0 {
+		t.Fatalf("starts % x", wire[4:6])
+	}
+
+	out, err := readFrame(bytes.NewReader(wire))
+	if err != nil || out != sent {
+		t.Fatalf("%+v, %v", out, err)
+	}
+
+	_, err = readFrame(bytes.NewReader([]byte{0, 2, 0, 0}))
+	if !errors.Is(err, ErrAnswer) {
+		t.Fatalf("an oversized frame: %v", err)
+	}
+
+	_, err = decodeFrame([]byte{0x22, 0x10, 'x'})
+	if !errors.Is(err, ErrAnswer) {
+		t.Fatalf("a field past the frame: %v", err)
+	}
+}
