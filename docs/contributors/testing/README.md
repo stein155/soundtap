@@ -99,7 +99,7 @@ fails when a test file sits in a directory this table does not list.
   packages that are wrong behind right CRCs (`recovery/tests/test_stu_fuzz.py`; a few hundred
   in `make test-python`, `SOUNDTAP_FUZZ_SECONDS=N` for longer), and the installer's reader of
   stock's update stream has a libFuzzer harness (`os/tests/installer/fuzz/`). The Fuzz
-  workflow (`fuzz.yml`, every Sunday at 03:17 UTC on main and by hand) runs every one of
+  workflow (`fuzz.yml`, once a week on main at the weekend, and by hand) runs every one of
   them side by side.
 - D-Bus: `app/internal/dbustest` is a message bus for tests. The fake BlueZ (`bluez`,
   `btctl`) and the fake avahi-daemon (`mdns`) are godbus connections on it, so both sides

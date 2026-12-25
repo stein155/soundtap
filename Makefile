@@ -393,7 +393,7 @@ test-shell: test-python test-firewall
 # git directory is mounted so a worktree works. CI is passed on, so a test that needs jq or
 # busybox fails there instead of skipping. --init reaps the stubs a test leaves behind,
 # or they keep the captured pipes open. First the installer's fuzz harness is compiled as far
-# as its syntax: only the Fuzz workflow builds it, by hand, and it includes installer.c whole.
+# as its syntax: only the Fuzz workflow builds it, weekly and by hand, and it includes installer.c whole.
 test-python:
 	@printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends jq busybox && rm -rf /var/lib/apt/lists/*\n' \
 		"$(GO_IMAGE)" | $(DOCKER) build -q -t soundtap-python-tests - >/dev/null
