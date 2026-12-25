@@ -4,7 +4,6 @@
 package main
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,56 +12,23 @@ import (
 // On the tmpfs that stands in for dead or read-only flash the marker of the BCO image does not
 // outlive the boot. The BCO is left as it is there: one that runs our app would be written
 // again at every boot, and one that runs Bose's would lose the network it gives the speaker.
-func TestBCOImageIsNotWrittenEveryBootWithoutPersistentStorage(t *testing.T) {
+// The answer comes before anything of the install runs: no read of Bose's Wi-Fi network over
+// the serial line, no update notice on the panel.
+func TestBCOInstallNeedsPersistentStorage(t *testing.T) {
 	t.Parallel()
 
-	rows := []struct {
-		name               string
-		persistent, ownApp bool
-		wantFlash          bool
-	}{
-		{name: "volatile, our app runs", persistent: false, ownApp: true, wantFlash: false},
-		{name: "volatile, no app of ours", persistent: false, ownApp: false, wantFlash: false},
-		{name: "on flash, our app runs", persistent: true, ownApp: true, wantFlash: true},
+	mark := filepath.Join(t.TempDir(), "persistent-storage")
+
+	if bcoInstallCanKeepItsMarker(mark, quietLog()) {
+		t.Error("the install would run without persistent storage")
 	}
 
-	for _, row := range rows {
-		t.Run(row.name, func(t *testing.T) {
-			t.Parallel()
+	err := os.WriteFile(mark, nil, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-			dir := t.TempDir()
-			image, marker, mark := filepath.Join(dir, "bco-app.bcd"), filepath.Join(dir, "nv", "bco-image"),
-				filepath.Join(dir, "persistent-storage")
-
-			err := os.WriteFile(image, []byte("image "+row.name), 0o600)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			if row.persistent {
-				err = os.WriteFile(mark, nil, 0o600)
-				if err != nil {
-					t.Fatal(err)
-				}
-			}
-
-			flashes := 0
-			flash := func(context.Context, []byte) (string, error) {
-				flashes++
-
-				return "1.0", nil
-			}
-
-			ownApp := func() bool { return row.ownApp }
-
-			flashed, err := installBCOImage(t.Context(), image, marker, mark, ownApp, flash, nil, quietLog())
-			if flashed != row.wantFlash || flashes > 1 || (flashes == 1) != row.wantFlash {
-				t.Errorf("flashed = %v (%d flashes), want %v", flashed, flashes, row.wantFlash)
-			}
-
-			if err != nil {
-				t.Errorf("err = %v", err)
-			}
-		})
+	if !bcoInstallCanKeepItsMarker(mark, quietLog()) {
+		t.Error("the install is skipped on a speaker with persistent storage")
 	}
 }

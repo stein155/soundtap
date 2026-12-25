@@ -458,3 +458,58 @@ func TestHealthReportsResetCause(t *testing.T) {
 		}
 	}
 }
+
+// A speaker whose flash did not mount runs on a tmpfs over /mnt/nv (init/storage.sh): it
+// works, and forgets everything at the next restart. The health report says so; a speaker on
+// its flash, or a machine whose mounts cannot be read, gets no such warning.
+func TestHealthWarnsOfVolatileStorage(t *testing.T) {
+	t.Parallel()
+
+	const (
+		flashNV = "ubi1:persistent_volume /mnt/nv ubifs rw,relatime 0 0\n"
+		tmpNV   = "tmpfs /mnt/nv tmpfs rw,relatime,size=8192k,mode=755 0 0\n"
+		want    = "cannot keep"
+	)
+
+	for _, row := range []struct {
+		name, mounts string
+		warned       bool
+	}{
+		{name: "on flash", mounts: "ubi0:rootfs / ubifs ro 0 0\n" + flashNV, warned: false},
+		{name: "tmpfs fallback", mounts: "ubi0:rootfs / ubifs ro 0 0\n" + tmpNV, warned: true},
+		{name: "tmpfs elsewhere", mounts: "tmpfs /tmp tmpfs rw 0 0\n" + flashNV, warned: false},
+		{name: "no mounts to read", mounts: "", warned: false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+
+			root := t.TempDir()
+			srv, _, _ := newServerSrv(t)
+			srv.SetSystemRootForTest(root)
+			srv.UncachedHealthForTest()
+
+			if row.mounts != "" {
+				err := os.MkdirAll(filepath.Join(root, "proc"), 0o755)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				err = os.WriteFile(filepath.Join(root, "proc", "mounts"), []byte(row.mounts), 0o644)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			var got struct {
+				Warnings []string `json:"warnings"`
+			}
+
+			decodeBody(t, do(t, srv.Handler(), "GET", "/api/health", ""), &got)
+
+			warned := slices.ContainsFunc(got.Warnings, func(w string) bool { return strings.Contains(w, want) })
+			if warned != row.warned {
+				t.Errorf("warnings %q; a warning that the speaker %s: want %v", got.Warnings, want, row.warned)
+			}
+		})
+	}
+}

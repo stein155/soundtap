@@ -1199,3 +1199,56 @@ func TestRootfsRefusedWhileTheCodecScriptIsOnlyInTheOtherSlot(t *testing.T) {
 		t.Fatalf("writer=%v refusal=%v", sink, job.refusal)
 	}
 }
+
+// The kernel and the bootloaders wait in the home directory until the package has proven
+// itself. Where they cannot fit (the 8 MiB tmpfs of a speaker without persistent storage, a
+// full volume) the install is refused before a byte of the package is read: found halfway,
+// it would stop with the spare slot's rootfs already begun.
+func TestInstallRefusedWithoutRoomToStage(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range []struct {
+		name    string
+		free    uint64
+		refused bool
+	}{
+		// installServer's kernel, U-Boot and SPL partitions hold 7 MiB together.
+		{name: "one byte short", free: 7<<20 - 1, refused: true},
+		{name: "just enough", free: 7 << 20, refused: false},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+
+			nand := newFakeFlash()
+			handler := installServer(t, nand)
+			handler.homeDir = t.TempDir()
+			handler.stageFree = func(dir string) (uint64, error) {
+				if dir != handler.homeDir {
+					t.Errorf("room asked of %q, want the home directory", dir)
+				}
+
+				return row.free, nil
+			}
+
+			rec := post(t, handler, []byte(strings.Repeat("not firmware", 200)))
+
+			refused := rec.Code == http.StatusInsufficientStorage
+			if refused != row.refused {
+				t.Fatalf("answer %d %s; refused for room: want %v", rec.Code, rec.Body, row.refused)
+			}
+
+			if row.refused && !strings.Contains(rec.Body.String(), "no room") {
+				t.Errorf("refusal does not say why: %s", rec.Body)
+			}
+
+			if len(nand.cmds) != 0 {
+				t.Errorf("flash touched: %v", nand.cmds)
+			}
+
+			left, _ := os.ReadDir(handler.homeDir)
+			if len(left) != 0 {
+				t.Errorf("%d staged file(s) left behind", len(left))
+			}
+		})
+	}
+}
