@@ -93,7 +93,14 @@ jobs:
               END { for (p in d) printf "%6.1f  %s\n", d[p] / 60, p }' output/os/build/build-time.log |
               sort -rn | head -25
             echo '```'
-            echo '### Compiler cache'
+            # This run's compilations from the stats log (buildroot-cache writes it into
+            # ccache.conf); ccache -s counts every run since the cache was first made.
+            echo '### Compiler cache, this run'
+            echo '```'
+            docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD:/work" \
+              "$(sed -n 's/^BUILDER_IMAGE := //p' Makefile)" /work/output/os/host/bin/ccache --show-log-stats
+            echo '```'
+            echo '### Compiler cache, all runs'
             echo '```'
             docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD:/work" \
               "$(sed -n 's/^BUILDER_IMAGE := //p' Makefile)" /work/output/os/host/bin/ccache -s
@@ -229,8 +236,11 @@ jobs:
       # 27 minutes and failed whole Builds on a DNS hiccup. The script loads it from here when
       # the tarball's name (snapshot date, arch, hash of its setup) matches, and saves it when
       # it had to build it. Keyed on the script, so an edit to it saves a fresh copy; the
-      # restore key still finds the last one, which loads when its setup is unchanged.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # restore key still finds the last one, which loads when its setup is unchanged. Saved on
+      # main only, as the Buildroot caches: a dispatched branch Build reads main's and adds none
+      # of its own (each copy is 200 MB of the repository's 10 GB).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: nandsim
         with:
           path: ${{ runner.temp }}/soundtap-nandsim
           key: nandsim-guest-${{ runner.arch }}-${{ hashFiles('os/tests/installer/nandsim-install-test.sh') }}
@@ -239,6 +249,11 @@ jobs:
         env:
           NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim
         run: tools/ci/run-build.sh gate
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.nandsim.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/soundtap-nandsim
+          key: ${{ steps.nandsim.outputs.cache-primary-key }}
 
   # The boards marked untested in os/models.json (ADR 0146), in a job of its own beside the gate
   # and the CVE check, so the Build takes no longer: the same install into simulated NAND, and
@@ -265,7 +280,9 @@ jobs:
           restore-keys: nandsim-guest-${{ runner.arch }}-
       # QEMU with the am335x machine, compiled from its pinned source: minutes, so only when
       # something that goes into it changed. The script names the image after all of that.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Saved on main only, as the guest image above.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: slot-boot
         with:
           path: ${{ runner.temp }}/soundtap-slot-boot
           key: slot-boot-${{ runner.arch }}-${{ hashFiles('os/tests/boot/qemu/**') }}
@@ -274,3 +291,8 @@ jobs:
           NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim
           SLOT_BOOT_IMAGE_CACHE: ${{ runner.temp }}/soundtap-slot-boot
         run: tools/ci/run-build.sh boot
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.slot-boot.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/soundtap-slot-boot
+          key: ${{ steps.slot-boot.outputs.cache-primary-key }}

@@ -72,13 +72,15 @@ runs:
         restore-keys: ${{ env.BR_CACHE_CCACHE }}-
 
     # ccache reads its limit from the cache directory: 3 GB keeps the compiler cache, the
-    # downloads (about 2 GB) and the toolchain (under 1 GB) well inside the 10 GB budget.
+    # downloads (about 2 GB) and the toolchain (under 1 GB) well inside the 10 GB budget. The
+    # counters of ccache -s travel with the cache and add up over every run; the stats log, in
+    # output/ (/work in the builder), holds this run's alone (ccache --show-log-stats).
     - name: Cap the compiler cache
       if: inputs.mode == 'restore'
       shell: bash
       run: |
         mkdir -p .cache/buildroot-ccache
-        echo 'max_size = 3G' >.cache/buildroot-ccache/ccache.conf
+        printf 'max_size = 3G\nstats_log = /work/output/ccache-stats.log\n' >.cache/buildroot-ccache/ccache.conf
 
     # Objects no build of the last week used are dropped before saving, so what is saved is
     # what the next build will hit. The host ccache is Buildroot's own, run in the builder.

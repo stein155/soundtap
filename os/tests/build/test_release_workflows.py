@@ -83,7 +83,21 @@ class ReleaseShapeTest(unittest.TestCase):
                       "hashFiles('os/tests/boot/qemu/**')"):
             self.assertIn(cache, boot)
         self.assertNotIn("continue-on-error", boot)
-        self.assertNotIn(" if:", boot)
+        # The one condition is the cache save's, after the test.
+        self.assertEqual(re.findall(r" if: (.*)", boot),
+                         ["github.ref == 'refs/heads/main' && steps.slot-boot.outputs.cache-hit != 'true'"])
+        self.assertLess(boot.index("run: tools/ci/run-build.sh boot\n"), boot.index("actions/cache/save@"))
+
+    def test_only_main_saves_the_builds_caches(self) -> None:
+        """A dispatched branch Build restores main's caches and saves none: each copy takes from the 10 GB budget."""
+        self.assertNotRegex(workflow, r"uses: actions/cache@")
+        saves = re.findall(r"uses: actions/cache/save@.*\n\s+if: (.*)", workflow)
+        self.assertEqual(len(saves), 2)
+        for cond in saves:
+            self.assertTrue(cond.startswith("github.ref == 'refs/heads/main' && "), cond)
+        action = (root / ".github/actions/buildroot-cache/action.yml").read_text()
+        for cond in re.findall(r"- uses: actions/cache/save@.*\n\s+if: (.*)", action):
+            self.assertIn("github.ref == 'refs/heads/main'", cond)
 
     def test_every_job_runs_on_a_github_hosted_runner(self) -> None:
         """Every job of every workflow runs on a GitHub-hosted runner (ADR 0011).
