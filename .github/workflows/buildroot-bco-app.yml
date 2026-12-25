@@ -38,7 +38,7 @@ jobs:
       - name: Build host-soundtap-bco-app
         run: |
           docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp --env FORCE_UNSAFE_CONFIGURE=1 \
-            --volume "$PWD:/work" --workdir /work soundtap-builder:2026.05.1 sh -euc '
+            --volume "$PWD:/work" --workdir /work "$(sed -n 's/^BUILDER_IMAGE := //p' Makefile)" sh -euc '
             o=/work/output/bco-app-ci
             m="make -C buildroot O=$o BR2_EXTERNAL=/work/os BR2_DL_DIR=/work/dl"
             $m soundtap_defconfig

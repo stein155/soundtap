@@ -137,7 +137,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      pull-requests: read
+      pull-requests: read # the pull request's changed files
     outputs:
       os: ${{ steps.paths.outputs.os }}
     steps:

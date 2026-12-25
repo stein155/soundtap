@@ -69,8 +69,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      pages: write
-      id-token: write
+      pages: write # the Pages deployment
+      id-token: write # the token deploy-pages proves this run with
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

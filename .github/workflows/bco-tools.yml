@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: bco-tools-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     # Go cross-compiles, so any hosted runner will do.

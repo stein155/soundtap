@@ -22,6 +22,11 @@ on:
 permissions:
   contents: read
 
+# As CI: a newer push cancels the check of a pull request, and each commit on main keeps its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     # Release assets download anonymously only from the public repository.
