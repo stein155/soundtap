@@ -122,6 +122,9 @@ const (
 	exitNotBorn    = 3
 )
 
+// runDenyRootCheck is denyRootCheck of this process.
+func runDenyRootCheck() int { return denyRootCheck(rootFilterState, childproc.AttemptRoot) }
+
 // denyRootCheck is `soundtapd -deny-root-check`, the hardware test's probe of the filter (ADR
 // 0066). Started as `soundtap-root exec-soundtapd PATH -deny-root-check` it is what the
 // daemon is: soundtapd's user, its six capabilities and the filter soundtap-root sets before
