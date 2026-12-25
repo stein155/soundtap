@@ -112,7 +112,9 @@ func TestChurnLeavesNothingBehind(t *testing.T) {
 	}
 
 	waitFor(t, "the resolvers freed", func() bool { return fake.liveResolvers() == 0 })
-	sameButHeap(t, before, measure(bus, fake), cycles, 16)
+	// What the rest of the process holds moves by tens of kilobytes between two measurements
+	// (93 kB was seen on a runner). One resolver kept per cycle would be several times this.
+	sameButHeap(t, before, measure(bus, fake), cycles, 64)
 }
 
 // The browser is replaced every browseRefresh for as long as the speaker runs. Each one
