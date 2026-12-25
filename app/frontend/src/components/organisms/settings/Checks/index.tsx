@@ -137,11 +137,18 @@ export function Checks(props: Props): ReactElement {
       live = false;
     };
   }, [speaker]);
-  // An id or a status this app does not know yet, from a newer speaker, is left out.
-  const wrong =
-    checks?.filter(
-      (c) => (c.status === 'warn' || c.status === 'fail') && Object.hasOwn(SAYS, c.id)
-    ) ?? [];
+  // A status this app does not know yet, from a newer speaker, is left out. So is an id it
+  // cannot word, but never in silence: it then says the speaker found a fault, with the
+  // support bundle, unless it says that already.
+  const failing = checks?.filter((c) => c.status === 'warn' || c.status === 'fail') ?? [];
+  const wrong = failing.filter((c) => Object.hasOwn(SAYS, c.id));
+  const unknown = failing.filter((c) => !Object.hasOwn(SAYS, c.id));
+  if (unknown.length > 0 && !wrong.some((c) => c.id === 'fault')) {
+    const status = unknown.some((c) => c.status === 'fail') ? 'fail' : 'warn';
+    wrong.push({ id: 'fault', status, action: 'support' });
+    // The failing first, as the speaker sends them.
+    wrong.sort((a, b) => Number(b.status === 'fail') - Number(a.status === 'fail'));
+  }
   return (
     <SetMenu title={t('checksTitle')}>
       <View style={pad}>

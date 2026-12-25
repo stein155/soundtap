@@ -45,8 +45,9 @@ Alternatives that lost:
 ## Consequences
 
 A new problem the owner can act on is one more id here, a sentence in every language and a test
-case. An app older than the speaker it asks does not know a new id and leaves that check out, so
-an id is added to the app in the same change. An older speaker answers 404, and the page then says
+case. An app older than the speaker it asks does not know a new id: it words a new id that does
+not pass as the speaker's fault in itself, with the support bundle, so it never says that nothing
+is wrong when the speaker says otherwise. An id is still added to the app in the same change. An older speaker answers 404, and the page then says
 the speaker could not be checked.
 
 ## Code
