@@ -50,13 +50,12 @@ jobs:
     runs-on: ubuntu-24.04
     # The hosted limit is 360.
     timeout-minutes: 350
-    # actions write to delete superseded caches; id-token and attestations for the build
-    # provenance. The run publishes nothing: the candidate is an artifact of the run.
+    # No OIDC token here: this job runs every package's build scripts, so the provenance is
+    # signed by the attest job below. The run publishes nothing: the candidate is an artifact
+    # of the run.
     permissions:
-      actions: write
+      actions: write # the Buildroot cache action deletes superseded cache entries
       contents: read
-      id-token: write
-      attestations: write
     env:
       # Pushes to main build alpha, the bring-up image our own speakers run; a release
       # commit builds production, the profile release.yml publishes.
@@ -137,14 +136,6 @@ jobs:
           tar -C output/os -cf "dist/SoundTap-$v-sources.tar" legal-info
           cp output/os/sbom.cdx.json "dist/SoundTap-$v.cdx.json"
 
-      # Signed statement of which workflow run built the package from which commit
-      # (https://slsa.dev). GitHub offers it to public repositories on every plan.
-      - name: Build provenance
-        if: ${{ !github.event.repository.private }}
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: dist/SoundTap-*.stu
-
       # An artifact of this run (ADR 0011): the install gate below, release.yml and the
       # hardware test fetch it with `gh run download <run> -n candidate`. A failed upload
       # fails the run: Release can use no build without it.
@@ -184,6 +175,30 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           path: output/os/sbom.cdx.json
+
+  # Signed statement of which workflow run built the packages from which commit
+  # (https://slsa.dev), over the candidate as the package job uploaded it. GitHub offers it
+  # to public repositories on every plan. A job of its own, so the token that signs it is
+  # never in reach of the build's scripts; the statement names the same workflow, commit and
+  # run, so gh attestation verify -R stein155/soundtap checks it as before.
+  attest:
+    needs: package
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # the OIDC token Sigstore signs the provenance with
+      attestations: write # store the attestation with the repository
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate
+          path: dist
+      - name: Build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/SoundTap-*.stu
 
   # Known CVEs of the shipped OS packages, against NVD today: an open CVE scoring 7.0 or
   # more fails the run (RELEASING.md). A job of its own, next to the install gate, because

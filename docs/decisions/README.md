@@ -121,3 +121,4 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0147](0147-several-alarms-each-with-its-own-sound.md) | A speaker keeps a list of alarms, each with its own days, sound and volume | accepted |
 | [0148](0148-podcasts-by-feed-on-every-speaker.md) | Podcasts come from their own feeds, and every speaker keeps the household's | accepted |
 | [0149](0149-scenes-on-every-speaker.md) | Every speaker keeps the household's scenes and can start one by itself | accepted |
+| [0150](0150-build-provenance-in-its-own-job.md) | The Build's provenance is signed in a job of its own | proposed |

@@ -130,8 +130,8 @@ again. The check proves which UI the images come from, not that they look right.
    bootloaders and the kernel's ST10 audio driver, the repository files their recipes read sit
    under `soundtap-inputs/` at their repository paths, and `make legal-info` fails without them) and
    `SoundTap-X.Y.Z.cdx.json` (CycloneDX SBOM). Release refuses a candidate without them and
-   publishes both. The build also attests the package's
-   provenance (`gh attestation verify SoundTap-X.Y.Z.stu -R stein155/soundtap`).
+   publishes both. The Build's `attest` job also attests the package's
+   provenance (`gh attestation verify SoundTap-X.Y.Z.stu -R stein155/soundtap`; ADR 0150).
 2. Install that exact candidate on the ST10, ST20, WLA and ST300 (see
    [`docs/owners/install.md`](docs/owners/install.md)) and run `docs/hardware/hardware-test.md`.
    Test the exact bytes you will publish. Do not rebuild or rename them. Every applicable

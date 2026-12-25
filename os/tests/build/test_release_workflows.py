@@ -717,6 +717,23 @@ class CveJobTest(unittest.TestCase):
         self.assertIn("name: sbom", package_job)
 
 
+class AttestJobTest(unittest.TestCase):
+    """The build provenance, in build.yml."""
+
+    def test_only_the_attest_job_can_ask_for_an_oidc_token(self) -> None:
+        """The job that runs every package's build scripts holds no id-token; a small job after it signs the candidate."""
+        self.assertNotIn("id-token", job_of(workflow, "package"))
+        self.assertNotIn("attest-build-provenance", job_of(workflow, "package"))
+        block = job_of(workflow, "attest")
+        self.assertIn("    needs: package\n", block)
+        self.assertIn("      id-token: write", block)
+        self.assertIn("      attestations: write", block)
+        self.assertIn("          name: candidate\n", block)
+        self.assertIn("          subject-path: dist/SoundTap-*.stu\n", block)
+        self.assertNotIn("actions/checkout", block)
+        self.assertEqual([job for job, text in jobs_of(workflow).items() if "id-token" in text], ["attest"])
+
+
 def git_repo(path: Path, tags: list[str]) -> None:
     """Make path a git repository of one commit with these tags."""
     for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], *(["tag", tag] for tag in tags)):
