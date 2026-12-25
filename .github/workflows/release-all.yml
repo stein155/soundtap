@@ -161,7 +161,7 @@ jobs:
   desktop:
     needs: release-os
     permissions:
-      contents: write # desktop.yml adds the apps to the release
+      contents: write # adds the desktop apps to the release
     uses: ./.github/workflows/desktop.yml
     with:
       tag: ${{ needs.release-os.outputs.tag }}
