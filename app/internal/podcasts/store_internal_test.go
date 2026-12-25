@@ -557,3 +557,36 @@ func TestTheRevisionMovesWithEveryChange(t *testing.T) {
 		t.Errorf("reopened at %q, want %q", reopened.Revision(), heard)
 	}
 }
+
+// A follow stamped by a speaker without internet time, its clock at 1970, is kept: the stamp
+// says nothing, and a follow lost unseen is worse than an unfollow that comes back.
+func TestAFollowFromAnUnsetClockStays(t *testing.T) {
+	t.Parallel()
+
+	now, then := christmas(), time.Unix(86400, 0)
+	kitchen, bedroom := storeAt(t, &now), storeAt(t, &then)
+	bedroom.synced = func() bool { return false }
+
+	for i := range maxGone {
+		now = now.Add(time.Minute)
+		feed := fmt.Sprintf("https://feeds.example.org/%d.xml", i)
+		must(t, kitchen.Follow(Show{Feed: feed, Name: "x"}))
+		must(t, kitchen.Unfollow(feed, map[string]bool{}))
+	}
+
+	must(t, bedroom.Follow(Show{Feed: feedA, Name: "A"}))
+
+	if stamp := bedroom.State().Shows[0].Updated; stamp >= saneStamp {
+		t.Fatalf("stamped %d; the test needs a stamp from before saneStamp", stamp)
+	}
+
+	merge(t, kitchen, bedroom)
+	merge(t, bedroom, kitchen)
+
+	for name, store := range map[string]*Store{"kitchen": kitchen, "bedroom": bedroom} {
+		shows := followed(store.State().Shows)
+		if len(shows) != 1 || shows[0].Feed != feedA {
+			t.Errorf("%s follows %+v, want A", name, shows)
+		}
+	}
+}

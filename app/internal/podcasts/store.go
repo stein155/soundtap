@@ -37,6 +37,10 @@ const (
 	// maxUpdated is the highest stamp there is, whatever the clock says: far past any clock.
 	// A change after one stamped that high gets the same stamp, not one this store drops.
 	maxUpdated = 1 << 52
+	// saneStamp (2026-12-01 UTC, before shows were forgotten at all) is the oldest stamp a set
+	// clock gives. One older came from a clock not set yet: a speaker without internet time
+	// stands at 1970 or at its last save, so when it was made says nothing.
+	saneStamp = 1_796_083_200_000
 
 	// fileMode matches the favorites': what the user listens to is theirs.
 	fileMode = 0o600
@@ -267,9 +271,10 @@ func (s *Store) Restore(state State, keep map[string]bool) error {
 // speaker that comes back would follow it again everywhere. Every speaker settles it alike: the
 // side that holds it drops it once it hears from the side that does not.
 //
-// A known limit: a show followed on a speaker while it was away looks the same when its stamp is
-// older than all maxGone gone records of the others (50 unfollows elsewhere after it, or a stamp
-// from a clock not yet set): it goes too. A per-show "seen by" record would tell them apart.
+// A show stamped before saneStamp is kept: a clock not set yet gave it its time, and losing a
+// follow unseen is worse than an unfollow that comes back. A known limit: a show followed on a
+// speaker while it was away, with 50 unfollows elsewhere after it, looks the same and goes too.
+// A per-show "seen by" record would tell them apart.
 func unforgotten(ours, theirs []Show) (keptOurs, keptTheirs []Show) {
 	held := func(shows []Show) map[string]bool {
 		feeds := make(map[string]bool, len(shows))
@@ -281,7 +286,9 @@ func unforgotten(ours, theirs []Show) (keptOurs, keptTheirs []Show) {
 	}
 
 	stale := func(shows []Show, since int64, other map[string]bool) []Show {
-		return slices.DeleteFunc(shows, func(x Show) bool { return !x.Gone && !other[x.Feed] && x.Updated < since })
+		return slices.DeleteFunc(shows, func(x Show) bool {
+			return !x.Gone && !other[x.Feed] && x.Updated >= saneStamp && x.Updated < since
+		})
 	}
 
 	ourFeeds, theirFeeds := held(ours), held(theirs)
