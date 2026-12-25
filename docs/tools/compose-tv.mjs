@@ -11,7 +11,7 @@
 // Run inside the Playwright image, as in-container.sh runs it (it starts the demo speaker on
 // :8080), with /app (app/frontend, writable), /fonts (the app's @expo-google-fonts/montserrat)
 // and /messages (app/frontend/src/lib/i18n/messages) mounted:
-//   docker run ... sh /tools/in-container.sh compose-tv.mjs
+//   docker run --env PLAYWRIGHT_VERSION=<the image's> ... sh /tools/in-container.sh compose-tv.mjs
 // Writes /app/assets/tv-banner.png (640 x 360, 320 x 180 dp at xhdpi), and per Play locale in
 // /app/fastlane/metadata/android: images/tvBanner.png (1280 x 720, en-US only: it carries no
 // language), images/tvScreenshots (1920 x 1080), images/sevenInchScreenshots (1200 x 1920) and

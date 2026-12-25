@@ -4,7 +4,8 @@
 
 # Runs the end-to-end tests inside the Makefile's PLAYWRIGHT_IMAGE, with /e2e (this
 # directory), /tools (docs/tools, for the demo speaker) and /dist (the built web UI) mounted
-# read-only: `make test-e2e`. The test runner is the one whose browsers the image carries.
+# read-only: `make test-e2e`. The test runner is the one whose browsers the image carries:
+# PLAYWRIGHT_VERSION, which the Makefile reads from the image's name.
 # With UPDATE_SCREENS=1 and /e2e writable (`make update-e2e-screens`), it takes new reference
 # shots for visual.spec.mjs and copies them back to /e2e/screenshots.
 # E2E_PART names one part of the tests instead of all of them: CI runs the four parts on four
@@ -45,7 +46,7 @@ count() {
 }
 
 mkdir /tmp/w && cd /tmp/w
-npm i --no-audit --no-fund @playwright/test@1.64.1 >/dev/null 2>&1
+npm i --no-audit --no-fund "@playwright/test@${PLAYWRIGHT_VERSION:?}" >/dev/null
 cp /e2e/*.mjs .
 [ ! -d /e2e/screenshots ] || cp -R /e2e/screenshots .
 node /tools/demo-server.mjs /dist 8080 &

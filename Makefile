@@ -180,7 +180,10 @@ demo: web
 # was made from; release.yml and dry-run.sh refuse a commit whose UI differs. Playwright's
 # npm package comes from the network.
 PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+# 1.64.1 of v1.64.1-noble@sha256:…: the npm package the in-container scripts install.
+PLAYWRIGHT_VERSION := $(patsubst v%,%,$(firstword $(subst -, ,$(word 2,$(subst :, ,$(PLAYWRIGHT_IMAGE))))))
 SCREENSHOTS_RUN = $(DOCKER) run --rm --init --ipc=host --user "$$(id -u):$$(id -g)" --env HOME=/tmp \
+	--env PLAYWRIGHT_VERSION=$(PLAYWRIGHT_VERSION) \
 	--volume "$(ROOT)/docs/tools:/tools:ro" --volume "$(ROOT)/output/web/dist:/dist:ro" \
 	--volume "$(ROOT)/output/screenshots:/shots" --volume "$(ROOT)/docs/assets:/out" \
 	"$(PLAYWRIGHT_IMAGE)" sh /tools/in-container.sh
@@ -202,7 +205,7 @@ screenshots:
 test-e2e: web
 	@rm -rf "$(ROOT)/output/e2e-results" && mkdir -p "$(ROOT)/output/e2e-results"
 	$(DOCKER) run --rm --init --ipc=host --user "$$(id -u):$$(id -g)" --env HOME=/tmp \
-		--env npm_config_update_notifier=false --env E2E_PART \
+		--env npm_config_update_notifier=false --env E2E_PART --env PLAYWRIGHT_VERSION=$(PLAYWRIGHT_VERSION) \
 		--volume "$(ROOT)/app/frontend/e2e:/e2e:ro" --volume "$(ROOT)/docs/tools:/tools:ro" \
 		--volume "$(ROOT)/output/web/dist:/dist:ro" --volume "$(ROOT)/output/e2e-results:/results" \
 		"$(PLAYWRIGHT_IMAGE)" sh /e2e/in-container.sh
@@ -212,6 +215,7 @@ test-e2e: web
 update-e2e-screens: web
 	$(DOCKER) run --rm --init --ipc=host --user "$$(id -u):$$(id -g)" --env HOME=/tmp \
 		--env npm_config_update_notifier=false --env UPDATE_SCREENS=1 \
+		--env PLAYWRIGHT_VERSION=$(PLAYWRIGHT_VERSION) \
 		--volume "$(ROOT)/app/frontend/e2e:/e2e" --volume "$(ROOT)/docs/tools:/tools:ro" \
 		--volume "$(ROOT)/output/web/dist:/dist:ro" "$(PLAYWRIGHT_IMAGE)" sh /e2e/in-container.sh
 

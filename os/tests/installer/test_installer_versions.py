@@ -201,7 +201,7 @@ class TableTest(unittest.TestCase):
                 ["docker", "run", "--rm", "--init", "--ipc=host", "--user", f"{os.getuid()}:{os.getgid()}", "--env", "HOME=/tmp",
                  "--env", "npm_config_update_notifier=false", "--volume", f"{INSTALLER}:/site:ro", "--volume", f"{tmp}:/drive:ro",
                  image.group(1), "sh", "-euc", "mkdir /tmp/w && cd /tmp/w && "
-                 f"npm i --no-audit --no-fund playwright@{image.group(2)} >/dev/null 2>&1 && cp /drive/drive.mjs . && node drive.mjs /site"],
+                 f"npm i --no-audit --no-fund playwright@{image.group(2)} >/dev/null && cp /drive/drive.mjs . && node drive.mjs /site"],
                 text=True, capture_output=True, check=False, timeout=600)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         seen = json.loads(out.stdout)
