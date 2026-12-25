@@ -1200,6 +1200,9 @@ func TestRootfsRefusedWhileTheCodecScriptIsOnlyInTheOtherSlot(t *testing.T) {
 	}
 }
 
+// errNoAnswer is a question about free room that got no answer.
+var errNoAnswer = errors.New("statfs failed")
+
 // The kernel and the bootloaders wait in the home directory until the package has proven
 // itself. Where they cannot fit (the 8 MiB tmpfs of a speaker whose storage did not mount, a
 // full volume) the install is refused before a byte of the package is read: found halfway,
@@ -1208,8 +1211,6 @@ func TestRootfsRefusedWhileTheCodecScriptIsOnlyInTheOtherSlot(t *testing.T) {
 // always did. An answer that cannot be had refuses nothing either.
 func TestInstallRefusedWithoutRoomToStage(t *testing.T) {
 	t.Parallel()
-
-	errNoAnswer := errors.New("statfs failed")
 
 	for _, row := range []struct {
 		name    string
