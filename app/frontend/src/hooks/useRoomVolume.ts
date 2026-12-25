@@ -21,6 +21,24 @@ export interface RoomVolume {
   volumeStamp: (id: string) => number;
 }
 
+// One room's coalescing sender. The speaker may hold the level under its owner's maximum
+// volume (ADR 0156), and then pushes nothing when its level stays as it was: the row shows the
+// level it answers it set, unless the row has moved on since (`asked` no longer holds it).
+function roomSender(
+  speaker: string,
+  { id }: Room,
+  asked: Map<string, number>,
+  patch: SelectedRoom['roomsState']['patch'],
+  onFail: () => void
+): (volume: number) => void {
+  return createLatestSender(async (volume: number) => {
+    const set = answeredLevel(await setVolume(volume, speaker));
+    if (set === null || set === volume || asked.get(id) !== volume) return;
+    asked.delete(id);
+    patch(id, { volume: set });
+  }, onFail);
+}
+
 // Volume for any room, and for the selected group as a whole. The selected room goes
 // through useSpeaker (it holds the slider steady against stale reads); every other room
 // gets its own coalescing sender, so a drag does not flood it through the proxy.
@@ -62,23 +80,11 @@ export function useRoomVolume(
     }
   });
   const senderFor = (speaker: string, room: Room) => {
-    let send = senders.current.get(speaker);
-    if (!send) {
-      const { id, name } = room;
-      send = createLatestSender(
-        async (volume: number) => {
-          // The speaker may hold the level under its owner's maximum volume (ADR 0156), and
-          // then pushes nothing when its level stays as it was: the row shows the level it
-          // answers it set, unless the row has moved on since.
-          const set = answeredLevel(await setVolume(volume, speaker));
-          if (set === null || set === volume || asked.current.get(id) !== volume) return;
-          asked.current.delete(id);
-          roomsState.patch(id, { volume: set });
-        },
-        () => failed?.(name)()
-      );
-      senders.current.set(speaker, send);
-    }
+    const onFail = () => failed?.(room.name)();
+    const send =
+      senders.current.get(speaker) ??
+      roomSender(speaker, room, asked.current, roomsState.patch, onFail);
+    senders.current.set(speaker, send);
     return send;
   };
 
@@ -127,10 +133,9 @@ export function useRoomVolume(
     if (syncVolume) {
       for (const room of group) touch(room.id);
       live.changeVolume(Math.round(from(lead) + step), { group: true });
-      for (const member of members) {
-        asked.current.delete(member.id);
+      for (const member of members) asked.current.delete(member.id);
+      for (const member of members)
         roomsState.patch(member.id, { volume: clampVolume(from(member) + step) });
-      }
       return;
     }
     for (const room of group) setRoomVolume(room, clampVolume(from(room) + step));

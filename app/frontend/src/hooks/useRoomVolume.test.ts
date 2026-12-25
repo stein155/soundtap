@@ -98,7 +98,10 @@ describe('useRoomVolume', () => {
     const api = await import('../lib/api');
     const answers: ((body: unknown) => void)[] = [];
     vi.mocked(api.setVolume).mockImplementationOnce(
-      async () => new Promise((done) => answers.push(done))
+      async () =>
+        new Promise((done) => {
+          answers.push(done);
+        })
     );
     const patch = vi.fn();
     const s = group(['a', 'b'], 40, vi.fn(), patch);
@@ -107,7 +110,9 @@ describe('useRoomVolume', () => {
     result.current.setRoomVolume(follower, 80);
     result.current.showRoomVolume(follower, 0);
     must(answers[0], 'the write')({ volume: 40 });
-    await new Promise((done) => setTimeout(done, 10));
+    await new Promise((done) => {
+      setTimeout(done, 10);
+    });
     expect(patch).toHaveBeenLastCalledWith('b', { volume: 0 });
   });
 });
