@@ -5,6 +5,8 @@ package bplist_test
 
 import (
 	"bytes"
+	"encoding/binary"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -87,6 +89,65 @@ func TestDecodeForeign(t *testing.T) {
 	want := map[string]any{"eventPort": int64(50000), "rate": 44100.0, "wide": int64(7), "again": "eventPort"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}
+
+// TestDecodeOtherKinds reads a date and a null, which no SETUP answer needs, as nil rather
+// than failing the whole list.
+func TestDecodeOtherKinds(t *testing.T) {
+	t.Parallel()
+
+	// {"d": <a date>, "n": <null>}
+	objects := []byte("bplist00" + "\xd2\x01\x02\x03\x04" + "\x51d\x51n" + "\x33" + strings.Repeat("\x00", 8) + "\x00")
+	offsets := []byte{8, 13, 15, 17, 26}
+	trailer := make([]byte, 32)
+	trailer[6], trailer[7], trailer[15] = 1, 1, byte(len(offsets))
+	trailer[31] = byte(len(objects))
+
+	got, err := bplist.Decode(slices.Concat(objects, offsets, trailer))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := map[string]any{"d": nil, "n": nil}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}
+
+// TestDecodeShared refuses a small list whose array refers to one large data object over and
+// over: read as it says, it would take memory hundreds of times its own size.
+func TestDecodeShared(t *testing.T) {
+	t.Parallel()
+
+	const (
+		dataSize = 4096
+		refs     = 40000
+		count    = 12000
+	)
+
+	// Object 0: data of 4096 bytes at 8; object 1: an array of 40000 references to it; the
+	// other objects of the table are object 0 again, so that the count allows the reads.
+	list := []byte("bplist00\x4f\x11\x10\x00")
+	list = append(list, make([]byte, dataSize)...)
+	array := len(list)
+	list = append(list, 0xaf, 0x12)
+	list = binary.BigEndian.AppendUint32(list, refs)
+	list = append(list, make([]byte, 2*refs)...)
+
+	table := len(list)
+	for i := range count {
+		list = binary.BigEndian.AppendUint16(list, uint16(map[bool]int{true: array, false: 8}[i == 1]))
+	}
+
+	trailer := make([]byte, 32)
+	trailer[6], trailer[7] = 2, 2
+	binary.BigEndian.PutUint64(trailer[8:], count)
+	binary.BigEndian.PutUint64(trailer[16:], 1)
+	binary.BigEndian.PutUint64(trailer[24:], uint64(table))
+
+	_, err := bplist.Decode(append(list, trailer...))
+	if !errors.Is(err, bplist.ErrFormat) {
+		t.Fatalf("got %v, want %v", err, bplist.ErrFormat)
 	}
 }
 

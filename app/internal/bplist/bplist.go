@@ -5,8 +5,9 @@
 // receiver takes and answers with (ADR 0159).
 //
 // Encode writes dicts with string keys, arrays, strings, integers, booleans and data. Decode
-// reads those and reals, and answers a list that is cut short, points outside itself or at
-// itself with an error: what it reads comes from the network.
+// reads those and reals, gives the other kinds as nil, and answers a list that is cut short,
+// points outside itself or at itself, or would take far more memory than its size, with an
+// error: what it reads comes from the network.
 package bplist
 
 import (
@@ -56,6 +57,9 @@ const (
 	kindSingle = 0x0
 	kindInt    = 0x1
 	kindReal   = 0x2
+	kindDate   = 0x3
+	kindUID    = 0x8
+	kindSet    = 0xc
 	kindData   = 0x4
 	kindASCII  = 0x5
 	kindUTF16  = 0x6
@@ -249,8 +253,8 @@ func (e *encoder) marker(kind byte, size int) {
 	e.integer(int64(size))
 }
 
-// Decode reads a binary property list: a map[string]any, []any, string, int64, float64, bool or
-// []byte, and the same inside dicts and arrays. A dict key that is not a string is an error.
+// Decode reads a binary property list: a map[string]any, []any, string, int64, float64, bool,
+// []byte or nil, and the same inside dicts and arrays. A dict key that is not a string is an error.
 func Decode(data []byte) (any, error) {
 	if len(data) < len(header)+trailerSize || string(data[:len(header)]) != header {
 		return nil, fmt.Errorf("%w: no header", ErrFormat)
@@ -275,6 +279,7 @@ func Decode(data []byte) (any, error) {
 
 	dec.table, dec.count = int(table), int(count) //nolint:gosec // G115: both checked above
 	dec.budget = dec.count * 4                    //nolint:mnd // a few reads an object, shared ones too
+	dec.room = len(data) * 4                      //nolint:mnd // the same for the bytes
 
 	return dec.object(int(top), 0) //nolint:gosec // G115: below count
 }
@@ -285,9 +290,11 @@ type decoder struct {
 	refSize int
 	table   int
 	count   int
-	// budget is how many objects may still be read: a list whose objects share children
-	// would otherwise read far more than its size.
+	// budget is how many objects may still be read, and room how many bytes of data,
+	// strings and references: a list whose objects share children would otherwise read far
+	// more than its size.
 	budget int
+	room   int
 }
 
 // object reads object idx, nested depth deep.
@@ -297,10 +304,12 @@ func (d *decoder) object(idx, depth int) (any, error) {
 		return nil, fmt.Errorf("%w: object %d", ErrFormat, idx)
 	}
 
-	off := int(d.uint(d.table+idx*d.offSize, d.offSize)) //nolint:gosec // G115: checked next
-	if off < len(header) || off >= len(d.data) {
+	wide := d.uint(d.table+idx*d.offSize, d.offSize)
+	if wide < uint64(len(header)) || wide >= uint64(len(d.data)) {
 		return nil, fmt.Errorf("%w: offset of object %d", ErrFormat, idx)
 	}
+
+	off := int(wide) //nolint:gosec // G115: below the length
 
 	marker := d.data[off]
 	kind, size := marker>>kindShift, int(marker&sizeMask)
@@ -313,6 +322,9 @@ func (d *decoder) object(idx, depth int) (any, error) {
 		return d.integer(body, 1<<size)
 	case kindReal:
 		return d.real(body, 1<<size)
+	case kindDate, kindUID, kindSet:
+		// Kinds no answer the sender reads holds: read as nothing, not as a broken list.
+		return nil, nil //nolint:nilnil // nil is the value read
 	}
 
 	if size == sizeFollows {
@@ -338,6 +350,11 @@ func (d *decoder) sized(kind byte, body, size, depth int) (any, error) {
 
 	if size > (len(d.data)-body)/width {
 		return nil, fmt.Errorf("%w: object past the end", ErrFormat)
+	}
+
+	d.room -= size * width
+	if d.room < 0 {
+		return nil, fmt.Errorf("%w: shares one object too often", ErrFormat)
 	}
 
 	switch kind {
@@ -399,9 +416,14 @@ func (d *decoder) dict(body, size, depth int) (any, error) {
 	return dict, nil
 }
 
-// ref is reference i of the list at body.
+// ref is reference i of the list at body, -1 when it names no object.
 func (d *decoder) ref(body, i int) int {
-	return int(d.uint(body+i*d.refSize, d.refSize)) //nolint:gosec // G115: object checks the range
+	idx := d.uint(body+i*d.refSize, d.refSize)
+	if idx >= uint64(d.count) { //nolint:gosec // G115: count is positive
+		return -1
+	}
+
+	return int(idx) //nolint:gosec // G115: below count
 }
 
 func single(marker byte) (any, error) {
@@ -411,7 +433,8 @@ func single(marker byte) (any, error) {
 	case markTrue:
 		return true, nil
 	default:
-		return nil, fmt.Errorf("%w: marker %#x", ErrFormat, marker)
+		// null, fill and the rest: nothing the sender reads.
+		return nil, nil //nolint:nilnil // nil is the value read
 	}
 }
 
