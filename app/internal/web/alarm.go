@@ -187,7 +187,11 @@ func (s *Server) checkAlarm(ctx context.Context, now time.Time) bool {
 	// from flash after a power cut can be hours behind; stock trusts its clock only after the
 	// first NTP sync, and so do the alarms.
 	if now.Year() < firstPlausibleYear || !s.clockSynced() {
-		s.log.Warn("alarm: the clock is not set; skipped", "now", now)
+		// Only for an alarm that is due: one whose day went by stays in the list until the
+		// clock is set, and a line for it on every tick would fill the logs.
+		if len(due) > 0 {
+			s.log.Warn("alarm: the clock is not set; skipped", "now", now)
+		}
 
 		return false
 	}

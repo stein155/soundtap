@@ -21,6 +21,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - SoundTouch 20: the three dots under *Connecting…* and *Waiting…* on the Bluetooth screen light up one after the other. Before, only the first dot lit up now and then, and the words jumped up and down as the dots came and went.
 - Wireless Link: a lamp that blinks, such as the Bluetooth lamp while no phone plays, keeps blinking however long that lasts. Before, after 25 days in a row it stayed lit without blinking, for another 25 days.
 - The sleep timer in the app shows the right time left on a speaker that does not have the time from the internet yet, after a power cut or on a network without internet. Before, the app showed *1 min* there for the whole timer, because the speaker's clock was behind the phone's. `/api/sleep` now also gives `secondsLeft`.
+- The log you send with a report no longer fills up with one line about the clock when the speaker has no time from the internet and an alarm that goes off once is still on after its day.
 
 ## [v0.1.0-alpha.48] - 2026-12-25
 
