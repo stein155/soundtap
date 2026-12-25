@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/settings"
 )
@@ -487,5 +488,53 @@ func TestSetMQTTPersists(t *testing.T) {
 	got := settings.Open(path).Get()
 	if got.MQTT != cfg || got.Language != "nl" {
 		t.Errorf("reopened MQTT = %+v, language = %q", got.MQTT, got.Language)
+	}
+}
+
+// A save holds the store through its write to flash, which takes as long as the flash
+// does. A read during it gets the settings as they were: the name of the AUX input is
+// read with the speaker's state locked, and every key, lamp and volume step waited with it.
+func TestAReadDoesNotWaitForASaveInFlight(t *testing.T) {
+	t.Parallel()
+
+	store := settings.Open(filepath.Join(t.TempDir(), "settings.json"))
+	saving, flash, saved := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+
+	// The edit stands in for the write: both run with the store held for the save.
+	go func() {
+		saved <- store.Update(func(next *settings.Settings) error {
+			next.Language = "nl"
+
+			close(saving)
+			<-flash
+
+			return nil
+		})
+	}()
+
+	<-saving
+
+	read := make(chan string, 1)
+
+	go func() { read <- store.Get().Language }()
+
+	select {
+	case got := <-read:
+		if got != "en" {
+			t.Errorf("a read during the save = %q, want the settings before it, \"en\"", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("a read waited for the save in flight")
+	}
+
+	close(flash)
+
+	err := <-saved
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	if got := store.Get().Language; got != "nl" {
+		t.Errorf("after the save Language = %q, want \"nl\"", got)
 	}
 }
