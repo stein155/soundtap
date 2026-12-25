@@ -25,6 +25,7 @@ func storeAt(t *testing.T, at *time.Time) *Store {
 
 	store := Open(filepath.Join(t.TempDir(), "podcasts.json"))
 	store.now = func() time.Time { return *at }
+	store.synced = func() bool { return true }
 
 	return store
 }
@@ -147,6 +148,7 @@ func TestAChangeBeforeTheClockIsSetStillWins(t *testing.T) {
 
 	was := store.State()
 	now = time.Unix(60, 0)
+	store.synced = func() bool { return false }
 
 	must(t, store.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 2000}))
 
@@ -155,6 +157,94 @@ func TestAChangeBeforeTheClockIsSetStillWins(t *testing.T) {
 
 	if got := store.State().Progress[0].PositionMs; got != 2000 {
 		t.Errorf("position %d", got)
+	}
+}
+
+// Until NTP sets it, a speaker's clock stands at the time its build was made, months back,
+// or where a power cut left it. What the other speakers changed since is not the future.
+func TestAClockBehindTakesLaterChanges(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 9, 18, 12, 0, 0, 0, time.UTC)
+	store := storeAt(t, &now)
+	store.synced = func() bool { return false }
+	later := christmas().UnixMilli()
+
+	changed, err := store.Merge(State{
+		Shows:    []Show{{Feed: feedA, Name: "A", Updated: later}},
+		Progress: []Progress{{Feed: feedA, ID: "1", PositionMs: 1000, DurationMs: 2000, Updated: later}},
+	})
+	if !changed || err != nil {
+		t.Fatalf("changed %v, %v", changed, err)
+	}
+
+	// What is heard here after it is the newer change, whatever this clock says.
+	must(t, store.Heard(&Progress{Feed: feedA, ID: "1", PositionMs: 1500, DurationMs: 2000}))
+
+	if got := store.State().Progress[0]; got.PositionMs != 1500 || got.Updated <= later {
+		t.Errorf("heard here after it: %+v, want stamped past %d", got, later)
+	}
+
+	// So is an episode this speaker hears first: it must not lose to an older record of it
+	// that another speaker stamped by the right clock.
+	must(t, store.Heard(&Progress{Feed: feedA, ID: "2", PositionMs: 500, DurationMs: 2000}))
+
+	_, err = store.Merge(State{
+		Shows:    nil,
+		Progress: []Progress{{Feed: feedA, ID: "2", PositionMs: 100, DurationMs: 2000, Updated: later}},
+	})
+	must(t, err)
+
+	for _, got := range store.State().Progress {
+		if got.ID == "2" && got.PositionMs != 500 {
+			t.Errorf("episode 2 at %d, want what was heard here last", got.PositionMs)
+		}
+	}
+}
+
+// A stamp no clock gives is taken from nobody, set clock or not: every change after it
+// would count up from it.
+func TestMergeLeavesOutWhatNoClockStamps(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 9, 18, 12, 0, 0, 0, time.UTC)
+	store := storeAt(t, &now)
+	store.synced = func() bool { return false }
+
+	changed, err := store.Merge(State{
+		Shows: []Show{{Feed: feedA, Name: "A", Updated: 1<<63 - 1}}, Progress: nil,
+	})
+	if changed || err != nil {
+		t.Errorf("changed %v, %v", changed, err)
+	}
+}
+
+// What was taken stamped far ahead while the clock was not set goes once it is: it would
+// win from every later change for as long as it is ahead.
+func TestStampedFarAheadIsDroppedOnceTheClockIsSet(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 9, 18, 12, 0, 0, 0, time.UTC)
+	store := storeAt(t, &now)
+	store.synced = func() bool { return false }
+	ahead := christmas().Add(1000 * 24 * time.Hour).UnixMilli()
+
+	_, err := store.Merge(State{
+		Shows:    nil,
+		Progress: []Progress{{Feed: feedA, ID: "1", PositionMs: 1000, DurationMs: 2000, Updated: ahead}},
+	})
+	must(t, err)
+
+	now = christmas()
+	store.synced = func() bool { return true }
+
+	changed, err := store.Merge(State{Shows: nil, Progress: nil})
+	if !changed || err != nil {
+		t.Fatalf("changed %v, %v", changed, err)
+	}
+
+	if got := Open(store.path).State().Progress; len(got) != 0 {
+		t.Errorf("kept %+v", got)
 	}
 }
 

@@ -174,7 +174,8 @@ func FuzzMergeState(f *testing.F) {
 		}
 
 		store := Open(filepath.Join(t.TempDir(), "podcasts.json"))
-		store.now = func() time.Time { return time.Date(clockYear, 6, 1, 0, 0, 0, 0, time.UTC) }
+		store.now = func() time.Time { return time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC) }
+		store.synced = func() bool { return true }
 
 		t.Cleanup(func() { _ = store.Close() })
 

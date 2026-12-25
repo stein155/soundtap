@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/clocksync"
 )
 
 const (
@@ -83,6 +84,9 @@ type Store struct {
 	path   string
 	closed bool
 	now    func() time.Time
+	// synced reports whether NTP has set the clock. Until then it can stand months back, at
+	// the time the build was made, or hours back, at the last save before a power cut.
+	synced func() bool
 	// loadErr is what Open found wrong with the file. When it wraps atomicjson.ErrUnreadable
 	// every write is refused with it.
 	loadErr error
@@ -90,7 +94,7 @@ type Store struct {
 
 // Open loads the state from path, as favorites.Open does its list.
 func Open(path string) *Store {
-	store := &Store{path: path, now: time.Now}
+	store := &Store{path: path, now: time.Now, synced: clocksync.Synced}
 	store.loadErr = atomicjson.Load(path, &store.state)
 	atomicjson.LogLoad(slog.Default(), "podcasts", path, store.loadErr)
 
