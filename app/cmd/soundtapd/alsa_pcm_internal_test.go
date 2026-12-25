@@ -5,6 +5,7 @@ package main
 
 import (
 	"encoding/binary"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -107,5 +108,93 @@ func TestPCMCutFadesOutAndBackIn(t *testing.T) {
 
 	if g := rampGain(1, 0, fade/2, rate); g < 0.49 || g > 0.51 {
 		t.Errorf("half a fade leaves gain %f", g)
+	}
+}
+
+// A write the ring takes only part of waits for room before it goes on, once per part and
+// never after the last frame: no loop that follows the DMA frame by frame.
+func TestPCMWriteWaitsAfterAPartialWrite(t *testing.T) {
+	t.Parallel()
+
+	const (
+		blockFrames = 960
+		roomFrames  = 480
+	)
+
+	writes, waits := 0, 0
+	some := func(pcm []byte) (int, error) {
+		writes++
+
+		return min(len(pcm), roomFrames*pcmFrameBytes), nil
+	}
+
+	wrote, err := writeWaiting(make([]byte, blockFrames*pcmFrameBytes), some, func() { waits++ })
+	if err != nil || wrote != blockFrames*pcmFrameBytes {
+		t.Fatalf("wrote %d, %v", wrote, err)
+	}
+
+	if writes != blockFrames/roomFrames || waits != writes-1 {
+		t.Errorf("%d writes and %d waits, want %d and one fewer", writes, waits, blockFrames/roomFrames)
+	}
+}
+
+// A write that takes nothing, a full ring or the pass after an underrun, waits and goes on.
+func TestPCMWriteWaitsWhenNothingFits(t *testing.T) {
+	t.Parallel()
+
+	const blockBytes = 4 * pcmFrameBytes
+
+	writes, waits := 0, 0
+	some := func(pcm []byte) (int, error) {
+		writes++
+		if writes == 1 {
+			return 0, nil
+		}
+
+		return len(pcm), nil
+	}
+
+	wrote, err := writeWaiting(make([]byte, blockBytes), some, func() { waits++ })
+	if err != nil || wrote != blockBytes {
+		t.Fatalf("wrote %d, %v", wrote, err)
+	}
+
+	if writes != 2 || waits != 1 {
+		t.Errorf("%d writes and %d waits, want 2 and 1", writes, waits)
+	}
+}
+
+// An error ends the write with what was done before it, and nothing waits for a ring that
+// will take no more.
+func TestPCMWriteEndsOnAnErrorWithoutWaiting(t *testing.T) {
+	t.Parallel()
+
+	const blockBytes = 4 * pcmFrameBytes
+
+	waits := 0
+	some := func([]byte) (int, error) { return 0, errPCMClosed }
+
+	wrote, err := writeWaiting(make([]byte, blockBytes), some, func() { waits++ })
+	if !errors.Is(err, errPCMClosed) || wrote != 0 || waits != 0 {
+		t.Errorf("wrote %d with %d waits, %v", wrote, waits, err)
+	}
+}
+
+// A block that fits is one write and no wait.
+func TestPCMWriteThatFitsDoesNotWait(t *testing.T) {
+	t.Parallel()
+
+	const blockBytes = 4 * pcmFrameBytes
+
+	writes, waits := 0, 0
+	some := func(pcm []byte) (int, error) {
+		writes++
+
+		return len(pcm), nil
+	}
+
+	wrote, err := writeWaiting(make([]byte, blockBytes), some, func() { waits++ })
+	if err != nil || wrote != blockBytes || writes != 1 || waits != 0 {
+		t.Errorf("wrote %d in %d writes with %d waits, %v", wrote, writes, waits, err)
 	}
 }

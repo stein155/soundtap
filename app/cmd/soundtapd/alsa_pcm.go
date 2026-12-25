@@ -264,17 +264,24 @@ var errPCMClosed = errors.New("DAC closed")
 
 // Write plays pcm, whole S32_LE stereo frames, waiting for room in the ring.
 func (a *alsaPCM) Write(pcm []byte) (int, error) {
+	return writeWaiting(pcm, a.writeSome, a.waitForRoom)
+}
+
+// writeWaiting writes pcm with some, which takes what fits now, and waits for room whenever
+// frames are left over: also after a write that took only part. Without that wait the loop
+// followed the DMA a few frames at a time, thousands of writes a second with two clock reads
+// each, which was most of soundtapd's CPU while it played.
+func writeWaiting(pcm []byte, some func([]byte) (int, error), wait func()) (int, error) {
 	done := 0
 	for done+pcmFrameBytes <= len(pcm) {
-		took, err := a.writeSome(pcm[done:])
+		took, err := some(pcm[done:])
 		if err != nil {
 			return done, err
 		}
 
 		done += took
-		if took == 0 {
-			fds := []unix.PollFd{{Fd: int32(a.fd), Events: unix.POLLOUT}} //nolint:gosec // an fd
-			_, _ = unix.Poll(fds, pcmPollMillis)
+		if done+pcmFrameBytes <= len(pcm) {
+			wait()
 		}
 	}
 
@@ -364,6 +371,14 @@ func (a *alsaPCM) Close() error {
 	}
 
 	return nil
+}
+
+// waitForRoom waits until the ring has a period of room, or pcmPollMillis have passed. The
+// period is the availMin of the software parameters set at open: a change there changes how
+// long every write waits.
+func (a *alsaPCM) waitForRoom() {
+	fds := []unix.PollFd{{Fd: int32(a.fd), Events: unix.POLLOUT}} //nolint:gosec // an fd
+	_, _ = unix.Poll(fds, pcmPollMillis)
 }
 
 // writeAll writes buf to the ring at once, without waiting.

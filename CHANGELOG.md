@@ -12,6 +12,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - The TuneIn logo is shown plain again, in black and white without a background of its own: in the search's bar and on the *Find new* row of the home page. It follows the text, so it turns light in the dark theme. Before, it stood in teal on a dark blue badge or tile.
 - Settings: the *Integrations* row shows its title alone, as *About* does. The Integrations page says what is switched on. Before, the row listed some of what was on, such as Spotify and AirPlay, but left Apple Home out.
 
+### Fixed
+
+- Wireless Link: the speaker's own program uses less of the processor while it plays, about a quarter less as the leader of a group and over a third less as a follower. It asked the sound chip for room many times more often than needed.
+
 ## [v0.1.0-alpha.49] - 2026-12-25
 
 ### Added
