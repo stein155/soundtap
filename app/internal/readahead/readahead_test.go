@@ -587,10 +587,12 @@ func TestAStationThatAnswersAndSendsNothingIsAskedLessOften(t *testing.T) {
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		mu.Lock()
+
 		times = append(times, time.Now())
 		if len(times) == conns {
 			close(fifth)
 		}
+
 		mu.Unlock()
 
 		w.Header().Set("Content-Type", "audio/mpeg")
@@ -616,7 +618,7 @@ func TestAStationThatAnswersAndSendsNothingIsAskedLessOften(t *testing.T) {
 	mu.Lock()
 	took := times[conns-1].Sub(times[0])
 	mu.Unlock()
-
+	// Four waits that double from twice BackoffMin are 30 of it; four of BackoffMin are 4.
 	// Four waits that double from BackoffMin are 15 of it; four of BackoffMin are 4.
 	if least := 10 * cfg.BackoffMin; took < least {
 		t.Fatalf("five connections in %v: the wait between them did not grow (want at least %v)", took, least)

@@ -572,6 +572,13 @@ func (s *Stream) read(ctx context.Context, resp *http.Response, scanMax time.Dur
 		return next, false
 	}
 
+	if queued == 0 && !errors.Is(err, errIdle) {
+		// It answered and ended without a byte: without this a station that ends every
+		// connection at once was asked again every BackoffMin for all of MaxOutage, since
+		// only a refused connect made the wait grow. A silent one already took IdleTimeout.
+		*backoff = min(*backoff*backoffFactor, s.cfg.BackoffMax)
+	}
+
 	s.cfg.Log.Warn("radio read-ahead: connection lost", "bytes", queued, "buffered", s.q.len(), "err", err)
 	// Silent for IdleTimeout with nothing left to play: the listener already
 	// hears silence, while the player still says PLAY_STATE. End the stream now
