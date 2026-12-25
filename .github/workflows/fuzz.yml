@@ -5,14 +5,23 @@ name: Fuzz
 
 # Searches every parser of outside input for a while: each Go fuzz target (make fuzz), the
 # installer's reader of stock's update stream (libFuzzer, under ASan and UBSan) and the
-# recovery tool's .stu reader. Started by hand: a push runs only each target's seeds, in the
-# normal tests. An input that fails is uploaded; it goes into the package's testdata/fuzz with
-# the fix (docs/contributors/testing/README.md).
+# recovery tool's .stu reader. Every Sunday at 03:17 UTC on main (owner, 2026-12-25), and by
+# hand on any ref: a push runs only each target's seeds, in the normal tests. An input that
+# fails is uploaded; it goes into the package's testdata/fuzz with the fix
+# (docs/contributors/testing/README.md). A whole run is 49 jobs, about 6.5 hours of runner time
+# and an hour on the clock, most of it the Go targets' 7 minutes each.
 on:
+  schedule:
+    - cron: "17 3 * * 0"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# One search per ref at a time; a second one waits rather than cancelling a search half done.
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   targets:
