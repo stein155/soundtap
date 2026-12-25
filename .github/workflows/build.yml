@@ -70,6 +70,13 @@ jobs:
         with:
           mode: restore
 
+      # The SBOM steps need the CycloneDX SPDX schema in dl/ (Makefile, spdx-schema). Fetched
+      # before the hours of compiling, so an outage of its host fails the run at once. The dl
+      # cache keeps it only once its key is new (a defconfig or .hash change); until then every
+      # Build fetches it, here.
+      - name: SPDX schema for the SBOM
+        run: make spdx-schema
+
       - name: Build
         id: build
         run: tools/ci/run-build.sh os

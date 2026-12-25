@@ -12,7 +12,7 @@
 #   lint      make lint           formatting and static analysis, workflows included
 #   lint-quick, lint-c, lint-rust   the same make targets: together they are lint, which
 #             CI runs as these three jobs; not part of a run without arguments
-#   web       make test-web       the frontend: lint, format, types, vitest, build
+#   web       make test-web       the frontend: lint, format, types, vitest, build, desktop bundle
 #   e2e       make test-e2e       the frontend end to end: Playwright against the demo speaker
 #   go        make test-go        gofmt, both build targets, go vet, go test
 #   go-386    make test-go-386    go test as 32-bit code, the speaker's word size

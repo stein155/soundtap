@@ -290,9 +290,10 @@ sbom-build: configure spdx-schema
 # generate-cyclonedx names the SPDX licences by the CycloneDX schema's list. It downloads that
 # once into $(BR2_DL_DIR)/cyclonedx and reads it from there, with no retry: two Builds failed on
 # a 503 from GitHub. So it is fetched here first, with pauses of 20 and 40 s between three
-# tries, and checked against its hash. The download cache is saved before the SBOM is made, so
-# a Build fetches it every time. CDX_VERSION is generate-cyclonedx's default at the pinned
-# Buildroot: when a Buildroot bump moves that default, move it and the hash with it.
+# tries, and checked against its hash. Build runs it before compiling, so an outage fails early;
+# the download cache keeps it only from its next new key on. CDX_VERSION is generate-cyclonedx's
+# default at the pinned Buildroot: when a Buildroot bump moves that default, move it and the
+# hash with it.
 CDX_VERSION := 1.6.2
 SPDX_SCHEMA := $(BR2_DL_DIR)/cyclonedx/spdx-$(CDX_VERSION).schema.json
 SPDX_SCHEMA_URL ?= https://raw.githubusercontent.com/CycloneDX/specification/$(CDX_VERSION)/schema/spdx.schema.json
@@ -402,6 +403,9 @@ fuzz: go-dist
 
 # In a copy of app/frontend, as `make web` does, so node_modules never lands in the tree.
 # typecheck regenerates the API types from ../internal/web/openapi.json, so that comes along.
+# build:desktop is the desktop app's bundle (Tauri's beforeBuildCommand), into /tmp/desktop/dist:
+# Desktop itself runs only when desktop files change, and this builds the rest of the web UI's
+# changes into it on every push.
 test-web:
 	@$(DOCKER) run --rm --user "$$(id -u):$$(id -g)" --env HOME=/tmp --env npm_config_cache=/work/.cache/npm \
 		--env npm_config_update_notifier=false --volume "$(ROOT):/work" --workdir /tmp "$(NODE_IMAGE)" sh -euc '\
@@ -409,7 +413,7 @@ test-web:
 		mkdir -p /tmp/internal/web && cp /work/app/internal/web/openapi.json /tmp/internal/web/ && \
 		npm ci --ignore-scripts --no-audit --no-fund && npx eslint . && npm run format:check && \
 		npm run typecheck && npm run typecheck:app && \
-		npm run typecheck:desktop && npm test && npm run build'
+		npm run typecheck:desktop && npm test && npm run build && npm run build:desktop'
 
 test-shell: test-python test-firewall
 

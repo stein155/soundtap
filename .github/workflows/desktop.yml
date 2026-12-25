@@ -8,11 +8,11 @@ name: Desktop
 # the files are artifacts of the run. Only the app's own files count (owner, 2026-12-25): its
 # tree, the web UI's desktop-only sources (not their tests), the lockfile, page shell and build
 # setup it is built with, and this file. A change to the rest of the web UI does not start it:
-# CI's typecheck:desktop checks the web UI's desktop side on every push, and every release
-# builds all three apps. Because a push may start no Desktop run at all, Desktop must never
-# become a required status check (it would wait as "expected" for ever), and no release tooling
-# waits for its runs: release.yml and tools/release/build-wait.sh read only CI's and Build's,
-# draft.sh only Build's.
+# CI's typecheck:desktop and build:desktop (the bundle, without Tauri) check the web UI's
+# desktop side on every push, and every release builds all three apps. Because a push may
+# start no Desktop run at all, Desktop must never become a required status check (it would
+# wait as "expected" for ever), and no release tooling waits for its runs: release.yml and
+# tools/release/build-wait.sh read only CI's and Build's, draft.sh only Build's.
 #
 # release-all.yml calls this with the tag of the release it made: the files then go into that
 # release, beside the STU, with one SHA256SUMS for all of them, whether it is still a draft or
