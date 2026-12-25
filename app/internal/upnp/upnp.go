@@ -567,8 +567,10 @@ func parseHMS(v string) (time.Duration, bool) {
 	hours, err1 := strconv.Atoi(parts[0])
 	minutes, err2 := strconv.Atoi(parts[1])
 	sec, err3 := strconv.ParseFloat(parts[2], 64)
-	// Hours past what a Duration holds overflowed into a negative Seek target or duration.
-	if err1 != nil || err2 != nil || err3 != nil || hours < 0 || hours >= int(math.MaxInt64/int64(time.Hour)) ||
+	// The speaker keeps a place and a length as milliseconds in its int of 32 bits: more
+	// hours than that holds wrapped into a negative or a short duration.
+	if err1 != nil || err2 != nil || err3 != nil || hours < 0 ||
+		hours >= math.MaxInt32/int(time.Hour/time.Millisecond) ||
 		minutes < 0 || minutes > 59 || !(sec >= 0 && sec < 60) { // !(…) also refuses NaN
 		return 0, false
 	}
