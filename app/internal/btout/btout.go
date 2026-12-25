@@ -334,6 +334,9 @@ func (s *Stack) bond(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath
 		}
 
 		err = call(ctx, conn, dev, deviceIface, "Pair")
+		if err != nil && ctx.Err() != nil {
+			s.cancelPairing(context.WithoutCancel(ctx), dev)
+		}
 
 		switch name := sysbus.ErrorName(err); {
 		case err == nil, name == "org.bluez.Error.AlreadyExists":
@@ -349,6 +352,21 @@ func (s *Stack) bond(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath
 	}
 
 	return call(ctx, conn, dev, propsIface, "Set", deviceIface, "Trusted", dbus.MakeVariant(true))
+}
+
+// cancelPairing stops a pairing BlueZ goes on with after the call gave up, so the radio is
+// free again at once. Over a connection of its own: the call's went with its context.
+func (s *Stack) cancelPairing(ctx context.Context, dev dbus.ObjectPath) {
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+
+	conn, err := s.Bus(ctx)
+	if err != nil {
+		return // no bus: nothing to tell BlueZ
+	}
+	defer func() { _ = conn.Close() }()
+
+	_ = call(ctx, conn, dev, deviceIface, "CancelPairing") // no pairing left to cancel
 }
 
 // waitRole waits until bluealsa offers the source role and the adapter is powered: bt.sh
@@ -473,7 +491,10 @@ func (s *Stack) openPCM(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectP
 		return nil, fmt.Errorf("%w: %w", ErrGone, err)
 	}
 
-	err = unix.SetNonblock(int(stream.Fd()), true)
+	// Fd once: every call sets the descriptor back to blocking.
+	descriptor := int(stream.Fd())
+
+	err = unix.SetNonblock(descriptor, true)
 	if err != nil {
 		_ = stream.Close()
 		_ = control.Close()
@@ -483,7 +504,7 @@ func (s *Stack) openPCM(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectP
 
 	session := &Session{
 		conn: conn, dev: dev, pcm: target.path, stream: stream, control: control,
-		fd: int(stream.Fd()), done: make(chan struct{}),
+		fd: descriptor, done: make(chan struct{}),
 		max:       int(pipeMax * time.Duration(audio.BytesPerSecond) / time.Second),
 		perSecond: int(target.rate) * frameBytes,
 	}

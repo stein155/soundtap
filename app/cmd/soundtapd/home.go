@@ -71,7 +71,10 @@ func layoutFor(home string) homeLayout {
 //nolint:gochecknoglobals // process-wide: one link to the one soundbar processor
 var soundbar = lpm.New(layoutFor(defaultHome).soundbarHome, version)
 
-// setHome points soundbar at home. main calls it with -home before anything reads it.
+// setHome points soundbar and the Bluetooth outputs file at home. main calls it with -home
+// before anything reads them.
 func setHome(home string) {
 	soundbar = lpm.New(layoutFor(home).soundbarHome, version)
+	path := filepath.Join(home, btOutputsFile)
+	btOutputsPath.Store(&path)
 }

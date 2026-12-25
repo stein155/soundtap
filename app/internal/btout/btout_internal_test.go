@@ -37,9 +37,10 @@ type fake struct {
 	mu       sync.Mutex
 	objs     objects
 	powered  bool
-	profiles []string // nil: bluealsa does not know the property
-	pcm      props    // nil: no PCM yet
-	pairErr  string   // the error name Pair answers, "" for success
+	profiles []string      // nil: bluealsa does not know the property
+	pcm      props         // nil: no PCM yet
+	pairErr  string        // the error name Pair answers, "" for success
+	pairWait time.Duration // how long Pair takes to answer
 	delay    uint16
 	pcmGone  bool
 	calls    []string
@@ -149,12 +150,20 @@ func serve(t *testing.T, stub *fake) (*Stack, *pipes) {
 	err := conn.ExportSubtreeMethodTable(map[string]any{
 		"Pair": func() *dbus.Error {
 			stub.record("pair")
+
+			time.Sleep(stub.pairWait)
+
 			stub.mu.Lock()
 			defer stub.mu.Unlock()
 
 			if stub.pairErr != "" {
 				return dbusErr(stub.pairErr)
 			}
+
+			return nil
+		},
+		"CancelPairing": func() *dbus.Error {
+			stub.record("cancel pairing")
 
 			return nil
 		},
@@ -463,6 +472,28 @@ func TestPairNeedsNoRole(t *testing.T) {
 	}
 
 	want := []string{"pair", "set " + string(speakerPath) + " Trusted true"}
+	if got := stub.recorded(); !reflect.DeepEqual(got, want) {
+		t.Errorf("calls = %q, want %q", got, want)
+	}
+}
+
+func TestPairCancelledOnTimeout(t *testing.T) {
+	t.Parallel()
+
+	stub := dialable()
+	stub.pairWait = time.Second // the stub answers one call at a time: CancelPairing waits for it
+	stack, _ := serve(t, stub)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+
+	err := stack.Pair(ctx, speakerAddr)
+	if !errors.Is(err, ErrGone) {
+		t.Fatalf("err = %v, want ErrGone", err)
+	}
+
+	// BlueZ is told to stop pairing, so the radio is free again at once.
+	want := []string{"pair", "cancel pairing"}
 	if got := stub.recorded(); !reflect.DeepEqual(got, want) {
 		t.Errorf("calls = %q, want %q", got, want)
 	}

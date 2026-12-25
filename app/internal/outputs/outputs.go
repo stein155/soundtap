@@ -390,12 +390,11 @@ func (h *Hub) SetMember(output string, member bool) error {
 		return nil // already on: its state and any retry stand
 	}
 
-	if member && h.countOn() >= MaxOn {
-		return ErrFull
-	}
-
-	if member && dev.Kind == multiroom.KindBluetooth && h.bluetoothOn() {
-		return ErrOneBluetooth
+	if member {
+		err = h.refuseOn(dev)
+		if err != nil {
+			return err
+		}
 	}
 
 	dev.On, dev.state, dev.retry = member, "", time.Time{}
@@ -533,6 +532,20 @@ func (h *Hub) IsBluetooth(addr string) bool {
 	_, kept := h.devices[btIDPrefix+strings.ToLower(strings.ReplaceAll(addr, ":", ""))]
 
 	return kept
+}
+
+// refuseOn tells why dev may not be switched on now: the limit is reached, or it is a
+// Bluetooth device while another one plays. The caller holds mu.
+func (h *Hub) refuseOn(dev *device) error {
+	if h.countOn() >= MaxOn {
+		return ErrFull
+	}
+
+	if dev.Kind == multiroom.KindBluetooth && h.bluetoothOn() {
+		return ErrOneBluetooth
+	}
+
+	return nil
 }
 
 // foundLocked is the output id as a search found it: the network's last, or a Bluetooth

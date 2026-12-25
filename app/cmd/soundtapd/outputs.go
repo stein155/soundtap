@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -169,14 +170,33 @@ func keepBTOutputs(path string, addrs []string, log *slog.Logger) {
 // btOutputAt reports whether BlueZ's device object is a kept Bluetooth output: the agent's
 // Hooks.Output, which the hub answers once it has started.
 func btOutputAt(device dbus.ObjectPath) bool {
-	hub := mixOutputs.Load()
-
-	return hub != nil && hub.IsBluetooth(btout.Address(device))
+	return btOutputAddr(btout.Address(device))
 }
 
-// btOutputAddr reports whether a paired device's address is a kept Bluetooth output's.
+// btOutputAddr reports whether a paired device's address is a kept Bluetooth output's. Before
+// the hub starts, the agent already runs: the file the hub wrote last answers until then, so
+// an output that connects back at boot is not taken for a phone.
 func btOutputAddr(addr string) bool {
-	hub := mixOutputs.Load()
+	if hub := mixOutputs.Load(); hub != nil {
+		return hub.IsBluetooth(addr)
+	}
 
-	return hub != nil && hub.IsBluetooth(addr)
+	path := btOutputsPath.Load()
+	if path == nil {
+		return false
+	}
+
+	kept, err := os.ReadFile(*path)
+	if err != nil {
+		return false // none kept
+	}
+
+	return slices.ContainsFunc(strings.Fields(string(kept)), func(line string) bool {
+		return strings.EqualFold(line, addr)
+	})
 }
+
+// btOutputsPath is where btOutputsFile is, once soundtapd knows its home.
+//
+//nolint:gochecknoglobals // process-wide, as mixOutputs: the agent's hook reads it
+var btOutputsPath atomic.Pointer[string]

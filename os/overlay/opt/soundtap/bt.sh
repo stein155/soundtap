@@ -194,6 +194,33 @@ follow_role() {
 	meta=
 }
 
+# check_bluealsa starts bluealsa again when it is gone: a start after a role change that failed,
+# or a crash. Phones lose their audio input with it, so it is looked after like bluetoothd and
+# counts against the same restart budget. A connected phone is told it left first, as when
+# bluetoothd dies. Returns 1 when Bluetooth is left down.
+check_bluealsa() {
+	! kill -0 "${BLUEALSA_PID}" 2>/dev/null || return 0
+	note_bt_death
+	if [ "${prev}" = 1 ]; then
+		bt_source disconnected
+		prev=0
+		streaming=0
+	fi
+	stop_bt_watchers
+	[ -z "${APLAY_PID}" ] || stop_aplay
+	if [ "${restarts}" -gt 5 ]; then
+		log "bluealsa died ${restarts} times; leaving Bluetooth down"
+		stop_bt_stack
+		return 1
+	fi
+	log "bluealsa gone; starting it again (${restarts})"
+	wait "${BLUEALSA_PID}" 2>/dev/null || : # reaped already
+	start_bluealsa
+	bt_up_since=$(cut -d. -f1 /proc/uptime)
+	start_bt_watchers
+	meta=
+}
+
 # phone_pcms lists the PCMs of phones that play to the speaker. A Bluetooth speaker the speaker
 # plays to has a PCM too (a2dpsrc); it is soundtapd's, and no phone.
 phone_pcms() { bluealsa-cli list-pcms 2>/dev/null | grep '/a2dpsnk/' || :; } # bluealsa not up yet, or no phone: nothing
@@ -455,6 +482,7 @@ if command -v bluealsa-cli >/dev/null 2>&1; then
 			start_bt_watchers
 			meta=
 		fi
+		check_bluealsa || return 0
 		follow_role
 		follow_selection
 		follow_phone

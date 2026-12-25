@@ -240,6 +240,19 @@ line pointing at the bus config.
    app versions, whether each plays the stream's sample rate without the app's resampling,
    the offset against the speakers by ear, and whether the app keeps playing for an hour
    with the screen off. A device that is not added must never be heard.
+9. Bluetooth speakers as outputs ([ADR 0154](../decisions/0154-bluetooth-speakers-as-outputs.md)),
+   on a model with Bluetooth, the leader at volume 3 at most and the Bluetooth speaker muted or
+   at its lowest. Put the speaker in pairing mode and use *Add a Bluetooth speaker* under
+   *Other devices*: it is listed within about 15 s, and switching it on pairs it with no press
+   on the leader and plays the group's sound; the row's volume, mute and delay act on it, and
+   its own volume (read on the device, or as the AVRCP volume on a test host) does not change
+   when it connects. The role restart: with a phone paired but idle, keeping the first output
+   and forgetting the last each restart bluez-alsa once, and the phone reconnects and plays
+   after; with a phone streaming, nothing restarts until the phone stops. With an output
+   playing, a phone that starts to play takes over and the row says it is paused, and the
+   output plays again when the phone is done. *Forget* on a row that is off removes the
+   pairing (`/api/bluetooth` never lists the output). Kill bluez-alsa once on the speaker: it
+   comes back and phones can still play.
 
 ### Multiroom measurements
 

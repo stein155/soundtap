@@ -83,8 +83,12 @@ which side of A2DP the host plays; one radio does have one air time, shared with
 
 A Bluetooth speaker plays with the group, a little behind or ahead until its delay is set,
 without anything added to the image: BlueZ and bluez-alsa were there already. The speaker's
-bluez-alsa restarts once when the first output is kept and once when the last is forgotten. While an output plays, a phone cannot also play to the speaker, and while a phone
-plays the output rests. CI proves the D-Bus side against a stand-in BlueZ and bluez-alsa
-(`internal/btout`), the agent's exemptions (`internal/bluez`) and the shell side
-(`os/tests/playback`); pairing, the role restart and the sound of a real device are proven by
-hand.
+bluez-alsa restarts once when the first output is kept and once when the last is forgotten;
+bt.sh starts it again if it does not come back, under the restart budget it keeps for
+bluetoothd. While an output plays, a phone cannot also play to the speaker, and while a phone
+plays the output rests. If `outputs.json` is lost or set aside while BlueZ keeps an output's
+pairing, that device is a trusted phone again: it counts toward the eight and can be taken
+over, until the owner forgets it or adds it again. CI covers the D-Bus side against a stand-in
+BlueZ and bluez-alsa (`internal/btout`), the agent's exemptions (`internal/bluez`) and the
+shell side (`os/tests/playback`); pairing, the role restart and the sound of a real device are
+left to the hand tests ([hardware test](../hardware/hardware-test.md), D 9).

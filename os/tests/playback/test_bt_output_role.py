@@ -130,6 +130,39 @@ class FollowsTheRole(unittest.TestCase):
         self.assertEqual(got, ["source disconnected", "unwatch", "start", "watch", "old bluealsa gone"])
 
 
+GONE = """sleep() { :; }
+as_bluealsa() { rec "$*"; }
+note_bt_death() { restarts=$((restarts + 1)); }
+true &
+BLUEALSA_PID=$!
+wait "$BLUEALSA_PID"
+check_bluealsa || rec "left down"
+"""
+
+
+class BluealsaIsLookedAfter(unittest.TestCase):
+    """A bluealsa that exited starts again with the role it should have, under the restart budget."""
+
+    def test_gone_bluealsa_starts_again_with_its_role(self) -> None:
+        """A bluealsa that died after a role restart comes back, with the source role while a speaker is kept."""
+        got = run("restarts=0\n" + GONE, outputs="AA:BB:CC:DD:EE:01\n")
+        self.assertEqual(got, ["unwatch", "bluealsa -p a2dp-sink -p a2dp-source --a2dp-volume", "watch"])
+
+    def test_a_connected_phone_is_told_it_left(self) -> None:
+        """A phone that was connected went with bluealsa: soundtapd hears so before the restart."""
+        got = run("restarts=0 prev=1\n" + GONE)
+        self.assertEqual(got, ["source disconnected", "unwatch", "bluealsa -p a2dp-sink --a2dp-volume", "watch"])
+
+    def test_too_many_deaths_leave_bluetooth_down(self) -> None:
+        """Past the budget it stays down, as for bluetoothd: no restart loop on 128 MB."""
+        self.assertEqual(run("restarts=5\n" + GONE), ["unwatch", "stop", "left down"])
+
+    def test_a_running_bluealsa_is_left_alone(self) -> None:
+        """While bluealsa runs, the check does nothing."""
+        body = "sleep 30 &\nBLUEALSA_PID=$!\ncheck_bluealsa\nkill $BLUEALSA_PID\n"
+        self.assertEqual(run(body), [])
+
+
 class SpeakerIsNoPhone(unittest.TestCase):
     """The PCM of a speaker played to is not a phone to follow."""
 

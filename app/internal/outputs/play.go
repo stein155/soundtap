@@ -498,12 +498,18 @@ func (h *Hub) pairBluetooth(ctx context.Context, output string) {
 
 	dev.dialing = false
 
-	if err == nil {
-		dev.unpaired, dev.state = false, StateIdle
+	switch {
+	case err == nil:
+		dev.unpaired = false
+
+		if dev.On {
+			dev.state = StateIdle
+		}
 
 		h.deps.Log.Info("bluetooth output paired", "id", output)
-	} else {
+	case dev.On:
 		h.failed(dev, err)
+	default: // switched off while it paired: the row says nothing
 	}
 
 	h.look()

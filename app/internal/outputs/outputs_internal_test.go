@@ -1368,6 +1368,16 @@ func TestBluetoothDialFailures(t *testing.T) {
 	if wait != busyRetryAfter {
 		t.Errorf("called again after %v", wait)
 	}
+	// No mDNS search for it: that cannot find a Bluetooth device.
+	hub.mu.Lock()
+	hub.lease = time.Time{}
+	due := hub.scanDue(env.clock().Add(2 * scanEvery))
+	hub.scanning = false
+	hub.mu.Unlock()
+
+	if due {
+		t.Error("an unreachable Bluetooth output starts an mDNS search")
+	}
 
 	env.failDials(btout.ErrRefused)
 	env.advance(busyRetryAfter)
@@ -1507,6 +1517,55 @@ func TestForgetWhilePairing(t *testing.T) {
 
 		return len(env.btForgot) == 2
 	})
+}
+
+// A device switched off while it pairs stays paired, and its row says nothing of it.
+func TestSwitchOffWhilePairing(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+
+	gate := make(chan struct{})
+
+	env.mu.Lock()
+	env.pairGate = gate
+	env.mu.Unlock()
+
+	err := hub.SetMember(btSpeaker, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	eventually(t, func() bool {
+		env.mu.Lock()
+		defer env.mu.Unlock()
+
+		return len(env.btPairs) == 1
+	})
+
+	err = hub.SetMember(btSpeaker, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	close(gate)
+	eventually(t, func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+
+		return !hub.devices[btSpeaker].dialing
+	})
+
+	hub.mu.Lock()
+	dev := hub.devices[btSpeaker]
+	unpaired, state := dev.unpaired, dev.state
+	hub.mu.Unlock()
+
+	if unpaired || state != "" {
+		t.Errorf("unpaired %v, state %q after the pairing of a row switched off", unpaired, state)
+	}
 }
 
 // A speaker without Bluetooth to send with has no such outputs: no search, and a file from

@@ -42,3 +42,34 @@ func TestKeepBTOutputs(t *testing.T) {
 
 	keepBTOutputs(path, nil, log) // nothing to remove: no complaint, no file
 }
+
+// Before the hub starts, the agent already asks: the file the hub wrote last tells an output
+// from a phone, so one that connects back at boot is not taken over or counted as a phone.
+//
+//nolint:paralleltest // sets the process-wide btOutputsPath
+func TestBTOutputAddrBeforeTheHub(t *testing.T) {
+	if mixOutputs.Load() != nil {
+		t.Skip("a hub runs in this process")
+	}
+
+	old := btOutputsPath.Load()
+
+	t.Cleanup(func() { btOutputsPath.Store(old) })
+
+	path := filepath.Join(t.TempDir(), btOutputsFile)
+	btOutputsPath.Store(&path)
+
+	if btOutputAddr("AA:BB:CC:DD:EE:01") {
+		t.Error("an output without the file")
+	}
+
+	keepBTOutputs(path, []string{"AA:BB:CC:DD:EE:01"}, slog.New(slog.DiscardHandler))
+
+	if !btOutputAddr("aa:bb:cc:dd:ee:01") || !btOutputAt("/org/bluez/hci0/dev_AA_BB_CC_DD_EE_01") {
+		t.Error("the kept output is not known before the hub")
+	}
+
+	if btOutputAddr("AA:BB:CC:DD:EE:02") {
+		t.Error("another device taken for an output")
+	}
+}
