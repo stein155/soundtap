@@ -332,9 +332,14 @@ class ReleaseAllTest(unittest.TestCase):
                     # Every list of runs names CI or Build; nothing reads a commit's checks or statuses.
                     if "gh run list" in line:
                         self.assertRegex(line, r" -w (build|build-stu)\.yml ")
-                    self.assertNotRegex(line, r"check-runs|check-suites|statusCheckRollup|/status\b|actions/workflows/")
+                    # A server the job starts on its own machine is not GitHub's: a WebDriver's
+                    # /status says the driver is up.
+                    remote = re.sub(r"https?://(?:127\.0\.0\.1|localhost)(?::\d+)?/\S*", "", line)
+                    self.assertNotRegex(remote, r"check-runs|check-suites|statusCheckRollup|/status\b|actions/workflows/")
                     if name != "desktop.yml" and not line.lstrip().startswith("#"):
-                        self.assertNotIn("desktop.yml", line.replace("uses: ./.github/workflows/desktop.yml", ""))
+                        # desktop.yml as a whole name: apps-smoke-desktop.yml is another workflow.
+                        self.assertNotRegex(line.replace("uses: ./.github/workflows/desktop.yml", ""),
+                                            r"(?<![\w.-])desktop\.yml")
 
     def test_the_app_goes_to_the_open_test_after_the_publish(self) -> None:
         """An alpha's app is built beside the speaker build and goes to Play's beta track after publish-os (so after the rollout approval).
