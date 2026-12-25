@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/netip"
 
@@ -32,8 +33,13 @@ type Outputs interface {
 func (s *Server) SetOutputs(hub Outputs) { s.outputs = hub }
 
 // SpeakerAt reports whether a SoundTap speaker this one knows of is at addr: such a
-// speaker plays along as a speaker, not as an output.
+// speaker plays along as a speaker, not as an output. This speaker is one too: discovery
+// never lists it, so its own addresses are asked of the network interfaces.
 func (s *Server) SpeakerAt(addr netip.Addr) bool {
+	if ownAddress(net.IP(addr.Unmap().AsSlice())) {
+		return true
+	}
+
 	s.devices.mu.Lock()
 	defer s.devices.mu.Unlock()
 
