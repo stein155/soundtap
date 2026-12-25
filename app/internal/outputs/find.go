@@ -113,19 +113,27 @@ func (h *Hub) receiver(inst *mdns.Instance) (Device, bool) {
 		return Device{}, false
 	}
 
-	if inst.TXT["am"] == soundTapModel || (h.deps.Ours != nil && h.deps.Ours(inst.Addr.Addr())) {
+	types := strings.Split(inst.TXT["et"], ",")
+	dev := Device{
+		ID: idPrefix + strings.ToLower(mac), Kind: multiroom.KindAirPlay, Name: name, Addr: inst.Addr,
+		AuthSetup: slices.Contains(types, encryptionMFi), Percent: defaultPercent,
+	}
+
+	if inst.TXT["am"] == soundTapModel || h.ours(&dev) {
+		// An older version kept SoundTap speakers too. Only the one at the kept address is
+		// forgotten: elsewhere the announcement may be another device's.
+		if kept, ok := h.devices[dev.ID]; ok && kept.Addr.Addr() == dev.Addr.Addr() {
+			h.forgetSpeaker(dev.ID)
+		}
+
 		return Device{}, false
 	}
 
-	types := strings.Split(inst.TXT["et"], ",")
 	if !slices.Contains(types, encryptionNone) || strings.EqualFold(inst.TXT["pw"], "true") {
 		return Device{}, false
 	}
 
-	return Device{
-		ID: idPrefix + strings.ToLower(mac), Kind: multiroom.KindAirPlay, Name: name, Addr: inst.Addr,
-		AuthSetup: slices.Contains(types, encryptionMFi), Percent: defaultPercent,
-	}, true
+	return dev, true
 }
 
 // castDevice is the Cast device behind one announced instance, and whether this speaker
@@ -134,15 +142,66 @@ func (h *Hub) castDevice(inst *mdns.Instance) (Device, bool) {
 	// A speaker group's id may come as a UUID with its dashes.
 	castID, name := strings.ReplaceAll(inst.TXT["id"], "-", ""), cleanName(inst.TXT["fn"])
 
-	if !castIDRE.MatchString(castID) || name == "" || !home(inst.Addr) ||
-		(h.deps.Ours != nil && h.deps.Ours(inst.Addr.Addr())) {
+	dev := Device{
+		ID: castIDPrefix + strings.ToLower(castID), Kind: multiroom.KindCast, Name: name, Addr: inst.Addr,
+		Percent: defaultPercent,
+	}
+
+	if !castIDRE.MatchString(castID) || name == "" || !home(inst.Addr) || h.ours(&dev) {
 		return Device{}, false
 	}
 
-	return Device{
-		ID: castIDPrefix + strings.ToLower(castID), Kind: multiroom.KindCast, Name: name, Addr: inst.Addr,
-		Percent: defaultPercent,
-	}, true
+	return dev, true
+}
+
+// ours reports whether dev is a SoundTap speaker discovery knows of, this one included: at
+// its address, or, an AirPlay receiver, by the MAC in its name, which is the MAC device id
+// the speaker reports (airplay_device_id; its /api/info deviceId). A speaker plays along as
+// a speaker, not as an output of another one. A Bluetooth output has neither to go by.
+func (h *Hub) ours(dev *Device) bool { return h.speaker(dev, dev.Addr.Addr()) }
+
+// named is ours by the MAC alone, for a kept output: its address is only where it was last
+// seen, and may be a speaker's by now.
+func (h *Hub) named(dev *Device) bool { return h.speaker(dev, netip.Addr{}) }
+
+// speaker is ours and named: whether a speaker is at addr (if valid) or has dev's MAC.
+func (h *Hub) speaker(dev *Device, addr netip.Addr) bool {
+	deviceID := ""
+	if mac, ok := strings.CutPrefix(dev.ID, idPrefix); ok {
+		deviceID = strings.ToUpper(mac)
+	}
+
+	if h.deps.Ours == nil || !addr.IsValid() && deviceID == "" {
+		return false
+	}
+
+	return h.deps.Ours(addr, deviceID)
+}
+
+// dropSpeakers forgets the outputs that turn out to be SoundTap speakers: one a search found
+// before discovery knew of it, and one an older version kept, that by its MAC. The caller
+// holds mu.
+func (h *Hub) dropSpeakers() {
+	for id, dev := range h.devices {
+		if h.named(&dev.Device) {
+			h.forgetSpeaker(id)
+		}
+	}
+
+	for id, dev := range h.found {
+		if h.ours(&dev) {
+			delete(h.found, id)
+		}
+	}
+}
+
+// forgetSpeaker drops the kept output id, which is a SoundTap speaker, and ends its
+// session. The caller holds mu.
+func (h *Hub) forgetSpeaker(id string) {
+	release(h.devices[id])
+	delete(h.devices, id)
+	h.deps.Log.Info("output is a SoundTap speaker, forgotten", "id", id)
+	h.changed()
 }
 
 // addCasts adds to found the Cast devices among casts that are not AirPlay receivers too:

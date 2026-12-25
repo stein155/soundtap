@@ -306,7 +306,15 @@ func (h *Hub) keep(ctx context.Context) {
 		clear(h.btFound)
 	}
 
-	for _, dev := range h.devices {
+	for id, dev := range h.devices {
+		// One that is on may turn out to be a SoundTap speaker: kept by an older version,
+		// or found before discovery knew of it. It plays no longer, list open or not.
+		if dev.On && h.named(&dev.Device) {
+			h.forgetSpeaker(id)
+
+			continue
+		}
+
 		h.step(ctx, dev, flowing, now)
 
 		if dev.session != nil && dev.Kind == multiroom.KindCast {

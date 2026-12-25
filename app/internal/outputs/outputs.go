@@ -134,8 +134,9 @@ type Deps struct {
 	// Scan lists the instances of an mDNS service type on the home network; nil finds
 	// none.
 	Scan func(ctx context.Context, serviceType string) ([]mdns.Instance, error)
-	// Ours reports whether the address is a SoundTap speaker's, this one included.
-	Ours func(addr netip.Addr) bool
+	// Ours reports whether a SoundTap speaker, this one included, is at addr or reports the
+	// MAC device id deviceID, which names its AirPlay receiver ("" for none).
+	Ours func(addr netip.Addr, deviceID string) bool
 	// Dial opens a session with an AirPlay receiver; nil is raop.Dial.
 	Dial func(ctx context.Context, receiver raop.Receiver) (Session, error)
 	// DialCast opens a session with a Cast device at percent of its volume; nil is
@@ -332,6 +333,9 @@ func (h *Hub) Find() {
 func (h *Hub) Rows() []multiroom.Client {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
+	// Discovery may have learnt of a speaker since the search.
+	h.dropSpeakers()
 
 	rows := make([]multiroom.Client, 0, len(h.devices)+len(h.found))
 

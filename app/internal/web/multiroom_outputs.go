@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/outputs"
@@ -43,19 +44,32 @@ type BluetoothOutputs interface {
 // SetOutputs hands the outputs over. Call before serving starts.
 func (s *Server) SetOutputs(hub Outputs) { s.outputs = hub }
 
-// SpeakerAt reports whether a SoundTap speaker this one knows of is at addr: such a
-// speaker plays along as a speaker, not as an output. This speaker is one too: discovery
-// never lists it, so its own addresses are asked of the network interfaces.
-func (s *Server) SpeakerAt(addr netip.Addr) bool {
-	if ownAddress(net.IP(addr.Unmap().AsSlice())) {
+// SpeakerAt reports whether a SoundTap speaker this one knows of is at addr, or has the
+// MAC device id deviceID ("" for none): such a speaker plays along as a speaker, not as an
+// output, and an output that turns out to be one is forgotten. A speaker's AirPlay receiver
+// is named after that MAC at every address it has. Discovery knows a speaker by it when it
+// has no factory serial (the ST300), and the liveness probe learns it from the others'
+// /api/info. A speaker that said goodbye, went stale or misses its probes is not counted
+// (deviceIP): its address may be another device's by now. This speaker is one too:
+// discovery never lists it, so its own addresses are asked of the network interfaces. An
+// invalid addr matches by deviceID alone.
+func (s *Server) SpeakerAt(addr netip.Addr, deviceID string) bool {
+	if addr.IsValid() && ownAddress(net.IP(addr.Unmap().AsSlice())) {
 		return true
 	}
+
+	now := s.devices.clock()
 
 	s.devices.mu.Lock()
 	defer s.devices.mu.Unlock()
 
-	for _, rec := range s.devices.by {
-		if rec.device.IP == addr.String() {
+	for id, rec := range s.devices.by {
+		if rec.device.Departure || rec.misses >= peerMissLimit || now.Sub(rec.seen) > deviceStale {
+			continue
+		}
+
+		named := strings.EqualFold(id, deviceID) || strings.EqualFold(rec.airplay, deviceID)
+		if addr.IsValid() && rec.device.IP == addr.String() || deviceID != "" && named {
 			return true
 		}
 	}

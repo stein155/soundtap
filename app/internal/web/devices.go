@@ -67,6 +67,9 @@ type deviceRecord struct {
 	misses int
 	// verified is the base URL that answered /api/info as this id, see peerVerified.
 	verified string
+	// airplay is the MAC device id the speaker's /api/info last gave (probePeers): its
+	// AirPlay receiver is named after it, while most speakers go by their factory serial.
+	airplay string
 }
 
 // deviceStale is how long a speaker stays in the list without being heard from. The
@@ -165,8 +168,12 @@ func (s *Server) SetDevice(dev Device) { //nolint:gocritic // hugeParam: cmd/sou
 
 	rec := &deviceRecord{device: dev, seen: now}
 	// The browser re-reports a peer whether it is there or not, so a report clears nothing.
-	if old := s.devices.by[deviceID]; old != nil && old.device.IP == dev.IP {
-		rec.misses = old.misses
+	// The MAC device id is the speaker's at any address.
+	if old := s.devices.by[deviceID]; old != nil {
+		rec.airplay = old.airplay
+		if old.device.IP == dev.IP {
+			rec.misses = old.misses
+		}
 	}
 
 	if s.devices.by[deviceID] == nil && len(s.devices.by) >= maxDevices {
@@ -212,8 +219,9 @@ func (d *deviceRegistry) evictOldestLocked() {
 // peerGone asks a speaker's old address whether SoundTap still answers there as that
 // speaker. An open port is not enough: Bose's own software listens on port 80 too, so a
 // speaker that went back to Bose would otherwise stay listed as a SoundTap speaker until
-// this one restarted. A test replaces it per server (Server.peerGone).
-func peerGone(ctx context.Context, dev *Device) bool {
+// this one restarted. It also returns the MAC device id the speaker answers with, which its
+// AirPlay receiver is named after. A test replaces it per server (Server.peerGone).
+func peerGone(ctx context.Context, dev *Device) (bool, string) {
 	port := dev.Port
 	if port == 0 {
 		port = httpPort
@@ -223,18 +231,23 @@ func peerGone(ctx context.Context, dev *Device) bool {
 	defer cancel()
 
 	var info struct {
-		ID string `json:"id"`
+		ID       string `json:"id"`
+		DeviceID string `json:"deviceId"`
 	}
 
 	data := stockCall(ctx, net.JoinHostPort(dev.IP, strconv.Itoa(int(port))), "/api/info", "")
 
-	return json.Unmarshal([]byte(data), &info) != nil || !strings.EqualFold(info.ID, dev.ID)
+	if json.Unmarshal([]byte(data), &info) != nil || !strings.EqualFold(info.ID, dev.ID) {
+		return true, ""
+	}
+
+	return false, info.DeviceID
 }
 
 // isGone probes a peer through the hook tests set, or peerGone.
-func (s *Server) isGone(ctx context.Context, dev *Device) bool {
+func (s *Server) isGone(ctx context.Context, dev *Device) (bool, string) {
 	if s.peerGone != nil {
-		return s.peerGone(*dev)
+		return s.peerGone(*dev), ""
 	}
 
 	return peerGone(ctx, dev)
@@ -243,9 +256,11 @@ func (s *Server) isGone(ctx context.Context, dev *Device) bool {
 // answersAsAnother reports whether the speaker at host answers as another speaker than id,
 // or not at all (isGone).
 func (s *Server) answersAsAnother(ctx context.Context, host, id string) bool {
-	return s.isGone(ctx, &Device{
+	gone, _ := s.isGone(ctx, &Device{
 		ID: id, IP: host, Name: "", Model: "", Firmware: "", Port: 0, Departure: false, Capabilities: nil,
 	})
+
+	return gone
 }
 
 // WatchPeers probes each peer every interval. An unplugged speaker sends no goodbye, and
@@ -273,13 +288,13 @@ func (s *Server) probePeers(ctx context.Context) {
 			continue
 		}
 
-		gone := s.isGone(ctx, &dev)
+		gone, airplay := s.isGone(ctx, &dev)
 		s.devices.mu.Lock()
 		if rec := s.devices.by[dev.ID]; rec != nil && rec.device.IP == dev.IP {
 			if gone {
 				rec.misses++
 			} else {
-				rec.misses = 0
+				rec.misses, rec.airplay = 0, cmp.Or(airplay, rec.airplay)
 			}
 		}
 		s.devices.mu.Unlock()
@@ -288,7 +303,7 @@ func (s *Server) probePeers(ctx context.Context) {
 
 // takeOverIfGone moves id to next's address when old's address no longer answers.
 func (s *Server) takeOverIfGone(ctx context.Context, old, next *Device) {
-	gone := s.isGone(ctx, old)
+	gone, _ := s.isGone(ctx, old)
 	s.devices.mu.Lock()
 	defer s.devices.mu.Unlock()
 
@@ -300,7 +315,7 @@ func (s *Server) takeOverIfGone(ctx context.Context, old, next *Device) {
 	rec.probing = false
 	if gone && rec.device.IP == old.IP {
 		s.devices.by[old.ID] = &deviceRecord{
-			device: *next, seen: s.devices.clock(),
+			device: *next, seen: s.devices.clock(), airplay: rec.airplay,
 		}
 	}
 }
