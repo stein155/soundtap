@@ -348,7 +348,7 @@ const sl: Messages = {
   mqttConnected: 'Povezano z brokerjem',
   mqttDisconnected: 'Ni povezave',
   firmwareOnWeb:
-    'Datoteko izbereš na spletni strani zvočnika, v brskalniku na računalniku ali telefonu.',
+    'Datoteko izberete na spletni strani zvočnika, v brskalniku na računalniku ali telefonu.',
   firmwareOpenWeb: 'Odpri spletno stran',
   firmware: 'SoundTap',
   firmwarePickHint:

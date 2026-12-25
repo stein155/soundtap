@@ -87,7 +87,7 @@ const pt: Messages = {
   outputRefused: 'Não aceita este alto-falante',
   outputLost: 'Interrompido pelo dispositivo',
   outputLate: 'Toca mais tarde que os alto-falantes',
-  outputMoved: 'Num novo endereço: ative para tocar lá',
+  outputMoved: 'Em um novo endereço: ative para tocar lá',
   outputFull: 'No máximo 4 dispositivos AirPlay e Cast tocam ao mesmo tempo: desative um primeiro',
   outputPhone: 'Em pausa enquanto um telefone toca por Bluetooth',
   btOutputAdd: 'Adicionar um alto-falante Bluetooth',
@@ -356,7 +356,7 @@ const pt: Messages = {
   mqttConnected: 'Conectado ao broker',
   mqttDisconnected: 'Não conectado',
   firmwareOnWeb:
-    'A escolha de um ficheiro faz-se na página web da coluna, num navegador no computador ou telemóvel.',
+    'Para escolher um arquivo, use a página web do alto-falante, em um navegador no computador ou celular.',
   firmwareOpenWeb: 'Abrir a página web',
   firmware: 'SoundTap',
   firmwarePickHint:
@@ -460,9 +460,9 @@ const pt: Messages = {
     'Se não abrir, procure {device} na lista de dispositivos do roteador e abra o endereço IP dele.',
   wifiFailNotFound:
     'Última tentativa: o alto-falante não encontrou esta rede. Verifique o nome e se o roteador está ligado e por perto.',
-  wifiFailPmf: 'Esta rede requer PMF, que esta coluna não suporta.',
+  wifiFailPmf: 'Esta rede requer PMF, que este alto-falante não suporta.',
   wifiFailWpa3:
-    'Esta rede só aceita WPA3, que esta coluna não suporta. Defina o router para WPA2 ou WPA2/WPA3.',
+    'Esta rede só aceita WPA3, que este alto-falante não suporta. Configure o roteador para WPA2 ou WPA2/WPA3.',
   wifiFailPassword: 'Última tentativa: a senha não foi aceita. Verifique-a e tente novamente.',
   wifiFailRefused:
     'Última tentativa: o roteador recusou o alto-falante. Verifique a senha, o tipo de segurança (WPA2) e se o roteador só aceita dispositivos conhecidos.',
@@ -474,7 +474,7 @@ const pt: Messages = {
   autoOffHint: 'Após 20 minutos sem som e sem nenhum botão pressionado',
   maxVolume: 'Volume máximo',
   maxVolumeHint:
-    'Nada fica mais alto: nem as apps, o Spotify, o AirPlay, o Bluetooth, os alarmes, os botões ou o comando.',
+    'Nada fica mais alto: nem as apps, o Spotify, o AirPlay, o Bluetooth, os alarmes, os botões ou o controle remoto.',
   mono: 'Saída estéreo',
   monoHint: 'Desative para ouvir em mono',
   setupNameNotSaved:
@@ -736,7 +736,7 @@ const pt: Messages = {
   selfTest_bluetooth:
     'O Bluetooth não ligou. Tire o alto-falante da tomada por um minuto e ligue de novo.',
   selfTest_settings:
-    'Não foi possível ler algumas definições ou predefinições. Envie o pacote de suporte com um relatório de erro.',
+    'Não foi possível ler algumas configurações ou predefinições. Envie o pacote de suporte com um relatório de erro.',
   selfTest_group: 'O alto-falante saiu do grupo. Adicione-o de novo ao grupo.',
   crashReportTitle: 'Relatar uma falha',
   crashReportPreview:

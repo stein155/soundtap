@@ -355,7 +355,7 @@ const fr: Messages = {
   mqttConnected: 'Connecté au broker',
   mqttDisconnected: 'Non connecté',
   firmwareOnWeb:
-    'Le choix d’un fichier se fait sur la page web de ton enceinte, dans un navigateur sur ordinateur ou téléphone.',
+    'Le choix d’un fichier se fait sur la page web de votre enceinte, dans un navigateur sur ordinateur ou téléphone.',
   firmwareOpenWeb: 'Ouvrir la page web',
   firmware: 'SoundTap',
   firmwarePickHint:

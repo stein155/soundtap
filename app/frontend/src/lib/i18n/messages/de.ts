@@ -208,19 +208,19 @@ const de: Messages = {
   scenes: 'Szenen',
   sceneNew: 'Neu',
   sceneIntro:
-    'Ein Tipp startet deine Musik auf den Lautsprechern deiner Wahl, jeder mit eigener Lautstärke.',
+    'Ein Tipp startet Ihre Musik auf den Lautsprechern Ihrer Wahl, jeder mit eigener Lautstärke.',
   sceneEverywhere: 'überall',
   sceneNotIn: 'spielt nicht mit',
   sceneMake: 'Szene erstellen',
   sceneWhat: 'Was läuft?',
   sceneWhere: 'Wo und wie laut?',
   sceneHint:
-    'Eine Szene muss nicht auf einem Preset liegen. Du findest sie immer unter Szenen auf der Startseite.',
+    'Eine Szene muss nicht auf einem Preset liegen. Sie finden sie immer unter Szenen auf der Startseite.',
   sceneSave: 'Szene speichern',
   sceneSaved: 'Szene gespeichert',
   sceneStartNow: 'Jetzt starten',
   scenePreset: 'Auch auf ein Preset? Kein Muss',
-  scenePresetHint: 'Tippe auf ein Preset, um die Szene darauf zu legen. Das geht auch später.',
+  scenePresetHint: 'Tippen Sie auf ein Preset, um die Szene darauf zu legen. Das geht auch später.',
   sceneDelete: 'Szene löschen',
   sceneDeleteBody:
     '{name} verschwindet von allen Lautsprechern und von den Presets, auf denen sie liegt.',
@@ -230,7 +230,7 @@ const de: Messages = {
   sceneDeleteFailed: '{name} konnte nicht gelöscht werden',
   sceneSlot: 'Preset {slot}, jetzt {name}',
   sceneTakes: '{name} verschwindet dann von Preset {slot}.',
-  sceneAgain: 'Tippe noch einmal, um es zu lassen.',
+  sceneAgain: 'Tippen Sie noch einmal, um es zu lassen.',
   sceneOnPreset: 'Auf Preset {slot} legen',
   favorite: 'Favorit',
   favoriteNote:
@@ -363,7 +363,7 @@ const de: Messages = {
   mqttConnected: 'Mit dem Broker verbunden',
   mqttDisconnected: 'Nicht verbunden',
   firmwareOnWeb:
-    'Eine Datei wählst du auf der Webseite deines Lautsprechers, im Browser auf Computer oder Handy.',
+    'Eine Datei wählen Sie auf der Webseite Ihres Lautsprechers, im Browser auf Computer oder Handy.',
   firmwareOpenWeb: 'Webseite öffnen',
   firmware: 'SoundTap',
   firmwarePickHint:
@@ -746,14 +746,15 @@ const de: Messages = {
   crashReportDismiss: 'Ignorieren',
   selfTestOk: 'Update auf {version}: alles in Ordnung.',
   selfTestFailed: 'Update auf {version}: nicht alles funktioniert.',
-  selfTest_audio: 'Der Ton ist nicht gestartet. Starte den Lautsprecher neu.',
+  selfTest_audio: 'Der Ton ist nicht gestartet. Starten Sie den Lautsprecher neu.',
   selfTest_network:
-    'Der Lautsprecher ist nicht in seinem WLAN. Öffne WLAN und wähle das Netzwerk erneut.',
+    'Der Lautsprecher ist nicht in seinem WLAN. Öffnen Sie WLAN und wählen Sie das Netzwerk erneut.',
   selfTest_bluetooth:
-    'Bluetooth ist nicht gestartet. Ziehe den Stecker für eine Minute und stecke ihn wieder ein.',
+    'Bluetooth ist nicht gestartet. Ziehen Sie den Stecker für eine Minute und stecken Sie ihn wieder ein.',
   selfTest_settings:
-    'Einige Einstellungen oder Presets konnten nicht gelesen werden. Schicke das Support-Paket mit einem Fehlerbericht.',
-  selfTest_group: 'Der Lautsprecher hat seine Gruppe verlassen. Füge ihn der Gruppe wieder hinzu.',
+    'Einige Einstellungen oder Presets konnten nicht gelesen werden. Senden Sie das Supportpaket mit einem Fehlerbericht.',
+  selfTest_group:
+    'Der Lautsprecher hat seine Gruppe verlassen. Fügen Sie ihn der Gruppe wieder hinzu.',
   crashReportTitle: 'Absturz melden',
   crashReportPreview:
     'Dieser Lautsprecher ist abgestürzt. Der Bericht wird erst gesendet, wenn Sie ihn selbst auf GitHub absenden.',

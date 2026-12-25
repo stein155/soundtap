@@ -213,7 +213,8 @@ const hu: Messages = {
   sceneSaved: 'Jelenet elmentve',
   sceneStartNow: 'Indítás most',
   scenePreset: 'Programhelyre is? Nem kötelező',
-  scenePresetHint: 'Koppints egy programhelyre, hogy oda kerüljön a jelenet. Később is megteheted.',
+  scenePresetHint:
+    'Koppintson egy programhelyre, hogy oda kerüljön a jelenet. Később is megteheti.',
   sceneDelete: 'Jelenet törlése',
   sceneDeleteBody:
     '{name} eltűnik minden hangszóróról és azokról a programhelyekről, amelyeken rajta van.',
@@ -223,7 +224,7 @@ const hu: Messages = {
   sceneDeleteFailed: '{name} nem törölhető',
   sceneSlot: '{slot}. programhely, most {name}',
   sceneTakes: 'Ekkor {name} lekerül a(z) {slot}. programhelyről.',
-  sceneAgain: 'Koppints újra, ha mégsem szeretnéd.',
+  sceneAgain: 'Koppintson újra, ha mégsem szeretné.',
   sceneOnPreset: 'Mentés a(z) {slot}. programhelyre',
   favorite: 'Kedvenc',
   favoriteNote:
@@ -732,14 +733,14 @@ const hu: Messages = {
   crashReportDismiss: 'Elvetés',
   selfTestOk: 'Frissítés erre: {version}: minden rendben.',
   selfTestFailed: 'Frissítés erre: {version}: nem minden működik.',
-  selfTest_audio: 'A hang nem indult el. Indítsd újra a hangszórót.',
+  selfTest_audio: 'A hang nem indult el. Indítsa újra a hangszórót.',
   selfTest_network:
-    'A hangszóró nincs a saját Wi-Fi-hálózatán. Nyisd meg a Wi-Fi-t, és válaszd ki újra a hálózatot.',
+    'A hangszóró nincs a saját Wi-Fi-hálózatán. Nyissa meg a Wi-Fi-t, és válassza ki újra a hálózatot.',
   selfTest_bluetooth:
-    'A Bluetooth nem indult el. Húzd ki a hangszórót egy percre, majd dugd vissza.',
+    'A Bluetooth nem indult el. Húzza ki a hangszórót egy percre, majd dugja vissza.',
   selfTest_settings:
-    'Néhány beállítást vagy előbeállítást nem sikerült beolvasni. Küldd el a támogatási csomagot egy hibajelentéssel.',
-  selfTest_group: 'A hangszóró kilépett a csoportjából. Add hozzá újra a csoporthoz.',
+    'Néhány beállítást vagy előbeállítást nem sikerült beolvasni. Küldje el a támogatási csomagot egy hibajelentéssel.',
+  selfTest_group: 'A hangszóró kilépett a csoportjából. Adja hozzá újra a csoporthoz.',
   crashReportTitle: 'Összeomlás jelentése',
   crashReportPreview:
     'Ez a hangszóró összeomlott. A jelentés csak akkor megy el, amikor Ön beküldi a GitHubon.',
