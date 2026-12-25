@@ -17,8 +17,14 @@ import (
 
 // Store is a JSON-file-backed settings store, safe for concurrent handlers.
 type Store struct {
-	path   string
+	path string
+	// mu is held by a save from its read of the settings to the end of its write to
+	// flash, so saves follow each other. view guards s for Get alone and is never held
+	// over a write: a read during a save gets the settings as they were. Get is called
+	// with other locks held (the speaker's state, for the AUX input's name; the panel,
+	// for its language), and behind mu each of them waited for the flash.
 	mu     sync.Mutex
+	view   sync.Mutex
 	s      Settings
 	closed bool
 	// readOnly is set when the file is from a newer build (writing it back would drop
@@ -180,8 +186,8 @@ func (s *Store) LoadErr() error {
 
 // Get returns a copy of the current settings.
 func (s *Store) Get() Settings {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	s.view.Lock()
+	defer s.view.Unlock()
 
 	out := s.s
 	out.SourceNames = append([]SourceName(nil), s.s.SourceNames...)
@@ -232,7 +238,7 @@ func RemoveQuarantine(path string) {
 }
 
 // replaceLocked atomically writes next before replacing the in-memory settings.
-// Caller holds s.mu.
+// Caller holds s.mu, and may read s.s under it alone: only a holder of mu changes s.s.
 // 0600: the file holds the MQTT broker password in the clear.
 func (s *Store) replaceLocked(next *Settings) error {
 	if s.closed {
@@ -250,7 +256,9 @@ func (s *Store) replaceLocked(next *Settings) error {
 		return err //nolint:wrapcheck // atomicjson names the path and the step; the text reaches the web UI as is
 	}
 
+	s.view.Lock()
 	s.s = *next
+	s.view.Unlock()
 
 	return nil
 }
