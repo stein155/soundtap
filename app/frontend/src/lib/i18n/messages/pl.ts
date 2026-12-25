@@ -82,7 +82,7 @@ const pl: Messages = {
   outputLost: 'Zatrzymane przez urządzenie',
   outputLate: 'Gra później niż głośniki',
   outputMoved: 'Pod nowym adresem: włącz, aby grać tam',
-  outputFull: 'Naraz może grać najwyżej 4 urządzenia AirPlay i Cast: najpierw wyłącz jedno',
+  outputFull: 'Naraz mogą grać najwyżej 4 urządzenia AirPlay i Cast: najpierw wyłącz jedno',
   outputDelay: 'Opóźnienie',
   outputDelayOf: 'Opóźnienie: {name}',
   wifiLabel: 'Wi-Fi',

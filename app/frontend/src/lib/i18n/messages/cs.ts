@@ -82,7 +82,7 @@ const cs: Messages = {
   outputLost: 'Zastaveno zařízením',
   outputLate: 'Hraje později než reproduktory',
   outputMoved: 'Na nové adrese: zapněte pro přehrávání tam',
-  outputFull: 'Najednou může hrát nejvýše 4 zařízení AirPlay a Cast: nejprve jedno vypněte',
+  outputFull: 'Najednou mohou hrát nejvýše 4 zařízení AirPlay a Cast: nejprve jedno vypněte',
   outputDelay: 'Zpoždění',
   outputDelayOf: 'Zpoždění: {name}',
   wifiLabel: 'Wi-Fi',

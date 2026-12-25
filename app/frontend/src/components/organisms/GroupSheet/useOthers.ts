@@ -24,28 +24,30 @@ const POLL_MS = 5000;
 // the change does not move the switch or slider back.
 const HOLD_MS = 3000;
 
-// The devices forgotten here, with when the leader said so (Infinity until then). A read
-// asked before that may still list one, and does not bring it back; a read asked after it
-// is the leader's word on that device again.
+// The devices forgotten here, by speaker and id, with when the leader said so (Infinity
+// until then). A read asked before that may still list one, and does not bring it back; a
+// read asked after it is the leader's word on that device again.
 class Forgotten {
   private readonly gone = new Map<string, number>();
 
-  public add(id: string): void {
-    this.gone.set(id, Infinity);
+  public add(key: string): void {
+    this.gone.set(key, Infinity);
   }
 
-  public confirmed(id: string): void {
-    this.gone.set(id, Date.now());
+  public confirmed(key: string): void {
+    this.gone.set(key, Date.now());
   }
 
-  public failed(id: string): void {
-    this.gone.delete(id);
+  public failed(key: string): void {
+    this.gone.delete(key);
   }
 
-  // What of a read asked at `asked` is shown.
-  public shown(list: MultiroomClient[], asked: number): MultiroomClient[] {
-    for (const [id, at] of this.gone) if (at < asked) this.gone.delete(id);
-    return list.filter((r) => !this.gone.has(r.id));
+  // What of speaker's read asked at `asked` is shown.
+  public shown(speaker: string, list: MultiroomClient[], asked: number): MultiroomClient[] {
+    for (const [key, at] of this.gone) {
+      if (at < asked && key.startsWith(`${speaker} `)) this.gone.delete(key);
+    }
+    return list.filter((r) => !this.gone.has(`${speaker} ${r.id}`));
   }
 }
 
@@ -100,7 +102,7 @@ function useRowsOf(speaker: string) {
 
 // Whether the leader refused to switch output d on: as many as can play along already do.
 const tooMany = (d: MultiroomClient, e: unknown) =>
-  !d.member && d.kind !== 'snapcast' && statusOf(e) === 409;
+  !d.member && (d.kind === 'airplay' || d.kind === 'cast') && statusOf(e) === 409;
 
 // What useOthers gives: the rows and the calls on them.
 export interface OthersCalls {
@@ -121,22 +123,27 @@ export function useOthers(lead: Room): OthersCalls {
   const [rows, setRows] = useRowsOf(speaker);
   const touched = useRef(new Map<string, number>());
   const [gone] = useState(() => new Forgotten());
-  const [full, setFull] = useState<string | null>(null);
+  const [full, setFull] = useState<{ speaker: string; id: string } | null>(null);
   const senders = useRef(new Map<string, (v: { percent: number; muted: boolean }) => void>());
   const delays = useRef(new Map<string, (ms: number) => void>());
   const visible = usePageVisible();
   // The speaker shown now; a read for another one that comes back late is dropped.
   const live = useRef(speaker);
+  // When the newest read was asked: one asked before it that answers later is dropped.
+  const newest = useRef(0);
 
   const load = useCallback(async () => {
     // Each read also asks the leader to keep looking for outputs of another kind, so it
     // only looks while this page is open.
     void findOutputs(speaker);
     const asked = Date.now();
+    newest.current = asked;
     const list = await getMultiroom(speaker);
-    if (!list || live.current !== speaker) return;
-    const kept = gone.shown(list, asked);
+    if (!list || live.current !== speaker || asked < newest.current) return;
+    const kept = gone.shown(speaker, list, asked);
     setRows((shown) => merge(kept, shown, touched.current));
+    // An output switched on since, here or elsewhere, no longer needs the reason it was not.
+    setFull((f) => (kept.some((r) => r.id === f?.id && r.member) ? null : f));
   }, [speaker, setRows, gone]);
 
   // Read now and every few seconds, but not while the page is out of sight.
@@ -173,12 +180,12 @@ export function useOthers(lead: Room): OthersCalls {
 
   return {
     others: (rows ?? []).filter(isOther),
-    full,
+    full: full?.speaker === speaker ? full.id : null,
     toggle: (d: MultiroomClient) => {
       setFull(null);
       patch(d.id, { member: !d.member });
       setClientMember(d.id, !d.member, speaker).catch((e: unknown) => {
-        if (tooMany(d, e)) setFull(d.id);
+        if (tooMany(d, e)) setFull({ speaker, id: d.id });
         again();
       });
     },
@@ -186,12 +193,13 @@ export function useOthers(lead: Room): OthersCalls {
     mute: (d: MultiroomClient) => sendVolume(d.id, { percent: d.percent, muted: !d.muted }),
     delay: (d: MultiroomClient, ms: number) => sendDelay(d.id, ms),
     forget: (d: MultiroomClient) => {
-      gone.add(d.id);
+      const key = `${speaker} ${d.id}`;
+      gone.add(key);
       setRows((shown) => shown?.filter((r) => r.id !== d.id) ?? shown);
       void forgetClient(d.id, speaker).then(
-        () => gone.confirmed(d.id),
+        () => gone.confirmed(key),
         () => {
-          gone.failed(d.id);
+          gone.failed(key);
           again();
         }
       );
