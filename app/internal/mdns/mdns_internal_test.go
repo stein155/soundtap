@@ -48,6 +48,7 @@ func TestTableListsASpeakerOncePerID(t *testing.T) {
 
 	// The other way round: the newest instance ends while an older one is still announced.
 	// The speaker is still there, under the name that is left.
+	tab = newTable("me")
 	tab.resolved("wlan0", "Keuken", res("k.local", "192.168.2.27", "id=abc", "name=Keuken"), lan)
 	tab.resolved("wlan0", "Bar", res("k.local", "192.168.2.27", "id=abc", "name=Bar"), lan)
 
@@ -59,6 +60,140 @@ func TestTableListsASpeakerOncePerID(t *testing.T) {
 	got = tab.removed("wlan0", "Keuken")
 	if len(got) != 1 || !got[0].Departure || got[0].ID != "abc" || len(tab.all()) != 0 {
 		t.Fatalf("the last instance's end reported %+v, table %+v", got, tab.all())
+	}
+}
+
+// A new browser is told what avahi has in no order. The instance that appeared last under
+// the browser before it is still the speaker's, whichever comes first now, and a name that
+// was never seen is newer than both.
+func TestTableKeepsTheNewestInstanceOverANewBrowser(t *testing.T) {
+	t.Parallel()
+
+	keuken := res("k.local", "192.168.2.27", "id=abc", "name=Keuken")
+	bar := res("k.local", "192.168.2.27", "id=abc", "name=Bar")
+
+	tab := newTable("me")
+	tab.resolved("wlan0", "Keuken", keuken, lan)
+	tab.resolved("wlan0", "Bar", bar, lan)
+
+	for _, order := range [][]string{{"Bar", "Keuken"}, {"Keuken", "Bar"}} {
+		tab.reset()
+
+		for _, inst := range order {
+			if inst == "Bar" {
+				tab.resolved("wlan0", inst, bar, lan)
+			} else if got := tab.resolved("wlan0", inst, keuken, lan); got != nil && len(tab.known) == 2 {
+				t.Fatalf("%v: the old instance, coming last, was reported: %+v", order, got)
+			}
+		}
+
+		if all := tab.all(); len(all) != 1 || all[0].Name != "Bar" {
+			t.Fatalf("%v: all = %+v, want only Bar", order, all)
+		}
+	}
+
+	got := tab.resolved("wlan0", "Tuin", res("k.local", "192.168.2.27", "id=abc", "name=Tuin"), lan)
+	if all := tab.all(); len(got) != 1 || len(all) != 1 || all[0].Name != "Tuin" {
+		t.Fatalf("a third name: reported %+v, all = %+v, want only Tuin", got, all)
+	}
+}
+
+// One id at two addresses is not one speaker to the table: both are listed, so that the
+// device list goes on hearing of the address that holds the id and can refuse the other.
+func TestTableListsAnIDAtTwoAddressesTwice(t *testing.T) {
+	t.Parallel()
+
+	tab := newTable("me")
+	tab.resolved("wlan0", "Keuken", res("k.local", "192.168.2.27", "id=abc"), lan)
+
+	if got := tab.resolved("wlan0", "Other", res("o.local", "192.168.2.7", "id=abc"), lan); len(got) != 1 {
+		t.Fatalf("the second address reported %+v", got)
+	}
+
+	if all := tab.all(); len(all) != 2 {
+		t.Fatalf("all = %+v, want both addresses", all)
+	}
+
+	got := tab.removed("wlan0", "Other")
+	if len(got) != 1 || !got[0].Departure || got[0].IP.String() != "192.168.2.7" {
+		t.Fatalf("the second address's end reported %+v", got)
+	}
+
+	if all := tab.all(); len(all) != 1 || all[0].IP.String() != "192.168.2.27" {
+		t.Fatalf("all = %+v, want the first address", all)
+	}
+}
+
+// An instance on two interfaces that turns into another speaker leaves the one it was on
+// both, and the speaker it was is listed again under the instance that still carries it.
+func TestTableFollowsAnInstanceThatChangesItsID(t *testing.T) {
+	t.Parallel()
+
+	tab := newTable("me")
+	tab.resolved("wlan0", "Keuken", res("k.local", "192.168.2.27", "id=abc", "name=Keuken"), lan)
+	tab.resolved("wlan0", "Bar", res("k.local", "192.168.2.27", "id=abc", "name=Bar"), lan)
+	tab.resolved("usb0", "Bar", res("k.local", "192.168.2.27", "id=abc", "name=Bar"), lan)
+
+	other := res("k.local", "192.168.2.27", "id=xyz", "name=Bar")
+
+	if got := tab.resolved("wlan0", "Bar", other, lan); len(got) != 1 || got[0].ID != "xyz" {
+		t.Fatalf("the first interface's change reported %+v", got)
+	}
+
+	got := tab.resolved("usb0", "Bar", other, lan)
+	if len(got) != 2 || got[0].ID != "abc" || got[0].Name != "Keuken" || got[0].Departure || got[1].ID != "xyz" {
+		t.Fatalf("the second interface's change reported %+v, want Keuken for abc, then xyz", got)
+	}
+
+	if all := tab.all(); len(all) != 2 {
+		t.Fatalf("all = %+v, want abc as Keuken and xyz as Bar", all)
+	}
+
+	got = tab.removed("wlan0", "Keuken")
+	if len(got) != 1 || !got[0].Departure || got[0].ID != "abc" {
+		t.Fatalf("the end of abc's last instance reported %+v", got)
+	}
+}
+
+// An instance whose address changes is not said to have departed from the old one: any host
+// can answer for an instance's records, and the departure would free the id it holds in the
+// device list for that host to take.
+func TestTableSaysNoDepartureForAChangedAddress(t *testing.T) {
+	t.Parallel()
+
+	tab := newTable("me")
+	tab.resolved("wlan0", "Keuken", res("k.local", "192.168.2.27", "id=abc"), lan)
+
+	got := tab.resolved("wlan0", "Keuken", res("k.local", "192.168.2.7", "id=abc"), lan)
+	if len(got) != 1 || got[0].Departure || got[0].IP.String() != "192.168.2.7" {
+		t.Fatalf("the changed address reported %+v, want only the new address", got)
+	}
+
+	if got = tab.resolved("wlan0", "Keuken", res("k.local", "192.168.2.7", "id=xyz"), lan); len(got) != 1 ||
+		got[0].Departure || got[0].ID != "xyz" {
+		t.Fatalf("the changed id reported %+v, want only the new id", got)
+	}
+}
+
+// A speaker renamed back to a name it had is newest under that name: the name's place in
+// the order went with the instance when it ended.
+func TestTableTakesANameThatComesBackAsNew(t *testing.T) {
+	t.Parallel()
+
+	keuken := res("k.local", "192.168.2.27", "id=abc", "name=Keuken")
+	bar := res("k.local", "192.168.2.27", "id=abc", "name=Bar")
+
+	tab := newTable("me")
+	tab.resolved("wlan0", "Bar", bar, lan)
+	tab.resolved("wlan0", "Keuken", keuken, lan)
+	tab.reset()
+	tab.resolved("wlan0", "Bar", bar, lan)
+	tab.resolved("wlan0", "Keuken", keuken, lan)
+	tab.removed("wlan0", "Bar")
+
+	got := tab.resolved("wlan0", "Bar", bar, lan)
+	if all := tab.all(); len(got) != 1 || len(all) != 1 || all[0].Name != "Bar" {
+		t.Fatalf("the name that came back: reported %+v, all = %+v, want only Bar", got, all)
 	}
 }
 

@@ -22,6 +22,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Wireless Link: a lamp that blinks, such as the Bluetooth lamp while no phone plays, keeps blinking however long that lasts. Before, after 25 days in a row it stayed lit without blinking, for another 25 days.
 - The sleep timer in the app shows the right time left on a speaker that does not have the time from the internet yet, after a power cut or on a network without internet. Before, the app showed *1 min* there for the whole timer, because the speaker's clock was behind the phone's. `/api/sleep` now also gives `secondsLeft`.
 - The log you send with a report no longer fills up with one line about the clock when the speaker has no time from the internet and an alarm that goes off once is still on after its day.
+- A speaker you rename keeps its new name in the list of your speakers on the other speakers. Before, the list could switch between the old and the new name for a while, and show the speaker as gone for a moment when the old name expired.
 
 ## [v0.1.0-alpha.48] - 2026-12-25
 

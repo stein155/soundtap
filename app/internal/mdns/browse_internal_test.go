@@ -341,16 +341,16 @@ func TestARenamedSpeakerIsOneSpeaker(t *testing.T) {
 	report := func(what, name string) {
 		fake.emit(browserPath, avahiBrowser+"."+what, int32(2), protoIPv4, name, serviceType, "local", uint32(0))
 	}
-	expect := func(id, name string, departure bool) {
+	expect := func(speakerID, name string, departure bool) {
 		t.Helper()
 
 		select {
 		case p := <-peers:
-			if p.ID != id || p.Name != name || p.Departure != departure {
-				t.Fatalf("peer %+v, want %s %q departure %v", p, id, name, departure)
+			if p.ID != speakerID || p.Name != name || p.Departure != departure {
+				t.Fatalf("peer %+v, want %s %q departure %v", p, speakerID, name, departure)
 			}
 		case <-time.After(5 * time.Second):
-			t.Fatalf("no report: %s %q departure %v", id, name, departure)
+			t.Fatalf("no report: %s %q departure %v", speakerID, name, departure)
 		}
 	}
 

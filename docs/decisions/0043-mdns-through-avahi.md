@@ -47,6 +47,15 @@ departure now come as signals, each said once, so the browser's connection holds
 and makes or frees a resolver only when none does. The browser and its connection are still
 replaced every 10 minutes for what avahi never said, and after `restartDelay` when signals were
 lost all the same.
+A renamed speaker announces a new instance with the id it had, and when the goodbye for its old
+name is lost avahi keeps both until the old one expires. The peer table therefore takes a speaker
+to be its id at its address: of the instances that carry one, only the one that appeared last is
+reported, and the order of appearance is kept over a new browser, which is told what avahi has
+in no order. A speaker that starts while both names are still announced, or whose browser ended
+before it had heard of both, cannot tell which is the newer and may show the old one until it
+expires. An instance whose id or address changes is not reported as departed from what it was:
+any host can answer for an instance's records, and that departure would free the id. One id at two addresses stays two reports, so
+that the device list keeps hearing of the address that holds the id and can refuse the other.
 avahi reports a peer once, but the registry ages entries out, so every known peer is re-reported
 every `MaxBrowseDelay`. soundtapd stays a static Go binary: no cgo, no libavahi-client, and none
 of avahi's command-line tools.

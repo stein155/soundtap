@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -149,7 +150,7 @@ func (b *browser) start(ctx context.Context) error {
 		return fmt.Errorf("mdns: new service browser: %w", err)
 	}
 
-	b.t.known = map[string]map[string]Peer{}
+	b.t.reset()
 
 	b.r.note("avahi browser started")
 
@@ -383,7 +384,7 @@ func (b *browser) resolved(key instanceKey, res *resolved) {
 		send(b.updates, &changed[i])
 	}
 
-	if len(changed) > 0 {
+	if strings.HasPrefix(b.t.why, whyPeer) {
 		b.listed[key] = struct{}{}
 	}
 
@@ -452,15 +453,62 @@ func send(updates chan<- Peer, peer *Peer) {
 
 // table is what avahi has reported: per instance, per interface, because a speaker on two
 // interfaces is reported twice and is only gone when both are.
+//
+// A speaker is its id at its address, not its instance. A renamed speaker announces a new
+// instance, and when the goodbye for the old one is lost avahi keeps both until the old one
+// expires. Of the instances with one id at one address only the one that appeared last is
+// listed (rank), and the end of another says nothing about the speaker. Instances with one
+// id at different addresses are each listed, as two speakers would be: which of them holds
+// the id is for the device list to say, which checks that the holder still answers.
 type table struct {
 	self  string
 	known map[string]map[string]Peer
-	why   string // what the last event did, for Recent
+	// rank orders the instances by when each first appeared, and earlier holds the ranks of
+	// the browser before this one: avahi lists what it has to a new browser in no order.
+	rank, earlier map[string]uint64
+	next          uint64
+	why           string // what the last event did, for Recent
 }
 
 func newTable(self string) *table {
-	return &table{self: self, known: map[string]map[string]Peer{}, why: ""}
+	return &table{
+		self: self, known: map[string]map[string]Peer{}, rank: map[string]uint64{}, earlier: map[string]uint64{},
+		next: 0, why: "",
+	}
 }
+
+// reset forgets what is there, for a new browser, and keeps the order it appeared in.
+func (t *table) reset() {
+	clear(t.known)
+
+	t.earlier, t.rank = t.rank, map[string]uint64{}
+}
+
+// speaker is what tells one speaker from another: its id at its address.
+func speaker(peer *Peer) string { return peer.ID + " " + peer.IP.String() }
+
+// newest returns, of the instances that carry a speaker, the one that appeared last, as it
+// is on one of its interfaces. ok is false when none carries it.
+func (t *table) newest(who string) (Peer, bool) {
+	var (
+		best  Peer
+		found bool
+	)
+
+	for inst, ifaces := range t.known {
+		for iface := range ifaces {
+			peer := ifaces[iface]
+			if speaker(&peer) == who && (!found || t.rank[inst] > t.rank[best.Instance]) {
+				best, found = peer, true
+			}
+		}
+	}
+
+	return best, found
+}
+
+// whyPeer is what the table says of an instance it took.
+const whyPeer = "peer"
 
 // whyNoID is why an instance without an id in its TXT is ignored.
 const whyNoID = "ignored: no id in TXT"
@@ -489,20 +537,52 @@ func (t *table) resolved(iface, inst string, res resolved, usable func(net.IP) b
 		return nil
 	}
 
+	// An instance that comes back as another speaker, or at another address, is no longer
+	// the one it was. That is not said as a departure: the instance's records are anyone's
+	// to answer for, and a departure from the address that holds an id frees the id for the
+	// next to claim it. The device list lets the old entry go when it stops answering.
+	var out []Peer
+
+	if was, ok := t.known[inst][iface]; ok && speaker(&was) != speaker(&peer) {
+		gone := t.removed(iface, inst)
+		for i := range gone {
+			if !gone[i].Departure {
+				out = append(out, gone[i])
+			}
+		}
+	}
+
 	if t.known[inst] == nil {
 		if len(t.known) >= maxPeers {
 			t.why = "ignored: peer table full"
 
-			return nil
+			return out
 		}
 
 		t.known[inst] = map[string]Peer{}
 	}
 
-	t.known[inst][iface] = peer
-	t.why = "peer"
+	if _, ranked := t.rank[inst]; !ranked {
+		rank, before := t.earlier[inst]
+		if !before {
+			t.next++
+			rank = t.next
+		}
 
-	return []Peer{peer}
+		t.rank[inst] = rank
+	}
+
+	t.known[inst][iface] = peer
+
+	if holder, _ := t.newest(speaker(&peer)); holder.Instance != inst {
+		t.why = whyPeer + ", but its speaker has a newer instance, " + holder.Instance
+
+		return out
+	}
+
+	t.why = whyPeer
+
+	return append(out, peer)
 }
 
 // removed applies an instance gone from one interface.
@@ -516,30 +596,58 @@ func (t *table) removed(iface, inst string) []Peer {
 		return nil
 	}
 
+	rank := t.rank[inst]
+
 	delete(ifaces, iface)
 
-	if len(ifaces) > 0 {
-		t.why = "gone on " + iface + ", still on another interface"
-
-		return nil
+	if len(ifaces) == 0 {
+		delete(t.known, inst)
+		delete(t.rank, inst)
+		delete(t.earlier, inst) // back later, it is new
 	}
 
-	delete(t.known, inst)
+	left, still := t.newest(speaker(&peer))
 
-	peer.Departure = true
-	t.why = "departed"
+	switch {
+	case !still:
+		peer.Departure = true
+		t.why = "departed"
 
-	return []Peer{peer}
+		return []Peer{peer}
+	case left.Instance == inst:
+		t.why = "gone on " + iface + ", still on another interface"
+	case t.rank[left.Instance] > rank:
+		t.why = "gone, its speaker has a newer instance, " + left.Instance
+	default:
+		// The newest instance went and an older one is still announced: the speaker is there.
+		t.why = "gone, its speaker is still announced as " + left.Instance
+
+		return []Peer{left}
+	}
+
+	return nil
 }
 
+// all is every speaker once, as its newest instance has it.
 func (t *table) all() []Peer {
 	var out []Peer
 
-	for _, ifaces := range t.known {
-		for iface := range ifaces {
-			out = append(out, ifaces[iface])
+	for inst, ifaces := range t.known {
+		told := map[string]bool{}
 
-			break
+		for iface := range ifaces {
+			peer := ifaces[iface]
+
+			who := speaker(&peer)
+			if told[who] {
+				continue
+			}
+
+			told[who] = true
+
+			if holder, _ := t.newest(who); holder.Instance == inst {
+				out = append(out, peer)
+			}
 		}
 	}
 
