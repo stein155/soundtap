@@ -101,6 +101,22 @@ describe('Checks', () => {
     expect(groups[0]?.querySelector('button')).toBeNull();
   });
 
+  // An app older than the speaker must not say nothing is wrong when the speaker says otherwise.
+  it('never says nothing is wrong when only a check it does not know fails', async () => {
+    vi.mocked(api.getChecks).mockResolvedValue([
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- an id from a newer speaker
+      { id: 'later' as 'wifi', status: 'fail', action: 'restart' },
+      { id: 'wifi', status: 'ok' },
+    ]);
+    const { findAllByRole, queryByText, getByRole } = show();
+    const groups = await findAllByRole('group');
+    expect(queryByText('Nothing wrong found.')).toBeNull();
+    expect(groups.map((g) => g.textContent)).toEqual([
+      'SoundTap found a fault in itself. Send the support bundle with a bug report.Download support bundle',
+    ]);
+    expect(getByRole('button', { name: 'Download support bundle' })).toBeTruthy();
+  });
+
   it('says so when the speaker did not answer', async () => {
     vi.mocked(api.getChecks).mockResolvedValue(null);
     const { findByText } = show();
