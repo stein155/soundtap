@@ -793,6 +793,15 @@ function api(path, dev, url) {
       core: { current: "0.1.0", latest: stable },
     };
   }
+  // What is wrong (ADR 0157): nothing, but the update the demo offers.
+  if (path === "/api/checks")
+    return {
+      checks: [
+        ...(offer ? [{ id: "update", status: "warn", action: "update" }] : []),
+        { id: "wifi", status: "ok" },
+        { id: "storage", status: "ok" },
+      ],
+    };
   if (path === "/api/multiroom") return followers(dev);
   if (path === "/api/soundbar/tone") return dev === "tv" ? bar.tone : null;
   if (path === "/api/soundbar/lip-sync")

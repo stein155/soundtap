@@ -41,7 +41,7 @@ func routeAccess() map[string]string {
 		"GET /api/multiroom/downstream": open, "GET /api/multiroom/leader": open,
 		"GET /api/settings": open, "GET /api/mqtt/status": open, "GET /api/bluetooth": open,
 		"GET /api/wifi/saved": open, "GET /api/version": open, "GET /api/releases": open,
-		"GET /api/health": open, "GET /api/backup": open,
+		"GET /api/health": open, "GET /api/checks": open, "GET /api/backup": open,
 		// A crash report, only once the owner turned them on, redacted as the support bundle is
 		// and without its logs; recording one as reported or dismissed only ends the offer
 		// (ADR 0126).

@@ -10,6 +10,8 @@ import { FactoryReset, SupportSettings } from '.';
 vi.mock('../../../../lib/api', () => ({
   getSupportBundle: vi.fn(),
   factoryReset: vi.fn(),
+  getChecks: vi.fn().mockResolvedValue([]),
+  reboot: vi.fn(),
 }));
 
 describe('SystemSettings support bundle', () => {
@@ -40,7 +42,7 @@ describe('SystemSettings support bundle', () => {
       saved.push({ href: this.href, download: this.download });
     });
 
-    const { getByRole } = renderWithI18n(<SupportSettings speaker="kitchen" />);
+    const { getByRole } = renderWithI18n(<SupportSettings speaker="kitchen" onOpen={vi.fn()} />);
     fireEvent.click(getByRole('button', { name: 'Download support bundle' }));
 
     await waitFor(() => expect(saved).toHaveLength(1));
@@ -56,7 +58,9 @@ describe('SystemSettings support bundle', () => {
     vi.mocked(api.getSupportBundle).mockRejectedValue(
       Object.assign(new Error('press a button'), { status: 403, code: 'not_confirmed' })
     );
-    const { getByRole, findByRole } = renderWithI18n(<SupportSettings speaker="" />);
+    const { getByRole, findByRole } = renderWithI18n(
+      <SupportSettings speaker="" onOpen={vi.fn()} />
+    );
     const button = getByRole('button', { name: 'Download support bundle' });
     fireEvent.click(button);
 
@@ -69,7 +73,7 @@ describe('SystemSettings support bundle', () => {
   // the download is still going.
   it('marks the button busy while the speaker waits for a press', async () => {
     vi.mocked(api.getSupportBundle).mockReturnValue(new Promise(vi.fn()));
-    const { getByRole } = renderWithI18n(<SupportSettings speaker="" />);
+    const { getByRole } = renderWithI18n(<SupportSettings speaker="" onOpen={vi.fn()} />);
     const button = getByRole('button', { name: 'Download support bundle' });
     fireEvent.click(button);
     await waitFor(() => expect(button.getAttribute('aria-busy')).toBe('true'));

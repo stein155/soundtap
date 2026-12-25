@@ -61,6 +61,7 @@ func TestResponsesMatchOpenAPI(t *testing.T) {
 		"/api/info", "/api/version", "/api/settings", "/api/now", "/api/presets", "/api/recent",
 		"/api/favorites", "/api/alarms", "/api/podcasts", "/api/scenes",
 		"/api/volume", "/api/sleep", "/api/devices", "/api/channel", "/api/position", "/api/health",
+		"/api/checks",
 	} {
 		checkResponse(t, spec, path, do(t, handler, "GET", path, ""))
 	}

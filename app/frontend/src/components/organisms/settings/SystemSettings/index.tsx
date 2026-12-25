@@ -17,13 +17,14 @@ import { useNotify } from '../../../../hooks/useNotify';
 import { failureText } from '../../../../lib/failure';
 import { saveBlob } from '../../../../lib/saveBlob';
 import { factoryReset, getSupportBundle } from '../../../../lib/api';
+import { Checks, type CheckPage } from '../Checks';
 
 // The card's inside, with room around the button.
 const pad = { ...asDiv, paddingVertical: 16, paddingHorizontal: gutter } as const;
 
-// The support bundle: one zip for a bug report. A fetch rather than a link, so the page
-// can say that the speaker waits for a press (ADR 0055) and say so when it was refused.
-function SupportBundle({ speaker }: { readonly speaker: string }) {
+// Downloads the support bundle: one zip for a bug report. A fetch rather than a link, so the
+// page can say that the speaker waits for a press (ADR 0055) and say so when it was refused.
+function useSupportDownload(speaker: string) {
   const { t } = useI18n();
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
@@ -43,6 +44,16 @@ function SupportBundle({ speaker }: { readonly speaker: string }) {
       setBusy(false);
     }
   };
+  return { busy, error, download };
+}
+
+// The support bundle's own card.
+function SupportBundle({
+  busy,
+  error,
+  download,
+}: ReturnType<typeof useSupportDownload>): ReactElement {
+  const { t } = useI18n();
   return (
     <SetMenu title={t('supportBundle')}>
       <View style={pad}>
@@ -72,9 +83,29 @@ function SupportBundle({ speaker }: { readonly speaker: string }) {
   );
 }
 
-// Help: the support bundle, one zip of logs for a bug report.
-export function SupportSettings({ speaker }: { readonly speaker: string }): ReactElement {
-  return <SupportBundle speaker={speaker} />;
+// Help: what is wrong with the speaker (ADR 0157), then the support bundle, one zip of logs
+// for a bug report.
+export function SupportSettings({
+  speaker,
+  onOpen,
+}: {
+  readonly speaker: string;
+  readonly onOpen: (page: CheckPage) => void;
+}): ReactElement {
+  const support = useSupportDownload(speaker);
+  return (
+    <>
+      <Checks
+        speaker={speaker}
+        onOpen={onOpen}
+        onSupport={() => {
+          void support.download();
+        }}
+        supportBusy={support.busy}
+      />
+      <SupportBundle {...support} />
+    </>
+  );
 }
 
 // Factory reset: presets, settings, name, pairings and Wi-Fi go, never the firmware; the

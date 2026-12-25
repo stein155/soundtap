@@ -520,6 +520,9 @@ writes up soundtapd's last panic, a kernel crash of the previous boot or a media
 loop through the same redactor, as a GitHub issue link the owner reads in the web UI and submits
 from their own browser; there is no server
 ([ADR 0126](../decisions/0126-opt-in-crash-reports-without-a-server.md)).
+`GET /api/checks` turns what the speaker knows about itself into checks the app words in plain
+language on *Help and support*, each with one action
+([ADR 0157](../decisions/0157-what-is-wrong-in-plain-words.md)).
 `GET /api/health` carries `counters`, kept in memory by `app/internal/counters`: soundtapd's
 restarts in this boot, each media daemon's restarts, buffer and ALSA underruns, failed installs
 and BCO flashes, and boot confirmation retries. An alpha image also serves Go's profiler on

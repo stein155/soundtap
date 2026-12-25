@@ -450,3 +450,46 @@ func TestStopIsBoundedByTheGrace(t *testing.T) {
 		t.Fatal("Run did not return after its context ended")
 	}
 }
+
+// The rest after a crash loop is recorded while it lasts, and a wake ends it (ADR 0157): a
+// Spotify preset wakes librespot, which then runs while the rest would still have gone on.
+func TestRestIsRecordedWhileItLasts(t *testing.T) {
+	t.Parallel()
+
+	name := uniqueName("resting-daemon")
+	sup := &supervisor{
+		log: slog.New(slog.DiscardHandler), spec: testSpec(name, ""), out: nil,
+		stop: nil, wake: make(chan struct{}), restarts: freshRestarts(),
+	}
+	resting := func() bool { return slices.Contains(counters.Resting(), name) }
+	done := make(chan bool)
+
+	go func() { done <- sup.rest(t.Context(), supervisorRest) }()
+
+	for !resting() {
+		time.Sleep(time.Millisecond)
+	}
+
+	sup.wake <- struct{}{}
+
+	if !<-done {
+		t.Fatal("rest ended the supervisor")
+	}
+
+	if resting() {
+		t.Error("still resting after the wake")
+	}
+
+	// A backoff is no rest.
+	go func() { done <- sup.rest(t.Context(), supervisorBackoff) }()
+
+	time.Sleep(10 * time.Millisecond)
+
+	if resting() {
+		t.Error("a backoff recorded as a rest")
+	}
+
+	sup.wake <- struct{}{}
+
+	<-done
+}

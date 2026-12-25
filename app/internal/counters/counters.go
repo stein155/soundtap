@@ -10,6 +10,7 @@ package counters
 
 import (
 	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -58,6 +59,7 @@ var daemons struct {
 	mu       sync.Mutex
 	restarts map[string]uint64
 	loops    map[string]CrashLoop
+	resting  map[string]bool
 }
 
 // DaemonRestarted records that the supervisor started name again after it exited on its
@@ -96,6 +98,34 @@ func DaemonCrashLooped(name string, runs int, err string, restedAt time.Time) {
 
 	n := daemons.loops[name].Count + 1
 	daemons.loops[name] = CrashLoop{Daemon: name, Runs: runs, Err: err, At: restedAt, Count: n}
+}
+
+// DaemonResting records that name was put to rest after a crash loop. The rest lasts until
+// the returned func runs: waited out, woken or stopped.
+func DaemonResting(name string) func() {
+	daemons.mu.Lock()
+	defer daemons.mu.Unlock()
+
+	if daemons.resting == nil {
+		daemons.resting = map[string]bool{}
+	}
+
+	daemons.resting[name] = true
+
+	return func() {
+		daemons.mu.Lock()
+		defer daemons.mu.Unlock()
+
+		delete(daemons.resting, name)
+	}
+}
+
+// Resting is the daemons at rest after a crash loop now, sorted.
+func Resting() []string {
+	daemons.mu.Lock()
+	defer daemons.mu.Unlock()
+
+	return slices.Sorted(maps.Keys(daemons.resting))
 }
 
 // CrashLoops is the last crash loop of each daemon that had one, a copy.
@@ -150,6 +180,6 @@ func Reset() {
 	}
 
 	daemons.mu.Lock()
-	daemons.restarts, daemons.loops = nil, nil
+	daemons.restarts, daemons.loops, daemons.resting = nil, nil, nil
 	daemons.mu.Unlock()
 }

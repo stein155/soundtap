@@ -98,6 +98,50 @@ func TestLatestCore(t *testing.T) {
 	}
 }
 
+// errNoNetwork is what a test client answers where nothing may go out.
+var errNoNetwork = errors.New("no network here")
+
+// CachedLatestCore answers from the fetched list only: nothing before the first fetch, nothing
+// while a fetch holds the list, nothing once it is stale, and never a call to GitHub.
+func TestCachedLatestCore(t *testing.T) {
+	t.Parallel()
+
+	mgr := testManager(t)
+	mgr.client = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		t.Error("CachedLatestCore asked GitHub")
+
+		return nil, errNoNetwork
+	})}
+
+	if rel, known := mgr.CachedLatestCore("0.1.0"); known || rel != nil {
+		t.Fatalf("before any fetch: %v, %v", rel, known)
+	}
+
+	mgr.rels, mgr.relsAt = []Release{{TagName: "v0.1.0"}, {TagName: "v0.2.0"}}, time.Now()
+
+	if rel, known := mgr.CachedLatestCore("0.1.0"); !known || rel == nil || rel.TagName != "v0.2.0" {
+		t.Fatalf("fresh list: %v, %v", rel, known)
+	}
+
+	if rel, known := mgr.CachedLatestCore("0.2.0"); !known || rel != nil {
+		t.Fatalf("up to date: %v, %v", rel, known)
+	}
+
+	mgr.relMu.Lock()
+	rel, known := mgr.CachedLatestCore("0.1.0")
+	mgr.relMu.Unlock()
+
+	if known || rel != nil {
+		t.Fatalf("while a fetch runs: %v, %v", rel, known)
+	}
+
+	mgr.relsAt = time.Now().Add(-releasesTTL)
+
+	if rel, known := mgr.CachedLatestCore("0.1.0"); known || rel != nil {
+		t.Fatalf("stale list: %v, %v", rel, known)
+	}
+}
+
 // The 0.1.0-alpha.22 bridge: tags were os-v<version> with SoundTap-Core-<version>.stu up to
 // it and are v<version> with SoundTap-<version>.stu after it; both lines are one line.
 func TestTagsAcrossTheBridge(t *testing.T) {

@@ -6091,6 +6091,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/{device}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check what is wrong
+         * @description What is wrong with the speaker, as a list the app words in plain language (ADR 0157): failing checks first, then warnings, then the ones that pass. Each check is read from what the speaker already knows; none of them plays, restarts or changes anything. A check that does not apply to the speaker (Wi-Fi on Ethernet, a battery on a speaker without one) is left out.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Checks"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{device}/reboot": {
         parameters: {
             query?: never;
@@ -7497,6 +7540,28 @@ export interface components {
                 /** @description Each tap stall's largest backlog, in frames: audio the followers got late, or that snapserver dropped to catch up. */
                 tapLateFrames: number;
             };
+        };
+        Checks: {
+            checks: components["schemas"]["Check"][];
+        };
+        /**
+         * @description One check. wifi: the Wi-Fi signal is poor. clock: NTP has not set the clock since boot (alarms wait, no release list). update: a newer release is offered. storage: the flash volume did not mount, so nothing is kept past a restart. space: too little free space to stage an update. memory: little memory available. amp: the amplifier reported a fault and is muted. battery: the battery pack does not answer or reports a fault. battery-low: the battery is low. restarts: soundtapd restarted twice or more this boot. spotify, airplay, multiroom, service: that media daemon (service: any other) crash-looped and supervise rests it; only listed while it rests, and a wake or stop ends the rest. fault: soundtapd found a fault in itself (the warnings of GET /api/health say which).
+         * @example {
+         *       "id": "wifi",
+         *       "status": "warn",
+         *       "action": "wifi"
+         *     }
+         */
+        Check: {
+            /** @enum {string} */
+            id: "wifi" | "clock" | "update" | "storage" | "space" | "memory" | "amp" | "battery" | "battery-low" | "restarts" | "spotify" | "airplay" | "multiroom" | "service" | "fault";
+            /** @enum {string} */
+            status: "ok" | "warn" | "fail";
+            /**
+             * @description What the app offers as a button, absent when the advice is a sentence only (and on every check that passes): wifi opens the Wi-Fi page, update the Updates page, restart is POST /api/reboot and support the support bundle, both behind a press on the speaker.
+             * @enum {string}
+             */
+            action?: "wifi" | "update" | "restart" | "support";
         };
         /** @description A crash written up as a GitHub issue the owner opens and submits: the exact title and body the link carries, already redacted as the support bundle is. Nothing is sent by the speaker. */
         CrashReport: {

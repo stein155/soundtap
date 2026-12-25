@@ -278,6 +278,35 @@ func (m *Manager) LatestCore(ctx context.Context, running string) (*Release, err
 		return nil, err
 	}
 
+	return newestOffered(all, have), nil
+}
+
+// CachedLatestCore is LatestCore from the release list already fetched: it never waits for
+// the network, nor for a fetch under way. false when there is no fresh list to read
+// (GET /api/checks, ADR 0157).
+func (m *Manager) CachedLatestCore(running string) (*Release, bool) {
+	have, ok := release.ParseVersion(strings.TrimSpace(running))
+	if !ok {
+		return nil, true
+	}
+
+	if !m.relMu.TryLock() {
+		return nil, false
+	}
+
+	all, at := m.rels, m.relsAt
+	m.relMu.Unlock()
+
+	if all == nil || time.Since(at) >= releasesTTL {
+		return nil, false
+	}
+
+	return newestOffered(all, have), true
+}
+
+// newestOffered is the highest release in all this speaker is offered that is newer than
+// have; nil when there is none.
+func newestOffered(all []Release, have release.Version) *Release {
 	var (
 		best  *Release
 		bestV release.Version
@@ -293,7 +322,7 @@ func (m *Manager) LatestCore(ctx context.Context, running string) (*Release, err
 		best, bestV = &all[idx], candidate
 	}
 
-	return best, nil
+	return best
 }
 
 // CorePackage is a release on its way to the install lane: the package as a

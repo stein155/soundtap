@@ -292,7 +292,7 @@ export function SystemGroups({
         <UpdateSettings speaker={speaker} version={page.version} />
       </Accordion>
       <Accordion {...section('support')} icon="help" title={t('helpSupport')}>
-        <SupportSettings speaker={speaker} />
+        <SupportSettings speaker={speaker} onOpen={(to) => section(to).onToggle()} />
       </Accordion>
       <Accordion {...section('developer')} icon="code" title={t('forDevelopers')}>
         <DeveloperSettings

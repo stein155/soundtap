@@ -153,6 +153,10 @@ export type Settings = Schemas['Settings'];
 // exact title and body the link carries, redacted on the speaker (ADR 0126).
 export type CrashReport = Schemas['CrashReport'];
 
+// One line of what is wrong with a speaker (ADR 0157): its id, which the app words, and the
+// button it offers, if any.
+export type Check = Schemas['Check'];
+
 export type WifiNetwork = Schemas['WifiNetwork'];
 
 // A speaker this one found on the network. /api/devices has always known about the other

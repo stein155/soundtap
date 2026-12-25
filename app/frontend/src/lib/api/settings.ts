@@ -11,7 +11,7 @@ import {
   sendWithin,
   SLOW_READ_TIMEOUT_MS,
 } from './http';
-import type { CrashReport, Settings, Tone, WifiNetwork } from '../types';
+import type { Check, CrashReport, Settings, Tone, WifiNetwork } from '../types';
 
 // Settings: name, bass (with its range), network, display, alarm, multiroom and MQTT.
 export async function getSettings(speaker?: string): Promise<Settings | null> {
@@ -122,6 +122,15 @@ export async function recordCrashReport(
   speaker?: string
 ): Promise<unknown> {
   return send('/api/crash-report', 'POST', { id, outcome }, speaker);
+}
+
+// What is wrong with the speaker (ADR 0157), the failing first; null when it did not answer.
+export async function getChecks(speaker?: string): Promise<Check[] | null> {
+  try {
+    return (await getJSON<{ checks: Check[] }>('/api/checks', speaker)).checks;
+  } catch {
+    return null;
+  }
 }
 
 // The support archive (GET /api/debug?download=1): logs, the previous boot's records,

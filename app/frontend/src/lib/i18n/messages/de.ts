@@ -40,6 +40,43 @@ const de: Messages = {
   download: 'Herunterladen',
   supportBundleFailed: 'Das Supportpaket konnte nicht heruntergeladen werden.',
   supportDownload: 'Supportpaket herunterladen',
+  checksTitle: 'Was stimmt nicht?',
+  checksBusy: 'Der Lautsprecher wird geprüft…',
+  checksAllGood: 'Keine Probleme gefunden.',
+  checksFailed: 'Der Lautsprecher konnte nicht geprüft werden.',
+  checkOpenWifi: 'WLAN öffnen',
+  checkOpenUpdates: 'Updates öffnen',
+  checkRestart: 'Lautsprecher neu starten',
+  checkRestartFailed: 'Der Lautsprecher wurde nicht neu gestartet.',
+  check_wifi: 'Das WLAN-Signal ist schwach, daher kann die Musik ab und zu aussetzen.',
+  checkDo_wifi:
+    'Stellen Sie den Lautsprecher näher an den Router oder wählen Sie ein stärkeres Netzwerk.',
+  check_clock:
+    'Der Lautsprecher hat noch keine Uhrzeit aus dem Internet. Wecker warten darauf, und Updates können nicht gefunden werden.',
+  checkDo_clock: 'Prüfen Sie, ob das WLAN Internet hat.',
+  check_update: 'Ein neueres SoundTap ist bereit.',
+  checkDo_update: 'Installieren Sie es auf der Seite Updates.',
+  check_storage:
+    'Der Speicher des Lautsprechers funktioniert nicht: Einstellungen, Presets und WLAN gehen beim Neustart verloren.',
+  check_space: 'Für ein Update ist nicht genug Speicherplatz frei.',
+  check_memory: 'Der Lautsprecher hat fast keinen Arbeitsspeicher mehr.',
+  checkDo_memory: 'Starten Sie den Lautsprecher neu.',
+  check_amp: 'Der Verstärker hat sich selbst abgeschaltet, daher gibt es keinen Ton.',
+  checkDo_amp:
+    'Starten Sie den Lautsprecher neu. Passiert es wieder, ziehen Sie für eine Minute den Stecker.',
+  check_battery: 'Der Akku lädt nicht.',
+  check_batteryLow: 'Der Akku ist fast leer.',
+  checkDo_batteryLow: 'Schließen Sie das Ladegerät an.',
+  check_restarts:
+    'SoundTap hat sich seit dem Einschalten des Lautsprechers von selbst neu gestartet.',
+  check_spotify: 'Spotify Connect bricht immer wieder ab.',
+  check_airplay: 'AirPlay bricht immer wieder ab.',
+  check_multiroom: 'Die Wiedergabe in einer Gruppe bricht immer wieder ab.',
+  check_service: 'Ein Teil von SoundTap bricht immer wieder ab.',
+  checkDo_stopped:
+    'SoundTap versucht es in ein paar Minuten erneut. Kommt es nicht zurück, starten Sie den Lautsprecher neu.',
+  check_fault: 'SoundTap hat einen Fehler in sich selbst gefunden.',
+  checkDo_report: 'Senden Sie das Supportpaket mit einem Fehlerbericht.',
   supportContents:
     'Eine ZIP-Datei mit den Protokollen dieses und früherer Starts, dem, was vom letzten Absturz aufbewahrt wurde, Diagnosedaten, Versionen und dem Zustand des Lautsprechers. Passwörter, Schlüssel, WLAN-Namen und öffentliche IP-Adressen werden entfernt. MAC-Adressen werden durch nummerierte Platzhalter ersetzt.',
   supportPress:

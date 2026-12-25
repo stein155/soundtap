@@ -310,6 +310,13 @@ func (s *supervisor) crashLooped(err error) {
 // rest waits wait before the next start. A stop or a wake ends it early and forgets
 // earlier crashes. It reports false once ctx has ended.
 func (s *supervisor) rest(ctx context.Context, wait time.Duration) bool {
+	// The rest after a crash loop, as GET /api/checks tells the owner (ADR 0157); a backoff
+	// is never that long.
+	if wait >= supervisorRest {
+		ended := counters.DaemonResting(s.spec.Name)
+		defer ended()
+	}
+
 	select {
 	case <-ctx.Done():
 		return false
