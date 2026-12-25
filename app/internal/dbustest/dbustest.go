@@ -125,6 +125,20 @@ func (b *Bus) Connect(tb testing.TB) *dbus.Conn {
 	return conn
 }
 
+// Load is how many connections the bus holds and how many match rules they have between
+// them: what a client that leaks either leaves behind.
+func (b *Bus) Load() (int, int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	rules := 0
+	for _, p := range b.peers {
+		rules += len(p.rules)
+	}
+
+	return len(b.peers), rules
+}
+
 func (b *Bus) serve(conn net.Conn) {
 	defer func() { _ = conn.Close() }()
 
