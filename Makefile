@@ -392,13 +392,15 @@ test-shell: test-python test-firewall
 # on the runner, and busybox, whose ash (the speaker's shell) runs the init script's tests; the
 # git directory is mounted so a worktree works. CI is passed on, so a test that needs jq or
 # busybox fails there instead of skipping. --init reaps the stubs a test leaves behind,
-# or they keep the captured pipes open.
+# or they keep the captured pipes open. First the installer's fuzz harness is compiled as far
+# as its syntax: only the Fuzz workflow builds it, by hand, and it includes installer.c whole.
 test-python:
 	@printf 'FROM %s\nRUN apt-get update && apt-get install -y --no-install-recommends jq busybox && rm -rf /var/lib/apt/lists/*\n' \
 		"$(GO_IMAGE)" | $(DOCKER) build -q -t soundtap-python-tests - >/dev/null
 	@docker run --rm --init --user "$$(id -u):$$(id -g)" --env HOME=/tmp -v "$(ROOT):$(ROOT)" -v "$(GIT_COMMON):$(GIT_COMMON):ro" \
 		-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -e CI \
-		-w "$(ROOT)" soundtap-python-tests python3 -B tools/ci/python_tests.py
+		-w "$(ROOT)" soundtap-python-tests sh -euc 'cc -fsyntax-only os/tests/installer/fuzz/installer_fuzz.c; \
+		exec python3 -B tools/ci/python_tests.py'
 
 # The production input filter, loaded in a network namespace (hence --privileged): the setup
 # AP's DHCP and DNS must pass, a closed port must not, and SSDP only from the speaker's own
