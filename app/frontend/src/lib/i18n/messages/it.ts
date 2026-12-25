@@ -84,6 +84,7 @@ const it: Messages = {
   outputLost: 'Interrotto dal dispositivo',
   outputLate: 'Suona più tardi dei diffusori',
   outputMoved: 'A un nuovo indirizzo: attivalo per suonare lì',
+  outputFull: 'Al massimo 4 dispositivi AirPlay e Cast suonano insieme: prima disattivane uno',
   outputDelay: 'Ritardo',
   outputDelayOf: 'Ritardo: {name}',
   wifiLabel: 'Wi-Fi',

@@ -82,6 +82,7 @@ const sv: Messages = {
   outputLost: 'Stoppad av enheten',
   outputLate: 'Spelar senare än högtalarna',
   outputMoved: 'På en ny adress: slå på för att spela där',
+  outputFull: 'Högst 4 AirPlay- och Cast-enheter spelar med samtidigt: slå av en först',
   outputDelay: 'Fördröjning',
   outputDelayOf: 'Fördröjning för {name}',
   wifiLabel: 'Wi-Fi',

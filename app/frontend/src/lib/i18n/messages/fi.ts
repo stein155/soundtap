@@ -83,6 +83,7 @@ const fi: Messages = {
   outputLost: 'Laite lopetti toiston',
   outputLate: 'Soi myöhemmin kuin kaiuttimet',
   outputMoved: 'Uudessa osoitteessa: kytke päälle soittaaksesi siellä',
+  outputFull: 'Enintään 4 AirPlay- ja Cast-laitetta soittaa mukana kerralla: kytke ensin yksi pois',
   outputDelay: 'Viive',
   outputDelayOf: 'Viive: {name}',
   wifiLabel: 'Wi-Fi',

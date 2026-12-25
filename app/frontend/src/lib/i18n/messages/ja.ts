@@ -86,6 +86,7 @@ const ja: Messages = {
   outputLost: '機器側で停止されました',
   outputLate: 'スピーカーより遅れて再生されます',
   outputMoved: '新しいアドレスで見つかりました。オンにするとそこで再生します',
+  outputFull: 'AirPlayとCastの機器は同時に4台まで再生できます。先に1台をオフにしてください',
   outputDelay: '遅延',
   outputDelayOf: '{name}の遅延',
   wifiLabel: 'Wi-Fi',

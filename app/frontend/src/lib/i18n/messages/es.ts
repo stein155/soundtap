@@ -85,6 +85,7 @@ const es: Messages = {
   outputLost: 'Detenido por el dispositivo',
   outputLate: 'Suena más tarde que los altavoces',
   outputMoved: 'En una dirección nueva: actívalo para que suene allí',
+  outputFull: 'Como máximo 4 dispositivos AirPlay y Cast suenan a la vez: desactiva uno primero',
   outputDelay: 'Retardo',
   outputDelayOf: 'Retardo de {name}',
   wifiLabel: 'Wi-Fi',

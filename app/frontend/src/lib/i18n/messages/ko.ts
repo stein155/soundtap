@@ -82,6 +82,7 @@ const ko: Messages = {
   outputLost: '기기에서 중지됨',
   outputLate: '스피커보다 늦게 재생됨',
   outputMoved: '새 주소에서 발견됨: 켜면 그곳에서 재생됩니다',
+  outputFull: 'AirPlay 및 Cast 기기는 한 번에 최대 4대까지 함께 재생됩니다: 먼저 하나를 끄세요',
   outputDelay: '지연',
   outputDelayOf: '{name} 지연',
   wifiLabel: 'Wi-Fi',

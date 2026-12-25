@@ -83,6 +83,7 @@ const nl: Messages = {
   outputLost: 'Gestopt door het apparaat',
   outputLate: 'Speelt later dan de speakers',
   outputMoved: 'Op een nieuw adres: zet aan om daar te spelen',
+  outputFull: 'Hooguit 4 AirPlay- en Cast-apparaten spelen tegelijk mee: zet er eerst een uit',
   outputDelay: 'Vertraging',
   outputDelayOf: 'Vertraging van {name}',
   wifiLabel: 'Wifi',

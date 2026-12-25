@@ -82,6 +82,7 @@ const da: Messages = {
   outputLost: 'Stoppet af enheden',
   outputLate: 'Spiller senere end højttalerne',
   outputMoved: 'På en ny adresse: tænd for at spille der',
+  outputFull: 'Højst 4 AirPlay- og Cast-enheder spiller med ad gangen: sluk først for én',
   outputDelay: 'Forsinkelse',
   outputDelayOf: 'Forsinkelse for {name}',
   wifiLabel: 'Wi-Fi',

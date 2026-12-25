@@ -83,6 +83,7 @@ const sl: Messages = {
   outputLost: 'Ustavila naprava',
   outputLate: 'Predvaja pozneje kot zvočniki',
   outputMoved: 'Na novem naslovu: vklopite za predvajanje tam',
+  outputFull: 'Hkrati predvajajo največ 4 naprave AirPlay in Cast: najprej izklopite eno',
   outputDelay: 'Zakasnitev',
   outputDelayOf: 'Zakasnitev: {name}',
   wifiLabel: 'Wi-Fi',

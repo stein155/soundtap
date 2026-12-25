@@ -85,6 +85,7 @@ const el: Messages = {
   outputLost: 'Διακόπηκε από τη συσκευή',
   outputLate: 'Παίζει αργότερα από τα ηχεία',
   outputMoved: 'Σε νέα διεύθυνση: ενεργοποιήστε για αναπαραγωγή εκεί',
+  outputFull: 'Έως 4 συσκευές AirPlay και Cast παίζουν μαζί ταυτόχρονα: απενεργοποιήστε πρώτα μία',
   outputDelay: 'Καθυστέρηση',
   outputDelayOf: 'Καθυστέρηση: {name}',
   wifiLabel: 'Wi-Fi',

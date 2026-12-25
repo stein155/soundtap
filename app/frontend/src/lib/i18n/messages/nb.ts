@@ -84,6 +84,7 @@ const nb: Messages = {
   outputLost: 'Stoppet av enheten',
   outputLate: 'Spiller senere enn høyttalerne',
   outputMoved: 'På en ny adresse: slå på for å spille der',
+  outputFull: 'Høyst 4 AirPlay- og Cast-enheter spiller med samtidig: slå av én først',
   outputDelay: 'Forsinkelse',
   outputDelayOf: 'Forsinkelse for {name}',
   wifiLabel: 'Wi-Fi',

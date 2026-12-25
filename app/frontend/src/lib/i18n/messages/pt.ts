@@ -86,6 +86,7 @@ const pt: Messages = {
   outputLost: 'Interrompido pelo dispositivo',
   outputLate: 'Toca mais tarde que os alto-falantes',
   outputMoved: 'Num novo endereço: ative para tocar lá',
+  outputFull: 'No máximo 4 dispositivos AirPlay e Cast tocam ao mesmo tempo: desative um primeiro',
   outputDelay: 'Atraso',
   outputDelayOf: 'Atraso de {name}',
   wifiLabel: 'Wi-Fi',

@@ -78,6 +78,7 @@ const zhHant: Messages = {
   outputLost: '已由該裝置停止',
   outputLate: '播放晚於揚聲器',
   outputMoved: '位於新位址：開啟即可在那裡播放',
+  outputFull: '最多可同時播放 4 台 AirPlay 和 Cast 裝置：請先關閉一台',
   outputDelay: '延遲',
   outputDelayOf: '{name} 的延遲',
   wifiLabel: 'Wi-Fi',

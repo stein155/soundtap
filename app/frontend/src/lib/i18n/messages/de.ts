@@ -89,6 +89,8 @@ const de: Messages = {
   outputLost: 'Vom Gerät beendet',
   outputLate: 'Spielt später als die Lautsprecher',
   outputMoved: 'An einer neuen Adresse: einschalten, um dort zu spielen',
+  outputFull:
+    'Höchstens 4 AirPlay- und Cast-Geräte spielen gleichzeitig mit: zuerst eines ausschalten',
   outputDelay: 'Verzögerung',
   outputDelayOf: 'Verzögerung von {name}',
   wifiLabel: 'WLAN',

@@ -82,6 +82,7 @@ const tr: Messages = {
   outputLost: 'Cihaz tarafından durduruldu',
   outputLate: 'Hoparlörlerden daha geç çalıyor',
   outputMoved: 'Yeni bir adreste: orada çalmak için açın',
+  outputFull: 'Aynı anda en fazla 4 AirPlay ve Cast cihazı çalar: önce birini kapatın',
   outputDelay: 'Gecikme',
   outputDelayOf: '{name} gecikmesi',
   wifiLabel: 'Wi-Fi',

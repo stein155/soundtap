@@ -84,6 +84,7 @@ const ru: Messages = {
   outputLost: 'Остановлено устройством',
   outputLate: 'Играет позже, чем динамики',
   outputMoved: 'По новому адресу: включите, чтобы играть там',
+  outputFull: 'Одновременно играют не больше 4 устройств AirPlay и Cast: сначала выключите одно',
   outputDelay: 'Задержка',
   outputDelayOf: 'Задержка: {name}',
   wifiLabel: 'Wi-Fi',

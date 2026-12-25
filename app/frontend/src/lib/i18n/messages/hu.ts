@@ -84,6 +84,7 @@ const hu: Messages = {
   outputLost: 'Az eszköz leállította',
   outputLate: 'Később szól, mint a hangszórók',
   outputMoved: 'Új címen: kapcsolja be, hogy ott szóljon',
+  outputFull: 'Egyszerre legfeljebb 4 AirPlay- és Cast-eszköz szólhat: előbb kapcsoljon ki egyet',
   outputDelay: 'Késleltetés',
   outputDelayOf: 'Késleltetés: {name}',
   wifiLabel: 'Wi-Fi',

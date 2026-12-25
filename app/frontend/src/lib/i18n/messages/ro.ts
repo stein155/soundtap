@@ -84,6 +84,7 @@ const ro: Messages = {
   outputLost: 'Oprit de dispozitiv',
   outputLate: 'Redă mai târziu decât difuzoarele',
   outputMoved: 'La o adresă nouă: activați pentru a reda acolo',
+  outputFull: 'Cel mult 4 dispozitive AirPlay și Cast redau deodată: dezactivați mai întâi unul',
   outputDelay: 'Întârziere',
   outputDelayOf: 'Întârziere pentru {name}',
   wifiLabel: 'Wi-Fi',
