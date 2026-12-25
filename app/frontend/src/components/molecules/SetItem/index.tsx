@@ -46,7 +46,7 @@ function RowGlyph({
 }
 
 function labelStyle(strong: boolean, danger: boolean): StyleProp<TextStyle> {
-  return [s.label, strong && s.strong, danger && s.danger];
+  return [s.label, s.wraps, strong && s.strong, danger && s.danger];
 }
 
 // The icon, label and current value of a settings row; shared by rows that open a page

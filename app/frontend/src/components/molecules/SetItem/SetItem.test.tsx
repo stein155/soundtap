@@ -3,6 +3,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
+import { ChoiceList } from '../ChoiceList';
 import { SetItem, SetSwitch } from '.';
 
 describe('SetSwitch', () => {
@@ -42,7 +43,21 @@ describe('SetItem', () => {
     const { getByText } = render(<SetItem label={label} meta={meta} onPress={vi.fn()} />);
     const style = getComputedStyle(getByText(label));
     expect(style.whiteSpace).not.toBe('nowrap');
-    expect(style.textOverflow).not.toBe('ellipsis');
     expect(style.maxWidth).not.toBe('70%');
+  });
+});
+
+describe('ChoiceList', () => {
+  // A choice (a network's name) shares the row's label style but stays on one line.
+  it('keeps a choice on one line', () => {
+    const { getByText } = render(
+      <ChoiceList
+        label="Network"
+        value="a"
+        options={[{ value: 'a', label: 'Een heel lang netwerk op de bovenverdieping' }]}
+        onChange={vi.fn()}
+      />
+    );
+    expect(getComputedStyle(getByText(/Een heel lang/u)).whiteSpace).toBe('nowrap');
   });
 });

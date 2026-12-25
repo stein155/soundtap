@@ -8,10 +8,12 @@ import {
   asTextBlock,
   color,
   easeTransform,
+  ellipsis,
   fadeColours,
   gutter,
   inheritFont,
   leading,
+  noWrap,
   normalLeading,
   radiusSm,
   weight,
@@ -78,16 +80,14 @@ export const row = StyleSheet.create({
     rowGap: 0,
     columnGap: 12,
   },
-  // The label wraps rather than being cut off: a long translation ("Maximale Lautstärke",
-  // "Suurin äänenvoimakkuus") would lose its end on a phone. A value that no longer fits
-  // beside it drops to a line of its own (meta).
+  // One line, for the choices of ChoiceList and Chooser (a network's name); a settings row
+  // adds wraps.
   label: {
     ...asTextBlock,
     ...inheritFont,
+    ...noWrap,
     flexShrink: 0,
-    maxWidth: '100%',
-    ...wrapNormal,
-    ...wrapAnywhere,
+    ...ellipsis,
     fontSize: 15,
     ...weight(400),
     color: color.ink,
@@ -95,6 +95,10 @@ export const row = StyleSheet.create({
   strong: { ...weight(600) },
   // Alone on its row (ChoiceList's choices) it shrinks to the row.
   alone: { flexShrink: 1 },
+  // A settings row's label wraps rather than being cut off: a long translation ("Maximale
+  // Lautstärke", "Suurin äänenvoimakkuus") would lose its end on a phone. A value that no
+  // longer fits beside it drops to a line of its own (meta).
+  wraps: { maxWidth: '100%', ...wrapNormal, ...wrapAnywhere },
   // Too long for the label's line it drops to its own line, and wraps there: a value cut
   // off could not be read at all.
   meta: {
