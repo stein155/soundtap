@@ -91,13 +91,19 @@ class ReleaseShapeTest(unittest.TestCase):
     def test_only_main_saves_the_builds_caches(self) -> None:
         """A dispatched branch Build restores main's caches and saves none: each copy takes from the 10 GB budget."""
         self.assertNotRegex(workflow, r"uses: actions/cache@")
-        saves = re.findall(r"uses: actions/cache/save@.*\n\s+if: (.*)", workflow)
-        self.assertEqual(len(saves), 2)
-        for cond in saves:
-            self.assertTrue(cond.startswith("github.ref == 'refs/heads/main' && "), cond)
+        self.assertEqual(re.findall(r"uses: actions/cache/save@.*\n\s+if: (.*)", workflow), [
+            "github.ref == 'refs/heads/main' && steps.nandsim.outputs.cache-hit != 'true'",
+            "github.ref == 'refs/heads/main' && steps.slot-boot.outputs.cache-hit != 'true'"])
+        gate = job_of(workflow, "install-gate")
+        self.assertLess(gate.index("run: tools/ci/run-build.sh gate\n"), gate.index("actions/cache/save@"))
         action = (root / ".github/actions/buildroot-cache/action.yml").read_text()
-        for cond in re.findall(r"- uses: actions/cache/save@.*\n\s+if: (.*)", action):
-            self.assertIn("github.ref == 'refs/heads/main'", cond)
+        conds = re.findall(r"- uses: actions/cache/save@.*\n\s+if: (.*)", action)
+        self.assertEqual(len(conds), 3)
+        for cond in conds:
+            self.assertRegex(cond, r"^always\(\) && inputs\.mode == 'save' && github\.ref == 'refs/heads/main'( && |$)")
+        # One run's ccache figures: the cap step logs them, the report prints them.
+        self.assertIn("stats_log = /work/output/ccache-stats.log", action)
+        self.assertIn("--show-log-stats", workflow)
 
     def test_every_job_runs_on_a_github_hosted_runner(self) -> None:
         """Every job of every workflow runs on a GitHub-hosted runner (ADR 0011).

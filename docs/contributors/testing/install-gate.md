@@ -122,6 +122,8 @@ base image's own sources, all `apt-get` tries within 15 minutes together, so a h
 fails the setup well inside the job's 45 minutes. The job keeps the image in the Actions cache
 (`NANDSIM_IMAGE_CACHE`, a `docker save` tarball named after the arch and the hash of the base
 image and the setup), and fetches the packages only when those change or the entry expires.
+Only a Build on main saves it: a dispatched branch Build restores main's image, and one that
+changes the setup builds the image again on every run.
 
 **Geometry per model.** The scenario models share one 256 MiB chip layout and one partition
 table: 2048-byte pages, 128 KiB eraseblocks, 64 bytes OOB, partitions as in
