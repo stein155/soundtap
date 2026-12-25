@@ -90,6 +90,7 @@ const af: Messages = {
   btOutputAdd: 'Voeg ’n Bluetooth-luidspreker by',
   btOutputLooking: 'Sit die luidspreker of oorfone in paarmodus. Soek vir 15 sekondes…',
   btOutputNone: 'Geen Bluetooth-luidspreker gevind nie. Is dit in paarmodus?',
+  btOutputOne: 'Een Bluetooth-toestel speel op ’n slag. Skakel eers die ander af.',
   outputDelay: 'Vertraging',
   outputDelayOf: 'Vertraging van {name}',
   wifiLabel: 'Wi-Fi',

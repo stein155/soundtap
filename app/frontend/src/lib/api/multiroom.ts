@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { getJSON, send } from './http';
+import { statusOf } from '../failure';
 import type { MultiroomClient, SpeakerDevice } from '../types';
 
 // The snapcast clients on a speaker's server; null when it runs none (or is unreachable).
@@ -57,13 +58,16 @@ export async function findOutputs(speaker?: string): Promise<void> {
 
 // Ask the leader to look for Bluetooth speakers and headphones in pairing mode. It looks for
 // 15 seconds; what it finds comes with the reads of its list for half a minute after, and
-// switching one on pairs it. False when the leader cannot play to Bluetooth devices.
-export async function findBluetoothOutputs(speaker?: string): Promise<boolean> {
+// switching one on pairs it. 'cannot' when the leader cannot play to Bluetooth devices,
+// 'failed' when it could not be asked.
+export async function findBluetoothOutputs(
+  speaker?: string
+): Promise<'started' | 'cannot' | 'failed'> {
   try {
     await send('/api/multiroom/bluetooth/find', 'POST', undefined, speaker);
-    return true;
-  } catch {
-    return false;
+    return 'started';
+  } catch (err) {
+    return statusOf(err) === 404 ? 'cannot' : 'failed';
   }
 }
 

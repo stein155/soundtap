@@ -359,11 +359,29 @@ func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time
 		release(dev)
 		dev.state = StateIdle
 	case dev.session != nil || !dev.On || dev.dialing:
+	default:
+		h.due(ctx, dev, flowing, now)
+	}
+}
+
+// due moves along an output that is on and has no session nor a call going: it is paired or
+// called when its time has come. The caller holds mu.
+func (h *Hub) due(ctx context.Context, dev *device, flowing bool, now time.Time) {
+	switch {
 	case dev.Kind != multiroom.KindBluetooth && !dev.Addr.IsValid():
 		dev.state = StateUnreachable
+	case dev.unpaired && h.deps.PairBluetooth != nil:
+		// Paired now, not when the music starts: BlueZ forgets a found device 30 s
+		// after the search.
+		if !now.Before(dev.retry) {
+			dev.dialing, dev.state = true, StateConnecting
+			output := dev.ID
+
+			safego.Go("outputs.btpair", func() { h.pairBluetooth(ctx, output) })
+		}
 	case flowing && !now.Before(dev.retry):
 		dev.dialing, dev.state = true, StateConnecting
-		id, level := dev.ID, dev.level()
+		output, level := dev.ID, dev.level()
 		open := h.opener(&dev.Device, level)
 
 		timeout := dialTimeout
@@ -371,7 +389,7 @@ func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time
 			timeout = btDialTimeout
 		}
 
-		safego.Go("outputs.dial", func() { h.dial(ctx, id, open, level, timeout) })
+		safego.Go("outputs.dial", func() { h.dial(ctx, output, open, level, timeout) })
 	case !flowing && dev.state != StateUnreachable && dev.state != StateBusy:
 		dev.state = StateIdle
 	default:
@@ -460,6 +478,53 @@ func (h *Hub) opener(dev *Device, level int) func(ctx context.Context) (Session,
 	return func(ctx context.Context) (Session, error) { return h.deps.Dial(ctx, receiver) }
 }
 
+// pairBluetooth pairs with the Bluetooth output id, found and switched on.
+func (h *Hub) pairBluetooth(ctx context.Context, output string) {
+	ctx, cancel := context.WithTimeout(ctx, btDialTimeout)
+	defer cancel()
+
+	err := h.deps.PairBluetooth(ctx, btAddr(output))
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	dev := h.devices[output]
+	if dev == nil {
+		// Forgotten while it paired: the pairing goes too, or it would be taken for a phone.
+		h.forgetPairing(output) //nolint:contextcheck // the unpairing outlives this pairing
+
+		return
+	}
+
+	dev.dialing = false
+
+	if err == nil {
+		dev.unpaired, dev.state = false, StateIdle
+
+		h.deps.Log.Info("bluetooth output paired", "id", output)
+	} else {
+		h.failed(dev, err)
+	}
+
+	h.look()
+}
+
+// forgetPairing removes the pairing of the Bluetooth output id, in the background. The
+// caller holds mu.
+func (h *Hub) forgetPairing(output string) {
+	addr := btAddr(output)
+
+	safego.Go("outputs.btforget", func() {
+		ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
+		defer cancel()
+
+		err := h.deps.ForgetBluetooth(ctx, addr)
+		if err != nil {
+			h.deps.Log.Warn("bluetooth output not unpaired", "id", output, "err", err)
+		}
+	})
+}
+
 // dial opens a session with open for output id and sets its volume before any sound.
 func (h *Hub) dial(
 	ctx context.Context, output string, open func(context.Context) (Session, error), level int, timeout time.Duration,
@@ -489,6 +554,11 @@ func (h *Hub) dial(
 		if err == nil {
 			safego.Go("outputs.close", session.Close)
 		}
+
+		if dev == nil && kindOf(output) == multiroom.KindBluetooth {
+			// The dial may have paired it after Forget unpaired it.
+			h.forgetPairing(output) //nolint:contextcheck // the unpairing outlives this call
+		}
 	case err == nil:
 		dev.start(session)
 
@@ -498,18 +568,26 @@ func (h *Hub) dial(
 		}
 
 		h.deps.Log.Info("output plays along", "id", output)
+	default:
+		h.failed(dev, err)
+	}
+
+	h.look()
+}
+
+// failed takes in a call or a pairing with dev that did not succeed. The caller holds mu.
+func (h *Hub) failed(dev *device, err error) {
+	switch {
 	case errors.Is(err, raop.ErrRefused) || errors.Is(err, cast.ErrRefused) || errors.Is(err, btout.ErrRefused):
 		dev.On, dev.state, h.dirty = false, StateRefused, true
-		h.deps.Log.Info("output refuses", "id", output, "err", err)
+		h.deps.Log.Info("output refuses", "id", dev.ID, "err", err)
 	case errors.Is(err, raop.ErrBusy) || errors.Is(err, cast.ErrBusy):
 		// Tried again: it is free once the other sender stops, and after a soundtapd that
 		// died it is this speaker's own last session the receiver still holds.
 		dev.state, dev.retry = StateBusy, h.deps.Now().Add(busyRetryAfter)
-		h.deps.Log.Info("output is busy", "id", output)
+		h.deps.Log.Info("output is busy", "id", dev.ID)
 	default:
 		dev.state, dev.retry = StateUnreachable, h.deps.Now().Add(dev.retryAfter())
-		h.deps.Log.Info("output does not answer", "id", output, "err", err)
+		h.deps.Log.Info("output does not answer", "id", dev.ID, "err", err)
 	}
-
-	h.look()
 }

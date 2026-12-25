@@ -78,8 +78,11 @@ func startOutputs(ctx context.Context, wiring *audioWiring, tap *audioTap) *play
 		Ours:     webSrv.SpeakerAt,
 		Dial:     nil,
 		DialCast: nil,
-		Now:      nil,
-		Log:      wiring.log.With("comp", "outputs"),
+		// The Bluetooth side, set below on a speaker that can send to Bluetooth devices.
+		DialBluetooth: nil, PairBluetooth: nil, ScanBluetooth: nil, ForgetBluetooth: nil,
+		PhonePlays: nil, KeptBluetooth: nil,
+		Now: nil,
+		Log: wiring.log.With("comp", "outputs"),
 	}
 	if wiring.bt != nil {
 		bluetoothOutputs(&deps, wiring)
@@ -124,6 +127,7 @@ func bluetoothOutputs(deps *outputs.Deps, wiring *audioWiring) {
 
 		return session, nil
 	}
+	deps.PairBluetooth = stack.Pair
 	deps.ScanBluetooth = stack.Scan
 	deps.ForgetBluetooth = stack.Forget
 	deps.PhonePlays = func() bool { return speaker.StatusSnapshot().Source == sourceBluetooth }

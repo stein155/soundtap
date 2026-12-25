@@ -45,8 +45,16 @@ const (
 	sourceProfile = "A2DP-source"
 	// formatS16LE is bluealsa's PCM format code for signed 16-bit little-endian.
 	formatS16LE = 0x8210
-	// majorAudio is the major device class of speakers and headphones (Audio/Video).
+	// majorAudio is the major device class of speakers and headphones (Audio/Video), the
+	// 5 bits above the minor class's 6 and the 2 format bits.
 	majorAudio = 0x04
+	majorShift = 8
+	majorMask  = 0x1f
+	// sbcRate is the other rate every SBC sink takes beside audio.SampleRate.
+	sbcRate = 44100
+	// frameBytes is one S16LE stereo frame, the only PCM format played.
+	frameBytes = 4
+	maxPercent = 100
 )
 
 const (
@@ -119,7 +127,8 @@ func Address(path dbus.ObjectPath) string {
 	rest, _, _ = strings.Cut(rest, "/")
 	addr := strings.ReplaceAll(rest, "_", ":")
 
-	if _, err := net.ParseMAC(addr); err != nil || len(addr) != len("00:00:00:00:00:00") {
+	_, err := net.ParseMAC(addr)
+	if err != nil || len(addr) != len("00:00:00:00:00:00") {
 		return ""
 	}
 
@@ -143,8 +152,9 @@ func managed(ctx context.Context, conn *sysbus.Conn) (objects, error) {
 	return objs, nil
 }
 
-func call(ctx context.Context, conn *sysbus.Conn, dest string, path dbus.ObjectPath, iface, member string, args ...any) error {
-	_, err := conn.Call(ctx, dest, path, iface, member, args...)
+// call calls BlueZ.
+func call(ctx context.Context, conn *sysbus.Conn, path dbus.ObjectPath, iface, member string, args ...any) error {
+	_, err := conn.Call(ctx, bluez, path, iface, member, args...)
 	if err != nil {
 		return fmt.Errorf("%s.%s: %w", iface, member, err)
 	}
@@ -169,9 +179,9 @@ func (s *Stack) Scan(ctx context.Context) ([]Found, error) {
 
 	filter := map[string]dbus.Variant{"Transport": dbus.MakeVariant("bredr")}
 
-	err = call(ctx, conn, bluez, adapterPath, adapterIface, "SetDiscoveryFilter", filter)
+	err = call(ctx, conn, adapterPath, adapterIface, "SetDiscoveryFilter", filter)
 	if err == nil {
-		err = call(ctx, conn, bluez, adapterPath, adapterIface, "StartDiscovery")
+		err = call(ctx, conn, adapterPath, adapterIface, "StartDiscovery")
 	}
 
 	if err != nil {
@@ -190,7 +200,7 @@ func (s *Stack) Scan(ctx context.Context) ([]Found, error) {
 
 	// The search also ends with this connection; stopping it now frees the radio at once.
 	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
-	_ = call(stop, conn, bluez, adapterPath, adapterIface, "StopDiscovery")
+	_ = call(stop, conn, adapterPath, adapterIface, "StopDiscovery")
 
 	cancel()
 
@@ -216,7 +226,7 @@ func sinks(objs objects) []Found {
 		uuids, _ := props["UUIDs"].Value().([]string)
 		class, _ := props["Class"].Value().(uint32)
 
-		if !slices.Contains(uuids, sinkUUID) && (len(uuids) > 0 || (class>>8)&0x1f != majorAudio) {
+		if !slices.Contains(uuids, sinkUUID) && (len(uuids) > 0 || (class>>majorShift)&majorMask != majorAudio) {
 			continue
 		}
 
@@ -239,12 +249,24 @@ func (s *Stack) Forget(ctx context.Context, addr string) error {
 	}
 	defer func() { _ = conn.Close() }()
 
-	err = call(ctx, conn, bluez, adapterPath, adapterIface, "RemoveDevice", DevicePath(addr))
+	err = call(ctx, conn, adapterPath, adapterIface, "RemoveDevice", DevicePath(addr))
 	if err != nil && sysbus.ErrorName(err) != "org.bluez.Error.DoesNotExist" {
 		return err
 	}
 
 	return nil
+}
+
+// Pair pairs with the device at addr and trusts it, if it is not yet. Pairing needs no
+// source role: it is done as soon as a found device is chosen, while BlueZ still knows it.
+func (s *Stack) Pair(ctx context.Context, addr string) error {
+	conn, err := s.Bus(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	return s.bond(ctx, conn, DevicePath(addr))
 }
 
 // Dial pairs with the device at addr if it is not yet, connects its A2DP sink and opens
@@ -255,7 +277,7 @@ func (s *Stack) Dial(ctx context.Context, addr string) (*Session, error) {
 		return nil, err
 	}
 
-	session, err := s.dial(ctx, conn, DevicePath(addr))
+	session, err := s.connect(ctx, conn, DevicePath(addr))
 	if err != nil {
 		_ = conn.Close()
 
@@ -265,8 +287,8 @@ func (s *Stack) Dial(ctx context.Context, addr string) (*Session, error) {
 	return session, nil
 }
 
-func (s *Stack) dial(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) (*Session, error) {
-	err := s.pair(ctx, conn, dev)
+func (s *Stack) connect(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) (*Session, error) {
+	err := s.bond(ctx, conn, dev)
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +298,7 @@ func (s *Stack) dial(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath
 		return nil, err
 	}
 
-	err = call(ctx, conn, bluez, dev, deviceIface, "ConnectProfile", sinkUUID)
+	err = call(ctx, conn, dev, deviceIface, "ConnectProfile", sinkUUID)
 	if err != nil && sysbus.ErrorName(err) != "org.bluez.Error.AlreadyConnected" {
 		return nil, fmt.Errorf("%w: %w", ErrGone, err)
 	}
@@ -291,9 +313,9 @@ func (s *Stack) dial(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath
 	return session, nil
 }
 
-// pair pairs with dev and trusts it, so that it may connect back on its own. One paired
+// bond pairs with dev and trusts it, so that it may connect back on its own. One paired
 // before is left as it is.
-func (s *Stack) pair(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) error {
+func (s *Stack) bond(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) error {
 	objs, err := managed(ctx, conn)
 	if err != nil {
 		return err
@@ -311,7 +333,7 @@ func (s *Stack) pair(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath
 			defer done()
 		}
 
-		err = call(ctx, conn, bluez, dev, deviceIface, "Pair")
+		err = call(ctx, conn, dev, deviceIface, "Pair")
 
 		switch name := sysbus.ErrorName(err); {
 		case err == nil, name == "org.bluez.Error.AlreadyExists":
@@ -326,7 +348,7 @@ func (s *Stack) pair(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath
 		return nil
 	}
 
-	return call(ctx, conn, bluez, dev, propsIface, "Set", deviceIface, "Trusted", dbus.MakeVariant(true))
+	return call(ctx, conn, dev, propsIface, "Set", deviceIface, "Trusted", dbus.MakeVariant(true))
 }
 
 // waitRole waits until bluealsa offers the source role and the adapter is powered: bt.sh
@@ -435,8 +457,10 @@ func (s *Stack) openPCM(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectP
 	}
 
 	// SBC sinks all take 44100 and 48000 Hz in stereo; bluealsa picks one of them.
-	if target.format != formatS16LE || target.channels != 2 || (target.rate != audio.SampleRate && target.rate != 44100) {
-		return nil, fmt.Errorf("%w: %w: %#x %d ch %d Hz", ErrRefused, errBadPCM, target.format, target.channels, target.rate)
+	if target.format != formatS16LE || target.channels != 2 ||
+		(target.rate != audio.SampleRate && target.rate != sbcRate) {
+		return nil, fmt.Errorf("%w: %w: %#x %d ch %d Hz",
+			ErrRefused, errBadPCM, target.format, target.channels, target.rate)
 	}
 
 	open := s.open
@@ -460,11 +484,13 @@ func (s *Stack) openPCM(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectP
 	session := &Session{
 		conn: conn, dev: dev, pcm: target.path, stream: stream, control: control,
 		fd: int(stream.Fd()), done: make(chan struct{}),
-		max: int(pipeMax * time.Duration(audio.BytesPerSecond) / time.Second),
+		max:       int(pipeMax * time.Duration(audio.BytesPerSecond) / time.Second),
+		perSecond: int(target.rate) * frameBytes,
 	}
 	// A block that does not fit whole would be cut mid-frame and shift every sample after
 	// it, so the cap also stays inside the pipe.
-	if size, err := unix.FcntlInt(uintptr(session.fd), unix.F_GETPIPE_SZ, 0); err == nil {
+	size, err := pipeSize(session.fd)
+	if err == nil {
 		session.max = min(session.max, size)
 	}
 
@@ -491,7 +517,10 @@ func openPCM(ctx context.Context, conn *sysbus.Conn, path dbus.ObjectPath) (*os.
 		return nil, nil, fmt.Errorf("open %s: %w", path, err)
 	}
 
-	return os.NewFile(uintptr(stream), "bluealsa-pcm"), os.NewFile(uintptr(control), "bluealsa-ctl"), nil
+	streamFile := os.NewFile(uintptr(stream), "bluealsa-pcm")   //nolint:gosec // G115: never negative
+	controlFile := os.NewFile(uintptr(control), "bluealsa-ctl") //nolint:gosec // G115: never negative
+
+	return streamFile, controlFile, nil
 }
 
 // disconnect drops the link with dev, which leaves the device free for its owner.
@@ -499,7 +528,7 @@ func disconnect(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
 	defer cancel()
 
-	_ = call(ctx, conn, bluez, dev, deviceIface, "Disconnect")
+	_ = call(ctx, conn, dev, deviceIface, "Disconnect")
 }
 
 // Session is one open stream to a Bluetooth device.
@@ -510,6 +539,7 @@ type Session struct {
 	control   *os.File
 	fd        int
 	max       int // pipeMax in bytes
+	perSecond int // the PCM's bytes a second
 	resampler *audio.Resampler
 	buf       []byte
 
@@ -533,7 +563,7 @@ func (s *Session) Write(pcm []byte, _ time.Duration) {
 		pcm = s.resampler.Convert(pcm)
 	}
 
-	waiting, err := unix.IoctlGetInt(s.fd, unix.TIOCINQ) // FIONREAD: what the pipe holds
+	waiting, err := pipeHolds(s.fd)
 	if err == nil && waiting+len(pcm) > s.max {
 		return
 	}
@@ -544,14 +574,14 @@ func (s *Session) Write(pcm []byte, _ time.Duration) {
 // pipe writes to the session's stream without waiting.
 type pipe struct{ s *Session }
 
-func (p pipe) Write(b []byte) (int, error) {
-	n, err := unix.Write(p.s.fd, b)
+func (p pipe) Write(data []byte) (int, error) {
+	n, err := unix.Write(p.s.fd, data)
 
 	switch {
 	case err == nil:
 		return n, nil
 	case errors.Is(err, unix.EAGAIN):
-		return len(b), nil // dropped: bluealsa is behind
+		return len(data), nil // dropped: bluealsa is behind
 	default:
 		// EPIPE: bluealsa closed the PCM, the device went.
 		p.s.end(true)
@@ -562,19 +592,25 @@ func (p pipe) Write(b []byte) (int, error) {
 
 // SetVolume sets the level the samples are scaled to (the speaker's own volume curve).
 func (s *Session) SetVolume(_ context.Context, percent int) error {
-	s.percent.Store(int32(min(max(percent, 0), 100))) //nolint:gosec // G115: 0..100
+	s.percent.Store(int32(min(max(percent, 0), maxPercent)))
 
 	return nil
 }
 
-// Buffered is how long the device keeps a block before it sounds it: what bluealsa reports,
-// or Latency while it reports nothing.
+// Buffered is how long a block written now takes to sound: what the pipe still holds, then
+// what bluealsa reports, or Latency while it reports nothing.
 func (s *Session) Buffered() (time.Duration, bool) {
-	if d := time.Duration(s.delay.Load()); d > 0 {
-		return d, true
+	wait := time.Duration(s.delay.Load())
+	if wait <= 0 {
+		wait = Latency
 	}
 
-	return Latency, true
+	waiting, err := pipeHolds(s.fd)
+	if err == nil && s.perSecond > 0 {
+		wait += time.Duration(waiting) * time.Second / time.Duration(s.perSecond)
+	}
+
+	return wait, true
 }
 
 // Done is closed when the session ended.

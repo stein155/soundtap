@@ -90,6 +90,7 @@ const hu: Messages = {
   btOutputLooking:
     'Kapcsolja a hangszórót vagy a fejhallgatót párosítási módba. Keresés 15 másodpercig…',
   btOutputNone: 'Nem található Bluetooth-hangszóró. Párosítási módban van?',
+  btOutputOne: 'Egyszerre csak egy Bluetooth-eszköz szól. Előbb kapcsolja ki a másikat.',
   outputDelay: 'Késleltetés',
   outputDelayOf: 'Késleltetés: {name}',
   wifiLabel: 'Wi-Fi',

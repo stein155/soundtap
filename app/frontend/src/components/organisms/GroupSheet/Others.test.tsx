@@ -16,7 +16,7 @@ vi.mock('../../../lib/api/multiroom', () => ({
   forgetClient: vi.fn(async () => undefined),
   setClientDelay: vi.fn(async () => ({})),
   findOutputs: vi.fn(async () => undefined),
-  findBluetoothOutputs: vi.fn(async () => true),
+  findBluetoothOutputs: vi.fn(async () => 'started' as const),
 }));
 
 const lead = room({ id: 'zolder', name: 'Zolder' });
@@ -291,13 +291,49 @@ describe('Others', () => {
 
   it('drops the search when the leader cannot send to Bluetooth after all', async () => {
     vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone]);
-    vi.mocked(multiroom.findBluetoothOutputs).mockResolvedValueOnce(false);
+    vi.mocked(multiroom.findBluetoothOutputs).mockResolvedValueOnce('cannot');
     const view = renderWithI18n(<Others lead={btLead} />);
     await open(view);
     fireEvent.click(view.getByRole('button', { name: 'Add a Bluetooth speaker' }));
     await waitFor(() =>
       expect(view.queryByRole('button', { name: 'Add a Bluetooth speaker' })).toBeNull()
     );
+  });
+
+  it('keeps the search when the leader could not be asked', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone]);
+    vi.mocked(multiroom.findBluetoothOutputs).mockResolvedValueOnce('failed');
+    const view = renderWithI18n(<Others lead={btLead} />);
+    await open(view);
+    const add = view.getByRole('button', { name: 'Add a Bluetooth speaker' });
+    fireEvent.click(add);
+    await waitFor(() => expect(add).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(view.queryByText('No Bluetooth speaker found. Is it in pairing mode?')).toBeNull();
+  });
+
+  it('says after a search whether a Bluetooth device can be switched on, also one found again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone]);
+      const view = renderWithI18n(<Others lead={btLead} />);
+      await open(view);
+      const add = view.getByRole('button', { name: 'Add a Bluetooth speaker' });
+      fireEvent.click(add);
+      await vi.advanceTimersByTimeAsync(17000);
+      await waitFor(() =>
+        expect(
+          view.getByText('No Bluetooth speaker found. Is it in pairing mode?')
+        ).toBeInTheDocument()
+      );
+      // A device listed before the search counts too: it was found again.
+      vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, btSpeaker]);
+      fireEvent.click(add);
+      await vi.advanceTimersByTimeAsync(17000);
+      await waitFor(() => expect(view.getByText('Tuinspeaker')).toBeInTheDocument());
+      expect(view.queryByText('No Bluetooth speaker found. Is it in pairing mode?')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('offers no Bluetooth search on a leader without Bluetooth', async () => {
@@ -312,6 +348,10 @@ describe('Others', () => {
     const view = renderWithI18n(<Others lead={btLead} />);
     await open(view);
     expect(view.getByText('Paused while a phone plays over Bluetooth')).toBeInTheDocument();
+    // The other one waits its turn: the leader plays to one Bluetooth device at a time.
+    expect(
+      view.getByText('One Bluetooth device plays at a time. Switch the other one off first.')
+    ).toBeInTheDocument();
     expect(view.getByRole('slider', { name: 'Delay of Koptelefoon' })).toBeInTheDocument();
     // One that plays along is switched off first; one that is off goes without a press.
     expect(view.queryByRole('button', { name: 'Forget Koptelefoon' })).toBeNull();

@@ -142,10 +142,12 @@ type Deps struct {
 	// cast.Dial.
 	DialCast func(ctx context.Context, addr netip.AddrPort, percent int) (Session, error)
 	// DialBluetooth pairs if need be with the Bluetooth device at addr and opens a session
-	// with it; ScanBluetooth searches for such devices that are not paired, and
-	// ForgetBluetooth removes a pairing. All nil on a speaker without Bluetooth to send
-	// with: it then has no outputs of that kind (btout.Stack).
+	// with it; PairBluetooth only pairs, at once when a found device is switched on, while
+	// BlueZ still knows it from the search; ScanBluetooth searches for such devices that are
+	// not paired, and ForgetBluetooth removes a pairing. All nil on a speaker without
+	// Bluetooth to send with: it then has no outputs of that kind (btout.Stack).
 	DialBluetooth   func(ctx context.Context, addr string) (Session, error)
+	PairBluetooth   func(ctx context.Context, addr string) error
 	ScanBluetooth   func(ctx context.Context) ([]btout.Found, error)
 	ForgetBluetooth func(ctx context.Context, addr string) error
 	// PhonePlays reports that Bluetooth is this speaker's source: a phone plays to it, and
@@ -168,7 +170,10 @@ type device struct {
 	session   Session
 	resampler *audio.Resampler
 	dialing   bool
-	retry     time.Time // no dial before this
+	// unpaired is a Bluetooth device kept from a search and not paired yet: it is paired
+	// before anything plays (ADR 0154). One loaded from the file was paired before.
+	unpaired bool
+	retry    time.Time // no dial before this
 	// moved is where a search found it since, not followed: anybody on the network can
 	// announce an output's id. Switching it on again takes it.
 	moved netip.AddrPort
@@ -277,18 +282,6 @@ func (h *Hub) Has(id string) bool {
 	return kept || found
 }
 
-// foundLocked is the output id as a search found it: the network's last, or a Bluetooth
-// search's while BlueZ still knows what it found. The caller holds mu.
-func (h *Hub) foundLocked(id string) (Device, bool) {
-	if dev, ok := h.found[id]; ok {
-		return dev, true
-	}
-
-	dev, ok := h.btFound[id]
-
-	return dev, ok && h.deps.Now().Before(h.btFoundUntil)
-}
-
 // FindBluetooth searches for Bluetooth speakers and headphones in pairing mode for
 // btout.ScanTime; what it finds comes in the list as rows to switch on, which pairs them.
 // A search that runs already is not started again.
@@ -309,42 +302,6 @@ func (h *Hub) FindBluetooth() error {
 	safego.Go("outputs.btscan", h.scanBluetooth)
 
 	return nil
-}
-
-// scanBluetooth is one Bluetooth search, which replaces what the last one found.
-func (h *Hub) scanBluetooth() {
-	ctx, cancel := context.WithTimeout(context.Background(), btScanTimeout)
-	defer cancel()
-
-	found, err := h.deps.ScanBluetooth(ctx)
-
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	h.btScanning = false
-
-	if err != nil {
-		h.deps.Log.Info("bluetooth search failed", "err", err)
-
-		return
-	}
-
-	h.btFound, h.btFoundUntil = map[string]Device{}, h.deps.Now().Add(btFoundFor)
-
-	for _, dev := range found {
-		id := btIDPrefix + strings.ToLower(strings.ReplaceAll(dev.Addr, ":", ""))
-		name := cleanName(dev.Name)
-
-		if !idRE.MatchString(id) {
-			continue
-		}
-
-		if name == "" {
-			name = dev.Addr
-		}
-
-		h.btFound[id] = Device{ID: id, Kind: multiroom.KindBluetooth, Name: name, Percent: defaultPercent}
-	}
 }
 
 // Find keeps the home network searched for outputs for a while. The page calls it while
@@ -533,17 +490,7 @@ func (h *Hub) Forget(output string) error {
 		release(dev)
 		delete(h.devices, output)
 		h.changed()
-
-		addr := btAddr(output)
-
-		safego.Go("outputs.btforget", func() {
-			ctx, cancel := context.WithTimeout(context.Background(), dialTimeout)
-			defer cancel()
-
-			if err := h.deps.ForgetBluetooth(ctx, addr); err != nil {
-				h.deps.Log.Warn("bluetooth output not unpaired", "id", output, "err", err)
-			}
-		})
+		h.forgetPairing(output)
 
 		return nil
 	}
@@ -569,6 +516,73 @@ func (h *Hub) Close() error {
 	return nil
 }
 
+// BluetoothAddrs are the addresses of the kept Bluetooth outputs, AA:BB:CC:DD:EE:FF.
+func (h *Hub) BluetoothAddrs() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return h.btAddrsLocked()
+}
+
+// IsBluetooth reports whether addr is a kept Bluetooth output's: a device the speaker
+// plays to, not a phone.
+func (h *Hub) IsBluetooth(addr string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	_, kept := h.devices[btIDPrefix+strings.ToLower(strings.ReplaceAll(addr, ":", ""))]
+
+	return kept
+}
+
+// foundLocked is the output id as a search found it: the network's last, or a Bluetooth
+// search's while BlueZ still knows what it found. The caller holds mu.
+func (h *Hub) foundLocked(id string) (Device, bool) {
+	if dev, ok := h.found[id]; ok {
+		return dev, true
+	}
+
+	dev, ok := h.btFound[id]
+
+	return dev, ok && h.deps.Now().Before(h.btFoundUntil)
+}
+
+// scanBluetooth is one Bluetooth search, which replaces what the last one found.
+func (h *Hub) scanBluetooth() {
+	ctx, cancel := context.WithTimeout(context.Background(), btScanTimeout)
+	defer cancel()
+
+	found, err := h.deps.ScanBluetooth(ctx)
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.btScanning = false
+
+	if err != nil {
+		h.deps.Log.Info("bluetooth search failed", "err", err)
+
+		return
+	}
+
+	h.btFound, h.btFoundUntil = map[string]Device{}, h.deps.Now().Add(btFoundFor)
+
+	for _, dev := range found {
+		output := btIDPrefix + strings.ToLower(strings.ReplaceAll(dev.Addr, ":", ""))
+		name := cleanName(dev.Name)
+
+		if !idRE.MatchString(output) {
+			continue
+		}
+
+		if name == "" {
+			name = dev.Addr
+		}
+
+		h.btFound[output] = Device{ID: output, Kind: multiroom.KindBluetooth, Name: name, Percent: defaultPercent}
+	}
+}
+
 // bluetoothOn reports whether a Bluetooth output is switched on. The caller holds mu.
 func (h *Hub) bluetoothOn() bool {
 	for _, dev := range h.devices {
@@ -578,14 +592,6 @@ func (h *Hub) bluetoothOn() bool {
 	}
 
 	return false
-}
-
-// BluetoothAddrs are the addresses of the kept Bluetooth outputs, AA:BB:CC:DD:EE:FF.
-func (h *Hub) BluetoothAddrs() []string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	return h.btAddrsLocked()
 }
 
 func (h *Hub) btAddrsLocked() []string {
@@ -600,17 +606,6 @@ func (h *Hub) btAddrsLocked() []string {
 	slices.Sort(addrs)
 
 	return addrs
-}
-
-// IsBluetooth reports whether addr is a kept Bluetooth output's: a device the speaker
-// plays to, not a phone.
-func (h *Hub) IsBluetooth(addr string) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-
-	_, kept := h.devices[btIDPrefix+strings.ToLower(strings.ReplaceAll(addr, ":", ""))]
-
-	return kept
 }
 
 // devicesLocked is Devices for a caller that holds mu.
@@ -685,7 +680,7 @@ func (h *Hub) keepDevice(output string) (*device, error) {
 		return nil, multiroom.ErrNoClient
 	}
 
-	dev := &device{Device: found}
+	dev := &device{Device: found, unpaired: found.Kind == multiroom.KindBluetooth}
 	h.devices[output] = dev
 
 	return dev, nil

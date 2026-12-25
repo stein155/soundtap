@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
@@ -249,7 +250,18 @@ func TestOutputBluetoothSearch(t *testing.T) {
 	srv, out := outputsServer(&fakeMultiroom{statuses: []snapcast.Status{multiroomStatus()}})
 	handler := srv.Handler()
 
+	var adapter atomic.Bool
+
+	srv.btPresent = adapter.Load
+
 	rec := multiroomRequest(t, handler, http.MethodPost, "/api/multiroom/bluetooth/find", "")
+	if rec.Code != http.StatusNotFound || len(out.calls) != 0 {
+		t.Fatalf("search without an adapter = %d %s, calls %v", rec.Code, rec.Body, out.calls)
+	}
+
+	adapter.Store(true)
+
+	rec = multiroomRequest(t, handler, http.MethodPost, "/api/multiroom/bluetooth/find", "")
 	if rec.Code != http.StatusAccepted || !slices.Equal(out.calls, []string{"btfind"}) {
 		t.Fatalf("search = %d %s, calls %v", rec.Code, rec.Body, out.calls)
 	}
@@ -289,7 +301,8 @@ func TestBluetoothOutputIsNoPhone(t *testing.T) {
 		}
 	})
 
-	rec := multiroomRequest(t, srv.Handler(), http.MethodPost, "/api/bluetooth/forget", `{"address":"AA:BB:CC:DD:EE:01"}`)
+	rec := multiroomRequest(t, srv.Handler(), http.MethodPost, "/api/bluetooth/forget",
+		`{"address":"AA:BB:CC:DD:EE:01"}`)
 	if rec.Code != http.StatusNotFound || len(forgot) != 0 {
 		t.Fatalf("forget an output = %d %s, forgot %v", rec.Code, rec.Body, forgot)
 	}

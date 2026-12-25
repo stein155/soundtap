@@ -488,8 +488,8 @@ Bluetooth speakers and headphones are outputs of kind `bluetooth`
 owner found with *Add a Bluetooth speaker* (the agent answers for that one device without a
 pairing window), connects its A2DP sink and writes the mix, scaled to the row's volume, into
 the pipe of bluez-alsa's PCM for it (`internal/btout`). bt.sh runs bluez-alsa with the
-`a2dp-source` profile only while `bt-outputs` names a kept device, and restarts it for a change
-only when no phone streams. One role at a time: while a phone plays to the speaker, the output
+`a2dp-source` profile only while `bt-outputs` names a kept device, and restarts bluez-alsa (not
+bluetoothd) for a change only when no phone streams. One role at a time: while a phone plays to the speaker, the output
 rests and its row says `phone`. The agent, bt.sh and bt-ctl.sh leave outputs out of what they
 do for phones.
 

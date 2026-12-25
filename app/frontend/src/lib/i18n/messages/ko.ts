@@ -87,6 +87,7 @@ const ko: Messages = {
   btOutputAdd: 'Bluetooth 스피커 추가',
   btOutputLooking: '스피커나 헤드폰을 페어링 모드로 설정하세요. 15초 동안 찾는 중…',
   btOutputNone: 'Bluetooth 스피커를 찾지 못했습니다. 페어링 모드인가요?',
+  btOutputOne: 'Bluetooth 기기는 한 번에 하나만 재생됩니다. 먼저 다른 기기를 끄세요.',
   outputDelay: '지연',
   outputDelayOf: '{name} 지연',
   wifiLabel: 'Wi-Fi',

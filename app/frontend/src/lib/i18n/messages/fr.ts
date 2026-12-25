@@ -90,6 +90,7 @@ const fr: Messages = {
   btOutputLooking:
     'Mettez l’enceinte ou le casque en mode appairage. Recherche pendant 15 secondes…',
   btOutputNone: 'Aucune enceinte Bluetooth trouvée. Est-elle en mode appairage ?',
+  btOutputOne: 'Un seul appareil Bluetooth joue à la fois. Désactivez d’abord l’autre.',
   outputDelay: 'Retard',
   outputDelayOf: 'Retard : {name}',
   wifiLabel: 'Wi-Fi',

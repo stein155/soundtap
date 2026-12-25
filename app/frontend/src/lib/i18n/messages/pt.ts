@@ -92,6 +92,7 @@ const pt: Messages = {
   btOutputLooking:
     'Coloque o alto-falante ou os fones de ouvido no modo de pareamento. Procurando por 15 segundos…',
   btOutputNone: 'Nenhum alto-falante Bluetooth encontrado. Ele está no modo de pareamento?',
+  btOutputOne: 'Só um dispositivo Bluetooth toca por vez. Desative o outro primeiro.',
   outputDelay: 'Atraso',
   outputDelayOf: 'Atraso de {name}',
   wifiLabel: 'Wi-Fi',

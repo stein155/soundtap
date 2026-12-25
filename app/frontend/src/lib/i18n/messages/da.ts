@@ -88,6 +88,7 @@ const da: Messages = {
   btOutputLooking:
     'Sæt højttaleren eller hovedtelefonerne i parringstilstand. Søger i 15 sekunder…',
   btOutputNone: 'Ingen Bluetooth-højttaler fundet. Er den i parringstilstand?',
+  btOutputOne: 'Der spiller én Bluetooth-enhed ad gangen. Slå den anden fra først.',
   outputDelay: 'Forsinkelse',
   outputDelayOf: 'Forsinkelse for {name}',
   wifiLabel: 'Wi-Fi',

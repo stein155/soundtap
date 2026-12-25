@@ -91,6 +91,8 @@ const ja: Messages = {
   btOutputAdd: 'Bluetooth スピーカーを追加',
   btOutputLooking: 'スピーカーまたはヘッドホンをペアリングモードにしてください。15 秒間検索します…',
   btOutputNone: 'Bluetooth スピーカーが見つかりません。ペアリングモードになっていますか？',
+  btOutputOne:
+    'Bluetooth デバイスは一度に 1 台だけ再生できます。先にもう一方をオフにしてください。',
   outputDelay: '遅延',
   outputDelayOf: '{name}の遅延',
   wifiLabel: 'Wi-Fi',

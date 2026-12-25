@@ -248,16 +248,6 @@ func (a *Agent) Expect(device dbus.ObjectPath) func() {
 	}
 }
 
-// expectingLocked reports whether device is the output being paired. The caller holds mu.
-func (a *Agent) expectingLocked(device dbus.ObjectPath) bool {
-	return device != "" && device == a.expected && a.now().Before(a.expectedUntil)
-}
-
-// isOutput reports whether device is a Bluetooth output. Call it without mu.
-func (a *Agent) isOutput(device dbus.ObjectPath) bool {
-	return a.hooks.Output != nil && device != "" && a.hooks.Output(device)
-}
-
 // Clear forgets every paired device but the outputs (POST /api/bluetooth/clear; no key
 // hold clears them). It returns how many it removed.
 func (a *Agent) Clear(ctx context.Context) (int, error) {
@@ -296,6 +286,16 @@ func (a *Agent) Clear(ctx context.Context) (int, error) {
 	a.log.Info("bluetooth pairings cleared", "removed", removed, "failed", len(errs))
 
 	return removed, errors.Join(errs...)
+}
+
+// expectingLocked reports whether device is the output being paired. The caller holds mu.
+func (a *Agent) expectingLocked(device dbus.ObjectPath) bool {
+	return device != "" && device == a.expected && a.now().Before(a.expectedUntil)
+}
+
+// isOutput reports whether device is a Bluetooth output. Call it without mu.
+func (a *Agent) isOutput(device dbus.ObjectPath) bool {
+	return a.hooks.Output != nil && device != "" && a.hooks.Output(device)
 }
 
 // session is one connection to the bus, for as long as BlueZ stays on it.
@@ -595,13 +595,13 @@ func (a *Agent) devicePropertiesChanged(ctx context.Context, conn *sysbus.Conn, 
 // other arguments, or a method not listed, is refused by godbus.
 func (a *Agent) agentMethods() map[string]any {
 	return map[string]any{
-		"Release": func() *dbus.Error { return a.decide("Release", "") },
-		"Cancel":  func() *dbus.Error { return a.decide("Cancel", "") },
+		"Release": func() *dbus.Error { return a.decide("Release") },
+		"Cancel":  func() *dbus.Error { return a.decide("Cancel") },
 		"DisplayPinCode": func(dbus.ObjectPath, string) *dbus.Error {
-			return a.decide("DisplayPinCode", "")
+			return a.decide("DisplayPinCode")
 		},
 		"DisplayPasskey": func(dbus.ObjectPath, uint32, uint16) *dbus.Error {
-			return a.decide("DisplayPasskey", "")
+			return a.decide("DisplayPasskey")
 		},
 		// The code an old device without a keypad asks for; only an output being paired
 		// is given one (ADR 0153), the same that device's manual names.
@@ -626,8 +626,8 @@ func (a *Agent) agentMethods() map[string]any {
 // outputPIN is the PIN a Bluetooth speaker without a keypad expects.
 const outputPIN = "0000"
 
-// decide answers one Agent1 call: nil is yes. uuid is AuthorizeService's profile.
-func (a *Agent) decide(member, uuid string) *dbus.Error { return a.decideFor("", member, uuid) }
+// decide answers one Agent1 call that names no device: nil is yes.
+func (a *Agent) decide(member string) *dbus.Error { return a.decideFor("", member, "") }
 
 // decideFor answers one Agent1 call about device. Inside the window every device is
 // answered as ADR 0055 says; outside it only the output soundtapd pairs (Expect), for

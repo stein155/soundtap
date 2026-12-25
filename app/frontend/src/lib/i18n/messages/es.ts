@@ -91,6 +91,7 @@ const es: Messages = {
   btOutputLooking:
     'Pon el altavoz o los auriculares en modo de emparejamiento. Buscando durante 15 segundos…',
   btOutputNone: 'No se ha encontrado ningún altavoz Bluetooth. ¿Está en modo de emparejamiento?',
+  btOutputOne: 'Solo suena un dispositivo Bluetooth a la vez. Desactiva primero el otro.',
   outputDelay: 'Retardo',
   outputDelayOf: 'Retardo de {name}',
   wifiLabel: 'Wi-Fi',

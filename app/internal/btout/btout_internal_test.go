@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"reflect"
@@ -44,17 +45,17 @@ type fake struct {
 	calls    []string
 }
 
-func (f *fake) record(call string) {
-	f.mu.Lock()
-	f.calls = append(f.calls, call)
-	f.mu.Unlock()
+func (stub *fake) record(call string) {
+	stub.mu.Lock()
+	stub.calls = append(stub.calls, call)
+	stub.mu.Unlock()
 }
 
-func (f *fake) recorded() []string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
+func (stub *fake) recorded() []string {
+	stub.mu.Lock()
+	defer stub.mu.Unlock()
 
-	return slices.Clone(f.calls)
+	return slices.Clone(stub.calls)
 }
 
 func speaker(paired bool, uuids []string, class uint32) map[string]props {
@@ -90,8 +91,8 @@ func dbusErr(name string) *dbus.Error {
 	return dbus.NewError(name, []any{"test"})
 }
 
-// serve puts f on a test bus and returns a Stack that dials it; its open hands out pipes.
-func serve(t *testing.T, f *fake) (*Stack, *pipes) {
+// serve puts stub on a test bus and returns a Stack that dials it; its open hands out pipes.
+func serve(t *testing.T, stub *fake) (*Stack, *pipes) {
 	t.Helper()
 
 	bus := dbustest.New(t)
@@ -104,23 +105,32 @@ func serve(t *testing.T, f *fake) (*Stack, *pipes) {
 	}{
 		{map[string]any{
 			"GetManagedObjects": func() (objects, *dbus.Error) {
-				f.mu.Lock()
-				defer f.mu.Unlock()
+				stub.mu.Lock()
+				defer stub.mu.Unlock()
 
-				return f.objs, nil
+				return stub.objs, nil
 			},
 		}, "/", "org.freedesktop.DBus.ObjectManager"},
 		{map[string]any{
 			"SetDiscoveryFilter": func(filter props) *dbus.Error {
 				transport, _ := filter["Transport"].Value().(string)
-				f.record("filter " + transport)
+				stub.record("filter " + transport)
 
 				return nil
 			},
-			"StartDiscovery": func() *dbus.Error { f.record("start"); return nil },
-			"StopDiscovery":  func() *dbus.Error { f.record("stop"); return nil },
+			"StartDiscovery": func() *dbus.Error {
+				stub.record("start")
+
+				return nil
+			},
+			"StopDiscovery": func() *dbus.Error {
+				stub.record("stop")
+
+				return nil
+			},
 			"RemoveDevice": func(dev dbus.ObjectPath) *dbus.Error {
-				f.record("remove " + string(dev))
+				stub.record("remove " + string(dev))
+
 				if dev != speakerPath {
 					return dbusErr("org.bluez.Error.DoesNotExist")
 				}
@@ -130,25 +140,34 @@ func serve(t *testing.T, f *fake) (*Stack, *pipes) {
 		}, adapterPath, adapterIface},
 	}
 	for _, e := range exports {
-		if err := conn.ExportMethodTable(e.table, e.path, e.iface); err != nil {
+		err := conn.ExportMethodTable(e.table, e.path, e.iface)
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	err := conn.ExportSubtreeMethodTable(map[string]any{
 		"Pair": func() *dbus.Error {
-			f.record("pair")
-			f.mu.Lock()
-			defer f.mu.Unlock()
+			stub.record("pair")
+			stub.mu.Lock()
+			defer stub.mu.Unlock()
 
-			if f.pairErr != "" {
-				return dbusErr(f.pairErr)
+			if stub.pairErr != "" {
+				return dbusErr(stub.pairErr)
 			}
 
 			return nil
 		},
-		"ConnectProfile": func(uuid string) *dbus.Error { f.record("connect " + uuid); return nil },
-		"Disconnect":     func() *dbus.Error { f.record("disconnect"); return nil },
+		"ConnectProfile": func(uuid string) *dbus.Error {
+			stub.record("connect " + uuid)
+
+			return nil
+		},
+		"Disconnect": func() *dbus.Error {
+			stub.record("disconnect")
+
+			return nil
+		},
 	}, "/org/bluez/hci0", deviceIface)
 	if err != nil {
 		t.Fatal(err)
@@ -158,44 +177,45 @@ func serve(t *testing.T, f *fake) (*Stack, *pipes) {
 	// properties go on both roots.
 	properties := map[string]any{
 		"Get": func(iface, name string) (dbus.Variant, *dbus.Error) {
-			f.mu.Lock()
-			defer f.mu.Unlock()
+			stub.mu.Lock()
+			defer stub.mu.Unlock()
 
 			switch {
 			case iface == adapterIface && name == "Powered":
-				return dbus.MakeVariant(f.powered), nil
-			case iface == managerIface && name == "Profiles" && f.profiles != nil:
-				return dbus.MakeVariant(f.profiles), nil
-			case iface == pcmIface && name == "Delay" && !f.pcmGone:
-				return dbus.MakeVariant(f.delay), nil
+				return dbus.MakeVariant(stub.powered), nil
+			case iface == managerIface && name == "Profiles" && stub.profiles != nil:
+				return dbus.MakeVariant(stub.profiles), nil
+			case iface == pcmIface && name == "Delay" && !stub.pcmGone:
+				return dbus.MakeVariant(stub.delay), nil
 			case iface == pcmIface:
 				return dbus.Variant{}, dbusErr("org.freedesktop.DBus.Error.UnknownObject")
 			}
 
 			return dbus.Variant{}, dbusErr("org.freedesktop.DBus.Error.InvalidArgs")
 		},
-		"Set": func(msg dbus.Message, iface, name string, value dbus.Variant) *dbus.Error {
-			f.record("set " + string(path(msg)) + " " + name + " " + value.String())
+		"Set": func(msg dbus.Message, _, name string, value dbus.Variant) *dbus.Error {
+			stub.record("set " + string(path(msg)) + " " + name + " " + value.String())
 
 			return nil
 		},
 	}
 	for _, root := range []dbus.ObjectPath{adapterPath, managerPath} {
-		if err := conn.ExportSubtreeMethodTable(properties, root, propsIface); err != nil {
+		err = conn.ExportSubtreeMethodTable(properties, root, propsIface)
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	err = conn.ExportMethodTable(map[string]any{
 		"GetPCMs": func() (map[dbus.ObjectPath]props, *dbus.Error) {
-			f.mu.Lock()
-			defer f.mu.Unlock()
+			stub.mu.Lock()
+			defer stub.mu.Unlock()
 
-			if f.pcm == nil {
+			if stub.pcm == nil {
 				return map[dbus.ObjectPath]props{}, nil
 			}
 
-			return map[dbus.ObjectPath]props{pcmPath: f.pcm}, nil
+			return map[dbus.ObjectPath]props{pcmPath: stub.pcm}, nil
 		},
 	}, managerPath, managerIface)
 	if err != nil {
@@ -203,12 +223,13 @@ func serve(t *testing.T, f *fake) (*Stack, *pipes) {
 	}
 
 	for _, name := range []string{bluez, bluealsa} {
-		if _, err := conn.RequestName(name, 0); err != nil {
+		_, err = conn.RequestName(name, 0)
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	p := &pipes{}
+	ends := &pipes{}
 	stack := &Stack{
 		scanTime: 50 * time.Millisecond,
 		Bus:      func(ctx context.Context) (*sysbus.Conn, error) { return sysbus.Dial(ctx, bus.Addr, 5*time.Second) },
@@ -217,11 +238,11 @@ func serve(t *testing.T, f *fake) (*Stack, *pipes) {
 				t.Errorf("opened %s", pcm)
 			}
 
-			return p.open(t)
+			return ends.open(t)
 		},
 	}
 
-	return stack, p
+	return stack, ends
 }
 
 // pipes stands in for bluealsa's end of the PCM: the test reads what a session writes.
@@ -232,20 +253,21 @@ type pipes struct {
 func (p *pipes) open(t *testing.T) (*os.File, *os.File, error) {
 	t.Helper()
 
-	r, w, err := os.Pipe()
+	stream, streamEnd, err := os.Pipe()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("stream pipe: %w", err)
 	}
 
-	cr, cw, err := os.Pipe()
+	control, controlEnd, err := os.Pipe()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("control pipe: %w", err)
 	}
 
-	t.Cleanup(func() { _ = r.Close(); _ = cr.Close() })
-	p.read = r
+	t.Cleanup(func() { _ = stream.Close(); _ = control.Close() })
 
-	return w, cw, nil
+	p.read = stream
+
+	return streamEnd, controlEnd, nil
 }
 
 func dialable() *fake {
@@ -261,7 +283,7 @@ func dialable() *fake {
 func block(sample int16) []byte {
 	b := make([]byte, audio.BlockBytes)
 	for i := 0; i < len(b); i += 2 {
-		b[i], b[i+1] = byte(sample), byte(sample>>8) //nolint:gosec // G115: the low and high byte
+		b[i], b[i+1] = byte(sample), byte(sample>>8)
 	}
 
 	return b
@@ -274,15 +296,15 @@ func TestAddressAndPath(t *testing.T) {
 		t.Errorf("DevicePath = %s", got)
 	}
 
-	for p, want := range map[dbus.ObjectPath]string{
+	for objPath, want := range map[dbus.ObjectPath]string{
 		speakerPath:                             speakerAddr,
 		speakerPath + "/fd0":                    speakerAddr,
 		"/org/bluez/hci0":                       "",
 		"/org/bluez/hci0/dev_XX":                "",
 		"/org/bluez/hci1/dev_AA_BB_CC_DD_EE_01": "",
 	} {
-		if got := Address(p); got != want {
-			t.Errorf("Address(%s) = %q, want %q", p, got, want)
+		if got := Address(objPath); got != want {
+			t.Errorf("Address(%s) = %q, want %q", objPath, got, want)
 		}
 	}
 }
@@ -315,8 +337,8 @@ func TestSinksAreUnpairedAudioDevices(t *testing.T) {
 func TestScanSearchesClassicOnlyAndStops(t *testing.T) {
 	t.Parallel()
 
-	f := dialable()
-	stack, _ := serve(t, f)
+	stub := dialable()
+	stack, _ := serve(t, stub)
 
 	found, err := stack.Scan(context.Background())
 	if err != nil {
@@ -327,7 +349,7 @@ func TestScanSearchesClassicOnlyAndStops(t *testing.T) {
 		t.Errorf("found %#v", found)
 	}
 
-	if got, want := f.recorded(), []string{"filter bredr", "start", "stop"}; !reflect.DeepEqual(got, want) {
+	if got, want := stub.recorded(), []string{"filter bredr", "start", "stop"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("calls = %q, want %q", got, want)
 	}
 }
@@ -335,18 +357,20 @@ func TestScanSearchesClassicOnlyAndStops(t *testing.T) {
 func TestForgetRemovesAndToleratesUnknown(t *testing.T) {
 	t.Parallel()
 
-	f := dialable()
-	stack, _ := serve(t, f)
+	stub := dialable()
+	stack, _ := serve(t, stub)
 
-	if err := stack.Forget(context.Background(), speakerAddr); err != nil {
+	err := stack.Forget(context.Background(), speakerAddr)
+	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := stack.Forget(context.Background(), "AA:BB:CC:DD:EE:09"); err != nil {
+	err = stack.Forget(context.Background(), "AA:BB:CC:DD:EE:09")
+	if err != nil {
 		t.Errorf("forgetting an unknown device: %v", err)
 	}
 
-	if got := f.recorded(); len(got) != 2 || got[0] != "remove "+string(speakerPath) {
+	if got := stub.recorded(); len(got) != 2 || got[0] != "remove "+string(speakerPath) {
 		t.Errorf("calls = %q", got)
 	}
 }
@@ -356,8 +380,8 @@ func TestForgetRemovesAndToleratesUnknown(t *testing.T) {
 func TestDialPairsTrustsConnectsAndCloses(t *testing.T) {
 	t.Parallel()
 
-	f := dialable()
-	stack, pipes := serve(t, f)
+	stub := dialable()
+	stack, pipes := serve(t, stub)
 
 	var expected []dbus.ObjectPath
 
@@ -378,7 +402,7 @@ func TestDialPairsTrustsConnectsAndCloses(t *testing.T) {
 	}
 
 	want := []string{"pair", "set " + string(speakerPath) + " Trusted true", "connect " + sinkUUID}
-	if got := f.recorded(); !reflect.DeepEqual(got, want) {
+	if got := stub.recorded(); !reflect.DeepEqual(got, want) {
 		t.Errorf("calls = %q, want %q", got, want)
 	}
 
@@ -388,26 +412,29 @@ func TestDialPairsTrustsConnectsAndCloses(t *testing.T) {
 	}
 
 	// Silent until SetVolume; at full volume the block passes as it is.
-	in := block(1000)
-	session.Write(in, 0)
+	pcm := block(1000)
+	session.Write(pcm, 0)
 
-	got := make([]byte, len(in))
-	if _, err := io.ReadFull(pipes.read, got); err != nil {
+	got := make([]byte, len(pcm))
+
+	_, err = io.ReadFull(pipes.read, got)
+	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !bytes.Equal(got, make([]byte, len(in))) {
+	if !bytes.Equal(got, make([]byte, len(pcm))) {
 		t.Error("a session that was given no volume was not silent")
 	}
 
 	_ = session.SetVolume(context.Background(), 100)
-	session.Write(in, 0)
+	session.Write(pcm, 0)
 
-	if _, err := io.ReadFull(pipes.read, got); err != nil {
+	_, err = io.ReadFull(pipes.read, got)
+	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !bytes.Equal(got, in) {
+	if !bytes.Equal(got, pcm) {
 		t.Error("full volume changed the block")
 	}
 
@@ -417,17 +444,36 @@ func TestDialPairsTrustsConnectsAndCloses(t *testing.T) {
 		t.Errorf("after Close: ended %v, hung up %v", session.ended(), session.HungUp())
 	}
 
-	if calls := f.recorded(); calls[len(calls)-1] != "disconnect" {
+	if calls := stub.recorded(); calls[len(calls)-1] != "disconnect" {
 		t.Errorf("Close did not drop the link: %q", calls)
+	}
+}
+
+// Pair pairs and trusts with no source role: bluealsa may be restarting meanwhile.
+func TestPairNeedsNoRole(t *testing.T) {
+	t.Parallel()
+
+	stub := dialable()
+	stub.profiles = []string{"A2DP-sink"}
+	stack, _ := serve(t, stub)
+
+	err := stack.Pair(context.Background(), speakerAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"pair", "set " + string(speakerPath) + " Trusted true"}
+	if got := stub.recorded(); !reflect.DeepEqual(got, want) {
+		t.Errorf("calls = %q, want %q", got, want)
 	}
 }
 
 func TestDialOfAPairedDeviceSkipsPairing(t *testing.T) {
 	t.Parallel()
 
-	f := dialable()
-	f.objs = objects{speakerPath: speaker(true, []string{sinkUUID}, 0)}
-	stack, _ := serve(t, f)
+	stub := dialable()
+	stub.objs = objects{speakerPath: speaker(true, []string{sinkUUID}, 0)}
+	stack, _ := serve(t, stub)
 
 	stack.Expect = func(dbus.ObjectPath) func() {
 		t.Error("the agent was told to expect a paired device")
@@ -441,7 +487,7 @@ func TestDialOfAPairedDeviceSkipsPairing(t *testing.T) {
 	}
 	defer session.Close()
 
-	if got := f.recorded(); !reflect.DeepEqual(got, []string{"connect " + sinkUUID}) {
+	if got := stub.recorded(); !reflect.DeepEqual(got, []string{"connect " + sinkUUID}) {
 		t.Errorf("calls = %q", got)
 	}
 }
@@ -453,22 +499,22 @@ func TestDialFailures(t *testing.T) {
 		change func(*fake)
 		want   error
 	}{
-		"not found": {func(f *fake) { f.objs = objects{} }, ErrGone},
-		"wrong PIN": {func(f *fake) { f.pairErr = "org.bluez.Error.AuthenticationFailed" }, ErrRefused},
-		"no answer": {func(f *fake) { f.pairErr = "org.bluez.Error.ConnectionAttemptFailed" }, ErrGone},
-		"mono PCM":  {func(f *fake) { f.pcm["Channels"] = dbus.MakeVariant(byte(1)) }, ErrRefused},
-		"odd rate":  {func(f *fake) { f.pcm["Rate"] = dbus.MakeVariant(uint32(16000)) }, ErrRefused},
-		"no role":   {func(f *fake) { f.profiles = []string{"A2DP-sink"} }, errNoRole},
-		"radio off": {func(f *fake) { f.powered = false }, errNoRole},
-		"no PCM":    {func(f *fake) { f.pcm = nil }, ErrGone},
+		"not found": {func(stub *fake) { stub.objs = objects{} }, ErrGone},
+		"wrong PIN": {func(stub *fake) { stub.pairErr = "org.bluez.Error.AuthenticationFailed" }, ErrRefused},
+		"no answer": {func(stub *fake) { stub.pairErr = "org.bluez.Error.ConnectionAttemptFailed" }, ErrGone},
+		"mono PCM":  {func(stub *fake) { stub.pcm["Channels"] = dbus.MakeVariant(byte(1)) }, ErrRefused},
+		"odd rate":  {func(stub *fake) { stub.pcm["Rate"] = dbus.MakeVariant(uint32(16000)) }, ErrRefused},
+		"no role":   {func(stub *fake) { stub.profiles = []string{"A2DP-sink"} }, errNoRole},
+		"radio off": {func(stub *fake) { stub.powered = false }, errNoRole},
+		"no PCM":    {func(stub *fake) { stub.pcm = nil }, ErrGone},
 	}
-	for name, c := range cases {
+	for name, testCase := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			f := dialable()
-			c.change(f)
-			stack, _ := serve(t, f)
+			stub := dialable()
+			testCase.change(stub)
+			stack, _ := serve(t, stub)
 
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
@@ -478,8 +524,8 @@ func TestDialFailures(t *testing.T) {
 				session.Close()
 			}
 
-			if !errors.Is(err, c.want) {
-				t.Errorf("err = %v, want %v", err, c.want)
+			if !errors.Is(err, testCase.want) {
+				t.Errorf("err = %v, want %v", err, testCase.want)
 			}
 		})
 	}
@@ -489,9 +535,9 @@ func TestDialFailures(t *testing.T) {
 func TestRoleUnknownToBluealsaIsAccepted(t *testing.T) {
 	t.Parallel()
 
-	f := dialable()
-	f.profiles = nil
-	stack, _ := serve(t, f)
+	stub := dialable()
+	stub.profiles = nil
+	stack, _ := serve(t, stub)
 
 	session, err := stack.Dial(context.Background(), speakerAddr)
 	if err != nil {
@@ -523,18 +569,27 @@ func TestWriteDropsBeyondTheCap(t *testing.T) {
 
 	_ = pipes.read.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
 
-	n := 0
+	total := 0
 	for {
-		m, err := pipes.read.Read(buf[n:])
-		n += m
+		m, err := pipes.read.Read(buf[total:])
+		total += m
 
 		if err != nil || m == 0 {
 			break
 		}
 	}
 
-	if n == 0 || n > limit || n%audio.BlockBytes != 0 {
-		t.Errorf("pipe held %d bytes, cap %d, block %d", n, limit, audio.BlockBytes)
+	if total == 0 || total > limit || total%audio.BlockBytes != 0 {
+		t.Errorf("pipe held %d bytes, cap %d, block %d", total, limit, audio.BlockBytes)
+	}
+
+	// What waits in the pipe sounds after bluealsa's own delay: it counts too.
+	empty, _ := session.Buffered()
+	session.Write(block(1), 0)
+
+	full, _ := session.Buffered()
+	if want := time.Duration(audio.BlockBytes) * time.Second / time.Duration(audio.BytesPerSecond); full-empty != want {
+		t.Errorf("a block in the pipe added %v, want %v", full-empty, want)
 	}
 }
 
@@ -569,8 +624,8 @@ func TestBrokenPipeHangsUp(t *testing.T) {
 func TestGonePCMEndsTheSession(t *testing.T) {
 	t.Parallel()
 
-	f := dialable()
-	stack, _ := serve(t, f)
+	stub := dialable()
+	stack, _ := serve(t, stub)
 
 	session, err := stack.Dial(context.Background(), speakerAddr)
 	if err != nil {
@@ -582,9 +637,9 @@ func TestGonePCMEndsTheSession(t *testing.T) {
 		t.Fatal("a PCM that is there read as gone")
 	}
 
-	f.mu.Lock()
-	f.pcmGone = true
-	f.mu.Unlock()
+	stub.mu.Lock()
+	stub.pcmGone = true
+	stub.mu.Unlock()
 
 	if session.readDelay(context.Background()) {
 		t.Error("a gone PCM read as there")

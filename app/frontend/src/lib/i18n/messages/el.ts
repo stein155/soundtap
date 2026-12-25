@@ -91,6 +91,7 @@ const el: Messages = {
   btOutputLooking:
     'Βάλτε το ηχείο ή τα ακουστικά σε λειτουργία σύζευξης. Αναζήτηση για 15 δευτερόλεπτα…',
   btOutputNone: 'Δεν βρέθηκε ηχείο Bluetooth. Είναι σε λειτουργία σύζευξης;',
+  btOutputOne: 'Παίζει μία συσκευή Bluetooth κάθε φορά. Απενεργοποιήστε πρώτα την άλλη.',
   outputDelay: 'Καθυστέρηση',
   outputDelayOf: 'Καθυστέρηση: {name}',
   wifiLabel: 'Wi-Fi',

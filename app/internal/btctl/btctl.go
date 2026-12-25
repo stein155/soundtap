@@ -124,9 +124,10 @@ func Read(ctx context.Context, bus Bus) Status {
 	return status
 }
 
-// AudioConnected reports whether BlueZ has an audio transport on a connected paired device.
-// A bare control link does not keep Bluetooth playback alive.
-func AudioConnected(ctx context.Context, bus Bus) (bool, bool) {
+// AudioConnected reports whether BlueZ has an audio transport on a connected paired device
+// that skip does not leave out; skip may be nil. A bare control link does not keep Bluetooth
+// playback alive.
+func AudioConnected(ctx context.Context, bus Bus, skip func(dev dbus.ObjectPath) bool) (bool, bool) {
 	objs, err := managed(ctx, bus)
 	if err != nil {
 		return false, false
@@ -145,7 +146,7 @@ func AudioConnected(ctx context.Context, bus Bus) (bool, bool) {
 			props, ok := interfaces[deviceIface]
 			if ok && strings.HasPrefix(string(dev), "/org/bluez/hci0/dev_") &&
 				strings.HasPrefix(string(transport), string(dev)+"/") &&
-				flag(props, "Connected") && flag(props, "Paired") {
+				flag(props, "Connected") && flag(props, "Paired") && (skip == nil || !skip(dev)) {
 				return true, true
 			}
 		}

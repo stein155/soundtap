@@ -87,6 +87,7 @@ const sv: Messages = {
   btOutputAdd: 'Lägg till en Bluetooth-högtalare',
   btOutputLooking: 'Sätt högtalaren eller hörlurarna i parkopplingsläge. Söker i 15 sekunder…',
   btOutputNone: 'Ingen Bluetooth-högtalare hittades. Är den i parkopplingsläge?',
+  btOutputOne: 'Bara en Bluetooth-enhet spelar åt gången. Stäng av den andra först.',
   outputDelay: 'Fördröjning',
   outputDelayOf: 'Fördröjning för {name}',
   wifiLabel: 'Wi-Fi',

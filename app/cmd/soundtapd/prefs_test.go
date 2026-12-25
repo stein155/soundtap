@@ -87,7 +87,8 @@ func TestAutoOffActivity(t *testing.T) {
 	}
 }
 
-// A BlueZ that cannot be asked (nil list) keeps no paused Bluetooth session from auto-off.
+// A BlueZ that cannot be asked (nil list) keeps no paused Bluetooth session from auto-off,
+// and neither does a Bluetooth speaker this one plays to (ADR 0153).
 func TestAutoOffPhoneConnected(t *testing.T) {
 	t.Parallel()
 
@@ -95,16 +96,22 @@ func TestAutoOffPhoneConnected(t *testing.T) {
 	linked := idle
 	linked.Connected = true
 
-	if phoneConnected(nil) {
+	none := func(string) bool { return false }
+
+	if phoneConnected(nil, none) {
 		t.Fatal("an unreachable BlueZ counted as a connected phone")
 	}
 
-	if phoneConnected([]btctl.Device{idle}) {
+	if phoneConnected([]btctl.Device{idle}, none) {
 		t.Fatal("a paired phone that is not connected counted")
 	}
 
-	if !phoneConnected([]btctl.Device{idle, linked}) {
+	if !phoneConnected([]btctl.Device{idle, linked}, none) {
 		t.Fatal("a connected phone did not count")
+	}
+
+	if phoneConnected([]btctl.Device{idle, linked}, func(addr string) bool { return addr == linked.Address }) {
+		t.Fatal("a connected Bluetooth output counted as a phone")
 	}
 }
 

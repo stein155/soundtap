@@ -35,28 +35,31 @@ which side of A2DP the host plays; one radio does have one air time, shared with
   `/mnt/nv/soundtap/bt-outputs`, one address a line, and removes the file when there are none.
   bt.sh starts bluez-alsa with `-p a2dp-sink -p a2dp-source` while the file names a device,
   and with `-p a2dp-sink` alone otherwise, as every speaker ran before. When the file changes
-  it starts the stack again with the other role, but never while a phone streams or Bluetooth
-  is selected: the restart waits until then. A phone that is only connected drops and comes
-  back, as after a bluetoothd restart. A dial waits up to 30 s for the role and is tried again
-  30 s later.
+  it starts bluez-alsa again with the other role, but never while a phone streams or Bluetooth
+  is selected: the restart waits until then. bluetoothd keeps running: a device that was found
+  but not yet paired lives only in its memory. A phone that is only connected loses its audio
+  link and comes back. A dial waits up to 30 s for the role and is tried again 30 s later.
 - **Found when the owner asks.** *Add a Bluetooth speaker* on the Group page has the speaker
   search for 15 s, classic Bluetooth only (A2DP is not on Low Energy). Devices that offer the
   A2DP sink, or call themselves audio devices before they say what they offer, and are not
   paired, are rows for 30 s, as long as BlueZ remembers a device it found. Nothing searches on
   its own: a search takes the radio.
-- **Pairing without a press.** Switching a found row on pairs it from soundtapd. For that one
+- **Pairing without a press.** Switching a found row on pairs it from soundtapd at once, also
+  while nothing plays: BlueZ forgets a found device 30 s after the search. For that one
   device, for one minute, the agent answers yes without a pairing window (`Expect`): the
   confirmation, the authorization and the audio profiles, and `0000` to a device that asks for
   a PIN, which is what a speaker without a keypad expects. Any other device is still refused
   outside the window, so the speaker cannot be paired from outside the home this way, and is
   never made discoverable for it. The device is trusted, so it may connect back by itself, and
-  the A2DP sink profile is connected. The owner already picked the device on the Group page,
+  the A2DP sink profile is connected once there is music. A row forgotten while it pairs is
+  unpaired again when the pairing ends. The owner already picked the device on the Group page,
   which only the home network reaches; a phone still pairs only in the window.
 - **An output is no phone.** The agent, bt.sh and bt-ctl.sh leave a kept output out of what
   they do for phones: it takes nothing over and is never taken over (owner rule of 2026-12-20:
   a newer phone takes over), its link does not select Bluetooth or count as the phone that
   plays, *Forget all* and the eight-pairing limit leave it, selecting Bluetooth does not call
-  it, leaving Bluetooth does not drop it, and `/api/bluetooth` does not list it.
+  it, leaving Bluetooth does not drop it, standby after a phone left and auto-off do not take
+  it for a connected phone, and `/api/bluetooth` does not list it.
 - **Forgetting needs no press**, owner decision: *Forget* on a Bluetooth row that is off stops
   it, removes it from the list and unpairs it; a found row that was never paired just leaves
   the list. `POST /api/bluetooth/forget` answers 404 for an output: it is forgotten from its
@@ -80,8 +83,7 @@ which side of A2DP the host plays; one radio does have one air time, shared with
 
 A Bluetooth speaker plays with the group, a little behind or ahead until its delay is set,
 without anything added to the image: BlueZ and bluez-alsa were there already. The speaker's
-Bluetooth stack restarts once when the first output is kept and once when the last is
-forgotten. While an output plays, a phone cannot also play to the speaker, and while a phone
+bluez-alsa restarts once when the first output is kept and once when the last is forgotten. While an output plays, a phone cannot also play to the speaker, and while a phone
 plays the output rests. CI proves the D-Bus side against a stand-in BlueZ and bluez-alsa
 (`internal/btout`), the agent's exemptions (`internal/bluez`) and the shell side
 (`os/tests/playback`); pairing, the role restart and the sound of a real device are proven by

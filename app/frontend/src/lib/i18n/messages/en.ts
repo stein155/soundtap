@@ -89,6 +89,7 @@ const en = {
   btOutputAdd: 'Add a Bluetooth speaker',
   btOutputLooking: 'Put the speaker or headphones in pairing mode. Looking for 15 seconds…',
   btOutputNone: 'No Bluetooth speaker found. Is it in pairing mode?',
+  btOutputOne: 'One Bluetooth device plays at a time. Switch the other one off first.',
   outputDelay: 'Delay',
   outputDelayOf: 'Delay of {name}',
   wifiLabel: 'Wi-Fi',

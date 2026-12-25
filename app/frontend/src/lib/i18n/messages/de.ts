@@ -96,6 +96,7 @@ const de: Messages = {
   btOutputLooking:
     'Versetzen Sie den Lautsprecher oder Kopfhörer in den Kopplungsmodus. Es wird 15 Sekunden lang gesucht…',
   btOutputNone: 'Kein Bluetooth-Lautsprecher gefunden. Ist er im Kopplungsmodus?',
+  btOutputOne: 'Es spielt jeweils nur ein Bluetooth-Gerät. Schalten Sie zuerst das andere aus.',
   outputDelay: 'Verzögerung',
   outputDelayOf: 'Verzögerung von {name}',
   wifiLabel: 'WLAN',

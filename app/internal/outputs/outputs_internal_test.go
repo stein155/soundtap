@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/netip"
 	"os"
@@ -115,17 +116,39 @@ type world struct {
 	sound     atomic.Int64 // the leader's sound delay
 	hold      atomic.Bool
 	changes   atomic.Int32
-	// The Bluetooth side: what a search finds, the addresses dialled and unpaired, and
-	// what KeptBluetooth was told last.
+	// The Bluetooth side: what a search finds, the addresses paired, dialled and unpaired,
+	// and what KeptBluetooth was told last. A pairing fails with pairErr, and waits for
+	// pairGate while that is set.
 	btFound  []btout.Found
 	btErr    error
+	btPairs  []string
+	pairErr  error
+	pairGate chan struct{}
 	btDials  []string
 	btForgot []string
 	btKept   []string
 	phone    atomic.Bool
 }
 
-func (w *world) dialBluetooth(_ context.Context, addr string) (Session, error) { //nolint:ireturn // as Deps.DialBluetooth
+func (w *world) pairBluetooth(ctx context.Context, addr string) error {
+	w.mu.Lock()
+	w.btPairs = append(w.btPairs, addr)
+	gate, err := w.pairGate, w.pairErr
+	w.mu.Unlock()
+
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			return fmt.Errorf("pair: %w", ctx.Err())
+		}
+	}
+
+	return err
+}
+
+//nolint:ireturn // as Deps.DialBluetooth
+func (w *world) dialBluetooth(_ context.Context, addr string) (Session, error) {
 	w.mu.Lock()
 	w.btDials = append(w.btDials, addr)
 	w.mu.Unlock()
@@ -243,6 +266,7 @@ func newHub(t *testing.T, path string) (*Hub, *world) {
 		Dial:          env.dial,
 		DialCast:      env.dialCast,
 		DialBluetooth: env.dialBluetooth,
+		PairBluetooth: env.pairBluetooth,
 		ScanBluetooth: func(context.Context) ([]btout.Found, error) {
 			env.mu.Lock()
 			defer env.mu.Unlock()
@@ -1164,7 +1188,10 @@ func btSearch(t *testing.T, hub *Hub, env *world) {
 	t.Helper()
 
 	env.mu.Lock()
-	env.btFound = []btout.Found{{Addr: "AA:BB:CC:DD:EE:01", Name: "Kitchen\x07 speaker"}, {Addr: "AA:BB:CC:DD:EE:02", Name: ""}}
+	env.btFound = []btout.Found{
+		{Addr: "AA:BB:CC:DD:EE:01", Name: "Kitchen\x07 speaker"},
+		{Addr: "AA:BB:CC:DD:EE:02", Name: ""},
+	}
 	env.mu.Unlock()
 
 	err := hub.FindBluetooth()
@@ -1173,6 +1200,26 @@ func btSearch(t *testing.T, hub *Hub, env *world) {
 	}
 
 	eventually(t, func() bool { return hub.Has(btSpeaker) })
+}
+
+// btOn switches the found Bluetooth speaker on and waits until it is paired.
+func btOn(t *testing.T, hub *Hub) {
+	t.Helper()
+
+	err := hub.SetMember(btSpeaker, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	eventually(t, func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+
+		dev := hub.devices[btSpeaker]
+
+		return !dev.unpaired && !dev.dialing
+	})
 }
 
 // A Bluetooth search lists what it found for as long as BlueZ remembers it; switching one
@@ -1193,12 +1240,7 @@ func TestBluetoothFoundKeptAndPlayed(t *testing.T) {
 		t.Errorf("a device without a name is listed as %q", name)
 	}
 
-	err := hub.SetMember(btSpeaker, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	hub.keep(t.Context())
+	btOn(t, hub)
 	hub.TapMix(block(1))
 	hub.keep(t.Context())
 
@@ -1207,11 +1249,12 @@ func TestBluetoothFoundKeptAndPlayed(t *testing.T) {
 	eventually(t, func() bool { return rowOf(t, hub, btSpeaker).State == StatePlaying })
 
 	env.mu.Lock()
-	dials, kept := env.btDials, env.btKept
+	pairs, dials, kept := env.btPairs, env.btDials, env.btKept
 	env.mu.Unlock()
 
-	if !slices.Equal(dials, []string{"AA:BB:CC:DD:EE:01"}) || !slices.Equal(kept, []string{"AA:BB:CC:DD:EE:01"}) {
-		t.Errorf("dialled %q, kept %q", dials, kept)
+	want := []string{"AA:BB:CC:DD:EE:01"}
+	if !slices.Equal(pairs, want) || !slices.Equal(dials, want) || !slices.Equal(kept, want) {
+		t.Errorf("paired %q, dialled %q, kept %q", pairs, dials, kept)
 	}
 
 	if hub.devices[btSpeaker].resampler != nil {
@@ -1248,20 +1291,24 @@ func TestOneBluetoothAtATime(t *testing.T) {
 	hub, env := newHub(t, "")
 	btSearch(t, hub, env)
 
-	if err := hub.SetMember(btSpeaker, true); err != nil {
+	err := hub.SetMember(btSpeaker, true)
+	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := hub.SetMember(btPhones, true); !errors.Is(err, ErrOneBluetooth) {
+	err = hub.SetMember(btPhones, true)
+	if !errors.Is(err, ErrOneBluetooth) {
 		t.Fatalf("a second Bluetooth output: %v", err)
 	}
 
 	// Switching the first off frees the radio for the other.
-	if err := hub.SetMember(btSpeaker, false); err != nil {
+	err = hub.SetMember(btSpeaker, false)
+	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := hub.SetMember(btPhones, true); err != nil {
+	err = hub.SetMember(btPhones, true)
+	if err != nil {
 		t.Errorf("after the first went off: %v", err)
 	}
 }
@@ -1273,12 +1320,7 @@ func TestBluetoothRestsWhileAPhonePlays(t *testing.T) {
 
 	hub, env := newHub(t, "")
 	btSearch(t, hub, env)
-
-	if err := hub.SetMember(btSpeaker, true); err != nil {
-		t.Fatal(err)
-	}
-
-	hub.keep(t.Context())
+	btOn(t, hub)
 	hub.TapMix(block(1))
 	hub.keep(t.Context())
 
@@ -1311,13 +1353,9 @@ func TestBluetoothDialFailures(t *testing.T) {
 
 	hub, env := newHub(t, "")
 	btSearch(t, hub, env)
-
-	if err := hub.SetMember(btSpeaker, true); err != nil {
-		t.Fatal(err)
-	}
+	btOn(t, hub)
 
 	env.failDials(btout.ErrGone)
-	hub.keep(t.Context())
 	hub.TapMix(block(1))
 	hub.keep(t.Context())
 
@@ -1352,19 +1390,17 @@ func TestForgetBluetoothUnpairs(t *testing.T) {
 	btSearch(t, hub, env)
 
 	// One only found is not paired: it leaves the list, and nothing is unpaired.
-	if err := hub.Forget(btPhones); err != nil || hub.Has(btPhones) {
+	err := hub.Forget(btPhones)
+	if err != nil || hub.Has(btPhones) {
 		t.Fatalf("forgetting a found device: %v", err)
 	}
 
-	if err := hub.SetMember(btSpeaker, true); err != nil {
-		t.Fatal(err)
-	}
-
-	hub.keep(t.Context())
+	btOn(t, hub)
 	env.advance(btFoundFor)
 	hub.keep(t.Context())
 
-	if err := hub.Forget(btSpeaker); err != nil {
+	err = hub.Forget(btSpeaker)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -1390,6 +1426,89 @@ func TestForgetBluetoothUnpairs(t *testing.T) {
 	}
 }
 
+// A found device is paired as soon as it is switched on, with nothing playing: BlueZ forgets
+// it 30 s after the search. One that will not pair switches off as refused; one that does
+// not answer is paired again later, and nothing is dialled before it is paired.
+func TestBluetoothPairsAtOnce(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+
+	env.mu.Lock()
+	env.pairErr = btout.ErrGone
+	env.mu.Unlock()
+
+	err := hub.SetMember(btSpeaker, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	eventually(t, func() bool { return rowOf(t, hub, btSpeaker).State == StateUnreachable })
+
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	env.mu.Lock()
+	pairs, dials := len(env.btPairs), len(env.btDials)
+	env.pairErr = btout.ErrRefused
+	env.mu.Unlock()
+
+	if pairs != 1 || dials != 0 {
+		t.Fatalf("paired %d times, dialled %d times before the retry", pairs, dials)
+	}
+
+	env.advance(busyRetryAfter)
+	hub.keep(t.Context())
+	eventually(t, func() bool { return rowOf(t, hub, btSpeaker).State == StateRefused })
+
+	if rowOf(t, hub, btSpeaker).Member {
+		t.Error("a device refusing to pair stayed on")
+	}
+}
+
+// A device forgotten while it pairs is unpaired again when the pairing ends: else it would
+// be left paired and trusted, and taken for a phone.
+func TestForgetWhilePairing(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+
+	gate := make(chan struct{})
+
+	env.mu.Lock()
+	env.pairGate = gate
+	env.mu.Unlock()
+
+	err := hub.SetMember(btSpeaker, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	eventually(t, func() bool {
+		env.mu.Lock()
+		defer env.mu.Unlock()
+
+		return len(env.btPairs) == 1
+	})
+
+	err = hub.Forget(btSpeaker)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	close(gate)
+	eventually(t, func() bool {
+		env.mu.Lock()
+		defer env.mu.Unlock()
+
+		return len(env.btForgot) == 2
+	})
+}
+
 // A speaker without Bluetooth to send with has no such outputs: no search, and a file from
 // one that had brings none in.
 func TestNoBluetooth(t *testing.T) {
@@ -1404,7 +1523,9 @@ func TestNoBluetooth(t *testing.T) {
 
 	hub := New(Deps{
 		Path: path, SoundDelay: func() time.Duration { return time.Second }, Hold: func() bool { return false },
-		Log: slog.New(slog.DiscardHandler),
+		Changed: nil, Scan: nil, Ours: nil, Dial: nil, DialCast: nil,
+		DialBluetooth: nil, PairBluetooth: nil, ScanBluetooth: nil, ForgetBluetooth: nil,
+		PhonePlays: nil, KeptBluetooth: nil, Now: nil, Log: slog.New(slog.DiscardHandler),
 	})
 
 	if !errors.Is(hub.FindBluetooth(), ErrNoBluetooth) {

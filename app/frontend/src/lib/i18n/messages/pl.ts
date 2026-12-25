@@ -87,6 +87,7 @@ const pl: Messages = {
   btOutputAdd: 'Dodaj głośnik Bluetooth',
   btOutputLooking: 'Przełącz głośnik lub słuchawki w tryb parowania. Wyszukiwanie przez 15 sekund…',
   btOutputNone: 'Nie znaleziono głośnika Bluetooth. Czy jest w trybie parowania?',
+  btOutputOne: 'Gra tylko jedno urządzenie Bluetooth naraz. Najpierw wyłącz drugie.',
   outputDelay: 'Opóźnienie',
   outputDelayOf: 'Opóźnienie: {name}',
   wifiLabel: 'Wi-Fi',

@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '../../atoms/Icon';
-import { Slider } from '../../atoms/Slider';
 import { TextButton } from '../../atoms/TextButton';
 import { Hint } from '../../atoms/Hint';
 import { Rows } from '../../molecules/SetMenu';
 import { useI18n, type I18nKey } from '../../../lib/i18n';
-import { findBluetoothOutputs } from '../../../lib/api/multiroom';
 import type { MultiroomClient } from '../../../lib/types';
-import { speakerArg } from '../../../hooks/rooms/household';
 import type { Room } from '../../../hooks/useRooms';
 import { useTurn } from '../../../ui/motion';
 import { Tap } from '../../../ui/Tap';
@@ -26,6 +23,8 @@ import {
   weight,
 } from '../../../ui/tokens';
 import { sp } from '../SpeakersSheet/look';
+import { AddBluetooth, bluetoothNote, useBluetoothSearch } from './AddBluetooth';
+import { Delay } from './Delay';
 import { Member } from './Member';
 import { useOthers, type OthersCalls } from './useOthers';
 
@@ -48,12 +47,6 @@ const STATE: Partial<Record<string, I18nKey>> = {
   moved: 'outputMoved',
   phone: 'outputPhone',
 };
-// How long the leader looks for Bluetooth devices after it is asked (btout.ScanTime), and a
-// read of its list after that.
-const BT_SEARCH_MS = 16000;
-// The furthest an output's delay goes either way, the leader's own limit.
-const MAX_DELAY_MS = 1000;
-const signed = (ms: number) => `${ms > 0 ? '+' : ''}${ms} ms`;
 
 const s = StyleSheet.create({
   // SetMenu's grey section bar, here a button that folds the list open.
@@ -82,94 +75,13 @@ const s = StyleSheet.create({
   chevron: { ...asDiv, flexShrink: 0, ...easeTransform },
   picture: { alignItems: 'center', justifyContent: 'center' },
   forget: { paddingTop: 4, paddingBottom: 16 },
-  delay: { paddingBottom: 12 },
-  delayHead: { ...asDiv, flexDirection: 'row', justifyContent: 'space-between' },
-  delayText: { ...inheritFont, fontSize: 12, color: color.ink3 },
   wrap: { ...asDiv, marginTop: 16 },
-  bt: { paddingTop: 16, paddingBottom: 4 },
 });
-
-// The Bluetooth search of a leader whose speaker can send to Bluetooth devices: asked for
-// by the owner alone, as it takes the radio for a while. `found` is false once a search
-// brought no new device.
-function useBluetoothSearch(lead: Room, others: MultiroomClient[], reload: () => Promise<void>) {
-  const speaker = speakerArg(lead);
-  const [able, setAble] = useState(true);
-  const [looking, setLooking] = useState(false);
-  const [found, setFound] = useState(true);
-  const before = useRef<Set<string> | null>(null);
-  const bluetooth = others.filter((d) => d.kind === 'bluetooth').map((d) => d.id);
-
-  useEffect(() => {
-    if (!looking) return undefined;
-    const timer = setTimeout(() => {
-      void reload().finally(() => setLooking(false));
-    }, BT_SEARCH_MS);
-    return () => clearTimeout(timer);
-  }, [looking, reload]);
-
-  // Once the search is over: did it bring a device that was not listed before it?
-  const seen = bluetooth.join(' ');
-  useEffect(() => {
-    if (looking || !before.current) return;
-    const had = before.current;
-    before.current = null;
-    setFound(seen.split(' ').some((id) => id !== '' && !had.has(id)));
-  }, [looking, seen]);
-
-  return {
-    able: able && lead.sources.includes('BLUETOOTH'),
-    looking,
-    found,
-    search: () => {
-      before.current = new Set(bluetooth);
-      setFound(true);
-      setLooking(true);
-      void findBluetoothOutputs(speaker).then((ok) => {
-        if (ok) return;
-        setAble(false);
-        setLooking(false);
-        before.current = null;
-      });
-    },
-  };
-}
 
 // The line under a device's name: that it is not there, or what its output is doing.
 function noteOf(d: MultiroomClient): I18nKey | undefined {
   if (!d.connected) return 'notConnected';
   return d.state === undefined ? undefined : STATE[d.state];
-}
-
-// How much later than the leader an output plays, under its volume.
-function Delay({
-  name,
-  ms,
-  onChange,
-}: {
-  readonly name: string;
-  readonly ms: number;
-  readonly onChange: (ms: number) => void;
-}): ReactElement {
-  const { t } = useI18n();
-  return (
-    <View style={[sp.vol, s.delay]}>
-      <View style={s.delayHead}>
-        <Text style={s.delayText}>{t('outputDelay')}</Text>
-        <Text style={s.delayText}>{signed(ms)}</Text>
-      </View>
-      <Slider
-        value={ms}
-        onChange={onChange}
-        label={t('outputDelayOf', { name })}
-        min={-MAX_DELAY_MS}
-        max={MAX_DELAY_MS}
-        step={10}
-        origin={0}
-        valueText={signed(ms)}
-      />
-    </View>
-  );
 }
 
 // One other device's row, with what it offers under it.
@@ -183,9 +95,9 @@ function Other({
   readonly calls: OthersCalls;
 }): ReactElement {
   const { t } = useI18n();
-  const { full, toggle, volume, mute, delay, forget } = calls;
+  const { others, full, toggle, volume, mute, delay, forget } = calls;
   const Picture = Icon[PICTURE[d.kind] ?? 'speaker'];
-  const note = noteOf(d);
+  const note = bluetoothNote(d, others) ?? noteOf(d);
   return (
     <Member
       first={first}
@@ -272,15 +184,7 @@ export function Others({ lead }: { readonly lead: Room }): ReactElement | null {
               ))}
             </Rows>
           )}
-          {bt.able && (
-            <View style={s.bt}>
-              <TextButton onPress={bt.search} disabled={bt.looking}>
-                {t('btOutputAdd')}
-              </TextButton>
-              {bt.looking && <Hint role="status">{t('btOutputLooking')}</Hint>}
-              {!bt.looking && !bt.found && <Hint role="status">{t('btOutputNone')}</Hint>}
-            </View>
-          )}
+          {bt.able && <AddBluetooth bt={bt} />}
         </View>
       )}
     </View>

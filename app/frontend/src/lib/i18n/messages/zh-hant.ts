@@ -83,6 +83,7 @@ const zhHant: Messages = {
   btOutputAdd: '新增藍牙揚聲器',
   btOutputLooking: '請將揚聲器或耳機設為配對模式。正在搜尋 15 秒…',
   btOutputNone: '找不到藍牙揚聲器。它是否處於配對模式？',
+  btOutputOne: '一次只能播放一個藍牙裝置。請先關閉另一個。',
   outputDelay: '延遲',
   outputDelayOf: '{name} 的延遲',
   wifiLabel: 'Wi-Fi',

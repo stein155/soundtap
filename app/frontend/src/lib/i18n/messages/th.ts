@@ -84,6 +84,7 @@ const th: Messages = {
   btOutputAdd: 'เพิ่มลำโพง Bluetooth',
   btOutputLooking: 'ตั้งลำโพงหรือหูฟังให้อยู่ในโหมดจับคู่ กำลังค้นหา 15 วินาที…',
   btOutputNone: 'ไม่พบลำโพง Bluetooth อยู่ในโหมดจับคู่หรือไม่',
+  btOutputOne: 'เล่นได้ทีละอุปกรณ์ Bluetooth เดียว ปิดอีกเครื่องก่อน',
   outputDelay: 'หน่วงเวลา',
   outputDelayOf: 'หน่วงเวลาของ {name}',
   wifiLabel: 'Wi-Fi',

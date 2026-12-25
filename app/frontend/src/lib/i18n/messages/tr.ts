@@ -87,6 +87,7 @@ const tr: Messages = {
   btOutputAdd: 'Bluetooth hoparlör ekle',
   btOutputLooking: 'Hoparlörü veya kulaklığı eşleştirme moduna alın. 15 saniye boyunca aranıyor…',
   btOutputNone: 'Bluetooth hoparlör bulunamadı. Eşleştirme modunda mı?',
+  btOutputOne: 'Aynı anda yalnızca bir Bluetooth cihazı çalar. Önce diğerini kapatın.',
   outputDelay: 'Gecikme',
   outputDelayOf: '{name} gecikmesi',
   wifiLabel: 'Wi-Fi',

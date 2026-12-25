@@ -58,7 +58,11 @@ start_bt_stack() {
 	BLUETOOTHD_PID=$!
 	log "bluetoothd (pid ${BLUETOOTHD_PID})"
 	sleep 1
+	start_bluealsa
+	bt_up_since=$(cut -d. -f1 /proc/uptime)
+}
 
+start_bluealsa() {
 	# A2DP sink: accept audio, decode SBC, play to ALSA.
 	#
 	# --a2dp-volume puts AVRCP absolute volume in native mode: the phone's volume keys set
@@ -80,8 +84,6 @@ start_bt_stack() {
 	BLUEALSA_PID=$!
 	log "bluealsa a2dp-sink, source role ${BT_SOURCE_ROLE} (pid ${BLUEALSA_PID})"
 	sleep 1
-
-	bt_up_since=$(cut -d. -f1 /proc/uptime)
 }
 
 # The restart budget is for a boot loop, not for the speaker's whole uptime. A bluetoothd that
@@ -163,24 +165,31 @@ stop_bt_stack() {
 	rm -f "${BT_ROUTED}"
 }
 
-# follow_role starts the stack again when the role it runs with is no longer the one wanted: the
+# follow_role starts bluealsa again when the role it runs with is no longer the one wanted: the
 # first Bluetooth speaker was kept, or the last one forgotten. Never while a phone streams or
 # Bluetooth is selected (ADR 0153: one role at a time, and a phone plays first): the restart
-# waits until the phone is done. A phone that is only connected drops and comes back, as after
-# a bluetoothd restart. Not a death, so it does not count against the restart budget.
+# waits until the phone is done. bluetoothd keeps running: a speaker that was only found, not
+# yet paired, lives in its memory alone, and the pairing soundtapd is about to start needs it.
+# bluealsa registers its endpoints with the running bluetoothd again when it starts. A phone
+# that is only connected loses its audio link and comes back. Not a death, so it does not count
+# against the restart budget.
 follow_role() {
 	if want_source; then _want=1; else _want=0; fi
 	[ "${_want}" != "${BT_SOURCE_ROLE}" ] || return 0
 	[ "${streaming}" = 0 ] || return 0
 	! bt_selected || return 0
-	log "Bluetooth speakers to play to changed; restarting the Bluetooth stack"
+	log "Bluetooth speakers to play to changed; restarting bluealsa"
 	if [ "${prev}" = 1 ]; then
 		bt_source disconnected
 		prev=0
 	fi
 	stop_bt_watchers
-	stop_bt_stack
-	start_bt_stack
+	[ -z "${APLAY_PID}" ] || stop_aplay
+	if [ -n "${BLUEALSA_PID}" ]; then
+		kill "${BLUEALSA_PID}" 2>/dev/null || : # already exited
+		wait "${BLUEALSA_PID}" 2>/dev/null || : # its own child: the name org.bluealsa is free once it is gone
+	fi
+	start_bluealsa
 	start_bt_watchers
 	meta=
 }

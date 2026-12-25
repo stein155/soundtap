@@ -89,6 +89,7 @@ const ru: Messages = {
   btOutputAdd: 'Добавить Bluetooth-динамик',
   btOutputLooking: 'Переведите динамик или наушники в режим сопряжения. Поиск 15 секунд…',
   btOutputNone: 'Bluetooth-динамик не найден. Он в режиме сопряжения?',
+  btOutputOne: 'Одновременно играет только одно Bluetooth-устройство. Сначала выключите другое.',
   outputDelay: 'Задержка',
   outputDelayOf: 'Задержка: {name}',
   wifiLabel: 'Wi-Fi',

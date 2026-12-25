@@ -81,7 +81,9 @@ func (s *Server) getBluetooth(w http.ResponseWriter, r *http.Request) {
 
 	status := btctl.Read(ctx, s.btBus)
 	// A Bluetooth speaker this one plays to is a row of the Group page, not a phone.
-	status.Devices = slices.DeleteFunc(status.Devices, func(d btctl.Device) bool { return s.isBluetoothOutput(d.Address) })
+	status.Devices = slices.DeleteFunc(status.Devices, func(d btctl.Device) bool {
+		return s.isBluetoothOutput(d.Address)
+	})
 	writeJSON(w, http.StatusOK, status)
 }
 

@@ -88,6 +88,7 @@ const fi: Messages = {
   btOutputAdd: 'Lisää Bluetooth-kaiutin',
   btOutputLooking: 'Laita kaiutin tai kuulokkeet pariliitostilaan. Haetaan 15 sekuntia…',
   btOutputNone: 'Bluetooth-kaiutinta ei löytynyt. Onko se pariliitostilassa?',
+  btOutputOne: 'Vain yksi Bluetooth-laite soi kerrallaan. Sammuta ensin toinen.',
   outputDelay: 'Viive',
   outputDelayOf: 'Viive: {name}',
   wifiLabel: 'Wi-Fi',

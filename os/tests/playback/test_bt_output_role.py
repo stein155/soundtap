@@ -65,9 +65,14 @@ start_bt_stack
 rec "role ${BT_SOURCE_ROLE}"
 """
 
-ROLE = """start_bt_stack() { BT_SOURCE_ROLE=$want_role; rec start; }
+ROLE = """start_bluealsa() { BT_SOURCE_ROLE=$want_role; rec start; }
+sleep 30 &
+BLUEALSA_PID=$!
+old=$BLUEALSA_PID
 BT_SOURCE_ROLE=$had_role
 follow_role
+kill -0 "$old" 2>/dev/null || rec "old bluealsa gone"
+kill "$old" 2>/dev/null || :
 """
 
 
@@ -88,19 +93,23 @@ class StartsWithTheRole(unittest.TestCase):
 
 
 class FollowsTheRole(unittest.TestCase):
-    """The stack starts again when the wanted role changes, but never under a phone."""
+    """bluealsa starts again when the wanted role changes, but never under a phone, and bluetoothd stays."""
 
     def role(self, had: int, want: int, **kw: object) -> list[str]:
-        """Run follow_role with the stack started in role had; a restart starts it in role want."""
+        """Run follow_role with bluealsa started in role had; a restart starts it in role want.
+
+        stop_bt_stack records "stop": it never shows, because bluetoothd keeps running and with
+        it a speaker that was found but not yet paired.
+        """
         return run(f"had_role={had} want_role={want}\n" + kw.pop("pre", "") + ROLE, **kw)  # type: ignore[arg-type]
 
-    def test_first_speaker_restarts_the_stack(self) -> None:
-        """The first kept speaker restarts the stack with the source role."""
-        self.assertEqual(self.role(0, 1, outputs="AA:BB:CC:DD:EE:01\n"), ["unwatch", "stop", "start", "watch"])
+    def test_first_speaker_restarts_bluealsa(self) -> None:
+        """The first kept speaker restarts bluealsa with the source role, and bluetoothd stays."""
+        self.assertEqual(self.role(0, 1, outputs="AA:BB:CC:DD:EE:01\n"), ["unwatch", "start", "watch", "old bluealsa gone"])
 
     def test_last_speaker_forgotten_restarts_it_too(self) -> None:
         """Forgetting the last speaker drops the role again."""
-        self.assertEqual(self.role(1, 0), ["unwatch", "stop", "start", "watch"])
+        self.assertEqual(self.role(1, 0), ["unwatch", "start", "watch", "old bluealsa gone"])
 
     def test_unchanged_role_leaves_it_alone(self) -> None:
         """Nothing restarts while the role is the wanted one."""
@@ -116,9 +125,9 @@ class FollowsTheRole(unittest.TestCase):
         self.assertEqual(self.role(0, 1, outputs="AA:BB:CC:DD:EE:01\n", selected=True), [])
 
     def test_a_connected_phone_is_told_it_left(self) -> None:
-        """A phone that was only connected drops with the stack, and soundtapd hears so first."""
+        """A phone that was only connected drops with bluealsa, and soundtapd hears so first."""
         got = self.role(0, 1, outputs="AA:BB:CC:DD:EE:01\n", pre="prev=1\n")
-        self.assertEqual(got, ["source disconnected", "unwatch", "stop", "start", "watch"])
+        self.assertEqual(got, ["source disconnected", "unwatch", "start", "watch", "old bluealsa gone"])
 
 
 class SpeakerIsNoPhone(unittest.TestCase):

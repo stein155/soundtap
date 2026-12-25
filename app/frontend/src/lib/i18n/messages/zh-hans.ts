@@ -83,6 +83,7 @@ const zhHans: Messages = {
   btOutputAdd: '添加蓝牙扬声器',
   btOutputLooking: '请将扬声器或耳机置于配对模式。正在搜索 15 秒…',
   btOutputNone: '未找到蓝牙扬声器。它是否处于配对模式？',
+  btOutputOne: '一次只能播放一个蓝牙设备。请先关闭另一个。',
   outputDelay: '延迟',
   outputDelayOf: '{name} 的延迟',
   wifiLabel: 'Wi-Fi',

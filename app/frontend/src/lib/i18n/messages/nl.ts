@@ -88,6 +88,7 @@ const nl: Messages = {
   btOutputAdd: 'Bluetooth-speaker toevoegen',
   btOutputLooking: 'Zet de speaker of koptelefoon in koppelmodus. Er wordt 15 seconden gezocht…',
   btOutputNone: 'Geen Bluetooth-speaker gevonden. Staat hij in koppelmodus?',
+  btOutputOne: 'Er speelt één Bluetooth-apparaat tegelijk. Zet eerst het andere uit.',
   outputDelay: 'Vertraging',
   outputDelayOf: 'Vertraging van {name}',
   wifiLabel: 'Wifi',

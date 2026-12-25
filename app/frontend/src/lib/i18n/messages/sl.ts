@@ -88,6 +88,7 @@ const sl: Messages = {
   btOutputAdd: 'Dodaj zvočnik Bluetooth',
   btOutputLooking: 'Zvočnik ali slušalke preklopite v način seznanjanja. Iskanje 15 sekund…',
   btOutputNone: 'Zvočnika Bluetooth ni bilo mogoče najti. Ali je v načinu seznanjanja?',
+  btOutputOne: 'Hkrati predvaja le ena naprava Bluetooth. Najprej izklopite drugo.',
   outputDelay: 'Zakasnitev',
   outputDelayOf: 'Zakasnitev: {name}',
   wifiLabel: 'Wi-Fi',

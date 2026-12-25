@@ -49,7 +49,7 @@ func newStandbyRigWith(t *testing.T, source string, more func(*standbyRig, *Hook
 		return sysbus.Dial(ctx, fake.bus.Addr, time.Second)
 	}
 	hook := btstandby.WhenPhoneLeft(ctx, speaker, func() (bool, bool) {
-		return btctl.AudioConnected(ctx, bus)
+		return btctl.AudioConnected(ctx, bus, nil)
 	}, func() bool { return false }, testGrace, slog.Default())
 	left := make(chan struct{}, 10)
 	rig := &standbyRig{fake: fake, agent: nil, speaker: speaker, left: left}

@@ -90,6 +90,7 @@ const it: Messages = {
   btOutputLooking:
     'Metti il diffusore o le cuffie in modalità di associazione. Ricerca per 15 secondi…',
   btOutputNone: 'Nessun diffusore Bluetooth trovato. È in modalità di associazione?',
+  btOutputOne: 'Suona un solo dispositivo Bluetooth alla volta. Disattiva prima l’altro.',
   outputDelay: 'Ritardo',
   outputDelayOf: 'Ritardo: {name}',
   wifiLabel: 'Wi-Fi',

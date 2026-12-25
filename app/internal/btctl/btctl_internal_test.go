@@ -163,6 +163,28 @@ func TestReadWithoutAnAdapterReportsNoBluetooth(t *testing.T) {
 
 // A phone chooses its own name, so a name may contain anything; the properties are typed
 // values, so a device cannot decide its own state.
+// Audio counts on a connected paired device with a transport, unless skip leaves it out: a
+// Bluetooth speaker this one plays to is no phone.
+func TestAudioConnectedSkips(t *testing.T) {
+	t.Parallel()
+
+	phone := device("60:F4:45:11:22:33", "Phone", true, true)
+	bus, _ := serve(t, objects{
+		adapterPath:             adapter(),
+		phonePath:               phone,
+		phonePath + "/sep1/fd0": {"org.bluez.MediaTransport1": {}},
+	})
+
+	if on, asked := AudioConnected(context.Background(), bus, nil); !on || !asked {
+		t.Fatalf("phone with audio: %v, %v", on, asked)
+	}
+
+	skip := func(dev dbus.ObjectPath) bool { return dev == phonePath }
+	if on, asked := AudioConnected(context.Background(), bus, skip); on || !asked {
+		t.Fatalf("output with audio: %v, %v", on, asked)
+	}
+}
+
 func TestConnectedStateCannotBeFakedByADeviceName(t *testing.T) {
 	t.Parallel()
 

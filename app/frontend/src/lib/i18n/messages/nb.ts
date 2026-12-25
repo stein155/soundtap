@@ -89,6 +89,7 @@ const nb: Messages = {
   btOutputAdd: 'Legg til en Bluetooth-høyttaler',
   btOutputLooking: 'Sett høyttaleren eller hodetelefonene i paringsmodus. Søker i 15 sekunder…',
   btOutputNone: 'Fant ingen Bluetooth-høyttaler. Er den i paringsmodus?',
+  btOutputOne: 'Bare én Bluetooth-enhet spiller om gangen. Slå av den andre først.',
   outputDelay: 'Forsinkelse',
   outputDelayOf: 'Forsinkelse for {name}',
   wifiLabel: 'Wi-Fi',

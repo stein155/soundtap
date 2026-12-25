@@ -35,7 +35,8 @@ func TestKeepBTOutputs(t *testing.T) {
 
 	keepBTOutputs(path, nil, log)
 
-	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+	_, err = os.Stat(path)
+	if !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("file left without outputs: %v", err)
 	}
 

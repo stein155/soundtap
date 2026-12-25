@@ -87,6 +87,7 @@ const cs: Messages = {
   btOutputAdd: 'Přidat reproduktor Bluetooth',
   btOutputLooking: 'Přepněte reproduktor nebo sluchátka do režimu párování. Hledá se 15 sekund…',
   btOutputNone: 'Žádný reproduktor Bluetooth nenalezen. Je v režimu párování?',
+  btOutputOne: 'Najednou hraje jen jedno zařízení Bluetooth. Nejdřív vypněte to druhé.',
   outputDelay: 'Zpoždění',
   outputDelayOf: 'Zpoždění: {name}',
   wifiLabel: 'Wi-Fi',
