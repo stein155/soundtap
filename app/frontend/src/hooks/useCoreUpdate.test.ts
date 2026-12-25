@@ -128,6 +128,22 @@ describe('useCoreUpdate', () => {
     expect(result.current.text).toBe('coreInstallFailed');
   });
 
+  // The speaker installs the newest release it finds when it is asked, which can be one that
+  // came out after the page showed its card: only the version it ran before is a fall back.
+  it('says the update is done when the speaker comes back on a newer release than offered', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({
+      ...report,
+      installed: true,
+      restarting: true,
+    });
+    vi.mocked(api.getVersion).mockResolvedValueOnce(null).mockResolvedValueOnce(core('0.3.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => result.current.install());
+    await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.3.0' });
+  });
+
   it('follows nothing when the speaker did not restart', async () => {
     vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({
       ...report,
