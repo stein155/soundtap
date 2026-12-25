@@ -275,7 +275,7 @@ func (s *Store) Restore(state State, keep map[string]bool) error {
 // follow unseen is worse than an unfollow that comes back. A known limit: a show followed on a
 // speaker while it was away, with 50 unfollows elsewhere after it, looks the same and goes too.
 // A per-show "seen by" record would tell them apart.
-func unforgotten(ours, theirs []Show) (keptOurs, keptTheirs []Show) {
+func unforgotten(ours, theirs []Show) ([]Show, []Show) {
 	held := func(shows []Show) map[string]bool {
 		feeds := make(map[string]bool, len(shows))
 		for i := range shows {

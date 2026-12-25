@@ -503,6 +503,7 @@ func TestAForgottenShowDoesNotComeBack(t *testing.T) {
 	merge(t, bedroom, kitchen) // then the bedroom is away
 
 	now = now.Add(time.Minute)
+
 	must(t, kitchen.Unfollow(feedA, map[string]bool{}))
 
 	for i := range maxGone {
