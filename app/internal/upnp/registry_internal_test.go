@@ -829,3 +829,20 @@ func TestParseDIDLKeepsArtistAndCover(t *testing.T) {
 		t.Errorf("second = %+v: creator stands in, a file URL does not", items[1])
 	}
 }
+
+// The speaker counts a track's place and length in milliseconds in an int of 32 bits, which
+// ends just past 596 hours. A longer time is no track's: refused, not wrapped to a negative
+// or a short one.
+func TestParseHMSRefusesWhatTheSpeakersIntCannotHold(t *testing.T) {
+	t.Parallel()
+
+	if d, ok := parseHMS("595:59:59.999"); !ok || d != 596*time.Hour-time.Millisecond {
+		t.Errorf("595:59:59.999 = %v, %v", d, ok)
+	}
+
+	for _, long := range []string{"596:00:00", "600:00:00", "1200:00:00", "600000:00:00"} {
+		if d, ok := parseHMS(long); ok {
+			t.Errorf("parseHMS(%q) = %v, want it refused", long, d)
+		}
+	}
+}
