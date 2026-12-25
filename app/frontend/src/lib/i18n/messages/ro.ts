@@ -93,7 +93,7 @@ const ro: Messages = {
   btOutputLooking:
     'Puneți difuzorul sau căștile în modul de asociere. Se caută timp de 15 secunde…',
   btOutputNone: 'Nu s-a găsit niciun difuzor Bluetooth. Este în modul de asociere?',
-  btOutputOne: 'Cântă un singur dispozitiv Bluetooth odată. Opriți-l mai întâi pe celălalt.',
+  btOutputOne: 'Redă un singur dispozitiv Bluetooth deodată. Opriți-l mai întâi pe celălalt.',
   outputDelay: 'Întârziere',
   outputDelayOf: 'Întârziere pentru {name}',
   wifiLabel: 'Wi-Fi',
@@ -509,7 +509,7 @@ const ro: Messages = {
   alarmElse: 'Altceva',
   alarmPick: 'Alege',
   alarmLoudTitle: 'Cât de tare?',
-  alarmLoudLead: 'Volumul cu care te trezește {name}.',
+  alarmLoudLead: 'Volumul cu care vă trezește {name}.',
   alarmSoft: 'Începe încet',
   alarmSoftDesc:
     'La volumul {n} în {minutes, plural, one {# minut} few {# minute} other {# de minute}}',
