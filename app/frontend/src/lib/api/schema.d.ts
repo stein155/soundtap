@@ -1925,7 +1925,7 @@ export interface paths {
         };
         /**
          * Get the group this speaker leads
-         * @description The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it.
+         * @description The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it. Rows of kind airplay are AirPlay speakers of other makers that this speaker can play on: those it keeps, and those found on the home network while POST /api/devices/{device}/multiroom/find is being called. One plays along while member is set and this speaker plays, at its own volume and delay; state says what its connection does.
          */
         get: {
             parameters: {
@@ -2137,7 +2137,7 @@ export interface paths {
         post?: never;
         /**
          * Forget another device
-         * @description Removes a Snapcast device that is not a SoundTap speaker (a row of kind snapcast) from this speaker's list. Only a device that is no longer connected can be forgotten; it comes back when it connects again.
+         * @description Removes a device that is not a SoundTap speaker (a row of kind snapcast or airplay) from this speaker's list. Only a device that is no longer connected can be forgotten; a Snapcast device comes back when it connects again, an AirPlay speaker when it is found again, with the volume and delay of a new one.
          */
         delete: {
             parameters: {
@@ -2294,7 +2294,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Current client not found. */
+                /** @description Current client not found, or four AirPlay speakers play along already. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2305,6 +2305,112 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/multiroom/clients/{id}/delay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set an AirPlay speaker's delay
+         * @description How much later than the group a row of kind airplay plays, for a speaker that sounds early or late by itself. Kept with the row.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                    /** @description Client id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "delayMs": 40
+                     *     }
+                     */
+                    "application/json": {
+                        delayMs: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            delayMs: number;
+                        };
+                    };
+                };
+                /** @description Not a row of kind airplay. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/devices/{device}/multiroom/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for AirPlay speakers
+         * @description Has this speaker search the home network for AirPlay speakers of other makers for the next 30 seconds; what it finds are rows of kind airplay in GET /api/devices/{device}/multiroom. A page calls it again for as long as it shows that list. Nothing is searched otherwise.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Searching. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                default: components["responses"]["Error"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7016,7 +7122,7 @@ export interface components {
         MultiroomClient: {
             id: string;
             /**
-             * @description What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer). Later kinds of output may add values; a controller shows a kind it does not know as another device.
+             * @description What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer), airplay for an AirPlay speaker of another maker that this speaker plays on. Later kinds of output may add values; a controller shows a kind it does not know as another device.
              * @example snapcast
              */
             kind: string;
@@ -7039,6 +7145,13 @@ export interface components {
             leader?: string;
             /** @description The device id of the speaker named in leader, when known. */
             leaderDeviceId?: string;
+            /**
+             * @description On a row of kind airplay: what its connection does. idle: switched on, and nothing plays, so the speaker is left free. unreachable and busy (something else plays on it) are tried again while this speaker plays. refused (it wants a password or encryption) and lost (it hung up: something else took it, or it went away) switch the row off. Absent on a row that is off for no such reason.
+             * @enum {string}
+             */
+            state?: "idle" | "connecting" | "playing" | "unreachable" | "busy" | "refused" | "lost";
+            /** @description On a row of kind airplay: how much later than the group it plays, in ms; negative is earlier. Absent when 0. */
+            delayMs?: number;
         };
         Device: {
             capabilities: string[];

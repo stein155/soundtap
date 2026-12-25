@@ -38,6 +38,23 @@ export async function forgetClient(id: string, speaker?: string): Promise<unknow
   return send(clientPath(id), 'DELETE', undefined, speaker);
 }
 
+// How much later (or, below zero, earlier) an output of another kind plays than the leader,
+// in milliseconds: what its own buffer adds or takes away.
+export async function setClientDelay(
+  id: string,
+  delayMs: number,
+  speaker?: string
+): Promise<unknown> {
+  return send(`${clientPath(id)}/delay`, 'PUT', { delayMs }, speaker);
+}
+
+// Ask the leader to look for outputs of another kind for a little while: what it finds
+// comes with the next reads of its list. A leader from before outputs has no such call,
+// which is no failure.
+export async function findOutputs(speaker?: string): Promise<void> {
+  await send('/api/multiroom/find', 'POST', undefined, speaker).catch(() => undefined);
+}
+
 export async function getDevices(): Promise<SpeakerDevice[]> {
   const body = await getJSON<{ devices?: SpeakerDevice[] }>('/api/devices');
   return body.devices ?? [];

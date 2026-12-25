@@ -13,6 +13,8 @@ vi.mock('../../../lib/api/multiroom', () => ({
   setClientMember: vi.fn(async () => ({})),
   setClientVolume: vi.fn(async () => ({})),
   forgetClient: vi.fn(async () => undefined),
+  setClientDelay: vi.fn(async () => ({})),
+  findOutputs: vi.fn(async () => undefined),
 }));
 
 const lead = room({ id: 'zolder', name: 'Zolder' });
@@ -27,6 +29,16 @@ const phone = multiroomClient({
   percent: 40,
 });
 const pc = multiroomClient({ id: 'pc', kind: 'snapcast', name: 'werkkamer', connected: false });
+const airplay = multiroomClient({
+  id: 'airplay-0011223344aa',
+  kind: 'airplay',
+  name: 'Keukenradio',
+  connected: true,
+  member: true,
+  percent: 20,
+  state: 'busy',
+  delayMs: 40,
+});
 // A leader from before kind lists its speakers without one.
 const olderSpeaker = multiroomClient({ id: 'soundtap-oud', deviceId: 'oud', member: true });
 Reflect.deleteProperty(olderSpeaker, 'kind');
@@ -116,5 +128,26 @@ describe('Others', () => {
     fireEvent.click(view.getByRole('button', { name: 'Forget werkkamer' }));
     await waitFor(() => expect(multiroom.forgetClient).toHaveBeenCalledWith('pc', 'zolder'));
     await waitFor(() => expect(view.queryByRole('switch', { name: /werkkamer/u })).toBeNull());
+  });
+
+  it('asks the leader to look for outputs, and says what one is doing', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone, airplay]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    expect(multiroom.findOutputs).toHaveBeenCalledWith('zolder');
+    expect(view.getByText('In use by another device')).toBeInTheDocument();
+  });
+
+  it('sets the delay of an output, and offers none for a Snapcast device', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone, airplay]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    expect(view.queryByRole('slider', { name: 'Delay of Telefoon' })).toBeNull();
+    const slider = view.getByRole('slider', { name: 'Delay of Keukenradio' });
+    expect(slider).toHaveAttribute('aria-valuetext', '+40 ms');
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+    await waitFor(() =>
+      expect(multiroom.setClientDelay).toHaveBeenCalledWith('airplay-0011223344aa', 30, 'zolder')
+    );
   });
 });
