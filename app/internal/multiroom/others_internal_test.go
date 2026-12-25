@@ -8,9 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/stein155/soundtap/app/internal/snapcast"
 )
@@ -373,5 +376,34 @@ func TestSyncListenersForgetsGoneOutsiders(t *testing.T) {
 		!slices.Contains(fake.deleted, "left-phone") {
 		t.Fatalf("deleted %d: %v, want a tick's worth of the disconnected clients outside the group",
 			len(fake.deleted), fake.deleted)
+	}
+}
+
+// Any host on the network can connect to the stream port with a name of its own choosing,
+// up to the megabyte snapserver allows: control characters, a right-to-left override that
+// turns the rest of the row around, or a page of text. The row shows it as an output's
+// name is shown, printable and of a row's length.
+func TestAnotherDevicesNameIsCleaned(t *testing.T) {
+	t.Parallel()
+
+	var named, unnamed snapcast.ClientInfo
+
+	override := string(rune(0x202e)) // right-to-left override
+
+	named.ID, named.Connected = "4f1c-uuid", true
+	named.Host.Name = "\x1b[2J" + override + "enohP" + strings.Repeat("x", 5000) + "\a"
+	unnamed.ID, unnamed.Connected, unnamed.Host.Name = "pi-"+override+"keuken"+strings.Repeat("y", 200), true, "(none)"
+	status := snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: []snapcast.ClientInfo{named, unnamed}}}}
+
+	for _, row := range Clients(status, "soundtap-zolder", nil, "", 0, nil) {
+		if row.Current {
+			continue
+		}
+
+		if utf8.RuneCountInString(row.Name) > 64 || strings.ContainsFunc(row.Name, func(r rune) bool {
+			return !unicode.IsPrint(r)
+		}) {
+			t.Errorf("row %.20q is named %.40q, want printable and at most 64 characters", row.ID, row.Name)
+		}
 	}
 }

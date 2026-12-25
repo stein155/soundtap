@@ -612,3 +612,20 @@ func TestHouseholdSkipsPeerPastMissLimit(t *testing.T) {
 		t.Fatal("peer past the miss limit still followed")
 	}
 }
+
+// A speaker's name comes from its TXT record, which any host on the network can announce:
+// the list shows it as the Group page shows a device's name, printable and of a row's length.
+func TestDeviceNameFromTheNetworkIsCleaned(t *testing.T) {
+	t.Parallel()
+
+	srv := testServer()
+	srv.SetDevice(Device{
+		ID: "SN1", Name: string(rune(0x202e)) + "nehcuK\x07" + strings.Repeat("x", 200), Model: "SoundTouch 20",
+		IP: "192.168.1.5", Port: 80, Firmware: "", Departure: false, Capabilities: nil,
+	})
+
+	list := srv.knownDevices(new(Device))
+	if len(list) != 1 || list[0].Name != "nehcuK"+strings.Repeat("x", 58) {
+		t.Fatalf("devices = %+v, want one named printable and at most 64 characters", list)
+	}
+}
