@@ -66,10 +66,10 @@ jobs:
       matrix:
         include:
           - name: phone
-            image: system-images;android-34;default;x86_64
+            system_image: system-images;android-34;default;x86_64
             device: pixel_5
           - name: tv
-            image: system-images;android-34;android-tv;x86
+            system_image: system-images;android-34;android-tv;x86
             device: tv_1080p
     env:
       NAME: ${{ matrix.name }}
@@ -91,7 +91,7 @@ jobs:
       - name: Boot the emulator
         timeout-minutes: 15
         env:
-          IMAGE: ${{ matrix.image }}
+          IMAGE: ${{ matrix.system_image }}
           DEVICE: ${{ matrix.device }}
         run: |
           sudo chmod 666 /dev/kvm
