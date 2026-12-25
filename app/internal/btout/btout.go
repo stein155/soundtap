@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // Package btout plays the mix on a Bluetooth speaker or headphones: the speaker as the A2DP
-// source, the device as the sink (ADR 0153). BlueZ pairs and connects the device; bluealsa,
+// source, the device as the sink (ADR 0154). BlueZ pairs and connects the device; bluealsa,
 // started by bt.sh with its a2dp-source profile while an output is kept, encodes SBC and
 // hands soundtapd a pipe to write PCM into. Nothing else is added to the image.
 package btout
@@ -352,7 +352,7 @@ func (s *Stack) bond(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath
 }
 
 // waitRole waits until bluealsa offers the source role and the adapter is powered: bt.sh
-// restarts the stack with it once the outputs file names a Bluetooth output (ADR 0153).
+// restarts the stack with it once the outputs file names a Bluetooth output (ADR 0154).
 // A bluealsa that does not say which profiles it has is taken at its word.
 func waitRole(ctx context.Context, conn *sysbus.Conn) error {
 	ctx, cancel := context.WithTimeout(ctx, roleWait)

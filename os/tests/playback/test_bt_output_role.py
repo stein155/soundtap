@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-"""bt.sh takes the A2DP source role only for kept Bluetooth speakers, and never at a phone's cost (ADR 0153)."""
+"""bt.sh takes the A2DP source role only for kept Bluetooth speakers, and never at a phone's cost (ADR 0154)."""
 import os
 import subprocess
 import tempfile

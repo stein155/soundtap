@@ -88,7 +88,7 @@ func TestAutoOffActivity(t *testing.T) {
 }
 
 // A BlueZ that cannot be asked (nil list) keeps no paused Bluetooth session from auto-off,
-// and neither does a Bluetooth speaker this one plays to (ADR 0153).
+// and neither does a Bluetooth speaker this one plays to (ADR 0154).
 func TestAutoOffPhoneConnected(t *testing.T) {
 	t.Parallel()
 

@@ -484,7 +484,7 @@ from the device's status, the delay line holds back only what is left of the lea
 after that, and the row says `late` while the device plays later than the group.
 
 Bluetooth speakers and headphones are outputs of kind `bluetooth`
-([ADR 0153](../decisions/0153-bluetooth-speakers-as-outputs.md)). soundtapd pairs a device the
+([ADR 0154](../decisions/0154-bluetooth-speakers-as-outputs.md)). soundtapd pairs a device the
 owner found with *Add a Bluetooth speaker* (the agent answers for that one device without a
 pairing window), connects its A2DP sink and writes the mix, scaled to the row's volume, into
 the pipe of bluez-alsa's PCM for it (`internal/btout`). bt.sh runs bluez-alsa with the

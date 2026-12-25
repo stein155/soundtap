@@ -352,7 +352,7 @@ func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time
 
 	switch {
 	case dev.Kind == multiroom.KindBluetooth && h.phone && dev.On:
-		// One role at a time (ADR 0153): the phone's link plays, the output's rests.
+		// One role at a time (ADR 0154): the phone's link plays, the output's rests.
 		release(dev)
 		dev.state = StatePhone
 	case dev.session != nil && !flowing:

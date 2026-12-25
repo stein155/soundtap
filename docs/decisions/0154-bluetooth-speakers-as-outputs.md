@@ -1,11 +1,11 @@
-# 0153. Bluetooth speakers and headphones play along as outputs, one role at a time
+# 0154. Bluetooth speakers and headphones play along as outputs, one role at a time
 
 Status: accepted — 2026-12-25
 
 ## Context
 
-[ADR 0151](0151-outputs-of-another-kind.md) made AirPlay speakers of other makers outputs of the
-speaker that leads, and [ADR 0152](0152-cast-devices-as-outputs.md) Cast devices. The owner
+[ADR 0152](0152-outputs-of-another-kind.md) made AirPlay speakers of other makers outputs of the
+speaker that leads, and [ADR 0153](0153-cast-devices-as-outputs.md) Cast devices. The owner
 asked for plain Bluetooth speakers as well: many homes have one, with nothing on it but
 Bluetooth. Every SoundTap model with Bluetooth only takes sound today: bluez-alsa runs as an
 A2DP sink, a phone is the source, and soundtapd's agent pairs a phone only inside the pairing

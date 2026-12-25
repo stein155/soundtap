@@ -144,7 +144,7 @@ func (s *Server) postMultiroomFind(w http.ResponseWriter, _ *http.Request) {
 
 // postMultiroomFindBluetooth has this speaker search for Bluetooth speakers and headphones in
 // pairing mode for a while (outputs.Hub.FindBluetooth). Switching one on pairs it: no press on
-// the speaker, as opening the pairing window takes none (ADR 0153). A model with Bluetooth
+// the speaker, as opening the pairing window takes none (ADR 0154). A model with Bluetooth
 // but no adapter found at boot has nothing to search with.
 func (s *Server) postMultiroomFindBluetooth(w http.ResponseWriter, r *http.Request) {
 	err := outputs.ErrNoBluetooth

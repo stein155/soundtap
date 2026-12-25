@@ -105,7 +105,7 @@ func startOutputs(ctx context.Context, wiring *audioWiring, tap *audioTap) *play
 }
 
 // btOutputsFile names the kept Bluetooth outputs, one address a line, for bt.sh and
-// bt-ctl.sh (ADR 0153): bt.sh starts bluealsa's source role while it names any, and the
+// bt-ctl.sh (ADR 0154): bt.sh starts bluealsa's source role while it names any, and the
 // phone code in both leaves those devices alone. In soundtapd's home on nv.
 const btOutputsFile = "bt-outputs"
 

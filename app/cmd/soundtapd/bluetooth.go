@@ -144,7 +144,7 @@ func wireBluetoothPair(
 		speaker.OnBluetoothPaired(func() bool {
 			m, _ := filepath.Glob(btPairedInfo) // the pattern is fixed and valid
 
-			// A Bluetooth speaker this one plays to is no phone (ADR 0153).
+			// A Bluetooth speaker this one plays to is no phone (ADR 0154).
 			return slices.ContainsFunc(m, func(info string) bool {
 				return !btOutputAddr(filepath.Base(filepath.Dir(info)))
 			})

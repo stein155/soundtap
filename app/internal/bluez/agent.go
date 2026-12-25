@@ -102,7 +102,7 @@ type Hooks struct {
 	// the func it returns, if any, runs on its own goroutine.
 	PhoneLeft func(back <-chan struct{}) func()
 	// Output reports whether a device is a Bluetooth output: a speaker this one plays to
-	// (ADR 0153). An output is no phone: its link takes nothing over and is never taken
+	// (ADR 0154). An output is no phone: its link takes nothing over and is never taken
 	// over, its departure ends nothing, and clearing the pairings leaves it. Called
 	// without the agent's lock.
 	Output func(device dbus.ObjectPath) bool
@@ -231,7 +231,7 @@ const expectFor = time.Minute
 
 // Expect has the agent answer yes for device while soundtapd pairs it as an output: the
 // owner picked that device on the Group page, and this speaker calls it, so no pairing
-// window opens and the speaker stays unfound (ADR 0153). An old device that asks for a PIN
+// window opens and the speaker stays unfound (ADR 0154). An old device that asks for a PIN
 // gets 0000. The func it returns ends that; so does the next Expect.
 func (a *Agent) Expect(device dbus.ObjectPath) func() {
 	a.mu.Lock()
@@ -604,7 +604,7 @@ func (a *Agent) agentMethods() map[string]any {
 			return a.decide("DisplayPasskey")
 		},
 		// The code an old device without a keypad asks for; only an output being paired
-		// is given one (ADR 0153), the same that device's manual names.
+		// is given one (ADR 0154), the same that device's manual names.
 		"RequestPinCode": func(device dbus.ObjectPath) (string, *dbus.Error) {
 			return outputPIN, a.decideFor(device, "RequestPinCode", "")
 		},

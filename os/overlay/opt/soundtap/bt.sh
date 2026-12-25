@@ -37,7 +37,7 @@ BT_OUT=${LOG}
 # the daemons' own and stop_bt_stack's kill reaches them. A missing user starts neither:
 # falling back to root would silently undo that decision.
 BLUEALSA_USER=${BLUEALSA_USER:-bluealsa}
-# Bluetooth speakers and headphones the speaker plays to (ADR 0153): soundtapd keeps their
+# Bluetooth speakers and headphones the speaker plays to (ADR 0154): soundtapd keeps their
 # addresses here, one a line, and removes the file when there are none. While there are any,
 # bluealsa also takes the A2DP source role. Not otherwise: a stack that only receives is the
 # one every speaker ran before, and the source role adds nothing a phone needs.
@@ -167,7 +167,7 @@ stop_bt_stack() {
 
 # follow_role starts bluealsa again when the role it runs with is no longer the one wanted: the
 # first Bluetooth speaker was kept, or the last one forgotten. Never while a phone streams or
-# Bluetooth is selected (ADR 0153: one role at a time, and a phone plays first): the restart
+# Bluetooth is selected (ADR 0154: one role at a time, and a phone plays first): the restart
 # waits until the phone is done. bluetoothd keeps running: a speaker that was only found, not
 # yet paired, lives in its memory alone, and the pairing soundtapd is about to start needs it.
 # bluealsa registers its endpoints with the running bluetoothd again when it starts. A phone

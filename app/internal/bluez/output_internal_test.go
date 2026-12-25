@@ -10,7 +10,7 @@ import (
 	"github.com/godbus/dbus/v5"
 )
 
-// outputHooks has the device at output be a Bluetooth output (ADR 0153).
+// outputHooks has the device at output be a Bluetooth output (ADR 0154).
 func outputHooks(output dbus.ObjectPath) Hooks {
 	hooks := noHooks()
 	hooks.Output = func(device dbus.ObjectPath) bool { return device == output }

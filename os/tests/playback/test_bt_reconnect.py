@@ -25,7 +25,7 @@ def reconnect(  # noqa: PLR0913 # one knob per case below
     """Run `bt-ctl.sh reconnect`. devices: [(n, mtime, trusted)]. Return the addresses connected to.
 
     The stub bluetoothctl reports a connected device once `connects_after` connect calls were made.
-    outputs are the devices soundtapd plays to (ADR 0153), listed in lower case as a check that
+    outputs are the devices soundtapd plays to (ADR 0154), listed in lower case as a check that
     the match ignores case; with output_connected the first of them is connected throughout.
     """
     with tempfile.TemporaryDirectory() as d:

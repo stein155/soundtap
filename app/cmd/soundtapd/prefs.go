@@ -230,7 +230,7 @@ func autoOffHasActivity(snap *speakerstate.StatusSnapshot, phoneConnected bool, 
 }
 
 // bluetoothPhoneConnection reports whether a phone is connected and whether BlueZ answered. A
-// Bluetooth speaker this one plays to is no phone (ADR 0153).
+// Bluetooth speaker this one plays to is no phone (ADR 0154).
 func bluetoothPhoneConnection(ctx context.Context) (bool, bool) {
 	ctx, cancel := context.WithTimeout(ctx, bluetoothAskTimeout)
 	defer cancel()
@@ -277,7 +277,7 @@ func bluetoothPhoneConnected(ctx context.Context) bool {
 }
 
 // phoneConnected reports whether one of devices is connected and no Bluetooth speaker this
-// one plays to, as output tells by address (ADR 0153).
+// one plays to, as output tells by address (ADR 0154).
 func phoneConnected(devices []btctl.Device, output func(addr string) bool) bool {
 	return slices.ContainsFunc(devices, func(d btctl.Device) bool { return d.Connected && !output(d.Address) })
 }

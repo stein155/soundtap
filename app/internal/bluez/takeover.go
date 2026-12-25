@@ -50,7 +50,7 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 	}
 
 	a.loop.seen[sig.Body[0].(dbus.ObjectPath)] = a.loop.gen //nolint:forcetypeassert // transportDevice checked it
-	// An output's link is this speaker's own call (ADR 0153): it takes nothing over.
+	// An output's link is this speaker's own call (ADR 0154): it takes nothing over.
 	if a.isOutput(newcomer) {
 		return
 	}

@@ -17,7 +17,7 @@ LOG=/run/soundtap/log.fifo
 [ -p "${LOG}" ] || LOG=/tmp/soundtap.log
 
 BT_STATE=${BT_STATE:-/var/lib/bluetooth}
-# Bluetooth speakers the speaker plays to (ADR 0153), one address a line. soundtapd connects,
+# Bluetooth speakers the speaker plays to (ADR 0154), one address a line. soundtapd connects,
 # keeps and forgets them; nothing here calls, drops or trims them.
 BT_OUTPUTS=${BT_OUTPUTS:-/mnt/nv/soundtap/bt-outputs}
 is_output() { grep -qiFx -- "$1" "${BT_OUTPUTS}" 2>/dev/null; } # no file: no outputs
