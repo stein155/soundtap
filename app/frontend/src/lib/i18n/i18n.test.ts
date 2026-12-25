@@ -224,13 +224,13 @@ describe('isSupportedLang', () => {
 // Romanian buttons keep the short imperative (Deschide, Alege) its apps use.
 describe('one voice per language', () => {
   const OTHER_VOICE: Record<string, string> = {
-    de: 'du|Du|dich|dir|dein\\p{L}*|Tippe|Starte|Öffne|wähle|Ziehe|Schicke|Füge',
-    fr: 'tu|ton|ta|tes|toi',
-    hu: 'Koppints|Indítsd|Nyisd|válaszd|Húzd|dugd|Küldd|Add|megteheted|szeretnéd',
-    ro: 'tale|tău|tăi|Repornește difuzorul\\.|Deschide Wi-Fi și|Scoate|Trimite pachetul|Adaugă-l|Încearcă|urmărește-l',
+    de: 'du|Du|dich|dir|dein\\p{L}*|kannst|musst|hast|bist|willst|[Tt]ippe|[Ss]tarte|[Öö]ffne|[Ww]ähle|Ziehe|Schicke|Füge',
+    fr: 'tu|ta|tes|toi|te',
+    hu: 'Koppints|Indítsd|Nyisd|válaszd|Húzd|dugd|Küldd|Add|Állítsd|megteheted|szeretnéd|választhatsz|számítógéped|telefonod',
+    ro: 'tale|tău|tăi|vrei|poți|apeși|te-ai|l-ai|Setează|Actualizează acest|Caută podcastul|Repornește difuzorul\\.|Deschide Wi-Fi și|Scoate|Trimite pachetul|Adaugă-l|Încearcă|urmărește-l',
     el: 'σου',
     sl: 'izbereš',
-    pt: 'ficheiro|telemóvel|coluna|definições|Num|router|comando',
+    pt: 'ficheiro|telemóvel|coluna|definições|[Nn]um|[Nn]uma|router|comando remoto|comando à distância',
   };
 
   it.each(Object.entries(OTHER_VOICE))('%s keeps to one form', (lang, words) => {
