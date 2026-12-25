@@ -15,7 +15,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/favorites"
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/web"
@@ -900,5 +902,80 @@ func TestRestoreKeepsTheEpisodesOfAPresetShow(t *testing.T) {
 
 	if got := after["progress"]; len(got) != 1 || got[0]["id"] != "1" {
 		t.Errorf("progress after the restore %+v, want episode 1", got)
+	}
+}
+
+// A store that could not be read holds nothing in memory, though its file may be intact. An
+// export of it would carry an empty list or the defaults, and restoring that file would wipe
+// what the owner had: the export is refused instead.
+func TestBackupRefusedOverAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"favorites.json", "settings.json"} {
+		dir := t.TempDir()
+
+		// A directory: EISDIR, so the store is read-only.
+		err := os.Mkdir(filepath.Join(dir, name), 0o700)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		srv, _, _ := newServerAt(t, dir)
+
+		rec := do(t, srv.Handler(), "GET", "/api/backup", "")
+		if rec.Code != http.StatusInternalServerError {
+			t.Errorf("%s unreadable: export = %d, want 500 rather than a file without it; body %.200s",
+				name, rec.Code, rec.Body)
+		}
+	}
+
+	// presets.json is soundtapd's: what opening it found reaches the server as PresetsLoadErr.
+	srv, _, _ := newServerAt(t, t.TempDir())
+	srv.ReconfigureForTest(func(o *web.Options) {
+		o.Health.PresetsLoadErr = func() error { return fmt.Errorf("%w: EIO", atomicjson.ErrUnreadable) }
+	})
+
+	rec := do(t, srv.Handler(), "GET", "/api/backup", "")
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("presets.json unreadable: export = %d, want 500 rather than a file with no presets", rec.Code)
+	}
+}
+
+// A speaker follows at most podcasts.MaxShows shows. A restore follows the backup's shows, and
+// one more than the list takes is not followed: the result names it, so the owner knows.
+func TestRestoreSaysWhichPodcastsItCouldNotFollow(t *testing.T) {
+	t.Parallel()
+
+	handler, _ := newServer(t)
+
+	var saved map[string]any
+
+	decodeBody(t, do(t, handler, "GET", "/api/backup", ""), &saved)
+
+	shows := make([]any, 0, podcasts.MaxShows+1)
+	for i := range podcasts.MaxShows + 1 {
+		shows = append(shows, map[string]any{
+			"feed": fmt.Sprintf("https://feeds.example.org/%d.xml", i), "name": fmt.Sprintf("Show %d", i),
+			"updated": time.Now().UnixMilli(),
+		})
+	}
+
+	saved["podcasts"] = map[string]any{"shows": shows, "progress": []any{}}
+	file, _ := json.Marshal(saved) //nolint:errchkjson // maps of plain values
+
+	rec := do(t, handler, "POST", "/api/restore", string(file))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restore: %d %s", rec.Code, rec.Body)
+	}
+
+	var result struct {
+		NotFollowed []string `json:"podcastsNotFollowed"`
+	}
+
+	decodeBody(t, rec, &result)
+
+	want := []string{fmt.Sprintf("Show %d", podcasts.MaxShows)}
+	if !slices.Equal(result.NotFollowed, want) {
+		t.Errorf("restore result names %q as not followed, want %q; body %s", result.NotFollowed, want, rec.Body)
 	}
 }
