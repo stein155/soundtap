@@ -8,6 +8,7 @@ package speaker
 
 import (
 	"errors"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -134,7 +135,8 @@ func CheckPreset(name, logo string) error {
 // FitPreset is a name and a logo a preset can hold (CheckPreset), for a preset the speaker
 // stores from what plays, whose name no client typed: a file's title, a track, nothing at
 // all. A control character becomes a space and the name is cut to its longest; the first of
-// names that is not empty then is the name. A logo CheckPreset refuses goes. A client's own
+// names that is not empty then is the name. An address loses its user, password and query,
+// which the display and MQTT would show. A logo CheckPreset refuses goes. A client's own
 // name is refused instead, so it learns why.
 func FitPreset(logo string, names ...string) (string, string) {
 	for _, name := range names {
@@ -145,6 +147,12 @@ func FitPreset(logo string, names ...string) (string, string) {
 
 			return r // Map writes an invalid byte as U+FFFD
 		}, name))
+
+		u, err := url.Parse(name)
+		if err == nil && u.Host != "" && (u.User != nil || u.RawQuery != "" || u.ForceQuery) {
+			name = u.Host + u.EscapedPath()
+		}
+
 		if runes := []rune(name); len(runes) > maxPresetNameRunes {
 			name = strings.TrimSpace(string(runes[:maxPresetNameRunes]))
 		}
