@@ -166,11 +166,12 @@ export function Checks(props: Props): ReactElement {
               <View key={c.id} role="group" aria-label={t(says)} style={line}>
                 <StatusCard
                   icon={
-                    <Icon.warning
-                      width="22"
-                      height="22"
-                      style={c.status === 'fail' ? { color: color.danger } : undefined}
-                    />
+                    // A fail in red and in its own shape: red alone is lost on some eyes.
+                    c.status === 'fail' ? (
+                      <Icon.warning width="22" height="22" style={{ color: color.danger }} />
+                    ) : (
+                      <Icon.info width="22" height="22" />
+                    )
                   }
                 >
                   {`${t(says)} ${t(todo)}`}
