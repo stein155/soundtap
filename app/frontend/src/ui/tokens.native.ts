@@ -6,7 +6,7 @@
 import { Appearance, Platform } from 'react-native';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { dark, light } from './palette';
-import { startInsets } from './startInsets';
+import { barClear, startInsets } from './startInsets';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- React Native's style types take a number where the web's take a CSS string
 export const css = (value: string): number => value as unknown as number;
@@ -78,7 +78,7 @@ export const insetBottom = edge.bottom;
 export const safeTop = (px: number): number => px + insetTop;
 export const safeBottom = (px: number): number => px + insetBottom;
 export const safeBottomPad = (px: number, clear: number): number =>
-  px + Math.max(0, insetBottom - clear);
+  px + Math.max(0, insetBottom - barClear(Platform.OS, insetBottom, clear));
 export const pullBottom = (px: number): number => -px - insetBottom;
 
 // The docked bars stand in the app's column, under the page: the page ends at their top,
