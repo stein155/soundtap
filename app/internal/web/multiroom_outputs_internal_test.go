@@ -22,10 +22,17 @@ const airplayRow = "airplay-aabbccddeeff"
 
 // fakeOutputs is one AirPlay speaker, and what was asked of it.
 type fakeOutputs struct {
-	row   multiroom.Client
-	err   error
-	finds int
-	calls []string
+	row    multiroom.Client
+	err    error
+	finds  int
+	calls  []string
+	closed bool
+}
+
+func (f *fakeOutputs) Close() error {
+	f.closed = true
+
+	return nil
 }
 
 func (f *fakeOutputs) Rows() []multiroom.Client { return []multiroom.Client{f.row} }

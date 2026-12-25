@@ -1044,3 +1044,30 @@ func TestCastPlaysLateUntilItsBufferAllows(t *testing.T) {
 		t.Fatalf("state %q 2 s late", state)
 	}
 }
+
+// A factory reset closes the hub before it removes outputs.json: a change after that, or one
+// not saved yet, must not write the file back before the restart.
+func TestClosedHubWritesNoFile(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+	hub, _ := newHub(t, path)
+
+	err := hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = hub.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = hub.SetDelay(kitchen, 40)
+	hub.keep(t.Context())
+
+	_, err = os.Stat(path)
+	if !os.IsNotExist(err) {
+		t.Errorf("a closed hub wrote %s: %v", path, err)
+	}
+}
