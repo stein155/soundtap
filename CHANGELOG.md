@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.50] - 2026-12-25
+
 ### Added
 
 - Group: a phone or TV with the Snapcast app, or a computer with snapclient, can play along with your speakers. While a speaker leads a group, the Snapcast app finds it by its name. The device then shows up on the Group page under *Other devices*, where you add it to the group, set its volume, mute it, or forget it once it is gone. It does not play until you add it. `GET /api/multiroom` now gives each row's `kind`, and `DELETE /api/multiroom/clients/{id}` forgets a device.
