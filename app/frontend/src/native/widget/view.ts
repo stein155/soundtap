@@ -99,7 +99,7 @@ function playing(now: NowPlaying | null, presets: (Preset | null)[], t: Translat
     markColor: stationColor(isStation ? shown.title : null),
     input: artwork.kind === 'station' || artwork.kind === 'speaker' ? null : artwork.kind,
     button: controllable(shown) && transport !== 'play' ? transport : null,
-    phone: artwork.kind === 'bluetooth' || now?.podcast !== undefined,
+    phone: artwork.kind === 'bluetooth' || !!now?.podcast,
   };
 }
 
