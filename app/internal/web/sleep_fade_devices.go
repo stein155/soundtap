@@ -133,6 +133,18 @@ func (s *Server) giveDevices(ctx context.Context, devices map[string]*fadedLevel
 
 	levels := s.deviceLevels(ctx)
 
+	// An output switched off since, or hung up on by its device, keeps the level the fade
+	// left it at for the next time it plays: it gets its own back as well.
+	if s.outputs != nil {
+		rows := s.outputs.Rows()
+		for i := range rows {
+			row := &rows[i]
+			if _, listed := levels[row.ID]; !listed {
+				levels[row.ID] = snapcast.Volume{Percent: row.Percent, Muted: row.Muted}
+			}
+		}
+	}
+
 	for row, device := range devices {
 		level, listed := levels[row]
 		if !listed || level.Muted || !device.ours(level.Percent) || level.Percent == device.from {
