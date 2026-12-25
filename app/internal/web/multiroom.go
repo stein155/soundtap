@@ -6,13 +6,17 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
+	"net/netip"
 	"path/filepath"
 	"regexp"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/snapcast"
+	"github.com/stein155/soundtap/app/internal/snapcontrol"
 )
 
 // multiroomStatusTimeout bounds the reads behind GET /api/multiroom.
@@ -30,6 +34,11 @@ func (s *Server) getMultiroom(w http.ResponseWriter, r *http.Request) {
 		s.multiroomActive(multiroom.HasListener(status, s.snapclientID, s.deviceIP))
 	}
 
+	writeJSON(w, http.StatusOK, s.multiroomRows(status))
+}
+
+// multiroomRows is the list GET /api/multiroom gives for status.
+func (s *Server) multiroomRows(status snapcast.Status) []multiroom.Client {
 	names := map[string]string{}
 	for _, dev := range s.knownDevices(new(Device)) {
 		names[dev.ID] = dev.Name
@@ -48,7 +57,17 @@ func (s *Server) getMultiroom(w http.ResponseWriter, r *http.Request) {
 	leader, leaderID := s.Follow()
 	multiroom.MarkLeader(rows, leader, leaderID)
 
-	writeJSON(w, http.StatusOK, rows)
+	return rows
+}
+
+// snapcastRows is what the Snapcast control stand-in answers from: the same list.
+func (s *Server) snapcastRows(ctx context.Context) ([]multiroom.Client, error) {
+	status, err := s.multiroom.GetStatus(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("multiroom status: %w", err)
+	}
+
+	return s.multiroomRows(status), nil
 }
 
 func (s *Server) putMultiroomVolume(w http.ResponseWriter, r *http.Request) {
@@ -172,6 +191,45 @@ func (s *Server) serveOthers(ctx context.Context, leads bool) {
 
 	if leads {
 		multiroom.OpenStream(ctx)
+	}
+
+	s.serveControl(ctx, leads)
+}
+
+// serveControl runs the read-only Snapcast control stand-in on this speaker's IPv4 address
+// while it leads, for the Snapcast app, which shows its play button only while it holds a
+// control connection (package snapcontrol).
+// ponytail: the address is read when it starts; a new address while leading takes the next
+// group.
+func (s *Server) serveControl(ctx context.Context, leads bool) {
+	if s.snapControl == nil {
+		return
+	}
+
+	if !leads {
+		s.snapControl.Stop()
+
+		return
+	}
+
+	if s.snapControl.Listening() || s.selfAddress == nil {
+		return
+	}
+
+	addr, err := netip.ParseAddr(s.selfAddress(ctx))
+	if err != nil || !addr.Is4() {
+		return
+	}
+
+	// Tried again every tick; logged once until it works.
+	err = s.snapControl.Start(net.JoinHostPort(addr.String(), snapcontrol.Port))
+	if err != nil && err.Error() != s.snapControlErr {
+		s.log.Warn("snapcast control stand-in", "err", err)
+	}
+
+	s.snapControlErr = ""
+	if err != nil {
+		s.snapControlErr = err.Error()
 	}
 }
 

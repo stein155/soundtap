@@ -20,6 +20,17 @@ next to the speakers, and later other kinds of device too.
   firewall's `snap_open` set, from the home network's addresses only and never from the setup
   network; the entry runs out 10 minutes after the speaker stops leading. The control port and
   Snapweb stay closed.
+- **A read-only control port while it leads.** The Snapcast app on Android shows its play
+  button only while it holds a connection to the control port, the stream port + 1, and asks
+  `Server.GetStatus` there. snapserver's control port stays on 127.0.0.1, because it takes writes
+  from anyone who reaches it. soundtapd listens on the speaker's own IPv4 address, port 1705,
+  while it leads (also in `snap_open`), parses each line itself and answers only
+  `Server.GetStatus` and `Server.GetRPCVersion`; every other method, batches and anything that
+  is not JSON get an error, and nothing reaches snapserver. The status is built from the rows of
+  `GET /api/multiroom`, with MAC, OS and architecture left empty, so it shows nothing the API
+  does not. At most 4 connections, 20 requests per 10 seconds each, lines up to 4 KiB, and 5
+  minutes idle. The app's player plays from the stream port on its own: it needs no
+  notifications or writes on the control port.
 - **A device plays only once it is added.** A connected client that is not a SoundTap speaker
   and is outside the leader's group is muted by soundtapd; adding it to the group unmutes it. A
   muted outsider does not count as a listener, so it alone never keeps a speaker leading.

@@ -36,6 +36,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/scenes"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/sleeptimer"
+	"github.com/stein155/soundtap/app/internal/snapcontrol"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/spotify"
@@ -88,33 +89,37 @@ type Server struct {
 	startCalibration func() error
 	// peerGone, when set, replaces the package probe for this server only: a test's
 	// stub must not be visible to a takeOverIfGone left running by another test.
-	peerGone     func(Device) bool
-	peer         peerHooks   // the asks of peer speakers; zero is the real ones
-	peerNet      *peerNet    // how requests reach peer speakers
-	btPresent    func() bool // bluetoothAdapter when nil; a test fakes it
-	clockSync    func() bool // clocksync.Synced when nil; a test fakes it
-	tunein       *tunein.Client
-	backend      Backend
-	scan         wifiScanCache
-	settings     *settings.Store
-	mdns         Hostnamer
-	mdnsMu       sync.Mutex // guards mdns (set after serving starts, once the IP is known)
-	mqtt         MQTTBridge
-	update       *update.Manager        // release lookup and the release install
-	np           *nowplaying.Enricher   // live track/artist/cover for playing stations
-	spotifyTrack atomic.Pointer[string] // the URI of what Spotify plays, from librespot's hook
-	log          *slog.Logger
-	version      string
-	homeDir      string
-	startedAt    time.Time
-	health       healthCache                   // the last /api/health reading (health.go)
-	ui           http.Handler                  // serves the embedded dist bundle
-	proxy        *http.Client                  // for the same-origin TuneIn / logo proxies
-	hub          *hub                          // pushes live state to browsers over SSE (/api/events)
-	household    *household.Household          // every speaker's live state on one stream (/api/household/events)
-	setupMode    func() error                  // optional on-speaker callback: drop into provisioning / setup AP
-	wifiProfiles func() ([]WifiProfile, error) // optional: Wi-Fi networks the speaker remembers
-	forgetWifi   func(id string) error         // optional: drop one of them
+	peerGone  func(Device) bool
+	peer      peerHooks   // the asks of peer speakers; zero is the real ones
+	peerNet   *peerNet    // how requests reach peer speakers
+	btPresent func() bool // bluetoothAdapter when nil; a test fakes it
+	clockSync func() bool // clocksync.Synced when nil; a test fakes it
+	tunein    *tunein.Client
+	backend   Backend
+	scan      wifiScanCache
+	settings  *settings.Store
+	mdns      Hostnamer
+	mdnsMu    sync.Mutex // guards mdns (set after serving starts, once the IP is known)
+	// The read-only Snapcast control port for other devices while this speaker leads, and
+	// its last start error; both only touched by the multiroom watch.
+	snapControl    *snapcontrol.Server
+	snapControlErr string
+	mqtt           MQTTBridge
+	update         *update.Manager        // release lookup and the release install
+	np             *nowplaying.Enricher   // live track/artist/cover for playing stations
+	spotifyTrack   atomic.Pointer[string] // the URI of what Spotify plays, from librespot's hook
+	log            *slog.Logger
+	version        string
+	homeDir        string
+	startedAt      time.Time
+	health         healthCache                   // the last /api/health reading (health.go)
+	ui             http.Handler                  // serves the embedded dist bundle
+	proxy          *http.Client                  // for the same-origin TuneIn / logo proxies
+	hub            *hub                          // pushes live state to browsers over SSE (/api/events)
+	household      *household.Household          // every speaker's live state on one stream (/api/household/events)
+	setupMode      func() error                  // optional on-speaker callback: drop into provisioning / setup AP
+	wifiProfiles   func() ([]WifiProfile, error) // optional: Wi-Fi networks the speaker remembers
+	forgetWifi     func(id string) error         // optional: drop one of them
 	// optional on-speaker callback: run the full reset and restart into setup
 	hardwareReset    func() error
 	port             uint16       // this speaker's advertised API port; 0 means 80

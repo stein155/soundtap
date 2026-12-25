@@ -121,8 +121,8 @@ func TestAllowFollowerRunsNftOncePerRefresh(t *testing.T) {
 	}
 }
 
-// While the speaker leads, its stream port is opened to the LAN for other Snapcast devices:
-// one nft run per refresh, in the port set the filter accepts from the speaker's own subnets.
+// While the speaker leads, its stream port and the control stand-in's are opened to the LAN
+// for other Snapcast devices: one nft run per port and refresh, in the port set the filter accepts from the speaker's own subnets.
 func TestOpenStreamPutsThePortInSnapOpen(t *testing.T) {
 	t.Parallel()
 
@@ -138,7 +138,10 @@ func TestOpenStreamPutsThePortInSnapOpen(t *testing.T) {
 		list.open(context.Background())
 	}
 
-	want := [][]string{{"add", "element", "inet", "filter", "snap_open", "{", "1704", "timeout", "10m", "}"}}
+	want := [][]string{
+		{"add", "element", "inet", "filter", "snap_open", "{", "1704", "timeout", "10m", "}"},
+		{"add", "element", "inet", "filter", "snap_open", "{", "1705", "timeout", "10m", "}"},
+	}
 	if !slices.EqualFunc(got, want, slices.Equal[[]string]) {
 		t.Fatalf("argv %v, want %v", got, want)
 	}

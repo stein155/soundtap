@@ -20,8 +20,10 @@ table inet filter {
 	}
 
 	# Ports open to the speaker's own subnets while it leads a group, for other Snapcast
-	# devices (a phone, a TV, a computer) that found it: soundtapd refreshes the entry while it
-	# leads (internal/multiroom OpenStream), and it runs out 10 minutes after.
+	# devices (a phone, a TV, a computer) that found it: the stream (1704) and soundtapd's
+	# read-only control stand-in (1705; snapserver's own control port stays on loopback).
+	# soundtapd refreshes the entries while it leads (internal/multiroom OpenStream), and they
+	# run out 10 minutes after.
 	set snap_open {
 		type inet_service
 		flags timeout

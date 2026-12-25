@@ -21,6 +21,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/recent"
 	"github.com/stein155/soundtap/app/internal/scenes"
 	"github.com/stein155/soundtap/app/internal/settings"
+	"github.com/stein155/soundtap/app/internal/snapcontrol"
 	"github.com/stein155/soundtap/app/internal/tunein"
 	"github.com/stein155/soundtap/app/internal/update"
 	"github.com/stein155/soundtap/app/internal/upnp"
@@ -152,6 +153,7 @@ func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd p
 	srv.peerNet = newPeerNet()
 	srv.household = newHousehold(srv, opts.Log.With("comp", "household"))
 	srv.recovery = install.LoadRecovery(opts.Home, flash.ReadCmdline)
+	srv.snapControl = snapcontrol.New(srv.snapcastRows, opts.Log.With("comp", "snapcontrol"))
 	srv.configure(&opts)
 
 	return srv

@@ -8,7 +8,8 @@
 # is answered only from the speaker's own subnets: refused before lan-allow.sh adds the
 # subnet, accepted after, and still refused from a routed address; then the same over IPv6
 # with lan_nets6. Then the Snapcast stream port (1704), only for followers that are also on
-# the speaker's own subnets, then for any device on them while the speaker leads (snap_open),
+# the speaker's own subnets, then for any device on them while the speaker leads (snap_open,
+# with the control stand-in on 1705),
 # and marked DSCP AF41 on its way out, and the ST20 BCO
 # bootloader's TFTP replies, only on its own link (bcoboot0). Needs root and nft:
 #   docker run --rm --privileged -v "$PWD":/w alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc sh /w/os/tests/wifi/firewall_setup_ap_test.sh
@@ -127,12 +128,12 @@ printf 'add element inet filter lan_nets6 { "wlan0" . 2001:db8:50::/64 }\n' | sp
 # build could, for an address that is not.
 printf 'add element inet filter snap_followers { 192.168.50.10, 198.51.100.7 }\nadd element inet filter snap_followers6 { 2001:db8:50::10, 2001:db8:77::7 }\n' \
 	| spk nft -f -
-stream() { # <family 4|6> <source> <speaker address>: does a TCP connection to 1704 carry data?
+stream() { # <family 4|6> <source> <speaker address> [port, 1704]: does a TCP connection carry data?
 	rm -f /tmp/got
-	spk timeout 4 socat -u "TCP$1-LISTEN:1704,reuseaddr" OPEN:/tmp/got,creat &
+	spk timeout 4 socat -u "TCP$1-LISTEN:${4:-1704},reuseaddr" OPEN:/tmp/got,creat &
 	recv=$!
 	sleep 1
-	echo probe | socat -u - "TCP$1:$3:1704,bind=$2,connect-timeout=2" 2>/dev/null || true
+	echo probe | socat -u - "TCP$1:$3:${4:-1704},bind=$2,connect-timeout=2" 2>/dev/null || true
 	wait "${recv}" || true
 	[ -s /tmp/got ]
 }
@@ -156,7 +157,16 @@ ip -6 addr add 2001:db8:50::11/64 dev lan nodad
 # shellcheck disable=SC2310 # the probe's status is what this test checks
 stream 4 192.168.50.11 192.168.50.1 && { echo "1704 from another device before snap_open: accepted"; fail=1; } \
 	|| echo "1704 from another device before snap_open: dropped"
-printf 'add element inet filter snap_open { 1704 timeout 10m }\n' | spk nft -f -
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+stream 4 192.168.50.11 192.168.50.1 1705 && { echo "1705 from another device before snap_open: accepted"; fail=1; } \
+	|| echo "1705 from another device before snap_open: dropped"
+printf 'add element inet filter snap_open { 1704 timeout 10m, 1705 timeout 10m }\n' | spk nft -f -
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+{ stream 4 192.168.50.11 192.168.50.1 1705 && echo "1705 from another device in snap_open: accepted"; } \
+	|| { echo "1705 from another device in snap_open: DROPPED"; fail=1; }
+# shellcheck disable=SC2310 # the probe's status is what this test checks
+stream 4 192.168.42.10 192.168.42.1 1705 && { echo "1705 in snap_open from the setup AP: accepted"; fail=1; } \
+	|| echo "1705 in snap_open from the setup AP: dropped"
 # shellcheck disable=SC2310 # the probe's status is what this test checks
 { stream 4 192.168.50.11 192.168.50.1 && echo "1704 from another device in snap_open: accepted"; } \
 	|| { echo "1704 from another device in snap_open: DROPPED"; fail=1; }

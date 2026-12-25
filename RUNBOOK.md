@@ -86,7 +86,9 @@ port lets in an address that asked first with `POST /api/multiroom/listen` from 
 address (refused while the speaker follows another); the entry lasts 10 minutes unless it is
 asked again. While the speaker leads a group it also announces `_snapcast._tcp` as
 `Snapcast <name>` and opens the port to the whole home network (the `snap_open` set, renewed
-every minute, gone 10 minutes after it stops leading). Connected SoundTap speakers, laptops and
+every minute, gone 10 minutes after it stops leading), and answers `Server.GetStatus` read-only
+on port 1705 of its own IPv4 address, which the Snapcast app needs before it plays
+([ADR 0151](docs/decisions/0151-other-snapcast-devices-in-a-group.md)). Connected SoundTap speakers, laptops and
 other clients are listed by `GET /api/multiroom` with their `kind`, and
 `PUT /api/multiroom/clients/{id}/membership` and `PUT /api/multiroom/clients/{id}/volume` set
 grouping, volume and mute; `DELETE /api/multiroom/clients/{id}` forgets another device that is

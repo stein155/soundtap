@@ -182,8 +182,9 @@ func (l *allowList) add(ctx context.Context, addr netip.Addr) {
 	l.put(ctx, set, addr.String())
 }
 
-// streamPorts are the ports OpenStream opens: snapserver's stream.
-var streamPorts = []string{"1704"} //nolint:gochecknoglobals // the filter's own list
+// streamPorts are the ports OpenStream opens: snapserver's stream, and the read-only control
+// stand-in on 1705 (package snapcontrol).
+var streamPorts = []string{"1704", "1705"} //nolint:gochecknoglobals // the filter's own list
 
 // OpenStream lets every host on the speaker's own subnets reach the stream port for 10
 // minutes: the production filter accepts it from lan_nets and lan_nets6 while the port is in

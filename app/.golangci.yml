@@ -152,6 +152,9 @@ linters:
             ignore: true
           - pkg: internal/tunein
             ignore: true
+          # snapserver's control protocol mixes stream_id with camelCase.
+          - pkg: internal/snapcontrol
+            ignore: true
     varnamelen:
       # Go's conventional one-letter names for the parameter types every handler and test has.
       ignore-type-assert-ok: true
