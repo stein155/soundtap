@@ -20,8 +20,10 @@ SOUNDTAPD_LICENSE_FILES = LICENSE frontend/THIRD_PARTY_LICENSES.txt \
 	vendor/github.com/eclipse/paho.mqtt.golang/edl-v10 \
 	vendor/github.com/godbus/dbus/v5/LICENSE \
 	vendor/github.com/gorilla/websocket/LICENSE \
+	vendor/golang.org/x/crypto/LICENSE \
 	vendor/golang.org/x/net/LICENSE \
-	vendor/golang.org/x/sync/LICENSE
+	vendor/golang.org/x/sync/LICENSE \
+	vendor/golang.org/x/sys/LICENSE
 # Each target names its binary after itself, so no BIN_NAME: golang-package refuses one
 # alongside a second target. soundtap-root is the root helper init starts beside
 # soundtapd, which runs as its own user (ADR 0066).

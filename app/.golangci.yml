@@ -78,6 +78,7 @@ linters:
             - github.com/eclipse/paho.mqtt.golang
             - github.com/godbus/dbus/v5
             - github.com/gorilla/websocket
+            - golang.org/x/crypto/chacha20poly1305
             - golang.org/x/net/proxy
             - golang.org/x/sync/semaphore
             - golang.org/x/sys/unix
@@ -87,6 +88,7 @@ linters:
         - module: github.com/eclipse/paho.mqtt.golang
         - module: github.com/godbus/dbus/v5
         - module: github.com/gorilla/websocket
+        - module: golang.org/x/crypto
         - module: golang.org/x/net
         - module: golang.org/x/sync
         - module: golang.org/x/sys

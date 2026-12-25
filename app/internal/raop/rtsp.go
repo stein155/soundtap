@@ -161,23 +161,14 @@ func (c *rtsp) call(ctx context.Context, method, target, header string, body []b
 
 	c.seq++
 
-	var req strings.Builder
-
-	fmt.Fprintf(&req, "%s %s RTSP/1.0\r\nCSeq: %d\r\n%s%s", method, target, c.seq, c.common, header)
-
+	header = c.common + header
 	if c.session != "" {
-		fmt.Fprintf(&req, "Session: %s\r\n", c.session)
+		header += "Session: " + c.session + "\r\n"
 	}
-
-	if len(body) > 0 {
-		fmt.Fprintf(&req, "Content-Length: %d\r\n", len(body))
-	}
-
-	req.WriteString("\r\n")
 
 	_ = c.conn.SetWriteDeadline(time.Now().Add(callTimeout))
 
-	_, err := c.conn.Write(append([]byte(req.String()), body...))
+	_, err := c.conn.Write(request(method, target, c.seq, header, body))
 	if err != nil {
 		return answer{}, fmt.Errorf("%s: %w", method, err)
 	}
@@ -197,6 +188,21 @@ func (c *rtsp) call(ctx context.Context, method, target, header string, body []b
 			return answer{}, fmt.Errorf("%s: %w", method, ctx.Err())
 		}
 	}
+}
+
+// request is one request as it is sent: header holds its header lines, each ending in CRLF.
+func request(method, target string, seq int, header string, body []byte) []byte {
+	var req strings.Builder
+
+	fmt.Fprintf(&req, "%s %s RTSP/1.0\r\nCSeq: %d\r\n%s", method, target, seq, header)
+
+	if len(body) > 0 {
+		fmt.Fprintf(&req, "Content-Length: %d\r\n", len(body))
+	}
+
+	req.WriteString("\r\n")
+
+	return append([]byte(req.String()), body...)
 }
 
 // check is the error status stands for, nil for OK.
