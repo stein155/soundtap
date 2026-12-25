@@ -23,6 +23,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - The phone app's home screen widget now pauses a podcast and plays it again. Before, its pause button left the podcast playing.
+### Fixed
+
+- Maximum volume: the volume of another speaker than the one you have open, in the group or in the list of speakers, now shows the level its maximum holds it to. Before, turning up a speaker already at its maximum kept showing the higher level until the page was opened again.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 

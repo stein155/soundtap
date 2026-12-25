@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react';
 import { setVolume } from '../lib/api';
 import { createLatestSender } from '../lib/latestSender';
+import { answeredLevel } from './speaker/volume';
 import type { ReportFailure } from './useErrorReporter';
 import { speakerArg, type Room } from './useRooms';
 import type { SelectedRoom } from './useSelectedRoom';
@@ -50,6 +51,9 @@ export function useRoomVolume(
   // A change from elsewhere (a remote, another phone) counts as well: `rooms` holds
   // what the feed and the polls last reported, the selected room's live level included.
   const heard = useRef(new Map<string, number>());
+  // The level last asked of each other room, while it shows that level: the answer to it may
+  // take its place (below).
+  const asked = useRef(new Map<string, number>());
   useEffect(() => {
     for (const { id, volume } of rooms) {
       const before = heard.current.get(id);
@@ -57,11 +61,20 @@ export function useRoomVolume(
       heard.current.set(id, volume);
     }
   });
-  const senderFor = (speaker: string, name: string) => {
+  const senderFor = (speaker: string, room: Room) => {
     let send = senders.current.get(speaker);
     if (!send) {
+      const { id, name } = room;
       send = createLatestSender(
-        async (volume: number) => setVolume(volume, speaker),
+        async (volume: number) => {
+          // The speaker may hold the level under its owner's maximum volume (ADR 0156), and
+          // then pushes nothing when its level stays as it was: the row shows the level it
+          // answers it set, unless the row has moved on since.
+          const set = answeredLevel(await setVolume(volume, speaker));
+          if (set === null || set === volume || asked.current.get(id) !== volume) return;
+          asked.current.delete(id);
+          roomsState.patch(id, { volume: set });
+        },
         () => failed?.(name)()
       );
       senders.current.set(speaker, send);
@@ -75,8 +88,9 @@ export function useRoomVolume(
       live.changeVolume(volume);
       return;
     }
+    asked.current.set(room.id, volume);
     roomsState.patch(room.id, { volume });
-    senderFor(speakerArg(room), room.name)(volume);
+    senderFor(speakerArg(room), room)(volume);
   };
 
   // Shows a room at a level it reached without a volume write (a mute), sending nothing.
@@ -86,6 +100,7 @@ export function useRoomVolume(
       live.showVolume(volume);
       return;
     }
+    asked.current.delete(room.id);
     roomsState.patch(room.id, { volume });
   };
 
@@ -112,8 +127,10 @@ export function useRoomVolume(
     if (syncVolume) {
       for (const room of group) touch(room.id);
       live.changeVolume(Math.round(from(lead) + step), { group: true });
-      for (const member of members)
+      for (const member of members) {
+        asked.current.delete(member.id);
         roomsState.patch(member.id, { volume: clampVolume(from(member) + step) });
+      }
       return;
     }
     for (const room of group) setRoomVolume(room, clampVolume(from(room) + step));

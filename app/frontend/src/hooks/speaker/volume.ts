@@ -16,7 +16,7 @@ const VOLUME_HOLD_MS = 2500; // ignore polled volume this long after a local cha
 const holdVolume = (value: number): VolumeHold => ({ value, until: Date.now() + VOLUME_HOLD_MS });
 
 // The level a POST /api/volume answers it set, or null.
-const answeredLevel = (body: unknown): number | null =>
+export const answeredLevel = (body: unknown): number | null =>
   typeof body === 'object' && body !== null && 'volume' in body && typeof body.volume === 'number'
     ? body.volume
     : null;
