@@ -2,11 +2,16 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { ReactElement, ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { VolumeSlider } from '../../molecules/VolumeSlider';
 import { useI18n } from '../../../lib/i18n';
 import { Tap } from '../../../ui/Tap';
+import { wrapNormal } from '../../../ui/tokens';
 import { sp } from '../SpeakersSheet/look';
+
+// The line under the name says what to do at times ("switch on to play there"): it wraps,
+// where the speakers sheet cuts its now-playing line off.
+const s = StyleSheet.create({ note: wrapNormal });
 
 // One device that can play along, a speaker or another device: its picture, its name with
 // a line on its state under it, and a switch; once it plays along, its own volume under it
@@ -47,7 +52,7 @@ export function Member({
         ) : (
           <View style={sp.text}>
             <Text style={sp.name}>{name}</Text>
-            <Text style={sp.nowText}>{note}</Text>
+            <Text style={[sp.nowText, s.note]}>{note}</Text>
           </View>
         )}
         <View aria-hidden style={[sp.switch, member && sp.switchOn]}>
