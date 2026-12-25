@@ -91,6 +91,14 @@ jobs:
       - run: tools/ci/run-ci.sh e2e
         env:
           E2E_PART: ${{ matrix.part }}
+      # A shot that differs shows only its pixel count in the log: the actual and the diff image.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-${{ matrix.part }}
+          path: output/e2e-results
+          if-no-files-found: ignore
+          retention-days: 7
 
   # The ST10 kernel install's RAM SPL and U-Boot, with the checks build-uboot.sh runs on them.
   # Besides the SOUNDTAP_UBOOT_NO_WATCHDOG=1 lab builds it is the one netconsole build without

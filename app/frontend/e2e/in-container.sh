@@ -79,5 +79,11 @@ else
 		[ "${sum}" = "${whole}" ] || { echo "the parts hold ${sum} tests, the suite ${whole}" >&2; exit 1; }
 		echo "the ${whole} tests of the suite are the parts' ${sum}"
 	fi
-	run_part "${E2E_PART:-all}" "$@"
+	rc=0
+	# shellcheck disable=SC2310 # run_part ends in Playwright, whose status is the run's
+	run_part "${E2E_PART:-all}" "$@" || rc=$?
+	# What Playwright kept of a failed test, for a shot the actual and the diff image, to
+	# whoever mounted /results (make test-e2e: output/e2e-results, which CI uploads).
+	[ "${rc}" = 0 ] || [ ! -d /results ] || [ ! -d test-results ] || cp -R test-results/. /results/
+	exit "${rc}"
 fi

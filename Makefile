@@ -197,12 +197,15 @@ screenshots:
 # speaker going away and coming back, switching speakers, a volume slider, and every screen
 # compared pixel for pixel with its reference shot (visual.spec.mjs, ADR 0141).
 # @playwright/test comes from the network, at the image's version. E2E_PART, from the
-# environment, runs one part of them (e2e/in-container.sh), as CI's four e2e jobs do.
+# environment, runs one part of them (e2e/in-container.sh), as CI's four e2e jobs do. What Playwright keeps
+# of a failed test, the actual and the diff image of a shot among it, lands in output/e2e-results.
 test-e2e: web
+	@rm -rf "$(ROOT)/output/e2e-results" && mkdir -p "$(ROOT)/output/e2e-results"
 	$(DOCKER) run --rm --init --ipc=host --user "$$(id -u):$$(id -g)" --env HOME=/tmp \
 		--env npm_config_update_notifier=false --env E2E_PART \
 		--volume "$(ROOT)/app/frontend/e2e:/e2e:ro" --volume "$(ROOT)/docs/tools:/tools:ro" \
-		--volume "$(ROOT)/output/web/dist:/dist:ro" "$(PLAYWRIGHT_IMAGE)" sh /e2e/in-container.sh
+		--volume "$(ROOT)/output/web/dist:/dist:ro" --volume "$(ROOT)/output/e2e-results:/results" \
+		"$(PLAYWRIGHT_IMAGE)" sh /e2e/in-container.sh
 
 # New reference shots for that comparison, after a change that is meant to show: the web UI
 # this tree builds, in the same image, into app/frontend/e2e/screenshots.
