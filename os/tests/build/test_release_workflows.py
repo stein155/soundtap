@@ -767,22 +767,15 @@ class AttestJobTest(unittest.TestCase):
         self.assertEqual([job for job, text in jobs_of(workflow).items() if "id-token" in text], ["attest"])
 
 
-def git_repo(path: Path, tags: list[str]) -> None:
-    """Make path a git repository of one commit with these tags."""
-    for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], *(["tag", tag] for tag in tags)):
-        subprocess.run(["git", "-C", str(path), *args], env=GIT_ENV, check=True)
-
-
 class HostedDraftTest(unittest.TestCase):
     """draft.sh, release.yml's release step, with GitHub, tag lookup and package inspection stubbed; checksums and shell gates run."""
 
-    def draft(self, scenario: str, version: str = "0.1.0", tags: str = "", git_tags: list[str] | None = None,
+    def draft(self, scenario: str, version: str = "0.1.0",
               ) -> tuple[subprocess.CompletedProcess[str], list[str] | None, list[str] | None]:
         """Run the script and return its result, the `gh release create` arguments and the notes.py arguments.
 
         The `gh release create` arguments are None when it creates no draft, the notes.py
-        arguments None when notes.py did not run. With git_tags the real git runs, in a
-        repository with those tags; without, a stub lists `tags` as given.
+        arguments None when notes.py did not run. A stub git finds no tag.
         """
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -836,21 +829,12 @@ elif args[:2] == ['release', 'create']:
 else:
     sys.exit('unexpected gh command')
 """)
-            # The tag list comes back as git would sort it with the alphas' suffix.
-            if git_tags is None:
-                (bin_dir / "git").write_text("""#!/bin/sh
-if [ "$1" = -c ]; then
-	[ "$2" = versionsort.suffix=-alpha. ] || exit 98
-	shift 2
-fi
+            (bin_dir / "git").write_text("""#!/bin/sh
 case "$1" in
 rev-parse) exit 1;;
-tag) [ "$2" != -l ] || printf '%s' "$TAGS";;
 *) exit 99;;
 esac
 """)
-            else:
-                git_repo(base, git_tags)
             # Keep the independent STU parser out of this release-orchestration fixture.
             inspector = base / "os/support"
             inspector.mkdir(parents=True)
@@ -874,7 +858,7 @@ esac
                 command.chmod(0o755)
             env = dict(GIT_ENV, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
                        FIXTURE=tmp, SCENARIO=scenario, GITHUB_SHA="candidate-sha",
-                       GITHUB_REPOSITORY="fixture/soundtap", VERSION=version, TAGS=tags,
+                       GITHUB_REPOSITORY="fixture/soundtap", VERSION=version,
                        GITHUB_SERVER_URL="https://github.com", GITHUB_RUN_ID="7",
                        GITHUB_OUTPUT=str(base / "output"))
             result = subprocess.run(["bash", str(DRAFT_SH)],
@@ -938,37 +922,16 @@ esac
                 self.assertIsNone(created)
 
     @unittest.skipUnless(shutil.which("sha256sum"), "GNU checksum tools required")
-    def test_the_notes_compare_with_the_previous_tag_of_their_kind(self) -> None:
-        """An alpha's notes compare with the newest tag; a release's with the previous release, since its owners never saw the alphas.
-
-        The os-v tags up to the 0.1.0-alpha.22 bridge count as older than every v tag.
-        """
-        tags = "v0.2.0-alpha.1\nos-v0.1.0\nos-v0.1.0-alpha.2\nos-v0.1.0-alpha.1\n"
-        for version, previous in (("0.2.0", "os-v0.1.0"), ("0.2.0-alpha.2", "v0.2.0-alpha.1"),
-                                  ("0.1.0", None)):
+    def test_the_notes_get_the_packages_and_no_previous_tag(self) -> None:
+        """notes.py takes what changed from CHANGELOG.md, so the draft gives it the packages and their checksums only."""
+        for version in ("0.2.0", "0.2.0-alpha.2"):
             with self.subTest(version=version):
-                result, _, notes = self.draft("success", version=version,
-                                              tags=tags if previous else "v0.1.0-alpha.1\n")
+                result, created, notes = self.draft("success", version=version)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(notes[3:notes.index("--preview")], [previous] if previous else [])
-                self.assertEqual(notes[notes.index("--preview") + 1], f"SoundTap-{version}-preview.stu")
-
-    @unittest.skipUnless(shutil.which("sha256sum"), "GNU checksum tools required")
-    def test_git_itself_sorts_the_previous_tag(self) -> None:
-        """The draft's tag pick against real tags, sorted by git: alpha.22 above alpha.9, a release above its alphas.
-
-        The test above feeds the pick a list already in order; this one has git sort it.
-        """
-        for tags, version, previous in (
-                (["os-v0.1.0-alpha.9", "os-v0.1.0-alpha.22"], "0.1.0-alpha.23", "os-v0.1.0-alpha.22"),
-                (["os-v0.1.0-alpha.22", "v0.1.0-alpha.23", "v0.1.0-alpha.42"], "0.1.0-alpha.43", "v0.1.0-alpha.42"),
-                (["os-v0.1.0-alpha.22", "v0.1.0-alpha.42"], "1.0.0", ""),
-                (["v1.0.0-alpha.3", "v1.0.0", "v1.1.0-alpha.1"], "1.1.0", "v1.0.0"),
-                (["v1.0.0-alpha.3", "v1.0.0"], "1.1.0-alpha.1", "v1.0.0")):
-            with self.subTest(version=version):
-                result, _, notes = self.draft("success", version=version, git_tags=tags)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(notes[3:notes.index("--preview")], [previous] if previous else [])
+                stu, preview = f"SoundTap-{version}.stu", f"SoundTap-{version}-preview.stu"
+                self.assertEqual([notes[i] for i in (0, 1, 3, 4)], [version, stu, "--preview", preview])
+                self.assertEqual(len(notes), 6)
+                self.assertEqual(created[created.index("--notes-file") + 1], "dist/notes.md")
 
 
 class ReleaseGuardTest(unittest.TestCase):

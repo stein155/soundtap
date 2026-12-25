@@ -26,6 +26,7 @@ const st = StyleSheet.create({
     backgroundColor: color.ink2,
   },
   strong: weight(700),
+  em: { fontStyle: 'italic' },
   // The browser draws code in its own monospace a size smaller.
   code: { ...mono, fontSize: 10.5 },
 });
@@ -46,18 +47,25 @@ const plainItem = (s: string): string => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
-// **bold**, `code` and [text](link) inside a line; the link shows as its text.
+// **bold**, *italic*, `code` and [text](link) inside a line; the link shows as its text. A lone
+// asterisk, as in *.stu or 2*3, stays as it is.
 function inline(s: string): ReactNode[] {
   const out: ReactNode[] = [];
-  const re = /\*\*(?<bold>[^*]+)\*\*|`(?<code>[^`]+)`|\[(?<link>[^\]]+)\]\([^)]*\)/gu;
+  const re = /\*\*(?<bold>[^*]+)\*\*|\*(?<em>[^*\s](?:[^*]*[^*\s])?)\*(?!\w)|`(?<code>[^`]+)`|\[(?<link>[^\]]+)\]\([^)]*\)/gu;
   let last = 0;
   for (let m = re.exec(s); m; m = re.exec(s)) {
     if (m.index > last) out.push(s.slice(last, m.index));
-    const { bold, code, link } = m.groups ?? {};
+    const { bold, em, code, link } = m.groups ?? {};
     if (bold)
       out.push(
         <Text key={m.index} style={st.strong}>
           {bold}
+        </Text>
+      );
+    else if (em)
+      out.push(
+        <Text key={m.index} style={st.em}>
+          {em}
         </Text>
       );
     else if (code)

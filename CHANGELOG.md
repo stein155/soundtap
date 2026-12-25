@@ -11,6 +11,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Podcasts: when you stop following a show, the speakers also forget how far you got in its episodes and which ones you heard, so they no longer show up under episodes to go on with. A show that a preset, an alarm or a scene still starts keeps them, so the preset still knows where you were. What earlier versions kept of shows you no longer follow goes too: on a speaker with other SoundTap speakers on the network within the hour, on a speaker alone the next time you stop following a show.
 - The TuneIn logo is shown plain again, in black and white without a background of its own: in the search's bar and on the *Find new* row of the home page. It follows the text, so it turns light in the dark theme. Before, it stood in teal on a dark blue badge or tile.
+- The notes of a release, on its download page and on the Updates page, now tell what changed as this changelog does, name every supported speaker and say first how to update from the app or the speaker's page. Before, they listed the developers' own notes of every change, many of them twice, and left the SoundTouch 300 out.
 - Settings: the *Integrations* row shows its title alone, as *About* does. The Integrations page says what is switched on. Before, the row listed some of what was on, such as Spotify and AirPlay, but left Apple Home out.
 
 ### Fixed

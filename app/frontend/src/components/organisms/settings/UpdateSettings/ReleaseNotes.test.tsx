@@ -20,6 +20,8 @@ const body = [
   '',
   '- feat(st20): the network chip joins open networks',
   '- fix: Bluetooth titles with `control` characters, see [the guide](https://example.org/guide)',
+  '- The *Play* button starts the show.',
+  '- Files named *.stu or *.sig, a 2*3 grid.',
 ].join('\n');
 
 describe('ReleaseNotes', () => {
@@ -30,8 +32,10 @@ describe('ReleaseNotes', () => {
     expect(items).toEqual([
       'The network chip joins open networks',
       'Bluetooth titles with control characters, see the guide',
+      'The Play button starts the show.',
+      'Files named *.stu or *.sig, a 2*3 grid.',
     ]);
-    expect(container.textContent).not.toMatch(/\*\*|##|`|\]\(|Download|alpha/u);
+    expect(container.textContent).not.toMatch(/\*\*|\*Play|##|`|\]\(|Download|alpha/u);
     expect(screen.getByText('control')).toBeInTheDocument();
   });
 

@@ -4,29 +4,30 @@
 
 """Write the release notes for one SoundTap release (ADR 0140).
 
-    notes.py 0.1.0 SoundTap-0.1.0.stu  <sha256> [previous-tag]
+    notes.py 0.1.0 SoundTap-0.1.0.stu <sha256>
                  [--preview SoundTap-0.1.0-preview.stu <sha256>]
 
-The notes say what the release is, how to install it, its checksum, and what changed since
-the previous release, grouped from the commit subjects. The untested models (ADR 0146) are named
-from docs/installer/versions.json, and never as tested ones.
+The notes say what the release is, which speakers it is for, how to update, its checksum, and
+what changed: the release's own section of CHANGELOG.md, as written for owners, never the
+commit subjects. The supported and the untested models (ADR 0146) are named from
+docs/installer/versions.json, the one table of the models SoundTap installs on.
 """
 import argparse
 import json
 import re
-import subprocess
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-VERSIONS = Path(__file__).resolve().parents[2] / "docs/installer/versions.json"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import changelog
 
-GROUPS = [
-    ("Fixes", re.compile(r"^(fix|fixes|fixed)\b|\bfix(es)?\b", re.IGNORECASE)),
-    ("Build and CI", re.compile(r"^(build|ci|deps?|chore)\b", re.IGNORECASE)),
-    ("Documentation", re.compile(r"^docs?\b", re.IGNORECASE)),
-]
-OTHER = "Changes"
+ROOT = Path(__file__).resolve().parents[2]
+VERSIONS = ROOT / "docs/installer/versions.json"
+# soundtapd and the installers skip a release whose notes have a line starting with this
+# (RELEASING.md, Withdrawing a release); app/internal/update keeps the same marker.
+WITHDRAWN = "Withdrawn:"
 
 
 @dataclass(frozen=True)
@@ -42,67 +43,57 @@ class Release:
     preview: Sequence[str] | None = None
 
 
-def group(subject: str) -> str:
-    """Return the notes group a commit subject belongs in."""
-    for name, rx in GROUPS:
-        if rx.search(subject):
-            return name
-    return OTHER
+def models(kind: str) -> list[str]:
+    """Return the models of one list of versions.json: supported, untested or preview."""
+    return [rule["model"] for rule in json.loads(VERSIONS.read_text()).get(kind, [])]
 
 
-def untested_models() -> list[str]:
-    """Return the models the package installs on that nobody has run SoundTap on (ADR 0146)."""
-    return [rule["model"] for rule in json.loads(VERSIONS.read_text()).get("untested", [])]
+def changes(version: str, text: str) -> str:
+    """Return the CHANGELOG.md section of the version, its headings one level under the notes'.
+
+    Raise ValueError when the section is missing or empty (changelog.py), or when one of its lines
+    would withdraw the release it describes.
+    """
+    body = changelog.section(text, f"v{version}")
+    if any(line.startswith(WITHDRAWN) for line in body.splitlines()):
+        msg = f"a line of the v{version} section starts with {WITHDRAWN!r}, which withdraws the release"
+        raise ValueError(msg)
+    return re.sub(r"^### ", "#### ", body, flags=re.MULTILINE).strip()
 
 
-def changes(previous: str, paths: list[str]) -> list[str]:
-    """Return the commit subjects since previous that touch paths; none without a previous tag."""
-    if not previous:
-        return []
-    out = subprocess.run(
-        ["git", "log", "--no-merges", "--format=%s", f"{previous}..HEAD", "--", *paths],
-        check=True, capture_output=True, text=True,
-    ).stdout
-    return [s.strip() for s in out.splitlines() if s.strip()]
-
-
-def render(release: Release, previous: str, subjects: list[str]) -> str:
-    """Return the Markdown notes for release, with the changes since previous."""
+def render(release: Release, changed: str) -> str:
+    """Return the Markdown notes for release, with changed, its CHANGELOG.md section, as what changed."""
     version, asset, sha256, preview = release.version, release.asset, release.sha256, release.preview
-    title = f"SoundTap {version}"
-    intro = ("One update for every supported speaker: the Bose SoundTouch 10, the SoundTouch 20 "
-             "and the SoundTouch Wireless Link Adapter. It replaces the whole system on the "
-             "speaker and restarts it once.")
-    install = [
-        f"1. Download **{asset}** and **{asset}.sig** below. The speaker refuses a package "
-        "without its signature.",
-        "2. Open the speaker's SoundTap page in a browser (`http://<speaker>/`), go to "
-        "**Settings → Updates** and choose both files together.",
-        "3. The speaker installs, restarts and comes back on the new version. Your settings stay.",
-        "",
-        "Still on Bose firmware? Follow "
-        "[installing the universal package](../../blob/main/docs/owners/install.md).",
-    ]
+    intro = ("One update for every supported speaker. It replaces the whole system on the speaker "
+             "and restarts it once. Your settings stay.")
     if "-alpha." in version:
         # ADR 0140: published before the hardware approval of a release, as a prerelease.
         intro += ("\n\n**This is an alpha**, a prerelease: it is signed like a release but has not "
                   "passed the release's hardware tests on every model. Speakers on an alpha are "
                   "offered newer alphas and releases; speakers on a release are never offered an alpha.")
-    lines = [f"## {title}", "", intro, "", "### Install", "", *install, ""]
-    lines += ["### What changed", ""]
-    if not previous:
-        lines.append("The first SoundTap release in this numbering.")
-    elif not subjects:
-        lines.append(f"Nothing since {previous}.")
-    else:
-        by = {}
-        for s in subjects:
-            by.setdefault(group(s), []).append(s)
-        for name in [OTHER] + [g for g, _ in GROUPS]:
-            if by.get(name):
-                lines += [f"**{name}**", "", *[f"- {s}" for s in by[name]], ""]
-        lines.append(f"Compared with {previous}.")
-    untested = untested_models()
+    update = [
+        "Open the SoundTap app, or the speaker's own page in a browser (`http://<speaker>/`), and go "
+        "to **Settings → Connection and maintenance → Updates**. When this release is offered, tap "
+        "**Update** and confirm once. The speaker downloads it, installs it and restarts by itself. "
+        "This takes several minutes; keep the speaker plugged in.",
+        "",
+        "No update offered, or no internet on the speaker? Install the file yourself:",
+        "",
+        f"1. Download **{asset}** and **{asset}.sig** below. The speaker checks the file "
+        "against its signature.",
+        "2. On the Updates page choose **Other ways → Upload a file** and select both files together. "
+        "The Android app sends you to the speaker's web page for this.",
+        "3. Hold a button on the speaker when the page asks, then choose **Reboot into the new "
+        "firmware** and hold it once more. The speaker comes back on the new version.",
+        "",
+        "Not on SoundTap yet? Follow "
+        "[installing SoundTap](../../blob/main/docs/owners/install.md).",
+    ]
+    lines = [f"## SoundTap {version}", "", intro, "",
+             "### Supported speakers", "", *[f"- {model}" for model in models("supported")], "",
+             "### How to update", "", *update, "",
+             "### What changed", "", changed]
+    untested = models("untested")
     if untested:
         lines += ["", "### Models not tested yet", "",
                   f"**{asset}** also installs on these models, but nobody has run SoundTap on one yet, and "
@@ -115,9 +106,9 @@ def render(release: Release, previous: str, subjects: list[str]) -> str:
     if preview:
         lines += ["", "### Preview package", "",
                   f"**{preview[0]}** is the same release for the preview models (ADR 0133): models "
-                  "whose SoundTap build is worked out from Bose's own software. Only it installs on them; the installers send a preview model to it after "
-                  "their extra confirmation. On every other model it installs the same system as "
-                  f"**{asset}**. It has its own **{preview[0]}.sig**."]
+                  "whose SoundTap build is worked out from their original software. Only it installs on them; the "
+                  "installers send a preview model to it after their extra confirmation. On every other model it "
+                  f"installs the same system as **{asset}**. It has its own **{preview[0]}.sig**."]
     lines += ["", "### Checksum", "", f"`{sha256}  {asset}`"]
     if preview:
         lines.append(f"`{preview[1]}  {preview[0]}`")
@@ -125,18 +116,22 @@ def render(release: Release, previous: str, subjects: list[str]) -> str:
     return "\n".join(lines)
 
 
-def main() -> None:
+def main() -> int:
     """Print the notes for the release given on the command line."""
     p = argparse.ArgumentParser()
     p.add_argument("version")
     p.add_argument("asset")
     p.add_argument("sha256")
-    p.add_argument("previous", nargs="?", default="")
     p.add_argument("--preview", nargs=2, metavar=("ASSET", "SHA256"))
     a = p.parse_args()
-    release = Release(a.version, a.asset, a.sha256, preview=a.preview)
-    print(render(release, a.previous, changes(a.previous, ["."])))
+    try:
+        changed = changes(a.version, (ROOT / "CHANGELOG.md").read_text())
+    except (OSError, ValueError) as error:
+        print(f"notes.py: {error}", file=sys.stderr)
+        return 1
+    print(render(Release(a.version, a.asset, a.sha256, preview=a.preview), changed))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

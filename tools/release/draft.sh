@@ -39,14 +39,10 @@ test -s "dist/${preview}" || { echo "candidate lacks ${preview}: Build from this
 python3 os/support/stu_check.py accept "dist/${stu}"
 python3 os/support/stu_check.py accept "dist/${preview}"
 python3 os/support/stu_check.py same-payloads "dist/${stu}" "dist/${preview}"
-# The tag the notes compare with, alphas sorted before their release: for an alpha
-# the newest tag, for a release the previous release, whose owners saw no alpha.
-# Tags up to 0.1.0-alpha.22 are os-v<version>; they sort after every v tag.
-previous=$(git -c versionsort.suffix=-alpha. tag -l 'v*' 'os-v*' --sort=-v:refname |
-	{ if ((${#pre[@]})); then cat; else grep -v -e -alpha. || true; fi; } | sed -n 1p)
 stu_sum=$(cut -d ' ' -f 1 "dist/${stu}.sha256")
 preview_sum=$(cut -d ' ' -f 1 "dist/${preview}.sha256")
-python3 tools/release/notes.py "${version}" "${stu}" "${stu_sum}" ${previous:+"${previous}"} \
+# What changed is the tag's CHANGELOG.md section, written for owners (RELEASING.md, Changelog).
+python3 tools/release/notes.py "${version}" "${stu}" "${stu_sum}" \
 	--preview "${preview}" "${preview_sum}" > dist/notes.md
 # The GPL's sources and the SBOM travel with every release that ships the binaries.
 for f in "SoundTap-${version}-sources.tar" "SoundTap-${version}.cdx.json"; do

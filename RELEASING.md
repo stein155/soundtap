@@ -22,6 +22,8 @@ An alpha's tag gets its own section the same way (`## [v0.1.0-alpha.1] - 2026-11
 `tools/release/changelog.py check <tag>` refuses a tag without that section, without a date
 or without a `- ` entry. `dry-run.sh` runs it for the candidate's `vX.Y.Z` on the commit it
 checks, and `release.yml` runs it before it creates the draft.
+That section is the release notes' *What changed*, word for word (`tools/release/notes.py`):
+no commit subjects go into the notes.
 
 The release publishes only a commit on which CI (`build-stu.yml`) passed on `main`
 ([ADR 0140](docs/decisions/0140-one-soundtap-release.md)).
@@ -322,7 +324,8 @@ Never withdraw or delete `os-v0.1.0-alpha.22`: speakers on 0.1.0-alpha.21 or old
 1. **Mark it.** Edit the release notes on GitHub and add, at the top, a line that starts with
    `Withdrawn:` followed by the reason, for example
    `Withdrawn: the SoundTouch 20 loses Wi-Fi after a reboot; use 0.2.1`. The marker must
-   start the line; the generated notes list their changes as `- ` items, so they never do.
+   start the line; the generated notes list their changes as `- ` items, and `notes.py` refuses a
+   CHANGELOG section with a line that starts with it, so they never do.
    If it was GitHub's latest release, make the previous good one latest
    (`gh release edit vPREV --latest`).
 2. **The update feeds.** A feed is an asset of its release, so marking the release is enough:
