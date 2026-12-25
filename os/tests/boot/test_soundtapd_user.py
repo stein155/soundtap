@@ -205,14 +205,22 @@ class MigrateNVOwner(unittest.TestCase):
         calls, _ = self.migrate(str(os.getuid()))  # every file already the user's (find takes a uid)
         self.assertFalse([c for c in calls if c.startswith("chown -h") and "/soundtap" in c], calls)
 
-    def test_without_persistent_storage_nothing_is_touched(self) -> None:
-        """Without persistent storage nothing changes owner."""
+    def test_without_persistent_storage_soundtapd_gets_the_volatile_tree(self) -> None:
+        """On the tmpfs that stands in for dead or read-only flash, soundtapd still gets /mnt/nv and its home.
+
+        Without them it cannot save the network the setup page hands it, and the speaker never
+        leaves its setup AP.
+        """
         with tempfile.TemporaryDirectory() as d:
             init = InitScript(d)
             for cmd in ("chown", "chgrp", "chmod"):
                 init.stub(cmd)
-            init.run("SOUNDTAPD_USER=soundtapd\nmigrate_nv_owner")
-            self.assertEqual(owner_calls(init), [])
+            (init.nv / "soundtap").mkdir()  # rotate_boot_logs made it, as root
+            init.run("SOUNDTAPD_USER=root\nmigrate_nv_owner")
+            calls = [c.replace(d, "") for c in owner_calls(init)]
+            self.assertIn("chgrp root /mnt/nv", calls)
+            self.assertIn("chmod 1775 /mnt/nv", calls)
+            self.assertIn("chown -h root:root /mnt/nv/soundtap", calls)
 
 
 class StartsAsItsOwnUser(unittest.TestCase):
