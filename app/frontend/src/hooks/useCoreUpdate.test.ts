@@ -144,6 +144,43 @@ describe('useCoreUpdate', () => {
     expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.3.0' });
   });
 
+  // A phone that slept through the install loses the answer, and the one try again lands
+  // while the speaker restarts. The speaker had said it was installing: the page follows it
+  // instead of saying the install failed.
+  it('follows a speaker that took the update on when its answer is lost', async () => {
+    vi.useFakeTimers();
+    let lose: (err: unknown) => void = vi.fn();
+    vi.mocked(api.startCoreUpdate).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        lose = reject;
+      })
+    );
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(core('0.2.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => {
+      void result.current.install();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS / 2));
+    expect(result.current.progress).toBe(40);
+    await act(async () => lose(new TypeError('Load failed')));
+    expect(result.current.phase).toBe('busy');
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    expect(result.current.stage).toBe('restart');
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+  });
+
+  // One that never said so may never have had the request: that is a failure to say.
+  it('says the install failed when the answer is lost before the speaker took it on', async () => {
+    vi.mocked(api.startCoreUpdate).mockRejectedValueOnce(new TypeError('Load failed'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => result.current.install());
+    expect(result.current).toMatchObject({ phase: 'error', text: 'coreInstallFailed' });
+  });
+
   it('follows nothing when the speaker did not restart', async () => {
     vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({
       ...report,
