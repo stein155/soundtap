@@ -3,7 +3,7 @@
 
 import { Text } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, renderWithI18n, screen } from '../test/render';
+import { act, fireEvent, renderWithI18n, screen, waitFor } from '../test/render';
 import { Gateway } from '../shell/Gateway.desktop';
 
 // The desktop app's start (shell/Gateway.desktop.tsx). The search never ends unless a test says
@@ -75,9 +75,19 @@ describe('the desktop app that found no speaker', () => {
   };
 
   it('searches again by itself when the network comes back', async () => {
+    const listens = vi.spyOn(window, 'addEventListener');
     lateAnswer();
     start();
     await screen.findByText('Search again');
+    // The page that says "Search again" listens for the network only once its effects ran,
+    // which can be after it is drawn: an event before that went unheard (CI, 2026-12-25).
+    try {
+      await waitFor(() => {
+        expect(listens).toHaveBeenCalledWith('online', expect.any(Function));
+      });
+    } finally {
+      listens.mockRestore();
+    }
     act(() => {
       window.dispatchEvent(new Event('online'));
     });
