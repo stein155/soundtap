@@ -6,7 +6,7 @@ import { act, fireEvent } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import { room } from '../../../../hooks/testFixtures';
 import { openUpdateScreen, setRun } from '../../../../hooks/updates';
-import { UpdateScreen } from './UpdateScreen';
+import { UpdateNotice, UpdateScreen } from './UpdateScreen';
 
 // The app's reload (reload.native.ts): its UI is its own, and reload() mounts every screen
 // afresh, while the update the page follows stays where it was.
@@ -34,5 +34,20 @@ describe('UpdateScreen in the app', () => {
     expect(reload).not.toHaveBeenCalled();
     fireEvent.click(getByRole('button', { name: 'Done' }));
     expect(queryByRole('alertdialog')).toBeNull();
+  });
+
+  // Done ends it: the app loads nothing anew, so a notice of the finished update would stay
+  // over the dock until the app is closed.
+  it('drops the notice of a finished update once Done is tapped', () => {
+    const { getByRole, queryByRole } = renderWithI18n(
+      <>
+        <UpdateScreen rooms={rooms} />
+        <UpdateNotice rooms={rooms} />
+      </>
+    );
+    act(() => setRun('kitchen', { phase: 'updated', stage: 'check', text: 'Updated to 0.2.0' }));
+    act(() => openUpdateScreen('kitchen'));
+    fireEvent.click(getByRole('button', { name: 'Done' }));
+    expect(queryByRole('button', { name: /^Update · Kitchen/u })).toBeNull();
   });
 });
