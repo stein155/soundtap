@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { getVersion, startCoreUpdate } from '../lib/api';
+import { noConnection } from '../lib/base';
 import { reportReason } from '../lib/failure';
 import { updateFailure } from './trials';
 import { useI18n } from '../lib/i18n';
@@ -26,6 +27,27 @@ export const UPDATE_MAX_POLLS = (11 * 60_000) / UPDATE_POLL_MS;
 // restarts into it on its own a moment later (ADR 0048). It is away while it restarts and
 // answers again on the new Core.
 const FIRST_POLL_MS = 6000;
+
+// How far the speaker says it is while the request stays open (it downloads and writes the
+// release meanwhile): GET /api/version's updateProgress, null when it does not say. What
+// it returns notes that the speaker said so once: it has the update in hand.
+function watchProgress(speaker: string, attempt: number): { update: boolean } {
+  const took = { update: false };
+  const watching = () => {
+    const now = runOf(speaker);
+    return isCurrentRun(speaker, attempt) && now.phase === 'busy' && now.stage === 'download';
+  };
+  const tick = async () => {
+    if (!watching()) return;
+    const v = await getVersion(speaker);
+    if (!watching()) return;
+    if (typeof v?.updateProgress === 'number') took.update = true;
+    setRun(speaker, { progress: v?.updateProgress ?? null });
+    schedule(speaker, tick, UPDATE_POLL_MS);
+  };
+  schedule(speaker, tick, UPDATE_POLL_MS / 2);
+  return took;
+}
 
 export interface CoreUpdate {
   phase: UpdatePhase;
@@ -79,30 +101,13 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
     schedule(speaker, tick, FIRST_POLL_MS);
   };
 
-  // How far the speaker says it is while the request stays open (it downloads and writes the
-  // release meanwhile): GET /api/version's updateProgress, null when it does not say.
-  const watchProgress = (attempt: number) => {
-    const watching = () => {
-      const now = runOf(speaker);
-      return isCurrentRun(speaker, attempt) && now.phase === 'busy' && now.stage === 'download';
-    };
-    const tick = async () => {
-      if (!watching()) return;
-      const v = await getVersion(speaker);
-      if (!watching()) return;
-      setRun(speaker, { progress: v?.updateProgress ?? null });
-      schedule(speaker, tick, UPDATE_POLL_MS);
-    };
-    schedule(speaker, tick, UPDATE_POLL_MS / 2);
-  };
-
   const install = async () => {
     if (['busy', 'updated'].includes(runOf(speaker).phase)) return;
     const attempt = nextRun(speaker);
     setRun(speaker, { progress: null });
     report('busy', '', 'download');
     openUpdateScreen(speaker);
-    watchProgress(attempt);
+    const took = watchProgress(speaker, attempt);
     try {
       const res = await startCoreUpdate(speaker);
       if (!isCurrentRun(speaker, attempt)) return;
@@ -118,6 +123,12 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
       const said = reportReason(res, t) || t('coreInstallFailed');
       report(res.installed === true ? 'done' : 'error', said);
     } catch (err) {
+      // Lost on the way (a phone asleep while the speaker restarts), not refused: a speaker
+      // that said it was installing goes on without the answer, and the page follows it.
+      if (took.update && noConnection(err) && isCurrentRun(speaker, attempt)) {
+        waitForCore(attempt);
+        return;
+      }
       const why = await updateFailure(err, speaker, t('coreInstallFailed'), t);
       if (isCurrentRun(speaker, attempt)) report('error', why);
     }
