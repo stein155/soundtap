@@ -250,6 +250,14 @@ func (h *Hub) Find() {
 	now := h.deps.Now()
 	if !now.Before(h.lease) {
 		h.scanned = time.Time{} // a list that opens does not wait for the next round
+
+		// What the last search found besides the kept outputs may have left since: the
+		// list shows it again once the search it starts here finds it.
+		for id := range h.found {
+			if _, kept := h.devices[id]; !kept {
+				delete(h.found, id)
+			}
+		}
 	}
 
 	h.lease = now.Add(findLease)
