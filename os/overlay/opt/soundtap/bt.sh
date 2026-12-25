@@ -199,7 +199,7 @@ follow_role() {
 # counts against the same restart budget. A connected phone is told it left first, as when
 # bluetoothd dies. Returns 1 when Bluetooth is left down.
 check_bluealsa() {
-	! kill -0 "${BLUEALSA_PID}" 2>/dev/null || return 0
+	! kill -0 "${BLUEALSA_PID}" 2>/dev/null || return 0 # running: nothing to do
 	note_bt_death
 	if [ "${prev}" = 1 ]; then
 		bt_source disconnected
