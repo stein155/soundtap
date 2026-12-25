@@ -143,7 +143,7 @@ fi
 # Read-only. The general form of the Ping backup: SOUNDTAP_UBOOT_NAND_DUMP is a space
 # separated list of name:offset:length, each piece read into RAM, checksummed and
 # uploaded with tftpput to a loader started with --upload-dir. Nothing is written. A
-# piece has to fit in RAM below the 128 MiB this board has, so keep each under 16 MiB
+# piece has to fit in RAM below the 128 MiB this board has, so keep each at most 16 MiB
 # and split anything larger the way the Ping probe splits mtd8.
 #
 # SOUNDTAP_UBOOT_NAND_DUMP_OOB=1 reads each piece raw, page data with its OOB behind it, the form
@@ -192,7 +192,9 @@ NAND_WRITE=${SOUNDTAP_UBOOT_NAND_SCRIPT:-}${SOUNDTAP_UBOOT_NAND_BLOB:-}
 [ -z "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ] || [ "${SOUNDTAP_UBOOT_NAND_BLOB}" = 1 ] || {
   printf '%s\n' "SOUNDTAP_UBOOT_NAND_BLOB must be 1" >&2; exit 2; }
 # The ROM-USB restore (recovery/scripts/rom-usb-restore.py): with the ST10 kernel install below,
-# the only bootcmds here that write NAND. SOUNDTAP_UBOOT_NAND_SCRIPT=length:crc32 binds the build to
+# the only bootcmds here that erase or program NAND by command (the product bootcmd's `ubi part`
+# leaves UBI its own housekeeping in the slot it attaches).
+# SOUNDTAP_UBOOT_NAND_SCRIPT=length:crc32 binds the build to
 # one blob: it fetches soundtap-rom-usb from the loader (started with --watch-file), refuses it
 # unless its first length bytes have that crc32, and only then sources the script image at its front. The
 # script checks every block it will program for a bad-block marker before the first erase,
@@ -232,11 +234,12 @@ fi
 # (u32), the length of its body (u32), a reserved word, and the crc32 of the body as eight hex
 # digits and a NUL. The body, the script image first, follows. U-Boot refuses the blob unless
 # the magic is right, the transfer is exactly the length the header gives, the length is the
-# body plus the header, and the body's crc32 is the one in the header. The checks nest because
-# U-Boot's hush has no &&. The header's sum is read from memory into bl_crc: crc32 -v takes a
-# sum of exactly eight hex digits as hex and anything else as the name of a variable.
-# setexpr and filesize give hex without 0x, and itest reads a number without 0x as decimal,
-# so every itest operand gets its 0x here.
+# body plus the header, the blob is at most 16 MiB, and the body's crc32 is the one in the
+# header. The checks nest so that bl_ok becomes 1 only when every one of them passed. The
+# header's sum is read from memory into bl_crc: crc32 -v takes a sum of exactly eight hex
+# digits as hex and anything else as the name of a variable. setexpr and filesize give hex
+# without 0x; itest reads its operands as hex either way, and the 0x on the ones that come
+# from the blob only says so.
 if [ -n "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ]; then
   # shellcheck disable=SC2016 # a U-Boot command line: U-Boot expands it, not this shell
   BOOTCOMMAND=${NC_PREFIX}' sleep 10; echo RU-start; setenv stdout nulldev; setenv stderr nulldev; setenv bl_ok 0; if tftpboot 0x81000000 soundtap-rom-usb; then setexpr.l bl_magic *0x81000000; setexpr.l bl_total *0x81000004; setexpr.l bl_len *0x81000008; setexpr.s bl_crc *0x81000010; setexpr bl_sum ${bl_len} + 0x20; if itest 0x${bl_magic} -eq 0x31425253; then if itest 0x${filesize} -eq 0x${bl_total}; then if itest 0x${bl_total} -eq 0x${bl_sum}; then if itest 0x${bl_total} -le 0x1000000; then if crc32 -v 0x81000020 ${bl_len} bl_crc; then setenv bl_ok 1; fi; fi; fi; fi; fi; if itest ${bl_ok} -eq 1; then source 0x81000020; else setenv stdout nc; setenv stderr nc; echo RU-blob-refused; fi; else setenv stdout nc; setenv stderr nc; echo RU-fetch-failed; sleep 2; reset; fi'
@@ -308,7 +311,7 @@ NETCONSOLE_BUILD=${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}$
 # bootdelay -2, so an install that fails after the loader answered (crc32 refused, tftp
 # failed) now sits at the U-Boot prompt until the power is cut instead of being reset.
 [ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_SOUNDTAPMARK --disable WATCHDOG_AUTOSTART"
-# Every netconsole build gets TFTP both ways, crc32, itest and nulldev; each bootcmd uses the ones it needs.
+# Every netconsole build gets TFTP both ways, crc32 with -v, itest and nulldev; each bootcmd uses the ones it needs.
 [ -n "${NETCONSOLE_BUILD}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable SYS_DEVICE_NULLDEV --enable CMD_ITEST --enable CRC32_VERIFY"
 # Separate knob, because the watchdog is the only NEGATIVE indicator this board gives us.
 # The 2026-08-27 14:42 rerun saw a fresh mask ROM 50.4 s after TFTP completion, which is
@@ -354,7 +357,7 @@ mkdir -p "${OUT}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 mkdir -p "${CACHE}"
 CACHE=$(CDPATH= cd -- "${CACHE}" && pwd)
-# Docker's layer cache retains the pinned build dependencies; CACHE retains the source archive.
+# Docker's layer cache retains the pinned build dependencies; CACHE retains the source archive and the tree last unpacked from it.
 BUILD_IMAGE=${SOUNDTAP_UBOOT_BUILD_IMAGE:-soundtap-uboot:bookworm-2026.07}
 if [ "${SOUNDTAP_REPO_REVISION+x}" = x ]; then
   REPO_REV=${SOUNDTAP_REPO_REVISION}
@@ -471,9 +474,9 @@ docker run --rm -e BOOTCOMMAND -e MINIMAL_INIT_CONFIG -e SOURCE_DATE_EPOCH -e RE
     --set-str MTDPARTS_DEFAULT "mtdparts=nand0:0x20000@0x0(NAND.SPL),0x20000@0x20000(NAND.SPL.backup1),0x20000@0x40000(NAND.SPL.backup2),0x20000@0x60000(NAND.SPL.backup3),0x1E0000@0x80000(NAND.U-Boot),0x20000@0x260000(NAND.U-Boot-Env),0x500000@0x280000(NAND.Kernel-Ping),0x500000@0x780000(NAND.Kernel-Pong),0x6000000@0xC80000(NAND.File-System-Ping),0x6000000@0x6C80000(NAND.File-System-Pong),0x2600000@0xCC80000(NAND.Persistent-Storage),0xB80000@0xF280000(NAND.Update-Staging),0x40000@0xFE00000(NAND.Manufacturing-Data)" \
      --set-val BOOTDELAY '"${BOOTDELAY}"' --set-str BOOTCOMMAND "$BOOTCOMMAND" \
     --set-str SYS_PROMPT "SoundTap> "
-  # Unquoted on purpose: the fragment is a list of scripts/config flags. Its own call
-  # rather than a line in the one above, because an empty variable interpolated there
-  # becomes an empty argv entry and scripts/config rejects it.
+  # Unquoted on purpose: each fragment is a list of scripts/config flags. Each gets its own
+  # call, skipped when the fragment is empty, because scripts/config with no command prints
+  # its usage and fails.
   [ -z "${MINIMAL_INIT_CONFIG:-}" ] || ./scripts/config --file .config $MINIMAL_INIT_CONFIG
   [ -z "'"${INSTALL_CONFIG:-}"'" ] || ./scripts/config --file .config '"${INSTALL_CONFIG:-}"'
   [ -z "'"${ENV_CONFIG:-}"'" ] || ./scripts/config --file .config '"${ENV_CONFIG:-}"'
