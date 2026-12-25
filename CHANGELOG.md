@@ -27,6 +27,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Phone app: once a speaker's update is done, the app no longer starts itself again every few seconds while the update screen stays open. It now waits on that screen until you tap *Done*.
 - Updates: when a newer SoundTap came out between opening the Updates page and tapping *Update*, the speaker installed the newest one, as it should, but the page then said *SoundTap couldn't be installed*. It now says *Updated to* with the version the speaker runs.
 - Updates: when you update several speakers one after another, the notice above the player now follows a speaker still updating rather than one that has finished, and the web page no longer loads itself anew for a finished speaker while another one is still updating, which made it lose track of that update.
+- Group: a device on your network could break a group while your speaker led it, by connecting to the speaker with a very long name or under many made-up names in a row. From then on the speaker could no longer read who was in its group until it restarted: the Group page stayed empty and the other speakers dropped out after a few minutes. The speaker now refuses such a connection, keeps at most 64 devices, and forgets the devices outside the group that have gone.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 

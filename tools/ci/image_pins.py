@@ -36,6 +36,7 @@ LOCAL = {
     "soundtap-mrp-relay-stall": "built by tools/dev/mrp-relay-stall/check.sh from its Dockerfile",
     "soundtap-nqptp-send-fail": "built by tools/dev/nqptp-send-fail/check.sh from its Dockerfile",
     "soundtap-snapserver-stall": "built by tools/dev/snapserver-stall/check.sh from its Dockerfile",
+    "soundtap-snapserver-hello": "built by tools/dev/snapserver-hello/check.sh from its Dockerfile",
     "soundtap-snapclient-resync": "built by tools/dev/snapclient-resync/check.sh from its Dockerfile",
     "soundtap-raop-receiver": "built by tools/dev/raop-receiver/check.sh from its Dockerfile",
 }

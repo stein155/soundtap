@@ -1,0 +1,74 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Server: bound what clients can make the server keep
+
+The server keeps every client it ever saw, with the host name, MAC, OS
+and architecture of its Hello, and gives all of them in every status.
+A Hello may be up to the 1 MB of any message, and a client may connect
+under a new id each time. SoundTap opens the stream port to the home
+network while a speaker leads, for other Snapcast devices, and reads
+the status every few seconds through a reader that stops at 1 MiB: two
+Hellos with a large host name, or a few thousand made-up ids, made every
+read of it fail until the speaker restarted, and the group fell apart.
+
+A Hello larger than 4 KiB is treated as any message that is too large:
+the session ends. A client the server does not know yet is refused
+while it keeps 64 clients; soundtapd deletes the ones outside the group
+that are gone. The status stays well under 1 MiB.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+--- a/server/server.cpp
++++ b/server/server.cpp
+@@ -44,6 +44,12 @@
+ 
+ static constexpr auto LOG_TAG = "Server";
+ 
++/// The most clients the server keeps. It keeps every client it ever saw, and any host that
++/// reaches the stream port can connect under a new id each time; a client it does not know
++/// yet is refused while it keeps this many. The control client forgets the ones it no longer
++/// needs.
++static constexpr size_t max_clients = 64;
++
+ 
+ 
+ Server::Server(boost::asio::io_context& io_context, ServerSettings serverSettings)
+@@ -354,6 +360,15 @@
+         GroupPtr group = Config::instance().getGroupFromClient(streamSession->clientId);
+         if (group == nullptr)
+         {
++            size_t clients = 0;
++            for (const auto& known : Config::instance().groups)
++                clients += known->clients.size();
++            if (clients >= max_clients)
++            {
++                LOG(INFO, LOG_TAG) << "Refusing a new client, " << clients << " clients known\n";
++                streamSession->stop();
++                return;
++            }
+             group = Config::instance().addClientInfo(streamSession->clientId);
+             newGroup = true;
+         }
+--- a/server/stream_session_tcp.cpp
++++ b/server/stream_session_tcp.cpp
+@@ -35,6 +35,10 @@
+ 
+ static constexpr auto LOG_TAG = "StreamSessionTCP";
+ 
++/// The largest Hello a client may send. A snapclient's is a few hundred bytes; the server
++/// keeps its host name, MAC, OS and architecture and gives them in every status.
++static constexpr uint32_t max_hello_size = 4096;
++
+ 
+ StreamSessionTcp::StreamSessionTcp(StreamMessageReceiver* receiver, const ServerSettings& server_settings, tcp::socket&& socket)
+     : StreamSession(socket.get_executor(), server_settings, receiver), socket_(std::move(socket))
+@@ -106,7 +110,7 @@
+             messageReceiver_->onDisconnect(this);
+             return;
+         }
+-        else if (baseMessage_.size > msg::max_size)
++        else if ((baseMessage_.size > msg::max_size) || ((baseMessage_.type == message_type::kHello) && (baseMessage_.size > max_hello_size)))
+         {
+             LOG(ERROR, LOG_TAG) << "received message of type " << baseMessage_.type << " to large: " << baseMessage_.size << "\n";
+             messageReceiver_->onDisconnect(this);

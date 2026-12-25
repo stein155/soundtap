@@ -38,6 +38,7 @@ func SyncListeners(ctx context.Context, env Env) {
 
 	MuteAnchor(ctx, &env, status)
 	MuteOutsiders(ctx, &env, &status)
+	ForgetOutsiders(ctx, &env, status)
 
 	for _, group := range status.Groups {
 		for _, client := range group.Clients {
@@ -123,6 +124,51 @@ func MuteOutsiders(ctx context.Context, env *Env, status *snapcast.Status) {
 			}
 
 			client.Config.Volume.Muted = true
+		}
+	}
+}
+
+// strangerRoom is how many clients snapserver may know before every disconnected one outside
+// the group is forgotten at once. A household has a handful; snapserver refuses a new client
+// at 64 (os/package/soundtap-snapcast patch 0004), and soundtapd must still read the whole
+// status, at most snapcast's 1 MiB.
+const strangerRoom = 32
+
+// ForgetOutsiders deletes from snapserver the disconnected clients outside this speaker's
+// group that are gone: those the Group page no longer shows (offline longer than
+// forgetAfter), and all of them while snapserver knows more than strangerRoom clients.
+// snapserver keeps every client it ever saw, and any host on the network can connect to the
+// stream port under any id while this speaker leads. A member stays, connected or not: a
+// follower comes back to its membership. Nothing goes while this speaker's own client is
+// unknown, as nobody is then a member.
+func ForgetOutsiders(ctx context.Context, env *Env, status snapcast.Status) {
+	localGroup, _ := FindClient(status, env.LocalID)
+	if localGroup == "" {
+		return
+	}
+
+	known := 0
+	for _, group := range status.Groups {
+		known += len(group.Clients)
+	}
+
+	nowSec := time.Now().Unix()
+
+	for _, group := range status.Groups {
+		for _, client := range group.Clients {
+			gone := time.Duration(nowSec-client.LastSeen.Sec)*time.Second > forgetAfter
+			if group.ID == localGroup || client.Connected || !gone && known <= strangerRoom {
+				continue
+			}
+
+			deleteCtx, cancel := context.WithTimeout(ctx, tickCallTimeout)
+			err := env.Snapcast.DeleteClient(deleteCtx, client.ID)
+
+			cancel()
+
+			if err != nil {
+				env.Log.Warn("forget device outside the group", "client", client.ID, "err", err)
+			}
 		}
 	}
 }
