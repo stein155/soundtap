@@ -447,7 +447,7 @@ func (s *Handler) stageInstall(w http.ResponseWriter, target *flash.Target) (sta
 	need := target.Alternate.KernelSize + target.BootloaderSizes[splMTD] + target.BootloaderSizes[ubootMTD]
 	if s.stageFree != nil && stage != "" && need > 0 {
 		free, err := s.stageFree(stage)
-		if err == nil && free < uint64(need) { //nolint:gosec // G115: need is above zero here
+		if err == nil && free < uint64(need) {
 			s.logger().Warn("no room to stage the update", "dir", stage, "free", free, "need", need)
 			apiError(w, http.StatusInsufficientStorage, fmt.Sprintf(
 				"no room to hold the update while it is checked: the speaker's storage has %d bytes free"+
