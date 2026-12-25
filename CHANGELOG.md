@@ -20,11 +20,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A number and the words around it agree: *1 minute* instead of *1 minutes* for a podcast's usual length and an alarm's soft start, and *1 min left* reads right in languages whose verb changes with the number, each with its own forms (Romanian *20 de minute*, Portuguese *falta 1 min*, Polish *zostały 3 min*). Hungarian no longer glues a fixed ending to an alarm's volume or time, which was wrong for some numbers, and Korean speaks formally in the update file hint, as everywhere else.
 - Screen readers: *What's wrong?* says for each item whether it is a problem or a warning, as its icon and colour do; the dim behind a sheet is read out as a button; and after *OK* on a notice at the top of a speaker's page (such as the update check), focus goes on to the next control instead of back to the start of the page.
 - Sleep timer: AirPlay and Cast speakers and other Snapcast devices playing along now fade out with the group too, and get their volume back after the speaker turns off.
-### Fixed
-
 - The phone app's home screen widget now pauses a podcast and plays it again. Before, its pause button left the podcast playing.
-### Fixed
-
 - Maximum volume: the volume of another speaker than the one you have open, on its own row in the group or in the list of speakers, now shows the level its maximum holds it to. Before, turning up a speaker already at its maximum kept showing the higher level until the page was opened again.
 - Maximum volume: when the group's leader passes the group slider on to the other speakers (`multiroom.syncVolume` in `/api/settings`), a speaker its maximum holds back now shows the level it really plays, a moment after you let go. Before, its row kept showing the level the slider asked for.
 
