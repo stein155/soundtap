@@ -129,6 +129,9 @@ func TestWLALevelAt(t *testing.T) {
 		{350 * time.Millisecond, 0},
 		{699 * time.Millisecond, 0},
 		{700 * time.Millisecond, wlaOnLevel}, // wraps
+		// A lamp that has blinked for 25 days: its milliseconds no longer fit the
+		// speaker's int of 32 bits.
+		{25*24*time.Hour + 200*time.Millisecond, 0},
 	} {
 		if got := wlaLevelAt(blink, testCase.at); got != testCase.want {
 			t.Fatalf("level at %s = %d, want %d", testCase.at, got, testCase.want)
@@ -156,7 +159,8 @@ func TestWLANextStep(t *testing.T) {
 		{blink, 0, 350 * millisecond},
 		{blink, 100 * millisecond, 250 * millisecond},
 		{blink, 400 * millisecond, 300 * millisecond},
-		{blink, 700 * millisecond, 350 * millisecond}, // wrapped: the next period begins
+		{blink, 700 * millisecond, 350 * millisecond},                 // wrapped: the next period begins
+		{blink, 25*24*time.Hour + 200*millisecond, 300 * millisecond}, // past an int of 32 bits
 	} {
 		if got := wlaNextStep(testCase.steps, testCase.elapsed); got != testCase.want {
 			t.Errorf("wlaNextStep(%v, %v) = %v, want %v", testCase.steps, testCase.elapsed, got, testCase.want)
