@@ -176,9 +176,10 @@ esac
 
 case "${PLAYER_EVENT:-}" in
   track_changed|playing)
-    # librespot exports NAME, ALBUM, ARTISTS (newline-separated), COVERS (space/newline URLs).
+    # librespot exports NAME, COVERS (space/newline URLs) and, for a track, ALBUM and ARTISTS
+    # (newline-separated). An episode has SHOW_NAME instead of ARTISTS: its show is its artist.
     track=$(printf '%s' "${NAME:-}" | head -n1)
-    artist=$(printf '%s' "${ARTISTS:-}" | head -n1)
+    artist=$(printf '%s' "${ARTISTS:-${SHOW_NAME:-}}" | head -n1)
     art=$(printf '%s' "${COVERS:-}" | head -n1)
     [ -z "${track}" ] && exit 0
     post /api/nowplaying "{\"source\":\"SPOTIFY\",\"track\":\"$(esc "${track}" || true)\",\"artist\":\"$(esc "${artist}" || true)\",\"album\":\"$(esc "${ALBUM:-}" || true)\",\"art\":\"$(esc "${art}" || true)\",\"uri\":\"$(esc "${URI:-}" || true)\"}"

@@ -72,6 +72,19 @@ class SpotifyHookFlush(unittest.TestCase):
         self.assertIn('{"source":"SPOTIFY","positionMs":5000}', posts)
         self.assertNotIn("5;x", posts)
 
+    def test_an_episode_is_by_its_show(self) -> None:
+        """An episode's artist is its show, since librespot gives an episode no ARTISTS; a track keeps its first artist."""
+        env = dict(os.environ, PATH=f"{self.tmp / 'bin'}:{os.environ['PATH']}", LOG=str(self.log), PLAYER_EVENT="track_changed",
+                   PAUSE_GRACE="0", EOT_STAMP=str(self.tmp / "eot"), FLUSHED_STAMP=str(self.tmp / "flushed"),
+                   PAUSE_STAMP=str(self.tmp / "paused"), BOUNDARY_STAMP=str(self.tmp / "boundary"))
+        for extra in ({"NAME": "Episode 1", "ITEM_TYPE": "Episode", "SHOW_NAME": 'The "Daily" Show'},
+                      {"NAME": "Song", "ITEM_TYPE": "Track", "ARTISTS": "First\nSecond"}):
+            subprocess.run(["sh", str(HOOK)], env={**env, **extra}, check=True, timeout=30,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        posts = self.log.read_text()
+        self.assertIn('"track":"Episode 1","artist":"The \\"Daily\\" Show"', posts)
+        self.assertIn('"track":"Song","artist":"First"', posts)
+
     def test_stamps_default_to_the_directory_librespot_owns(self) -> None:
         """The stamps default to the directory librespot owns, the only one its user can write."""
         text = HOOK.read_text()

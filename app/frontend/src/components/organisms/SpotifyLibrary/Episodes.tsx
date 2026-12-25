@@ -20,9 +20,9 @@ const released = (date: string | undefined): number | undefined =>
 
 // The episodes the speaker plays. An episode has no URI there (no preset can hold it), so it
 // goes by its name. Two shows have episodes named alike: the show then decides between them,
-// where the speaker names it. It only ever decides between rows: the speaker gives no artist
-// for a Spotify episode today (librespot names the show apart, and the hook sends the
-// artists), and a name that is not the show's must not leave the playing row unmarked.
+// where the speaker names it. It only ever decides between rows: a speaker on an earlier
+// build gives no artist for a Spotify episode (its hook sent the artists, and librespot names
+// the show apart), and a name that is not the show's must not leave the playing row unmarked.
 function playing(episodes: SpotifyEpisode[], station: Player['station']): SpotifyEpisode[] {
   const named = episodes.filter((episode) => episode.name === station?.track);
   const ofShow = named.filter((episode) => episode.show?.name === station?.artist);
