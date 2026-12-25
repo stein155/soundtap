@@ -799,7 +799,11 @@ static int switch_bootcmd(int to_pong, int with_bootloaders, int redundant)
         want = to_pong ? "bootcmd=setenv bootcmd run nand_boot; saveenv; run nand_boot2;"
                        : "bootcmd=setenv bootcmd run nand_boot2; saveenv; run nand_boot;";
     char persistent[96];
-    snprintf(persistent, sizeof persistent, " ubi.mtd=%s,2048", persistent_mtd_name());
+    int fit = snprintf(persistent, sizeof persistent, " ubi.mtd=%s,2048", persistent_mtd_name());
+    if (fit < 0 || (unsigned)fit >= sizeof persistent) {
+        swu_log("the persistent partition's name does not fit its kernel argument");
+        ok = 0;
+    }
     /* Appended to nand_args2, each one only when it is not already there, so reinstalling does
      * not grow the entry. Every marker starts with the separating space. */
     const char *markers[] = { " soundtap.nandroot=1", persistent };
@@ -902,7 +906,7 @@ static int switch_bootcmd(int to_pong, int with_bootloaders, int redundant)
     /* Whatever the vendor environment did not already name, append. A factory environment has
      * nand_boot and nand_boot2 and neither mtdids nor mtdparts, so most of this table lands here. */
     const char *const *recipes = mainline_env();
-    if (with_bootloaders && !recipes) ok = 0;
+    if (!recipes) ok = 0;
     for (unsigned i = 0; ok && with_bootloaders && i < MAINLINE_ENV_COUNT; i++) {
         if (carried[i]) continue;
         unsigned len = (unsigned)strlen(recipes[i]);
@@ -1421,15 +1425,6 @@ static int install_bootloaders(struct install *install)
 {
     if (!install->spl_len || !install->uboot_len) {
         swu_log("package carries no bootloaders; the boot chain is left as it is");
-        return 0;
-    }
-    if (strcmp(board_variant(), "binky") && strcmp(board_variant(), "rhino") &&
-        strcmp(board_variant(), "spotty") && strcmp(board_variant(), "ginger")) {
-        swu_log("bootloader payloads ignored on %s; only binky, rhino, spotty and ginger take a "
-                "boot chain",
-                board_variant()[0] ? board_variant() : "unknown model");
-        install->spl_len = 0;
-        install->uboot_len = 0;
         return 0;
     }
     unsigned long long running_end = uboot_end_on_nand();
