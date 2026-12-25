@@ -100,23 +100,22 @@ fi
 INSTALL_CONFIG=
 NAND_INSTALL=${SOUNDTAP_UBOOT_NAND_INSTALL:-}
 if [ "${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}" = 1 ]; then
-  # Bootdelay stays at the -2 of every netconsole build: the install block's -1 stops a
-  # half-installed board sitting at a prompt nobody can see, which buys nothing here, and
-  # the checker refuses it.
+  # Bootdelay stays at the -2 of every netconsole build: the install block's -1 stops at
+  # the prompt, which this build has no use for, and the checker refuses it here.
   INSTALL_CONFIG='--enable CMD_MEMORY --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_SLEEP --disable ENV_IS_IN_FAT --enable ENV_IS_NOWHERE'
 fi
 if [ "${NAND_INSTALL}" = 1 ]; then
   BOOTDELAY=-1
   # The install build. It never autoboots -- it drops straight to the prompt -- and adds
-  # exactly what an install needs and nothing else: memory and crc32 to verify, TFTP in to
-  # fetch MLO/u-boot.img, TFTP out to carry a backup off the board before anything is
-  # erased. Writing the environment stays impossible: CMD_SAVEENV is off and
+  # what an install needs: memory and crc32 to verify, DHCP and TFTP in to fetch
+  # MLO/u-boot.img, TFTP out to carry a backup off the board before anything is erased,
+  # and sleep. Writing the environment stays impossible: CMD_SAVEENV is off and
   # ENV_IS_NOWHERE, so Bose's mtd5 cannot steer this U-Boot either.
   # olddefconfig turns ENV_IS_IN_FAT back on once FAT support is reachable; keep every
   # env backing store off so the built-in bootcmd is the only one there is.
   INSTALL_CONFIG='--enable CMD_MEMORY --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable CMD_DHCP --enable CMD_SLEEP --disable ENV_IS_IN_FAT --enable ENV_IS_NOWHERE'
 fi
-# The same FIT boot with a console on it. A first boot on a model nobody has run this
+# A FIT boot with a console on it. A first boot on a model nobody has run this
 # chain on says nothing useful when it is silent: netconsole turns "it did not come up"
 # into a line saying which step it reached. It also makes the build a diagnostic one by
 # the checker's own definition, which is correct -- its config differs from the
@@ -124,8 +123,8 @@ fi
 #
 # tftpboot, not dhcp, and netconsole silenced across it. Measured on an ST10 on 2026-09-19: the chain reached U-Boot and
 # printed FIT-start over netconsole, then dhcp never returned -- no FIT-fetched, and the
-# loader never saw a request for the payload. The addresses are already set two commands
-# earlier, so there is nothing for DHCP to discover, and asking for it re-initialises the
+# loader never saw a request for the payload. The addresses are already set at the start
+# of the bootcmd, so there is nothing for DHCP to discover, and asking for it re-initialises the
 # very USB link netconsole is riding on. Every WLA probe that works fetches by name.
 #
 # The console is turned off for the transfer and never turned back on. Restoring it
@@ -192,10 +191,10 @@ NAND_WRITE=${SOUNDTAP_UBOOT_NAND_SCRIPT:-}${SOUNDTAP_UBOOT_NAND_BLOB:-}
   printf '%s\n' "SOUNDTAP_UBOOT_NAND_SCRIPT and SOUNDTAP_UBOOT_NAND_BLOB exclude each other" >&2; exit 2; }
 [ -z "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ] || [ "${SOUNDTAP_UBOOT_NAND_BLOB}" = 1 ] || {
   printf '%s\n' "SOUNDTAP_UBOOT_NAND_BLOB must be 1" >&2; exit 2; }
-# The ROM-USB restore (recovery/scripts/rom-usb-restore.py), and the only bootcmd in this repo
-# that writes NAND. SOUNDTAP_UBOOT_NAND_SCRIPT=length:crc32 binds the build to one blob: it fetches
-# soundtap-rom-usb from the loader (started with --watch-file), refuses it unless it has
-# exactly that length and crc32, and only then sources the script image at its front. The
+# The ROM-USB restore (recovery/scripts/rom-usb-restore.py): with the ST10 kernel install below,
+# the only bootcmds here that write NAND. SOUNDTAP_UBOOT_NAND_SCRIPT=length:crc32 binds the build to
+# one blob: it fetches soundtap-rom-usb from the loader (started with --watch-file), refuses it
+# unless its first length bytes have that crc32, and only then sources the script image at its front. The
 # script checks every block it will program for a bad-block marker before the first erase,
 # writes one block at a time and reads each back, reads everything back once more, and ends
 # in RU-complete and a reset. A failure leaves the board sitting there, saying
@@ -295,10 +294,9 @@ NETCONSOLE_BUILD=${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}$
 #   direction that matters, not the transfer.
 # - no netconsole at all: nothing brings the gadget up until the transfer does, the
 #   loader is not attached when it tries, and the board leaves the bus entirely.
-# - console to nulldev across the transfer: works. This is also what the install probe
-#   does, and the reason that shape looked broken here for an hour was unrelated -- the
-#   command was spelled `tftp`, which this U-Boot does not have, and the error went to
-#   nulldev where nobody could read it.
+# - console to nulldev across the transfer: works. The reason that shape looked broken
+#   here for an hour was unrelated -- the command was spelled `tftp`, which this U-Boot
+#   does not have, and the error went to nulldev where nobody could read it.
 # The restore script is a legacy script image run with `source`.
 [ -n "${NAND_WRITE}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_NAND_TRIMFFS --enable CMD_SOURCE --enable LEGACY_IMAGE_FORMAT"
 [ -n "${SOUNDTAP_UBOOT_NAND_BLOB:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_SETEXPR --enable CMD_ITEST"
@@ -310,14 +308,14 @@ NETCONSOLE_BUILD=${ST10_UBOOT_KERNEL_INSTALL:-}${SOUNDTAP_UBOOT_FIT_NC_PROBE:-}$
 # bootdelay -2, so an install that fails after the loader answered (crc32 refused, tftp
 # failed) now sits at the U-Boot prompt until the power is cut instead of being reset.
 [ -n "${ST10_UBOOT_KERNEL_INSTALL:-}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_SOUNDTAPMARK --disable WATCHDOG_AUTOSTART"
-# Every netconsole build gets TFTP both ways, crc32 and nulldev; each bootcmd uses the ones it needs.
+# Every netconsole build gets TFTP both ways, crc32, itest and nulldev; each bootcmd uses the ones it needs.
 [ -n "${NETCONSOLE_BUILD}" ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --enable CMD_CRC32 --enable CMD_TFTPBOOT --enable CMD_TFTPPUT --enable SYS_DEVICE_NULLDEV --enable CMD_ITEST --enable CRC32_VERIFY"
 # Separate knob, because the watchdog is the only NEGATIVE indicator this board gives us.
 # The 2026-08-27 14:42 rerun saw a fresh mask ROM 50.4 s after TFTP completion, which is
 # 16% short of the configured 60 s. So
 # "that reset was the watchdog" is not proven yet, and disabling the watchdog is the control
 # that decides it: reset gone -> it was the watchdog and the hang is real; reset still near
-# 50 s -> something else resets the SoC. Bundling this with MINIMAL_INIT would have made
+# 50 s -> something else resets the SoC. Bundling this with another knob would have made
 # that control impossible to run on its own.
 [ "${SOUNDTAP_UBOOT_NO_WATCHDOG:-}" = 1 ] && MINIMAL_INIT_CONFIG="${MINIMAL_INIT_CONFIG} --disable WATCHDOG_AUTOSTART"
 POST_ENV_RESET=${SOUNDTAP_UBOOT_POST_ENV_RESET:-}
