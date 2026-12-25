@@ -46,7 +46,7 @@ start_services() {
 	log "bluetooth auto-detect"
 	bootmark "ir set up"
 
-	mkdir -p /mnt/nv/spotify/cache /mnt/nv/spotify/system
+	nv_dir "${NV_DIR}/spotify" && nv_dir "${NV_DIR}/spotify/cache" && nv_dir "${NV_DIR}/spotify/system"
 
 	# Audio distribution is opt-in, but discovery must always be available so a clean install
 	# can show clients before the user adds one to this speaker.

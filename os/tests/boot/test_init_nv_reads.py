@@ -127,6 +127,36 @@ class NVReads(unittest.TestCase):
                             'start_snapserver >/dev/null 2>&1; echo "probe=$?"')
         self.assertNotIn("probe=1", out)
 
+    def probe(self, where: Path) -> subprocess.CompletedProcess[str]:
+        """Run nv_writable on where, and say its return code and that the script went on."""
+        return self.init.run(f'nv_writable "{where}"; echo "rc=$?"', timeout=LIMIT)
+
+    def test_the_probe_of_a_writable_directory_leaves_nothing(self) -> None:
+        """A directory that takes a file is writable, and the probe's file is gone again."""
+        done = self.probe(self.home)
+        self.assertEqual((done.stdout, done.stderr, list(self.home.iterdir())), ("rc=0\n", "", []))
+
+    def test_a_probe_that_cannot_write_says_nothing(self) -> None:
+        """A failed write, as on read-only flash: return code 1, nothing on init's stderr, and the boot goes on.
+
+        A missing directory stands in for read-only flash, which root (CI's user) cannot make of a
+        folder: the shell fails the same redirection either way.
+        """
+        done = self.probe(self.home / "missing")
+        self.assertEqual((done.stdout, done.stderr), ("rc=1\n", ""))
+
+    def test_a_probe_name_that_cannot_be_cleared_says_nothing(self) -> None:
+        """When what is at the probe's name cannot go, that is the answer: return code 1, no write tried, nothing on stderr."""
+        self.init.stub("rm", "echo rm: read-only file system >&2; exit 1")
+        done = self.probe(self.home)
+        self.assertEqual((done.stdout, done.stderr, list(self.home.iterdir())), ("rc=1\n", "", []))
+
+    def test_a_marker_that_cannot_be_made_does_not_end_the_boot(self) -> None:
+        """mark_network_ready goes on when its run directory takes no file: the watchdog's answer, not the shell's end."""
+        marker = self.root / "no/such/dir/network-ready"
+        self.run_step(f'NETWORK_READY="{marker}" SOUNDTAPD_USER=\nmark_network_ready')
+        self.assertFalse(marker.exists())
+
     def test_the_snapserver_directory_is_no_link(self) -> None:
         """start_snapserver replaces a link at its directory instead of writing through it."""
         target = self.root / "elsewhere"

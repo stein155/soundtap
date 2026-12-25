@@ -22,10 +22,11 @@ nv_dir() {
 # nv_writable <dir>: whether a file can be made in it. A FIFO at the probe's name would hold the
 # write, so whatever is there goes first, and what cannot go is an answer too. `true`, not `:`:
 # a failed redirection on a special built-in ends a non-interactive shell, and read-only flash
-# is the case this has to survive.
+# is the case this has to survive. In braces: the shell opens > before a 2> on the same command
+# applies, and would name the failed write on init's stderr at every boot of read-only flash.
 nv_writable() {
 	rm -rf "$1/.writable.$$" 2>/dev/null || return 1  # read-only flash: the caller says what follows
-	true >"$1/.writable.$$" 2>/dev/null || return 1  # read-only flash: the caller says what follows
+	{ true >"$1/.writable.$$"; } 2>/dev/null || return 1  # read-only flash: the caller says what follows
 	rm -f "$1/.writable.$$" 2>/dev/null || true  # it was made, which was the question
 }
 
@@ -55,7 +56,7 @@ mount_persistent() {
 		nv_writable "${NV_DIR}/soundtap"; then
 		PERSISTENT_CLOCK=1
 		: >/run/soundtap/persistent-storage
-		log "persistent storage mounted read-write (mtd10)"
+		log "persistent storage mounted read-write (mtd${PERSIST_MTD})"
 	else
 		# An older ST20 DTB keeps persistent storage read-only, so the read-write mount above
 		# fails there. Stock's eth0 address lives on it, and without it the SCM comes up on the
@@ -130,10 +131,10 @@ rotate_boot_logs() {
 bootmark() { printf '%s %s\n' "$(date 2>/dev/null)" "$*" >>"${BOOT_TRACE}" 2>/dev/null || true; }  # flash full or absent: the RAM log has it
 mark_storage_ready() {
 	bootmark "persistent storage ready"
-	# A speaker that "never came back" after a reboot may have booted fine with a dead network
-	#. Mark when the default route appears; if it does not, keep the network state and
-	# the end of the log, which is otherwise lost in /tmp. One file, overwritten, small.
-	NETFAIL_LOG=/mnt/nv/soundtap-netfail.log
+	# A speaker that "never came back" after a reboot may have booted fine with a dead network.
+	# netwatch marks when the default route appears; if it does not, it keeps the network state
+	# and the end of the log, which is otherwise lost in /tmp. One file, overwritten, small.
+	NETFAIL_LOG=${NV_DIR}/soundtap-netfail.log
 }
 # Bose's updater keeps the last update URL on /mnt/nv and retries it when its network comes
 # up: after an install from stock that is SoundTap, which Bose, once back, would install

@@ -128,8 +128,8 @@ migrate_nv_owner() {
 # removes it again on a network change, so it is soundtapd's.
 mark_network_ready() {
 	# Once handed over the marker is soundtapd's: protected_regular=2 refuses root's O_CREAT
-	# open of it in this sticky directory, and a failed redirection on : ends the shell.
-	[ -e "${NETWORK_READY}" ] || : >"${NETWORK_READY}"
+	# open of it in this sticky directory, and a failed redirection on : ends the shell, so true.
+	[ -e "${NETWORK_READY}" ] || true >"${NETWORK_READY}" || true
 	[ -z "${SOUNDTAPD_USER}" ] || chown "${SOUNDTAPD_USER}" "${NETWORK_READY}" 2>/dev/null || true  # gone already: nothing to hand over
 }
 

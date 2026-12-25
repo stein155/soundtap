@@ -54,7 +54,7 @@ class Storage(unittest.TestCase):
         """mark_storage_ready marks the trace and sets where netwatch keeps a failed network's state."""
         done = self.init.run(f'BOOT_TRACE="{self.trace}"\nmark_storage_ready\necho "$NETFAIL_LOG"')
         self.assertEqual(self.trace.read_text(), "Tue Dec 22 2026 persistent storage ready\n")
-        self.assertEqual(done.stdout, "/mnt/nv/soundtap-netfail.log\n")
+        self.assertEqual(done.stdout, f"{self.init.nv}/soundtap-netfail.log\n")
 
     def test_forget_bose_retry(self) -> None:
         """soundtap-root is asked to drop Bose's retry; a failure is logged and the boot goes on."""
