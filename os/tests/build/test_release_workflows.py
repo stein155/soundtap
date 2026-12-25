@@ -312,6 +312,22 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertNotIn("\n  feed:\n", release_all)
         self.assertFalse((root / ".github/workflows/feed-update.yml").exists())
 
+    def test_no_release_step_waits_for_a_desktop_push_run(self) -> None:
+        """A push builds the desktop apps only when the desktop app changes, so nothing may wait for that run.
+
+        Release tooling reads only CI's and Build's runs of a commit; the release's own apps come
+        from release-all.yml's call, which no push filter touches.
+        """
+        push = desktop.split("\non:\n")[1].split("\n  workflow_dispatch:")[0]
+        self.assertIn('      - "app/desktop/**"\n', push)
+        self.assertNotIn('"app/frontend/**"', push)
+        for name, text in (("release.yml", release), ("release-all.yml", release_all), ("build-wait.sh", build_wait),
+                           ("draft.sh", draft)):
+            with self.subTest(name):
+                self.assertEqual(set(re.findall(r"-w (\S+)", text)) - {"build-stu.yml", "build.yml"}, set())
+                self.assertNotRegex(text, r"check-runs|check-suites|statusCheckRollup|commits/[^ ]*/status")
+        self.assertIn("    uses: ./.github/workflows/desktop.yml\n", job_of(release_all, "desktop"))
+
     def test_the_app_goes_to_the_open_test_after_the_publish(self) -> None:
         """An alpha's app is built beside the speaker build and goes to Play's beta track after publish-os (so after the rollout approval).
 
