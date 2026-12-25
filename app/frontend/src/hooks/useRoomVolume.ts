@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useRef } from 'react';
-import { setVolume } from '../lib/api';
+import { useEffect, useRef, type RefObject } from 'react';
+import { getVolume, setVolume } from '../lib/api';
 import { createLatestSender } from '../lib/latestSender';
 import { answeredLevel } from './speaker/volume';
 import type { ReportFailure } from './useErrorReporter';
@@ -27,7 +27,7 @@ export interface RoomVolume {
 function roomSender(
   speaker: string,
   { id }: Room,
-  rows: { asked: Map<string, number>; patch: SelectedRoom['roomsState']['patch'] },
+  rows: { asked: Map<string, number>; patch: Patch },
   onFail: () => void
 ): (volume: number) => void {
   const { asked, patch } = rows;
@@ -39,13 +39,45 @@ function roomSender(
   }, onFail);
 }
 
+// How long after a synced group drag's last step its followers are read back.
+const READ_BACK_MS = 1500;
+
+type Patch = SelectedRoom['roomsState']['patch'];
+
+// A follower drawn at a synced drag's step, read back: drawn at the level it holds instead,
+// unless the page has moved it since (`asked` no longer holds the level drawn).
+async function readBack(room: Room, drawn: number, asked: Map<string, number>, patch: Patch) {
+  const held = await getVolume(speakerArg(room));
+  if (held === null || held === drawn || asked.get(room.id) !== drawn) return;
+  asked.delete(room.id);
+  patch(room.id, { volume: held });
+}
+
+// With volume sync on the leader steps its followers itself, and a follower its own maximum
+// volume holds (ADR 0156) stays where it is and pushes nothing. Draws each follower at the
+// step, and once the drag rests reads back each one still drawn so.
+function useFollowerDraw(asked: RefObject<Map<string, number>>, patch: Patch) {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (drawn: readonly (readonly [Room, number])[]) => {
+    for (const [room, level] of drawn) {
+      asked.current.set(room.id, level);
+      patch(room.id, { volume: level });
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      for (const [room, level] of drawn) void readBack(room, level, asked.current, patch);
+    }, READ_BACK_MS);
+  };
+}
+
 // Volume for any room, and for the selected group as a whole. The selected room goes
 // through useSpeaker (it holds the slider steady against stale reads); every other room
 // gets its own coalescing sender, so a drag does not flood it through the proxy.
 //
 // `syncVolume` is the household setting under which the leader passes a group change on
 // to its followers itself; the group slider then only moves the leader, marked as a
-// group change, and the followers are shown moving with it. The leader is sent its level
+// group change, and the followers are shown moving with it (useFollowerDraw). The leader is sent its level
 // unclamped: at 0 or 100 it stays put, but the followers still take the whole step.
 export function useRoomVolume(
   { lead, members, live, roomsState, rooms }: SelectedRoom,
@@ -72,6 +104,7 @@ export function useRoomVolume(
   // The level last asked of each other room, while it shows that level: the answer to it may
   // take its place (below).
   const asked = useRef(new Map<string, number>());
+  const drawFollowers = useFollowerDraw(asked, roomsState.patch);
   useEffect(() => {
     for (const { id, volume } of rooms) {
       const before = heard.current.get(id);
@@ -133,9 +166,7 @@ export function useRoomVolume(
     if (syncVolume) {
       for (const room of group) touch(room.id);
       live.changeVolume(Math.round(from(lead) + step), { group: true });
-      for (const member of members) asked.current.delete(member.id);
-      for (const member of members)
-        roomsState.patch(member.id, { volume: clampVolume(from(member) + step) });
+      drawFollowers(members.map((m) => [m, clampVolume(from(m) + step)] as const));
       return;
     }
     for (const room of group) setRoomVolume(room, clampVolume(from(room) + step));
