@@ -55,6 +55,9 @@ export interface RoomsState {
   regroup: (next: Leaders) => void;
   reconnect: (id: string) => Promise<void>;
   loadState: () => Promise<void>;
+  // Marks a read of one room about to start; the check it returns says whether nothing (a push,
+  // a poll) has written that room since, so a late answer does not draw over a newer one.
+  readMark: (id: string) => () => boolean;
 }
 
 // The household as this browser last saw it, so a cold start (the home-screen app, a
@@ -158,6 +161,16 @@ export function useRooms(skip: string | null): RoomsState {
     setState((prev) => ({ ...prev, [id]: { ...(prev[id] ?? { now: null, volume: 0 }), ...p } }));
   }, []);
 
+  const readMark = useCallback(
+    (id: string) => {
+      const { stateSeq } = householdRef.current;
+      const seq = (stateSeq[id] ?? 0) + 1;
+      stateSeq[id] = seq;
+      return () => householdRef.current.stateSeq[id] === seq;
+    },
+    [householdRef]
+  );
+
   // A group change is visible in the snapserver a moment after the follow call returns.
   const regroup = useCallback(
     (next: Leaders) => {
@@ -193,5 +206,5 @@ export function useRooms(skip: string | null): RoomsState {
   );
 
   const rooms = devices.map((d) => roomOf(d, { state, sources, leaders, connecting }));
-  return { rooms, loaded, leaders, refresh, patch, regroup, reconnect, loadState };
+  return { rooms, loaded, leaders, refresh, patch, regroup, reconnect, loadState, readMark };
 }

@@ -187,6 +187,7 @@ export const roomsState = (over: Partial<RoomsState> = {}): RoomsState => ({
   regroup: vi.fn(),
   reconnect: vi.fn(),
   loadState: vi.fn(),
+  readMark: () => () => true,
   ...over,
 });
 

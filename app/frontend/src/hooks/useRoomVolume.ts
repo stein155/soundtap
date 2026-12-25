@@ -39,35 +39,48 @@ function roomSender(
   }, onFail);
 }
 
-// How long after a synced group drag's last step its followers are read back.
-const READ_BACK_MS = 1500;
+// How long after a synced group drag's last step its followers are read back. The leader steps
+// them one after another, so the last step can land a moment after the drag's.
+const READ_BACK_MS = 3000;
 
-type Patch = SelectedRoom['roomsState']['patch'];
+type RoomsState = SelectedRoom['roomsState'];
+type Patch = RoomsState['patch'];
+type Rows = Pick<RoomsState, 'patch' | 'readMark'>;
 
 // A follower drawn at a synced drag's step, read back: drawn at the level it holds instead,
-// unless the page has moved it since (`asked` no longer holds the level drawn).
-async function readBack(room: Room, drawn: number, asked: Map<string, number>, patch: Patch) {
+// unless the page has moved it since (`asked` no longer holds the level drawn) or a push or
+// poll has written it while the read was out.
+async function readBack(room: Room, drawn: number, asked: Map<string, number>, rows: Rows) {
+  const fresh = rows.readMark(room.id);
   const held = await getVolume(speakerArg(room));
-  if (held === null || held === drawn || asked.get(room.id) !== drawn) return;
+  if (held === null || !fresh() || asked.get(room.id) !== drawn) return;
   asked.delete(room.id);
-  patch(room.id, { volume: held });
+  if (held !== drawn) rows.patch(room.id, { volume: held });
 }
 
 // With volume sync on the leader steps its followers itself, and a follower its own maximum
 // volume holds (ADR 0156) stays where it is and pushes nothing. Draws each follower at the
-// step, and once the drag rests reads back each one still drawn so.
-function useFollowerDraw(asked: RefObject<Map<string, number>>, patch: Patch) {
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+// step, and once its drag rests reads back each one still drawn so. Each room has its own
+// timer, so a drag on another group does not cancel the read-back of this one.
+function useFollowerDraw(asked: RefObject<Map<string, number>>, rows: Rows) {
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const t of pending.values()) clearTimeout(t);
+    };
+  }, []);
   return (drawn: readonly (readonly [Room, number])[]) => {
     for (const [room, level] of drawn) {
       asked.current.set(room.id, level);
-      patch(room.id, { volume: level });
+      rows.patch(room.id, { volume: level });
+      clearTimeout(timers.current.get(room.id));
+      const t = setTimeout(() => {
+        timers.current.delete(room.id);
+        void readBack(room, level, asked.current, rows);
+      }, READ_BACK_MS);
+      timers.current.set(room.id, t);
     }
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      for (const [room, level] of drawn) void readBack(room, level, asked.current, patch);
-    }, READ_BACK_MS);
   };
 }
 
@@ -77,8 +90,9 @@ function useFollowerDraw(asked: RefObject<Map<string, number>>, patch: Patch) {
 //
 // `syncVolume` is the household setting under which the leader passes a group change on
 // to its followers itself; the group slider then only moves the leader, marked as a
-// group change, and the followers are shown moving with it (useFollowerDraw). The leader is sent its level
-// unclamped: at 0 or 100 it stays put, but the followers still take the whole step.
+// group change, and the followers are shown moving with it (useFollowerDraw). The leader
+// is sent its level unclamped: at 0 or 100 it stays put, but the followers still take the
+// whole step.
 export function useRoomVolume(
   { lead, members, live, roomsState, rooms }: SelectedRoom,
   syncVolume: boolean,
@@ -104,7 +118,7 @@ export function useRoomVolume(
   // The level last asked of each other room, while it shows that level: the answer to it may
   // take its place (below).
   const asked = useRef(new Map<string, number>());
-  const drawFollowers = useFollowerDraw(asked, roomsState.patch);
+  const drawFollowers = useFollowerDraw(asked, roomsState);
   useEffect(() => {
     for (const { id, volume } of rooms) {
       const before = heard.current.get(id);
