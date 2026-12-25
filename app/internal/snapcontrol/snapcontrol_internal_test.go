@@ -242,16 +242,53 @@ func TestTooManyRequestsHangUp(t *testing.T) {
 	}
 }
 
-func TestOnlyFourConnections(t *testing.T) {
+// One host holds at most maxPerHost connections, so it cannot take every slot from the
+// owner's app; all hosts together at most maxConns.
+func TestConnectionsPerHostAndInAll(t *testing.T) {
 	t.Parallel()
 
 	srv := standIn(t)
+	srv.mu.Lock()
+	srv.hostOf = func(addr net.Addr) string { return addr.String() } // every test connection its own host
+	srv.mu.Unlock()
+
 	for range maxConns {
 		dial(t, srv).ask(t, `{"id":1,"jsonrpc":"2.0","method":"Server.GetRPCVersion"}`+"\n")
 	}
 
 	if !dial(t, srv).closed() {
 		t.Errorf("connection %d was kept", maxConns+1)
+	}
+
+	one := standIn(t)
+	for range maxPerHost {
+		dial(t, one).ask(t, `{"id":1,"jsonrpc":"2.0","method":"Server.GetRPCVersion"}`+"\n")
+	}
+
+	if !dial(t, one).closed() {
+		t.Errorf("connection %d from one host was kept", maxPerHost+1)
+	}
+}
+
+// The request budget belongs to the host: hanging up and dialling again does not renew it,
+// and empty lines count too, so they cannot hold a connection open past its idle timeout.
+func TestTheBudgetOutlivesAConnection(t *testing.T) {
+	t.Parallel()
+
+	srv := standIn(t)
+	first := dial(t, srv)
+
+	for range maxRequests / 2 {
+		first.ask(t, "\n"+`{"id":1,"jsonrpc":"2.0","method":"Server.GetRPCVersion"}`+"\n")
+	}
+
+	_ = first.conn.Close()
+
+	again := dial(t, srv)
+	_, _ = again.conn.Write([]byte(`{"id":1,"jsonrpc":"2.0","method":"Server.GetRPCVersion"}` + "\n"))
+
+	if !again.closed() {
+		t.Error("a new connection got a new budget")
 	}
 }
 

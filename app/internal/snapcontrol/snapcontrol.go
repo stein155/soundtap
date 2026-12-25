@@ -35,8 +35,10 @@ const Port = "1705"
 // Limits on what one LAN client may cost the speaker.
 const (
 	maxConns    = 4
+	maxPerHost  = 2
+	maxHosts    = 64
 	maxLine     = 4096
-	maxRequests = 20
+	maxRequests = 40 // lines per host; the app sends two for each request
 	rateWindow  = 10 * time.Second
 	idleTimeout = 5 * time.Minute
 	writeWait   = 5 * time.Second
@@ -71,14 +73,34 @@ type Server struct {
 	rows Rows
 	log  *slog.Logger
 
-	mu    sync.Mutex
-	ln    net.Listener
-	conns map[net.Conn]struct{}
+	mu      sync.Mutex
+	ln      net.Listener
+	conns   map[net.Conn]string // the host each open connection comes from
+	budgets map[string]*budget  // requests per host, kept across reconnects
+	hostOf  func(net.Addr) string
+}
+
+// budget counts one host's lines in its current rate window.
+type budget struct {
+	start time.Time
+	spent int
 }
 
 // New returns a stand-in that answers from rows; it listens only after Start.
 func New(rows Rows, log *slog.Logger) *Server {
-	return &Server{rows: rows, log: log, conns: map[net.Conn]struct{}{}}
+	return &Server{
+		rows: rows, log: log, conns: map[net.Conn]string{}, budgets: map[string]*budget{}, hostOf: remoteHost,
+	}
+}
+
+// remoteHost is the address a connection comes from, without its port.
+func remoteHost(addr net.Addr) string {
+	host, _, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		return addr.String()
+	}
+
+	return host
 }
 
 // Listening reports whether the stand-in is up.
@@ -144,31 +166,72 @@ func (s *Server) accept(listener net.Listener) {
 			return
 		}
 
-		if !s.admit(conn) {
+		host, ok := s.admit(conn)
+		if !ok {
 			_ = conn.Close()
 
 			continue
 		}
 
-		go s.serve(conn)
+		go s.serve(conn, host)
 	}
 }
 
-// admit counts conn in, unless maxConns are open already.
-func (s *Server) admit(conn net.Conn) bool {
+// admit counts conn in and returns its host, unless maxConns are open already or its
+// host holds maxPerHost.
+func (s *Server) admit(conn net.Conn) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	host := s.hostOf(conn.RemoteAddr())
 	if len(s.conns) >= maxConns || s.ln == nil {
-		return false
+		return host, false
 	}
 
-	s.conns[conn] = struct{}{}
+	held := 0
 
-	return true
+	for _, other := range s.conns {
+		if other == host {
+			held++
+		}
+	}
+
+	if held >= maxPerHost {
+		return host, false
+	}
+
+	s.conns[conn] = host
+
+	return host, true
 }
 
-func (s *Server) serve(conn net.Conn) {
+// spend counts one line against host's budget and reports whether it is within it. The
+// budget outlives the connection, so dialling again does not renew it.
+func (s *Server) spend(host string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := time.Now()
+	if len(s.budgets) >= maxHosts {
+		for name, old := range s.budgets {
+			if now.Sub(old.start) > rateWindow {
+				delete(s.budgets, name)
+			}
+		}
+	}
+
+	spent, ok := s.budgets[host]
+	if !ok || now.Sub(spent.start) > rateWindow {
+		spent = &budget{start: now, spent: 0}
+		s.budgets[host] = spent
+	}
+
+	spent.spent++
+
+	return spent.spent <= maxRequests
+}
+
+func (s *Server) serve(conn net.Conn, host string) {
 	defer func() {
 		s.mu.Lock()
 		delete(s.conns, conn)
@@ -178,7 +241,6 @@ func (s *Server) serve(conn net.Conn) {
 	}()
 
 	reader := bufio.NewReaderSize(conn, maxLine)
-	windowStart, requests := time.Now(), 0
 
 	for {
 		_ = conn.SetReadDeadline(time.Now().Add(idleTimeout))
@@ -189,20 +251,16 @@ func (s *Server) serve(conn net.Conn) {
 			return
 		}
 
-		line = bytes.TrimSpace(line)
-		if len(line) == 0 {
-			continue // the app ends each request with "\r\n" and a line break of its own
-		}
-
-		if time.Since(windowStart) > rateWindow {
-			windowStart, requests = time.Now(), 0
-		}
-
-		requests++
-		if requests > maxRequests {
+		// Every line counts, empty ones too, or they would hold a connection open for free.
+		if !s.spend(host) {
 			s.log.Debug("snapcast control stand-in: too many requests", "remote", conn.RemoteAddr())
 
 			return
+		}
+
+		line = bytes.TrimSpace(line)
+		if len(line) == 0 {
+			continue // the app ends each request with "\r\n" and a line break of its own
 		}
 
 		reply := s.answer(line)

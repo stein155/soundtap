@@ -28,7 +28,8 @@ next to the speakers, and later other kinds of device too.
   `Server.GetStatus` and `Server.GetRPCVersion`; every other method, batches and anything that
   is not JSON get an error, and nothing reaches snapserver. The status is built from the rows of
   `GET /api/multiroom`, with MAC, OS and architecture left empty, so it shows nothing the API
-  does not. At most 4 connections, 20 requests per 10 seconds each, lines up to 4 KiB, and 5
+  does not. At most 4 connections, 2 from one address; 40 lines per 10 seconds from one
+  address, empty lines too, and the count stays when it dials again; lines up to 4 KiB; and 5
   minutes idle. The app's player plays from the stream port on its own: it needs no
   notifications or writes on the control port.
 - **A device plays only once it is added.** A connected client that is not a SoundTap speaker
