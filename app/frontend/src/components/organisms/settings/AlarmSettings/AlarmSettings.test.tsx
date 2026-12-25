@@ -82,6 +82,24 @@ describe('Alarms', () => {
     expect(api.putAlarm).toHaveBeenCalledWith({ ...work, enabled: false, timezone }, 'kitchen');
   });
 
+  // An alarm waits for a clock set from the internet, and stayed silent without a word.
+  it('says that no alarm rings while the speaker has no time yet', async () => {
+    const off = { ...work, id: 'b', name: 'Late', time: '09:00', enabled: false };
+    show(settingsFixture({ alarms: [work, off], clockSet: false }));
+    const why = /^This speaker has no time from the internet yet\./u;
+    expect(screen.getByRole('alert')).toHaveTextContent(why);
+    // Under the alarm that is on, not under the one that is off.
+    expect(screen.getAllByText('No time yet, will not ring')).toHaveLength(1);
+    await press(/Work/u);
+    expect(screen.getByRole('alert')).toHaveTextContent(why);
+  });
+
+  it.each([true, undefined])('says nothing about the time when the clock is %s', (clockSet) => {
+    show(settingsFixture({ alarms: [work], ...(clockSet === undefined ? {} : { clockSet }) }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('No time yet, will not ring')).toBeNull();
+  });
+
   it('adds an alarm in three steps', async () => {
     show(settingsFixture());
     await userEvent.click(

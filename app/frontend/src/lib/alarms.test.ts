@@ -73,6 +73,14 @@ describe('alarmsSummary', () => {
     expect(alarmsSummary([at('07:00', false)], t)).toBe('Uit');
   });
 
+  // Until the speaker has the time, no alarm goes off: the row says that, not the times.
+  it('says that nothing rings on a speaker without the time', () => {
+    expect(alarmsSummary([at('07:00'), at('08:00', false)], t, true)).toBe(
+      'Nog geen tijd, gaat niet af'
+    );
+    expect(alarmsSummary([at('07:00', false)], t, true)).toBe('Uit');
+  });
+
   it('stops after three', () => {
     expect(
       alarmsSummary(

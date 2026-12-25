@@ -212,6 +212,46 @@ func TestAlarmStartsSoftly(t *testing.T) {
 	}
 }
 
+// An alarm waits for a clock NTP has set, and the app has to be able to say so: the settings
+// and the list of alarms tell whether the clock is one the alarms go by.
+func TestTheAPISaysWhetherTheAlarmsHaveAClock(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := wakeServer(t, wake("a"))
+	handler := srv.Handler()
+
+	for _, at := range []struct {
+		now    time.Time
+		synced bool
+		want   bool
+	}{
+		{december(21), true, true},
+		{december(21), false, false},
+		{time.Date(2015, 1, 1, 7, 0, 0, 0, time.UTC), true, false},
+	} {
+		srv.clock = func() time.Time { return at.now }
+		srv.clockSync = func() bool { return at.synced }
+
+		for _, path := range []string{"/api/settings", "/api/alarms"} {
+			var got struct {
+				ClockSet *bool `json:"clockSet"`
+			}
+
+			rec := radioDo(t, handler, http.MethodGet, path, "")
+
+			err := json.Unmarshal(rec.Body.Bytes(), &got)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got.ClockSet == nil || *got.ClockSet != at.want {
+				t.Errorf("%s in %d, synced %v: clockSet = %v, want %v",
+					path, at.now.Year(), at.synced, got.ClockSet, at.want)
+			}
+		}
+	}
+}
+
 func TestAlarmAPI(t *testing.T) {
 	t.Parallel()
 
