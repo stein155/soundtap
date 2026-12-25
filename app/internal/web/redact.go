@@ -173,7 +173,7 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 	collector := &secretCollector{seen: map[string]bool{}}
 
 	nvDir := filepath.Dir(s.homeDir)
-	for _, name := range []string{"wifi.conf", "wifi.conf.good"} {
+	for _, name := range []string{"wifi.conf", "wifi.conf.good", "wifi.conf.corrupt", "wifi.conf.corrupt.1"} {
 		collector.wifiConf(filepath.Join(nvDir, name))
 	}
 

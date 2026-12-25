@@ -15,6 +15,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -26,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/wpactrl"
 )
@@ -487,8 +489,10 @@ func (m *Manager) ensureRegulatory(ctx context.Context) {
 }
 
 // readConf reads wifi.conf, or the image's baked one when there is none, and reports
-// whether it names a network.
+// whether it names a network. A damaged wifi.conf is put right first (restoreConf).
 func (m *Manager) readConf() (string, bool) {
+	m.restoreConf()
+
 	path := m.cfg.Conf
 	if !exists(path) && m.cfg.Baked != "" {
 		path = m.cfg.Baked
@@ -497,6 +501,57 @@ func (m *Manager) readConf() (string, bool) {
 	b, err := os.ReadFile(path)
 
 	return path, err == nil && ParseConf(b).SSIDB64 != ""
+}
+
+// noNetworkLine is the line of a wifi.conf that says no network is saved: what a factory reset
+// and forgetting the last network write.
+const noNetworkLine = "\nSSID_B64=\n"
+
+// restoreConf puts the network that worked last back in a wifi.conf that is damaged: empty, cut
+// off, not a wifi.conf, a network that does not decode, unreadable, or gone, while wifi.conf.good
+// or wifi.conf.known still holds one. Such a file read as "no network saved", and the speaker
+// stayed on its setup AP for good with the owner's network beside it. A wifi.conf that says it
+// has no network is the owner's choice and stays, as does everything when nothing else is saved.
+// The damaged file is kept as wifi.conf.corrupt.
+func (m *Manager) restoreConf() {
+	m.saved.Lock()
+	defer m.saved.Unlock()
+
+	conf := m.cfg.Conf
+
+	text, err := os.ReadFile(conf)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		if m.cfg.Baked != "" && exists(m.cfg.Baked) {
+			return
+		}
+	case err == nil:
+		_, err = decode(ParseConf(text))
+		if err == nil || strings.Contains("\n"+string(text), noNetworkLine) {
+			return
+		}
+	default: // unreadable: a directory, a read error
+	}
+
+	good, _ := os.ReadFile(conf + ".good")
+	known, _ := os.ReadFile(conf + ".known")
+
+	for _, rec := range append([]Record{ParseConf(good)}, ParseKnown(known)...) {
+		_, bad := decode(rec)
+		if bad != nil {
+			continue
+		}
+
+		kept := "nothing to keep"
+		if !errors.Is(err, fs.ErrNotExist) {
+			kept = atomicjson.Quarantine(conf, err).Error()
+		}
+
+		werr := WriteConf(conf, rec)
+		m.log.Warn("wifi.conf damaged; back to the last network that worked", "kept", kept, "err", werr)
+
+		return
+	}
 }
 
 // noInterface is a pass whose interface did not appear within Timing.Iface. It reports whether

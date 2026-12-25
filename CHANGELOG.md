@@ -9,6 +9,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- A speaker whose saved Wi-Fi settings got damaged on its own storage, for example by a failing memory chip, joins the network that worked last. Before, it opened its setup network and waited there for good, although your network was still saved beside the damaged file.
 - SoundTouch 300: an alarm that rings when the bar restarts itself goes on as an alarm. It keeps turning itself up, it beeps when its station or podcast does not come back, and switching the speaker off still gives you your own volume back. Before, what the alarm played came back as ordinary music, or not at all when the bar restarted while the alarm was still turning itself up; then the alarm stayed silent. An alarm whose time comes during the restart goes off a minute or two late instead of not at all.
 - SoundTouch 300: an alarm that beeps because no preset is left to play beeps again for a minute when the bar restarts itself within the hour, unless you switched the speaker off. Before, it stayed silent after the restart.
 - Desktop app: when a search found no speaker and you go to *Enter the address yourself* and back, the page shows that it is searching again. Before, it showed *Search again* while it already was.

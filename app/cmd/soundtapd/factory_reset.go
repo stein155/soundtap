@@ -113,6 +113,7 @@ func factoryReset(
 	removeResetPaths(paths, log)
 	removeAtomicTemps(append(paths, wifiConf), log)
 	removeResetQuarantine(home, log)
+	removeWifiQuarantine(wifiConf, log)
 
 	if foreign {
 		recreateBluetoothStateDirs(persistentRoot, log)
@@ -181,6 +182,15 @@ func removeResetQuarantine(home string, log *slog.Logger) {
 		if err != nil {
 			log.Error("factory reset: remove corrupt copies", "store", name, "err", err)
 		}
+	}
+}
+
+// removeWifiQuarantine removes the damaged wifi.conf the Wi-Fi manager moved aside: it may
+// still hold the name or the key of the owner's network.
+func removeWifiQuarantine(wifiConf string, log *slog.Logger) {
+	err := atomicjson.RemoveQuarantine(wifiConf)
+	if err != nil {
+		log.Error("factory reset: remove corrupt copies", "store", "wifi.conf", "err", err)
 	}
 }
 

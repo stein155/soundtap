@@ -86,7 +86,7 @@ also decides whether a flash is attempted, so deleting it can cause another hard
 
 | File | Kind | Owner (writes / reads) | Format | Version |
 | --- | --- | --- | --- | --- |
-| `wifi.conf` | User | soundtapd: the Wi-Fi manager (`app/internal/wifi`) reads it and rewrites it when another saved network joined; written on setup, on adopting stock's network and on a factory reset (empty, so no built-in network is used); the installer removes one that names no network when it ends a factory reset (`end_reset`, see `.stock-imported`), so the first boot takes stock's networks over | `SSID_B64=`, `PSK_B64=` (empty: open network), optional `PSK_HEX=` lines; optional `SECURITY=wep`, `PSK_B64` then holding the WEP key as typed, and `WEP_KEYIDX=` (1 to 3) for a WEP key at another index than 0 (ADR 0136; a file without them reads as before, its WEP key at index 0) | none |
+| `wifi.conf` | User | soundtapd: the Wi-Fi manager (`app/internal/wifi`) reads it and rewrites it when another saved network joined; written on setup, on adopting stock's network and on a factory reset (empty, so no built-in network is used); the installer removes one that names no network when it ends a factory reset (`end_reset`, see `.stock-imported`), so the first boot takes stock's networks over | `SSID_B64=`, `PSK_B64=` (empty: open network), optional `PSK_HEX=` lines; optional `SECURITY=wep`, `PSK_B64` then holding the WEP key as typed, and `WEP_KEYIDX=` (1 to 3) for a WEP key at another index than 0 (ADR 0136; a file without them reads as before, its WEP key at index 0). A file that names no network has an empty `SSID_B64=` line. One that is damaged (empty, cut off, a network that does not decode, unreadable or gone) while `wifi.conf.good` or `wifi.conf.known` holds a network goes to `wifi.conf.corrupt` and `.corrupt.1`, and the network that worked last is written in its place; a factory reset removes those copies | none |
 | `wifi.conf.good` | User | soundtapd's Wi-Fi manager | A copy of the last `wifi.conf` that joined | none |
 | `wifi.conf.known` | User | soundtapd's Wi-Fi manager; the API lists and forgets entries; written with every network stock saved on adopting stock's networks | Up to 5 lines, newest first: `SSID_B64 PSK_B64\|- PSK_HEX\|-`, then `wep` for a WEP network and, for a WEP key at another index than 0, that index (ADR 0136) | none |
 | `ir.map` | User, written by hand | soundtapd (`internal/hw/ir.go`) | `code = ACTION` lines, code decimal or `0x` hex, `#` comments | none |
@@ -104,7 +104,7 @@ also decides whether a flash is attempted, so deleting it can cause another hard
 | `BoseApp-Persistence/1/` | Other | Bose's software; soundtapd reads the name, presets, Wi-Fi and, on the ST20, the clock (`ClockDisplay.xml`, with `/mnt/nv/localtime`) once after an install from stock; a factory reset keeps it for the way back to Bose ([ADR 0129](../decisions/0129-first-install-keeps-settings.md)) | Stock's XML; never written | — |
 
 The support bundle ([`redact.go`](../../app/internal/web/redact.go)) reads `wifi.conf`,
-`wifi.conf.good`, `wifi.conf.known`, `spotify/*/credentials.json` and `soundtap/api-token`
+`wifi.conf.good`, `wifi.conf.known`, a `wifi.conf.corrupt` copy, `spotify/*/credentials.json` and `soundtap/api-token`
 only to learn the values it must remove, and never copies them into the bundle.
 
 ## Fixtures and the update matrix
