@@ -11,9 +11,8 @@ import (
 )
 
 // On the tmpfs that stands in for dead or read-only flash the marker of the BCO image does not
-// outlive the boot. A BCO that runs our app must not be written again at every boot for that:
-// the LAN runs through it and is gone for the minutes of the flash. One without our app is
-// written anyway, since without it the speaker has no network at all.
+// outlive the boot. The BCO is left as it is there: one that runs our app would be written
+// again at every boot, and one that runs Bose's would lose the network it gives the speaker.
 func TestBCOImageIsNotWrittenEveryBootWithoutPersistentStorage(t *testing.T) {
 	t.Parallel()
 
@@ -23,7 +22,7 @@ func TestBCOImageIsNotWrittenEveryBootWithoutPersistentStorage(t *testing.T) {
 		wantFlash          bool
 	}{
 		{name: "volatile, our app runs", persistent: false, ownApp: true, wantFlash: false},
-		{name: "volatile, no app of ours", persistent: false, ownApp: false, wantFlash: true},
+		{name: "volatile, no app of ours", persistent: false, ownApp: false, wantFlash: false},
 		{name: "on flash, our app runs", persistent: true, ownApp: true, wantFlash: true},
 	}
 
@@ -54,12 +53,14 @@ func TestBCOImageIsNotWrittenEveryBootWithoutPersistentStorage(t *testing.T) {
 				return "1.0", nil
 			}
 
-			flashed, err := installBCOImage(t.Context(), image, marker, mark, func() bool { return row.ownApp }, flash, nil)
+			ownApp := func() bool { return row.ownApp }
+
+			flashed, err := installBCOImage(t.Context(), image, marker, mark, ownApp, flash, nil, quietLog())
 			if flashed != row.wantFlash || flashes > 1 || (flashes == 1) != row.wantFlash {
 				t.Errorf("flashed = %v (%d flashes), want %v", flashed, flashes, row.wantFlash)
 			}
 
-			if row.wantFlash == (err != nil) {
+			if err != nil {
 				t.Errorf("err = %v", err)
 			}
 		})

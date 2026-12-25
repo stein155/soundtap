@@ -102,7 +102,7 @@ func wireBCOFlash(
 			}
 		}
 
-		return installBCOImage(ctx, bcoImage, marker, persistentStorageMark, ownBCOApp, flashBCO, guarded)
+		return installBCOImage(ctx, bcoImage, marker, persistentStorageMark, ownBCOApp, flashBCO, guarded, log)
 	}
 	// A trial boot whose BCO app never comes up rolls back (ADR 0010).
 	goSafe("bcoTrialGuard", func() {
@@ -137,21 +137,19 @@ func wireBCOFlash(
 // stands in for one it could not mount (init/storage.sh).
 const persistentStorageMark = "/run/soundtap/persistent-storage"
 
-// errBCOMarkerVolatile is why a BCO that runs our app is left as it is without persistent
-// storage.
-var errBCOMarkerVolatile = errors.New("no persistent storage to record the BCO image in; the running app stays")
-
-// installBCOImage is bco.AutoInstall, except where the marker would not outlive this boot
-// (no file at persistent) while the BCO runs our app: every boot would then take the image
-// for a new one and write it again, with the LAN gone for the minutes that takes. A BCO
-// without our app is written anyway: the speaker has no network without it.
+// installBCOImage is bco.AutoInstall where its marker outlives the boot. Without a file at
+// persistent it leaves the BCO as it is: every boot would take the image for a new one and
+// write it again, with the LAN gone for the minutes that takes, and a BCO that still runs
+// Bose's app would lose the network it gives this speaker, with nowhere to keep another.
 func installBCOImage(
 	ctx context.Context, image, marker, persistent string, ownApp func() bool,
-	flash func(context.Context, []byte) (string, error), guarded func() bool,
+	flash func(context.Context, []byte) (string, error), guarded func() bool, log *slog.Logger,
 ) (bool, error) {
 	_, err := os.Stat(persistent)
-	if err != nil && ownApp() {
-		return false, errBCOMarkerVolatile
+	if err != nil {
+		log.Info("BCO image install", "skipped", "no persistent storage to record the image in")
+
+		return false, nil
 	}
 
 	return bco.AutoInstall(ctx, image, marker, ownApp, flash, guarded, os.Stderr)
