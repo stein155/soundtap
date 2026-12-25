@@ -37,7 +37,7 @@ type fake struct {
 	mu       sync.Mutex
 	objs     objects
 	powered  bool
-	profiles []string      // nil: bluealsa does not know the property
+	uuids    []string      // the adapter's services: Audio Source once bluealsa registered it
 	pcm      props         // nil: no PCM yet
 	pairErr  string        // the error name Pair answers, "" for success
 	pairWait time.Duration // how long Pair takes to answer
@@ -78,7 +78,7 @@ func goodPCM() props {
 		"Mode":      dbus.MakeVariant("sink"),
 		"Format":    dbus.MakeVariant(uint16(formatS16LE)),
 		"Channels":  dbus.MakeVariant(byte(2)),
-		"Rate":      dbus.MakeVariant(uint32(48000)),
+		"Sampling":  dbus.MakeVariant(uint32(48000)),
 	}
 }
 
@@ -192,8 +192,8 @@ func serve(t *testing.T, stub *fake) (*Stack, *pipes) {
 			switch {
 			case iface == adapterIface && name == "Powered":
 				return dbus.MakeVariant(stub.powered), nil
-			case iface == managerIface && name == "Profiles" && stub.profiles != nil:
-				return dbus.MakeVariant(stub.profiles), nil
+			case iface == adapterIface && name == "UUIDs":
+				return dbus.MakeVariant(stub.uuids), nil
 			case iface == pcmIface && name == "Delay" && !stub.pcmGone:
 				return dbus.MakeVariant(stub.delay), nil
 			case iface == pcmIface:
@@ -215,18 +215,20 @@ func serve(t *testing.T, stub *fake) (*Stack, *pipes) {
 		}
 	}
 
+	// bluealsa 4.3 lists its PCMs as objects, beside others; its manager has no GetPCMs.
 	err = conn.ExportMethodTable(map[string]any{
-		"GetPCMs": func() (map[dbus.ObjectPath]props, *dbus.Error) {
+		"GetManagedObjects": func() (objects, *dbus.Error) {
 			stub.mu.Lock()
 			defer stub.mu.Unlock()
 
-			if stub.pcm == nil {
-				return map[dbus.ObjectPath]props{}, nil
+			objs := objects{"/org/bluealsa/hci0/dev_AA_BB_CC_DD_EE_01/rfcomm": {"org.bluealsa.RFCOMM1": {}}}
+			if stub.pcm != nil {
+				objs[pcmPath] = map[string]props{pcmIface: stub.pcm}
 			}
 
-			return map[dbus.ObjectPath]props{pcmPath: stub.pcm}, nil
+			return objs, nil
 		},
-	}, managerPath, managerIface)
+	}, managerPath, "org.freedesktop.DBus.ObjectManager")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,11 +283,11 @@ func (p *pipes) open(t *testing.T) (*os.File, *os.File, error) {
 
 func dialable() *fake {
 	return &fake{
-		objs:     objects{speakerPath: speaker(false, []string{sinkUUID}, 0)},
-		powered:  true,
-		profiles: []string{"A2DP-sink", "A2DP-source"},
-		pcm:      goodPCM(),
-		delay:    1500,
+		objs:    objects{speakerPath: speaker(false, []string{sinkUUID}, 0)},
+		powered: true,
+		uuids:   []string{sinkUUID, sourceUUID},
+		pcm:     goodPCM(),
+		delay:   1500,
 	}
 }
 
@@ -458,12 +460,41 @@ func TestDialPairsTrustsConnectsAndCloses(t *testing.T) {
 	}
 }
 
+// The dial waits for BlueZ to list the source service: bluealsa names its role a moment
+// before its endpoint is registered, and a connect then is refused.
+func TestDialWaitsForTheSourceService(t *testing.T) {
+	t.Parallel()
+
+	stub := dialable()
+	stub.uuids = []string{sinkUUID}
+	stack, _ := serve(t, stub)
+
+	time.AfterFunc(300*time.Millisecond, func() {
+		stub.mu.Lock()
+		stub.uuids = []string{sinkUUID, sourceUUID}
+		stub.mu.Unlock()
+	})
+
+	start := time.Now()
+
+	session, err := stack.Dial(context.Background(), speakerAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	session.Close()
+
+	if waited := time.Since(start); waited < 300*time.Millisecond {
+		t.Errorf("connected after %v, before the source service was listed", waited)
+	}
+}
+
 // Pair pairs and trusts with no source role: bluealsa may be restarting meanwhile.
 func TestPairNeedsNoRole(t *testing.T) {
 	t.Parallel()
 
 	stub := dialable()
-	stub.profiles = []string{"A2DP-sink"}
+	stub.uuids = []string{sinkUUID}
 	stack, _ := serve(t, stub)
 
 	err := stack.Pair(context.Background(), speakerAddr)
@@ -534,8 +565,8 @@ func TestDialFailures(t *testing.T) {
 		"wrong PIN": {func(stub *fake) { stub.pairErr = "org.bluez.Error.AuthenticationFailed" }, ErrRefused},
 		"no answer": {func(stub *fake) { stub.pairErr = "org.bluez.Error.ConnectionAttemptFailed" }, ErrGone},
 		"mono PCM":  {func(stub *fake) { stub.pcm["Channels"] = dbus.MakeVariant(byte(1)) }, ErrRefused},
-		"odd rate":  {func(stub *fake) { stub.pcm["Rate"] = dbus.MakeVariant(uint32(16000)) }, ErrRefused},
-		"no role":   {func(stub *fake) { stub.profiles = []string{"A2DP-sink"} }, errNoRole},
+		"odd rate":  {func(stub *fake) { stub.pcm["Sampling"] = dbus.MakeVariant(uint32(16000)) }, ErrRefused},
+		"no role":   {func(stub *fake) { stub.uuids = []string{sinkUUID} }, errNoRole},
 		"radio off": {func(stub *fake) { stub.powered = false }, errNoRole},
 		"no PCM":    {func(stub *fake) { stub.pcm = nil }, ErrGone},
 	}
@@ -560,22 +591,6 @@ func TestDialFailures(t *testing.T) {
 			}
 		})
 	}
-}
-
-// A bluealsa that does not list its profiles is taken at its word.
-func TestRoleUnknownToBluealsaIsAccepted(t *testing.T) {
-	t.Parallel()
-
-	stub := dialable()
-	stub.profiles = nil
-	stack, _ := serve(t, stub)
-
-	session, err := stack.Dial(context.Background(), speakerAddr)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	session.Close()
 }
 
 // A pipe that holds pipeMax already takes no more: the block is dropped, not queued.

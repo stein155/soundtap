@@ -36,11 +36,13 @@ const (
 	deviceIface  = "org.bluez.Device1"
 	propsIface   = "org.freedesktop.DBus.Properties"
 	managerPath  = dbus.ObjectPath("/org/bluealsa")
-	managerIface = "org.bluealsa.Manager1"
 	pcmIface     = "org.bluealsa.PCM1"
 	objectsCall  = "org.freedesktop.DBus.ObjectManager.GetManagedObjects"
 	// sinkUUID is the A2DP Audio Sink service: what a speaker or headphones offer.
 	sinkUUID = "0000110b-0000-1000-8000-00805f9b34fb"
+	// sourceUUID is the A2DP Audio Source service, which BlueZ lists on the adapter once
+	// bluealsa's source endpoint is registered with it.
+	sourceUUID = "0000110a-0000-1000-8000-00805f9b34fb"
 	// sourceProfile is bluealsa's name for the role in which this speaker sends.
 	sourceProfile = "A2DP-source"
 	// formatS16LE is bluealsa's PCM format code for signed 16-bit little-endian.
@@ -369,9 +371,11 @@ func (s *Stack) cancelPairing(ctx context.Context, dev dbus.ObjectPath) {
 	_ = call(ctx, conn, dev, deviceIface, "CancelPairing") // no pairing left to cancel
 }
 
-// waitRole waits until bluealsa offers the source role and the adapter is powered: bt.sh
-// restarts the stack with it once the outputs file names a Bluetooth output (ADR 0154).
-// A bluealsa that does not say which profiles it has is taken at its word.
+// waitRole waits until the adapter is powered and offers the A2DP source service: bt.sh
+// restarts bluealsa with the source role once the outputs file names a Bluetooth output
+// (ADR 0154). BlueZ lists the service only once bluealsa's source endpoint is registered with
+// it; bluealsa names the role a moment before that, and a connect then is refused with
+// "Protocol not available".
 func waitRole(ctx context.Context, conn *sysbus.Conn) error {
 	ctx, cancel := context.WithTimeout(ctx, roleWait)
 	defer cancel()
@@ -401,19 +405,12 @@ func hasRole(ctx context.Context, conn *sysbus.Conn) bool {
 		return false
 	}
 
-	var profiles []string
+	var uuids []string
 
-	err = conn.Object(bluealsa, managerPath).CallWithContext(ctx, propsIface+".Get", 0, managerIface, "Profiles").
-		Store(&profiles)
+	err = conn.Object(bluez, adapterPath).CallWithContext(ctx, propsIface+".Get", 0, adapterIface, "UUIDs").
+		Store(&uuids)
 
-	switch sysbus.ErrorName(err) {
-	case "":
-		return err == nil && slices.Contains(profiles, sourceProfile)
-	case "org.freedesktop.DBus.Error.InvalidArgs", "org.freedesktop.DBus.Error.UnknownProperty":
-		return true
-	default:
-		return false
-	}
+	return err == nil && slices.Contains(uuids, sourceUUID)
 }
 
 // pcm is one of bluealsa's PCMs with the properties a session needs.
@@ -429,14 +426,20 @@ func findPCM(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) (pcm, 
 	ctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 
-	var pcms map[dbus.ObjectPath]map[string]dbus.Variant
+	// bluealsa lists its PCMs as objects only since 4.1, which dropped the manager's GetPCMs.
+	var objs objects
 
-	err := conn.Object(bluealsa, managerPath).CallWithContext(ctx, managerIface+".GetPCMs", 0).Store(&pcms)
+	err := conn.Object(bluealsa, managerPath).CallWithContext(ctx, objectsCall, 0).Store(&objs)
 	if err != nil {
 		return pcm{}, false
 	}
 
-	for path, props := range pcms {
+	for path, ifaces := range objs {
+		props, ok := ifaces[pcmIface]
+		if !ok {
+			continue
+		}
+
 		device, _ := props["Device"].Value().(dbus.ObjectPath)
 		transport, _ := props["Transport"].Value().(string)
 		mode, _ := props["Mode"].Value().(string)
@@ -445,7 +448,7 @@ func findPCM(ctx context.Context, conn *sysbus.Conn, dev dbus.ObjectPath) (pcm, 
 			found := pcm{path: path}
 			found.format, _ = props["Format"].Value().(uint16)
 			found.channels, _ = props["Channels"].Value().(byte)
-			found.rate, _ = props["Rate"].Value().(uint32)
+			found.rate, _ = props["Sampling"].Value().(uint32)
 
 			return found, true
 		}
