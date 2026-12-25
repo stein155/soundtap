@@ -329,6 +329,7 @@ type mixRun struct {
 	gainSink  GainWriter
 	deferGain bool
 	tapper    Tapper
+	mixTapper MixTapper
 
 	converter   *rateConverter
 	tapConv     rateConverter
@@ -378,6 +379,7 @@ func (m *Mixer) startRun(state *mixRun) {
 	state.sink, state.paced, outputRate = m.currentSink()
 	state.gainSink, state.deferGain = state.sink.(GainWriter)
 	state.tapper, _ = state.sink.(Tapper)
+	state.mixTapper, _ = state.sink.(MixTapper)
 
 	if state.tapper != nil {
 		state.tapOut = make([]byte, blockBytes)
@@ -622,6 +624,14 @@ func (m *Mixer) emit(state *mixRun, mixed mixedBlock) error {
 	// the 2% between 48000 Hz and a speaker's real clock.
 	if state.tapper != nil {
 		state.tapper.Tap(tapBlock)
+	}
+
+	if state.mixTapper != nil {
+		if mixed.tapped {
+			state.mixTapper.TapMix(state.tapOut)
+		} else {
+			state.mixTapper.TapMix(state.out)
+		}
 	}
 	// After the tap as well: a stereo pair's leader sends both channels and each
 	// member keeps its own.

@@ -25,6 +25,14 @@ type Tapper interface {
 	Tap(p []byte)
 }
 
+// MixTapper is a Tapper that also takes each block as it was mixed: at SampleRate on every
+// model, before the conversion to the model's own rate, and like Tap's block before bass and
+// without an announcement. It is what an output of another kind plays (ADR 0151). TapMix
+// must not wait: it runs on the Mixer's own goroutine.
+type MixTapper interface {
+	TapMix(p []byte)
+}
+
 // WriteGain passes p and gain on to w. A GainWriter applies the gain itself; any other
 // writer gets p scaled to S16 in *buf first, which is what the Mixer would have done.
 func WriteGain(writer io.Writer, block []byte, gain float64, buf *[]byte) (int, error) {

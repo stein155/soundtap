@@ -6,6 +6,7 @@ package audio
 import (
 	"encoding/binary"
 	"math"
+	"slices"
 )
 
 // resampleTaps is the length of the interpolation filter. With a Kaiser window of beta 6
@@ -66,6 +67,28 @@ func newRateConverter(outRate int64) *rateConverter {
 	return &rateConverter{
 		outRate: outRate,
 	}
+}
+
+// Resampler converts one continuous stereo stream of S16_LE from SampleRate down to another
+// rate, for an output that takes no other (44100 Hz for AirPlay).
+type Resampler struct {
+	conv *rateConverter
+	buf  []byte
+}
+
+// NewResampler converts to rate, which must be below SampleRate.
+func NewResampler(rate int) *Resampler {
+	return &Resampler{conv: newRateConverter(int64(rate))}
+}
+
+// Convert returns src, whole frames, at the Resampler's rate. The result is valid until the
+// next call.
+func (r *Resampler) Convert(src []byte) []byte {
+	// Downsampling never emits more frames than it reads, plus the one carried over.
+	size := len(src) + frameBytes
+	r.buf = slices.Grow(r.buf[:0], size)[:size]
+
+	return r.conv.convert(r.buf, src)
 }
 
 // resampleFilter holds one row of coefficients per phase. frac is always a multiple of

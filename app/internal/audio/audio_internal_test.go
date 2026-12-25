@@ -1660,6 +1660,112 @@ func TestTapIsBeforeAnnouncements(t *testing.T) {
 	}
 }
 
+type mixTapSink struct {
+	tapSink
+
+	mix lockedBuffer
+}
+
+func (s *mixTapSink) TapMix(p []byte) { _, _ = s.mix.Write(p) }
+
+// An output of another kind gets the mix as it was mixed: at 48000 Hz on a model whose DAC
+// and tap run at another rate, and like the tap without this speaker's announcement.
+func TestMixTapIsBeforeRateConversionAndAnnouncements(t *testing.T) {
+	t.Parallel()
+
+	var sink mixTapSink
+
+	mixer := NewMixer(&sink, true)
+	mixer.SetOutputRate(46875)
+
+	pr, pipeWriter := io.Pipe()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	go func() { _ = mixer.Run(ctx, pr) }()
+	go func() {
+		for ctx.Err() == nil {
+			_, writeErr := pipeWriter.Write(pcm(blockFrames*10, 6000))
+			if writeErr != nil {
+				return
+			}
+		}
+	}()
+
+	wait := func(what string, done func() bool) {
+		for deadline := time.Now().Add(10 * time.Second); !done(); {
+			if time.Now().After(deadline) {
+				t.Fatal(what)
+			}
+
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	tone := pcm(blockFrames, 6000)
+
+	wait("the mix tap got no tone", func() bool { return bytes.Contains(sink.mix.Bytes(), tone) })
+	mixer.Announce(bytes.NewReader(pcm(blockFrames*20, 20000)), 1)
+	wait("announcement never ended", func() bool { return mixer.Health().SinkBytes > 0 && !mixer.Announcing() })
+	wait("no tone after the announcement", func() bool {
+		mix := sink.mix.Bytes()
+
+		return bytes.Equal(mix[len(mix)-blockBytes:], tone)
+	})
+	cancel()
+
+	_ = pipeWriter.Close()
+	mix := sink.mix.Bytes()
+
+	if len(mix)%blockBytes != 0 {
+		t.Errorf("mix tap got %d bytes, not whole blocks", len(mix))
+	}
+	// The converter's filter rings past a step (TestTapIsBeforeAnnouncements); the mix
+	// itself only fades in, and the announcement is 20000.
+	for i := 0; i+1 < len(mix); i += 2 {
+		if got := int16(binary.LittleEndian.Uint16(mix[i:])); got < 0 || got > 6000 {
+			t.Fatalf("mix tap sample %d is %d: converted, or with the announcement", i/2, got)
+		}
+	}
+}
+
+// A second of 48000 Hz is a second at the output's rate, and a tone keeps its level.
+func TestResampler(t *testing.T) {
+	t.Parallel()
+
+	const rate = 44100
+
+	resampler := NewResampler(rate)
+
+	out := make([]byte, 0, rate*frameBytes)
+
+	for i := range 50 {
+		block := make([]byte, blockBytes)
+
+		for frame := range blockFrames {
+			at := float64(i*blockFrames+frame) / SampleRate
+			sample := uint16(int16(math.Round(12000 * math.Sin(2*math.Pi*1000*at))))
+			binary.LittleEndian.PutUint16(block[frame*frameBytes:], sample)
+			binary.LittleEndian.PutUint16(block[frame*frameBytes+bytesPerSamp:], sample)
+		}
+
+		out = append(out, resampler.Convert(block)...)
+	}
+
+	if frames := len(out) / frameBytes; frames < rate-1 || frames > rate {
+		t.Fatalf("one second became %d frames, want %d", frames, rate)
+	}
+
+	left := make([]float64, 0, rate)
+	for i := rate / 10 * frameBytes; i < len(out); i += frameBytes { // past the filter's start
+		left = append(left, float64(int16(binary.LittleEndian.Uint16(out[i:]))))
+	}
+
+	if level, rest := toneAndResidual(left, 1000, rate); level < 11900 || level > 12100 || rest > 30 {
+		t.Errorf("a 1 kHz tone of 12000 came out at %.0f with %.1f of anything else", level, rest)
+	}
+}
+
 // A finite source shorter than the prebuffer still plays once it stops growing.
 func TestRunPlaysSourceShorterThanPrebuffer(t *testing.T) {
 	t.Parallel()
