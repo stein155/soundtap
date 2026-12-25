@@ -807,3 +807,44 @@ func onLinkPeer(t *testing.T) string {
 
 	return ""
 }
+
+// One look for a kind of device that is not a speaker: every IPv4 instance once, with its
+// address and records, and nothing of a name that does not resolve.
+func TestScan(t *testing.T) {
+	t.Parallel()
+
+	const raop = "_raop._tcp"
+
+	bus := dbustest.New(t)
+	fake := newAvahi(t, bus)
+	fake.setService("AABBCCDDEEFF@Kitchen."+raop, res("kitchen.local", "192.0.2.20", "et=0,4", "am=Other"))
+
+	type scanned struct {
+		found []Instance
+		err   error
+	}
+
+	done := make(chan scanned, 1)
+
+	go func() {
+		found, err := Scan(context.Background(), bus.Addr, raop)
+		done <- scanned{found, err}
+	}()
+
+	path := fake.firstBrowser()
+	fake.emit(path, avahiBrowser+".ItemNew", int32(2), protoIPv4, "AABBCCDDEEFF@Kitchen", raop, "local", uint32(0))
+	fake.emit(path, avahiBrowser+".ItemNew", int32(3), protoIPv4, "AABBCCDDEEFF@Kitchen", raop, "local", uint32(0))
+	fake.emit(path, avahiBrowser+".ItemNew", int32(2), int32(1), "V6@Only", raop, "local", uint32(0))
+	fake.emit(path, avahiBrowser+".ItemNew", int32(2), protoIPv4, "Ghost", raop, "local", uint32(0))
+	fake.emit(path, avahiBrowser+".AllForNow")
+
+	got := <-done
+	if got.err != nil || len(got.found) != 1 {
+		t.Fatalf("Scan = %+v, %v; want the one instance that resolves", got.found, got.err)
+	}
+
+	if one := got.found[0]; one.Name != "AABBCCDDEEFF@Kitchen" || one.Addr.String() != "192.0.2.20:80" ||
+		one.TXT["et"] != "0,4" {
+		t.Errorf("Scan found %+v", one)
+	}
+}
