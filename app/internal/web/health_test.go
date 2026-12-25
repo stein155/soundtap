@@ -461,24 +461,31 @@ func TestHealthReportsResetCause(t *testing.T) {
 
 // A speaker whose flash did not mount runs on a tmpfs over /mnt/nv (init/storage.sh): it
 // works, and forgets everything at the next restart. The health report says so; a speaker on
-// its flash, or a machine whose mounts cannot be read, gets no such warning.
+// its flash, or a machine whose mounts cannot be read, gets no such warning. The WLA's
+// recovery start from memory (soundtap.ram=1) has the same tmpfs with nothing broken: its
+// storage is not mounted, and the report says that instead.
 func TestHealthWarnsOfVolatileStorage(t *testing.T) {
 	t.Parallel()
 
 	const (
-		flashNV = "ubi1:persistent_volume /mnt/nv ubifs rw,relatime 0 0\n"
-		tmpNV   = "tmpfs /mnt/nv tmpfs rw,relatime,size=8192k,mode=755 0 0\n"
-		want    = "cannot keep"
+		flashNV  = "ubi1:persistent_volume /mnt/nv ubifs rw,relatime 0 0\n"
+		tmpNV    = "tmpfs /mnt/nv tmpfs rw,relatime,size=8192k,mode=755 0 0\n"
+		nand     = "root=ubi0:rootfs ubi.mtd=8,2048 soundtap.nandroot=1\n"
+		ram      = "console=ttyGS0 soundtap.ram=1\n"
+		broken   = "storage does not work"
+		recovery = "started from memory"
 	)
 
 	for _, row := range []struct {
-		name, mounts string
-		warned       bool
+		name, mounts, cmdline string
+		want                  string // the warning's mark; none when empty
 	}{
-		{name: "on flash", mounts: "ubi0:rootfs / ubifs ro 0 0\n" + flashNV, warned: false},
-		{name: "tmpfs fallback", mounts: "ubi0:rootfs / ubifs ro 0 0\n" + tmpNV, warned: true},
-		{name: "tmpfs elsewhere", mounts: "tmpfs /tmp tmpfs rw 0 0\n" + flashNV, warned: false},
-		{name: "no mounts to read", mounts: "", warned: false},
+		{name: "on flash", mounts: "ubi0:rootfs / ubifs ro 0 0\n" + flashNV, cmdline: nand},
+		{name: "tmpfs fallback", mounts: "ubi0:rootfs / ubifs ro 0 0\n" + tmpNV, cmdline: nand, want: broken},
+		{name: "tmpfs fallback, no command line to read", mounts: tmpNV, want: broken},
+		{name: "recovery start from memory", mounts: "rootfs / rootfs rw 0 0\n" + tmpNV, cmdline: ram, want: recovery},
+		{name: "tmpfs elsewhere", mounts: "tmpfs /tmp tmpfs rw 0 0\n" + flashNV, cmdline: nand},
+		{name: "no mounts to read", cmdline: nand},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
@@ -488,13 +495,17 @@ func TestHealthWarnsOfVolatileStorage(t *testing.T) {
 			srv.SetSystemRootForTest(root)
 			srv.UncachedHealthForTest()
 
-			if row.mounts != "" {
-				err := os.MkdirAll(filepath.Join(root, "proc"), 0o755)
-				if err != nil {
-					t.Fatal(err)
+			err := os.MkdirAll(filepath.Join(root, "proc"), 0o755)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			for file, text := range map[string]string{"mounts": row.mounts, "cmdline": row.cmdline} {
+				if text == "" {
+					continue
 				}
 
-				err = os.WriteFile(filepath.Join(root, "proc", "mounts"), []byte(row.mounts), 0o644)
+				err = os.WriteFile(filepath.Join(root, "proc", file), []byte(text), 0o644)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -506,9 +517,11 @@ func TestHealthWarnsOfVolatileStorage(t *testing.T) {
 
 			decodeBody(t, do(t, srv.Handler(), "GET", "/api/health", ""), &got)
 
-			warned := slices.ContainsFunc(got.Warnings, func(w string) bool { return strings.Contains(w, want) })
-			if warned != row.warned {
-				t.Errorf("warnings %q; a warning that the speaker %s: want %v", got.Warnings, want, row.warned)
+			for _, mark := range []string{broken, recovery} {
+				warned := slices.ContainsFunc(got.Warnings, func(w string) bool { return strings.Contains(w, mark) })
+				if warned != (mark == row.want) {
+					t.Errorf("warnings %q; one with %q: want %v", got.Warnings, mark, mark == row.want)
+				}
 			}
 		})
 	}

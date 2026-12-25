@@ -1201,20 +1201,29 @@ func TestRootfsRefusedWhileTheCodecScriptIsOnlyInTheOtherSlot(t *testing.T) {
 }
 
 // The kernel and the bootloaders wait in the home directory until the package has proven
-// itself. Where they cannot fit (the 8 MiB tmpfs of a speaker without persistent storage, a
+// itself. Where they cannot fit (the 8 MiB tmpfs of a speaker whose storage did not mount, a
 // full volume) the install is refused before a byte of the package is read: found halfway,
-// it would stop with the spare slot's rootfs already begun.
+// it would stop with the spare slot's rootfs already begun. The question is never put on the
+// WLA's recovery start from memory: an install is the way out of it, and it stages as it
+// always did. An answer that cannot be had refuses nothing either.
 func TestInstallRefusedWithoutRoomToStage(t *testing.T) {
 	t.Parallel()
+
+	errNoAnswer := errors.New("statfs failed")
 
 	for _, row := range []struct {
 		name    string
 		free    uint64
+		freeErr error
+		ram     bool
 		refused bool
 	}{
 		// installServer's kernel, U-Boot and SPL partitions hold 7 MiB together.
 		{name: "one byte short", free: 7<<20 - 1, refused: true},
-		{name: "just enough", free: 7 << 20, refused: false},
+		{name: "just enough", free: 7 << 20},
+		{name: "room unknown", freeErr: errNoAnswer},
+		{name: "recovery start from memory, one byte short", free: 7<<20 - 1, ram: true},
+		{name: "recovery start from memory, nothing free", ram: true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
@@ -1222,13 +1231,18 @@ func TestInstallRefusedWithoutRoomToStage(t *testing.T) {
 			nand := newFakeFlash()
 			handler := installServer(t, nand)
 			handler.homeDir = t.TempDir()
-			handler.stageFree = func(dir string) (uint64, error) {
+			handler.SetRAMBoot(func() bool { return row.ram })
+			handler.SetStageFree(func(dir string) (uint64, error) {
 				if dir != handler.homeDir {
 					t.Errorf("room asked of %q, want the home directory", dir)
 				}
 
-				return row.free, nil
-			}
+				if row.ram {
+					t.Error("room asked on a recovery start from memory")
+				}
+
+				return row.free, row.freeErr
+			})
 
 			rec := post(t, handler, []byte(strings.Repeat("not firmware", 200)))
 
@@ -1237,7 +1251,7 @@ func TestInstallRefusedWithoutRoomToStage(t *testing.T) {
 				t.Fatalf("answer %d %s; refused for room: want %v", rec.Code, rec.Body, row.refused)
 			}
 
-			if row.refused && !strings.Contains(rec.Body.String(), "no room") {
+			if row.refused && !strings.Contains(rec.Body.String(), "too little free storage") {
 				t.Errorf("refusal does not say why: %s", rec.Body)
 			}
 
