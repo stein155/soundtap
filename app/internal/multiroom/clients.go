@@ -21,11 +21,12 @@ type Backend interface {
 
 // The kinds of device in the /api/multiroom list. A SoundTap speaker plays along as a
 // speaker; every other kind is listed on the Group page under other devices, with the same
-// switch, volume and forget for each. Later kinds of output (an AirPlay or Bluetooth
-// speaker) add a kind here.
+// switch, volume and forget for each. An AirPlay speaker of another maker is an output of
+// this speaker (package outputs, ADR 0151); later kinds of output add a kind here.
 const (
 	KindSoundTap = "soundtap"
 	KindSnapcast = "snapcast"
+	KindAirPlay  = "airplay"
 )
 
 // kindOf is the kind of the snapcast client clientID by its host id: a speaker, or another
@@ -71,6 +72,10 @@ type Client struct {
 	// leader of its own leader.
 	Leader         string `json:"leader,omitempty"`
 	LeaderDeviceID string `json:"leaderDeviceId,omitempty"`
+	// State and DelayMS are set on an output of another kind only (package outputs): what
+	// its connection does, and how much later than the group its owner has it play.
+	State   string `json:"state,omitempty"`
+	DelayMS int    `json:"delayMs,omitempty"`
 }
 
 // MarkLeader sets Leader and LeaderDeviceID on the current row of rows; an empty host
