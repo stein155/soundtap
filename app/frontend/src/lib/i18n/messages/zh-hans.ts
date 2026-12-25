@@ -41,6 +41,7 @@ const zhHans: Messages = {
   supportPress: '扬声器会先要求您按一下按钮。请将该文件附加到您的问题报告中。',
   notConnected: '未连接',
   otherDevices: '其他设备',
+  forgetNamed: '忘记 {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: '以太网',
   settings: '设置',

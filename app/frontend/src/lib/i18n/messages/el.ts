@@ -45,6 +45,7 @@ const el: Messages = {
     'Το ηχείο θα σας ζητήσει πρώτα να πατήσετε ένα κουμπί. Επισυνάψτε το αρχείο στην αναφορά σφάλματος.',
   notConnected: 'Χωρίς σύνδεση',
   otherDevices: 'Άλλες συσκευές',
+  forgetNamed: 'Διαγραφή του {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Ρυθμίσεις',

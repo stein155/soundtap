@@ -43,6 +43,7 @@ const ro: Messages = {
     'Difuzorul cere mai întâi apăsarea unui buton. Atașați fișierul la raportul dvs. de eroare.',
   notConnected: 'Neconectat',
   otherDevices: 'Alte dispozitive',
+  forgetNamed: 'Uitați {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Setări',

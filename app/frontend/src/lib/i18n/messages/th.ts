@@ -42,6 +42,7 @@ const th: Messages = {
   supportPress: 'ลำโพงจะขอให้กดปุ่มก่อน แนบไฟล์นี้ไปกับรายงานปัญหาของคุณ',
   notConnected: 'ไม่ได้เชื่อมต่อ',
   otherDevices: 'อุปกรณ์อื่นๆ',
+  forgetNamed: 'ลืม {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'อีเทอร์เน็ต',
   settings: 'การตั้งค่า',

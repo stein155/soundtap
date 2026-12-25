@@ -17,18 +17,19 @@ import (
 type othersFake struct {
 	Backend
 
-	mu      sync.Mutex
-	status  snapcast.Status
-	muted   []string
-	latency []string
-	deleted []string
+	mu        sync.Mutex
+	status    snapcast.Status
+	statusErr error
+	muted     []string
+	latency   []string
+	deleted   []string
 }
 
 func (f *othersFake) GetStatus(context.Context) (snapcast.Status, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	return f.status, nil
+	return f.status, f.statusErr
 }
 
 func (f *othersFake) SetVolume(_ context.Context, id string, volume snapcast.Volume) error {
@@ -136,6 +137,48 @@ func TestAMutedOutsiderAloneIsNoListener(t *testing.T) {
 
 	if !slices.Equal(active, []bool{false}) || !slices.Equal(serve, []bool{false}) {
 		t.Fatalf("active %v serve %v, want neither", active, serve)
+	}
+}
+
+// A device the owner added and then muted from its row is still in the group: muting it must
+// not end the group, close the control port under the app, or withdraw the announcement.
+func TestAMutedMemberStillListens(t *testing.T) {
+	t.Parallel()
+
+	fake := &othersFake{status: snapcast.Status{Groups: []snapcast.Group{
+		{ID: "g-local", Clients: []snapcast.ClientInfo{
+			othersClient("soundtap-local", true, true), othersClient("phone-uuid", true, true),
+		}},
+	}}}
+
+	var (
+		active, serve []bool
+		asked         []string
+	)
+
+	SyncListeners(context.Background(), othersEnv(fake, &active, &serve, &asked))
+
+	if !slices.Equal(active, []bool{true}) || !slices.Equal(serve, []bool{true}) {
+		t.Fatalf("active %v serve %v, want the group to go on", active, serve)
+	}
+}
+
+// When snapserver does not answer nobody can listen: the announcement and the control port
+// go rather than stay up for a server that is not there.
+func TestNoServerServesNothing(t *testing.T) {
+	t.Parallel()
+
+	fake := &othersFake{status: snapcast.Status{}, statusErr: errors.New("connection refused")}
+
+	var (
+		active, serve []bool
+		asked         []string
+	)
+
+	SyncListeners(context.Background(), othersEnv(fake, &active, &serve, &asked))
+
+	if !slices.Equal(serve, []bool{false}) {
+		t.Fatalf("serve %v, want off", serve)
 	}
 }
 

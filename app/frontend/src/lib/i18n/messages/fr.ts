@@ -44,6 +44,7 @@ const fr: Messages = {
     'L’enceinte demande d’abord d’appuyer sur un bouton. Joignez le fichier à votre signalement.',
   notConnected: 'Non connecté',
   otherDevices: 'Autres appareils',
+  forgetNamed: 'Oublier {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   setupWelcome: 'Bienvenue sur SoundTap',

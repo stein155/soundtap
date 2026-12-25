@@ -45,6 +45,7 @@ const it: Messages = {
     'Prima il diffusore ti chiede di premere un tasto. Allega il file alla tua segnalazione.',
   notConnected: 'Non connesso',
   otherDevices: 'Altri dispositivi',
+  forgetNamed: 'Dimentica {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Impostazioni',

@@ -6,6 +6,7 @@ import { fireEvent, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../test/render';
 import { multiroomClient, room } from '../../../hooks/testFixtures';
 import * as multiroom from '../../../lib/api/multiroom';
+import type { MultiroomClient } from '../../../lib/types';
 import { Others } from './Others';
 
 vi.mock('../../../lib/api/multiroom', () => ({
@@ -27,6 +28,11 @@ const phone = multiroomClient({
   percent: 40,
 });
 const pc = multiroomClient({ id: 'pc', kind: 'snapcast', name: 'werkkamer', connected: false });
+// A leader from before kind lists its speakers without one.
+const olderSpeaker = {
+  ...multiroomClient({ id: 'soundtap-oud', deviceId: 'oud', member: true }),
+  kind: undefined,
+} as unknown as MultiroomClient;
 
 const open = async (view: ReturnType<typeof renderWithI18n>) => {
   const button = await view.findByRole('button', { name: /Other devices/u });
@@ -43,6 +49,22 @@ describe('Others', () => {
     const view = renderWithI18n(<Others lead={lead} />);
     await waitFor(() => expect(multiroom.getMultiroom).toHaveBeenCalledWith('zolder'));
     expect(view.container.textContent).toBe('');
+  });
+
+  it('takes a speaker for a speaker on a leader that does not name kinds yet', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, olderSpeaker]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await waitFor(() => expect(multiroom.getMultiroom).toHaveBeenCalledWith('zolder'));
+    expect(view.container.textContent).toBe('');
+  });
+
+  it('points the bar at its list only while the list is there', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    const button = await view.findByRole('button', { name: /Other devices/u });
+    expect(button).not.toHaveAttribute('aria-controls');
+    fireEvent.click(button);
+    expect(document.getElementById(button.getAttribute('aria-controls') ?? '')).not.toBeNull();
   });
 
   it('is closed at first, and lists the other devices by name once opened', async () => {
@@ -79,6 +101,13 @@ describe('Others', () => {
         'zolder'
       )
     );
+  });
+
+  it('shows a device at volume 0 as not muted', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, { ...phone, percent: 0 }]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    expect(view.getByRole('button', { name: 'Mute' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('says a device is not connected, and forgets only such a one', async () => {

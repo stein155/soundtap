@@ -43,6 +43,7 @@ const nl: Messages = {
     'De speaker vraagt eerst om een druk op een knop. Stuur het bestand mee met je foutmelding.',
   notConnected: 'Niet verbonden',
   otherDevices: 'Overige apparaten',
+  forgetNamed: '{name} vergeten',
   wifiLabel: 'Wifi',
   ethernetLabel: 'Ethernet',
   settings: 'Instellingen',

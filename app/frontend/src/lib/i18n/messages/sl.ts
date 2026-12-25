@@ -43,6 +43,7 @@ const sl: Messages = {
   supportPress: 'Zvočnik najprej zahteva pritisk na gumb. Datoteko priložite poročilu o napaki.',
   notConnected: 'Ni povezave',
   otherDevices: 'Druge naprave',
+  forgetNamed: 'Pozabi {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Nastavitve',

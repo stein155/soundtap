@@ -41,6 +41,7 @@ const zhHant: Messages = {
   supportPress: '揚聲器會先要求您按一下按鈕。請將該檔案附加到您的問題回報中。',
   notConnected: '未連線',
   otherDevices: '其他裝置',
+  forgetNamed: '忘記 {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: '乙太網路',
   settings: '設定',

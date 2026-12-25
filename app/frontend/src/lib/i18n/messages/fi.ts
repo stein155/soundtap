@@ -42,6 +42,7 @@ const fi: Messages = {
   supportPress: 'Kaiutin pyytää ensin painamaan painiketta. Liitä tiedosto vikailmoitukseesi.',
   notConnected: 'Ei yhdistetty',
   otherDevices: 'Muut laitteet',
+  forgetNamed: 'Unohda {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Asetukset',

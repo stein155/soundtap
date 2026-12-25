@@ -44,6 +44,7 @@ const hu: Messages = {
   supportPress: 'A hangszóró előbb gombnyomást kér. Csatolja a fájlt a hibajelentéséhez.',
   notConnected: 'Nincs kapcsolat',
   otherDevices: 'Egyéb eszközök',
+  forgetNamed: 'Elfelejtés: {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Beállítások',

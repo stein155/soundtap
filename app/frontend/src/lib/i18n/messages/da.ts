@@ -42,6 +42,7 @@ const da: Messages = {
   supportPress: 'Højttaleren beder først om et tryk på en knap. Vedhæft filen til din fejlrapport.',
   notConnected: 'Ikke tilsluttet',
   otherDevices: 'Andre enheder',
+  forgetNamed: 'Glem {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Indstillinger',

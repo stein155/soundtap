@@ -43,6 +43,7 @@ const ru: Messages = {
   supportPress: 'Сначала динамик попросит нажать кнопку. Приложите файл к сообщению об ошибке.',
   notConnected: 'Не подключено',
   otherDevices: 'Другие устройства',
+  forgetNamed: 'Забыть {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Настройки',

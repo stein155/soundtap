@@ -79,6 +79,7 @@ describe('a label with a name in it', () => {
     ['undoOn', 'Mutfak: geri al'],
     ['removeWhat', 'Kaldır: Mutfak'],
     ['wifiForgetNamed', 'Mutfak ağını unut'],
+    ['forgetNamed', 'Unut: Mutfak'],
   ] as const)('%s', (key, text) => {
     expect(makeT('tr')(key, { name: 'Mutfak' })).toBe(text);
     const without = LANGS.map((l) => l.code).filter(

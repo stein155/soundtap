@@ -42,6 +42,7 @@ const ko: Messages = {
   supportPress: '먼저 스피커의 버튼을 누르라는 요청이 나옵니다. 파일은 오류 보고에 첨부하십시오.',
   notConnected: '연결되지 않음',
   otherDevices: '기타 기기',
+  forgetNamed: '{name} 삭제',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: '이더넷',
   settings: '설정',

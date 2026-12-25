@@ -43,6 +43,7 @@ const nb: Messages = {
   supportPress: 'Høyttaleren ber først om et knappetrykk. Legg ved filen i feilrapporten din.',
   notConnected: 'Ikke tilkoblet',
   otherDevices: 'Andre enheter',
+  forgetNamed: 'Glem {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Innstillinger',

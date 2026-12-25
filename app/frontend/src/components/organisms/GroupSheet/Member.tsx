@@ -21,6 +21,7 @@ export function Member({
   volume,
   onVolume,
   onMute,
+  muted,
   children,
 }: {
   readonly picture: ReactNode;
@@ -33,6 +34,7 @@ export function Member({
   readonly volume: number;
   readonly onVolume?: ((v: number) => void) | undefined;
   readonly onMute?: (() => void) | undefined;
+  readonly muted?: boolean | undefined;
   readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useI18n();
@@ -60,6 +62,7 @@ export function Member({
             value={volume}
             onChange={onVolume}
             onMute={onMute}
+            muted={muted}
             showValue
           />
         </View>

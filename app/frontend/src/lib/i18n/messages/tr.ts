@@ -42,6 +42,7 @@ const tr: Messages = {
   supportPress: 'Hoparlör önce bir düğmeye basmanızı ister. Dosyayı hata bildiriminize ekleyin.',
   notConnected: 'Bağlı değil',
   otherDevices: 'Diğer cihazlar',
+  forgetNamed: 'Unut: {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Ayarlar',

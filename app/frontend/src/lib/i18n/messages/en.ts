@@ -44,6 +44,7 @@ const en = {
   supportPress: 'The speaker first asks for a button press. Attach the file to your bug report.',
   notConnected: 'Not connected',
   otherDevices: 'Other devices',
+  forgetNamed: 'Forget {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Settings',

@@ -45,6 +45,7 @@ const af: Messages = {
     'Die luidspreker vra eers dat jy ’n knoppie druk. Heg die lêer by jou foutverslag aan.',
   notConnected: 'Nie verbind nie',
   otherDevices: 'Ander toestelle',
+  forgetNamed: 'Vergeet {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   setupWelcome: 'Welkom by SoundTap',

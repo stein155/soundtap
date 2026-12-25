@@ -42,6 +42,7 @@ const pl: Messages = {
   supportPress: 'Głośnik najpierw prosi o naciśnięcie przycisku. Dołącz plik do zgłoszenia błędu.',
   notConnected: 'Brak połączenia',
   otherDevices: 'Inne urządzenia',
+  forgetNamed: 'Zapomnij: {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Ustawienia',

@@ -42,6 +42,7 @@ const cs: Messages = {
   supportPress: 'Reproduktor nejprve požádá o stisk tlačítka. Soubor přiložte k hlášení chyby.',
   notConnected: 'Nepřipojeno',
   otherDevices: 'Další zařízení',
+  forgetNamed: 'Zapomenout {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Nastavení',

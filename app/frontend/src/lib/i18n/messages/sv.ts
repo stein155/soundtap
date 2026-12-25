@@ -42,6 +42,7 @@ const sv: Messages = {
   supportPress: 'Högtalaren ber först om ett knapptryck. Bifoga filen i din felrapport.',
   notConnected: 'Inte ansluten',
   otherDevices: 'Andra enheter',
+  forgetNamed: 'Glöm {name}',
   wifiLabel: 'Wi-Fi',
   ethernetLabel: 'Ethernet',
   settings: 'Inställningar',

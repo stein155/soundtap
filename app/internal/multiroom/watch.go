@@ -28,6 +28,11 @@ func SyncListeners(ctx context.Context, env Env) {
 	cancel()
 
 	if err != nil {
+		// Nobody can listen to a server that does not answer: nothing announced, no control port.
+		if env.Serve != nil {
+			env.Serve(ctx, false)
+		}
+
 		return
 	}
 

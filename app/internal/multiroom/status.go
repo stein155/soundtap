@@ -77,13 +77,16 @@ func FindClientVolume(status snapcast.Status, id string) (snapcast.Volume, bool)
 // group counts: the server has one stream, and a speaker that follows lands in a group of
 // its own, so asking only about this speaker's group missed every follower and left the
 // leader's DAC undelayed -- the lag between the WLA and the ST10 (2026-09-29). A muted
-// client that is not a SoundTap speaker hears nothing (snapserver sends a muted client no
-// audio) and does not count: a phone left connected but never turned on in the Group page
-// must not keep a speaker leading by itself.
+// client that is not a SoundTap speaker and is outside this speaker's group does not count:
+// a phone left connected but never turned on in the Group page must not keep a speaker
+// leading by itself. One the owner added and then muted is still in the group, and counts.
 func HasListener(status snapcast.Status, localID string) bool {
+	localGroup, _ := FindClient(status, localID)
+
 	for _, group := range status.Groups {
 		for _, client := range group.Clients {
-			if client.Connected && client.ID != localID && !(Foreign(client.ID) && client.Config.Volume.Muted) {
+			outsider := Foreign(client.ID) && client.Config.Volume.Muted && (localGroup == "" || group.ID != localGroup)
+			if client.Connected && client.ID != localID && !outsider {
 				return true
 			}
 		}

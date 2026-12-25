@@ -15,6 +15,7 @@ import {
 import { createLatestSender } from '../../../lib/latestSender';
 import type { MultiroomClient } from '../../../lib/types';
 import { speakerArg } from '../../../hooks/rooms/household';
+import { usePageVisible } from '../../../hooks/usePageVisible';
 import type { Room } from '../../../hooks/useRooms';
 import { useTurn } from '../../../ui/motion';
 import { Tap } from '../../../ui/Tap';
@@ -71,7 +72,8 @@ const s = StyleSheet.create({
   wrap: { ...asDiv, marginTop: 16 },
 });
 
-const isOther = (c: MultiroomClient) => c.kind !== 'soundtap' && !c.current;
+// A speaker has a deviceId, also on a leader from before kind.
+const isOther = (c: MultiroomClient) => !c.deviceId && c.kind !== 'soundtap' && !c.current;
 
 // What a read brings, except on the rows changed here a moment ago.
 function merge(
@@ -93,27 +95,47 @@ function merge(
 // again every few seconds.
 function useOthers(lead: Room) {
   const speaker = speakerArg(lead);
-  const [rows, setRows] = useState<MultiroomClient[] | null>(null);
+  // The rows together with the speaker they came from, so that a list from the speaker
+  // shown before is never shown for this one.
+  const [read, setRead] = useState<{ speaker: string; rows: MultiroomClient[] } | null>(null);
+  const rows = read?.speaker === speaker ? read.rows : null;
+  const setRows = useCallback(
+    (next: (shown: MultiroomClient[] | null) => MultiroomClient[] | null) =>
+      setRead((last) => {
+        const shown = next(last?.speaker === speaker ? last.rows : null);
+        return shown ? { speaker, rows: shown } : null;
+      }),
+    [speaker]
+  );
   const touched = useRef(new Map<string, number>());
   const senders = useRef(new Map<string, (v: { percent: number; muted: boolean }) => void>());
+  const visible = usePageVisible();
+  // The speaker shown now; a read for another one that comes back late is dropped.
+  const live = useRef(speaker);
 
-  const read = useCallback(async () => {
+  const load = useCallback(async () => {
     const list = await getMultiroom(speaker);
-    if (list) setRows((shown) => merge(list, shown, touched.current));
-  }, [speaker]);
+    if (list && live.current === speaker) setRows((shown) => merge(list, shown, touched.current));
+  }, [speaker, setRows]);
 
+  // Read now and every few seconds, but not while the page is out of sight.
   useEffect(() => {
-    setRows(null);
-    void read();
-    const timer = setInterval(() => void read(), POLL_MS);
+    live.current = speaker;
+    if (!visible) return undefined;
+    void load();
+    const timer = setInterval(() => void load(), POLL_MS);
     return () => clearInterval(timer);
-  }, [read]);
+  }, [load, speaker, visible]);
 
   const patch = (id: string, over: Partial<MultiroomClient>) => {
     touched.current.set(id, Date.now());
     setRows((shown) => shown?.map((r) => (r.id === id ? { ...r, ...over } : r)) ?? shown);
   };
-  const again = () => void read();
+  // After a call that failed, show what the leader has, not what was set here.
+  const again = () => {
+    touched.current.clear();
+    void load();
+  };
 
   const sendVolume = (id: string, volume: { percent: number; muted: boolean }) => {
     patch(id, volume);
@@ -158,7 +180,12 @@ export function Others({ lead }: { readonly lead: Room }): ReactElement | null {
   return (
     <View style={s.wrap}>
       <View role="heading" aria-level={2}>
-        <Tap expanded={open} controls={panel} onPress={() => setOpen((o) => !o)} style={s.bar}>
+        <Tap
+          expanded={open}
+          controls={open ? panel : undefined}
+          onPress={() => setOpen((o) => !o)}
+          style={s.bar}
+        >
           <Text style={s.title}>{t('otherDevices')}</Text>
           <Text style={s.count}>{others.length}</Text>
           <Animated.View style={[s.chevron, { transform: [{ rotate }] }]}>
@@ -195,11 +222,12 @@ export function Others({ lead }: { readonly lead: Room }): ReactElement | null {
                 onToggle={() => toggle(d)}
                 onVolume={d.connected ? (v) => volume(d, v) : undefined}
                 onMute={() => mute(d)}
+                muted={d.muted}
               >
                 {!d.connected && (
                   <View style={[sp.vol, s.forget]}>
                     <TextButton
-                      label={t('wifiForgetNamed', { name: d.name })}
+                      label={t('forgetNamed', { name: d.name })}
                       onPress={() => forget(d)}
                     >
                       {t('wifiForget')}

@@ -21,6 +21,8 @@ interface Props {
   readonly label: string;
   // Taps on the speaker icon; without it the icon is only a picture.
   readonly onMute?: (() => void) | undefined;
+  // Whether the icon shows muted; without it, a level of 0 is muted.
+  readonly muted?: boolean | undefined;
   // Drawn on a dark picture (now playing) instead of a card.
   readonly light?: boolean | undefined;
   // Where else it sits, when not on a card.
@@ -72,6 +74,7 @@ export function VolumeSlider({
   onChange,
   label,
   onMute,
+  muted,
   light = false,
   look: given,
   showValue = false,
@@ -84,7 +87,7 @@ export function VolumeSlider({
   const pct = Math.max(0, Math.min(100, value));
   return (
     <View role="group" aria-label={label} style={parts.vol}>
-      <MuteIcon look={look} muted={value === 0} onMute={onMute} />
+      <MuteIcon look={look} muted={muted ?? value === 0} onMute={onMute} />
       <View {...pointer.track} testID="volume-track" style={[parts.track, coarse && v.tapTrack]}>
         <View style={parts.rail} />
         <View style={[parts.fill, { width: `${pct}%` }]} />

@@ -438,6 +438,7 @@ flowchart LR
   any -->|/api/devices via mDNS| list[all SoundTap speakers]
   L[Leader ST10/WLA/ST20] -- snapserver :1704, FLAC --> F1[Follower ST10/WLA]
   L -- snapserver :1704, FLAC --> F2[Follower ST20]
+  L -- snapserver :1704, FLAC --> O[Other device: Snapcast app, snapclient]
 ```
 
 The speaker behind `soundtap.local` has no special place on the page or in the API: every
@@ -455,6 +456,12 @@ to have followers and for a minute after. An idle speaker in standby runs none
 ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md)). The stream between speakers
 is lossless FLAC (level 1, 48 kHz 16-bit stereo), not PCM: the leader encodes once, every
 snapclient decodes, and a follower on an image without FLAC cannot follow.
+
+Other Snapcast clients, such as the Snapcast app on a phone or TV and snapclient on a
+computer, can play along with a leader. While a speaker leads, soundtapd announces its
+stream port as `Snapcast <name>` over mDNS and opens 1704 to the home network. A client
+that is not a SoundTap speaker starts muted and outside the group; the Group page lists it
+under Other devices, by its `kind` ([ADR 0151](../decisions/0151-other-snapcast-devices-in-a-group.md)).
 
 Snapcast lines up the clients' outputs; what comes after that differs per speaker. Each
 speaker measures its own chain (bus FIFO, Mixer queue, aplay's pipe, ALSA ring). A
@@ -609,7 +616,8 @@ flowchart LR
   prefixes (`lan_nets` from `lan-allow.sh`, listed in the support bundle; `lan_nets6` from
   soundtapd's `lanfilter`; neither takes a network wider than /8 or /48). The Snapcast port
   answers a follower only on those subnets too, which soundtapd lets in once it answered an
-  invite, and the ST20 BCO bootloader's TFTP replies only on the link a flash names `bcoboot0`
+  invite; while a speaker leads, 1704 answers the whole home network for other Snapcast
+  clients; and the ST20 BCO bootloader's TFTP replies only on the link a flash names `bcoboot0`
   ([ADR 0066](../decisions/0066-production-hardening.md), [ADR 0134](../decisions/0134-ipv6-on-the-speaker.md)).
 - Credentials (Wi-Fi, Spotify) stay on the speaker in `/mnt/nv`, with mode 0600. They never go
   to the browser, logs or diagnostics. A factory reset removes them with SoundTap's logs and
