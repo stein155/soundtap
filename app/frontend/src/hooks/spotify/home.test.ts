@@ -7,7 +7,7 @@ import * as spotify from '../../lib/spotify';
 import { useSpotifyHome } from './home';
 
 const SHOW: spotify.SpotifyShow = { uri: 'spotify:show:1', name: 'Lex Fridman Podcast' };
-const LATE = new spotify.SpotifyError('spotify_not_connected');
+const LATE = new spotify.SpotifyError('spotify_list_cut_short');
 
 const followed = vi.spyOn(spotify, 'spotifyFollowedShows');
 const start = () =>
@@ -53,28 +53,51 @@ describe('useSpotifyHome, the followed podcasts', () => {
     expect(result.current.shows).toEqual([SHOW]);
   });
 
-  it('goes on asking while the session is away, as the playlists do', async () => {
+  it('waits longer each time, then a minute, and starts over on the next visit', async () => {
     followed.mockRejectedValue(LATE);
-    const { result } = start();
-    await wait(60000);
-    expect(followed.mock.calls.length).toBeGreaterThan(10);
-    followed.mockResolvedValue([SHOW]);
+    const { rerender } = start();
+    await wait(0);
+    const asked = [];
+    for (const ms of [5000, 10000, 20000, 60000, 60000]) {
+      // eslint-disable-next-line no-await-in-loop -- one wait after the other
+      await wait(ms - 1);
+      asked.push(followed.mock.calls.length);
+      // eslint-disable-next-line no-await-in-loop -- one wait after the other
+      await wait(1);
+      asked.push(followed.mock.calls.length);
+    }
+    expect(asked).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5, 6]);
+    rerender({ ready: false });
+    rerender({ ready: true });
     await wait(5000);
-    expect(result.current.shows).toEqual([SHOW]);
+    expect(followed).toHaveBeenCalledTimes(8);
   });
 
-  it('asks again when the request did not reach the speaker', async () => {
-    followed.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce([SHOW]);
-    const { result } = start();
-    await wait(5000);
-    expect(result.current.shows).toEqual([SHOW]);
-  });
+  it.each([new TypeError('Failed to fetch'), new spotify.SpotifyError('device unreachable')])(
+    'asks again when the request did not reach the speaker: %s',
+    async (unreachable) => {
+      followed
+        .mockRejectedValueOnce(unreachable)
+        .mockRejectedValueOnce(unreachable)
+        .mockResolvedValueOnce([SHOW]);
+      const { result } = start();
+      await wait(5000);
+      expect(result.current.shows).toEqual([]);
+      await wait(9999);
+      expect(followed).toHaveBeenCalledTimes(2);
+      await wait(1);
+      expect(result.current.shows).toEqual([SHOW]);
+    }
+  );
 
-  it('asks a speaker that has no such list once', async () => {
-    followed.mockRejectedValue(new spotify.SpotifyError('spotify_content_unavailable'));
-    const { result } = start();
-    await wait(600000);
-    expect(followed).toHaveBeenCalledTimes(1);
-    expect(result.current.shows).toEqual([]);
-  });
+  it.each(['spotify_not_connected', 'spotify_not_authenticated', 'spotify_content_unavailable'])(
+    'asks once when the answer is %s',
+    async (code) => {
+      followed.mockRejectedValue(new spotify.SpotifyError(code));
+      const { result } = start();
+      await wait(600000);
+      expect(followed).toHaveBeenCalledTimes(1);
+      expect(result.current.shows).toEqual([]);
+    }
+  );
 });

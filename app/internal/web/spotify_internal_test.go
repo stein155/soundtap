@@ -60,6 +60,7 @@ func TestSpotifyErrorCodes(t *testing.T) {
 		fmt.Errorf("%w: %w", spotify.ErrSearchUnavailable, spotify.ErrUnavailable): "spotify_search_unavailable",
 		fmt.Errorf("%w: boom", spotify.ErrPlayback):                                "spotify_playback_failed",
 		errSpotifyCatalogue: "spotify_playback_failed",
+		fmt.Errorf("%w: %w", spotify.ErrCutShort, spotify.ErrNotConnected): "spotify_list_cut_short",
 	} {
 		rec := httptest.NewRecorder()
 		srv.spotifyError(rec, "t", err)
@@ -211,6 +212,21 @@ func TestSpotifyDeadlineOnEveryFetchIsLogged(t *testing.T) {
 	}
 }
 
+// A cut list whose every request died on the deadline is logged once, as the cut list.
+func TestSpotifyListCutShortIsLoggedOnce(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+
+	code, logged := served(ctx, t, func(context.Context) error {
+		return fmt.Errorf("%w: %w", spotify.ErrCutShort, spotify.ErrNotConnected)
+	})
+	if code != http.StatusGatewayTimeout || strings.Count(logged, "spotify followed shows") != 1 {
+		t.Fatalf("code %d, log %q; want 504 and one line", code, logged)
+	}
+}
+
 // A browser that left is no failure of the speaker's.
 func TestSpotifyClientThatLeftIsNotLogged(t *testing.T) {
 	t.Parallel()
@@ -223,5 +239,29 @@ func TestSpotifyClientThatLeftIsNotLogged(t *testing.T) {
 	})
 	if logged != "" {
 		t.Fatalf("log %q; want nothing", logged)
+	}
+}
+
+// A list cut short has its own answer, also when every request died as a receiver that is
+// not there does: the page asks again for this one and not for a session that is away.
+func TestSpotifyListCutShortHasItsOwnCode(t *testing.T) {
+	t.Parallel()
+
+	for _, err := range []error{
+		fmt.Errorf("%w: %w", spotify.ErrCutShort, context.DeadlineExceeded),
+		fmt.Errorf("%w: %w", spotify.ErrCutShort, spotify.ErrNotConnected),
+	} {
+		var logged bytes.Buffer
+
+		srv := testServer()
+		srv.log = slog.New(slog.NewTextHandler(&logged, nil))
+
+		rec := httptest.NewRecorder()
+		srv.spotifyError(rec, "followed shows", err)
+
+		if rec.Code != http.StatusGatewayTimeout || !strings.Contains(rec.Body.String(), `"spotify_list_cut_short"`) ||
+			strings.Count(logged.String(), "spotify followed shows") != 1 {
+			t.Errorf("%v: %d %s, log %q", err, rec.Code, rec.Body, logged.String())
+		}
 	}
 }

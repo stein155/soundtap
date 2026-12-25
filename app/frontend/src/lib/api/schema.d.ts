@@ -3177,7 +3177,7 @@ export interface paths {
         };
         /**
          * List the podcasts you follow
-         * @description The Spotify podcasts the account connected to this speaker follows, the latest followed first. SoundTap's own podcasts are under `/podcasts`.
+         * @description The Spotify podcasts the account connected to this speaker follows, the latest followed first. Answers 504 `spotify_list_cut_short` when the list was not read whole in time, never a part of it: the speaker keeps what it read, so asking again can bring the rest. SoundTap's own podcasts are under `/podcasts`.
          */
         get: {
             parameters: {

@@ -17,16 +17,21 @@ import {
 
 // How long after a failed first rootlist page it is read again.
 const ROOTLIST_RETRY_MS = 15000;
-// A list of followed podcasts that did not come is asked for again this long after: the
-// speaker gives no part of a list it could not read whole in its 15 s, and keeps what it
-// did read, so the next try is quicker.
-const SHOWS_RETRY_MS = 5000;
+// A list of followed podcasts that did not come is asked for again this long after, each
+// time longer and then once a minute: the speaker gives no part of a list it could not read
+// whole in its 15 s, and keeps what it did read, so the next try is quicker.
+const SHOWS_RETRY_MS = [5000, 10000, 20000];
+const SHOWS_RETRY_SLOW_MS = 60000;
 
-// Whether asking again can help: the session was away or too slow, or the request did not
-// reach the speaker. Any other answer is the same the next time, as from a speaker that
-// has no such list.
+// Whether asking again can help: the speaker ran out of time on the list, or the request
+// did not reach it, which also is any answer that is not Spotify's ("device unreachable"
+// from the speaker that passes it on). Any other answer would only be asked of Spotify over
+// and over: a session that is away, a login that lapsed, a speaker without the list. Those
+// wait for the next visit.
 const worthAsking = (err: unknown) =>
-  !(err instanceof SpotifyError) || err.code === 'spotify_not_connected';
+  !(err instanceof SpotifyError) ||
+  err.code === 'spotify_list_cut_short' ||
+  !err.code.startsWith('spotify_');
 // 20 pages of 50 = 1000 rootlist entries; add a More button if anyone has more.
 const MAX_PLAYLIST_PAGES = 20;
 
@@ -116,6 +121,7 @@ export function useSpotifyHome(ready: boolean): SpotifyHome {
     if (!ready) return undefined;
     let alive = true;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
     const load = () => {
       void spotifyFollowedShows().then(
         (followed) => alive && setShows(followed),
@@ -123,7 +129,9 @@ export function useSpotifyHome(ready: boolean): SpotifyHome {
           if (!alive) return;
           // Another account may have been linked since: its shows are not the ones last read.
           setShows([]);
-          if (worthAsking(err)) retry = setTimeout(load, SHOWS_RETRY_MS);
+          if (!worthAsking(err)) return;
+          retry = setTimeout(load, SHOWS_RETRY_MS[tries] ?? SHOWS_RETRY_SLOW_MS);
+          tries += 1;
         }
       );
     };

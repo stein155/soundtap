@@ -68,6 +68,9 @@ func (s *Server) spotifyError(w http.ResponseWriter, what string, err error) {
 	code, status := "spotify_playback_failed", http.StatusBadGateway
 
 	switch {
+	// First: the requests the deadline ended read as a receiver that is not there.
+	case errors.Is(err, spotify.ErrCutShort):
+		code, status = "spotify_list_cut_short", http.StatusGatewayTimeout
 	case errors.Is(err, spotify.ErrNotAuthenticated):
 		code, status = "spotify_not_authenticated", http.StatusConflict
 	case errors.Is(err, spotify.ErrNotConnected):
@@ -85,7 +88,7 @@ func (s *Server) spotifyError(w http.ResponseWriter, what string, err error) {
 		// Anything else needs nothing here.
 	}
 
-	if status >= 500 && !errors.Is(err, spotify.ErrNotConnected) {
+	if status >= 500 && (!errors.Is(err, spotify.ErrNotConnected) || errors.Is(err, spotify.ErrCutShort)) {
 		s.log.Warn("spotify "+what, "err", err.Error())
 	}
 
@@ -145,7 +148,8 @@ func spotifyServe[T any](
 			// The browser left: nobody reads an answer, and it is no fault to log. The
 			// request's context ends this way only with its connection.
 			return
-		case errors.Is(err, spotify.ErrNotConnected) && errors.Is(ctx.Err(), context.DeadlineExceeded):
+		case errors.Is(err, spotify.ErrNotConnected) && !errors.Is(err, spotify.ErrCutShort) &&
+			errors.Is(ctx.Err(), context.DeadlineExceeded):
 			// A request the deadline ended reads as a receiver that is not there, which
 			// spotifyError does not log. This one was there and too slow.
 			srv.log.Warn("spotify "+what, "err", "no answer in "+spotifyDeadline.String())

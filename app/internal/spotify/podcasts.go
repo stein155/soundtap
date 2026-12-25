@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -431,10 +432,24 @@ func (c *Client) Episode(ctx context.Context, episodeID string) (Episode, error)
 	return c.episodeMeta(ctx, episodeID)
 }
 
+// ErrCutShort is a list that its deadline ended before it was read whole. The session was
+// there: asking again, with what was read kept, can bring the rest.
+var ErrCutShort = errors.New("spotify_list_cut_short")
+
 // FollowedShows returns the shows the user follows, the latest followed first, without
-// their descriptions or episodes. A list that ctx ended in the middle of is an error, not
+// their descriptions or episodes. A list that ctx ended in the middle of is ErrCutShort, not
 // the shows read until then: the page would show it as all there is.
 func (c *Client) FollowedShows(ctx context.Context) ([]Show, error) {
+	shows, err := c.showsFollowed(ctx)
+	if err != nil && ctx.Err() != nil {
+		// A request the deadline ended reads as a receiver that is not there; it was.
+		return nil, fmt.Errorf("%w: %w", ErrCutShort, err)
+	}
+
+	return shows, err
+}
+
+func (c *Client) showsFollowed(ctx context.Context) ([]Show, error) {
 	var (
 		followed []followedShow
 		token    string

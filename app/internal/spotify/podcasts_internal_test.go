@@ -286,10 +286,10 @@ func TestFollowedShowsCutShortIsAnError(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 	defer cancel()
 
-	// On a slow machine the quick show may miss the deadline too, and the error is another.
+	// On a slow machine the quick show may miss the deadline too; it is cut short all the same.
 	shows, err := client.FollowedShows(ctx)
-	if err == nil || shows != nil {
-		t.Fatalf("shows = %+v, err = %v; want none and an error", shows, err)
+	if !errors.Is(err, ErrCutShort) || shows != nil {
+		t.Fatalf("shows = %+v, err = %v; want none and ErrCutShort", shows, err)
 	}
 }
 
