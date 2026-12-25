@@ -9,6 +9,7 @@ import {
   storeSpotifyPreset,
 } from '../../lib/api';
 import { playingEntry } from '../../lib/favorites';
+import { feedOf, PODCAST } from '../../lib/podcastRef';
 import { playsOf, storing } from '../../lib/presets';
 import type { FavoriteEntry, Preset, Scene } from '../../lib/types';
 import type { PlaybackContext } from './context';
@@ -20,7 +21,8 @@ export interface PresetStores {
   ) => Promise<void>;
   canStore: boolean;
   storeCurrent: (slot: number) => Promise<void>;
-  // Rejects when the speaker refuses: the page that asks what starts says why.
+  // A show picked from a list, with what a press starts. Rejects when the speaker refuses:
+  // the page that asks what starts says why.
   storePodcast: (slot: number, entry: FavoriteEntry) => Promise<void>;
   // Rejects when the speaker refuses: the scene's page says why.
   storeScene: (slot: number, scene: Scene) => Promise<void>;
@@ -43,8 +45,7 @@ export function presetStores({
     await live.refreshPresets();
   };
 
-  // Store what is playing on a preset: a station or a Spotify list, or a podcast, whose
-  // page asks first what a press starts (PlayerLayers).
+  // Store what is playing on a preset: a station, a Spotify list or a podcast's show.
   const { status, station } = live.player;
   const canStore = status === 'playing' && !!(station?.podcast?.feed ?? station?.tuneInId);
   // Puts a preset back as it was, for "Undo". Only kinds the page can store.
@@ -73,17 +74,32 @@ export function presetStores({
     await live.refreshPresets();
   };
 
+  // Of a podcast the show goes on the preset: a press goes on where the listener was, or
+  // starts what the first preset this show is on already starts. A held key on the speaker
+  // stores what the show was started with, which the speaker does not tell the page: the
+  // same, but for a show started by an alarm or a scene, or one on two presets.
+  const playingShow = (): FavoriteEntry | null => {
+    const feed = station?.podcast?.feed;
+    if (!feed) return null;
+    const on = live.presets.find((p) => p?.source === PODCAST && feedOf(p.location) === feed);
+    const location = on?.location ?? `resume:${feed}`;
+    return { source: PODCAST, name: station.name, location, art: station.art };
+  };
+
   const storeCurrent = async (slot: number) => {
     // Only what canStore offers: a speaker in standby plays nothing to store.
-    const entry = canStore ? playingEntry(live.player.station) : null;
+    const entry = canStore ? (playingShow() ?? playingEntry(station)) : null;
     if (!entry) return;
-    const { location, name, art } = entry;
-    // A Spotify list goes in as Spotify: sent as a TuneIn id the speaker refused it.
-    await replace(slot, location, async () =>
-      entry.source === 'SPOTIFY'
-        ? storeSpotifyPreset(slot, { uri: location, name, logo: art }, speaker)
-        : storePreset(slot, { tuneInId: location, name, logo: '' }, speaker)
-    ).catch(async (err: unknown) => {
+    const { source, location, name, art } = entry;
+    const store = async () => {
+      if (source === PODCAST)
+        return storePodcastPreset(slot, { name, location, logo: art }, speaker);
+      // A Spotify list goes in as Spotify: sent as a TuneIn id the speaker refused it.
+      if (source === 'SPOTIFY')
+        return storeSpotifyPreset(slot, { uri: location, name, logo: art }, speaker);
+      return storePreset(slot, { tuneInId: location, name, logo: '' }, speaker);
+    };
+    await replace(slot, location, store).catch(async (err: unknown) => {
       leadFailed(err);
       await live.refreshPresets();
     });

@@ -59,7 +59,7 @@ function PlayerPresets({
   playback,
   favorites,
 }: Pick<PlayerLayersProps, 'layers' | 'selected' | 'playback' | 'favorites'>): ReactElement {
-  const { open, hide, saving, setSaving, setPodcastPreset } = layers;
+  const { open, hide, saving, setSaving } = layers;
   const { speaker, live, rooms, lead } = selected;
   const { station } = live.player;
   return (
@@ -81,13 +81,7 @@ function PlayerPresets({
       saving={saving?.entry.name ?? null}
       onSave={(slot) => saving?.store(slot)}
       onStore={(slot) => {
-        // Of a podcast the show goes on the preset, and its page asks what a press starts.
-        if (station?.podcast)
-          setPodcastPreset({
-            slot,
-            show: { feed: station.podcast.feed, name: station.name, art: '' },
-          });
-        else void playback.storeCurrent(slot);
+        void playback.storeCurrent(slot);
       }}
       favorites={
         saving?.entry.source === PODCAST

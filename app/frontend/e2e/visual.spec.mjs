@@ -183,7 +183,8 @@ const SCENES = {
       .last();
     await preset.focus();
     await preset.press('Shift+F10');
-    await p.getByText(/^Now: /u).waitFor();
+    await p.getByText(/^Saved on #/u).waitFor();
+    await p.waitForTimeout(500);
   },
   recent: (p) => tap(p, 'Recently played'),
   'media-servers': (p) => menu(p, /^Media servers/u),

@@ -121,7 +121,7 @@ describe('usePlayback on a podcast', () => {
   });
 
   it('leaves a held preset the speaker refuses to the reporter', async () => {
-    vi.mocked(api.storePodcastPreset).mockRejectedValue(refused(500));
+    vi.mocked(api.storePodcastPreset).mockRejectedValueOnce(refused(500));
     const [report, notify] = [vi.fn(), vi.fn()];
     const selected = on({ player: playing('e2') });
     const { result } = renderHook(() => usePlayback(selected, () => report, notify));

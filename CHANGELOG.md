@@ -10,6 +10,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Added
 
 - Alarms: the app warns you when a speaker has no time from the internet yet, after a power cut or on a network without internet time. The Alarms page, each alarm that is on, the page of an alarm and the Alarms row in the settings then say that the speaker has no time yet and that alarms will not ring until it has. Before, such an alarm stayed silent without a word. `/api/settings` and `/api/alarms` now give `clockSet`.
+### Changed
+
+- Podcasts: holding a preset in the app while a podcast plays now puts the show on that preset at once, as it does with a radio station or a playlist, and *Undo* puts back what was there. Before, a page came first that asked what a press should start. Pressing the preset later goes on where you were in the show. If the show is already on another preset, the new one starts what that one starts.
 
 ### Fixed
 
