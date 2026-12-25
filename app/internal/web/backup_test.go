@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -134,6 +135,34 @@ func TestRestoreRoundTripsAndClearsSlotsTheFileOmits(t *testing.T) {
 
 	if len(body.Presets) != 1 || body.Presets[0].Slot != 1 || body.Presets[0].StationID != "s111" {
 		t.Fatalf("presets after restore = %+v, want only slot 1", body.Presets)
+	}
+}
+
+// An earlier build's held key stored what played under the name it played by, unchecked, and
+// its backup carries that preset as it was. The restore takes it under a name a preset holds,
+// as a start does, rather than refusing the whole file for it.
+func TestRestoreTakesAHeldPresetOfAnEarlierBuild(t *testing.T) {
+	t.Parallel()
+
+	handler, _ := newServer(t)
+	title := strings.Repeat("Symphony No. 9 ", 6)
+	file := `{"kind":"soundtap-backup","version":1,"presets":[` +
+		`{"slot":1,"stationId":"s111","source":"TUNEIN","name":"` + title + `"},` +
+		`{"slot":2,"stationId":"s222","source":"TUNEIN","name":""}]}`
+
+	if rec := do(t, handler, "POST", "/api/restore", file); rec.Code != 200 {
+		t.Fatalf("restore: %d %s", rec.Code, rec.Body)
+	}
+
+	var body exported
+	decodeBody(t, do(t, handler, "GET", "/api/backup", ""), &body)
+
+	want := []exportedPreset{
+		{Slot: 1, StationID: "s111", Name: strings.TrimSpace(title[:64])},
+		{Slot: 2, StationID: "s222", Name: "s222"},
+	}
+	if !slices.Equal(body.Presets, want) {
+		t.Fatalf("presets after restore = %+v, want %+v", body.Presets, want)
 	}
 }
 

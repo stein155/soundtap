@@ -6,10 +6,12 @@ package speakerstate_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
 
@@ -282,6 +284,49 @@ func TestStoreCurrentAsPreset(t *testing.T) {
 	stored, err = spk.StoreCurrentAsPreset("PRESET_4")
 	if err != nil || stored {
 		t.Fatal("hold-store on AirPlay should be a no-op")
+	}
+}
+
+// A held key stores what plays under the name it plays by, which nothing checked: a file's
+// title, or a station played without a name. The preset must still be one that loads at the
+// next start and that a backup restores, which both refuse a name CheckPreset refuses.
+func TestHeldPresetLoadsAgain(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("Symphony No. 9 ", 6) // 90 characters
+
+	for _, play := range []struct{ source, location, name, art string }{
+		{"UPNP", "http://192.0.2.1/music/09.flac", long, ""},
+		{"UPNP", "http://192.0.2.1/music/09.flac", "Side A\nSide B\x07", ""},
+		{"TUNEIN", "/v1/playback/station/s6712", "", ""},
+		{"TUNEIN", "/v1/playback/station/s6712", "Radio 2", "http://192.0.2.1/" + strings.Repeat("a", 2100)},
+	} {
+		ctx := context.Background()
+		spk := speakerstate.New()
+		_ = spk.Select(ctx, play.source, "", play.location, play.name, "", play.art)
+
+		stored, err := spk.StoreCurrentAsPreset("PRESET_2")
+		if err != nil || !stored {
+			t.Fatalf("%q: hold-store = %v, %v", play.name, stored, err)
+		}
+
+		presets, _ := spk.Presets(ctx)
+
+		i := slices.IndexFunc(presets, func(p speaker.Preset) bool { return p.Slot == 2 })
+		if i < 0 {
+			t.Fatalf("%q: preset 2 not stored", play.name)
+		}
+
+		got := presets[i]
+		if got.Location != play.location {
+			t.Fatalf("%q: preset 2 plays %q, want %q", play.name, got.Location, play.location)
+		}
+		// What soundtapd does with the saved preset at the next start.
+		err = speakerstate.New().StorePreset(ctx, 2, got.Source, got.Type, got.Location, got.Name, got.Logo)
+		if err != nil {
+			t.Errorf("%q: stored as %q with logo of %d bytes, which does not load again: %v",
+				play.name, got.Name, len(got.Logo), err)
+		}
 	}
 }
 

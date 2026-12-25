@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stein155/soundtap/app/internal/speakerstate"
@@ -59,5 +60,42 @@ func TestUnreadablePresetsAreNotOverwritten(t *testing.T) {
 
 	if data, _ := os.ReadFile(path); !bytes.Equal(data, saved) {
 		t.Fatalf("unreadable presets overwritten with %s", data)
+	}
+}
+
+// An earlier build's held key stored what played under the name it played by, unchecked: a
+// file's long title, or nothing. Such a preset is still in the file and comes back at the
+// start, under a name a preset can hold, rather than going at every start.
+func TestHeldPresetOfAnEarlierBuildLoads(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "presets.json")
+	title := strings.Repeat("Symphony No. 9 ", 6)
+
+	saved := `[{"slot":1,"stationId":"http://192.0.2.1/09.flac","source":"UPNP","type":"audioItem",` +
+		`"location":"http://192.0.2.1/09.flac","name":"` + title + `"},` +
+		`{"slot":2,"stationId":"s6712","source":"TUNEIN","type":"stationurl",` +
+		`"location":"/v1/playback/station/s6712","name":""}]`
+
+	err := os.WriteFile(path, []byte(saved), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	state := speakerstate.New()
+	noStock := func() stockPresetSet { return stockPresets(filepath.Join(t.TempDir(), "Presets.xml")) }
+	loadPresets(context.Background(), state, path, noStock, slog.New(slog.DiscardHandler))
+
+	presets, _ := state.Presets(context.Background())
+	want := map[int]string{1: strings.TrimSpace(title[:64]), 2: "s6712"}
+
+	if len(presets) != len(want) {
+		t.Fatalf("loaded %+v, want slots 1 and 2", presets)
+	}
+
+	for _, preset := range presets {
+		if preset.Name != want[preset.Slot] {
+			t.Errorf("preset %d named %q, want %q", preset.Slot, preset.Name, want[preset.Slot])
+		}
 	}
 }
