@@ -69,6 +69,7 @@ func factoryReset(
 		filepath.Join(home, "multiroom-server"),    // or it boots back into its old group
 		filepath.Join(home, "multiroom-server.id"), // older builds' device id of that group's leader
 		filepath.Join(home, "multiroom-leading"),   // or it counts as a group's leader for a while
+		filepath.Join(home, "paired-clients.json"), // or the old owner's tokens skip the press
 		filepath.Join(home, "tunein-streams.json"), // the stations it played
 		filepath.Join(home, "outputs.json"),        // the owner's other speakers
 		filepath.Join(home, "hostname"),            // the old name; the next start writes the new one
@@ -179,7 +180,7 @@ func removeResetPaths(paths []string, log *slog.Logger) {
 func removeResetQuarantine(home string, log *slog.Logger) {
 	for _, name := range []string{
 		"presets.json.settings", "presets.json", "recent.json", "favorites.json", "podcasts.json", "scenes.json",
-		"outputs.json",
+		"outputs.json", "paired-clients.json",
 	} {
 		err := atomicjson.RemoveQuarantine(filepath.Join(home, name))
 		if err != nil {
