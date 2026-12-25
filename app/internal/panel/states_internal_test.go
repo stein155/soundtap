@@ -1189,21 +1189,21 @@ func Message(text string) []byte { return MessageScreen(text).Pix(fullLevel) }
 func TestWaitingDotsStepFitsTheSpeakersInt(t *testing.T) {
 	t.Parallel()
 
-	at := time.Date(2026, 12, 25, 8, 0, 0, 0, time.UTC)
+	moment := time.Date(2026, 12, 25, 8, 0, 0, 0, time.UTC)
 	seen := map[int]bool{}
 
 	for range offlineDots {
-		step := viewAt(at, time.Second, false).dotStep
+		step := viewAt(moment, time.Second, false).dotStep
 		if step < 0 || step >= offlineDots {
-			t.Fatalf("step %d at %s, want one of the %d dots: an int of 32 bits must hold it", step, at, offlineDots)
+			t.Fatalf("step %d at %s, want one of the %d dots: a 32-bit int must hold it", step, moment, offlineDots)
 		}
 
 		if lit := waitingDots(step); lit < 1 || lit > offlineDots {
-			t.Fatalf("dot %d lit at %s", lit, at)
+			t.Fatalf("dot %d lit at %s", lit, moment)
 		}
 
 		seen[step] = true
-		at = at.Add(dotStep)
+		moment = moment.Add(dotStep)
 	}
 
 	if len(seen) != offlineDots {
