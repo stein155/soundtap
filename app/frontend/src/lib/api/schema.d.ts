@@ -856,7 +856,7 @@ export interface paths {
         put?: never;
         /**
          * Set the sleep timer
-         * @description From 1 to 240 minutes; 0 cancels it. A new value replaces the running timer. 409 while the speaker is in standby.
+         * @description From 1 to 240 minutes; 0 cancels it. A new value replaces the running timer. 409 while the speaker is in standby. Over the last 30 seconds the speaker and every speaker following it turn their volume down to 0; after standby, or when the timer is cancelled or replaced, each gets its level back unless it was changed meanwhile.
          */
         post: {
             parameters: {

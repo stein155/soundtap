@@ -1543,12 +1543,14 @@ func sleepRace(t *testing.T, inStandby bool, during func(h http.Handler)) (*Serv
 		return gate
 	})
 	t.Cleanup(srv.sleep.Cancel)
+	srv.sleepUnit = time.Millisecond // the fade before standby: half of that
+
 	playStation(t, spk)
 	gate.armed.Store(true)
 
 	done := make(chan struct{})
 
-	srv.sleep.Set(1, time.Millisecond, time.Hour, func(ctx context.Context, attempt int) error {
+	srv.sleep.Set(1, time.Millisecond, 0, time.Hour, func(ctx context.Context, attempt int) error {
 		defer close(done)
 
 		return srv.sleepExpired(ctx, attempt)

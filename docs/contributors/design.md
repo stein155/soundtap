@@ -499,7 +499,9 @@ steps its followers' volume when a `POST /api/volume` carries `"group": true` (t
 slider; a per-room slider does not forward); without `keepGroups` it releases them on
 every standby, whatever caused it. A stereo pair keeps its follower and synchronises group
 volume regardless of those preferences ([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)).
-Every standby also cancels the sleep timer.
+Every standby also cancels the sleep timer. The timer fades the leader and each follower out over
+its last 30 seconds and gives every level back after standby
+([ADR 0155](../decisions/0155-sleep-timer-fades-out-the-whole-group.md)).
 
 A scene is what plays, on which speakers and how loud, started in one go (`/api/scenes`,
 [ADR 0149](../decisions/0149-scenes-on-every-speaker.md)). Every speaker keeps all of them in

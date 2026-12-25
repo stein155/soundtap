@@ -135,7 +135,7 @@ func (pn *peerNet) stepVolume(ctx context.Context, base string, delta, from int,
 	defer cancel()
 
 	if !known {
-		cur, err := pn.volume(ctx, base)
+		cur, _, err := pn.volume(ctx, base)
 		if err != nil {
 			return 0, err
 		}
@@ -153,34 +153,35 @@ func (pn *peerNet) stepVolume(ctx context.Context, base string, delta, from int,
 	return want, pn.post(ctx, base, "/api/volume", map[string]int{"volume": next}, forwardedVolume())
 }
 
-// volume reads one follower's volume.
-func (pn *peerNet) volume(ctx context.Context, base string) (int, error) {
+// volume reads one follower's volume and whether it is muted.
+func (pn *peerNet) volume(ctx context.Context, base string) (int, bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/volume", http.NoBody)
 	if err != nil {
-		return 0, fmt.Errorf("GET volume request: %w", err)
+		return 0, false, fmt.Errorf("GET volume request: %w", err)
 	}
 
 	resp, err := pn.client.Do(req)
 	if err != nil {
-		return 0, fmt.Errorf("GET volume: %w", err)
+		return 0, false, fmt.Errorf("GET volume: %w", err)
 	}
 
 	var cur struct {
 		Volume *int `json:"volume"`
+		Muted  bool `json:"muted"`
 	}
 
 	err = json.NewDecoder(io.LimitReader(resp.Body, smallBody)).Decode(&cur)
 	_ = resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return 0, &peerAnswerError{request: "GET volume", status: resp.Status}
+		return 0, false, &peerAnswerError{request: "GET volume", status: resp.Status}
 	}
 
 	if err != nil || cur.Volume == nil {
-		return 0, fmt.Errorf("GET volume: unreadable answer: %w", err)
+		return 0, false, fmt.Errorf("GET volume: unreadable answer: %w", err)
 	}
 
-	return *cur.Volume, nil
+	return *cur.Volume, cur.Muted, nil
 }
 
 // release tells one follower to stop following: it goes back to its own snapserver

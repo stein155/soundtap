@@ -42,11 +42,12 @@ type Timer struct {
 }
 
 // Set replaces whatever is running with a timer of minutes*unit, or with nothing for
-// minutes == 0. When it runs out it calls fire (on the timer's goroutine, without the
-// lock) with the timer's context and the attempt number, 1-based; while fire fails it
-// tries again every retry, up to Attempts times. Until fire succeeds or the attempts are
-// spent the timer stays visible as running, endsAt then being the next attempt.
-func (t *Timer) Set(minutes int, unit, retry time.Duration, fire func(ctx context.Context, attempt int) error) {
+// minutes == 0. lead before it runs out it calls fire (on the timer's goroutine, without
+// the lock) with the timer's context and the attempt number, 1-based: the first attempt
+// spends the lead fading out. While fire fails it tries again every retry, up to Attempts
+// times. Until fire succeeds or the attempts are spent the timer stays visible as running,
+// endsAt then being the next attempt.
+func (t *Timer) Set(minutes int, unit, lead, retry time.Duration, fire func(ctx context.Context, attempt int) error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
@@ -60,11 +61,25 @@ func (t *Timer) Set(minutes int, unit, retry time.Duration, fire func(ctx contex
 	t.minutes, t.endsAt = minutes, time.Now().Add(d)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.cancel = cancel
-	t.scheduleLocked(ctx, t.gen, d, retry, fire, 1)
+	t.scheduleLocked(ctx, t.gen, max(d-lead, 0), retry, fire, 1)
 }
 
 // Cancel stops a running timer, if there is one.
-func (t *Timer) Cancel() { t.Set(0, 0, 0, nil) }
+func (t *Timer) Cancel() { t.Set(0, 0, 0, 0, nil) }
+
+// FadeLevel is the volume a fade that started at level from stands at with left of fade to
+// go: from at the start, 0 at the end, a straight line between, rounded up so it reaches 0
+// only at the end.
+func FadeLevel(from int, left, fade time.Duration) int {
+	switch {
+	case left <= 0 || from <= 0:
+		return 0
+	case left >= fade:
+		return from
+	}
+
+	return int((int64(from)*int64(left) + int64(fade) - 1) / int64(fade))
+}
 
 // CancelFiring is Cancel for a standby, which may be the one a firing timer caused:
 // while a fire runs it stops only that fire's timer, so one set meanwhile is left

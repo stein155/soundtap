@@ -35,7 +35,7 @@ func TestFiresOnceAndClears(t *testing.T) {
 		fired atomic.Int32
 	)
 
-	timer.Set(2, time.Millisecond, time.Millisecond, func(context.Context, int) error {
+	timer.Set(2, time.Millisecond, 0, time.Millisecond, func(context.Context, int) error {
 		fired.Add(1)
 
 		return nil
@@ -56,7 +56,7 @@ func TestRetriesAFailingFireThenGivesUp(t *testing.T) {
 		tries atomic.Int32
 	)
 
-	timer.Set(1, time.Millisecond, time.Millisecond, func(context.Context, int) error {
+	timer.Set(1, time.Millisecond, 0, time.Millisecond, func(context.Context, int) error {
 		tries.Add(1)
 
 		return errBusy
@@ -77,18 +77,18 @@ func TestCancelAndReplaceNeverFireTheOldTimer(t *testing.T) {
 		old   atomic.Int32
 	)
 
-	timer.Set(5, time.Millisecond, time.Millisecond, func(context.Context, int) error {
+	timer.Set(5, time.Millisecond, 0, time.Millisecond, func(context.Context, int) error {
 		old.Add(1)
 
 		return nil
 	})
 	timer.Cancel()
-	timer.Set(5, time.Millisecond, time.Millisecond, func(context.Context, int) error {
+	timer.Set(5, time.Millisecond, 0, time.Millisecond, func(context.Context, int) error {
 		old.Add(1)
 
 		return nil
 	})
-	timer.Set(60, time.Hour, time.Hour, func(context.Context, int) error {
+	timer.Set(60, time.Hour, 0, time.Hour, func(context.Context, int) error {
 		t.Error("the replacement fired")
 
 		return nil
@@ -111,7 +111,7 @@ func TestReplaceReachesAFireInProgress(t *testing.T) {
 
 	started, release, done := make(chan context.Context), make(chan struct{}), make(chan struct{})
 
-	timer.Set(1, time.Millisecond, time.Hour, func(ctx context.Context, _ int) error {
+	timer.Set(1, time.Millisecond, 0, time.Hour, func(ctx context.Context, _ int) error {
 		started <- ctx
 
 		<-release
@@ -128,7 +128,7 @@ func TestReplaceReachesAFireInProgress(t *testing.T) {
 		t.Fatal("the timer never fired")
 	}
 
-	timer.Set(60, time.Hour, time.Hour, func(context.Context, int) error {
+	timer.Set(60, time.Hour, 0, time.Hour, func(context.Context, int) error {
 		t.Error("the replacement fired")
 
 		return nil
@@ -168,11 +168,64 @@ func TestViewSaysHowLongIsLeft(t *testing.T) {
 		t.Fatalf("no timer: secondsLeft = %v, want 0", timer.View()["secondsLeft"])
 	}
 
-	timer.Set(30, time.Minute, time.Second, func(context.Context, int) error { return nil })
+	timer.Set(30, time.Minute, 0, time.Second, func(context.Context, int) error { return nil })
 	defer timer.Cancel()
 
 	left, ok := timer.View()["secondsLeft"].(int)
 	if !ok || left < 30*60-5 || left > 30*60 {
 		t.Fatalf("secondsLeft = %v, want the half hour", timer.View()["secondsLeft"])
+	}
+}
+
+// The first attempt comes lead before the end, to fade out; the view still counts down
+// to the end itself.
+func TestFiresLeadBeforeTheEnd(t *testing.T) {
+	t.Parallel()
+
+	var timer sleeptimer.Timer
+
+	fired := make(chan int, 1)
+
+	timer.Set(1, time.Hour, time.Hour-time.Millisecond, time.Hour, func(_ context.Context, _ int) error {
+		left, _ := timer.View()["secondsLeft"].(int)
+		fired <- left
+
+		return nil
+	})
+
+	select {
+	case left := <-fired:
+		if left < 3500 {
+			t.Fatalf("secondsLeft = %d while fading, want the end an hour on", left)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the timer did not fire its lead before the end")
+	}
+}
+
+func TestFadeLevel(t *testing.T) {
+	t.Parallel()
+
+	const fade = 30 * time.Second
+
+	for _, row := range []struct {
+		from int
+		left time.Duration
+		want int
+	}{
+		{40, fade, 40},
+		{40, time.Minute, 40},
+		{40, fade / 2, 20},
+		{40, 29 * time.Second, 39},
+		{40, time.Second, 2},
+		{40, time.Millisecond, 1},
+		{40, 0, 0},
+		{40, -time.Second, 0},
+		{0, fade / 2, 0},
+		{3, 11 * time.Second, 2},
+	} {
+		if got := sleeptimer.FadeLevel(row.from, row.left, fade); got != row.want {
+			t.Errorf("FadeLevel(%d, %v) = %d, want %d", row.from, row.left, got, row.want)
+		}
 	}
 }

@@ -59,18 +59,15 @@ func (s *Server) postSleep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	unit := s.sleepUnit
-	if unit <= 0 {
-		unit = time.Minute
-	}
-
 	retry := s.sleepRetry
 	if retry <= 0 {
 		retry = sleeptimer.RetryEvery
 	}
 
 	//nolint:contextcheck // the timer runs on its own, long after this request
-	s.sleep.Set(*body.Minutes, unit, retry, s.sleepExpired)
+	s.sleep.Set(*body.Minutes, s.sleepMinute(), s.sleepFadeFor(), retry, s.sleepExpired)
+	// A timer cancelled or replaced while it faded out gives the volume back.
+	s.restoreSleepFadeLater()
 
 	if *body.Minutes > 0 {
 		s.log.Info("sleep timer set", "minutes", *body.Minutes)
@@ -80,15 +77,27 @@ func (s *Server) postSleep(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.sleep.View())
 }
 
-// sleepExpired is the timer going off: exactly what POST /api/stop does. run is the
+// sleepExpired is the timer going off: the first attempt fades out over the timer's last
+// half minute (sleep_fade.go), then each does exactly what POST /api/stop does. run is the
 // timer's own context, cancelled when the timer is cancelled or replaced, so a timer
 // stopped while this runs does not reach standby. A failure is returned so the timer
-// tries again (sleeptimer.Attempts).
-func (s *Server) sleepExpired(run context.Context, attempt int) error {
+// tries again (sleeptimer.Attempts). However it ends, the volume the fade took is given
+// back; a failed attempt that will be tried again keeps it down.
+func (s *Server) sleepExpired(run context.Context, attempt int) (err error) {
+	defer func() {
+		if err == nil || run.Err() != nil || attempt >= sleeptimer.Attempts {
+			s.restoreSleepFade() //nolint:contextcheck // run may be over: the levels go back regardless
+		}
+	}()
+
+	if attempt == 1 {
+		s.fadeOut(run, s.sleepFadeFor())
+	}
+
 	ctx, cancel := context.WithTimeout(run, 6*time.Second+s.offSlack)
 	defer cancel()
 
-	err := s.enterStandby(ctx)
+	err = s.enterStandby(ctx)
 	if err != nil {
 		if run.Err() != nil {
 			return err // cancelled or replaced: nothing failed
@@ -155,7 +164,8 @@ func (s *Server) WatchStandby(b standbyNotifier) {
 }
 
 // standbyEntered is what standby means beyond the amp going quiet, whatever caused it:
-// a running sleep timer has nothing left to turn off, a sounding alarm is dismissed, and the followers are released
+// a running sleep timer has nothing left to turn off (and gives back the volume its fade
+// took), a sounding alarm is dismissed, and the followers are released
 // when this speaker's owner asked for groups not to outlive it (a stereo pair always
 // outlives it: standby is the pair's, see WatchLeaderPower). Followers keep playing
 // a stream that has gone silent otherwise. Both steps are cheap and non-blocking, so
@@ -171,6 +181,7 @@ func (s *Server) standbyEntered() {
 // standbyHappened is standbyEntered for a caller that holds a context.
 func (s *Server) standbyHappened(ctx context.Context) {
 	s.sleep.CancelFiring()
+	s.restoreSleepFadeLater()
 	s.dismissAlarm(ctx)
 
 	if s.settings != nil && !s.settings.Get().Multiroom.KeepGroups() && !s.paired() {
