@@ -140,6 +140,19 @@ func spotifyServe[T any](
 
 	value, err := call(ctx)
 	if err != nil {
+		switch {
+		case errors.Is(r.Context().Err(), context.Canceled):
+			// The browser left: nobody reads an answer, and it is no fault to log. The
+			// request's context ends this way only with its connection.
+			return
+		case errors.Is(err, spotify.ErrNotConnected) && errors.Is(ctx.Err(), context.DeadlineExceeded):
+			// A request the deadline ended reads as a receiver that is not there, which
+			// spotifyError does not log. This one was there and too slow.
+			srv.log.Warn("spotify "+what, "err", "no answer in "+spotifyDeadline.String())
+		default:
+			// spotifyError logs what is worth it.
+		}
+
 		srv.spotifyError(w, what, err)
 
 		return

@@ -4,15 +4,19 @@
 package web
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/spotify"
 )
@@ -168,5 +172,56 @@ func TestSpotifyPlayNamesAnEpisodeWithoutURI(t *testing.T) {
 	want := [][3]string{{"", "N", "a"}, {track, "N", "a"}}
 	if !slices.Equal(backend.remembered, want) {
 		t.Errorf("remembered %v, want %v", backend.remembered, want)
+	}
+}
+
+// served is what spotifyServe answers and logs for a call that ends as ended says, on a
+// request whose context is ctx.
+func served(ctx context.Context, t *testing.T, ended func(context.Context) error) (int, string) {
+	t.Helper()
+
+	var logged bytes.Buffer
+
+	srv := testServer()
+	srv.spotify, srv.log = spotify.New(), slog.New(slog.NewTextHandler(&logged, nil))
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/spotify/me/shows", http.NoBody)
+
+	spotifyServe(srv, rec, req, "followed shows", func(ctx context.Context) ([]spotify.Show, error) {
+		<-ctx.Done()
+
+		return nil, ended(ctx)
+	})
+
+	return rec.Code, logged.String()
+}
+
+// Every request of a list that the deadline ends reads as a receiver that is not there. It
+// was there and too slow, and the log has to say so.
+func TestSpotifyDeadlineOnEveryFetchIsLogged(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+
+	code, logged := served(ctx, t, func(context.Context) error { return spotify.ErrNotConnected })
+	if code != http.StatusServiceUnavailable || strings.Count(logged, "spotify followed shows") != 1 {
+		t.Fatalf("code %d, log %q; want 503 and one line", code, logged)
+	}
+}
+
+// A browser that left is no failure of the speaker's.
+func TestSpotifyClientThatLeftIsNotLogged(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, logged := served(ctx, t, func(ctx context.Context) error {
+		return fmt.Errorf("followed shows: %w", ctx.Err())
+	})
+	if logged != "" {
+		t.Fatalf("log %q; want nothing", logged)
 	}
 }
