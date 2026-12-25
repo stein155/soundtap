@@ -88,6 +88,7 @@ type Device struct {
 	// (moved).
 	Addr      netip.AddrPort `json:"addr"`
 	AuthSetup bool           `json:"authSetup"`
+	AirPlay2  bool           `json:"airPlay2"`
 	On        bool           `json:"on"`
 	Percent   int            `json:"percent"`
 	Muted     bool           `json:"muted"`

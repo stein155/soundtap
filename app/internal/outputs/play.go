@@ -481,7 +481,7 @@ func (h *Hub) opener(dev *Device, level int) func(ctx context.Context) (Session,
 		return func(ctx context.Context) (Session, error) { return h.deps.DialCast(ctx, addr, level) }
 	}
 
-	receiver := raop.Receiver{Addr: dev.Addr, AuthSetup: dev.AuthSetup}
+	receiver := raop.Receiver{Addr: dev.Addr, AuthSetup: dev.AuthSetup, AirPlay2: dev.AirPlay2}
 
 	return func(ctx context.Context) (Session, error) { return h.deps.Dial(ctx, receiver) }
 }

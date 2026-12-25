@@ -406,6 +406,24 @@ func TestReceiver(t *testing.T) {
 		}
 	}
 
+	// The features word, low 32 bits then high: transient pairing (bit 48) and PTP (bit 41)
+	// make an AirPlay 2 receiver; anything else plays classic AirPlay.
+	for word, want := range map[string]bool{
+		"0x401C4A00,0x10340": true,
+		"0x401c4a00,0x10200": true,
+		"0x401C4A00,0x10000": false,
+		"0x401C4A00,0x340":   false,
+		"0x5A7FFFF7":         false,
+		"0x401C4A00,0xZ0340": false,
+		"401C4A00,10340":     false,
+		"":                   false,
+	} {
+		dev, ok := hub.receiver(new(kitchenAt("192.168.1.20:7000", map[string]string{"et": "0,1", "ft": word})))
+		if !ok || dev.AirPlay2 != want {
+			t.Errorf("ft %q: usable %v, AirPlay 2 %v, want %v", word, ok, dev.AirPlay2, want)
+		}
+	}
+
 	dev, _ := hub.receiver(&mdns.Instance{
 		Name: "AABBCCDDEEFF@ Living room \u00e9\x00\x1b" + strings.Repeat("x", 2*multiroom.NameMax),
 		Addr: netip.MustParseAddrPort("192.168.1.20:7000"), TXT: map[string]string{"et": "0,4"},

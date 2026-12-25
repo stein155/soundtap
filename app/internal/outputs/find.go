@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,6 +36,9 @@ const (
 	// auth-setup step.
 	encryptionNone = "0"
 	encryptionMFi  = "4"
+	// The features (ft) a receiver needs for the AirPlay 2 sender: transient pairing (bit 48)
+	// and a PTP clock (bit 41). Without them it plays classic AirPlay. See ADR 0159.
+	featuresAirPlay2 = 1<<48 | 1<<41
 	// scanEvery is the pause between two searches; scanTimeout bounds one.
 	scanEvery   = 10 * time.Second
 	scanTimeout = 10 * time.Second
@@ -97,7 +101,8 @@ func (h *Hub) receiver(inst *mdns.Instance) (Device, bool) {
 	types := strings.Split(inst.TXT["et"], ",")
 	dev := Device{
 		ID: idPrefix + strings.ToLower(mac), Kind: multiroom.KindAirPlay, Name: name, Addr: inst.Addr,
-		AuthSetup: slices.Contains(types, encryptionMFi), Percent: defaultPercent,
+		AuthSetup: slices.Contains(types, encryptionMFi), AirPlay2: airPlay2(inst.TXT["ft"]),
+		Percent: defaultPercent,
 	}
 
 	if inst.TXT["am"] == soundTapModel || h.ours(&dev) {
@@ -115,6 +120,20 @@ func (h *Hub) receiver(inst *mdns.Instance) (Device, bool) {
 	}
 
 	return dev, true
+}
+
+// airPlay2 is whether a receiver's features word, "0x<low 32 bits>,0x<high 32 bits>", has
+// what the AirPlay 2 sender needs.
+func airPlay2(word string) bool {
+	low, high, ok := strings.Cut(word, ",")
+	if !ok {
+		return false
+	}
+
+	lo, errLow := strconv.ParseUint(low, 0, 32)
+	hi, errHigh := strconv.ParseUint(high, 0, 32)
+
+	return errLow == nil && errHigh == nil && (hi<<32|lo)&featuresAirPlay2 == featuresAirPlay2
 }
 
 // castDevice is the Cast device behind one announced instance, and whether this speaker
@@ -325,8 +344,8 @@ func (h *Hub) follow(dev *device, seen *Device) {
 		h.dirty = true
 	}
 
-	if seen.Name != dev.Name || seen.AuthSetup != dev.AuthSetup {
-		dev.Name, dev.AuthSetup = seen.Name, seen.AuthSetup
+	if seen.Name != dev.Name || seen.AuthSetup != dev.AuthSetup || seen.AirPlay2 != dev.AirPlay2 {
+		dev.Name, dev.AuthSetup, dev.AirPlay2 = seen.Name, seen.AuthSetup, seen.AirPlay2
 		h.dirty = true
 	}
 }
