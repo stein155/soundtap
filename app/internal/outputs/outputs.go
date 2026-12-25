@@ -586,7 +586,7 @@ func (h *Hub) scanBluetooth() {
 
 	for _, dev := range found {
 		output := btIDPrefix + strings.ToLower(strings.ReplaceAll(dev.Addr, ":", ""))
-		name := cleanName(dev.Name)
+		name := multiroom.CleanName(dev.Name)
 
 		if !idRE.MatchString(output) {
 			continue
@@ -662,7 +662,7 @@ func (h *Hub) load() {
 			continue // a file from a speaker with Bluetooth, read on one without
 		}
 
-		dev.Name = cleanName(dev.Name)
+		dev.Name = multiroom.CleanName(dev.Name)
 		dev.Percent = min(max(dev.Percent, 0), percentMax)
 		dev.DelayMS = min(max(dev.DelayMS, -MaxDelayMS), MaxDelayMS)
 

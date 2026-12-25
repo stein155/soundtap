@@ -407,10 +407,11 @@ func TestReceiver(t *testing.T) {
 	}
 
 	dev, _ := hub.receiver(&mdns.Instance{
-		Name: "AABBCCDDEEFF@ Living room \u00e9\x00\x1b" + strings.Repeat("x", 2*nameMax),
+		Name: "AABBCCDDEEFF@ Living room \u00e9\x00\x1b" + strings.Repeat("x", 2*multiroom.NameMax),
 		Addr: netip.MustParseAddrPort("192.168.1.20:7000"), TXT: map[string]string{"et": "0,4"},
 	})
-	if !strings.HasPrefix(dev.Name, "Living room \u00e9x") || len([]rune(dev.Name)) != nameMax || !dev.AuthSetup {
+	if !strings.HasPrefix(dev.Name, "Living room \u00e9x") || len([]rune(dev.Name)) != multiroom.NameMax ||
+		!dev.AuthSetup {
 		t.Errorf("name %q auth-setup %v", dev.Name, dev.AuthSetup)
 	}
 }

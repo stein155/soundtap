@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/stein155/soundtap/app/internal/mdns"
 	"github.com/stein155/soundtap/app/internal/multiroom"
@@ -36,7 +35,6 @@ const (
 	// auth-setup step.
 	encryptionNone = "0"
 	encryptionMFi  = "4"
-	nameMax        = 64
 	// scanEvery is the pause between two searches; scanTimeout bounds one.
 	scanEvery   = 10 * time.Second
 	scanTimeout = 10 * time.Second
@@ -86,28 +84,11 @@ func home(addr netip.AddrPort) bool {
 	return addr.IsValid() && addr.Port() != 0 && ip.Is4() && (ip.IsPrivate() || ip.IsLinkLocalUnicast())
 }
 
-// cleanName is name as a row shows it: printable, and of a row's length.
-func cleanName(name string) string {
-	name = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if !unicode.IsPrint(r) {
-			return -1
-		}
-
-		return r
-	}, name))
-
-	if runes := []rune(name); len(runes) > nameMax {
-		name = string(runes[:nameMax])
-	}
-
-	return name
-}
-
 // receiver is the output behind one announced instance, and whether it is one this
 // speaker can play on: not a SoundTap speaker, and open without a password or a key.
 func (h *Hub) receiver(inst *mdns.Instance) (Device, bool) {
 	mac, name, named := strings.Cut(inst.Name, "@")
-	name = cleanName(name)
+	name = multiroom.CleanName(name)
 
 	if !named || name == "" || !macRE.MatchString(mac) || !home(inst.Addr) {
 		return Device{}, false
@@ -140,7 +121,7 @@ func (h *Hub) receiver(inst *mdns.Instance) (Device, bool) {
 // can play on it: one in the home that is not a SoundTap speaker.
 func (h *Hub) castDevice(inst *mdns.Instance) (Device, bool) {
 	// A speaker group's id may come as a UUID with its dashes.
-	castID, name := strings.ReplaceAll(inst.TXT["id"], "-", ""), cleanName(inst.TXT["fn"])
+	castID, name := strings.ReplaceAll(inst.TXT["id"], "-", ""), multiroom.CleanName(inst.TXT["fn"])
 
 	dev := Device{
 		ID: castIDPrefix + strings.ToLower(castID), Kind: multiroom.KindCast, Name: name, Addr: inst.Addr,

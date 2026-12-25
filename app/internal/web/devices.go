@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/safego"
 )
 
@@ -127,7 +128,7 @@ func (s *Server) SetDevice(dev Device) { //nolint:gocritic // hugeParam: cmd/sou
 		return
 	}
 
-	dev.ID = deviceID
+	dev.ID, dev.Name = deviceID, multiroom.CleanName(dev.Name)
 	// The proxy forwards to this address, and a request it makes to loopback passes every
 	// loopbackOnly check on this speaker. Only a private LAN address is a peer.
 	if dev.IP != "" && !s.peerNet.allowed(literalIP(dev.IP)) {

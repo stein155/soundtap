@@ -5,7 +5,9 @@ package multiroom
 
 import (
 	"context"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/stein155/soundtap/app/internal/snapcast"
 )
@@ -41,6 +43,27 @@ func kindOf(clientID string) string {
 	}
 
 	return KindSoundTap
+}
+
+// NameMax is the longest name a row shows, in characters.
+const NameMax = 64
+
+// CleanName is name as a row shows it: printable, and of a row's length. Every name a
+// device on the network sends itself goes through it.
+func CleanName(name string) string {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return -1
+		}
+
+		return r
+	}, name))
+
+	if runes := []rune(name); len(runes) > NameMax {
+		name = string(runes[:NameMax])
+	}
+
+	return name
 }
 
 // Client is one device in the /api/multiroom list.
@@ -164,8 +187,11 @@ func clientRow(
 		name = client.Host.Name
 	}
 
+	// The host name and the id are whatever the device sent: any host on the network can
+	// connect to the stream port while this speaker leads.
+	name = CleanName(name)
 	if name == "" {
-		name = client.ID
+		name = CleanName(client.ID)
 	}
 	// This speaker's own row is the speaker answering, whether its anchor runs or is
 	// parked in standby (anchor.go): offline it would read as gone, and after a week of
