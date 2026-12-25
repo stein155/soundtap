@@ -32,7 +32,7 @@ per session.
   announce a device's id, Cast or AirPlay, so a search does not move a kept output: of two
   announcements of one id the one at its address counts, and one found only at another
   address is switched off and says `moved` ("At a new address: switch on to play there").
-  Switching it on again takes the new address. This replaces ADR 0151's "a search corrects
+  Switching it on again takes the new address. This replaces ADR 0152's "a search corrects
   the address" for AirPlay rows too; a device that only got a new address from the router
   costs one tap.
 - **Cast in Go, in soundtapd** (`internal/cast`). A session connects, asks the device's status

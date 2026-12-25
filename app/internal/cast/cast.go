@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // Package cast sends what the speaker plays to a Cast device (a speaker or display with
-// Cast built in), so it can play along with a group. See ADR 0152.
+// Cast built in), so it can play along with a group. See ADR 0153.
 //
 // The sender's side of the protocol needs no SDK: a TLS connection to the device's port
 // 8009 that carries length-prefixed protobuf frames, each one JSON message on a namespace.
