@@ -6,6 +6,8 @@ package raop
 import (
 	"encoding/binary"
 	"time"
+
+	"golang.org/x/crypto/chacha20poly1305"
 )
 
 // The audio a receiver is told to expect (the fmtp line of announce): 16-bit stereo at
@@ -35,6 +37,7 @@ const (
 	typeResent    = 0x56
 	typeTimingAsk = 0x52
 	typeTiming    = 0x53
+	typeSyncPTP   = 0x57
 	typeMask      = 0x7f
 	// syncFirst marks the first sync packet of a stream in its first byte.
 	syncFirst = 0x10
@@ -50,6 +53,18 @@ const (
 	timingOrigin  = 8
 	timingReceive = 16
 	timingSend    = 24
+	syncPTPBytes  = 28
+)
+
+// An AirPlay 2 audio packet: the RTP header, the ALAC frame encrypted with ChaCha20-Poly1305
+// and its tag, then the nonce's last 8 bytes.
+const (
+	audioNonce  = 8
+	sealedBytes = packetBytes + chacha20poly1305.Overhead + audioNonce
+	// ptpAnchorAhead is how far ahead of the frame sounding at a sync's time the sync names one:
+	// an AirPlay 2 receiver plays the frame named a quarter second after that time, as it
+	// does for Apple's own senders.
+	ptpAnchorAhead = SampleRate / 4
 )
 
 // packALAC writes pcm, one packet of little-endian frames, into dst as an ALAC frame that is
@@ -99,6 +114,22 @@ func packSync(flags byte, playing uint32, when uint64, next uint32) [syncBytes]b
 	binary.BigEndian.PutUint32(pkt[4:], playing)
 	binary.BigEndian.PutUint64(pkt[8:], when)
 	binary.BigEndian.PutUint32(pkt[16:], next)
+
+	return pkt
+}
+
+// packSyncPTP builds the sync packet of an AirPlay 2 receiver: the frame it names sounds
+// ptpAnchorAhead after the time when, in nanoseconds of the PTP clock id, and next less named is
+// the latency.
+func packSyncPTP(flags byte, named uint32, when uint64, next uint32, clock uint64) [syncPTPBytes]byte {
+	var pkt [syncPTPBytes]byte
+
+	pkt[0], pkt[1], pkt[3] = rtpVersion|flags, typeSyncPTP|rtpMarker, timingSeq
+
+	binary.BigEndian.PutUint32(pkt[4:], named)
+	binary.BigEndian.PutUint64(pkt[8:], when)
+	binary.BigEndian.PutUint32(pkt[16:], next)
+	binary.BigEndian.PutUint64(pkt[20:], clock)
 
 	return pkt
 }

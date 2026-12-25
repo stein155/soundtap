@@ -18,6 +18,10 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/chacha20poly1305"
+
+	"github.com/stein155/soundtap/app/internal/bplist"
 )
 
 // receiver is a stand-in for an AirPlay speaker: it answers the RTSP dialogue, asks the
@@ -31,6 +35,9 @@ type receiver struct {
 	control *net.UDPConn
 	// refuse maps a method to the status it is answered with instead of 200.
 	refuse map[string]int
+	// airplay2 makes it an AirPlay 2 receiver: transient pairing, an encrypted control
+	// connection, property-list SETUPs, encrypted audio and PTP-timed syncs.
+	airplay2 bool
 
 	mu       sync.Mutex
 	conn     net.Conn
@@ -42,6 +49,11 @@ type receiver struct {
 	packets       []heard
 	syncs         [][]byte
 	resent        [][]byte
+	// What an AirPlay 2 session sets up: both SETUP bodies, the audio key and whether the
+	// sender connected to the event port.
+	setups []map[string]any
+	shk    []byte
+	events bool
 }
 
 // heard is one audio packet as it arrived.
@@ -56,6 +68,12 @@ type heard struct {
 func newReceiver(t *testing.T) *receiver {
 	t.Helper()
 
+	return newStandIn(t, false)
+}
+
+func newStandIn(t *testing.T, airplay2 bool) *receiver {
+	t.Helper()
+
 	var config net.ListenConfig
 
 	listen, err := config.Listen(t.Context(), "tcp4", "127.0.0.1:0")
@@ -64,7 +82,7 @@ func newReceiver(t *testing.T) *receiver {
 	}
 
 	speaker := &receiver{
-		t: t, listen: listen, audio: udp(t), control: udp(t), refuse: map[string]int{},
+		t: t, listen: listen, audio: udp(t), control: udp(t), refuse: map[string]int{}, airplay2: airplay2,
 		bodies: map[string]string{}, headers: map[string]textproto.MIMEHeader{},
 	}
 
@@ -96,7 +114,8 @@ func (r *receiver) dial(t *testing.T, authSetup bool) (*Sender, error) {
 
 	addr := netip.MustParseAddrPort(r.listen.Addr().String())
 
-	sender, err := Dial(t.Context(), Receiver{Addr: addr, AuthSetup: authSetup}, slog.New(slog.DiscardHandler))
+	sender, err := open(t.Context(), Receiver{Addr: addr, AuthSetup: authSetup, AirPlay2: r.airplay2},
+		slog.New(slog.DiscardHandler), r.clock)
 	if err == nil {
 		t.Cleanup(sender.Close)
 	}
@@ -115,7 +134,21 @@ func (r *receiver) serve() {
 	r.conn = conn
 	r.mu.Unlock()
 
-	reader := bufio.NewReader(conn)
+	stream := io.ReadWriter(conn)
+
+	if r.airplay2 {
+		keys := controlKeys()
+
+		stream, err = newSecureConn(conn, pairServer(r.t, conn, srpPIN),
+			keyNames{salt: keys.salt, write: keys.read, read: keys.write})
+		if err != nil {
+			r.t.Error(err)
+
+			return
+		}
+	}
+
+	reader := bufio.NewReader(stream)
 
 	for {
 		text := textproto.NewReader(reader)
@@ -137,27 +170,28 @@ func (r *receiver) serve() {
 		r.bodies[method], r.headers[method] = string(body), header
 		r.mu.Unlock()
 
-		extra := ""
+		extra, out := "", ""
 
 		status := r.refuse[method]
 		if status == 0 {
 			status = statusOK
 		}
 
-		if method == "SETUP" && status == statusOK {
+		switch {
+		case method == "SETUP" && status == statusOK && r.airplay2:
+			out = r.setUp2(body)
+		case method == "SETUP" && status == statusOK:
 			extra = r.setUp(header.Get("Transport"))
+		case method == "POST" && target == "/auth-setup":
+			out = "body"
+		default:
 		}
 
-		if method == "POST" && target == "/auth-setup" {
-			extra += "Content-Length: 4\r\n"
+		if out != "" {
+			extra += "Content-Length: " + strconv.Itoa(len(out)) + "\r\n"
 		}
 
-		answer := fmt.Sprintf("RTSP/1.0 %d X\r\nCSeq: %s\r\n%s\r\n", status, header.Get("Cseq"), extra)
-		if strings.Contains(extra, "Content-Length") {
-			answer += "body"
-		}
-
-		_, _ = conn.Write([]byte(answer))
+		_, _ = fmt.Fprintf(stream, "RTSP/1.0 %d X\r\nCSeq: %s\r\n%s\r\n%s", status, header.Get("Cseq"), extra, out)
 	}
 }
 
@@ -192,6 +226,99 @@ func (r *receiver) setUp(transport string) string {
 		"control_port=%d;timing_port=0\r\n", localPort(r.audio), localPort(r.control))
 }
 
+// setUp2 answers an AirPlay 2 SETUP: the first sets up the session and gives an event port,
+// the second the audio stream, whose key and the sender's control port it keeps.
+func (r *receiver) setUp2(body []byte) string {
+	decoded, err := bplist.Decode(body)
+	setup, isDict := decoded.(map[string]any)
+
+	if err != nil || !isDict {
+		r.t.Errorf("SETUP body: %v", err)
+
+		return ""
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.setups = append(r.setups, setup)
+
+	streams, isStream := setup["streams"].([]any)
+	if !isStream {
+		var config net.ListenConfig
+
+		events, err := config.Listen(r.t.Context(), "tcp4", "127.0.0.1:0")
+		if err != nil {
+			r.t.Error(err)
+
+			return ""
+		}
+
+		r.t.Cleanup(func() { _ = events.Close() })
+
+		go func() {
+			conn, err := events.Accept()
+			if err == nil {
+				r.mu.Lock()
+				r.events = true
+				r.mu.Unlock()
+
+				_, _ = io.Copy(io.Discard, conn)
+			}
+		}()
+
+		eventPort := netip.MustParseAddrPort(events.Addr().String()).Port()
+
+		return mustPlist(r.t, map[string]any{"eventPort": int(eventPort), "timingPort": 0})
+	}
+
+	stream, _ := streams[0].(map[string]any)
+	r.shk, _ = stream["shk"].([]byte)
+	controlPort, _ := stream["controlPort"].(int64)
+	r.senderControl = netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(controlPort))
+
+	return mustPlist(r.t, map[string]any{"streams": []any{map[string]any{
+		"type": 96, "dataPort": int(localPort(r.audio)), "controlPort": int(localPort(r.control)),
+	}}})
+}
+
+func mustPlist(t *testing.T, value any) string {
+	t.Helper()
+
+	data, err := bplist.Encode(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(data)
+}
+
+// clock stands in for PTP, which the tests cannot send without CAP_NET_RAW.
+func (*receiver) clock(netip.Addr, netip.Addr, uint64, time.Time) (io.Closer, error) {
+	return io.NopCloser(nil), nil
+}
+
+// open decrypts an AirPlay 2 audio packet in place and returns it as a classic one.
+func (r *receiver) open(pkt []byte) ([]byte, bool) {
+	r.mu.Lock()
+	key := r.shk
+	r.mu.Unlock()
+
+	aead, err := chacha20poly1305.New(key)
+	if err != nil || len(pkt) != sealedBytes {
+		return nil, false
+	}
+
+	nonce := append(make([]byte, 4), pkt[len(pkt)-8:]...)
+
+	text, err := aead.Open(nil, nonce, pkt[rtpHeader:len(pkt)-8], pkt[4:rtpHeader])
+	if err != nil {
+		return nil, false
+	}
+
+	return append(append([]byte(nil), pkt[:rtpHeader]...), text...), true
+}
+
 // hearAudio unpacks every audio packet.
 func (r *receiver) hearAudio() {
 	buf := make([]byte, 2048)
@@ -202,17 +329,29 @@ func (r *receiver) hearAudio() {
 			return
 		}
 
-		if size != packetBytes || buf[0] != rtpVersion || buf[1]&typeMask != typeAudio {
-			r.t.Errorf("audio packet of %d bytes: % x", size, buf[:min(size, 12)])
+		raw, plain := append([]byte(nil), buf[:size]...), buf[:size]
+
+		if r.airplay2 {
+			var opened bool
+
+			plain, opened = r.open(raw)
+			if !opened {
+				r.t.Errorf("an audio packet of %d bytes that does not decrypt", size)
+
+				continue
+			}
+		}
+
+		if len(plain) != packetBytes || plain[0] != rtpVersion || plain[1]&typeMask != typeAudio {
+			r.t.Errorf("audio packet of %d bytes: % x", size, plain[:min(len(plain), 12)])
 
 			continue
 		}
 
 		r.mu.Lock()
 		r.packets = append(r.packets, heard{
-			marker: buf[1]&rtpMarker != 0, seq: binary.BigEndian.Uint16(buf[2:]),
-			stamp: binary.BigEndian.Uint32(buf[4:]), pcm: unpackALAC(buf[rtpHeader:size]),
-			raw: append([]byte(nil), buf[:size]...),
+			marker: plain[1]&rtpMarker != 0, seq: binary.BigEndian.Uint16(plain[2:]),
+			stamp: binary.BigEndian.Uint32(plain[4:]), pcm: unpackALAC(plain[rtpHeader:]), raw: raw,
 		})
 		r.mu.Unlock()
 	}
@@ -233,7 +372,7 @@ func (r *receiver) hearControl() {
 		r.mu.Lock()
 
 		switch buf[1] & typeMask {
-		case typeSync:
+		case typeSync, typeSyncPTP:
 			r.syncs = append(r.syncs, pkt)
 		case typeResent:
 			r.resent = append(r.resent, pkt)
