@@ -13,6 +13,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Changed
 
 - Podcasts: holding a preset in the app while a podcast plays now puts the show on that preset at once, as it does with a radio station or a playlist, and *Undo* puts back what was there. Before, a page came first that asked what a press should start. Pressing the preset later goes on where you were in the show. If the show is already on another preset, the new one starts what that one starts.
+- Podcasts: a long episode title on a podcast's page now runs onto a second line before it is cut off. Before, it was cut off after one line, often before the words that say what the episode is about.
 
 ### Fixed
 

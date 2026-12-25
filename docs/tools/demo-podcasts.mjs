@@ -16,7 +16,11 @@ const EPISODES = {
     ["A cold start", 0, 22],
     ["The last ferry", 1, 21],
     ["Who owns the night train", 2, 24],
-    ["A village without a baker", 5, 19],
+    [
+      "A village without a baker, and the neighbours who now bake for the whole street before work",
+      5,
+      19,
+    ],
   ],
   "Source Code": [
     ["Episode 48: keeping old speakers alive", 1, 46],

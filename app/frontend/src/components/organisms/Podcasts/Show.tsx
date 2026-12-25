@@ -164,6 +164,7 @@ export function PodcastShowPage({
                 }
                 small
                 bare
+                twoLines
                 title={episode.title}
                 subtitle={line(
                   dayText(episode.published, lang),

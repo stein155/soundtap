@@ -22,6 +22,8 @@ import {
   radius,
   radiusSm,
   weight,
+  wrapAnywhere,
+  wrapNormal,
   fadeColours,
   css,
 } from '../../../ui/tokens';
@@ -41,6 +43,9 @@ interface Props {
   readonly state?: RowState | undefined;
   // A row without a picture that is no folder: an episode that has no cover of its own.
   readonly bare?: boolean;
+  // The title may take a second line before it is cut off: an episode's, which says in
+  // its last words what it is about.
+  readonly twoLines?: boolean;
   // Done with (an episode heard to its end): its title steps back.
   readonly faded?: boolean | undefined;
   // How far it is, from 0 to 1, as a line under its text.
@@ -105,6 +110,8 @@ const s = StyleSheet.create({
     color: color.ink,
   },
   plain: weight(400),
+  // Over the one line the title starts from; a word longer than the row breaks.
+  wrap: { ...wrapNormal, ...wrapAnywhere },
   faded: { color: color.ink3 },
   track: {
     ...asDiv,
@@ -163,15 +170,20 @@ function Words({
   title,
   subtitle,
   plain,
+  twoLines,
   faded,
   progress,
 }: Pick<Props, 'title' | 'faded' | 'progress'> & {
   readonly subtitle: string | undefined;
   readonly plain: boolean;
+  readonly twoLines: boolean;
 }) {
   return (
     <View style={s.text}>
-      <Text numberOfLines={1} style={[s.title, plain && s.plain, faded === true && s.faded]}>
+      <Text
+        numberOfLines={twoLines ? 2 : 1}
+        style={[s.title, plain && s.plain, twoLines && s.wrap, faded === true && s.faded]}
+      >
         {title}
       </Text>
       {subtitle !== undefined && subtitle !== '' && (
@@ -199,6 +211,7 @@ export function ListRow({
   small = false,
   state = 'idle',
   bare = false,
+  twoLines = false,
   faded,
   progress,
   label,
@@ -227,7 +240,7 @@ export function ListRow({
       hoveredStyle={s.hovered}
     >
       {hasArt && <View style={[s.art, small && s.smallArt]}>{art}</View>}
-      <Words {...{ title, subtitle, faded, progress }} plain={folder} />
+      <Words {...{ title, subtitle, twoLines, faded, progress }} plain={folder} />
       <Tail folder={folder} state={state} />
     </Tap>
   );
