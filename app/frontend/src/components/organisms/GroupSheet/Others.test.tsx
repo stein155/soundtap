@@ -174,10 +174,40 @@ describe('Others', () => {
       await Promise.resolve();
     });
     expect(view.queryByRole('switch', { name: /werkkamer/u })).toBeNull();
-    // The next read, after the forget, is the leader's word again.
+    // A read asked after the forget is the leader's word again: the device came back.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(view.getByRole('switch', { name: /werkkamer/u })).toBeInTheDocument();
+    expect(view.getByRole('switch', { name: /Telefoon/u })).toBeChecked();
+  });
+
+  // A slow read from before the forget can answer after a newer one that no longer has it.
+  it('does not bring a forgotten device back with a read that answers late', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone, pc]);
+    const view = renderWithI18n(<Others lead={lead} />);
+    await open(view);
+    let answer: (list: MultiroomClient[]) => void = () => undefined;
+    vi.mocked(multiroom.getMultiroom).mockImplementationOnce(
+      async () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    fireEvent.click(view.getByRole('button', { name: 'Forget werkkamer' }));
+    await waitFor(() => expect(multiroom.forgetClient).toHaveBeenCalledWith('pc', 'zolder'));
     vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone]);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(multiroom.getMultiroom).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      answer([own, phone, pc]);
+      await Promise.resolve();
     });
     expect(view.queryByRole('switch', { name: /werkkamer/u })).toBeNull();
     expect(view.getByRole('switch', { name: /Telefoon/u })).toBeChecked();

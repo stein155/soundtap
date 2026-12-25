@@ -729,7 +729,7 @@ func TestListOpenedAgainShowsNoOldSearch(t *testing.T) {
 	hub.Find()
 
 	rows := hub.Rows()
-	if len(rows) != 1 || rows[0].ID != kitchen {
+	if len(rows) != 1 || rows[0].ID != kitchen || !rows[0].Connected {
 		t.Fatalf("rows before the new search %+v", rows)
 	}
 
@@ -747,7 +747,7 @@ func TestListOpenedAgainShowsNoOldSearch(t *testing.T) {
 	hub.scan(t.Context())
 	hub.Find()
 
-	if rowOf(t, hub, study).Connected != true {
+	if !rowOf(t, hub, study).Connected {
 		t.Fatal("the study found while the list is open is not there")
 	}
 }
