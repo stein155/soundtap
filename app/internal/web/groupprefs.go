@@ -70,8 +70,15 @@ func (s *Server) followedHost() string {
 // snapserver. A client that is not a SoundTap speaker (no device id) and this speaker's own
 // client are left out. A speaker that itself follows another reports none.
 func (s *Server) followerPeers(ctx context.Context) []string {
+	peers, _ := s.followerPeersKnown(ctx)
+
+	return peers
+}
+
+// followerPeersKnown is followerPeers, and false when snapserver could not say who follows.
+func (s *Server) followerPeersKnown(ctx context.Context) ([]string, bool) {
 	if s.multiroom == nil || s.following() {
-		return nil
+		return nil, true
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, followerPeersTimeout)
@@ -81,7 +88,7 @@ func (s *Server) followerPeers(ctx context.Context) []string {
 	if err != nil {
 		s.log.Info("followers unknown", "err", err)
 
-		return nil
+		return nil, false
 	}
 
 	var peers []string
@@ -106,7 +113,7 @@ func (s *Server) followerPeers(ctx context.Context) []string {
 		}
 	}
 
-	return peers
+	return peers, true
 }
 
 // followerAddress is the API base URL of follower id, whose snapclient connected from ip:

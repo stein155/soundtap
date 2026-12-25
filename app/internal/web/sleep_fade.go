@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -176,8 +177,11 @@ func (s *Server) startFade(ctx context.Context) bool {
 
 // fadeStep sets every faded speaker to its level with left of span to go, and says whether
 // to go on. It holds the fade's lock, as giving the levels back does: a step after that would
-// turn down again what was just given back.
+// turn down again what was just given back. A follower that left the group plays on by
+// itself: it gets its level back at once, as a cancel gives it.
 func (s *Server) fadeStep(ctx context.Context, left, span time.Duration) bool {
+	following, known := s.followerPeersKnown(ctx) // before the lock: it asks snapserver
+
 	fade := &s.sleepFading
 	fade.mu.Lock()
 	defer fade.mu.Unlock()
@@ -209,6 +213,16 @@ func (s *Server) fadeStep(ctx context.Context, left, span time.Duration) bool {
 	for base, peer := range fade.peers {
 		if ctx.Err() != nil {
 			return false
+		}
+
+		if known && !slices.Contains(following, base) {
+			delete(fade.peers, base)
+			//nolint:contextcheck // its level goes back past the fade, which may end first
+			safego.Go("sleep.restore", func() {
+				s.restorePeer(speaker.WithOrigin(context.Background(), "sleep", ""), base, peer)
+			})
+
+			continue
 		}
 
 		if !s.stepPeerFade(ctx, base, peer, sleeptimer.FadeLevel(peer.from, left, span)) {
