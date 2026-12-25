@@ -52,14 +52,15 @@ func TestLogRebootMode(t *testing.T) {
 	}
 }
 
+// errFilterRefused stands in for the kernel's refusal of the filter.
+var errFilterRefused = errors.New("refused by the kernel")
+
 // denyRoot leaves a filter it finds alone, installs one when soundtapd was started without,
 // and runs on when the kernel refuses; the two faults are logged and stand in /api/health.
 // Not parallel: it reads the daemon's one list of problems.
 //
 //nolint:paralleltest // shares the process-wide problems list
 func TestDenyRoot(t *testing.T) {
-	refused := errors.New("refused by the kernel")
-
 	for _, step := range []struct {
 		name     string
 		filtered bool
@@ -68,9 +69,9 @@ func TestDenyRoot(t *testing.T) {
 		log      string
 		problem  string
 	}{
-		{"born filtered", true, refused, filterBorn, "level=INFO msg=\"seccomp filter on", ""},
+		{"born filtered", true, errFilterRefused, filterBorn, "level=INFO msg=\"seccomp filter on", ""},
 		{"set late", false, nil, filterLate, "level=WARN msg=\"seccomp filter set late", "seccomp filter set late"},
-		{"refused", false, refused, filterMissing, "level=ERROR msg=\"no seccomp filter", "no seccomp filter"},
+		{"refused", false, errFilterRefused, filterMissing, "level=ERROR msg=\"no seccomp filter", "no seccomp filter"},
 	} {
 		problems.clear(problemRootFilter)
 
