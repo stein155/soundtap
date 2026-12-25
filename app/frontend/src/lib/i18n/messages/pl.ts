@@ -584,7 +584,7 @@ const pl: Messages = {
   podContinue: 'Słuchaj dalej',
   podYours: 'Twoje podcasty',
   podEpisodes: 'Odcinki',
-  podLeft: 'zostało {n} min',
+  podLeft: '{n, plural, one {została # min} few {zostały # min} other {zostało # min}}',
   podHeard: 'Odsłuchano',
   podUsual: 'Zwykle około {n} min',
   podFollow: 'Obserwuj',

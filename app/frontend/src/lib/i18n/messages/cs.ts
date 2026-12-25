@@ -579,7 +579,7 @@ const cs: Messages = {
   podContinue: 'Pokračovat v poslechu',
   podYours: 'Vaše podcasty',
   podEpisodes: 'Epizody',
-  podLeft: 'zbývá {n} min',
+  podLeft: '{n, plural, few {zbývají # min} other {zbývá # min}}',
   podHeard: 'Poslechnuto',
   podUsual: 'Obvykle asi {n} min',
   podFollow: 'Sledovat',

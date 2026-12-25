@@ -85,10 +85,34 @@ describe('plurals', () => {
     expect(makeT(lang)(key, vars)).toBe(said);
   });
 
+  // A plural a translator wrote that the parser does not take would show its raw form.
+  const isKey = (key: string): key is I18nKey => key in messages('en');
+  it('resolves every plural in every language', async () => {
+    const langs = LANGS.map((l) => l.code);
+    await Promise.all(langs.map(loadLanguage));
+    const raw: string[] = [];
+    for (const lang of langs) {
+      for (const [key, value] of Object.entries(messages(lang))) {
+        if (!value.includes('plural') || !isKey(key)) continue;
+        const vars = Object.fromEntries(
+          [...value.matchAll(/\{(?<name>\w+)/gu)].map((m) => [m.groups?.['name'] ?? '', 0])
+        );
+        for (const n of [0, 1, 2, 5, 21, 100]) {
+          for (const name of Object.keys(vars)) vars[name] = n;
+          const said = makeT(lang)(key, vars);
+          if (/[{}#]|plural/u.test(said)) raw.push(`${lang}.${key} (${n}): ${said}`);
+        }
+      }
+    }
+    expect(raw).toEqual([]);
+  });
+
   // Hungarian glues its endings to a number by how the number sounds (20-as, 60-as, 5-ös): a
-  // fixed one after a placeholder is wrong for some numbers. -ig fits every number.
+  // fixed one after a placeholder is wrong for some numbers. -ig and -kor fit every number.
   it('glues no fixed Hungarian ending to a number', () => {
-    const glued = Object.entries(messages('hu')).filter(([, v]) => /\}-(?!ig(?!\p{L}))/u.test(v));
+    const glued = Object.entries(messages('hu')).filter(([, v]) =>
+      /\}-(?!(?:ig|kor)(?!\p{L}))/u.test(v)
+    );
     expect(glued).toEqual([]);
   });
 });

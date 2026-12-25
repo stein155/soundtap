@@ -17,7 +17,7 @@ const interpolate = (text: string, vars?: Vars) =>
 // {n, plural, one {# minute} other {# minutes}}. The forms are those Intl.PluralRules names
 // (zero, one, two, few, many, other) or =N for one number; # is the number.
 const PLURAL =
-  /\{(?<name>\w+), plural,(?<forms>(?:\s*(?:=\d+|zero|one|two|few|many|other)\s*\{[^{}]*\})+)\s*\}/gu;
+  /\{(?<name>\w+)\s*,\s*plural\s*,(?<forms>(?:\s*(?:=\d+|zero|one|two|few|many|other)\s*\{[^{}]*\})+)\s*\}/gu;
 const FORM = /(?<form>=\d+|zero|one|two|few|many|other)\s*\{(?<text>[^{}]*)\}/gu;
 
 function plurals(text: string, lang: string, vars?: Vars): string {

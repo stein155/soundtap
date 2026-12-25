@@ -514,7 +514,7 @@ const hu: Messages = {
   alarmLoudTitle: 'Milyen hangosan?',
   alarmLoudLead: 'Ezzel a hangerővel ébreszti a(z) {name}.',
   alarmSoft: 'Halk kezdés',
-  alarmSoftDesc: 'Hangerő {minutes} perc alatt {n}-ig',
+  alarmSoftDesc: '{minutes} perc alatt {n}-ig nő a hangerő',
   alarmNamePlaceholder: 'Pl. Munka',
   alarmChange: 'Módosítás',
   alarmWhen: 'Mikor',

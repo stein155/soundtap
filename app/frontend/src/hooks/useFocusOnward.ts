@@ -28,7 +28,13 @@ export function useFocusOnward(card: RefObject<unknown>): void {
       // Outside the card, so following it is all its position says.
       const after = (other: HTMLElement) =>
         el.compareDocumentPosition(other) === Node.DOCUMENT_POSITION_FOLLOWING;
-      (all.find(after) ?? all.filter((other) => !after(other)).at(-1))?.focus();
+      const next = all.find(after) ?? all.filter((other) => !after(other)).at(-1);
+      // Once the card is gone, and only if focus fell to nothing and the control is still on
+      // the page: a card that went with its whole page (the speaker went offline) moves nothing.
+      queueMicrotask(() => {
+        const now = document.activeElement;
+        if (next?.isConnected === true && (now === null || now === document.body)) next.focus();
+      });
     };
   }, [card]);
 }

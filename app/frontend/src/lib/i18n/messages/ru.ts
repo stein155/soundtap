@@ -581,7 +581,7 @@ const ru: Messages = {
   podContinue: 'Продолжить прослушивание',
   podYours: 'Ваши подкасты',
   podEpisodes: 'Выпуски',
-  podLeft: 'осталось {n} мин',
+  podLeft: '{n, plural, one {осталась # мин} other {осталось # мин}}',
   podHeard: 'Прослушано',
   podUsual: 'Обычно около {n} мин',
   podFollow: 'Подписаться',

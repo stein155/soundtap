@@ -3,8 +3,8 @@
 
 import type { RefObject } from 'react';
 
-// The app's screen reader moves on by itself when a card goes away (useFocusOnward.ts is the
-// web's).
+// Not handled in the app yet: where a screen reader goes when a card goes away is its own
+// (useFocusOnward.ts is the web's).
 export function useFocusOnward(_card: RefObject<unknown>): void {
   // nothing to move
 }

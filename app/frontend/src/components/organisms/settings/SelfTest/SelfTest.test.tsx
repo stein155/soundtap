@@ -83,7 +83,9 @@ describe('SelfTestNotice', () => {
     const ok = await findByRole('button', { name: 'OK' });
     act(() => ok.focus());
     fireEvent.click(ok);
-    expect(document.activeElement).toBe(getByRole('button', { name: 'Volume' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(getByRole('button', { name: 'Volume' }))
+    );
   });
 
   it('shows nothing once seen', async () => {

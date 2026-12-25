@@ -105,7 +105,9 @@ function audit(band) {
   const found = new Set();
   if (!ins[band]) return [];
   for (const [el, kind] of targets()) {
-    if (!shown(el) || (band === 'bottom' && el.closest('[data-testid="spkbar-wrap"]'))) continue;
+    // The dim behind a sheet fills the screen, insets too, by design: it is a tap to close.
+    if (!shown(el) || el.closest('[data-testid="sheet-dim"]')) continue;
+    if (band === 'bottom' && el.closest('[data-testid="spkbar-wrap"]')) continue;
     const box = clip(el, kind === 'control' ? el.getBoundingClientRect() : textBox(el));
     if (box && onTopWithin(el, box, from, to)) found.add(`${kind} ${describe(el)}`);
   }

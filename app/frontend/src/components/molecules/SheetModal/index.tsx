@@ -146,6 +146,7 @@ function Shade({
           // A button, so its name is read out: a name without a role is not.
           role="button"
           aria-label={t('dismiss')}
+          testID="sheet-dim"
           tabIndex={-1}
           {...tvSkip()}
         />
