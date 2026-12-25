@@ -96,6 +96,7 @@ const (
 	RestorePath    = restorePath
 	MaxRequestBody = maxRequestBody
 	BackupMaxBytes = backupMaxBytes
+	CodecMaxBytes  = codecMaxBytes
 )
 
 // setFollow writes the follow file the way the multiroom Group does, for tests that

@@ -33,11 +33,11 @@ const (
 	// backupMaxBytes bounds an upload, so a restore cannot be used to exhaust RAM on a
 	// 128 MiB speaker. It is what the largest valid export can be: a full list of
 	// favorites and of scenes, each as large as its route takes and doubled for the JSON escaping
-	// of quotes and backslashes, the podcasts, plus an ordinary request's worth for presets and
-	// settings.
+	// of quotes and backslashes, the podcasts, the largest codec script a restore takes
+	// (codecMaxBase64), plus an ordinary request's worth for presets and settings.
 	// The guard uses the same number (bodyLimit), so the two cannot disagree.
 	backupMaxBytes = maxRequestBody + 2*favorites.MaxStored*favoriteMaxBytes +
-		2*scenes.MaxStored*sceneMaxBytes + podcastStateMax
+		2*scenes.MaxStored*sceneMaxBytes + podcastStateMax + codecMaxBase64
 )
 
 // backup is the export format. Credentials are deliberately absent: the Wi-Fi PSK

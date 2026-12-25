@@ -4,6 +4,8 @@
 package web_test
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -681,6 +683,10 @@ func TestRestoreTakesTheLargestValidBackup(t *testing.T) {
 	}
 
 	file := fullBackup(t, do(t, handler, "GET", "/api/backup", "").Body.String())
+	// And the largest codec script a restore takes, as an ST20 exports its own.
+	script := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{'#'}, web.CodecMaxBytes))
+	file = strings.Replace(file, `"note":"`, `"codecScript":{"name":"st20_normal.cfg","data":"`+script+`"},"note":"`, 1)
+
 	if len(file) <= web.MaxRequestBody || len(file) > web.BackupMaxBytes {
 		t.Fatalf("export is %d bytes; want above %d and at most %d", len(file), web.MaxRequestBody, web.BackupMaxBytes)
 	}

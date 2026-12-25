@@ -59,8 +59,14 @@ func (s *Server) wantedCodec(name string) bool {
 	return ok && board.ModuleType == module && board.CodecScript != "" && name == board.CodecScript
 }
 
-// codecMaxBytes bounds a restored script; the ST20's is 344605 bytes.
-const codecMaxBytes = 1 << 20
+// codecMaxBytes bounds a restored script; the ST20's is 344605 bytes. codecMaxBase64 is that
+// in the backup file, where the script is base64: 4 bytes for every 3, the last 3 padded.
+const (
+	codecMaxBytes  = 1 << 20
+	codecMaxBase64 = (codecMaxBytes + base64Group - 1) / base64Group * base64Out
+	base64Group    = 3
+	base64Out      = 4
+)
 
 // codecDir is where init keeps this speaker's codec script (ADR 0012): codec under home.
 func (s *Server) codecDir() string { return filepath.Join(s.homeDir, "codec") }

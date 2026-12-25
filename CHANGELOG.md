@@ -19,6 +19,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A settings backup is no longer saved without your favorites, presets or settings when the speaker could not read them: the download now fails instead. Restoring such a file used to empty the favorites, clear every preset and reset the settings.
 - A restore says which podcasts it did not follow because the speaker already follows the most it can (50), instead of leaving them out without a word.
 - A factory reset now also removes the damaged copy of the list of other devices the speaker plays on, and the mark that the speaker led a group.
+- A backup of the largest size, with the speaker's own codec script, is no longer refused as too large on restore.
 - A preset you store by holding its key no longer goes away when the speaker restarts. Holding the key while a song from your music library or a station played under a long name, a name with odd characters or no name at all stored it as it was, and the speaker refused to load it at the next start. It now gets a name it can keep: a long name is cut short, and without a name it takes the station's. A backup with such a preset in it can be restored again too: before, the whole restore was refused for it. Presets stored this way before come back at the next start.
 
 ## [v0.1.0-alpha.50] - 2026-12-25
