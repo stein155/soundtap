@@ -23,16 +23,21 @@ type Outputs interface {
 	Has(id string) bool
 	Active() bool
 	Find()
-	FindBluetooth() error
-	// IsBluetooth reports whether a paired Bluetooth device is an output: it is then no
-	// phone of the Bluetooth settings.
-	IsBluetooth(addr string) bool
+	BluetoothOutputs
 	SetMember(id string, member bool) error
 	SetVolume(ctx context.Context, id string, percent int, muted bool) error
 	SetDelay(id string, delayMS int) error
 	Forget(id string) error
 	// Close stops the writes of the outputs file, before a factory reset removes it.
 	Close() error
+}
+
+// BluetoothOutputs is the Bluetooth side of Outputs (ADR 0154).
+type BluetoothOutputs interface {
+	FindBluetooth() error
+	// IsBluetooth reports whether a paired Bluetooth device is an output: it is then no
+	// phone of the Bluetooth settings.
+	IsBluetooth(addr string) bool
 }
 
 // SetOutputs hands the outputs over. Call before serving starts.

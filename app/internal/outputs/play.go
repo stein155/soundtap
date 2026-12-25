@@ -533,7 +533,8 @@ func (h *Hub) forgetPairing(output string) {
 
 // dial opens a session with open for output id and sets its volume before any sound.
 func (h *Hub) dial(
-	parent context.Context, output string, open func(context.Context) (Session, error), level int, timeout time.Duration,
+	parent context.Context, output string, open func(context.Context) (Session, error),
+	level int, timeout time.Duration,
 ) {
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
