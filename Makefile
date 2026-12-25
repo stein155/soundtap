@@ -75,7 +75,7 @@ EXTERNAL_TREE_FILES := .gitmodules os/Config.in os/external.desc os/external.mk 
 
 .DEFAULT_GOAL := all
 
-.PHONY: all lint-license-hashes help demo os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build source source-build configure image-check builder \
+.PHONY: all lint-license-hashes help demo os os-build toolchain-build stu legal-info legal-info-build sbom sbom-build spdx-schema source source-build configure image-check builder \
 	require-build-ids repro-check repro-compare os-cves require-builder lint lint-fast lint-quick lint-shell lint-deadcode lint-python lint-c lint-rust lint-actions lint-dockerfiles lint-npm-licenses lint-go-licenses lint-go-vendor lint-image-pins lint-todo lint-reuse lint-buildroot web screenshots \
 	check-package external-tree-check kernel-config-check test go-dist test-go test-go-386 test-go-race fuzz test-web test-e2e update-e2e-screens test-shell test-python test-firewall test-bco vuln dev
 
@@ -282,8 +282,31 @@ legal-info-build: configure
 sbom: builder
 	$(IN_BUILDER) make sbom-build
 
-sbom-build: configure
-	@$(BUILDROOT_MAKE) -s --no-print-directory show-info | "$(BUILDROOT)/utils/generate-cyclonedx" >"$(OUTPUT)/sbom.cdx.json"
+sbom-build: configure spdx-schema
+	@$(BUILDROOT_MAKE) -s --no-print-directory show-info >"$(OUTPUT)/show-info.json"
+	@"$(BUILDROOT)/utils/generate-cyclonedx" --cdx-version $(CDX_VERSION) -i "$(OUTPUT)/show-info.json" >"$(OUTPUT)/sbom.cdx.json.part"
+	@mv "$(OUTPUT)/sbom.cdx.json.part" "$(OUTPUT)/sbom.cdx.json"
+
+# generate-cyclonedx names the SPDX licences by the CycloneDX schema's list. It downloads that
+# once into $(BR2_DL_DIR)/cyclonedx and reads it from there, with no retry: two Builds failed on
+# a 503 from GitHub. So it is fetched here first, with pauses of 20 and 40 s between three
+# tries, and checked against its hash. The download cache is saved before the SBOM is made, so
+# a Build fetches it every time.
+CDX_VERSION := 1.6.2
+SPDX_SCHEMA := $(BR2_DL_DIR)/cyclonedx/spdx-$(CDX_VERSION).schema.json
+SPDX_SCHEMA_URL ?= https://raw.githubusercontent.com/CycloneDX/specification/$(CDX_VERSION)/schema/spdx.schema.json
+SPDX_SCHEMA_SHA256 := c41917196639055e9f9670811bac23ef777732144f3ff5a2f39686f61580dbe6
+spdx-schema:
+	@mkdir -p "$(dir $(SPDX_SCHEMA))"
+	@echo "$(SPDX_SCHEMA_SHA256)  $(SPDX_SCHEMA)" | sha256sum -c --status 2>/dev/null || \
+	for pause in 20 40 end; do \
+		wget -q -O "$(SPDX_SCHEMA).part" "$(SPDX_SCHEMA_URL)" && \
+		echo "$(SPDX_SCHEMA_SHA256)  $(SPDX_SCHEMA).part" | sha256sum -c --status && \
+		mv "$(SPDX_SCHEMA).part" "$(SPDX_SCHEMA)" && exit 0; \
+		rm -f "$(SPDX_SCHEMA).part"; \
+		[ $$pause != end ] || { echo "no SPDX schema from $(SPDX_SCHEMA_URL) in three tries" >&2; exit 1; }; \
+		echo "SPDX schema: try again in $$pause s" >&2; sleep $$pause; \
+	done
 
 # The SBOM's packages against NVD; fails on an open CVE scoring 7.0 or more.
 # SBOM= takes another one, such as a release candidate's SoundTap-X.Y.Z.cdx.json.
