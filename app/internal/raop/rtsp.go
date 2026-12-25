@@ -97,7 +97,16 @@ func (c *rtsp) read() {
 
 		select {
 		case c.answers <- got:
-		default: // an answer nobody asked for
+		default:
+			// The answer waiting there is older: a request given up on, or one nobody
+			// asked for. The newest is the one a caller may wait for. Only this loop
+			// fills answers, so there is room after the drain.
+			select {
+			case <-c.answers:
+			default:
+			}
+
+			c.answers <- got
 		}
 	}
 }
