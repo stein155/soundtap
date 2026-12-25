@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -184,5 +185,40 @@ func TestOutputKeepsTheSpeakerAnnounced(t *testing.T) {
 
 	if !srv.SpeakerAt(netip.MustParseAddr("192.168.1.7")) || srv.SpeakerAt(netip.MustParseAddr("192.168.1.21")) {
 		t.Fatal("SpeakerAt knows the speaker at .7 and nobody at .21")
+	}
+}
+
+// Discovery never lists this speaker itself, so SpeakerAt has to know its own addresses: an
+// AirPlay or Cast announcement at one of them is not an output, or any host on the network
+// could have the speaker play into its own AirPlay receiver.
+func TestSpeakerAtKnowsItself(t *testing.T) {
+	t.Parallel()
+
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var own netip.Addr
+
+	for _, addr := range addrs {
+		prefix, ok := addr.(*net.IPNet)
+		if !ok {
+			continue
+		}
+
+		if ip, ok := netip.AddrFromSlice(prefix.IP); ok && ip.Unmap().Is4() && !ip.IsLoopback() {
+			own = ip.Unmap()
+
+			break
+		}
+	}
+
+	if !own.IsValid() {
+		t.Skip("no IPv4 address but loopback")
+	}
+
+	if !new(Server).SpeakerAt(own) {
+		t.Errorf("SpeakerAt does not know this speaker's own address")
 	}
 }
