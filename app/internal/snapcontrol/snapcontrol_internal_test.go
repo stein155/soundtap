@@ -58,7 +58,9 @@ type line struct {
 func dial(t *testing.T, srv *Server) *line {
 	t.Helper()
 
-	conn, err := net.Dial("tcp4", srv.Addr().String())
+	var dialer net.Dialer
+
+	conn, err := dialer.DialContext(t.Context(), "tcp4", srv.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +105,7 @@ func (l *line) closed() bool {
 
 	var timeout net.Error
 
-	return errors.Is(err, io.EOF) || (err != nil && !(errors.As(err, &timeout) && timeout.Timeout()))
+	return errors.Is(err, io.EOF) || (err != nil && (!errors.As(err, &timeout) || !timeout.Timeout()))
 }
 
 // The Android app's own sequence: on connect Server.GetStatus with id 0, written as
@@ -119,13 +121,16 @@ func TestTheAndroidAppGetsItsStatus(t *testing.T) {
 		t.Fatalf("reply = %v", got)
 	}
 
-	raw, _ := json.Marshal(got["result"])
+	raw, err := json.Marshal(got["result"])
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	var result struct {
 		Server snapStatus `json:"server"`
 	}
 
-	err := json.Unmarshal(raw, &result)
+	err = json.Unmarshal(raw, &result)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,8 +199,8 @@ func TestOnlyReadsAreAnswered(t *testing.T) {
 		{`{"id":6,`, nil, codeParse},
 		{`{"id":{"x":1},"jsonrpc":"2.0","method":"Server.GetStatus"}`, nil, codeRequest},
 	}
-	for _, c := range cases {
-		got := app.ask(t, c.raw+"\n")
+	for _, test := range cases {
+		got := app.ask(t, test.raw+"\n")
 
 		failed, _ := got["error"].(map[string]any)
 		code := 0
@@ -204,8 +209,8 @@ func TestOnlyReadsAreAnswered(t *testing.T) {
 			code = int(failed["code"].(float64))
 		}
 
-		if got["id"] != c.id || code != c.code {
-			t.Errorf("%s = %v, want id %v and code %d", c.raw, got, c.id, c.code)
+		if got["id"] != test.id || code != test.code {
+			t.Errorf("%s = %v, want id %v and code %d", test.raw, got, test.id, test.code)
 		}
 	}
 	// A notification gets no reply: the next reply is the next request's.
@@ -311,7 +316,9 @@ func TestStopHangsUpAndStopsListening(t *testing.T) {
 		t.Error("still listening after Stop")
 	}
 
-	conn, err := net.DialTimeout("tcp4", addr, time.Second)
+	dialer := net.Dialer{Timeout: time.Second}
+
+	conn, err := dialer.DialContext(t.Context(), "tcp4", addr)
 	if err == nil {
 		_ = conn.Close()
 

@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
+	"github.com/stein155/soundtap/app/internal/safego"
 )
 
 // Port is snapserver's control port, the stream port + 1, where the app looks for it.
@@ -127,7 +128,7 @@ func (s *Server) Start(addr string) error {
 
 	s.ln = listener
 
-	go s.accept(listener)
+	safego.Go("snapcontrol accept", func() { s.accept(listener) })
 
 	return nil
 }
@@ -173,7 +174,7 @@ func (s *Server) accept(listener net.Listener) {
 			continue
 		}
 
-		go s.serve(conn, host)
+		safego.Go("snapcontrol serve", func() { s.serve(conn, host) })
 	}
 }
 
@@ -212,6 +213,7 @@ func (s *Server) spend(host string) bool {
 	defer s.mu.Unlock()
 
 	now := time.Now()
+
 	if len(s.budgets) >= maxHosts {
 		for name, old := range s.budgets {
 			if now.Sub(old.start) > rateWindow {
@@ -340,16 +342,16 @@ func plainID(raw json.RawMessage) (json.RawMessage, bool) {
 		return nil, true
 	}
 
-	var v any
+	var value any
 
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 
-	if dec.Decode(&v) != nil {
+	if dec.Decode(&value) != nil {
 		return nil, false
 	}
 
-	switch v.(type) {
+	switch value.(type) {
 	case json.Number, string:
 		return raw, true
 	default:
@@ -426,12 +428,14 @@ type snapGroup struct {
 }
 
 type snapServer struct {
-	Host       snapHost `json:"host"`
-	Snapserver struct {
-		snapSoftware
+	Host       snapHost       `json:"host"`
+	Snapserver snapServerInfo `json:"snapserver"`
+}
 
-		ControlProtocolVersion int `json:"controlProtocolVersion"`
-	} `json:"snapserver"`
+type snapServerInfo struct {
+	snapSoftware
+
+	ControlProtocolVersion int `json:"controlProtocolVersion"`
 }
 
 type snapURI struct {
@@ -484,7 +488,9 @@ func status(rows []multiroom.Client, now time.Time) snapStatus {
 	out.Streams = []snapStream{{
 		ID: streamID, Status: "playing",
 		// The app fails on an empty query.
-		URI: snapURI{Raw: "", Scheme: "pipe", Host: "", Path: "", Fragment: "", Query: map[string]string{"name": streamID}},
+		URI: snapURI{
+			Raw: "", Scheme: "pipe", Host: "", Path: "", Fragment: "", Query: map[string]string{"name": streamID},
+		},
 	}}
 
 	return out

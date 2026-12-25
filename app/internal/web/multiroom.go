@@ -201,6 +201,8 @@ func (s *Server) serveOthers(ctx context.Context, leads bool) {
 // control connection (package snapcontrol).
 // ponytail: the address is read when it starts; a new address while leading takes the next
 // group.
+//
+//nolint:revive // flag-parameter: leads is the group's state, passed through as data
 func (s *Server) serveControl(ctx context.Context, leads bool) {
 	if s.snapControl == nil {
 		return
@@ -222,6 +224,7 @@ func (s *Server) serveControl(ctx context.Context, leads bool) {
 	}
 
 	// Tried again every tick; logged once until it works.
+	//nolint:contextcheck // the stand-in answers on its own until Stop, past this tick
 	err = s.snapControl.Start(net.JoinHostPort(addr.String(), snapcontrol.Port))
 	if err != nil && err.Error() != s.snapControlErr {
 		s.log.Warn("snapcast control stand-in", "err", err)

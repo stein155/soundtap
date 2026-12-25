@@ -122,7 +122,8 @@ func TestAllowFollowerRunsNftOncePerRefresh(t *testing.T) {
 }
 
 // While the speaker leads, its stream port and the control stand-in's are opened to the LAN
-// for other Snapcast devices: one nft run per port and refresh, in the port set the filter accepts from the speaker's own subnets.
+// for other Snapcast devices: one nft run per port and refresh, in the port set the filter
+// accepts from the speaker's own subnets.
 func TestOpenStreamPutsThePortInSnapOpen(t *testing.T) {
 	t.Parallel()
 
