@@ -73,7 +73,7 @@ def render(release: Release, changed: str) -> str:
                   "offered newer alphas and releases; speakers on a release are never offered an alpha.")
     update = [
         "Open the SoundTap app, or the speaker's own page in a browser (`http://<speaker>/`), and go "
-        "to **Settings → Connection and maintenance → Updates**. When this release is offered, tap "
+        "to the speaker's **Settings → Connection and maintenance → Updates**. When this release is offered, tap "
         "**Update** and confirm once. The speaker downloads it, installs it and restarts by itself. "
         "This takes several minutes; keep the speaker plugged in.",
         "",

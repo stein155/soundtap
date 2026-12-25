@@ -93,7 +93,7 @@ ignore = [
 "tools/release/hardware_report.py" = ["T201"]
 # S108: the default upload path stays /tmp/uploaded.stu, which the server prints for the owner.
 "tools/release/mock_update_server.py" = ["S108", "T201"]
-"tools/release/notes.py" = ["S603", "S607", "T201"]
+"tools/release/notes.py" = ["T201"]
 # S310: requests go to the NVD https API constant.
 "tools/release/os_cves.py" = ["S310", "T201"]
 "tools/release/release_approval.py" = ["T201"]
