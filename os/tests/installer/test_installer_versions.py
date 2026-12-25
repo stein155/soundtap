@@ -210,6 +210,11 @@ class TableTest(unittest.TestCase):
         self.assertTrue(ordinary["sameFile"])
         self.assertEqual(preview["link"], "https://downloads.test/SoundTap-9.9.9-preview.stu")
         self.assertIn("sha256sum SoundTap-9.9.9-preview.stu ", preview["check"])
+        # The system's name stands clear of every command, however long the file's name, and in one column.
+        for offered in (ordinary, preview):
+            lines = offered["check"].splitlines()
+            self.assertEqual([line.split("  # ")[-1] for line in lines], ["macOS", "Linux", "Windows"], lines)
+            self.assertEqual(len({line.index("#") for line in lines}), 1, lines)
         self.assertFalse(preview["sameFile"])
         # Also when the lookup failed, or the release has no preview package: the file the page then names is the preview's.
         for lookup in ("no preview package", "failed"):

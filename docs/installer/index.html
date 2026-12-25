@@ -1176,8 +1176,12 @@ certutil -hashfile SoundTap-X.Y.Z.stu SHA256        # Windows</pre>
       // none, the page names the file to fetch from the releases page.
       const pack = release && (preview ? release.preview : release.ordinary);
       const file = pack ? pack.stu.name : 'SoundTap-X.Y.Z' + (preview ? '-preview' : '') + '.stu';
-      $('checkCmd').textContent = [['shasum -a 256 ' + file, 'macOS'], ['sha256sum ' + file, 'Linux'],
-        ['certutil -hashfile ' + file + ' SHA256', 'Windows']].map(([cmd, os]) => cmd.padEnd(52) + '# ' + os).join('\n');
+      // The systems' names in one column, two spaces past the longest command: a release's
+      // file name is as long as its version.
+      const checks = [['shasum -a 256 ' + file, 'macOS'], ['sha256sum ' + file, 'Linux'],
+        ['certutil -hashfile ' + file + ' SHA256', 'Windows']];
+      const column = Math.max(...checks.map(([cmd]) => cmd.length)) + 2;
+      $('checkCmd').textContent = checks.map(([cmd, os]) => cmd.padEnd(column) + '# ' + os).join('\n');
       if (!pack) { p('dl.error', { file }, 'https://github.com/' + REPO + '/releases'); return; }
       const a = document.createElement('a');
       a.className = 'button';
