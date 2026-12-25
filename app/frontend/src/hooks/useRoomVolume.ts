@@ -27,10 +27,10 @@ export interface RoomVolume {
 function roomSender(
   speaker: string,
   { id }: Room,
-  asked: Map<string, number>,
-  patch: SelectedRoom['roomsState']['patch'],
+  rows: { asked: Map<string, number>; patch: SelectedRoom['roomsState']['patch'] },
   onFail: () => void
 ): (volume: number) => void {
+  const { asked, patch } = rows;
   return createLatestSender(async (volume: number) => {
     const set = answeredLevel(await setVolume(volume, speaker));
     if (set === null || set === volume || asked.get(id) !== volume) return;
@@ -83,7 +83,7 @@ export function useRoomVolume(
     const onFail = () => failed?.(room.name)();
     const send =
       senders.current.get(speaker) ??
-      roomSender(speaker, room, asked.current, roomsState.patch, onFail);
+      roomSender(speaker, room, { asked: asked.current, patch: roomsState.patch }, onFail);
     senders.current.set(speaker, send);
     return send;
   };
