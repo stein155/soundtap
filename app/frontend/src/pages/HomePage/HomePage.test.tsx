@@ -122,7 +122,8 @@ describe('HomePage', () => {
     });
     api.storePodcastPreset.mockResolvedValue(null);
     render(<App />);
-    expect(await screen.findByRole('button', { name: 'Open player: De Ochtend' })).toBeVisible();
+    // The bar names the episode.
+    expect(await screen.findByRole('button', { name: 'Open player: Kerst' })).toBeVisible();
     await userEvent.click(await screen.findByRole('button', { name: 'Presets' }));
     const presets = await screen.findByRole('dialog', { name: 'Presets & favorites' });
     // What a held pointer does, from the keyboard.
