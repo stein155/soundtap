@@ -25,9 +25,10 @@ import (
 // leaves the music faded: turning it back up at night is worse than silence, and the next
 // standby or timer gives the levels back.
 //
-// A leader's volume reaches its followers' sound only on some models (the master volume in
-// the PCM before the snapserver tap, not in the codec), so the followers are faded each on
-// their own, as the group slider moves them.
+// A leader's volume does not reach its followers' sound: the snapserver tap, like the mix
+// for outputs, carries the music before this speaker's volume on every model. So the
+// followers are faded each on their own, as the group slider moves them, and the other
+// devices that play along by their own volume (sleep_fade_devices.go).
 
 const (
 	// sleepFadeSteps is how often a fade sets the volume: once a second on the speaker.
@@ -79,6 +80,8 @@ type sleepFade struct {
 	active bool
 	lead   *fadedLevel            // this speaker; nil when muted or at 0
 	peers  map[string]*fadedLevel // the followers, by API base
+	// devices are the outputs and other Snapcast devices, by row id.
+	devices map[string]*fadedLevel
 }
 
 // volumeSwapper is a backend that sets a level only if the stored one is still the one
@@ -161,22 +164,24 @@ func (s *Server) startFade(ctx context.Context) bool {
 		}
 	}
 
+	devices := s.fadeDevices(ctx)
+
 	fade := &s.sleepFading
 	fade.mu.Lock()
 	defer fade.mu.Unlock()
 
 	// A timer cancelled meanwhile has given the levels back already, or will find none.
-	if ctx.Err() != nil || lead == nil && len(peers) == 0 {
+	if ctx.Err() != nil || lead == nil && len(peers) == 0 && len(devices) == 0 {
 		return false
 	}
 
-	fade.active, fade.lead, fade.peers = true, lead, peers
+	fade.active, fade.lead, fade.peers, fade.devices = true, lead, peers, devices
 
 	if lead != nil {
 		s.sleepSaved.Store(lead.saved())
 	}
 
-	s.log.Info("sleep timer: fading out", "volume", level, "followers", len(peers))
+	s.log.Info("sleep timer: fading out", "volume", level, "followers", len(peers), "devices", len(devices))
 
 	return true
 }
@@ -244,6 +249,8 @@ func (s *Server) fadeStep(ctx context.Context, left, span time.Duration) bool {
 		}
 	}
 
+	s.stepDevices(ctx, fade.devices, left, span)
+
 	return true
 }
 
@@ -307,9 +314,10 @@ func (s *Server) restoreSleepFade() { s.giveSleepFade(s.takeSleepFade()) }
 
 // takenFade is a fade taken over for giving its levels back; nil when none was active.
 type takenFade struct {
-	lead  *fadedLevel
-	peers map[string]*fadedLevel
-	saved *fadedLevel // VolumeToSave's copy of lead, kept until its level is back
+	lead    *fadedLevel
+	peers   map[string]*fadedLevel
+	devices map[string]*fadedLevel
+	saved   *fadedLevel // VolumeToSave's copy of lead, kept until its level is back
 }
 
 // takeSleepFade ends the fade that is active, if any, and returns it for giveSleepFade. A
@@ -324,8 +332,8 @@ func (s *Server) takeSleepFade() *takenFade {
 		return nil
 	}
 
-	taken := &takenFade{fade.lead, fade.peers, s.sleepSaved.Load()}
-	fade.active, fade.lead, fade.peers = false, nil, nil
+	taken := &takenFade{fade.lead, fade.peers, fade.devices, s.sleepSaved.Load()}
+	fade.active, fade.lead, fade.peers, fade.devices = false, nil, nil, nil
 
 	return taken
 }
@@ -360,6 +368,8 @@ func (s *Server) giveSleepFade(taken *takenFade) {
 
 		s.restorePeer(ctx, base, peer)
 	}
+
+	s.restoreDevices(ctx, taken.devices)
 }
 
 // restorePeer gives one follower its level back, within its own timeout.

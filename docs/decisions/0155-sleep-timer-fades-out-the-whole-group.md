@@ -11,8 +11,9 @@ firmware had no sleep timer to compare with: neither its BoseApp nor its web res
 
 In a group the UI already sets the timer on the leader, and the leader's standby already takes the
 group with it: followers are released, or with *keep groups* follow it into standby
-(`WatchLeaderPower`). The leader's volume does not reach its followers' sound on every model,
-though: where the master volume sits in the codec DSP, the snapserver tap carries full scale.
+(`WatchLeaderPower`). The leader's volume does not reach its followers' sound, though: on every
+model the snapserver tap, like the mix for AirPlay and Cast outputs, carries the music before the
+leader's volume.
 
 ## Decision
 
@@ -22,8 +23,11 @@ The sleep timer fades out over the last 30 seconds before it turns the speaker o
   still shows the end itself, so the countdown on the page does not change.
 - The leader turns its own volume down in a straight line to 0, a step a second, and each follower
   it streams to the same way from that follower's own level (`POST /api/volume` with the
-  forwarded-volume header, as the group slider sends). A muted speaker, one at 0 and a follower that
-  does not answer are left alone.
+  forwarded-volume header, as the group slider sends). AirPlay and Cast outputs that are on and
+  other Snapcast devices in the group go down the same way by their own volume, as the Group page
+  sets it (`PUT /api/multiroom/clients/{id}/volume`), and get it back under the same rules as a
+  follower. A muted speaker or device, one at 0 and a follower that does not answer are left
+  alone.
 - Then standby, exactly as before, for the leader and so for the group.
 - When the timer has turned the speaker off, or another standby, a cancel or a new timer ended
   it, each faded speaker gets back the level it had, unless someone set another meanwhile. The
@@ -44,7 +48,7 @@ The sleep timer fades out over the last 30 seconds before it turns the speaker o
   `X-SoundTap-Sleep-From` header), so a restart or a power cut during the fade does not bring
   a speaker back at a faded level or at 0.
 
-Alternatives that lost: fading only the leader (followers on a codec-volume leader keep full
+Alternatives that lost: fading only the leader (followers, outputs and other devices keep full
 volume, and the group does not end together); fading in the snapserver stream (one code path, but
 a follower muted or turned down by hand would come back louder after the timer); an *end of the
 episode or track* choice (TuneIn streams have no end, and an episode's end moves with a pause or a
@@ -58,6 +62,11 @@ seek; left for the owner to ask for).
   more; the follower API has no compare-and-set.
 - A volume write lands on a speaker in standby when the level is given back. That stores the level
   and does not wake it.
+- An output or another Snapcast device keeps its level where it is stored (`outputs.json`,
+  snapserver's own file), so a power cut during the fade leaves it at the faded level until
+  someone raises it.
+- The leader's maximum volume does not hold outputs and other devices
+  ([ADR 0156](0156-maximum-volume-per-speaker.md)); the fade only turns them down.
 
 ## Code
 
@@ -65,3 +74,4 @@ seek; left for the owner to ask for).
 - `app/internal/speakerstate/backend.go`: `Speaker.SwapVolume`.
 - `app/internal/web/sleep_fade.go`: `fadeOut`, `fadeStep`, `restoreSleepFade`;
   `app/internal/web/sleep.go`: `sleepExpired`, `postSleep`, `standbyHappened`.
+- `app/internal/web/sleep_fade_devices.go`: `stepDevices`, `restoreDevices`.
