@@ -45,26 +45,14 @@ function RowGlyph({
   );
 }
 
-function labelStyle(
-  strong: boolean,
-  alone: boolean,
-  wraps: boolean,
-  danger: boolean
-): StyleProp<TextStyle> {
-  return [
-    s.label,
-    strong && s.strong,
-    alone ? s.alone : s.besideValue,
-    wraps && s.wraps,
-    danger && s.danger,
-  ];
+function labelStyle(strong: boolean, danger: boolean): StyleProp<TextStyle> {
+  return [s.label, strong && s.strong, danger && s.danger];
 }
 
 // The icon, label and current value of a settings row; shared by rows that open a page
 // (SetItem, Accordion) and switch rows.
 // strong: the label in the weight of a name (a speaker), with its desc under it.
 // disc: the icon on a grey disc, the label bold with its desc as a sentence under it.
-// wraps: the label wraps instead of being cut off (a switch's).
 // tile: the icon on a grey tile, for a thing found or paired.
 function SettingLabel({
   icon,
@@ -75,7 +63,6 @@ function SettingLabel({
   strong = false,
   disc = false,
   tile = false,
-  wraps = false,
   danger = false,
 }: {
   readonly icon?: IconName | undefined;
@@ -86,22 +73,14 @@ function SettingLabel({
   readonly strong?: boolean;
   readonly disc?: boolean;
   readonly tile?: boolean;
-  readonly wraps?: boolean;
   readonly danger?: boolean;
 }): ReactElement {
-  // An empty value is no value: the label is alone on its line.
-  const alone = !meta && !desc;
   const red = danger && s.danger;
   return (
     <>
       <RowGlyph icon={icon} art={art} disc={disc} tile={tile} danger={danger} />
       <View style={s.text}>
-        <Text
-          numberOfLines={wraps ? undefined : 1}
-          style={labelStyle(strong || disc, alone, wraps, danger)}
-        >
-          {label}
-        </Text>
+        <Text style={labelStyle(strong || disc, danger)}>{label}</Text>
         {Boolean(meta) && <Text style={[s.meta, red]}>{meta}</Text>}
         {Boolean(desc) && <Text style={[s.desc, strong && !disc && s.close, red]}>{desc}</Text>}
       </View>
@@ -223,7 +202,7 @@ export function SetSwitch({
       style={[s.row, !!desc && s.roomy, disabled === true && s.disabled]}
       hoveredStyle={s.hovered}
     >
-      <SettingLabel icon={icon} label={label} desc={desc} wraps />
+      <SettingLabel icon={icon} label={label} desc={desc} />
       <View aria-hidden style={[s.switch, on && s.switchOn]}>
         <View style={[s.knob, on && s.knobOn]} />
       </View>

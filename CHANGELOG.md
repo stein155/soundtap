@@ -21,6 +21,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - Group: switching on a fifth AirPlay or Cast device under *Other devices* now says that at most 4 play along at once, instead of the switch going back off without a word. A device you forget no longer shows up again for a few seconds, and opening the Group page no longer lists devices found the last time it was open, and never switched on, that may have left since: they show up again as soon as the speaker finds them.
+- Settings rows no longer cut their names off on a phone in longer languages, such as *Maximale Lautstärke* in German or *Πληροφορίες για το SoundTap* in Greek: a name that does not fit runs onto a second line.
 - A settings backup is no longer saved without your favorites, presets or settings when the speaker could not read them: the download now fails instead. Restoring such a file used to empty the favorites, clear every preset and reset the settings.
 - A restore says which podcasts it did not follow because the speaker already follows the most it can (50), instead of leaving them out without a word.
 - A factory reset with the buttons on the speaker now also forgets the API clients you paired (such as Home Assistant). Before, a client paired by the previous owner could still change the speaker without a press on its key; a factory reset from the app already forgot them.

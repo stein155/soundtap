@@ -8,12 +8,10 @@ import {
   asTextBlock,
   color,
   easeTransform,
-  ellipsis,
   fadeColours,
   gutter,
   inheritFont,
   leading,
-  noWrap,
   normalLeading,
   radiusSm,
   weight,
@@ -80,23 +78,23 @@ export const row = StyleSheet.create({
     rowGap: 0,
     columnGap: 12,
   },
+  // The label wraps rather than being cut off: a long translation ("Maximale Lautstärke",
+  // "Suurin äänenvoimakkuus") would lose its end on a phone. A value that no longer fits
+  // beside it drops to a line of its own (meta).
   label: {
     ...asTextBlock,
     ...inheritFont,
-    ...noWrap,
     flexShrink: 0,
-    ...ellipsis,
+    maxWidth: '100%',
+    ...wrapNormal,
+    ...wrapAnywhere,
     fontSize: 15,
     ...weight(400),
     color: color.ink,
   },
   strong: { ...weight(600) },
-  // Beside a value it leaves the value room; alone on its row a long translation still
-  // has to stay on the screen.
-  besideValue: { maxWidth: '70%' },
+  // Alone on its row (ChoiceList's choices) it shrinks to the row.
   alone: { flexShrink: 1 },
-  // A switch's label wraps instead.
-  wraps: { maxWidth: '100%', ...wrapNormal, ...wrapAnywhere },
   // Too long for the label's line it drops to its own line, and wraps there: a value cut
   // off could not be read at all.
   meta: {
