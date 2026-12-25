@@ -35,7 +35,11 @@ func TestCloseHistoryStopsTheWritersAReset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	srv.pairs.match(token, time.Now()) // lastUsed is an hour old: it would be written
+	// lastUsed is an hour old: a match would write it. The previous owner's token no longer
+	// skips the press either.
+	if id := srv.pairs.match(token, time.Now()); id != "" {
+		t.Errorf("the paired token still passes after the stores closed for a reset: %s", id)
+	}
 
 	_, err = os.Stat(srv.pairs.path)
 	if !os.IsNotExist(err) {

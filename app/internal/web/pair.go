@@ -121,7 +121,7 @@ func (pc *pairedClients) save() error {
 var errPairsClosed = errors.New("paired clients closed for a factory reset")
 
 // close stops every later write of the file, so a factory reset that removes it cannot have
-// it written back (a lastUsed) before the restart.
+// it written back (a lastUsed) before the restart, and no token passes any more.
 func (pc *pairedClients) close() error {
 	if pc == nil {
 		return nil
@@ -130,7 +130,7 @@ func (pc *pairedClients) close() error {
 	pc.mu.Lock()
 	defer pc.mu.Unlock()
 
-	pc.closed = true
+	pc.clients, pc.closed = nil, true
 
 	return nil
 }

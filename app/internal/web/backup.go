@@ -547,9 +547,9 @@ func (s *Server) factoryReset(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if s.hardwareReset != nil {
-		// The reset removes the history files and restarts the daemon; a recent-list or
-		// favorites save still in flight (a source change, a picture found for an entry)
-		// must not write the previous owner's back.
+		// The reset removes the history files and restarts the daemon; a save still in
+		// flight (a source change, a picture found for an entry, an output's volume, a
+		// paired client's lastUsed) must not write the previous owner's back.
 		_ = s.CloseHistory()
 
 		err := s.hardwareReset()
