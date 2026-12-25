@@ -43,7 +43,6 @@ interface Props {
 export function SettingsOverview({ rooms, onSpeaker, onIntegrations }: Props): ReactElement {
   const { t, lang, setLang, langFailed } = useI18n();
   const section = useAccordionGroup<OverviewSection>();
-  const prefs = useHouseholdPrefs(rooms);
   return (
     <>
       <SetMenu title={t('speakers')}>
@@ -52,12 +51,8 @@ export function SettingsOverview({ rooms, onSpeaker, onIntegrations }: Props): R
         ))}
       </SetMenu>
       <SetMenu title={t('household')}>
-        <SetItem
-          icon="link"
-          label={t('integrations')}
-          meta={integrationsSummary(prefs, t('off'))}
-          onPress={onIntegrations}
-        />
+        {/* Its title alone, as About: the page itself says what is on. */}
+        <SetItem icon="link" label={t('integrations')} onPress={onIntegrations} />
       </SetMenu>
       <SetMenu title={t('thisApp')}>
         <Accordion
@@ -178,19 +173,6 @@ function About({ rooms }: { readonly rooms: Room[] }) {
         )}
       </View>
     </>
-  );
-}
-
-// What is switched on, in one line: "Spotify · AirPlay · MQTT".
-function integrationsSummary(
-  { integrations, mqttOn }: ReturnType<typeof useHouseholdPrefs>,
-  off: string
-) {
-  if (!integrations) return undefined;
-  return (
-    [integrations.spotify && 'Spotify', integrations.airplay && 'AirPlay', mqttOn && 'MQTT']
-      .filter(Boolean)
-      .join(' · ') || off
   );
 }
 

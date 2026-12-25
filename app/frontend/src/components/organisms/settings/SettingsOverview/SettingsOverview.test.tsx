@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, renderWithI18n } from '../../../../test/render';
+import { act, fireEvent, renderWithI18n } from '../../../../test/render';
 import { settingsFixture } from '../../../../test/settings';
 import { getReleases, getSettings, getVersion, saveSettings } from '../../../../lib/api';
 import type { Room } from '../../../../hooks/useRooms';
@@ -21,20 +21,25 @@ const room = (id: string, model: string, self = false, online = true): Room =>
   roomFixture({ id, name: id, model, ip: '192.0.2.1', online, self });
 
 describe('SettingsOverview', () => {
-  it('shows no integration status until the settings arrive', async () => {
+  // The owner: the names of what is on do not belong on this page, as About shows none.
+  it('shows the Integrations row with its title alone, no names of what is on', async () => {
     vi.mocked(getSettings).mockResolvedValue(
       settingsFixture({ integrations: { spotify: true, airplay: true } })
     );
     vi.mocked(getVersion).mockResolvedValue(null);
-    const { getByRole, findByRole } = renderWithI18n(
+    const { getByRole, queryByText } = renderWithI18n(
       <SettingsOverview
         rooms={[room('Kitchen', 'SoundTouch 20', true)]}
         onSpeaker={vi.fn()}
         onIntegrations={vi.fn()}
       />
     );
+    // Whatever the page reads on opening has arrived before it looks.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(getByRole('button', { name: 'Integrations' })).toBeVisible();
-    expect(await findByRole('button', { name: /Integrations.*Spotify · AirPlay/u })).toBeVisible();
+    expect(queryByText(/Spotify|AirPlay|MQTT/u)).toBeNull();
   });
 
   it('lists every speaker alike, the one serving the page too, and marks one with an update waiting', async () => {
