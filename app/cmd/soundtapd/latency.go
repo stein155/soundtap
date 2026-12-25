@@ -178,8 +178,21 @@ const latencyApplied = 500 * time.Millisecond
 
 // chainReport is the downstream a follower publishes for its leader, and the value and
 // time of the leader's last read of it. On a leader, trim is what its own delay misses
-// the measured target by (leaderTrim).
-type chainReport struct{ value, read, readAt, trim atomic.Int64 }
+// the measured target by (leaderTrim), and sound is how long after the Mixer wrote a block
+// the speaker sounds it.
+type chainReport struct{ value, read, readAt, trim, sound atomic.Int64 }
+
+// SoundDelay is how long after the Mixer hands a block over this speaker sounds it while
+// the leader's delay is on: the blocks it holds and the measured sink behind them. An
+// output of another kind plays the block at that moment (outputs.Deps.SoundDelay). Until
+// the chain is measured it is what the first guess of the delay aims at, snapcastBuffer.
+func (r *chainReport) SoundDelay() time.Duration {
+	if d := r.sound.Load(); d != 0 {
+		return time.Duration(d)
+	}
+
+	return snapcastBuffer
+}
 
 // Trim is the leader's delay residual (leaderTrim): how much earlier its followers must
 // play to sound with it. multiroom.SyncLatencies adds it to every follower's latency.
@@ -440,13 +453,16 @@ func (st *chainState) publish(window chainSample, out chainOut) {
 	switch {
 	case !st.tap:
 		out.downstream.trim.Store(0) // a stale residual must not shift the next group
+		out.downstream.sound.Store(0)
 	case mean.sink != 0:
 		moved := out.delay.whileOn(st.tapGen, func(blocks *atomic.Int64) {
 			adjustLeaderDelay(mean, blocks, out.log)
 			out.downstream.trim.Store(int64(leaderTrim(mean, blocks.Load())))
+			out.downstream.sound.Store(int64(time.Duration(blocks.Load())*blockDuration + mean.sink))
 		})
 		if !moved { // the tap closed, or closed and opened again, after this window's last look
 			out.downstream.trim.Store(0)
+			out.downstream.sound.Store(0)
 		}
 	default: // a leader with its sink closed keeps the residual it had
 	}

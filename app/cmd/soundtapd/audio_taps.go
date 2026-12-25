@@ -267,6 +267,14 @@ func (w *tapWriter) Tap(pcm []byte) {
 	writeTap(w.tapFD, pcm, w.stalls)
 }
 
+// TapMix passes the mix as mixed on to the outputs of another kind (audio.MixTapper). Not
+// while the ST300 shares its TV input: that sound never went through the Mixer.
+func (*tapWriter) TapMix(pcm []byte) {
+	if hub := mixOutputs.Load(); hub != nil && !tvSharing.Load() {
+		hub.TapMix(pcm)
+	}
+}
+
 // tapLateAfter is how much audio may wait in the tap's pipe before the tap counts snapserver
 // as stalled. snapserver reads a chunk every 20 ms and the Mixer hands over up to a DAC
 // period (80 ms) at once, so a reader that keeps up leaves less than about 100 ms; more is

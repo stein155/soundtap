@@ -80,6 +80,8 @@ func routeAccess() map[string]string {
 		"PUT /api/multiroom/clients/{id}/volume":     open,
 		"PUT /api/multiroom/clients/{id}/membership": open,
 		"DELETE /api/multiroom/clients/{id}":         open,
+		"PUT /api/multiroom/clients/{id}/delay":      open,
+		"POST /api/multiroom/find":                   open,
 		"POST /api/multiroom/follow":                 open, "POST /api/multiroom/invite": open,
 		"POST /api/multiroom/listen": open, "GET /api/multiroom/listen-capabilities": open,
 		// Approving an untested model is open: nobody has tested its keys (ADR 0146). Going back

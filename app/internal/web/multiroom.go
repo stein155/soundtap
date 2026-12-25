@@ -34,7 +34,12 @@ func (s *Server) getMultiroom(w http.ResponseWriter, r *http.Request) {
 		s.multiroomActive(multiroom.HasListener(status, s.snapclientID, s.deviceIP))
 	}
 
-	writeJSON(w, http.StatusOK, s.multiroomRows(status))
+	rows := s.multiroomRows(status)
+	if s.outputs != nil {
+		rows = append(rows, s.outputs.Rows()...)
+	}
+
+	writeJSON(w, http.StatusOK, rows)
 }
 
 // multiroomRows is the list GET /api/multiroom gives for status.
@@ -96,11 +101,16 @@ func (s *Server) putMultiroomVolume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !s.multiroomWired(w) {
+	level := snapcast.Volume{Percent: *body.Percent, Muted: *body.Muted}
+	if s.isOutput(deviceID) {
+		s.outputVolume(w, r, deviceID, level)
+
 		return
 	}
 
-	level := snapcast.Volume{Percent: *body.Percent, Muted: *body.Muted}
+	if !s.multiroomWired(w) {
+		return
+	}
 
 	volume, err := multiroom.SetVolume(r.Context(), s.groupEnv(), deviceID, level)
 	if err != nil {
@@ -131,6 +141,12 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	if s.isOutput(deviceID) {
+		s.outputMember(w, r, deviceID, *body.Member)
+
+		return
+	}
+
 	if !s.multiroomWired(w) {
 		return
 	}
@@ -151,11 +167,18 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, map[string]bool{memberKey: *body.Member})
 }
 
-// deleteMultiroomClient forgets another Snapcast device that is gone (multiroom.Forget).
+// deleteMultiroomClient forgets another device that is gone: a Snapcast device
+// (multiroom.Forget) or an output.
 func (s *Server) deleteMultiroomClient(w http.ResponseWriter, r *http.Request) {
 	clientID := r.PathValue("id")
 	if !snapcastIDRE.MatchString(clientID) {
 		s.badRequest(w, "invalid client id", nil)
+
+		return
+	}
+
+	if s.isOutput(clientID) {
+		s.forgetOutput(w, r, clientID)
 
 		return
 	}
@@ -175,12 +198,15 @@ func (s *Server) deleteMultiroomClient(w http.ResponseWriter, r *http.Request) {
 }
 
 // serveOthers makes this speaker findable and reachable for other Snapcast devices while it
-// leads a group (multiroom.Env.Serve, every watch tick): its _snapcast._tcp announcement, and
+// plays along with any other device, a listener or an output of another kind
+// (multiroom.Env.Serve, every watch tick): its _snapcast._tcp announcement, and
 // the stream port opened to the LAN. When it stops leading the announcement goes at once and
 // the port closes when its firewall entry runs out.
 //
 //nolint:revive // flag-parameter: leads is the group's state, passed through as data
 func (s *Server) serveOthers(ctx context.Context, leads bool) {
+	leads = leads || s.outputsActive()
+
 	s.mdnsMu.Lock()
 	announcer, _ := s.mdns.(interface{ SetSnapcast(on bool) })
 	s.mdnsMu.Unlock()
@@ -255,6 +281,12 @@ func (s *Server) failMultiroom(w http.ResponseWriter, r *http.Request, err error
 	case errors.As(err, &failed):
 		s.fail(w, failed.Step.Error(), failed.Err)
 	default:
+		if status, own := outputError(err); own {
+			apiError(w, status, err.Error())
+
+			return
+		}
+
 		s.fail(w, "multiroom failed", err)
 	}
 }

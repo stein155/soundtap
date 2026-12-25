@@ -88,6 +88,9 @@ type audioTap struct {
 	// its own delay misses the target by (leaderTrim).
 	Downstream func() time.Duration
 	LeaderTrim func() time.Duration
+	// SoundDelay is how long after the Mixer wrote a block the speaker sounds it while it
+	// leads (chainReport.SoundDelay).
+	SoundDelay func() time.Duration
 }
 
 // noopTap is the tap the daemon runs with when there is no arbiter — the setup failed or
@@ -107,6 +110,7 @@ func noopTap() audioTap {
 		StreamEnded:  func(bool) {},
 		Downstream:   func() time.Duration { return 0 },
 		LeaderTrim:   func() time.Duration { return 0 },
+		SoundDelay:   func() time.Duration { return 0 },
 	}
 }
 
@@ -217,6 +221,7 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 		},
 		Downstream: downstream.Read,
 		LeaderTrim: downstream.Trim,
+		SoundDelay: downstream.SoundDelay,
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -29,6 +30,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/install"
 	"github.com/stein155/soundtap/app/internal/lpm"
 	"github.com/stein155/soundtap/app/internal/multiroom"
+	"github.com/stein155/soundtap/app/internal/outputs"
 	"github.com/stein155/soundtap/app/internal/player"
 	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/recent"
@@ -66,6 +68,7 @@ func nvFileReasons() map[string]string {
 		"soundtap/scenes.json":                "",
 		"soundtap/recent.json":                "",
 		"soundtap/tunein-streams.json":        "",
+		"soundtap/outputs.json":               "",
 		"soundtap/multiroom-server":           "", // loaded in app/internal/web/nvstate_test.go
 		"soundtap/bar-source":                 "",
 		"soundtap/bar-audio-mode":             "",
@@ -210,6 +213,15 @@ func nvPodcastsFixture() podcasts.State {
 	}
 }
 
+// nvOutputsFixture is the outputs file of the fixtures: an AirPlay speaker of another maker.
+func nvOutputsFixture() []outputs.Device {
+	return []outputs.Device{{
+		ID: "airplay-aabbccddeeff", Kind: multiroom.KindAirPlay, Name: "Study",
+		Addr: netip.MustParseAddrPort("192.168.1.21:7000"), AuthSetup: true,
+		On: true, Percent: 35, Muted: true, DelayMS: -40,
+	}}
+}
+
 // nvScenesFixture is the scenes file of the fixtures: a scene, and one that was deleted.
 func nvScenesFixture() []scenes.Record {
 	return []scenes.Record{
@@ -326,6 +338,7 @@ func writeNV(t *testing.T, nvDir string) {
 	// streamCache.put makes (put stamps the time now).
 	must(t, atomicjson.Write(filepath.Join(home, install.PendingPath), nvPendingFixture(), 0o600))
 	must(t, atomicjson.Write(filepath.Join(home, "tunein-streams.json"), nvStreamsFixture(), 0o600))
+	must(t, outputs.Write(filepath.Join(home, "outputs.json"), nvOutputsFixture()))
 	must(t, markStockTaken(home))
 	recordPendingStockPresets(filepath.Join(home, stockPendingName), nvStockPendingFixture(),
 		nvStockPendingFixture()[0].FirstSeen, quietLog())
@@ -431,7 +444,7 @@ func TestNVRollbackLeavesNewerFilesInPlace(t *testing.T) {
 	must(t, os.CopyFS(nvDir, os.DirFS(filepath.Join(nvFixtures, nvCurrent))))
 
 	home := filepath.Join(nvDir, "soundtap")
-	for _, name := range []string{"presets.json.settings", install.PendingPath, stockPendingName} {
+	for _, name := range []string{"presets.json.settings", install.PendingPath, stockPendingName, "outputs.json"} {
 		addLaterField(t, filepath.Join(home, name))
 	}
 
@@ -620,6 +633,12 @@ func loadNV(t *testing.T, nvDir string, wantSettings *settings.Settings) {
 	streams := &player.StreamCache{}
 	streams.Load(filepath.Join(home, "tunein-streams.json"))
 	check("tunein-streams.json", streams.All(), nvStreamsFixture())
+
+	kind := outputs.New(outputs.Deps{
+		Path: filepath.Join(home, "outputs.json"), SoundDelay: nil, Hold: nil, Changed: nil, Scan: nil, Ours: nil,
+		Dial: nil, Now: nil, Log: quietLog(),
+	})
+	check("outputs.json", kind.Devices(), nvOutputsFixture())
 
 	_, err = os.Stat(filepath.Join(home, "multiroom-enabled")) // the init script's test is presence
 	check("multiroom-enabled", err, nil)

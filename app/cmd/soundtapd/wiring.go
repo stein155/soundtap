@@ -361,6 +361,8 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 	fade := tap.FadeOut
 	wiring.fadeOut.Store(&fade)
 
+	along := startOutputs(ctx, wiring, &tap)
+
 	applyChannel := func(name string) {
 		channel, err := audio.ParseChannel(name)
 		if name != "" && err != nil {
@@ -389,7 +391,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 		Channel:         applyChannel,
 		Downstream:      tap.Downstream,
 		LeaderTrim:      tap.LeaderTrim,
-		MultiroomActive: tap.SetMultiroom,
+		MultiroomActive: along.listener,
 		// Following another speaker is a setting plus a restart: runMediaDaemons builds
 		// snapclient's arguments from that setting at every start.
 		SelectSource: speaker.SetSource,
@@ -414,7 +416,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 	goSafe("watchLeader", func() { webSrv.WatchLeader(ctx, watchLeaderEvery) })
 	goSafe("watchLeaderPower", func() { webSrv.WatchLeaderPower(ctx, watchLeaderPowerEvery) })
 	goSafe("watchPeers", func() { webSrv.WatchPeers(ctx, watchPeersEvery) })
-	tap.SetMultiroom(os.Getenv("SOUNDTAP_MULTIROOM") == "1")
+	along.listener(os.Getenv("SOUNDTAP_MULTIROOM") == "1")
 
 	return tap
 }

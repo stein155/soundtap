@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/netip"
 	"slices"
@@ -156,6 +157,16 @@ type Hub struct {
 	scratch  [audio.BlockBytes]byte
 }
 
+// Write writes devices as the outputs file at path.
+func Write(path string, devices []Device) error {
+	err := atomicjson.Write(path, saved{Devices: devices}, fileMode)
+	if err != nil {
+		return fmt.Errorf("outputs: %w", err)
+	}
+
+	return nil
+}
+
 // New is the hub with the outputs deps.Path holds.
 func New(deps Deps) *Hub { //nolint:gocritic // hugeParam: one call at start
 	if deps.Now == nil {
@@ -243,6 +254,21 @@ func (h *Hub) Rows() []multiroom.Client {
 	})
 
 	return rows
+}
+
+// Devices are the kept outputs, as the outputs file holds them.
+func (h *Hub) Devices() []Device {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	devices := make([]Device, 0, len(h.devices))
+	for _, dev := range h.devices {
+		devices = append(devices, dev.Device)
+	}
+
+	slices.SortFunc(devices, func(a, b Device) int { return cmp.Compare(a.ID, b.ID) })
+
+	return devices
 }
 
 // SetMember switches an output on or off. One that is found and not kept yet is kept from
@@ -444,13 +470,9 @@ func (h *Hub) countOn() int {
 
 // save writes the outputs file. Only Run calls it.
 func (h *Hub) save() {
+	devices := h.Devices()
+
 	h.mu.Lock()
-
-	file := saved{Devices: make([]Device, 0, len(h.devices))}
-	for _, dev := range h.devices {
-		file.Devices = append(file.Devices, dev.Device)
-	}
-
 	h.dirty = false
 	h.mu.Unlock()
 
@@ -458,9 +480,7 @@ func (h *Hub) save() {
 		return
 	}
 
-	slices.SortFunc(file.Devices, func(a, b Device) int { return cmp.Compare(a.ID, b.ID) })
-
-	err := atomicjson.Write(h.deps.Path, file, fileMode)
+	err := Write(h.deps.Path, devices)
 	if err != nil {
 		h.deps.Log.Warn("outputs not saved", "err", err)
 	}

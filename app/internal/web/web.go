@@ -103,6 +103,7 @@ type Server struct {
 	// The read-only Snapcast control port for other devices while this speaker leads, and
 	// its last start error; both only touched by the multiroom watch.
 	snapControl    *snapcontrol.Server
+	outputs        Outputs // nil without outputs of another kind
 	snapControlErr string
 	mqtt           MQTTBridge
 	update         *update.Manager        // release lookup and the release install

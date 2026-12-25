@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package web
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/netip"
+
+	"github.com/stein155/soundtap/app/internal/multiroom"
+	"github.com/stein155/soundtap/app/internal/outputs"
+	"github.com/stein155/soundtap/app/internal/snapcast"
+)
+
+// Outputs are this speaker's outputs of another kind: AirPlay speakers of other makers
+// (outputs.Hub, ADR 0151). They are rows of the multiroom list, and the calls on a row
+// reach them by its id.
+type Outputs interface {
+	Rows() []multiroom.Client
+	Has(id string) bool
+	Active() bool
+	Find()
+	SetMember(id string, member bool) error
+	SetVolume(ctx context.Context, id string, percent int, muted bool) error
+	SetDelay(id string, delayMS int) error
+	Forget(id string) error
+}
+
+// SetOutputs hands the outputs over. Call before serving starts.
+func (s *Server) SetOutputs(hub Outputs) { s.outputs = hub }
+
+// SpeakerAt reports whether a SoundTap speaker this one knows of is at addr: such a
+// speaker plays along as a speaker, not as an output.
+func (s *Server) SpeakerAt(addr netip.Addr) bool {
+	s.devices.mu.Lock()
+	defer s.devices.mu.Unlock()
+
+	for _, rec := range s.devices.by {
+		if rec.device.IP == addr.String() {
+			return true
+		}
+	}
+
+	return false
+}
+
+// isOutput reports whether a row id is an output's.
+func (s *Server) isOutput(id string) bool { return s.outputs != nil && s.outputs.Has(id) }
+
+// outputsActive reports whether an output is on: the speaker then plays along with another
+// device, as it does with a listener.
+func (s *Server) outputsActive() bool { return s.outputs != nil && s.outputs.Active() }
+
+// outputVolume is putMultiroomVolume for an output.
+func (s *Server) outputVolume(w http.ResponseWriter, r *http.Request, id string, level snapcast.Volume) {
+	err := s.outputs.SetVolume(r.Context(), id, level.Percent, level.Muted)
+	if err != nil {
+		s.failMultiroom(w, r, err)
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, level)
+}
+
+// outputMember is putMultiroomMembership for an output.
+func (s *Server) outputMember(w http.ResponseWriter, r *http.Request, id string, member bool) {
+	err := s.outputs.SetMember(id, member)
+	if err != nil {
+		s.failMultiroom(w, r, err)
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]bool{memberKey: member})
+}
+
+// putMultiroomDelay sets how much later than the group an output plays.
+func (s *Server) putMultiroomDelay(w http.ResponseWriter, r *http.Request) {
+	output := r.PathValue("id")
+
+	var body struct {
+		DelayMS *int `json:"delayMs"`
+	}
+
+	err := decodeJSON(w, r, maxRequestBody, &body)
+	if err != nil || body.DelayMS == nil {
+		s.badRequest(w, "delayMs required", err)
+
+		return
+	}
+
+	if !snapcastIDRE.MatchString(output) || !s.isOutput(output) {
+		apiError(w, http.StatusNotFound, multiroom.ErrNoClient.Error())
+
+		return
+	}
+
+	err = s.outputs.SetDelay(output, *body.DelayMS)
+	if err != nil {
+		s.failMultiroom(w, r, err)
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]int{"delayMs": *body.DelayMS})
+}
+
+// forgetOutput is deleteMultiroomClient for an output.
+func (s *Server) forgetOutput(w http.ResponseWriter, r *http.Request, id string) {
+	err := s.outputs.Forget(id)
+	if err != nil {
+		s.failMultiroom(w, r, err)
+
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// postMultiroomFind keeps the home network searched for outputs while a page shows the
+// list (outputs.Hub.Find). A speaker without outputs has nothing to search with.
+func (s *Server) postMultiroomFind(w http.ResponseWriter, _ *http.Request) {
+	if s.outputs != nil {
+		s.outputs.Find()
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// outputError is the status failMultiroom answers one of the outputs' own errors with.
+func outputError(err error) (int, bool) {
+	switch {
+	case errors.Is(err, outputs.ErrFull):
+		return http.StatusConflict, true
+	case errors.Is(err, outputs.ErrDelay):
+		return http.StatusBadRequest, true
+	default:
+		return 0, false
+	}
+}

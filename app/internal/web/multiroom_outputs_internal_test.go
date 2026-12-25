@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"slices"
+	"testing"
+
+	"github.com/stein155/soundtap/app/internal/multiroom"
+	"github.com/stein155/soundtap/app/internal/outputs"
+	"github.com/stein155/soundtap/app/internal/snapcast"
+)
+
+const airplayRow = "airplay-aabbccddeeff"
+
+// fakeOutputs is one AirPlay speaker, and what was asked of it.
+type fakeOutputs struct {
+	row   multiroom.Client
+	err   error
+	finds int
+	calls []string
+}
+
+func (f *fakeOutputs) Rows() []multiroom.Client { return []multiroom.Client{f.row} }
+func (f *fakeOutputs) Has(id string) bool       { return id == f.row.ID }
+func (f *fakeOutputs) Active() bool             { return f.row.Member }
+func (f *fakeOutputs) Find()                    { f.finds++ }
+
+func (f *fakeOutputs) SetMember(_ string, member bool) error {
+	f.calls = append(f.calls, "member")
+
+	if f.err == nil {
+		f.row.Member = member
+	}
+
+	return f.err
+}
+
+func (f *fakeOutputs) SetVolume(_ context.Context, _ string, percent int, muted bool) error {
+	f.calls = append(f.calls, "volume")
+	f.row.Percent, f.row.Muted = percent, muted
+
+	return f.err
+}
+
+func (f *fakeOutputs) SetDelay(_ string, delayMS int) error {
+	f.calls = append(f.calls, "delay")
+
+	if delayMS > outputs.MaxDelayMS {
+		return outputs.ErrDelay
+	}
+
+	f.row.DelayMS = delayMS
+
+	return f.err
+}
+
+func (f *fakeOutputs) Forget(string) error {
+	f.calls = append(f.calls, "forget")
+
+	return f.err
+}
+
+func outputsServer(fake *fakeMultiroom) (*Server, *fakeOutputs) {
+	out := &fakeOutputs{row: multiroom.Client{
+		ID: airplayRow, Kind: multiroom.KindAirPlay, Name: "Study", IP: "192.168.1.21",
+		Percent: 20, Connected: true, State: outputs.StateIdle,
+	}}
+	srv := testServer()
+	srv.log = slog.New(slog.DiscardHandler)
+	srv.ReconfigureForTest(func(o *Options) { o.Multiroom.Backend, o.Multiroom.LocalID = fake, "local" })
+	srv.SetOutputs(out)
+
+	return srv, out
+}
+
+// An output is a row of the list like any other device, and the calls on a row reach it by
+// its id without a word to snapserver.
+func TestOutputRowsAndCalls(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeMultiroom{statuses: []snapcast.Status{multiroomStatus()}}
+	srv, out := outputsServer(fake)
+	handler := srv.Handler()
+	row := "/api/multiroom/clients/" + airplayRow
+
+	for _, call := range []struct {
+		method, path, body string
+		want               int
+	}{
+		{http.MethodPut, row + "/volume", `{"percent":35,"muted":false}`, http.StatusOK},
+		{http.MethodPut, row + "/membership", `{"member":true}`, http.StatusOK},
+		{http.MethodPut, row + "/delay", `{"delayMs":40}`, http.StatusOK},
+		{http.MethodPut, row + "/delay", `{"delayMs":5000}`, http.StatusBadRequest},
+		{http.MethodPut, row + "/delay", `{}`, http.StatusBadRequest},
+		{http.MethodPut, "/api/multiroom/clients/peer/delay", `{"delayMs":40}`, http.StatusNotFound},
+		{http.MethodPost, "/api/multiroom/find", "", http.StatusNoContent},
+		{http.MethodDelete, row, "", http.StatusNoContent},
+	} {
+		rec := multiroomRequest(t, handler, call.method, call.path, call.body)
+		if rec.Code != call.want {
+			t.Errorf("%s %s %s = %d %s, want %d", call.method, call.path, call.body, rec.Code, rec.Body, call.want)
+		}
+	}
+
+	if want := []string{"volume", "member", "delay", "delay", "forget"}; !slices.Equal(out.calls, want) {
+		t.Fatalf("calls %v, want %v", out.calls, want)
+	}
+
+	if out.finds != 1 || fake.volumeID != "" || len(fake.deleted) != 0 {
+		t.Fatalf("finds %d, snapserver volume %q, deleted %v", out.finds, fake.volumeID, fake.deleted)
+	}
+
+	var rows []multiroom.Client
+
+	rec := multiroomRequest(t, handler, http.MethodGet, "/api/multiroom", "")
+
+	err := json.Unmarshal(rec.Body.Bytes(), &rows)
+	if err != nil || len(rows) == 0 {
+		t.Fatalf("list %s: %v", rec.Body, err)
+	}
+
+	last := rows[len(rows)-1]
+	if last.ID != airplayRow || last.Kind != multiroom.KindAirPlay || !last.Member || last.Percent != 35 ||
+		last.DelayMS != 40 || last.State != outputs.StateIdle {
+		t.Fatalf("output row %+v", last)
+	}
+}
+
+// The outputs' refusals keep their own answers.
+func TestOutputRefusals(t *testing.T) {
+	t.Parallel()
+
+	srv, out := outputsServer(&fakeMultiroom{statuses: []snapcast.Status{multiroomStatus()}})
+	handler := srv.Handler()
+	row := "/api/multiroom/clients/" + airplayRow
+
+	out.err = outputs.ErrFull
+
+	rec := multiroomRequest(t, handler, http.MethodPut, row+"/membership", `{"member":true}`)
+	if rec.Code != http.StatusConflict {
+		t.Errorf("a fifth output = %d %s", rec.Code, rec.Body)
+	}
+
+	out.err = multiroom.ErrClientConnected
+
+	rec = multiroomRequest(t, handler, http.MethodDelete, row, "")
+	if rec.Code != http.StatusConflict {
+		t.Errorf("forgetting an output that is there = %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A speaker that plays on an output is findable for Snapcast devices too, with nobody
+// listening yet; and it knows its fellow speakers by address.
+func TestOutputKeepsTheSpeakerAnnounced(t *testing.T) {
+	t.Parallel()
+
+	alone := snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: []snapcast.ClientInfo{
+		{ID: "local", Connected: true},
+	}}}}
+	srv, out := outputsServer(&fakeMultiroom{statuses: []snapcast.Status{alone, alone}})
+	mdns := &snapcastMDNS{}
+
+	srv.AttachForTest(func(h *Attached) { h.Audio.MultiroomActive = func(bool) {} })
+	srv.SetMDNS(mdns)
+
+	multiroom.SyncListeners(context.Background(), srv.groupEnv())
+
+	out.row.Member = true
+
+	multiroom.SyncListeners(context.Background(), srv.groupEnv())
+
+	if !slices.Equal(mdns.set, []bool{false, true}) {
+		t.Fatalf("SetSnapcast %v, want off alone, then on with an output", mdns.set)
+	}
+
+	srv.SetDevice(Device{ID: "keuken", Name: "Keuken", IP: "192.168.1.7", Port: 8080})
+
+	if !srv.SpeakerAt(netip.MustParseAddr("192.168.1.7")) || srv.SpeakerAt(netip.MustParseAddr("192.168.1.21")) {
+		t.Fatal("SpeakerAt knows the speaker at .7 and nobody at .21")
+	}
+}

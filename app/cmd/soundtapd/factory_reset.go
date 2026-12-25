@@ -69,6 +69,7 @@ func factoryReset(
 		filepath.Join(home, "multiroom-server"),    // or it boots back into its old group
 		filepath.Join(home, "multiroom-server.id"), // older builds' device id of that group's leader
 		filepath.Join(home, "tunein-streams.json"), // the stations it played
+		filepath.Join(home, "outputs.json"),        // the owner's other speakers
 		filepath.Join(home, "hostname"),            // the old name; the next start writes the new one
 		wifiConf + ".good",
 		wifiConf + ".known", // every saved network goes, not just the current one
