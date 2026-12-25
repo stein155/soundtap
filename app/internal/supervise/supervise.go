@@ -128,6 +128,7 @@ func Run(ctx context.Context, log *slog.Logger, processes *Processes, source str
 	_, err := exec.LookPath(spec.Bin)
 	if err != nil {
 		log.Warn("not installed, skipping", "bin", spec.Bin)
+		counters.DaemonDown(spec.Name) // wanted and not running: the self-test says so (ADR 0158)
 
 		return
 	}
@@ -135,6 +136,7 @@ func Run(ctx context.Context, log *slog.Logger, processes *Processes, source str
 	err = childproc.RunAs(exec.CommandContext(ctx, spec.Bin), spec.User)
 	if spec.User != "" && err != nil {
 		log.Error("no system user, not starting", "bin", spec.Name, "user", spec.User, "err", err)
+		counters.DaemonDown(spec.Name)
 
 		return
 	}
@@ -166,6 +168,7 @@ func Run(ctx context.Context, log *slog.Logger, processes *Processes, source str
 	})
 	defer unregister()
 	defer close(stopped)
+	defer counters.DaemonGone(spec.Name)
 
 	for ctx.Err() == nil {
 		wait, ok := sup.runOnce(ctx)
@@ -214,6 +217,8 @@ func (s *supervisor) runOnce(ctx context.Context) (time.Duration, bool) {
 
 	err := cmd.Start()
 	if err != nil {
+		counters.DaemonDown(name) // the self-test after an update reads it (ADR 0158)
+
 		// Retry rather than return: returning ran the deferred unregister, so one
 		// transient fork failure under memory pressure silently lost the receiver
 		// for the rest of the daemon's life — and left preempt unaware of it.
@@ -231,6 +236,8 @@ func (s *supervisor) runOnce(ctx context.Context) (time.Duration, bool) {
 		return wait, true
 	}
 
+	counters.DaemonUp(name)
+
 	started := time.Now()
 	exited := make(chan error, 1)
 
@@ -238,6 +245,8 @@ func (s *supervisor) runOnce(ctx context.Context) (time.Duration, bool) {
 
 	select {
 	case err := <-exited:
+		counters.DaemonDown(name)
+
 		wait, again := s.restarts.next(time.Since(started))
 
 		if ctx.Err() != nil {

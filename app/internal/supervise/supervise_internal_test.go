@@ -493,3 +493,61 @@ func TestRestIsRecordedWhileItLasts(t *testing.T) {
 
 	<-done
 }
+
+// The self-test after an update reads whether each supervised daemon runs (ADR 0158): up
+// while it runs, down while its supervisor waits to start it again, gone once nobody wants it.
+func TestSuperviseRecordsWhetherTheDaemonRuns(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "daemon")
+	gate := filepath.Join(dir, "run")
+
+	// Runs while the gate file is there, and exits at once without it.
+	writeBin(t, bin, []byte("#!/bin/sh\nwhile [ -e "+gate+" ]; do sleep 0.02; done\nexit 1\n"))
+	writeBin(t, gate, nil)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	name := "selftest-daemon"
+
+	go func() {
+		defer close(done)
+
+		Run(ctx, slog.New(slog.DiscardHandler), NewProcesses(), "daemon", testSpec(name, bin))
+	}()
+
+	defer func() { cancel(); <-done }()
+
+	wait := func(want string) {
+		t.Helper()
+
+		for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+			up, found := counters.DaemonsUp()[name]
+
+			got := "gone"
+			if found {
+				got = map[bool]string{true: "up", false: "down"}[up]
+			}
+
+			if got == want {
+				return
+			}
+
+			if time.Now().After(deadline) {
+				t.Fatalf("daemon %s, want %s", got, want)
+			}
+		}
+	}
+	wait("up")
+
+	err := os.Remove(gate)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wait("down")
+	cancel()
+	<-done
+	wait("gone")
+}

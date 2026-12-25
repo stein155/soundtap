@@ -156,6 +156,9 @@ export type CrashReport = Schemas['CrashReport'];
 // One line of what is wrong with a speaker (ADR 0157): its id, which the app words, and the
 // button it offers, if any.
 export type Check = Schemas['Check'];
+// What a speaker found when it checked itself after an update (ADR 0158), and one line of it.
+export type SelfTest = Schemas['SelfTest'];
+export type SelfTestCheck = Schemas['SelfTestCheck'];
 
 export type WifiNetwork = Schemas['WifiNetwork'];
 

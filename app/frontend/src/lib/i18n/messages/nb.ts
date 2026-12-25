@@ -712,6 +712,23 @@ const nb: Messages = {
     'Denne høyttaleren har krasjet. Hvis du rapporterer det, kan feilen bli rettet.',
   crashReportAction: 'Rapporter dette krasjet',
   crashReportDismiss: 'Lukk',
+  selfTestOk: 'Oppdatering til {version}: alt OK.',
+  selfTestFailed: 'Oppdatering til {version}: ikke alt virker.',
+  selfTest_soundtapd:
+    'SoundTap startet på nytt av seg selv etter oppdateringen. Skjer det igjen, send støttepakken med en feilrapport.',
+  selfTest_audio: 'Lyden startet ikke. Start høyttaleren på nytt.',
+  selfTest_wifi:
+    'Høyttaleren er ikke på Wi-Fi-nettverket sitt. Åpne Wi-Fi og velg nettverket på nytt.',
+  selfTest_spotify: 'Spotify Connect kjører ikke. Start høyttaleren på nytt.',
+  selfTest_airplay: 'AirPlay kjører ikke. Start høyttaleren på nytt.',
+  selfTest_bluetooth:
+    'Bluetooth startet ikke. Trekk ut kontakten i ett minutt og sett den inn igjen.',
+  selfTest_multiroom: 'Avspilling i gruppe kjører ikke. Start høyttaleren på nytt.',
+  selfTest_clock:
+    'Høyttaleren har ennå ikke tiden fra internett, så alarmer venter. Sjekk at Wi-Fi-nettverket har internett.',
+  selfTest_settings:
+    'Noen innstillinger eller forhåndsvalg kunne ikke leses. Send støttepakken med en feilrapport.',
+  selfTest_group: 'Høyttaleren forlot gruppen sin. Legg den til i gruppen igjen.',
   crashReportTitle: 'Rapporter et krasj',
   crashReportPreview:
     'Denne høyttaleren har krasjet. Rapporten sendes først når du selv sender den inn på GitHub.',

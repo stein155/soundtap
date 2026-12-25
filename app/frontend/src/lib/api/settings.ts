@@ -11,7 +11,7 @@ import {
   sendWithin,
   SLOW_READ_TIMEOUT_MS,
 } from './http';
-import type { Check, CrashReport, Settings, Tone, WifiNetwork } from '../types';
+import type { Check, CrashReport, SelfTest, Settings, Tone, WifiNetwork } from '../types';
 
 // Settings: name, bass (with its range), network, display, alarm, multiroom and MQTT.
 export async function getSettings(speaker?: string): Promise<Settings | null> {
@@ -107,6 +107,21 @@ export async function getCrashReport(speaker?: string): Promise<CrashReport | nu
   } catch {
     return null;
   }
+}
+
+// What the speaker found when it checked itself after its last update (ADR 0158); null
+// before the first one, or when it did not answer.
+export async function getSelfTest(speaker?: string): Promise<SelfTest | null> {
+  try {
+    return (await getJSON<{ selfTest: SelfTest | null }>('/api/selftest', speaker)).selfTest;
+  } catch {
+    return null;
+  }
+}
+
+// The owner has seen the self-test: the speaker does not offer it again.
+export async function markSelfTestSeen(speaker?: string): Promise<unknown> {
+  return send('/api/selftest/seen', 'POST', undefined, speaker);
 }
 
 // Turns crash reports on. The speaker waits for a press first (ADR 0055): once on, anyone on

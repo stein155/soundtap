@@ -6,11 +6,12 @@ import {
   getCrashReport,
   getPresets,
   getScenes,
+  getSelfTest,
   getSettings,
   getVersion,
 } from '../../lib/api';
 import type { BluetoothStatus } from '../../lib/api';
-import type { CrashReport, Preset, Scene, Settings, VersionInfo } from '../../lib/types';
+import type { CrashReport, Preset, Scene, SelfTest, Settings, VersionInfo } from '../../lib/types';
 
 // The slow-changing reads of one speaker, held once for the whole page: the home page, the
 // settings page and the sections inside it read the same entry, so a save or a poll on one
@@ -23,6 +24,8 @@ export interface SpeakerResources {
   bluetooth: BluetoothStatus;
   // The crash the speaker holds for its owner to send or dismiss; report null when none.
   crash: { report: CrashReport | null };
+  // What the speaker found when it checked itself after its last update; result null when none.
+  selftest: { result: SelfTest | null };
   // The household's scenes; list null on a speaker that has none yet.
   scenes: { list: Scene[] | null };
 }
@@ -36,6 +39,7 @@ const READ: { [K in ResourceKind]: (speaker: string) => Promise<SpeakerResources
   presets: async (speaker) => getPresets(speaker),
   bluetooth: async (speaker) => getBluetooth(speaker),
   crash: async (speaker) => ({ report: await getCrashReport(speaker) }),
+  selftest: async (speaker) => ({ result: await getSelfTest(speaker) }),
   scenes: async (speaker) => getScenes(speaker),
 };
 
@@ -60,6 +64,7 @@ const entries: Entries = {
   presets: new Map(),
   bluetooth: new Map(),
   crash: new Map(),
+  selftest: new Map(),
   scenes: new Map(),
 };
 const held = <K extends ResourceKind>(kind: K): Entries[K] => entries[kind];

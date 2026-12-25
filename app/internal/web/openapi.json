@@ -5898,6 +5898,76 @@
         }
       }
     },
+    "/api/devices/{device}/selftest": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Get the self-test after the last update",
+        "description": "What the speaker found when it looked at itself after the first boot on a new version (ADR 0158): a few minutes into a confirmed boot it checks that its services run, the clock is set, the stores read and the group is kept, once per version. Nothing plays, restarts or changes for it. selfTest is null before the first one; the next version replaces it.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "selfTest": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/SelfTest"
+                        }
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "required": ["selfTest"]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      }
+    },
+    "/api/devices/{device}/selftest/seen": {
+      "post": {
+        "tags": ["System"],
+        "summary": "Mark the self-test seen",
+        "description": "The app showed the self-test to the owner, so it is not shown again. 404 before the first self-test.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      }
+    },
     "/api/devices/{device}/crash-report": {
       "get": {
         "tags": ["System"],
@@ -8024,6 +8094,68 @@
           "status": "warn",
           "action": "wifi"
         }
+      },
+      "SelfTest": {
+        "type": "object",
+        "description": "The self-test of one version (ADR 0158).",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The SoundTap release it tested."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it ran, by the speaker's clock (which may not have been set yet)."
+          },
+          "checks": {
+            "type": "array",
+            "description": "The failing checks first.",
+            "items": {
+              "$ref": "#/components/schemas/SelfTestCheck"
+            }
+          },
+          "seen": {
+            "type": "boolean",
+            "description": "The app has shown it; it is not shown again."
+          }
+        },
+        "required": ["version", "at", "checks", "seen"],
+        "example": {
+          "version": "0.1.0-alpha.46",
+          "at": "2026-12-25T18:00:00Z",
+          "checks": [
+            { "id": "spotify", "status": "fail" },
+            { "id": "soundtapd", "status": "ok" }
+          ],
+          "seen": false
+        }
+      },
+      "SelfTestCheck": {
+        "type": "object",
+        "description": "One check of the self-test. soundtapd: it did not restart in this boot. audio: the Mixer writes to the DAC (silence too) and the amplifier reports no fault (left out while the Mixer rests in standby). wifi: the speaker has a network link (left out on a cable). On its setup network no self-test is kept; it runs at the next boot. spotify: Spotify Connect is switched on and its control API answers (left out when switched off). airplay, multiroom: shairport-sync and nqptp, snapserver and snapclient run and did not restart three times (left out where soundtapd runs none of them). bluetooth: the adapter is there (left out on a model without Bluetooth, and on an ST20 that had no adapter at the last self-test either and was not checked then). clock: NTP set the clock. settings: every on-box store read. group: the speaker still follows the leader it followed when soundtapd started (left out when it followed none).",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "soundtapd",
+              "audio",
+              "wifi",
+              "spotify",
+              "airplay",
+              "bluetooth",
+              "multiroom",
+              "clock",
+              "settings",
+              "group"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "fail"]
+          }
+        },
+        "required": ["id", "status"]
       },
       "CrashReport": {
         "type": "object",

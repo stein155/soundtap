@@ -734,6 +734,23 @@ const de: Messages = {
     'Dieser Lautsprecher ist abgestürzt. Wenn Sie es melden, kann der Fehler behoben werden.',
   crashReportAction: 'Diesen Absturz melden',
   crashReportDismiss: 'Ignorieren',
+  selfTestOk: 'Update auf {version}: alles in Ordnung.',
+  selfTestFailed: 'Update auf {version}: nicht alles funktioniert.',
+  selfTest_soundtapd:
+    'SoundTap hat sich nach dem Update von selbst neu gestartet. Passiert das wieder, schicke das Support-Paket mit einem Fehlerbericht.',
+  selfTest_audio: 'Der Ton ist nicht gestartet. Starte den Lautsprecher neu.',
+  selfTest_wifi:
+    'Der Lautsprecher ist nicht in seinem WLAN. Öffne WLAN und wähle das Netzwerk erneut.',
+  selfTest_spotify: 'Spotify Connect läuft nicht. Starte den Lautsprecher neu.',
+  selfTest_airplay: 'AirPlay läuft nicht. Starte den Lautsprecher neu.',
+  selfTest_bluetooth:
+    'Bluetooth ist nicht gestartet. Ziehe den Stecker für eine Minute und stecke ihn wieder ein.',
+  selfTest_multiroom: 'Die Wiedergabe in einer Gruppe läuft nicht. Starte den Lautsprecher neu.',
+  selfTest_clock:
+    'Der Lautsprecher hat noch keine Uhrzeit aus dem Internet, Wecker warten deshalb. Prüfe, ob das WLAN Internet hat.',
+  selfTest_settings:
+    'Einige Einstellungen oder Presets konnten nicht gelesen werden. Schicke das Support-Paket mit einem Fehlerbericht.',
+  selfTest_group: 'Der Lautsprecher hat seine Gruppe verlassen. Füge ihn der Gruppe wieder hinzu.',
   crashReportTitle: 'Absturz melden',
   crashReportPreview:
     'Dieser Lautsprecher ist abgestürzt. Der Bericht wird erst gesendet, wenn Sie ihn selbst auf GitHub absenden.',

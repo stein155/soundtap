@@ -60,6 +60,53 @@ var daemons struct {
 	restarts map[string]uint64
 	loops    map[string]CrashLoop
 	resting  map[string]bool
+	up       map[string]bool
+}
+
+// DaemonUp records that the supervisor has name running at this moment.
+func DaemonUp(name string) {
+	daemons.mu.Lock()
+	defer daemons.mu.Unlock()
+
+	daemonsUpLocked()[name] = true
+}
+
+// DaemonDown records that name's supervisor waits to start it again: it exited or failed to
+// start.
+func DaemonDown(name string) {
+	daemons.mu.Lock()
+	defer daemons.mu.Unlock()
+
+	daemonsUpLocked()[name] = false
+}
+
+// daemonsUpLocked is daemons.up, made on first use; daemons.mu is held.
+func daemonsUpLocked() map[string]bool {
+	if daemons.up == nil {
+		daemons.up = map[string]bool{}
+	}
+
+	return daemons.up
+}
+
+// DaemonGone records that name's supervisor ended: nobody wants it running any more (the
+// integration was switched off, snapclient was parked, soundtapd stops).
+func DaemonGone(name string) {
+	daemons.mu.Lock()
+	defer daemons.mu.Unlock()
+
+	delete(daemons.up, name)
+}
+
+// DaemonsUp is, for each daemon a supervisor runs now, whether it is running, a copy.
+func DaemonsUp() map[string]bool {
+	daemons.mu.Lock()
+	defer daemons.mu.Unlock()
+
+	out := make(map[string]bool, len(daemons.up))
+	maps.Copy(out, daemons.up)
+
+	return out
 }
 
 // DaemonRestarted records that the supervisor started name again after it exited on its
@@ -180,6 +227,6 @@ func Reset() {
 	}
 
 	daemons.mu.Lock()
-	daemons.restarts, daemons.loops, daemons.resting = nil, nil, nil
+	daemons.restarts, daemons.loops, daemons.resting, daemons.up = nil, nil, nil, nil
 	daemons.mu.Unlock()
 }

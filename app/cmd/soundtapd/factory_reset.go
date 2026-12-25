@@ -57,6 +57,7 @@ func factoryReset(
 		filepath.Join(home, "presets.json.settings.tmp"),
 		filepath.Join(home, "recent.json"), // listening history is the owner's
 		filepath.Join(home, "favorites.json"),
+		filepath.Join(home, "selftest.json"), // a notice for the owner before
 		filepath.Join(home, "podcasts.json"),
 		filepath.Join(home, "scenes.json"),
 		filepath.Join(home, stockPendingName), // stock's presets must not come back after a reset

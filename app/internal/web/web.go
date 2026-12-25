@@ -249,6 +249,10 @@ type Server struct {
 	sceneStop      context.CancelCauseFunc // ends the newest start of a scene
 	pairs          *pairedClients          // API clients paired with a press (POST /api/pair)
 	presetsLoadErr func() error            // what opening presets.json found; nil = not wired
+	// followAtStart is the leader this speaker followed when soundtapd started; selfTestMu
+	// orders the self-test's writes (ADR 0158).
+	followAtStart string
+	selfTestMu    sync.Mutex
 
 	// sleep is the in-memory sleep timer (sleep.go); sleepUnit is one of its minutes,
 	// zero meaning time.Minute, so tests can run one without waiting for it.

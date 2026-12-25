@@ -337,6 +337,14 @@ func serveUntilDone(ctx context.Context, target *serveTarget, log *slog.Logger) 
 		goSafe("confirmBoot", func() { confirmBoot(ctx, target.webSrv, gate, checks, log.With("comp", "boot")) })
 	}
 
+	if onFirmware() && !devMode.Load() {
+		up := time.Now()
+
+		goSafe("selfTest", func() {
+			selfTestAfterUpdate(ctx, target.webSrv, gate, up, target.pump, log.With("comp", "selftest"))
+		})
+	}
+
 	if onFirmware() {
 		healthy := speakerHealthy("http://127.0.0.1:"+port+"/api/version", target.pump, pumpRest)
 

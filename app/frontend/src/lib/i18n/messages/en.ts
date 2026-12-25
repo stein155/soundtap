@@ -703,6 +703,22 @@ const en = {
   crashReportFound: 'This speaker has crashed. Reporting it helps get it fixed.',
   crashReportAction: 'Report this crash',
   crashReportDismiss: 'Dismiss',
+  selfTestOk: 'Update to {version}: all OK.',
+  selfTestFailed: 'Update to {version}: not everything works.',
+  selfTest_soundtapd:
+    'SoundTap restarted by itself after the update. If it happens again, send the support bundle with a bug report.',
+  selfTest_audio: 'The sound did not start. Restart the speaker.',
+  selfTest_wifi: 'The speaker is not on its Wi-Fi network. Open Wi-Fi and pick the network again.',
+  selfTest_spotify: 'Spotify Connect is not running. Restart the speaker.',
+  selfTest_airplay: 'AirPlay is not running. Restart the speaker.',
+  selfTest_bluetooth:
+    'Bluetooth did not come up. Unplug the speaker for a minute and plug it in again.',
+  selfTest_multiroom: 'Playing in a group is not running. Restart the speaker.',
+  selfTest_clock:
+    'The speaker has no time from the internet yet, so alarms wait. Check that the Wi-Fi network has internet.',
+  selfTest_settings:
+    'Some settings or presets could not be read. Send the support bundle with a bug report.',
+  selfTest_group: 'The speaker left its group. Add it to the group again.',
   crashReportTitle: 'Report a crash',
   crashReportPreview:
     'This speaker has crashed. This report is sent only when you submit it on GitHub yourself.',

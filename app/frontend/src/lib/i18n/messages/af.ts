@@ -716,6 +716,23 @@ const af: Messages = {
     'Hierdie luidspreker het ineengestort. As jy dit rapporteer, kan die fout reggemaak word.',
   crashReportAction: 'Rapporteer hierdie ineenstorting',
   crashReportDismiss: 'Ignoreer',
+  selfTestOk: 'Opdatering na {version}: alles in orde.',
+  selfTestFailed: 'Opdatering na {version}: nie alles werk nie.',
+  selfTest_soundtapd:
+    'SoundTap het ná die opdatering vanself herbegin. As dit weer gebeur, stuur die ondersteuningsbundel saam met ’n foutverslag.',
+  selfTest_audio: 'Die klank het nie begin nie. Herbegin die luidspreker.',
+  selfTest_wifi:
+    'Die luidspreker is nie op sy Wi-Fi-netwerk nie. Maak Wi-Fi oop en kies die netwerk weer.',
+  selfTest_spotify: 'Spotify Connect loop nie. Herbegin die luidspreker.',
+  selfTest_airplay: 'AirPlay loop nie. Herbegin die luidspreker.',
+  selfTest_bluetooth:
+    'Bluetooth het nie aangeskakel nie. Trek die luidspreker vir ’n minuut uit en prop dit weer in.',
+  selfTest_multiroom: 'Speel in ’n groep loop nie. Herbegin die luidspreker.',
+  selfTest_clock:
+    'Die luidspreker het nog nie die tyd van die internet nie, so wekkers wag. Kyk of die Wi-Fi-netwerk internet het.',
+  selfTest_settings:
+    'Sommige instellings of voorafstellings kon nie gelees word nie. Stuur die ondersteuningsbundel saam met ’n foutverslag.',
+  selfTest_group: 'Die luidspreker het sy groep verlaat. Voeg dit weer by die groep.',
   crashReportTitle: 'Rapporteer ineenstorting',
   crashReportPreview:
     'Hierdie luidspreker het ineengestort. Hierdie verslag word eers gestuur wanneer jy dit self op GitHub indien.',

@@ -713,6 +713,22 @@ const sl: Messages = {
   crashReportFound: 'Ta zvočnik se je sesul. Če to sporočite, pomagate napako odpraviti.',
   crashReportAction: 'Sporoči to sesutje',
   crashReportDismiss: 'Opusti',
+  selfTestOk: 'Posodobitev na {version}: vse v redu.',
+  selfTestFailed: 'Posodobitev na {version}: ne deluje vse.',
+  selfTest_soundtapd:
+    'SoundTap se je po posodobitvi sam znova zagnal. Če se ponovi, pošljite paket za podporo s poročilom o napaki.',
+  selfTest_audio: 'Zvok se ni zagnal. Znova zaženite zvočnik.',
+  selfTest_wifi: 'Zvočnik ni v svojem omrežju Wi-Fi. Odprite Wi-Fi in znova izberite omrežje.',
+  selfTest_spotify: 'Spotify Connect ne teče. Znova zaženite zvočnik.',
+  selfTest_airplay: 'AirPlay ne teče. Znova zaženite zvočnik.',
+  selfTest_bluetooth:
+    'Bluetooth se ni zagnal. Za minuto izključite zvočnik iz vtičnice in ga znova priključite.',
+  selfTest_multiroom: 'Predvajanje v skupini ne teče. Znova zaženite zvočnik.',
+  selfTest_clock:
+    'Zvočnik še nima časa z interneta, zato budilke čakajo. Preverite, ali ima omrežje Wi-Fi internet.',
+  selfTest_settings:
+    'Nekaterih nastavitev ali prednastavitev ni bilo mogoče prebrati. Pošljite paket za podporo s poročilom o napaki.',
+  selfTest_group: 'Zvočnik je zapustil svojo skupino. Znova ga dodajte v skupino.',
   crashReportTitle: 'Sporoči sesutje',
   crashReportPreview:
     'Ta zvočnik se je sesul. Poročilo se pošlje šele, ko ga sami oddate na GitHubu.',

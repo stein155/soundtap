@@ -46,6 +46,9 @@ func routeAccess() map[string]string {
 		// and without its logs; recording one as reported or dismissed only ends the offer
 		// (ADR 0126).
 		"GET /api/crash-report": open, "POST /api/crash-report": open,
+		// The self-test after an update, which holds only check ids; marking it seen only ends
+		// the notice (ADR 0158).
+		"GET /api/selftest": open, "POST /api/selftest/seen": open,
 		"GET /api/upnp/servers": open, "GET /api/upnp/browse": open,
 
 		// Fetches on the owner's behalf. The logo and TuneIn proxies refuse non-public hosts.

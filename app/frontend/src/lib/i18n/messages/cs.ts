@@ -710,6 +710,22 @@ const cs: Messages = {
   crashReportFound: 'Software tohoto reproduktoru spadl. Nahlášením pomůžete chybu opravit.',
   crashReportAction: 'Nahlásit tento pád',
   crashReportDismiss: 'Zavřít',
+  selfTestOk: 'Aktualizace na {version}: vše v pořádku.',
+  selfTestFailed: 'Aktualizace na {version}: ne všechno funguje.',
+  selfTest_soundtapd:
+    'SoundTap se po aktualizaci sám restartoval. Pokud se to stane znovu, pošlete balíček podpory s hlášením chyby.',
+  selfTest_audio: 'Zvuk se nespustil. Restartujte reproduktor.',
+  selfTest_wifi: 'Reproduktor není ve své síti Wi-Fi. Otevřete Wi-Fi a vyberte síť znovu.',
+  selfTest_spotify: 'Spotify Connect neběží. Restartujte reproduktor.',
+  selfTest_airplay: 'AirPlay neběží. Restartujte reproduktor.',
+  selfTest_bluetooth:
+    'Bluetooth se nespustil. Odpojte reproduktor na minutu ze zásuvky a znovu ho zapojte.',
+  selfTest_multiroom: 'Přehrávání ve skupině neběží. Restartujte reproduktor.',
+  selfTest_clock:
+    'Reproduktor zatím nemá čas z internetu, takže budíky čekají. Zkontrolujte, že síť Wi-Fi má internet.',
+  selfTest_settings:
+    'Některá nastavení nebo předvolby nešlo načíst. Pošlete balíček podpory s hlášením chyby.',
+  selfTest_group: 'Reproduktor opustil svou skupinu. Přidejte ho do skupiny znovu.',
   crashReportTitle: 'Nahlásit pád',
   crashReportPreview:
     'Tento reproduktor spadl. Hlášení se odešle, teprve když ho sami odešlete na GitHubu.',

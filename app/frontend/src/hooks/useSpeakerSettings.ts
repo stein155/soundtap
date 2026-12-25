@@ -87,6 +87,7 @@ function useReads(speaker: string) {
         refreshResource('bluetooth', speaker),
         refreshResource('version', speaker),
         refreshResource('crash', speaker),
+        refreshResource('selftest', speaker),
       ]),
       new Promise((resolve) => {
         timer = setTimeout(resolve, REST_WAIT_MS);
@@ -120,7 +121,7 @@ function useReads(speaker: string) {
   const retry = async () => {
     if (!(await refreshResource('settings', speaker))) return;
     setReached((r) => (r.speaker === speaker ? { speaker, state: 'answered' } : r));
-    for (const kind of ['presets', 'bluetooth', 'version', 'crash'] as const)
+    for (const kind of ['presets', 'bluetooth', 'version', 'crash', 'selftest'] as const)
       void refreshResource(kind, speaker);
   };
   const state = reached.speaker === speaker ? reached.state : 'loading';

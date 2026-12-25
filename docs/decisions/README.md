@@ -128,3 +128,4 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0155](0155-sleep-timer-fades-out-the-whole-group.md) | The sleep timer fades out the whole group over its last half minute | proposed |
 | [0156](0156-maximum-volume-per-speaker.md) | A maximum volume per speaker holds for every source, key and controller | accepted |
 | [0157](0157-what-is-wrong-in-plain-words.md) | The speaker says what is wrong as checks the app words in plain language | accepted |
+| [0158](0158-self-test-after-an-update.md) | A speaker checks itself once after an update, read-only, and tells the owner plainly | accepted |

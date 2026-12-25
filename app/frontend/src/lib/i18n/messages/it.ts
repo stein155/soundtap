@@ -716,6 +716,22 @@ const it: Messages = {
     'Questo diffusore ha avuto un arresto anomalo. Segnalarlo aiuta a risolvere il problema.',
   crashReportAction: 'Segnala questo arresto anomalo',
   crashReportDismiss: 'Ignora',
+  selfTestOk: 'Aggiornamento a {version}: tutto a posto.',
+  selfTestFailed: 'Aggiornamento a {version}: non tutto funziona.',
+  selfTest_soundtapd:
+    'SoundTap si è riavviato da solo dopo l’aggiornamento. Se succede di nuovo, invia il pacchetto di supporto con una segnalazione di bug.',
+  selfTest_audio: 'L’audio non è partito. Riavvia il diffusore.',
+  selfTest_wifi: 'Il diffusore non è sulla sua rete Wi-Fi. Apri Wi-Fi e scegli di nuovo la rete.',
+  selfTest_spotify: 'Spotify Connect non è attivo. Riavvia il diffusore.',
+  selfTest_airplay: 'AirPlay non è attivo. Riavvia il diffusore.',
+  selfTest_bluetooth:
+    'Il Bluetooth non si è avviato. Scollega il diffusore per un minuto e ricollegalo.',
+  selfTest_multiroom: 'La riproduzione in gruppo non è attiva. Riavvia il diffusore.',
+  selfTest_clock:
+    'Il diffusore non ha ancora l’ora da internet, quindi le sveglie aspettano. Controlla che la rete Wi-Fi abbia internet.',
+  selfTest_settings:
+    'Alcune impostazioni o preset non sono stati letti. Invia il pacchetto di supporto con una segnalazione di bug.',
+  selfTest_group: 'Il diffusore ha lasciato il suo gruppo. Aggiungilo di nuovo al gruppo.',
   crashReportTitle: 'Segnala un arresto anomalo',
   crashReportPreview:
     'Questo diffusore si è arrestato in modo anomalo. La segnalazione viene inviata solo quando la invii tu su GitHub.',

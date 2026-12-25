@@ -711,6 +711,21 @@ const da: Messages = {
     'Denne højttaler er gået ned. Hvis du rapporterer det, kan fejlen blive rettet.',
   crashReportAction: 'Rapporter dette nedbrud',
   crashReportDismiss: 'Luk',
+  selfTestOk: 'Opdatering til {version}: alt er OK.',
+  selfTestFailed: 'Opdatering til {version}: ikke alt virker.',
+  selfTest_soundtapd:
+    'SoundTap genstartede af sig selv efter opdateringen. Sker det igen, så send supportpakken med en fejlrapport.',
+  selfTest_audio: 'Lyden startede ikke. Genstart højttaleren.',
+  selfTest_wifi: 'Højttaleren er ikke på sit Wi-Fi-netværk. Åbn Wi-Fi, og vælg netværket igen.',
+  selfTest_spotify: 'Spotify Connect kører ikke. Genstart højttaleren.',
+  selfTest_airplay: 'AirPlay kører ikke. Genstart højttaleren.',
+  selfTest_bluetooth: 'Bluetooth startede ikke. Tag stikket ud i et minut, og sæt det i igen.',
+  selfTest_multiroom: 'Afspilning i en gruppe kører ikke. Genstart højttaleren.',
+  selfTest_clock:
+    'Højttaleren har endnu ikke tiden fra internettet, så alarmer venter. Tjek at Wi-Fi-netværket har internet.',
+  selfTest_settings:
+    'Nogle indstillinger eller forvalg kunne ikke læses. Send supportpakken med en fejlrapport.',
+  selfTest_group: 'Højttaleren forlod sin gruppe. Føj den til gruppen igen.',
   crashReportTitle: 'Rapporter nedbrud',
   crashReportPreview:
     'Denne højttaler er gået ned. Rapporten sendes først, når du selv indsender den på GitHub.',

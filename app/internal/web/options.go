@@ -155,6 +155,7 @@ func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd p
 	srv.recovery = install.LoadRecovery(opts.Home, flash.ReadCmdline)
 	srv.snapControl = snapcontrol.New(srv.snapcastRows, opts.Log.With("comp", "snapcontrol"))
 	srv.configure(&opts)
+	srv.followAtStart = srv.followedHost()
 
 	return srv
 }

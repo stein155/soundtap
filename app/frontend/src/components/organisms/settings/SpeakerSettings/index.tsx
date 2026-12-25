@@ -10,6 +10,7 @@ import { SaveBar } from '../../../molecules/SaveBar';
 import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { FactoryReset } from '../SystemSettings';
 import { CrashNotice } from '../CrashReport';
+import { SelfTestNotice } from '../SelfTest';
 import { TrialCard } from '../../TrialSheet/notice';
 import { useTrial } from '../../../../hooks/trials';
 import { useSpeakerSettings } from '../../../../hooks/useSpeakerSettings';
@@ -148,6 +149,7 @@ export function SpeakerSettings({
   return (
     <>
       <TrialCard speaker={speaker} />
+      <SelfTestNotice speaker={speaker} />
       <CrashNotice speaker={speaker} enabled={!trial && (crashOn ?? settings.crashReports)} />
       <ModelNotes untested={settings.untested === true} preview={settings.preview === true} />
       {error !== '' && (

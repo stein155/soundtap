@@ -63,6 +63,7 @@ func (s *Server) debugText(r *http.Request) string {
 	s.writeDebugNetwork(&out, r)
 	s.writeDebugResources(&out, r)
 	s.writeDebugBoot(&out)
+	s.writeDebugSelfTest(&out)
 	s.writeDebugAudio(&out, r)
 	s.writeDebugSnapcast(&out, r)
 	out.WriteString("\n== discovery ==\n")
@@ -110,41 +111,57 @@ func (s *Server) debugText(r *http.Request) string {
 func (s *Server) writeDebugStores(out *strings.Builder) {
 	out.WriteString("\n== on-box stores ==\n")
 
-	line := func(name string, err error) {
+	for _, store := range s.storeLoadErrs() {
 		status := "ok"
-		if err != nil {
-			status = err.Error()
+		if store.err != nil {
+			status = store.err.Error()
 		}
 
-		fmt.Fprintf(out, "%-10s : %s\n", name, status)
+		fmt.Fprintf(out, "%-10s : %s\n", store.name, status)
 	}
+}
+
+// storeLoad is what opening one on-box store found: nil when it read.
+type storeLoad struct {
+	name string
+	err  error
+}
+
+// storeLoadErrs is what opening each on-box store found, for the support bundle and the
+// self-test after an update.
+func (s *Server) storeLoadErrs() []storeLoad {
+	var out []storeLoad
+
+	add := func(name string, err error) { out = append(out, storeLoad{name, err}) }
 	if s.settings != nil {
-		line("settings", s.settings.LoadErr())
+		add("settings", s.settings.LoadErr())
 	}
 
 	if s.presetsLoadErr != nil {
-		line("presets", s.presetsLoadErr())
+		add("presets", s.presetsLoadErr())
 	}
 
 	if s.recentStore != nil {
-		line("recent", s.recentStore.LoadErr())
+		add("recent", s.recentStore.LoadErr())
 	}
 
 	if s.favoritesStore != nil {
-		line("favorites", s.favoritesStore.LoadErr())
+		add("favorites", s.favoritesStore.LoadErr())
 	}
 
 	if s.podcasts != nil {
-		line("podcasts", s.podcasts.Store().LoadErr())
+		add("podcasts", s.podcasts.Store().LoadErr())
 	}
 
 	if s.scenes != nil {
-		line("scenes", s.scenes.LoadErr())
+		add("scenes", s.scenes.LoadErr())
 	}
 
 	if s.pairs != nil {
-		line("paired", s.pairs.LoadErr())
+		add("paired", s.pairs.LoadErr())
 	}
+
+	return out
 }
 
 func (s *Server) writeDebugHeader(out *strings.Builder, r *http.Request) {

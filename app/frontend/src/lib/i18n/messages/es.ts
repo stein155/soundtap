@@ -716,6 +716,22 @@ const es: Messages = {
   crashReportFound: 'Este altavoz ha fallado. Si lo notificas, ayudas a que se corrija.',
   crashReportAction: 'Notificar este fallo',
   crashReportDismiss: 'Descartar',
+  selfTestOk: 'Actualización a {version}: todo bien.',
+  selfTestFailed: 'Actualización a {version}: no todo funciona.',
+  selfTest_soundtapd:
+    'SoundTap se reinició solo después de la actualización. Si vuelve a pasar, envía el paquete de soporte con un informe de error.',
+  selfTest_audio: 'El sonido no se inició. Reinicia el altavoz.',
+  selfTest_wifi: 'El altavoz no está en su red Wi-Fi. Abre Wi-Fi y elige la red de nuevo.',
+  selfTest_spotify: 'Spotify Connect no está en marcha. Reinicia el altavoz.',
+  selfTest_airplay: 'AirPlay no está en marcha. Reinicia el altavoz.',
+  selfTest_bluetooth:
+    'El Bluetooth no se inició. Desenchufa el altavoz un minuto y vuelve a enchufarlo.',
+  selfTest_multiroom: 'La reproducción en grupo no está en marcha. Reinicia el altavoz.',
+  selfTest_clock:
+    'El altavoz aún no tiene la hora de internet, así que las alarmas esperan. Comprueba que la red Wi-Fi tiene internet.',
+  selfTest_settings:
+    'No se pudieron leer algunos ajustes o presintonías. Envía el paquete de soporte con un informe de error.',
+  selfTest_group: 'El altavoz salió de su grupo. Vuelve a añadirlo al grupo.',
   crashReportTitle: 'Notificar un fallo',
   crashReportPreview:
     'Este altavoz ha fallado. El informe solo se envía cuando lo mandas tú desde GitHub.',

@@ -133,6 +133,8 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("GET /api/debug", s.debugBundle)
 	mux.HandleFunc("GET /api/health", s.healthInfo)
 	mux.HandleFunc("GET /api/checks", s.getChecks)
+	mux.HandleFunc("GET /api/selftest", s.getSelfTest)
+	mux.HandleFunc("POST /api/selftest/seen", s.selfTestSeen)
 	mux.HandleFunc("GET /api/crash-report", s.getCrashReport)
 	mux.HandleFunc("POST /api/crash-report", s.postCrashReport)
 	mux.HandleFunc("POST "+crashReportsOnPath, s.enableCrashReports)
