@@ -46,6 +46,8 @@ export interface Household {
   // `devicesWant` is the newest revision announced, `devicesRev` the one a read confirmed.
   devicesRev: string | undefined;
   devicesWant: string | undefined;
+  // Whether `devices` is a list this page read, not the rooms kept from its last visit.
+  devicesRead: boolean;
 }
 
 export type HouseholdRef = RefObject<Household>;
@@ -72,6 +74,7 @@ export function useHousehold(devices: SpeakerDevice[], skip: string | null): Hou
     pushedFollowers: {},
     devicesRev: undefined,
     devicesWant: undefined,
+    devicesRead: false,
   });
   useEffect(() => {
     householdRef.current.devices = devices;

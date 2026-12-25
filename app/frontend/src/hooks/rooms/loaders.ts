@@ -42,14 +42,19 @@ async function selfWithoutRegistry(): Promise<SpeakerDevice> {
 // Every speaker in the household by name, so a card never jumps when discovery answers in a
 // different order or another speaker serves the page.
 // `known` is the last list: a registry read that fails (a timeout) keeps it, so the other
-// rooms do not vanish for a poll. Only with nothing known yet is the speaker taken for an
-// older one without a registry, the only room.
-async function discoverSpeakers(known: SpeakerDevice[]): Promise<SpeakerDevice[] | null> {
+// rooms do not vanish for a poll. So does a list without the speaker that answered it,
+// which could not read its own state, once this page has read one (`read`): taken for one
+// without a registry, it became a room without an id, reached and named through whichever
+// speaker answers soundtap.local next. Before that, the speaker is taken for an older one
+// without a registry.
+async function discoverSpeakers(
+  known: SpeakerDevice[],
+  read: boolean
+): Promise<SpeakerDevice[] | null> {
   const list = await getDevices().catch(() => null);
-  if (!list && known.length > 0) return null;
-  const all =
-    list?.some((d) => d.self) === true ? list : [await selfWithoutRegistry(), ...(list ?? [])];
-  return all.sort(byName);
+  if (list?.some((d) => d.self) === true) return list.sort(byName);
+  if (list ? read : known.length > 0) return null;
+  return [await selfWithoutRegistry(), ...(list ?? [])].sort(byName);
 }
 
 // Who follows whom among `list`, from each leader's snapserver or, where given, from what
@@ -113,13 +118,15 @@ export function useRoomLoaders(householdRef: HouseholdRef, set: RoomSetters): Ro
     householdRef.current.devicesSeq += 1;
     const seq = householdRef.current.devicesSeq;
     const want = householdRef.current.devicesWant;
-    const list = await discoverSpeakers(householdRef.current.devices);
+    const { devices, devicesRead } = householdRef.current;
+    const list = await discoverSpeakers(devices, devicesRead);
     // A failed read keeps the last list and the revision unconfirmed, so the poll retries.
     if (!list) return;
     if (seq !== householdRef.current.devicesSeq) return; // a newer read is on its way
     // Now, not after the render: refresh() polls state right after this resolves,
     // and with the old list the first poll asked nobody.
     householdRef.current.devices = list;
+    householdRef.current.devicesRead = true;
     householdRef.current.devicesRev = want;
     setDevices(list);
     setLoaded(true);

@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- When a speaker was busy and could not read its own state, the app could show it as a room without a name or under another speaker's name, and an update or change made there went to whichever speaker answered `soundtap.local` at that moment; the update screen could then name the other speaker. The app now keeps the list it had until that speaker answers again.
+
 ## [v0.1.0-alpha.51] - 2026-12-25
 
 ### Added
