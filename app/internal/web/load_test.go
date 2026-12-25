@@ -70,6 +70,12 @@ func TestParallelClientsGetPromptAnswers(t *testing.T) {
 
 	transport = transport.Clone()
 	transport.MaxIdleConnsPerHost = clients
+	// No more than that either: a request that found no idle connection dialed one, then took
+	// another client's connection that came back meanwhile, and the dialed one was pooled or
+	// closed as a spare. A busy runner counted 34 or 35 for the 16 clients that way (CI,
+	// 2026-12-23 and 24) with every answer kept alive. Capped, no dial starts while all 16
+	// exist, and only a connection the server closed makes another.
+	transport.MaxConnsPerHost = clients
 	client := &http.Client{Transport: transport, Timeout: 2 * bound}
 
 	t.Cleanup(transport.CloseIdleConnections)
