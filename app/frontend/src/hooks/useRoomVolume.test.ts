@@ -80,4 +80,34 @@ describe('useRoomVolume', () => {
     expect(api.setVolume).not.toHaveBeenCalled();
     expect(result.current.volumeStamp('a')).not.toBe(stamp);
   });
+
+  // A speaker holds a level under its owner's maximum volume (ADR 0156), and pushes nothing when
+  // that leaves its level as it was: the row shows the level the speaker answers it set.
+  it('shows another room at the level its maximum volume held it to', async () => {
+    const api = await import('../lib/api');
+    vi.mocked(api.setVolume).mockImplementation(async () => Promise.resolve({ volume: 40 }));
+    const patch = vi.fn();
+    const s = group(['a', 'b'], 40, vi.fn(), patch);
+    const { result } = renderHook(() => useRoomVolume(s, false));
+    result.current.setRoomVolume(must(s.members[0], 'the follower'), 80);
+    expect(patch).toHaveBeenCalledWith('b', { volume: 80 });
+    await vi.waitFor(() => expect(patch).toHaveBeenLastCalledWith('b', { volume: 40 }));
+  });
+
+  it('leaves a room alone when the answer is to a level it has since moved on from', async () => {
+    const api = await import('../lib/api');
+    const answers: ((body: unknown) => void)[] = [];
+    vi.mocked(api.setVolume).mockImplementation(
+      async () => new Promise((done) => answers.push(done))
+    );
+    const patch = vi.fn();
+    const s = group(['a', 'b'], 40, vi.fn(), patch);
+    const { result } = renderHook(() => useRoomVolume(s, false));
+    const follower = must(s.members[0], 'the follower');
+    result.current.setRoomVolume(follower, 80);
+    result.current.showRoomVolume(follower, 0);
+    must(answers[0], 'the write')({ volume: 40 });
+    await new Promise((done) => setTimeout(done, 10));
+    expect(patch).toHaveBeenLastCalledWith('b', { volume: 0 });
+  });
 });
