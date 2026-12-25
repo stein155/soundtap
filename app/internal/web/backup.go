@@ -565,8 +565,9 @@ func (s *Server) factoryReset(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "reset"})
 }
 
-// CloseHistory closes the recent list, the favorites, the podcasts and the scenes, which a factory reset removes:
-// a write after it is refused instead of bringing their files back.
+// CloseHistory closes the recent list, the favorites, the podcasts, the scenes, the paired
+// clients and the outputs, which a factory reset removes: a write after it is refused
+// instead of bringing their files back.
 func (s *Server) CloseHistory() error {
 	if s == nil {
 		return nil
@@ -588,6 +589,12 @@ func (s *Server) CloseHistory() error {
 	if s.scenes != nil {
 		errs = append(errs, s.scenes.Close())
 	}
+
+	if s.outputs != nil {
+		errs = append(errs, s.outputs.Close())
+	}
+
+	errs = append(errs, s.pairs.close())
 
 	return errors.Join(errs...)
 }

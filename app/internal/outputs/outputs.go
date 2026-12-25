@@ -168,6 +168,10 @@ type Hub struct {
 	dirty    bool // the file is behind
 	active   bool // what Changed was last called for
 	scratch  [audio.BlockBytes]byte
+
+	// saveMu holds a write of the file, and closed (Close) stops the next ones.
+	saveMu sync.Mutex
+	closed bool
 }
 
 // Write writes devices as the outputs file at path.
@@ -405,6 +409,17 @@ func (h *Hub) Forget(output string) error {
 	return nil
 }
 
+// Close stops the writes of the outputs file, so a factory reset that removes it cannot have
+// it written back before the restart; a write under way ends first. The outputs play on.
+func (h *Hub) Close() error {
+	h.saveMu.Lock()
+	defer h.saveMu.Unlock()
+
+	h.closed = true
+
+	return nil
+}
+
 // devicesLocked is Devices for a caller that holds mu.
 func (h *Hub) devicesLocked() []Device {
 	devices := make([]Device, 0, len(h.devices))
@@ -526,6 +541,13 @@ func (h *Hub) countOn() int {
 
 // save writes the outputs file. Only Run calls it.
 func (h *Hub) save() {
+	h.saveMu.Lock()
+	defer h.saveMu.Unlock()
+
+	if h.closed {
+		return
+	}
+
 	// One look: a change that lands after it marks the file behind again.
 	h.mu.Lock()
 	devices := h.devicesLocked()

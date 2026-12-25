@@ -70,6 +70,7 @@ type pairedClients struct {
 	path    string
 	clients []pairedClient
 	loadErr error
+	closed  bool // by a factory reset: the file is not written again
 }
 
 func openPairedClients(path string) *pairedClients {
@@ -104,10 +105,32 @@ func (pc *pairedClients) writable() error {
 }
 
 func (pc *pairedClients) save() error {
+	if pc.closed {
+		return errPairsClosed
+	}
+
 	err := atomicjson.Write(pc.path, pc.clients, pairedFileMode)
 	if err != nil {
 		return fmt.Errorf("save paired clients: %w", err)
 	}
+
+	return nil
+}
+
+// errPairsClosed is a write after close.
+var errPairsClosed = errors.New("paired clients closed for a factory reset")
+
+// close stops every later write of the file, so a factory reset that removes it cannot have
+// it written back (a lastUsed) before the restart.
+func (pc *pairedClients) close() error {
+	if pc == nil {
+		return nil
+	}
+
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+
+	pc.closed = true
 
 	return nil
 }

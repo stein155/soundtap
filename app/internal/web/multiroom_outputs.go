@@ -27,6 +27,8 @@ type Outputs interface {
 	SetVolume(ctx context.Context, id string, percent int, muted bool) error
 	SetDelay(id string, delayMS int) error
 	Forget(id string) error
+	// Close stops the writes of the outputs file, before a factory reset removes it.
+	Close() error
 }
 
 // SetOutputs hands the outputs over. Call before serving starts.
