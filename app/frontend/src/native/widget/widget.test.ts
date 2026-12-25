@@ -212,6 +212,24 @@ describe('a widget on the home screen', () => {
     expect(asked.filter((a) => a.includes('/spotify/'))).toEqual([]);
   });
 
+  it('pauses a podcast with the speaker’s own key, and plays it again', async () => {
+    const episode = {
+      source: 'UPNP',
+      station: 'De Ochtend',
+      track: 'Kerst',
+      podcast: { feed: 'https://pod.example/feed', episode: 'e2' },
+    };
+    now = { ...episode, playStatus: 'PLAY_STATE' };
+    await send({ widgetAction: 'WIDGET_ADDED' });
+    await send({ clickAction: 'BUTTON' }, SMALL);
+    expect(sent).toEqual([{ key: 'PAUSE' }]);
+    now = { ...episode, playStatus: 'PAUSE_STATE' };
+    await send({ widgetAction: 'WIDGET_UPDATE' });
+    await send({ clickAction: 'BUTTON' }, SMALL);
+    expect(sent).toEqual([{ key: 'PAUSE' }, { key: 'PLAY' }]);
+    expect(asked.filter((a) => a.includes('/spotify/') || a.endsWith('/stop'))).toEqual([]);
+  });
+
   it('asks a speaker again at a tap on retry, and says so meanwhile', async () => {
     await send({ widgetAction: 'WIDGET_ADDED' });
     away = true;
