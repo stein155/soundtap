@@ -15,10 +15,12 @@ import (
 
 // The sleep timer's fade-out (ADR 0155). Over the last half minute of a timer the volume
 // goes down step by step to 0, on this speaker and on every speaker that follows it, so the
-// music ends softly instead of being cut off. Once the timer is over -- by its own standby,
-// any other standby, a cancel or a new timer -- each speaker gets back the level it had,
-// unless someone set another meanwhile. Standby keeps the level, so the next morning starts
-// where the evening did, not at 0.
+// music ends softly instead of being cut off. Once the timer has turned the speaker off --
+// or another standby, a cancel or a new timer ended it -- each speaker gets back the level
+// it had, unless someone set another meanwhile. Standby keeps the level, so the next
+// morning starts where the evening did, not at 0. A timer whose standby keeps failing
+// leaves the music faded: turning it back up at night is worse than silence, and the next
+// standby or timer gives the levels back.
 //
 // A leader's volume reaches its followers' sound only on some models (the master volume in
 // the PCM before the snapserver tap, not in the codec), so the followers are faded each on
@@ -27,17 +29,21 @@ import (
 const (
 	// sleepFadeSteps is how often a fade sets the volume: once a second on the speaker.
 	sleepFadeSteps = 30
-	// sleepPeerTimeout bounds one call to a follower during a fade: a slow one must not
-	// hold up the steps of the rest.
+	// sleepPeerTimeout bounds one call to a follower during a fade or its restore: a slow
+	// one must not hold up the rest.
 	sleepPeerTimeout = 2 * time.Second
-	// sleepRestoreTimeout bounds giving the levels back.
-	sleepRestoreTimeout = 10 * time.Second
+	// sleepRestoreTimeout bounds giving this speaker's level back.
+	sleepRestoreTimeout = 5 * time.Second
 	// sleepFadeShare is the share of the timer's last minute the fade takes: a half.
 	sleepFadeShare = 2
 )
 
-// fadedLevel is one speaker's level before the fade and the one the fade set last.
-type fadedLevel struct{ from, at int }
+// fadedLevel is one speaker's level before the fade, the one the fade set last, and the
+// one it last tried to set: a follower may have taken a level whose answer was lost.
+type fadedLevel struct{ from, at, tried int }
+
+// ours is whether level is one the fade set.
+func (l *fadedLevel) ours(level int) bool { return level == l.at || level == l.tried }
 
 // sleepFade is the fade that runs, or ran and has not given the levels back yet.
 type sleepFade struct {
@@ -45,6 +51,12 @@ type sleepFade struct {
 	active bool
 	lead   *fadedLevel            // this speaker; nil when muted or at 0
 	peers  map[string]*fadedLevel // the followers, by API base
+}
+
+// volumeSwapper is a backend that sets a level only if the stored one is still the one
+// expected, and never ends a mute (speakerstate.Speaker.SwapVolume).
+type volumeSwapper interface {
+	SwapVolume(ctx context.Context, expect, level int) (bool, error)
 }
 
 // sleepMinute is one of the timer's minutes: time.Minute, shorter in tests.
@@ -56,12 +68,20 @@ func (s *Server) sleepMinute() time.Duration {
 	return time.Minute
 }
 
-// sleepFadeFor is how long the fade lasts: the last half of the timer's last minute.
-func (s *Server) sleepFadeFor() time.Duration { return s.sleepMinute() / sleepFadeShare }
+// sleepFadeFor is how long the fade lasts: the last half of the timer's last minute, or
+// what a test sets.
+func (s *Server) sleepFadeFor() time.Duration {
+	if s.sleepFadeLen > 0 {
+		return s.sleepFadeLen
+	}
 
-// fadeOut fades this speaker and its followers to 0 over span and returns when span is up or ctx
-// is over. Somebody who sets this speaker's volume or mutes it during the fade takes over:
-// the fade stops turning down, and the timer still runs out at its end.
+	return s.sleepMinute() / sleepFadeShare
+}
+
+// fadeOut fades this speaker and its followers to 0 over span and returns when span is up
+// or ctx is over. Somebody who sets this speaker's volume or mutes it during the fade takes
+// over: the fade stops turning down, and the timer still runs out at its end. A follower
+// set or muted by hand drops out of the fade on its own.
 func (s *Server) fadeOut(ctx context.Context, span time.Duration) {
 	ctx = speaker.WithOrigin(ctx, "sleep", "")
 	end := time.Now().Add(span)
@@ -90,12 +110,14 @@ func (s *Server) fadeOut(ctx context.Context, span time.Duration) {
 
 // startFade records the levels the fade starts from and reports whether there is anything
 // to fade. A muted speaker, one at 0 and a follower that does not answer are left alone.
+// ponytail: the followers are asked one after another, which a slow one takes off the
+// fade's half minute; ask them at once if groups grow large.
 func (s *Server) startFade(ctx context.Context) bool {
 	var lead *fadedLevel
 
 	level, err := s.backend.Volume(ctx)
 	if err == nil && level > 0 && !muted(s.backend) {
-		lead = &fadedLevel{level, level}
+		lead = &fadedLevel{level, level, level}
 	}
 
 	peers := map[string]*fadedLevel{}
@@ -107,7 +129,7 @@ func (s *Server) startFade(ctx context.Context) bool {
 		cancel()
 
 		if err == nil && peerLevel > 0 && !isMuted {
-			peers[base] = &fadedLevel{peerLevel, peerLevel}
+			peers[base] = &fadedLevel{peerLevel, peerLevel, peerLevel}
 		}
 	}
 
@@ -139,39 +161,79 @@ func (s *Server) fadeStep(ctx context.Context, left, span time.Duration) bool {
 	}
 
 	if lead := fade.lead; lead != nil {
-		level, err := s.backend.Volume(ctx)
-		if err != nil || level != lead.at || muted(s.backend) {
+		if muted(s.backend) {
 			return false // somebody took over
 		}
 
-		if next := sleeptimer.FadeLevel(lead.from, left, span); next != lead.at {
-			if s.backend.SetVolume(ctx, next) != nil {
+		next := sleeptimer.FadeLevel(lead.from, left, span)
+		if next != lead.at {
+			ok, err := s.swapVolume(ctx, lead.at, next)
+			if err != nil || !ok {
 				return false
 			}
 
-			lead.at = next
+			lead.at, lead.tried = next, next
 		}
 	}
 
-	// ponytail: a follower someone turns during the fade is turned down again by the next
-	// step; reading each one back every second would double the calls for a rare case.
 	for base, peer := range fade.peers {
-		next := sleeptimer.FadeLevel(peer.from, left, span)
-		if next == peer.at {
-			continue
+		if ctx.Err() != nil {
+			return false
 		}
 
-		pctx, cancel := context.WithTimeout(ctx, sleepPeerTimeout)
-		err := s.peerNet.post(pctx, base, "/api/volume", map[string]int{"volume": next}, forwardedVolume())
-
-		cancel()
-
-		if err == nil {
-			peer.at = next
+		if !s.stepPeerFade(ctx, base, peer, sleeptimer.FadeLevel(peer.from, left, span)) {
+			delete(fade.peers, base) // set or muted by hand, or gone: no more steps, no restore
 		}
 	}
 
 	return true
+}
+
+// stepPeerFade sets one follower to next if it still has the level the fade gave it and is
+// not muted, and says whether it stays in the fade. The call outlives a cancel of the
+// timer: a level the follower took must be known, or the restore would not recognise it.
+// ponytail: someone can still set the follower between the read and the write; the
+// follower's API has no compare-and-set.
+func (s *Server) stepPeerFade(ctx context.Context, base string, peer *fadedLevel, next int) bool {
+	if next == peer.at {
+		return true
+	}
+
+	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sleepPeerTimeout)
+	defer cancel()
+
+	level, isMuted, err := s.peerNet.volume(pctx, base)
+	if err != nil {
+		return true // try again next step; the restore checks the level itself
+	}
+
+	if isMuted || !peer.ours(level) {
+		return false
+	}
+
+	peer.at, peer.tried = level, next
+
+	err = s.peerNet.post(pctx, base, "/api/volume", map[string]int{"volume": next}, forwardedVolume())
+	if err == nil {
+		peer.at = next
+	}
+
+	return true
+}
+
+// swapVolume sets this speaker to level if it is still at expect, without ending a mute.
+// A backend without SwapVolume gets a read and a write.
+func (s *Server) swapVolume(ctx context.Context, expect, level int) (bool, error) {
+	if b, ok := s.backend.(volumeSwapper); ok {
+		return b.SwapVolume(ctx, expect, level) //nolint:wrapcheck // the caller says what it was for
+	}
+
+	current, err := s.backend.Volume(ctx)
+	if err != nil || current != expect || muted(s.backend) {
+		return false, err //nolint:wrapcheck // as above
+	}
+
+	return true, s.backend.SetVolume(ctx, level) //nolint:wrapcheck // as above
 }
 
 // restoreSleepFadeLater is restoreSleepFade off the caller's goroutine: standby reaches
@@ -179,46 +241,77 @@ func (s *Server) fadeStep(ctx context.Context, left, span time.Duration) bool {
 func (s *Server) restoreSleepFadeLater() { safego.Go("sleep.restore", s.restoreSleepFade) }
 
 // restoreSleepFade gives every faded speaker back the level it had before the fade, if the
-// fade's level is still the one it has: a level someone chose since is the one they want, and
-// a mute is left alone (a higher level would lift it). It does nothing when nothing was faded,
-// so every end of a timer can call it.
-func (s *Server) restoreSleepFade() {
+// fade's level is still the one it has: a level someone chose since is the one they want.
+// This speaker keeps a mute it has; a muted follower is left as it is, since a higher level
+// would lift its mute. It does nothing when nothing was faded, so every end of a timer can
+// call it.
+func (s *Server) restoreSleepFade() { s.giveSleepFade(s.takeSleepFade()) }
+
+// takenFade is a fade taken over for giving its levels back; nil when none was active.
+type takenFade struct {
+	lead  *fadedLevel
+	peers map[string]*fadedLevel
+}
+
+// takeSleepFade ends the fade that is active, if any, and returns it for giveSleepFade. A
+// fade step after it does nothing. It only takes the fade's lock, which a step holds for at
+// most its calls to the followers.
+func (s *Server) takeSleepFade() *takenFade {
 	fade := &s.sleepFading
 	fade.mu.Lock()
-	lead, peers, active := fade.lead, fade.peers, fade.active
-	fade.active, fade.lead, fade.peers = false, nil, nil
-	fade.mu.Unlock()
+	defer fade.mu.Unlock()
 
-	if !active {
+	if !fade.active {
+		return nil
+	}
+
+	taken := &takenFade{fade.lead, fade.peers}
+	fade.active, fade.lead, fade.peers = false, nil, nil
+
+	return taken
+}
+
+// giveSleepFade is restoreSleepFade for a fade already taken.
+func (s *Server) giveSleepFade(taken *takenFade) {
+	if taken == nil {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(speaker.WithOrigin(context.Background(), "sleep", ""), sleepRestoreTimeout)
-	defer cancel()
+	lead, peers := taken.lead, taken.peers
+	ctx := speaker.WithOrigin(context.Background(), "sleep", "")
 
 	if lead != nil && lead.at != lead.from {
-		level, err := s.backend.Volume(ctx)
-		if err == nil && level == lead.at && !muted(s.backend) {
-			err = s.backend.SetVolume(ctx, lead.from)
-			if err != nil {
-				s.log.Warn("sleep timer: could not give the volume back", "volume", lead.from, "err", err)
-			}
+		lctx, cancel := context.WithTimeout(ctx, sleepRestoreTimeout)
+
+		_, err := s.swapVolume(lctx, lead.at, lead.from)
+		if err != nil {
+			s.log.Warn("sleep timer: could not give the volume back", "volume", lead.from, "err", err)
 		}
+
+		cancel()
 	}
 
 	for base, peer := range peers {
-		if peer.at == peer.from {
+		if peer.at == peer.from && peer.tried == peer.from {
 			continue
 		}
 
-		level, isMuted, err := s.peerNet.volume(ctx, base)
-		if err != nil || isMuted || level != peer.at {
-			continue
-		}
+		s.restorePeer(ctx, base, peer)
+	}
+}
 
-		err = s.peerNet.post(ctx, base, "/api/volume", map[string]int{"volume": peer.from}, forwardedVolume())
-		if err != nil {
-			s.log.Info("sleep timer: follower volume not given back", "peer", base, "err", err)
-		}
+// restorePeer gives one follower its level back, within its own timeout.
+func (s *Server) restorePeer(ctx context.Context, base string, peer *fadedLevel) {
+	ctx, cancel := context.WithTimeout(ctx, sleepPeerTimeout)
+	defer cancel()
+
+	level, isMuted, err := s.peerNet.volume(ctx, base)
+	if err != nil || isMuted || !peer.ours(level) || level == peer.from {
+		return
+	}
+
+	err = s.peerNet.post(ctx, base, "/api/volume", map[string]int{"volume": peer.from}, forwardedVolume())
+	if err != nil {
+		s.log.Info("sleep timer: follower volume not given back", "peer", base, "err", err)
 	}
 }

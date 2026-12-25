@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/settings"
+	"github.com/stein155/soundtap/app/internal/sleeptimer"
 )
 
 // fadeUnit is a sleep timer minute in these tests: the fade starts after half of it and
@@ -52,7 +53,7 @@ func TestSleepTimerCancelledWhileFadingGivesTheVolumeBack(t *testing.T) {
 	t.Parallel()
 
 	srv, spk, _ := radioServer(t)
-	srv.sleepUnit = 4 * time.Second
+	srv.sleepUnit, srv.sleepFadeLen = 3*time.Second, 2500*time.Millisecond
 	handler := srv.Handler()
 
 	playStation(t, spk)
@@ -74,7 +75,7 @@ func TestSleepTimerFadeYieldsToAVolumeSetMeanwhile(t *testing.T) {
 	t.Parallel()
 
 	srv, spk, _ := radioServer(t)
-	srv.sleepUnit = 2 * time.Second
+	srv.sleepUnit, srv.sleepFadeLen = 2*time.Second, 1500*time.Millisecond
 	handler := srv.Handler()
 
 	playStation(t, spk)
@@ -145,4 +146,66 @@ func TestSleepTimerFadesTheWholeGroup(t *testing.T) {
 			t.Fatalf("dissolve %v: leader volume %d, want 30", dissolve, v)
 		}
 	}
+}
+
+// A speaker muted during the fade stops fading, keeps its mute, and still gets its old level
+// back for when it is unmuted.
+func TestSleepTimerMutedWhileFadingGetsItsLevelBackMuted(t *testing.T) {
+	t.Parallel()
+
+	srv, spk, _ := radioServer(t)
+	srv.sleepUnit, srv.sleepFadeLen = 2*time.Second, 1500*time.Millisecond
+	handler := srv.Handler()
+
+	playStation(t, spk)
+	setVolume(t, spk, 30)
+	radioDo(t, handler, http.MethodPost, "/api/sleep", `{"minutes":1}`)
+
+	eventually(t, "fading", func() bool { return volumeOf(context.Background(), spk) < 30 })
+
+	err := spk.Key(context.Background(), "MUTE")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, "standby", spk.IsStandby)
+	eventually(t, "level given back", func() bool { return volumeOf(context.Background(), spk) == 30 })
+
+	if !spk.Muted() {
+		t.Fatal("giving the level back lifted the mute")
+	}
+}
+
+// A timer that cannot turn the speaker off does not turn the music back up at night: the
+// fade stays until the next standby, which gives the level back.
+func TestSleepTimerThatGivesUpKeepsTheMusicFaded(t *testing.T) {
+	t.Parallel()
+
+	srv, spk, gate := gatedServer(t)
+	srv.sleepFadeLen = 5 * time.Millisecond
+	handler := srv.Handler()
+
+	playStation(t, spk)
+	setVolume(t, spk, 30)
+	radioDo(t, handler, http.MethodPost, "/api/sleep", `{"minutes":5}`)
+
+	for attempt := 1; attempt <= sleeptimer.Attempts; attempt++ {
+		recvCall(t, gate, attempt)
+
+		gate.results <- errBackendDown
+	}
+
+	eventually(t, "timer gone", func() bool { return getSleepView(t, handler).Minutes == 0 })
+	time.Sleep(20 * time.Millisecond)
+
+	if v := volumeOf(context.Background(), spk); v != 0 {
+		t.Fatalf("volume %d after the timer gave up, want it still faded to 0", v)
+	}
+
+	err := spk.EnterStandby(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eventually(t, "level given back on standby", func() bool { return volumeOf(context.Background(), spk) == 30 })
 }

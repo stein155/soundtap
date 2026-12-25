@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"strconv"
@@ -164,6 +165,16 @@ func (s *Speaker) SetUnmutedVolume(ctx context.Context, level int) error {
 	return s.writeVolume(ctx, level, playUnmuted)
 }
 
+// SwapVolume sets level only if the stored level is still expect, and never ends a mute:
+// on a muted speaker it changes the level an unmute returns to. It reports whether it set
+// it. The sleep timer's fade uses it, so a level or a mute someone sets between its read
+// and its write is not overwritten or lifted.
+func (s *Speaker) SwapVolume(ctx context.Context, expect, level int) (bool, error) {
+	_, ok, err := s.writeVolumeIf(ctx, keepMute, func(stored int) (int, bool) { return level, stored == expect })
+
+	return ok, err
+}
+
 // unmuteRule is when a level written to a muted speaker ends the mute.
 type unmuteRule int
 
@@ -171,6 +182,7 @@ const (
 	raiseFromStored unmuteRule = iota // a level above the one stored for the unmute
 	raiseFromHeard                    // a level above the one heard, 0 while muted
 	playUnmuted                       // any level: it is played unmuted
+	keepMute                          // never
 )
 
 func (s *Speaker) writeVolume(ctx context.Context, level int, rule unmuteRule) error {
@@ -208,7 +220,9 @@ func (s *Speaker) writeVolumeIf(
 	before := s.outputLocked()
 
 	// The level a raise is measured from; -1 makes any level end the mute.
-	from := map[unmuteRule]int{raiseFromStored: s.volume, raiseFromHeard: before, playUnmuted: -1}[rule]
+	from := map[unmuteRule]int{
+		raiseFromStored: s.volume, raiseFromHeard: before, playUnmuted: -1, keepMute: math.MaxInt,
+	}[rule]
 
 	// Turning it up is asking to hear it, also past the maximum: measured by what was asked.
 	unmute := s.muted && asked > from

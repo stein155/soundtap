@@ -68,3 +68,36 @@ func TestVolumeChangesAreLoggedWithTheirOrigin(t *testing.T) {
 		}
 	}
 }
+
+// SwapVolume writes only over the level expected, and never lifts a mute, also when it
+// raises the level an unmute returns to.
+func TestSwapVolumeKeepsOthersLevelsAndMutes(t *testing.T) {
+	t.Parallel()
+
+	spk, _ := newLoggedSpeaker() // 30
+	ctx := t.Context()
+
+	swapped, err := spk.SwapVolume(ctx, 25, 10)
+	if err != nil || swapped {
+		t.Fatalf("swap over another level = %v, %v; want refused", swapped, err)
+	}
+
+	swapped, err = spk.SwapVolume(ctx, 30, 10)
+	if err != nil || !swapped {
+		t.Fatalf("swap = %v, %v; want done", swapped, err)
+	}
+
+	err = spk.Key(ctx, "MUTE")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	swapped, err = spk.SwapVolume(ctx, 10, 30)
+	if err != nil || !swapped {
+		t.Fatalf("swap while muted = %v, %v; want done", swapped, err)
+	}
+
+	if v, _ := spk.Volume(ctx); v != 30 || !spk.Muted() {
+		t.Fatalf("volume %d, muted %v; want 30 and still muted", v, spk.Muted())
+	}
+}

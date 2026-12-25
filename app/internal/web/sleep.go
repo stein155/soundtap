@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/sleeptimer"
 )
 
@@ -64,10 +65,14 @@ func (s *Server) postSleep(w http.ResponseWriter, r *http.Request) {
 		retry = sleeptimer.RetryEvery
 	}
 
+	// A timer cancelled or replaced while it faded out gives the volume back. Its fade is
+	// taken before the new timer starts, whose own fade must not be undone.
+	old := s.takeSleepFade()
+
 	//nolint:contextcheck // the timer runs on its own, long after this request
 	s.sleep.Set(*body.Minutes, s.sleepMinute(), s.sleepFadeFor(), retry, s.sleepExpired)
-	// A timer cancelled or replaced while it faded out gives the volume back.
-	s.restoreSleepFadeLater()
+	//nolint:contextcheck // the levels go back past this request
+	safego.Go("sleep.restore", func() { s.giveSleepFade(old) })
 
 	if *body.Minutes > 0 {
 		s.log.Info("sleep timer set", "minutes", *body.Minutes)
@@ -81,11 +86,12 @@ func (s *Server) postSleep(w http.ResponseWriter, r *http.Request) {
 // half minute (sleep_fade.go), then each does exactly what POST /api/stop does. run is the
 // timer's own context, cancelled when the timer is cancelled or replaced, so a timer
 // stopped while this runs does not reach standby. A failure is returned so the timer
-// tries again (sleeptimer.Attempts). However it ends, the volume the fade took is given
-// back; a failed attempt that will be tried again keeps it down.
+// tries again (sleeptimer.Attempts). Once it has turned the speaker off, or was cancelled
+// or replaced, the volume the fade took is given back. A failed standby keeps the music
+// faded, also after the last attempt: the next standby or timer gives it back.
 func (s *Server) sleepExpired(run context.Context, attempt int) (err error) {
 	defer func() {
-		if err == nil || run.Err() != nil || attempt >= sleeptimer.Attempts {
+		if err == nil || run.Err() != nil {
 			s.restoreSleepFade() //nolint:contextcheck // run may be over: the levels go back regardless
 		}
 	}()

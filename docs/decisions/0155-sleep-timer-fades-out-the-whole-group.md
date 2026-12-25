@@ -25,11 +25,18 @@ The sleep timer fades out over the last 30 seconds before it turns the speaker o
   forwarded-volume header, as the group slider sends). A muted speaker, one at 0 and a follower that
   does not answer are left alone.
 - Then standby, exactly as before, for the leader and so for the group.
-- However the timer ends -- its standby, any other standby, a cancel, a new timer, or its attempts
-  running out -- each faded speaker gets back the level it had, unless someone set another or muted
-  it meanwhile. The next morning starts at the evening's level, not at 0.
+- When the timer has turned the speaker off, or another standby, a cancel or a new timer ended
+  it, each faded speaker gets back the level it had, unless someone set another meanwhile. The
+  next morning starts at the evening's level, not at 0. A timer whose standby attempts all fail
+  leaves the music faded rather than turning it up again at night; the next standby or timer gives
+  the levels back.
 - Somebody who sets the leader's volume or mutes it during the fade takes over: the fade stops, the
-  timer still ends at its time.
+  timer still ends at its time. The leader's writes are a compare-and-set that never lifts a mute
+  (`speakerstate.Speaker.SwapVolume`), so a level or mute set between the fade's read and its
+  write wins, and a leader muted during the fade gets its level back and stays muted.
+- A follower is read back before each step and drops out of the fade once someone sets or mutes
+  it. A muted follower is not given its level back, because a higher level over the API would lift
+  its mute; it keeps the level the fade reached.
 - Durations stay 15, 30, 60 and 90 minutes in the UI, 1 to 240 in the API. State stays in
   soundtapd's memory: a reload shows the timer, a reboot ends it.
 
@@ -43,12 +50,14 @@ seek; left for the owner to ask for).
 
 - The last 30 seconds of a timer change the volume visibly on every page and sender (AirPlay,
   Spotify), with origin `sleep` in the log; the level comes back after standby.
-- A follower someone turns by hand during the fade is turned down again by the next step.
+- A follower can still be set by hand between the fade's read and write and be turned down once
+  more; the follower API has no compare-and-set.
 - A volume write lands on a speaker in standby when the level is given back. That stores the level
   and does not wake it.
 
 ## Code
 
 - `app/internal/sleeptimer`: `Timer.Set` with a lead, `FadeLevel`.
+- `app/internal/speakerstate/backend.go`: `Speaker.SwapVolume`.
 - `app/internal/web/sleep_fade.go`: `fadeOut`, `fadeStep`, `restoreSleepFade`;
   `app/internal/web/sleep.go`: `sleepExpired`, `postSleep`, `standbyHappened`.

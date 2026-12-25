@@ -1543,7 +1543,7 @@ func sleepRace(t *testing.T, inStandby bool, during func(h http.Handler)) (*Serv
 		return gate
 	})
 	t.Cleanup(srv.sleep.Cancel)
-	srv.sleepUnit = time.Millisecond // the fade before standby: half of that
+	srv.sleepFadeLen = time.Millisecond / 2 // the fade before standby
 
 	playStation(t, spk)
 	gate.armed.Store(true)

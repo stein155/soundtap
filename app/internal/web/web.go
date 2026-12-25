@@ -254,8 +254,10 @@ type Server struct {
 	// zero meaning time.Minute, so tests can run one without waiting for it.
 	sleep     sleeptimer.Timer
 	sleepUnit time.Duration
-	// sleepFading is the sleep timer's fade-out (sleep_fade.go).
-	sleepFading sleepFade
+	// sleepFading is the sleep timer's fade-out (sleep_fade.go); sleepFadeLen its length,
+	// zero meaning half of sleepUnit, so tests can shorten the fade alone.
+	sleepFading  sleepFade
+	sleepFadeLen time.Duration
 	// offSlack is added to the deadlines of the ways into standby (stop, power, the
 	// sleep timer); zero on the speaker. Tests set it so a loaded machine's slow fsync
 	// of the recent list does not read as a speaker that would not turn off.
