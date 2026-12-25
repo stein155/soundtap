@@ -444,17 +444,8 @@ func (s *Handler) stageInstall(w http.ResponseWriter, target *flash.Target) (sta
 	stage := s.stagingDir()
 	install.RemoveStaleStaging(stage)
 
-	need := target.Alternate.KernelSize + target.BootloaderSizes[splMTD] + target.BootloaderSizes[ubootMTD]
-	if s.stageFree != nil && stage != "" && need > 0 {
-		free, err := s.stageFree(stage)
-		if err == nil && free < uint64(need) {
-			s.logger().Warn("no room to stage the update", "dir", stage, "free", free, "need", need)
-			apiError(w, http.StatusInsufficientStorage, fmt.Sprintf(
-				"no room to hold the update while it is checked: the speaker's storage has %d bytes free"+
-					" and the kernel and bootloaders can take %d", free, need))
-
-			return files, false
-		}
+	if !s.roomToStage(w, stage, target) {
+		return files, false
 	}
 
 	var err error
@@ -479,6 +470,33 @@ func (s *Handler) stageInstall(w http.ResponseWriter, target *flash.Target) (sta
 	}
 
 	return files, true
+}
+
+// bytesPerMB is the megabyte the refusal for room counts in.
+const bytesPerMB = 1e6
+
+// roomToStage says whether stage has room for what target's kernel, SPL and U-Boot
+// partitions let the staged files grow to; if not it answers w. It asks only where it gets
+// an answer, and never on the WLA's recovery start from memory: that boot's tmpfs holds
+// nothing else, the install is the way out of it, and it must go as it always did.
+func (s *Handler) roomToStage(w http.ResponseWriter, stage string, target *flash.Target) bool {
+	need := target.Alternate.KernelSize + target.BootloaderSizes[splMTD] + target.BootloaderSizes[ubootMTD]
+	if s.stageFree == nil || stage == "" || need <= 0 || (s.ramBoot != nil && s.ramBoot()) {
+		return true
+	}
+
+	free, err := s.stageFree(stage)
+	if err != nil || free >= uint64(need) {
+		return true
+	}
+
+	s.logger().Warn("no room to stage the update", "dir", stage, "free", free, "need", need)
+	apiError(w, http.StatusInsufficientStorage, fmt.Sprintf(
+		"The speaker has too little free storage to hold the update while it is checked: %.1f MB free,"+
+			" up to %.1f MB needed. Restart the speaker and try again; if it says this again, its storage is full.",
+		float64(free)/bytesPerMB, float64(need)/bytesPerMB))
+
+	return false
 }
 
 // stagingDir is where the payloads that cannot be streamed straight to flash are held:

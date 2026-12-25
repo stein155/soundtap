@@ -58,6 +58,9 @@ type Handler struct {
 	// stageFree is how many bytes are free where the install stages its kernel and
 	// bootloaders. nil, as in tests and off-device, asks nothing.
 	stageFree func(dir string) (uint64, error)
+	// ramBoot says whether this is the WLA's recovery start from memory, whose install is
+	// asked nothing about room. nil says it is not.
+	ramBoot func() bool
 
 	// flashPlan reads this speaker's own NAND layout. nil off-device, where an
 	// install is refused rather than simulated.
@@ -137,6 +140,9 @@ func (s *Handler) EnableInstall(plan func() (flash.Target, error)) {
 		s.wayBackPath = defaultWayBackMarker
 	}
 }
+
+// SetRAMBoot wires how the install learns that this is the recovery start from memory.
+func (s *Handler) SetRAMBoot(fn func() bool) { s.ramBoot = fn }
 
 // SetStageFree wires how the install learns the free room of its staging directory.
 func (s *Handler) SetStageFree(fn func(dir string) (uint64, error)) { s.stageFree = fn }

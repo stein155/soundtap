@@ -365,6 +365,26 @@ func (s *Server) addBattery(report *health) {
 	}
 }
 
+// ramRecoveryBoot says whether this is the WLA's recovery start from memory (soundtap.ram=1,
+// install.LivePlan): init then leaves the flash volume unmounted, with nothing wrong with it.
+func (s *Server) ramRecoveryBoot() bool {
+	cmdline, _ := os.ReadFile(sysPath(s.sysRoot, kernelCmdline))
+
+	return install.HasCmdlineField(string(cmdline), "soundtap.ram=1")
+}
+
+// volatileWarning is what the health report says of a /mnt/nv that is the tmpfs: on the
+// recovery start from memory that storage is not in use, on any other boot it did not mount.
+func (s *Server) volatileWarning() string {
+	if s.ramRecoveryBoot() {
+		return "the speaker is started from memory to recover it: its own storage is not in use, so it keeps" +
+			" no settings, presets or Wi-Fi network past a restart until firmware is installed"
+	}
+
+	return "the speaker's own storage does not work: it cannot keep settings, presets or its Wi-Fi network" +
+		" past a restart until its storage works again"
+}
+
 // volatileStorage says whether /mnt/nv is the tmpfs init mounts when the flash volume does
 // not mount read-write (init/storage.sh), going by the mount table in mounts. One that
 // cannot be read is no answer, and no warning.
@@ -425,9 +445,7 @@ func (s *Server) collectHealth(ctx context.Context) health {
 	}
 
 	if volatileStorage(sysPath(s.sysRoot, "/proc/mounts")) {
-		report.Warnings = append(report.Warnings,
-			"the speaker's own storage does not work: it cannot keep settings, presets or its Wi-Fi network"+
-				" past a restart until its storage works again")
+		report.Warnings = append(report.Warnings, s.volatileWarning())
 	}
 
 	s.addBattery(&report)

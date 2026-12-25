@@ -142,6 +142,7 @@ func New(opts Options) *Server { //nolint:gocritic // hugeParam: cmd/soundtapd p
 	srv.notifyClient = upnp.MediaClient(notifyFetchTimeout)
 	srv.proxy = &http.Client{Timeout: publicProxyTimeout, Transport: publicOnlyTransport()}
 	srv.fw = firmware.New(opts.Log, opts.Home)
+	srv.fw.SetRAMBoot(srv.ramRecoveryBoot)
 	srv.fw.SetStageFree(func(dir string) (uint64, error) {
 		free, _, err := diskFree(dir)
 
