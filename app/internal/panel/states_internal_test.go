@@ -1181,3 +1181,32 @@ func TestWakeFloorShowsNoVolumeOverlay(t *testing.T) {
 
 // Message is MessageScreen as pixels, to compare with what Say draws.
 func Message(text string) []byte { return MessageScreen(text).Pix(fullLevel) }
+
+// The waiting dots step with the clock. The speaker's int has 32 bits, which the half
+// seconds since 1970 have not fitted since 2004: cut to an int they are negative until 2038,
+// and waitingDots then lights the first dot one step in three and draws none in the other
+// two, with the words jumping down and back as the row of dots comes and goes.
+func TestWaitingDotsStepFitsTheSpeakersInt(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, 12, 25, 8, 0, 0, 0, time.UTC)
+	seen := map[int]bool{}
+
+	for range offlineDots {
+		step := viewAt(at, time.Second, false).dotStep
+		if step < 0 || step >= offlineDots {
+			t.Fatalf("step %d at %s, want one of the %d dots: an int of 32 bits must hold it", step, at, offlineDots)
+		}
+
+		if lit := waitingDots(step); lit < 1 || lit > offlineDots {
+			t.Fatalf("dot %d lit at %s", lit, at)
+		}
+
+		seen[step] = true
+		at = at.Add(dotStep)
+	}
+
+	if len(seen) != offlineDots {
+		t.Errorf("steps %v in %d half seconds, want each dot once", seen, offlineDots)
+	}
+}
