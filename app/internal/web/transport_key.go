@@ -162,7 +162,17 @@ func (s *Server) ForwardKey(ctx context.Context, key string, standby bool) error
 	ctx, cancel := context.WithTimeout(ctx, forwardKeyTimeout)
 	defer cancel()
 
-	return s.leaderKey(ctx, "/api/key", &keyBody{Key: key, Wake: key == keyPower && standby}, nil)
+	wake := key == keyPower && standby
+	// A leader from before the wake (0.1.0-alpha.52 and older) presses power whatever the
+	// body says, so one that plays is left alone here as well.
+	if wake {
+		playing, ok := s.peerNow(ctx, s.followedHost())
+		if ok && playing.Source != standbySource {
+			return nil
+		}
+	}
+
+	return s.leaderKey(ctx, "/api/key", &keyBody{Key: key, Wake: wake}, nil)
 }
 
 // StoreOnLeader has the leader of this half of a stereo pair store what the pair plays on
