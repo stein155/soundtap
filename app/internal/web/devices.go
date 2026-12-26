@@ -143,6 +143,8 @@ func (s *Server) SetDevice(dev Device) { //nolint:gocritic // hugeParam: cmd/sou
 		s.devices.by = map[string]*deviceRecord{}
 	}
 
+	s.devices.forgetVerifiedAtLocked(&dev)
+
 	now := s.devices.clock()
 	// An id is held by the address that announced it until that entry goes stale or says
 	// goodbye. Otherwise any LAN host could announce a real speaker's id and receive the
@@ -204,6 +206,22 @@ func (s *Server) takeOverLaterLocked(old *deviceRecord, dev *Device) {
 	prev, next := old.device, *dev
 
 	safego.Go("devices.takeOver", func() { s.takeOverIfGone(context.Background(), &prev, &next) })
+}
+
+// forgetVerifiedAtLocked forgets that another speaker than dev answered at dev's address
+// (peerVerified): dev announced itself there, so the address may have changed hands, as
+// when two speakers swap addresses after a router restart. The proxy asks /api/info again
+// before it forwards anything there. d.mu is held.
+func (d *deviceRegistry) forgetVerifiedAtLocked(dev *Device) {
+	if dev.Departure || dev.IP == "" {
+		return
+	}
+
+	for id, rec := range d.by {
+		if id != dev.ID && rec.device.IP == dev.IP {
+			rec.verified = ""
+		}
+	}
 }
 
 // evictOldestLocked drops the entry heard from longest ago. d.mu is held.
@@ -294,7 +312,8 @@ func (s *Server) probePeers(ctx context.Context) {
 		s.devices.mu.Lock()
 		if rec := s.devices.by[dev.ID]; rec != nil && rec.device.IP == dev.IP {
 			if gone {
-				rec.misses++
+				// Another speaker may answer there by now: the proxy checks again.
+				rec.misses, rec.verified = rec.misses+1, ""
 			} else {
 				rec.misses, rec.airplay = 0, cmp.Or(airplay, rec.airplay)
 			}

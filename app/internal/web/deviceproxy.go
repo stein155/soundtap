@@ -294,7 +294,8 @@ func (s *Server) forwardToPeer(w http.ResponseWriter, r *http.Request, deviceID,
 // errNotThatPeer is an address that answered, but not as the speaker it was announced as.
 var errNotThatPeer = errors.New("address does not answer as that speaker")
 
-// peerVerified checks, once per address, that base is the speaker id before the proxy
+// peerVerified checks, once per address and again once the address may have changed hands
+// (forgetVerifiedAtLocked, probePeers), that base is the speaker id before the proxy
 // forwards anything there. The registry is filled from mDNS, which any LAN host can
 // answer, so without this an entry could aim the proxy at any private host and port: a
 // router's or NAS's admin pages.

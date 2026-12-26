@@ -32,6 +32,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Group: a device under *Other devices* (AirPlay, Cast or Bluetooth) that is switched off or out of reach no longer makes the speaker it plays along with sound late. Before, that speaker held its own sound back by about a second, as for a group, for as long as the device was gone. It keeps calling the device, and holds its sound back again once the device plays along.
 - Group: a device under *Other devices* (AirPlay, Cast, Bluetooth or Snapcast) that is switched off or out of reach no longer makes the speaker it plays along with sound late. Before, that speaker held its own sound back by about a second, as for a group, for as long as the device was gone. Once the device answers again, it plays along as before.
 - Group: a device under *Other devices* (AirPlay, Cast, Bluetooth or Snapcast) that is switched off or out of reach no longer makes the speaker it plays along with sound late. Before, that speaker held its own sound back by about a second, as for a group, for as long as the device was gone (up to about 15 minutes for a Snapcast device). Once the device answers again, it plays along as before.
+- Two SoundTap speakers that swapped addresses, for example after the router restarted, no longer mix up for a few seconds: what you set for one speaker through another, such as its volume from the app, could reach the other one until the speakers found each other again.
 
 ## [v0.1.0-alpha.52] - 2026-12-26
 
