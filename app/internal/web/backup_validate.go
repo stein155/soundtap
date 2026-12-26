@@ -98,9 +98,11 @@ func (b *backup) validate() error {
 
 // validate checks the settings a backup carries, as the settings API would.
 func (bs *backupSettings) validate() error { //nolint:gocognit,cyclop // moved unchanged
+	// A name nobody sees, which a speaker took before NormalizeName refused it, is left out:
+	// the restore keeps the speaker's own name.
 	if bs.Name != "" {
 		_, err := settings.NormalizeName(bs.Name)
-		if err != nil {
+		if err != nil && !errors.Is(err, settings.ErrNameBlank) {
 			return fmt.Errorf("name: %w", err)
 		}
 	}
@@ -122,7 +124,7 @@ func (bs *backupSettings) validate() error { //nolint:gocognit,cyclop // moved u
 
 	if n := bs.AuxName; n != nil && strings.TrimSpace(*n) != "" {
 		_, err := settings.NormalizeName(*n)
-		if err != nil {
+		if err != nil && !errors.Is(err, settings.ErrNameBlank) {
 			return fmt.Errorf("auxName: %w", err)
 		}
 	}

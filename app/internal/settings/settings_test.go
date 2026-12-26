@@ -432,6 +432,29 @@ func TestNormalizeNameStripsBidiControls(t *testing.T) {
 	}
 }
 
+// A name of only invisible characters shows as a blank name on every phone and in every
+// app's speaker list, so it is refused as empty; one in the middle of a name stays.
+func TestNormalizeNameRefusesAnInvisibleName(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{
+		"\u200b", "\u200b\u200c\u200d", "\u2060\ufeff", "\u00ad", "\u3000\u200b\u3000",
+		"\u3164", "\u115f\u1160", "\uffa0", "\u2800", "\u034f", "\ufe0f", "\u200b \u200b",
+	} {
+		_, err := settings.NormalizeName(name)
+		if !errors.Is(err, settings.ErrNameBlank) {
+			t.Errorf("NormalizeName(%+q) = %v, want ErrNameBlank", name, err)
+		}
+	}
+
+	for _, name := range []string{"Keu\u200bken", "\U0001F468\u200d\U0001F469", "\u2764\ufe0f", "\u00e9"} {
+		got, err := settings.NormalizeName(name)
+		if err != nil || got != name {
+			t.Errorf("NormalizeName(%+q) = %+q, %v; want it kept", name, got, err)
+		}
+	}
+}
+
 // A reset removes every corrupt copy Open kept: they hold the old MQTT password.
 func TestResetRemovesCorruptCopies(t *testing.T) {
 	t.Parallel()

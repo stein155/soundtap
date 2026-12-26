@@ -1073,3 +1073,34 @@ func TestRestoreSaysWhichPodcastsItCouldNotFollow(t *testing.T) {
 		t.Errorf("restore result names %q as not followed, want %q; body %s", result.NotFollowed, want, rec.Body)
 	}
 }
+
+// A name of only zero-width characters shows as a blank speaker everywhere: the settings
+// refuse it, and a backup taken while a speaker still had one restores without it,
+// keeping the name the speaker has.
+func TestAnInvisibleNameIsRefusedAndARestoreKeepsTheName(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _ := newServerSrv(t)
+	handler := srv.Handler()
+
+	rec := do(t, handler, "PUT", "/api/settings", `{"name":"\u200b\u200b"}`)
+	if rec.Code != 400 {
+		t.Fatalf("PUT a zero-width name: %d %s, want 400", rec.Code, rec.Body)
+	}
+
+	do(t, handler, "PUT", "/api/settings", `{"name":"Keuken"}`)
+	saved := do(t, handler, "GET", "/api/backup", "").Body.String()
+
+	blank := strings.ReplaceAll(saved, `"name":"Keuken"`, `"name":"\u200b"`)
+	if blank == saved {
+		t.Fatal("backup carries no name")
+	}
+
+	if rec := do(t, handler, "POST", "/api/restore", blank); rec.Code != 200 {
+		t.Fatalf("restore with a zero-width name: %d %s", rec.Code, rec.Body)
+	}
+
+	if got := do(t, handler, "GET", "/api/settings", "").Body.String(); !strings.Contains(got, `"name":"Keuken"`) {
+		t.Fatalf("after restore: %s", got)
+	}
+}

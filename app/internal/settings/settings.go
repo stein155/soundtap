@@ -136,6 +136,19 @@ func IsBidiControl(r rune) bool {
 		r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069'
 }
 
+// visible reports whether char shows as something: not a space, a zero-width or format
+// character (Cf), a variation selector, the combining grapheme joiner, or one of the
+// letters that render blank (the Hangul fillers and the blank Braille pattern).
+func visible(char rune) bool {
+	switch char {
+	case '\u034f', '\u115f', '\u1160', '\u2800', '\u3164', '\uffa0':
+		return false
+	}
+
+	return !unicode.IsSpace(char) && !unicode.Is(unicode.Cf, char) &&
+		!unicode.Is(unicode.Variation_Selector, char)
+}
+
 // maxNameBytes is the longest name in bytes: one DNS-SD label.
 const maxNameBytes = 63
 
@@ -145,6 +158,8 @@ var (
 	errNameEmpty   = errors.New("speaker name is empty")
 	errNameTooLong = errors.New("speaker name must be at most 63 bytes")
 	errNameControl = errors.New("speaker name contains a control character")
+	// ErrNameBlank is a name of only characters nobody sees, such as zero-width spaces.
+	ErrNameBlank = errors.New("speaker name has no visible character")
 )
 
 // FitName makes name one NormalizeName takes, for a name nobody typed into SoundTap, such as
@@ -183,6 +198,10 @@ func NormalizeName(name string) (string, error) {
 	}, name))
 	if name == "" {
 		return "", errNameEmpty
+	}
+
+	if !strings.ContainsFunc(name, visible) {
+		return "", ErrNameBlank
 	}
 	// Bytes, not characters: the name is advertised as a DNS-SD instance name, one label
 	// of at most 63 bytes, and Avahi refuses a longer one, which crash-looped librespot.
