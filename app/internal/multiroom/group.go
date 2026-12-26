@@ -137,8 +137,8 @@ func ReadFollow(path string) (string, string) {
 // Group calls it outside tests, under its lock.
 func WriteFollow(path, host, deviceID string) error {
 	if host == "" {
-		err := os.Remove(path)
-		if err != nil && !os.IsNotExist(err) {
+		err := atomicjson.Remove(path)
+		if err != nil {
 			return fmt.Errorf("remove follow: %w", err)
 		}
 

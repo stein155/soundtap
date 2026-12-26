@@ -154,7 +154,7 @@ func keepBTOutputs(path string, addrs []string, log *slog.Logger) {
 	}
 
 	if want == "" {
-		err = os.Remove(path)
+		err = atomicjson.Remove(path)
 	} else {
 		err = atomicjson.WriteFile(path, []byte(want), btOutputsMode)
 	}

@@ -19,6 +19,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
@@ -487,8 +488,8 @@ func (s *Server) removeLeadingLocked() {
 		return
 	}
 
-	err := os.Remove(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) && s.log != nil {
+	err := atomicjson.Remove(path)
+	if err != nil && s.log != nil {
 		s.log.Warn("multiroom: leading marker not removed", "err", err)
 	}
 }

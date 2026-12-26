@@ -141,7 +141,7 @@ func repointWifiConf(conf, forgotten string, known []string, joinedSSID string) 
 	}
 
 	if next.SSIDB64 == "" {
-		_ = os.Remove(conf + ".good")
+		_ = atomicjson.Remove(conf + ".good")
 
 		return nil
 	}

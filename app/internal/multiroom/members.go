@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"time"
 
@@ -254,8 +253,8 @@ func PersistActive(path string, active bool) error {
 	}
 
 	if !active {
-		err := os.Remove(path)
-		if err != nil && !os.IsNotExist(err) {
+		err := atomicjson.Remove(path)
+		if err != nil {
 			return fmt.Errorf("remove multiroom marker: %w", err)
 		}
 

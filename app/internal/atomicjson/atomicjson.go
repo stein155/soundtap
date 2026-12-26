@@ -95,6 +95,24 @@ func WriteStream(path string, mode fs.FileMode, write func(io.Writer) error) err
 	return nil
 }
 
+// Remove deletes path, and fsyncs its directory so the removal survives power loss as a
+// write here does: unsynced, a power cut seconds later can bring the file back. A missing
+// file is no error.
+func Remove(path string) error {
+	err := os.Remove(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err //nolint:wrapcheck // os.Remove's error names the path already
+	}
+
+	syncDir(filepath.Dir(path))
+
+	return nil
+}
+
 // CleanTemps removes from dir the temporary files a write cut short left behind: a power cut
 // before the rename leaves one, and nothing else ever removes it. It is called before
 // anything writes in dir, since it cannot tell such a file from one a write still holds open.

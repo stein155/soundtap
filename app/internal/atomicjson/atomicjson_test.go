@@ -205,3 +205,30 @@ func TestCleanTemps(t *testing.T) {
 		t.Errorf("CleanTemps of a missing directory: %v", err)
 	}
 }
+
+func TestRemove(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "follow")
+
+	err := atomicjson.WriteFile(path, []byte("x\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = atomicjson.Remove(path)
+	if err != nil {
+		t.Fatalf("Remove: %v", err)
+	}
+
+	_, err = os.Stat(path)
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("file still there: %v", err)
+	}
+
+	// The callers remove what may never have been written.
+	err = atomicjson.Remove(path)
+	if err != nil {
+		t.Fatalf("Remove of a missing file: %v", err)
+	}
+}
