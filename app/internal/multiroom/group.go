@@ -572,9 +572,11 @@ func (g *Group) matchLeader(
 		if env.LeaderNow != nil {
 			env.LeaderNow(*leader)
 		}
-	case source == SourceStandby && leaderOn && leader.Source != SourceMultiroom:
+	case source == SourceStandby && leaderOn && leader.Source != SourceMultiroom &&
+		(!leader.Alarm || env.Paired != nil && env.Paired()):
 		// A leader on MULTIROOM follows another speaker itself: joining it played nothing,
-		// or that group a buffer late, until CheckLeader let it go.
+		// or that group a buffer late, until CheckLeader let it go. A leader's alarm wakes
+		// its own room only (ADR 0147): half of a stereo pair is that room too.
 		err := env.SelectSource(ctx, SourceMultiroom)
 		if err != nil {
 			env.Log.Warn("multiroom: joining the playing leader failed", "err", err)

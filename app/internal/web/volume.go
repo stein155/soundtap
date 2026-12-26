@@ -82,6 +82,7 @@ func (s *Server) now(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.enrichNow(playing) //nolint:contextcheck // the metadata refresh runs on its own, past this request
+	playing.Alarm = s.alarmSoundsFor(playing.Source)
 	writeJSON(w, http.StatusOK, playing)
 }
 

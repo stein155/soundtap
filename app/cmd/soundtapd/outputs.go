@@ -66,11 +66,12 @@ func startOutputs(ctx context.Context, wiring *audioWiring, tap *audioTap) *play
 	deps := outputs.Deps{
 		Path:       filepath.Join(wiring.home, "outputs.json"),
 		SoundDelay: tap.SoundDelay,
-		// A follower plays its leader's mix, a delay behind: its outputs rest.
+		// A follower plays its leader's mix, a delay behind: its outputs rest. So do they
+		// while an alarm rings here: it wakes its own room only (ADR 0147).
 		Hold: func() bool {
 			host, _ := webSrv.Follow()
 
-			return host != ""
+			return host != "" || webSrv.AlarmSounds(ctx)
 		},
 		Changed: along.apply,
 		Scan: func(ctx context.Context, serviceType string) ([]mdns.Instance, error) {

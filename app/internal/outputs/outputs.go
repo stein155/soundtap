@@ -130,8 +130,8 @@ type Deps struct {
 	// the leader's delay and what lies behind it.
 	SoundDelay func() time.Duration
 	// Hold reports that the mix is not this speaker's to pass on: it follows another
-	// speaker, whose outputs are that speaker's business. Asked once a second while an
-	// output is on.
+	// speaker, whose outputs are that speaker's business, or its alarm rings, which wakes
+	// its own room only. Asked once a second while an output is on.
 	Hold func() bool
 	// Changed is called after Active has changed.
 	Changed func()

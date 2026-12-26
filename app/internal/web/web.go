@@ -292,6 +292,9 @@ type Server struct {
 	alarmPlaying  string
 	alarmFading   alarmLevel
 	alarmToneOnly bool
+	// alarmStarting is set while an alarm starts what it plays, before alarmPlaying names it:
+	// AlarmSounds holds for that moment too.
+	alarmStarting atomic.Bool
 	// sleepRetry is the pause between standby attempts of an expired sleep timer; zero
 	// means sleeptimer.RetryEvery.
 	sleepRetry time.Duration

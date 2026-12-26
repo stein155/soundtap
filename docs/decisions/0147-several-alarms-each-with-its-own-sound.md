@@ -23,6 +23,16 @@ itself, with every phone asleep. An alarm has:
   the alarm starts at 3 and climbs to its volume over those minutes;
 - a name, optional.
 
+An alarm wakes its own room only (owner, 2026-12-26). With *keep groups* on, a follower parked in
+standby joins its leader as soon as the leader plays, and outputs left switched on (ADR 0152) open
+again as soon as it sounds; an alarm on a speaker that led a group the evening before woke the
+whole group. While the speaker plays what its ringing alarm started, or its tone, `GET /api/now`
+says `alarm: true`: a parked follower does not join it by itself, and the outputs hold. Half of a
+stereo pair is the same room and joins. Adding a speaker by hand still works, and a follower that
+already played along when the alarm went off plays on; the outputs hold either way. Another source
+or standby ends it; a follower from before this change still joins. Other Snapcast devices (ADR
+0151) are not held: one plays only while its own app or snapclient is connected.
+
 The rest of ADR 0029's alarm holds for each of them: the 20-second check, the time zone, the
 nights a clock changes, and the beeps when nothing plays after a while. Of several alarms at one
 time the first plays; the others count as gone off with it.
@@ -61,5 +71,7 @@ Alternatives that lost:
 - `app/internal/web/alarm.go`: `checkAlarm`, `alarmsAt` and `startAlarm`;
   `app/internal/web/alarm_volume.go`: `alarmVolume` and `alarmFade`;
   `app/internal/web/alarms_api.go`: the routes.
+- `app/internal/web/alarm.go`: `AlarmSounds`; `app/internal/multiroom/group.go`: `matchLeader`;
+  `app/cmd/soundtapd/outputs.go`: the outputs' `Hold`.
 - `app/frontend/src/hooks/useAlarms.ts`, `app/frontend/src/lib/alarms.ts` and
   `app/frontend/src/components/organisms/settings/AlarmSettings`.

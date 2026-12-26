@@ -238,6 +238,10 @@ func (s *Server) startAlarm(run context.Context, alarm *settings.WakeAlarm) (boo
 		return false, false
 	}
 
+	// From the first sound on, until alarmPlays names what it started (AlarmSounds).
+	s.alarmStarting.Store(true)
+	defer s.alarmStarting.Store(false)
+
 	level := s.alarmVolume(ctx, alarm)
 
 	if play == nil {
@@ -544,5 +548,30 @@ func (s *Server) alarmBeep(ctx context.Context) {
 	}
 }
 
-// AlarmSounds reports whether the speaker plays what its ringing alarm started, or its tone.
-func (s *Server) AlarmSounds(_ context.Context) bool { return false }
+// AlarmSounds reports whether the speaker plays what its ringing alarm started, or its tone:
+// an alarm wakes its own room only (ADR 0147). GET /api/now says so, which keeps followers
+// parked in a kept group from joining it, and the outputs it plays along to hold meanwhile.
+// Another source or standby ends it.
+func (s *Server) AlarmSounds(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, backendCallTimeout)
+	defer cancel()
+
+	playing, err := s.backend.NowPlaying(ctx)
+	if err != nil {
+		return s.alarmStarting.Load()
+	}
+
+	return s.alarmSoundsFor(playing.Source)
+}
+
+// alarmSoundsFor is AlarmSounds for a speaker that plays source.
+func (s *Server) alarmSoundsFor(source string) bool {
+	if s.alarmStarting.Load() {
+		return true
+	}
+
+	s.alarmMu.Lock()
+	defer s.alarmMu.Unlock()
+
+	return s.alarmStop != nil && (s.alarmToneOnly || s.alarmPlaying != "" && source == s.alarmPlaying)
+}
