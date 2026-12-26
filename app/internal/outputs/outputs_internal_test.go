@@ -1397,6 +1397,8 @@ func TestBluetoothRestsWhileAPhonePlays(t *testing.T) {
 
 	eventually(t, func() bool { return rowOf(t, hub, btSpeaker).State == StatePlaying })
 
+	changes := env.changes.Load()
+
 	env.phone.Store(true)
 	hub.TapMix(block(1))
 	hub.keep(t.Context())
@@ -1404,9 +1406,11 @@ func TestBluetoothRestsWhileAPhonePlays(t *testing.T) {
 	if row := rowOf(t, hub, btSpeaker); row.State != StatePhone || !row.Member {
 		t.Fatalf("with a phone playing: %+v", row)
 	}
-	// Nothing plays along meanwhile: the phone's sound is not delayed for an output that rests.
-	if hub.Active() {
-		t.Fatal("active while the only output rests for a phone")
+	// Nothing plays along meanwhile: the phone's sound is not delayed for an output that rests,
+	// and soundtapd hears so.
+	if hub.Active() || env.changes.Load() != changes+1 {
+		t.Fatalf("while the only output rests for a phone: active %v, %d changes", hub.Active(),
+			env.changes.Load()-changes)
 	}
 
 	eventually(t, first.closed.Load)
@@ -1414,8 +1418,8 @@ func TestBluetoothRestsWhileAPhonePlays(t *testing.T) {
 	env.phone.Store(false)
 	hub.keep(t.Context())
 
-	if !hub.Active() {
-		t.Fatal("not active again after the phone")
+	if !hub.Active() || env.changes.Load() != changes+2 {
+		t.Fatalf("after the phone: active %v, %d changes", hub.Active(), env.changes.Load()-changes)
 	}
 
 	hub.TapMix(block(1))
