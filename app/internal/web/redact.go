@@ -232,7 +232,23 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 		red.learnID(id)
 	}
 
+	s.learnOutputIDs(red)
+
 	return red
+}
+
+// learnOutputIDs teaches red the Group page's outputs: an AirPlay or Bluetooth output's
+// id ends in its MAC.
+func (s *Server) learnOutputIDs(red *redactor) {
+	if s.outputs == nil {
+		return
+	}
+
+	rows := s.outputs.Rows()
+	for i := range rows {
+		_, mac, _ := strings.Cut(rows[i].ID, "-")
+		red.learnID(mac)
+	}
 }
 
 // knownDeviceIDs lists the discovery table's device ids, sorted so the numbering does not
