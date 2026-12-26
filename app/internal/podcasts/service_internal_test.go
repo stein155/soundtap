@@ -621,3 +621,21 @@ func TestAnEpisodeWithoutALengthKeepsNone(t *testing.T) {
 		t.Errorf("after going on: %+v", kept)
 	}
 }
+
+// A place kept by an earlier version with the place for its length goes on without a length.
+func TestAnEpisodeKeptWithItsPlaceForItsLengthHasNone(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(2)
+	made, speaker, _ := service(t, &feed)
+
+	must(t, made.store.Heard(&Progress{
+		Feed: feedA, ID: "id-1", URL: "https://media.example.org/1.mp3", PositionMs: 420000, DurationMs: 420000,
+	}))
+
+	speaker.hooks.Resume(1, feedA, "id-1", 7*time.Minute)
+
+	if speaker.started == nil || speaker.started.Duration != 0 {
+		t.Fatalf("started %+v", speaker.started)
+	}
+}
