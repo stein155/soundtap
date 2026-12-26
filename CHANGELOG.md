@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.52] - 2026-12-26
+
 ### Added
 
 - Group: AirPlay speakers of other makers that play only AirPlay 2 now play along under *Other devices*. Before, such a speaker could be switched on but stayed silent. The speaker picks AirPlay 2 for each device that asks for it, and classic AirPlay for the rest, as before; a device that wants a code is still left out.
