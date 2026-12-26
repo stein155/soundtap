@@ -390,6 +390,89 @@ describe('useRooms state polls', () => {
     expect(result.current.leaders).toEqual({});
   });
 
+  // A follower kept in its group's standby parks its player, so its leader's snapserver lists
+  // it as not connected; the group still stands, as the follower's own row says.
+  it('shows a group in standby as a group', async () => {
+    vi.mocked(api.getDevices)
+      .mockReset()
+      .mockResolvedValue([
+        { id: 'a', name: 'A', ip: '10.0.0.1', model: 'ST10', online: true, self: true },
+        { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+      ]);
+    vi.mocked(api.getMultiroom)
+      .mockReset()
+      .mockImplementation(async (speaker) =>
+        speaker === 'a'
+          ? [
+              multiroomClient({ deviceId: 'a', current: true, connected: true }),
+              multiroomClient({ deviceId: 'b', connected: false }),
+            ]
+          : [
+              multiroomClient({
+                deviceId: 'b',
+                current: true,
+                leader: '10.0.0.1',
+                leaderDeviceId: 'a',
+              }),
+            ]
+      );
+    const { result } = renderHook(() => useRooms(null));
+    await waitFor(() => expect(result.current.leaders).toEqual({ b: 'a' }));
+  });
+
+  it('keeps a group in standby when its follower has not pushed yet', async () => {
+    vi.mocked(api.getDevices)
+      .mockReset()
+      .mockResolvedValue([
+        { id: 'a', name: 'A', ip: '10.0.0.1', model: 'ST10', online: true, self: true },
+        { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+      ]);
+    vi.mocked(api.getMultiroom)
+      .mockReset()
+      .mockImplementation(async (speaker) =>
+        speaker === 'a'
+          ? [multiroomClient({ deviceId: 'a', current: true, connected: true })]
+          : [multiroomClient({ deviceId: 'b', current: true, leaderDeviceId: 'a' })]
+      );
+    const { result } = renderHook(() => useRooms(null));
+    await waitFor(() => expect(result.current.leaders).toEqual({ b: 'a' }));
+    const h = must(
+      vi.mocked(events.subscribeHousehold).mock.calls.at(-1),
+      'a household subscription'
+    )[0];
+    await act(async () => {
+      h.onOpen?.();
+      h.onState({ self: true }, { followers: [] });
+    });
+    expect(result.current.leaders).toEqual({ b: 'a' });
+  });
+
+  it('shows a group in standby as a group from the stream', async () => {
+    vi.mocked(api.getDevices)
+      .mockReset()
+      .mockResolvedValue([
+        { id: 'a', name: 'A', ip: '10.0.0.1', model: 'ST10', online: true, self: true },
+        { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+      ]);
+    vi.mocked(api.getMultiroom).mockReset().mockResolvedValue([]);
+    const { result } = renderHook(() => useRooms(null));
+    await waitFor(() => expect(result.current.rooms).toHaveLength(2));
+    const h = must(
+      vi.mocked(events.subscribeHousehold).mock.calls.at(-1),
+      'a household subscription'
+    )[0];
+    await act(async () => {
+      h.onOpen?.();
+      h.onState({ self: true }, { followers: [] });
+      h.onState({ id: 'b', self: false }, { followers: [], leader: '10.0.0.1' });
+    });
+    await waitFor(() => expect(result.current.leaders).toEqual({ b: 'a' }));
+    await act(async () => {
+      h.onState({ id: 'b', self: false }, { followers: [] });
+    });
+    await waitFor(() => expect(result.current.leaders).toEqual({}));
+  });
+
   it('keeps a group change shown while the follower is still connecting', async () => {
     vi.mocked(api.getDevices)
       .mockReset()
