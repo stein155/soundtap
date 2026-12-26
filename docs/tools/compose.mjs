@@ -198,7 +198,7 @@ const hero = (t, mode) => {
   <div style="position:relative;display:flex;flex-direction:column;align-items:center;padding-top:64px;text-align:center">
     <p style="display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700">${logo(34, t.ink)}SoundTap</p>
     <h1 style="margin-top:22px;font-size:80px;line-height:1.02">SoundTouch, the way<br>it should have been.</h1>
-    <p class="sub" style="margin-top:22px;max-width:1000px;font-size:24px;line-height:1.4">New software for the Bose speaker you already own. AirPlay&nbsp;2, Apple Home and multiroom with anything. No cloud, no account, no extra box.</p>
+    <p class="sub" style="margin-top:22px;max-width:1000px;font-size:24px;line-height:1.4">New software for the Bose speaker you already own. AirPlay&nbsp;2, Apple Home and multiroom. No cloud, no account, no extra box.</p>
   </div>
 </div>`;
 };
@@ -234,8 +234,8 @@ const features = (t) => {
     {
       span: 2,
       icon: "multiroom",
-      title: "Multiroom with anything.",
-      text: "Every speaker in sync. A Raspberry Pi or any Snapcast player joins too.",
+      title: "Music in every room.",
+      text: "Your SoundTap speakers in sync, each at its own volume. Snapcast players can play along.",
     },
     {
       span: 2,
