@@ -33,6 +33,8 @@
 [MQTT](#mqtt) ·
 [Home Assistant](#i-used-home-assistants-soundtouch-integration) ·
 [Multiroom](#multiroom) ·
+[Phones and computers in a group](#can-a-phone-a-tv-or-a-computer-play-along) ·
+[Other speakers in a group](#can-other-speakers-play-along) ·
 [Remote](#does-my-remote-work) ·
 [Buttons](#what-do-the-buttons-do) ·
 [Bluetooth and AUX](#bluetooth-and-aux) ·
@@ -333,6 +335,8 @@ it needs SoundTap's own BCO app (ADR 0031), which the install puts on it.
 ### Why no Google Cast or Google Home?
 
 Because it cannot be done honestly.
+This is about casting to a SoundTap speaker; the other way round, a SoundTap speaker playing
+along to a Cast device, works ([Can other speakers play along?](#can-other-speakers-play-along)).
 Google Home only adopts speakers that hold a certificate signed by Google; there is no open
 mode, and faking one is not something SoundTap would ship. Casting itself
 also needs the service's own receiver app, a web page that needs a browser the speaker does not
@@ -390,7 +394,7 @@ Yes, through [Snapcast](https://github.com/badaix/snapcast): group speakers and 
 music everywhere, in sync, with a volume per room. As on stock, the volume buttons and the
 remote change only the speaker they belong to; play, pause and skip on a grouped speaker act
 on the whole group. Any SoundTap speaker can lead. A phone, a TV or a computer with Snapcast
-can play along too: see the next question.
+can play along too, and so can AirPlay, Cast and Bluetooth speakers: see the next two questions.
 The stream is lossless FLAC, which Snapcast clients play as built upstream. Keep every speaker
 on the same SoundTap version: one on an older version stays silent when it follows an updated one.
 SoundTap speakers do not group with speakers that still run Bose's software.
@@ -413,6 +417,23 @@ A device that is gone shows *Not connected*; *Forget* takes it off the list unti
 again. If a device plays a little ahead of or behind the speakers, set its latency in the
 Snapcast app's own settings. While the group plays, the speaker that leads lets every device on
 your home network connect to it, and lists each one on the *Group* page.
+
+### Can other speakers play along?
+
+Yes: AirPlay speakers of other makers, speakers and displays with Cast built in, and Bluetooth
+speakers or headphones. Open the player, tap *Group* and open *Other devices*: the AirPlay and
+Cast devices on your network are listed there while the page is open. For a Bluetooth speaker,
+put it in pairing mode and tap *Add a Bluetooth speaker*; the speaker looks for 15 seconds, and
+switching the device on pairs it without a press on the speaker. Bluetooth needs a speaker model
+with Bluetooth.
+
+Switch a device on and it plays what the speaker plays, with its own volume and mute, and a
+delay you can set when it plays a little early or late. Up to 4 such devices play along at
+once, at most one of them over Bluetooth. A Cast device keeps a few seconds of music before it
+plays, so it usually plays later than your speakers, and its row says so. A device that wants a
+password or a code is not offered. If something else starts playing on a device, it switches off and says
+so. A Bluetooth device pauses while a phone plays to the speaker over Bluetooth. *Forget*
+takes an AirPlay or Cast device that is gone off the list, and unpairs a Bluetooth device.
 
 ### Does my remote work?
 

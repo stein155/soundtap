@@ -1,7 +1,7 @@
 # Runbook
 
 Using a running speaker: teaching the ST10 an infrared remote, adding it to Apple Home and
-connecting Snapcast clients. Installing, the front-panel combinations and the way back to Bose
+connecting Snapcast clients and other devices. Installing, the front-panel combinations and the way back to Bose
 are in [the install guide](docs/owners/install.md).
 
 ## Teaching the ST10 an IR remote
@@ -99,3 +99,29 @@ receive its source: discovery alone does not enable audio distribution. The tap 
 without a follower and stops feeding prolonged digital silence to avoid unnecessary traffic
 ([ADR 0013](docs/decisions/0013-multiroom-through-snapcast.md)). Docker Desktop clients are
 listed there but need a separate host audio bridge to play through macOS CoreAudio.
+
+## AirPlay, Cast and Bluetooth devices
+
+The speaker that leads plays to AirPlay speakers of other makers, Cast devices and Bluetooth
+speakers as outputs ([ADR 0152](docs/decisions/0152-outputs-of-another-kind.md),
+[ADR 0153](docs/decisions/0153-cast-devices-as-outputs.md),
+[ADR 0154](docs/decisions/0154-bluetooth-speakers-as-outputs.md)). It searches only while the
+Group page calls `POST /api/multiroom/find` (AirPlay and Cast, 30 s each call) or
+`POST /api/multiroom/bluetooth/find` (Bluetooth, 15 s; what it finds is listed for 30 s). The
+rows are in `GET /api/multiroom` with kind `airplay`, `cast` or `bluetooth`; their `state` says
+what to do:
+
+- `unreachable`: the device did not answer; it is tried again while the speaker plays, every
+  10 s (Bluetooth every 30 s). Check that it is on and on the same network or in range.
+- `busy`: something else plays on it; tried again every 30 s.
+- `refused`: it wants a password or a code, or a Bluetooth device would not pair. Turn the
+  password off on the device, or put a Bluetooth device in pairing mode and add it again.
+- `lost`: it hung up, because something else took it or it went away; switch it on again.
+- `moved`: it was found at another address; switching it on again plays there.
+- `late`: a Cast device that keeps more of the stream than the group's delay; it plays behind
+  the speakers.
+- `phone`: a Bluetooth device rests while a phone plays to the speaker over Bluetooth.
+
+At most 4 outputs play at once, one of them over Bluetooth. A follower's outputs rest until it
+leads again. In the support bundle's log, each change of an output is a line that starts with
+`output`.

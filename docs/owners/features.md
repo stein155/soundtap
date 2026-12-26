@@ -13,13 +13,14 @@ ST20 means the SoundTouch 20 Series I and II.
 | Apple Home | Yes | Yes | Yes | Yes | As an AirPlay speaker, with volume |
 | Bluetooth | Yes | No | Yes | Yes | ST300: picked over the processor link. One phone at a time: a second paired phone that connects takes over and the first is disconnected |
 | Multiroom (Snapcast) | Yes | Yes | Yes | Yes | ST300: the TV input can be shared with a group |
+| Other devices in a group | Yes | Yes | Yes | Yes | Under *Other devices* on the Group page: AirPlay speakers of other makers, Cast devices, Bluetooth speakers and headphones (on a model with Bluetooth, one at a time), and the Snapcast app or snapclient. Up to 4 AirPlay, Cast and Bluetooth devices at once, each with its own volume and delay |
 | Stereo pair | Yes | Yes | Yes | Yes | Any two speakers, also of different models |
 | UPnP/DLNA renderer and media-server browsing | Yes | Yes | Yes | Yes | |
 | Presets | Yes | Yes | Yes | Yes | Radio, podcasts, Spotify and media-server items, and scenes. All but media-server presets can be copied to your other speakers |
 | Scenes | Yes | Yes | Yes | Yes | Up to 32: radio, Spotify or a podcast on the speakers you choose, each at its own volume. Started from the web page, the app or a preset key |
 | Recently played | Yes | Yes | Yes | Yes | Up to 50 entries |
 | MQTT | Yes | Yes | Yes | Yes | |
-| Alarms and sleep timer | Yes | Yes | Yes | Yes | Up to 32 alarms per speaker, each with its own days, sound (a preset, TuneIn, Spotify or a podcast) and volume |
+| Alarms and sleep timer | Yes | Yes | Yes | Yes | Up to 32 alarms per speaker, each with its own days, sound (a preset, TuneIn, Spotify or a podcast) and volume. The sleep timer fades the music out over its last half minute, on every speaker and device of the group |
 | Front-panel keypad | Yes | Yes | No | No | WLA: two buttons. ST300: the bar has no buttons; its remote's keys arrive over the processor link |
 | Status lamps | Yes | Yes | Yes | Yes | ST300: network status goes to the bar's processor, which drives its lamp |
 | Display with standby clock | No | Yes | No | No | |
@@ -28,7 +29,8 @@ ST20 means the SoundTouch 20 Series I and II.
 | Wi-Fi setup network | Yes | Yes | Yes | Yes | |
 | Wi-Fi security | Yes | Yes | Yes | Yes | Open, WEP, WPA and WPA2 ([ADR 0136](../decisions/0136-every-network-stock-joined-and-wpa3.md)); a WPA2/WPA3 network joins over WPA2. Management frame protection on the ST20 |
 | Backup, restore and factory reset | Yes | Yes | Yes | Yes | Factory reset is in the app. Backup and restore are API only (`GET /api/backup`, `POST /api/restore`) |
-| Firmware update from the web app | Yes | Yes | Yes | Yes | One universal STU, written to the inactive slot and booted from it |
+| Firmware update from the web app | Yes | Yes | Yes | Yes | One universal STU, written to the inactive slot and booted from it. After an update the speaker checks itself once, silently, and tells you what it found |
+| What's wrong? | Yes | Yes | Yes | Yes | Under Settings → Connection and maintenance → Help and support: what is wrong with the speaker in plain words, with what to do about it |
 | USB-stick recovery | Yes | Yes | No | Yes | ST300: started from the remote. WLA: recovers over ROM USB with `soundtap-recovery` |
 
 The web page has no login: anyone on the network can control the speaker
