@@ -26,7 +26,9 @@ test('names the speaker and joins it to the home Wi-Fi', async ({ page, request 
   await connect.click();
 
   await expect(page.getByText('Network saved. The speaker is switching over.')).toBeVisible();
-  await expect(page.getByText(/open http:\/\/woonkamer\.local/u)).toBeVisible();
+  // soundtap.local, never the speaker's own .local name; the router lists it by its name.
+  await expect(page.getByText(/open http:\/\/soundtap\.local\./u)).toBeVisible();
+  await expect(page.getByText(/look for Study in your router/u)).toBeVisible();
   const state = await demoState(request);
   expect(state.names.woonkamer).toBe('Study');
   expect(state.joined).toEqual({ ssid: 'HomeNet', security: 'wpa_or_wpa2' });

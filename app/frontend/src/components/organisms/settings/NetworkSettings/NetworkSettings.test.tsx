@@ -171,16 +171,17 @@ describe('WifiPicker', () => {
     expect(await findByRole('button', { name: 'Refresh' })).toBeTruthy();
   });
 
-  // Many Android and Windows devices cannot open .local names: name the router's list too.
-  it("ends setup with the speaker's own address and its router name", async () => {
+  // Many Android and Windows devices cannot open .local names: name the router's list too,
+  // where the speaker goes by its name. Its own .local name is not for people (ADR 0043).
+  it('ends setup with soundtap.local and the name the router lists', async () => {
     vi.mocked(scanWifi).mockResolvedValue([{ ssid: 'Home', secure: false, signal: 'good' }]);
     vi.mocked(setWifi).mockResolvedValue(undefined);
     const { findByRole, findByText } = renderWithI18n(
-      <WifiPicker network={null} fixedSurvey host="soundtap-st10-a1b2c3.local" />
+      <WifiPicker network={null} fixedSurvey device="Kitchen" />
     );
     fireEvent.click(await findByRole('button', { name: 'Connect' }));
-    expect(await findByText(/open http:\/\/soundtap-st10-a1b2c3\.local\./u)).toBeTruthy();
-    expect(await findByText(/look for soundtap-st10-a1b2c3 in your router/u)).toBeTruthy();
+    expect(await findByText(/open http:\/\/soundtap\.local\./u)).toBeTruthy();
+    expect(await findByText(/look for Kitchen in your router/u)).toBeTruthy();
   });
 
   // A survey that times out is not an empty one: say it failed and offer to retry.
