@@ -99,6 +99,40 @@ func TestLeaderStandbyRestartsSnapclientAfterTheSwitch(t *testing.T) {
 	}
 }
 
+// A follower in standby does not come on for a leader that follows another speaker itself
+// (on MULTIROOM): a follower that was off while its leader joined another group came on
+// at power-up and played nothing, or the far group a buffer late, until CheckLeader let it
+// go.
+func TestStandbyFollowerDoesNotJoinALeaderThatFollows(t *testing.T) {
+	t.Parallel()
+
+	path := t.TempDir() + "/multiroom-server"
+
+	err := WriteFollow(path, "192.168.1.20", "lead")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var selected []string
+
+	env := testEnv()
+	env.Path = path
+	env.NowPlaying = func(context.Context) (*speaker.NowPlaying, error) { return nowPlaying(SourceStandby), nil }
+	env.SelectSource = func(_ context.Context, to string) error {
+		selected = append(selected, to)
+
+		return nil
+	}
+	env.PeerNow = func(context.Context, string) (speaker.NowPlaying, bool) { return *nowPlaying(SourceMultiroom), true }
+
+	var group Group
+	group.SyncLeaderPower(t.Context(), env)
+
+	if len(selected) != 0 {
+		t.Fatalf("follower in standby switched to %v for a leader on MULTIROOM", selected)
+	}
+}
+
 // A speaker that moved on while its join of the first leader's group was still retrying
 // must not be put into that group afterwards: the next follow, and a leave, end the
 // retries of the one before.
