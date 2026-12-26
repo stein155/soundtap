@@ -429,8 +429,8 @@ func (s *Server) savedWifi(w http.ResponseWriter, _ *http.Request) {
 	})
 }
 
-// bcoLink is the ST20's network card with SoundTap's app on it (soundtap_bco, ADR 0031), whose
-// radio finds only 2.4 GHz networks; a system path (sysPath).
+// bcoLink is the network card of an ST20 or ST30 Series I or II with SoundTap's app on it
+// (soundtap_bco, ADR 0031), whose radio finds only 2.4 GHz networks; a system path (sysPath).
 const bcoLink = "/sys/class/net/bcolink0"
 
 // wifiJoinFailedFile is where the Wi-Fi manager writes why its last join failed, a system
