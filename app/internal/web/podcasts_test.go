@@ -134,6 +134,10 @@ func TestAShowWithALongNameGoesOnAPresetAnAlarmAndAScene(t *testing.T) {
 		t.Errorf("alarm: %d %s", rec.Code, rec.Body)
 	}
 
+	if got := do(t, handler, "GET", "/api/alarms", "").Body.String(); !strings.Contains(got, `"`+cut+`"`) {
+		t.Errorf("alarm not kept under the cut name: %s", got)
+	}
+
 	scene := strings.Replace(podcastScene("new:"+podFeed, selfID), `"Radio 538"`, `"`+long+`"`, 1)
 	if rec := do(t, handler, "POST", "/api/scenes", scene); rec.Code != http.StatusOK ||
 		!strings.Contains(rec.Body.String(), `"`+cut+`"`) {
