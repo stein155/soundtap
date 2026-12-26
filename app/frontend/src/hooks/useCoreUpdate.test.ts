@@ -261,6 +261,7 @@ describe('useCoreUpdate', () => {
         lose = reject;
       })
     );
+    vi.mocked(api.getInstallFailures).mockResolvedValue(null);
     vi.mocked(api.getVersion)
       .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
       .mockResolvedValue(core('0.2.0'));
@@ -275,6 +276,51 @@ describe('useCoreUpdate', () => {
     expect(result.current.phase).toBe('busy');
     await act(async () => vi.advanceTimersByTimeAsync(6000));
     expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+  });
+
+  // Reached through another speaker whose link to it dropped mid-install: that one answers 502
+  // while the speaker goes on installing, or is away.
+  it('follows a speaker still installing, or away, behind a gateway answer', async () => {
+    vi.useFakeTimers();
+    let lose: (err: unknown) => void = vi.fn();
+    vi.mocked(api.startCoreUpdate).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        lose = reject;
+      })
+    );
+    vi.mocked(api.getInstallFailures).mockResolvedValue(null);
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 60 }))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue(core('0.2.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => {
+      void result.current.install();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS / 2));
+    await act(async () => lose(Object.assign(new Error('device unreachable'), { status: 502 })));
+    expect(result.current.phase).toBe('busy');
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    expect(result.current.stage).toBe('restart');
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+  });
+
+  // A speaker that answered it restarts and is still up a moment later failed nothing.
+  it('goes on following a speaker about to restart that counts no new failure', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({
+      ...report,
+      installed: true,
+      restarting: true,
+    });
+    vi.mocked(api.getInstallFailures).mockResolvedValue(2);
+    vi.mocked(api.getVersion).mockResolvedValue(core('0.1.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => result.current.install());
+    await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'busy', stage: 'restart' });
   });
 
   // A download that broke off with the speaker still on the release it ran failed there and
