@@ -108,3 +108,21 @@ func TestLogURLDropsQueryCredentials(t *testing.T) {
 		}
 	}
 }
+
+// A private feed or one of its episodes may carry its subscriber's token in a parameter of any
+// name, so its whole query goes; the path stays, to tell which feed it was.
+func TestLogPrivateURLDropsTheQuery(t *testing.T) {
+	t.Parallel()
+
+	for text, want := range map[string]string{
+		"https://f.example/a.xml?private=abc&x=1":   "https://f.example/a.xml?<redacted>",
+		"https://u:p@f.example/a.xml":               "https://f.example/a.xml",
+		`Get "https://f.example/e.mp3?s=abc": away`: `Get "https://f.example/e.mp3?<redacted>": away`,
+		`Get \"https://f.example/e.mp3?s=abc#t\"`:  `Get \"https://f.example/e.mp3?<redacted>#t\"`,
+		"https://f.example/a.xml":                   "https://f.example/a.xml",
+	} {
+		if got := safehttp.LogPrivateURL(text); got != want {
+			t.Errorf("LogPrivateURL(%q) = %q, want %q", text, got, want)
+		}
+	}
+}

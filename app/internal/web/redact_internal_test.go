@@ -391,6 +391,34 @@ func TestScrubNumbersCastDeviceIDs(t *testing.T) {
 	}
 }
 
+// Older firmware logged a private feed's address and its episodes' as they were, with the
+// subscriber's token in the query; the logs of the last three boots stay on the speaker.
+func TestScrubPodcastQueries(t *testing.T) {
+	t.Parallel()
+
+	got := newRedactorFrom(nil).scrub(strings.Join([]string{
+		`msg="podcast feed not read" feed="https://f.example/a.xml?private=s3cr3t1" err="feed: request: ` +
+			`Get \"https://f.example/a.xml?private=s3cr3t1\": dial tcp: lookup f.example: no such host"`,
+		`msg="podcast did not start" feed=https://f.example/b.xml?s=s3cr3t2 pick=new err="unread"`,
+		`msg=play src=UPNP decoder=ffmpeg url=https://cdn.example/e.mp3?subscriber=s3cr3t3 vol=10`,
+		`msg="no stream url" src=UPNP loc=https://f.example/e.mp3?u=s3cr3t4 err="episode: status 404"`,
+		`msg=play src=TUNEIN decoder=ffmpeg url=https://radio.example/live?type=aac vol=10`,
+	}, "\n"))
+
+	for _, leak := range []string{"s3cr3t"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("scrub left %q in:\n%s", leak, got)
+		}
+	}
+
+	for _, kept := range []string{"https://f.example/a.xml?<redacted>", "https://cdn.example/e.mp3?<redacted>",
+		"https://radio.example/live?type=aac"} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("scrub lost %q:\n%s", kept, got)
+		}
+	}
+}
+
 // A learned id is replaced wherever it stands alone, also after an underscore and also
 // when the factory serial has punctuation in it; a longer run that holds it stays.
 func TestScrubLearnedIDBoundaries(t *testing.T) {

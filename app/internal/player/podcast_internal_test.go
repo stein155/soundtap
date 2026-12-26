@@ -121,6 +121,27 @@ func TestPodcastFileRefusedByTheHostIsAnError(t *testing.T) {
 	}
 }
 
+// An episode of a private feed carries the subscriber's token in its address. An error, which
+// the log takes over, names the file without it.
+func TestPodcastFileErrorLeavesTheTokenOut(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.NotFoundHandler())
+	defer srv.Close()
+
+	_, refused := podcastFile(t.Context(), srv.Client(), srv.URL+"/episode.mp3?subscriber=s3cr3t1")
+
+	srv.Close()
+
+	_, away := podcastFile(t.Context(), srv.Client(), srv.URL+"/episode.mp3?subscriber=s3cr3t2")
+
+	for _, err := range []error{refused, away} {
+		if err == nil || strings.Contains(err.Error(), "s3cr3t") || !strings.Contains(err.Error(), "/episode.mp3") {
+			t.Errorf("podcastFile error %v", err)
+		}
+	}
+}
+
 func playEpisode(t *testing.T, speakerState *speakerstate.Speaker, url string) {
 	t.Helper()
 

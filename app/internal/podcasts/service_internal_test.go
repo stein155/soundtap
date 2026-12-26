@@ -4,6 +4,7 @@
 package podcasts
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -229,6 +230,36 @@ func TestAFeedNotReadIsNotTheSpeakersFault(t *testing.T) {
 	err := made.Play(t.Context(), feedA, "", PickNew)
 	if !errors.Is(err, ErrUnread) || !errors.Is(err, errOffline) {
 		t.Errorf("failed with %v", err)
+	}
+}
+
+// A private feed carries its subscriber's token in its address, in a parameter of any name or
+// before the host. The log, which goes into the support bundle, keeps neither.
+func TestAPrivateFeedsTokenStaysOutOfTheLog(t *testing.T) {
+	t.Parallel()
+
+	feed := ""
+	made, _, _ := service(t, &feed)
+
+	var logged bytes.Buffer
+
+	made.log = slog.New(slog.NewTextHandler(&logged, nil))
+
+	for _, address := range []string{
+		"https://feeds.example.org/a.xml?private=s3cr3t1",
+		"https://member:s3cr3t2@feeds.example.org/b.xml",
+	} {
+		_ = made.Play(t.Context(), address, "", PickNew)
+	}
+
+	for _, token := range []string{"s3cr3t1", "s3cr3t2", "member"} {
+		if strings.Contains(logged.String(), token) {
+			t.Errorf("log holds %q:\n%s", token, logged.String())
+		}
+	}
+
+	if !strings.Contains(logged.String(), "feeds.example.org/a.xml") {
+		t.Errorf("log lost the feed:\n%s", logged.String())
 	}
 }
 
