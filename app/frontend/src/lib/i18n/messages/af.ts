@@ -734,8 +734,7 @@ const af: Messages = {
     'Die luidspreker is nie op sy Wi-Fi-netwerk nie. Maak Wi-Fi oop en kies die netwerk weer.',
   selfTest_bluetooth:
     'Bluetooth het nie aangeskakel nie. Trek die luidspreker vir ’n minuut uit en prop dit weer in.',
-  selfTest_settings:
-    'Sommige instellings of voorafstellings kon nie gelees word nie. Stuur die ondersteuningsbundel saam met ’n foutverslag.',
+  selfTest_settings: 'Sommige instellings of voorafstellings kon nie gelees word nie.',
   selfTest_group: 'Die luidspreker het sy groep verlaat. Voeg dit weer by die groep.',
   crashReportTitle: 'Rapporteer ineenstorting',
   crashReportPreview:

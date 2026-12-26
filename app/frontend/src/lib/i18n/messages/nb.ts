@@ -729,8 +729,7 @@ const nb: Messages = {
     'Høyttaleren er ikke på Wi-Fi-nettverket sitt. Åpne Wi-Fi og velg nettverket på nytt.',
   selfTest_bluetooth:
     'Bluetooth startet ikke. Trekk ut kontakten i ett minutt og sett den inn igjen.',
-  selfTest_settings:
-    'Noen innstillinger eller forhåndsvalg kunne ikke leses. Send støttepakken med en feilrapport.',
+  selfTest_settings: 'Noen innstillinger eller forhåndsvalg kunne ikke leses.',
   selfTest_group: 'Høyttaleren forlot gruppen sin. Legg den til i gruppen igjen.',
   crashReportTitle: 'Rapporter et krasj',
   crashReportPreview:

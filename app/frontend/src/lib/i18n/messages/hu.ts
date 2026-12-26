@@ -741,8 +741,7 @@ const hu: Messages = {
     'A hangszóró nincs a saját Wi-Fi-hálózatán. Nyissa meg a Wi-Fi-t, és válassza ki újra a hálózatot.',
   selfTest_bluetooth:
     'A Bluetooth nem indult el. Húzza ki a hangszórót egy percre, majd dugja vissza.',
-  selfTest_settings:
-    'Néhány beállítást vagy előbeállítást nem sikerült beolvasni. Küldje el a támogatási csomagot egy hibajelentéssel.',
+  selfTest_settings: 'Néhány beállítást vagy előbeállítást nem sikerült beolvasni.',
   selfTest_group: 'A hangszóró kilépett a csoportjából. Adja hozzá újra a csoporthoz.',
   crashReportTitle: 'Összeomlás jelentése',
   crashReportPreview:

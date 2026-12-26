@@ -727,8 +727,7 @@ const sv: Messages = {
   selfTest_network:
     'Högtalaren är inte på sitt Wi-Fi-nätverk. Öppna Wi-Fi och välj nätverket igen.',
   selfTest_bluetooth: 'Bluetooth startade inte. Dra ur sladden en minut och sätt i den igen.',
-  selfTest_settings:
-    'Vissa inställningar eller förval kunde inte läsas. Skicka supportpaketet med en felrapport.',
+  selfTest_settings: 'Vissa inställningar eller förval kunde inte läsas.',
   selfTest_group: 'Högtalaren lämnade sin grupp. Lägg till den i gruppen igen.',
   crashReportTitle: 'Rapportera en krasch',
   crashReportPreview:

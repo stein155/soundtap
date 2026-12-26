@@ -738,8 +738,7 @@ const pt: Messages = {
   selfTest_network: 'O alto-falante não está na rede Wi-Fi. Abra Wi-Fi e escolha a rede de novo.',
   selfTest_bluetooth:
     'O Bluetooth não ligou. Tire o alto-falante da tomada por um minuto e ligue de novo.',
-  selfTest_settings:
-    'Não foi possível ler algumas configurações ou predefinições. Envie o pacote de suporte com um relatório de erro.',
+  selfTest_settings: 'Não foi possível ler algumas configurações ou predefinições.',
   selfTest_group: 'O alto-falante saiu do grupo. Adicione-o de novo ao grupo.',
   crashReportTitle: 'Relatar uma falha',
   crashReportPreview:

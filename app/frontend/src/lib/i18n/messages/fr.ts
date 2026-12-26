@@ -742,8 +742,7 @@ const fr: Messages = {
     'L’enceinte n’est pas sur son réseau Wi-Fi. Ouvrez Wi-Fi et choisissez à nouveau le réseau.',
   selfTest_bluetooth:
     'Le Bluetooth n’a pas démarré. Débranchez l’enceinte une minute, puis rebranchez-la.',
-  selfTest_settings:
-    'Certains réglages ou présélections n’ont pas pu être lus. Envoyez le paquet d’assistance avec un rapport de bug.',
+  selfTest_settings: 'Certains réglages ou présélections n’ont pas pu être lus.',
   selfTest_group: 'L’enceinte a quitté son groupe. Ajoutez-la de nouveau au groupe.',
   crashReportTitle: 'Signaler un plantage',
   crashReportPreview:

@@ -685,7 +685,7 @@ const zhHant: Messages = {
   selfTest_audio: '聲音沒有啟動。請重新啟動揚聲器。',
   selfTest_network: '揚聲器不在它的 Wi-Fi 網路上。請開啟 Wi-Fi 並重新選擇網路。',
   selfTest_bluetooth: '藍牙沒有啟動。請拔下揚聲器電源一分鐘後再插上。',
-  selfTest_settings: '部分設定或預設無法讀取。請將支援套件附在錯誤回報中傳送。',
+  selfTest_settings: '部分設定或預設無法讀取。',
   selfTest_group: '揚聲器離開了它的群組。請將它重新加入群組。',
   crashReportTitle: '回報當機',
   crashReportPreview: '此揚聲器發生了當機。只有在您親自於 GitHub 上提交時，這份報告才會傳送。',

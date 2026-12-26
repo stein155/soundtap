@@ -737,8 +737,7 @@ const ro: Messages = {
     'Difuzorul nu este în rețeaua lui Wi-Fi. Deschideți Wi-Fi și alegeți din nou rețeaua.',
   selfTest_bluetooth:
     'Bluetooth nu a pornit. Scoateți difuzorul din priză un minut și puneți-l la loc.',
-  selfTest_settings:
-    'Unele setări sau presetări nu au putut fi citite. Trimiteți pachetul de asistență cu un raport de eroare.',
+  selfTest_settings: 'Unele setări sau presetări nu au putut fi citite.',
   selfTest_group: 'Difuzorul a ieșit din grupul lui. Adăugați-l din nou în grup.',
   crashReportTitle: 'Raportați o blocare',
   crashReportPreview:

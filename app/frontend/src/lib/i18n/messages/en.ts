@@ -724,8 +724,7 @@ const en = {
     'The speaker is not on its Wi-Fi network. Open Wi-Fi and pick the network again.',
   selfTest_bluetooth:
     'Bluetooth did not come up. Unplug the speaker for a minute and plug it in again.',
-  selfTest_settings:
-    'Some settings or presets could not be read. Send the support bundle with a bug report.',
+  selfTest_settings: 'Some settings or presets could not be read.',
   selfTest_group: 'The speaker left its group. Add it to the group again.',
   crashReportTitle: 'Report a crash',
   crashReportPreview:

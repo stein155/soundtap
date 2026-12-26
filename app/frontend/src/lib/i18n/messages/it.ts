@@ -735,8 +735,7 @@ const it: Messages = {
     'Il diffusore non è sulla sua rete Wi-Fi. Apri Wi-Fi e scegli di nuovo la rete.',
   selfTest_bluetooth:
     'Il Bluetooth non si è avviato. Scollega il diffusore per un minuto e ricollegalo.',
-  selfTest_settings:
-    'Alcune impostazioni o preset non sono stati letti. Invia il pacchetto di supporto con una segnalazione di bug.',
+  selfTest_settings: 'Alcune impostazioni o preset non sono stati letti.',
   selfTest_group: 'Il diffusore ha lasciato il suo gruppo. Aggiungilo di nuovo al gruppo.',
   crashReportTitle: 'Segnala un arresto anomalo',
   crashReportPreview:

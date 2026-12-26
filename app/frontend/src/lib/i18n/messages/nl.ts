@@ -727,8 +727,7 @@ const nl: Messages = {
     'De speaker zit niet op zijn wifi-netwerk. Open Wifi en kies het netwerk opnieuw.',
   selfTest_bluetooth:
     'Bluetooth is niet opgestart. Haal de stekker er een minuut uit en steek hem er weer in.',
-  selfTest_settings:
-    'Sommige instellingen of presets konden niet worden gelezen. Stuur de supportbundel mee met een bugmelding.',
+  selfTest_settings: 'Sommige instellingen of presets konden niet worden gelezen.',
   selfTest_group: 'De speaker is uit zijn groep gegaan. Voeg hem opnieuw toe aan de groep.',
   crashReportTitle: 'Crash melden',
   crashReportPreview:

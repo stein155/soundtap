@@ -718,8 +718,7 @@ const ko: Messages = {
     '스피커가 Wi-Fi 네트워크에 연결되어 있지 않습니다. Wi-Fi를 열고 네트워크를 다시 선택하세요.',
   selfTest_bluetooth:
     'Bluetooth가 켜지지 않았습니다. 스피커 전원을 1분 동안 뽑았다가 다시 꽂으세요.',
-  selfTest_settings:
-    '일부 설정이나 프리셋을 읽지 못했습니다. 지원 번들을 버그 신고와 함께 보내 주세요.',
+  selfTest_settings: '일부 설정이나 프리셋을 읽지 못했습니다.',
   selfTest_group: '스피커가 그룹에서 빠졌습니다. 그룹에 다시 추가하세요.',
   crashReportTitle: '충돌 보고하기',
   crashReportPreview:

@@ -24,7 +24,7 @@ const SAYS: Record<SelfTestCheck['id'], readonly I18nKey[]> = {
   bluetooth: ['selfTest_bluetooth'],
   multiroom: ['check_multiroom', 'checkDo_stopped'],
   clock: ['check_clock', 'checkDo_clock'],
-  settings: ['selfTest_settings'],
+  settings: ['selfTest_settings', 'checkDo_report'],
   group: ['selfTest_group'],
 };
 

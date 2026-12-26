@@ -734,8 +734,7 @@ const es: Messages = {
   selfTest_network: 'El altavoz no está en su red Wi-Fi. Abre Wi-Fi y elige la red de nuevo.',
   selfTest_bluetooth:
     'El Bluetooth no se inició. Desenchufa el altavoz un minuto y vuelve a enchufarlo.',
-  selfTest_settings:
-    'No se pudieron leer algunos ajustes o presintonías. Envía el paquete de soporte con un informe de error.',
+  selfTest_settings: 'No se pudieron leer algunos ajustes o presintonías.',
   selfTest_group: 'El altavoz salió de su grupo. Vuelve a añadirlo al grupo.',
   crashReportTitle: 'Notificar un fallo',
   crashReportPreview:

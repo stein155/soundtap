@@ -725,8 +725,7 @@ const tr: Messages = {
   selfTest_audio: 'Ses başlamadı. Hoparlörü yeniden başlatın.',
   selfTest_network: 'Hoparlör kendi Wi-Fi ağında değil. Wi-Fi’yi açın ve ağı yeniden seçin.',
   selfTest_bluetooth: 'Bluetooth açılmadı. Hoparlörün fişini bir dakika çekin ve yeniden takın.',
-  selfTest_settings:
-    'Bazı ayarlar veya ön ayarlar okunamadı. Destek paketini bir hata raporuyla gönderin.',
+  selfTest_settings: 'Bazı ayarlar veya ön ayarlar okunamadı.',
   selfTest_group: 'Hoparlör grubundan ayrıldı. Onu gruba yeniden ekleyin.',
   crashReportTitle: 'Çökme bildir',
   crashReportPreview:

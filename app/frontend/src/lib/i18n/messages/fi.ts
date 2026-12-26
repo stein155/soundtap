@@ -734,8 +734,7 @@ const fi: Messages = {
   selfTest_network: 'Kaiutin ei ole Wi-Fi-verkossaan. Avaa Wi-Fi ja valitse verkko uudelleen.',
   selfTest_bluetooth:
     'Bluetooth ei käynnistynyt. Irrota kaiutin verkkovirrasta minuutiksi ja kytke se takaisin.',
-  selfTest_settings:
-    'Joitakin asetuksia tai pikavalintoja ei voitu lukea. Lähetä tukipaketti vikailmoituksen kanssa.',
+  selfTest_settings: 'Joitakin asetuksia tai pikavalintoja ei voitu lukea.',
   selfTest_group: 'Kaiutin poistui ryhmästään. Lisää se ryhmään uudelleen.',
   crashReportTitle: 'Raportoi kaatuminen',
   crashReportPreview:

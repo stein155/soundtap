@@ -727,8 +727,7 @@ const cs: Messages = {
   selfTest_network: 'Reproduktor není ve své síti Wi-Fi. Otevřete Wi-Fi a vyberte síť znovu.',
   selfTest_bluetooth:
     'Bluetooth se nespustil. Odpojte reproduktor na minutu ze zásuvky a znovu ho zapojte.',
-  selfTest_settings:
-    'Některá nastavení nebo předvolby nešlo načíst. Pošlete balíček podpory s hlášením chyby.',
+  selfTest_settings: 'Některá nastavení nebo předvolby nešlo načíst.',
   selfTest_group: 'Reproduktor opustil svou skupinu. Přidejte ho do skupiny znovu.',
   crashReportTitle: 'Nahlásit pád',
   crashReportPreview:

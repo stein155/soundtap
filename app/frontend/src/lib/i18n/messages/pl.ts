@@ -732,8 +732,7 @@ const pl: Messages = {
   selfTest_network: 'Głośnik nie jest w swojej sieci Wi-Fi. Otwórz Wi-Fi i wybierz sieć ponownie.',
   selfTest_bluetooth:
     'Bluetooth się nie uruchomił. Odłącz głośnik od zasilania na minutę i podłącz go ponownie.',
-  selfTest_settings:
-    'Nie udało się odczytać niektórych ustawień lub presetów. Wyślij pakiet pomocy ze zgłoszeniem błędu.',
+  selfTest_settings: 'Nie udało się odczytać niektórych ustawień lub presetów.',
   selfTest_group: 'Głośnik opuścił swoją grupę. Dodaj go ponownie do grupy.',
   crashReportTitle: 'Zgłoś awarię',
   crashReportPreview:

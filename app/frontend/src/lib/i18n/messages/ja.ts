@@ -737,8 +737,7 @@ const ja: Messages = {
     'スピーカーが Wi-Fi ネットワークに接続していません。Wi-Fi を開いてネットワークを選び直してください。',
   selfTest_bluetooth:
     'Bluetooth が起動しませんでした。スピーカーの電源プラグを 1 分間抜いてから差し直してください。',
-  selfTest_settings:
-    '一部の設定またはプリセットを読み込めませんでした。サポートバンドルをバグ報告に添えて送ってください。',
+  selfTest_settings: '一部の設定またはプリセットを読み込めませんでした。',
   selfTest_group: 'スピーカーがグループから外れました。もう一度グループに追加してください。',
   crashReportTitle: 'クラッシュを報告',
   crashReportPreview:

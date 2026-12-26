@@ -683,7 +683,7 @@ const zhHans: Messages = {
   selfTest_audio: '声音没有启动。请重启扬声器。',
   selfTest_network: '扬声器不在它的 Wi-Fi 网络上。请打开 Wi-Fi 并重新选择网络。',
   selfTest_bluetooth: '蓝牙没有启动。请拔下扬声器电源一分钟后再插上。',
-  selfTest_settings: '部分设置或预设无法读取。请把支持包附在错误报告中发送。',
+  selfTest_settings: '部分设置或预设无法读取。',
   selfTest_group: '扬声器离开了它的群组。请把它重新加入群组。',
   crashReportTitle: '报告崩溃',
   crashReportPreview: '此扬声器发生了崩溃。只有在您亲自于 GitHub 上提交时，这份报告才会发送。',

@@ -728,8 +728,7 @@ const da: Messages = {
   selfTest_audio: 'Lyden startede ikke. Genstart højttaleren.',
   selfTest_network: 'Højttaleren er ikke på sit Wi-Fi-netværk. Åbn Wi-Fi, og vælg netværket igen.',
   selfTest_bluetooth: 'Bluetooth startede ikke. Tag stikket ud i et minut, og sæt det i igen.',
-  selfTest_settings:
-    'Nogle indstillinger eller forvalg kunne ikke læses. Send supportpakken med en fejlrapport.',
+  selfTest_settings: 'Nogle indstillinger eller forvalg kunne ikke læses.',
   selfTest_group: 'Højttaleren forlod sin gruppe. Føj den til gruppen igen.',
   crashReportTitle: 'Rapporter nedbrud',
   crashReportPreview:

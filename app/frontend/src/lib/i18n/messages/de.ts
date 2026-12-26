@@ -753,8 +753,7 @@ const de: Messages = {
     'Der Lautsprecher ist nicht in seinem WLAN. Öffnen Sie WLAN und wählen Sie das Netzwerk erneut.',
   selfTest_bluetooth:
     'Bluetooth ist nicht gestartet. Ziehen Sie den Stecker für eine Minute und stecken Sie ihn wieder ein.',
-  selfTest_settings:
-    'Einige Einstellungen oder Presets konnten nicht gelesen werden. Senden Sie das Supportpaket mit einem Fehlerbericht.',
+  selfTest_settings: 'Einige Einstellungen oder Presets konnten nicht gelesen werden.',
   selfTest_group:
     'Der Lautsprecher hat seine Gruppe verlassen. Fügen Sie ihn der Gruppe wieder hinzu.',
   crashReportTitle: 'Absturz melden',
