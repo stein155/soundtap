@@ -158,7 +158,7 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 		s.spotify.NoteVolume(volume)
 	}
 
-	syncing := s.volumeSyncWanted(r, body.Group)
+	syncing := s.volumeSyncWanted(r, body.Group, body.Source)
 	// The read of the old level and the write of the new one are one step: two requests
 	// of the same drag interleaving between them would both measure their step from the
 	// same old level, and the followers would move by the wrong total.

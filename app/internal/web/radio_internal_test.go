@@ -1243,6 +1243,44 @@ func TestPairGroupVolumeMovesPlainFollowersOnlyWithSync(t *testing.T) {
 	}
 }
 
+// The Spotify app's slider on a stereo pair's leader is the pair's: Spotify sees the leader
+// as the one speaker, so its partner moves by the same step. Only the leader moved, and the
+// pair went out of balance with every change from the phone (2026-12-26). A plain leader's
+// Spotify slider stays its own.
+func TestSpotifySliderMovesTheWholePair(t *testing.T) {
+	t.Parallel()
+
+	for _, paired := range []bool{false, true} {
+		t.Run(fmt.Sprintf("paired %v", paired), func(t *testing.T) {
+			t.Parallel()
+
+			fixture := groupServer(t, settings.Multiroom{DissolveGroups: false, SyncVolume: false})
+			srv, partner := fixture.srv, fixture.followerA
+			want := 50
+
+			if paired {
+				partner.channel, want = channelRight, 60
+
+				err := srv.settings.SetChannel(channelLeft)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			rec := radioDo(t, srv.Handler(), http.MethodPost, "/api/volume", `{"volume":40,"source":"SPOTIFY"}`)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("POST volume = %d", rec.Code)
+			}
+
+			srv.group.WaitPeers()
+
+			if va, _, _ := partner.snapshot(); va != want {
+				t.Fatalf("partner at %d, want %d", va, want)
+			}
+		})
+	}
+}
+
 // The partner's group volume does not hang on its answer about its channel: one that does
 // not answer moves all the same, and a follower that said which side it plays is not asked
 // again at every step of the slider.

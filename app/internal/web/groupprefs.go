@@ -51,9 +51,12 @@ func multiroomPrefsView(m settings.Multiroom) map[string]bool {
 // to its followers: the request is the group control (its body says "group": true; a
 // per-room slider never does), the user asked for volume sync (or this speaker is half of a
 // stereo pair, and then only its partner moves: syncEnv), the request is not itself a
-// forwarded one, and this speaker has a snapserver to have followers on at all.
-// Whether anyone actually follows is asked later, off the request path.
-func (s *Server) volumeSyncWanted(r *http.Request, group bool) bool {
+// forwarded one, and this speaker has a snapserver to have followers on at all. Spotify sees
+// a stereo pair's leader as the one speaker, so the Spotify app's slider (source) is the
+// pair's group control. Whether anyone actually follows is asked later, off the request path.
+func (s *Server) volumeSyncWanted(r *http.Request, group bool, source string) bool {
+	group = group || source == sourceSpotify && s.Paired()
+
 	return group && s.settings != nil && (s.settings.Get().Multiroom.SyncVolume || s.Paired()) &&
 		r.Header.Get(volumeSyncHeader) == "" && s.multiroom != nil
 }

@@ -43,6 +43,8 @@ A speaker is half of a pair when its channel is `left` or `right`. For such a sp
 - The leader going to standby does not release its follower, whatever the owner's "keep
   groups" preference says; the follower already follows the leader's power.
 - The group volume slider moves the follower by the same step, whatever "sync volume" says.
+- So does the Spotify app's slider (`POST /api/volume` with `"source":"SPOTIFY"` from
+  librespot's hook): Spotify sees the leader as the pair (2026-12-26).
 - A follower that wakes from the pair's standby into a source of its own stays in the pair,
   whatever woke it: a key its leader was too slow to take plays on the speaker pressed.
 
