@@ -2077,7 +2077,8 @@ func TestKeptSpeakerIsNotPlayedOn(t *testing.T) {
 }
 
 // A kept output's address is only where it was last seen: a speaker that takes it after a
-// new lease leaves the output kept and played on.
+// new lease leaves the output kept, but the sound no longer goes there. Its row says
+// unreachable, and the search that starts for it finds where it went.
 func TestKeptOutputSurvivesASpeakerAtItsAddress(t *testing.T) {
 	t.Parallel()
 
@@ -2086,10 +2087,59 @@ func TestKeptOutputSurvivesASpeakerAtItsAddress(t *testing.T) {
 
 	env.learn("192.168.1.20")
 	hub.keep(t.Context())
-	hub.Rows()
 
-	if !hub.Has(kitchen) || !hub.Active() || session.closed.Load() {
+	if !hub.Has(kitchen) {
 		t.Fatalf("an output was forgotten for its address alone: %+v", hub.Devices())
+	}
+
+	eventually(t, session.closed.Load)
+
+	if row := rowOf(t, hub, kitchen); !row.Member || row.State != StateUnreachable {
+		t.Fatalf("still played on at a speaker's address: row %+v", row)
+	}
+
+	env.mu.Lock()
+	env.instances = []mdns.Instance{
+		instance("AABBCCDDEEFF", "Kitchen", "192.168.1.66:7000", map[string]string{"et": "0,4"}),
+	}
+	env.mu.Unlock()
+
+	hub.scan(t.Context())
+
+	if row := rowOf(t, hub, kitchen); row.Member || row.State != StateMoved {
+		t.Fatalf("found at its new address: row %+v", row)
+	}
+}
+
+// An output kept on whose address a speaker took while the sound rested, as after a
+// router's restart that handed the addresses out anew, is not called there: the speaker
+// would play the mix through its own AirPlay receiver.
+func TestKeptOutputIsNotCalledAtASpeakersAddress(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+
+	err := Write(path, []Device{{
+		ID: kitchen, Kind: multiroom.KindAirPlay, Name: "Kitchen",
+		Addr: netip.MustParseAddrPort("192.168.1.20:7000"), On: true, Percent: defaultPercent,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub, env := newHub(t, path)
+	env.learn("192.168.1.20")
+
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	hub.keep(t.Context())
+
+	env.mu.Lock()
+	dialled := len(env.sessions)
+	env.mu.Unlock()
+
+	if row := rowOf(t, hub, kitchen); dialled != 0 || !row.Member || row.State != StateUnreachable {
+		t.Fatalf("dialled %d, row %+v", dialled, row)
 	}
 }
 
