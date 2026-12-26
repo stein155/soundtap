@@ -181,6 +181,7 @@ func parseFeed(body io.Reader) (Feed, error) {
 		return Feed{}, err
 	}
 
+	parser.ownIDs()
 	parser.newestFirst()
 
 	return parser.feed, nil
@@ -324,8 +325,14 @@ func (p *feedParser) itemField(start xml.StartElement, episode *Episode) error {
 	return p.skip()
 }
 
-// keep adds an episode, dropping the first one of a feed that lists its oldest first.
+// keep adds an episode, dropping the first one of a feed that lists its oldest first, and the
+// same episode listed twice.
 func (p *feedParser) keep(episode *Episode) {
+	same := func(kept Episode) bool { return kept.ID == episode.ID && kept.URL == episode.URL }
+	if slices.ContainsFunc(p.feed.Episodes, same) {
+		return
+	}
+
 	if episode.Published > 0 && p.last > 0 {
 		switch {
 		case episode.Published > p.last:
@@ -345,6 +352,32 @@ func (p *feedParser) keep(episode *Episode) {
 	}
 
 	p.feed.Episodes = append(p.feed.Episodes, *episode)
+}
+
+// ownIDs gives each episode an id of its own: the page plays and remembers an episode by its
+// id, and some feeds give several one guid. Those all go by their address, so a new one does
+// not take the place of the one that held the guid before it.
+func (p *feedParser) ownIDs() {
+	count := make(map[string]int, len(p.feed.Episodes))
+	for _, e := range p.feed.Episodes {
+		count[e.ID]++
+	}
+
+	seen := make(map[string]bool, len(p.feed.Episodes))
+	episodes := p.feed.Episodes[:0]
+
+	for _, episode := range p.feed.Episodes {
+		if count[episode.ID] > 1 {
+			episode.ID = shortID(episode.URL)
+		}
+
+		if !seen[episode.ID] {
+			seen[episode.ID] = true
+			episodes = append(episodes, episode)
+		}
+	}
+
+	p.feed.Episodes = episodes
 }
 
 // newestFirst puts the episodes in order. Without a date on every one the feed's own order
