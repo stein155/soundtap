@@ -63,7 +63,8 @@ export function SetMenu({
   const { own, margin, onY } = usePageBox(title ? 'group' : 'card');
   return (
     <View
-      role="region"
+      // A landmark only with a name to list it by.
+      role={title ? 'region' : undefined}
       {...placed(onY)}
       aria-label={title}
       style={[s.group, own && { marginTop: margin }]}

@@ -80,7 +80,7 @@ const s = StyleSheet.create({
 });
 
 // The design's drag slider, as a real slider: a drag anywhere on the track
-// (useSliderPointer), arrow keys and Home/End, and role="slider" for screen readers.
+// (useSliderPointer), arrow keys, PageUp/PageDown and Home/End, and role="slider" for screen readers.
 export function Slider({
   value,
   onChange,

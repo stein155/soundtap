@@ -30,15 +30,20 @@ const { sessionId } = await driver('POST', '/session', {
 });
 const session = `/session/${sessionId}`;
 
-// The element on top that is called `label`: by its name for a screen reader, or by what it
-// says itself. A layer over the page comes later in the document, so the last one is taken.
+// The element on top that is called `label`: by its name for a screen reader, which may go on
+// after a comma (the speaker bar's: "Speaker: Keuken, Standby"), or by what it says itself. A
+// layer over the page comes later in the document, so the last one is taken.
 const FIND = `
   const label = arguments[0];
   const shown = (el) => el.getClientRects().length > 0;
   const own = (el) =>
     [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
   const all = [...document.querySelectorAll('body *')].filter(shown);
-  return all.findLast((el) => el.getAttribute('aria-label') === label || own(el) === label) ?? null;
+  const named = (el) => {
+    const name = el.getAttribute('aria-label') ?? '';
+    return name === label || name.startsWith(label + ', ');
+  };
+  return all.findLast((el) => named(el) || own(el) === label) ?? null;
 `;
 const find = async (label) => driver('POST', `${session}/execute/sync`, { script: FIND, args: [label] });
 const idOf = (element) => Object.values(element)[0];

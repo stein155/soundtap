@@ -25,9 +25,12 @@ it('closes the sleep timer with a toast when its menu did not arrive', async () 
       <SleepMenu light timer={null} onChange={() => undefined} />
     </NotifyContext.Provider>
   );
-  fireEvent.click(getByRole('button', { name: 'Sleep timer' }));
+  fireEvent.click(getByRole('button', { name: 'Sleep timer off' }));
   await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.stringMatching(/reload/iu)));
   expect(getByText('Now playing')).toBeInTheDocument();
   expect(queryByRole('alert')).not.toBeInTheDocument();
-  expect(getByRole('button', { name: 'Sleep timer' })).toHaveAttribute('aria-expanded', 'false');
+  expect(getByRole('button', { name: 'Sleep timer off' })).toHaveAttribute(
+    'aria-expanded',
+    'false'
+  );
 });

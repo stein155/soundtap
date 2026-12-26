@@ -36,8 +36,24 @@ export interface SliderPointer {
   };
 }
 
-// The slider's pointer and key handling: arrow keys and Home/End, a mouse drag anywhere on the track (captured, so it keeps
-// tracking outside the element), and a finger that only drags when it moves sideways.
+// What a key moves the value by: a step for an arrow, a tenth of the range in whole steps
+// for PageUp and PageDown; undefined for any other key.
+function keyDelta(key: string, step: number, span: number): number | undefined {
+  const page = Math.max(step, Math.round(span / 10 / step) * step);
+  const moves: Record<string, number> = {
+    ArrowRight: step,
+    ArrowUp: step,
+    ArrowLeft: -step,
+    ArrowDown: -step,
+    PageUp: page,
+    PageDown: -page,
+  };
+  return moves[key];
+}
+
+// The slider's pointer and key handling: arrow keys, PageUp/PageDown and Home/End, a mouse drag
+// anywhere on the track (captured, so it keeps tracking outside the element), and a finger that
+// only drags when it moves sideways.
 export function useSliderPointer({ value, min, max, step, onChange }: Range): SliderPointer {
   const track = useRef<HTMLElement | null>(null);
   const [active, setActive] = useState(false);
@@ -104,7 +120,7 @@ export function useSliderPointer({ value, min, max, step, onChange }: Range): Sl
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const delta = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step }[e.key];
+    const delta = keyDelta(e.key, step, max - min);
     const jump = { Home: min, End: max }[e.key];
     if (delta === undefined && jump === undefined) return;
     e.preventDefault();

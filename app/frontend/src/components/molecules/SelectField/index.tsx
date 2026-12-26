@@ -8,6 +8,7 @@ import {
   asDiv,
   asInlineFlex,
   color,
+  contrastEdge,
   currentColour,
   noAppearance,
   noOutline,
@@ -39,7 +40,8 @@ const s = StyleSheet.create({
     cursor: 'pointer',
   },
   roomy: { paddingRight: 96 },
-  focused: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
+  // Edged as well for high contrast, which drops the shadow (tokens).
+  focused: { boxShadow: `inset 0 0 0 2px ${color.ink}`, ...contrastEdge(2) },
   trail: {
     ...asInlineFlex,
     position: 'absolute',

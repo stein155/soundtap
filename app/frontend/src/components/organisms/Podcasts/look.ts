@@ -12,6 +12,7 @@ import {
   fadeColours,
   gutter,
   inheritFont,
+  keepSpaces,
   leading,
   noWrap,
   weight,
@@ -51,7 +52,10 @@ export const pc = StyleSheet.create({
   pressed: { opacity: 0.6 },
   text: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
   title: { ...line, ...weight(600), fontSize: 15, color: color.ink },
-  sub: { ...line, ...weight(400), marginTop: 2, fontSize: 12, color: color.ink3 },
+  subLine: { ...asDiv, flexDirection: 'row', marginTop: 2 },
+  sub: { ...line, ...weight(400), flexShrink: 1, fontSize: 12, color: color.ink3 },
+  // Kept whole, its leading space too; the name before it gives way.
+  facts: { flexShrink: 0, ...keepSpaces },
   // How far it is.
   track: {
     ...asDiv,

@@ -26,7 +26,7 @@ test('the demo plays a preset and asks no server for it', async ({ page }) => {
     .click();
   await page.keyboard.press('Escape');
   // The bar at the foot, which opens the player.
-  await expect(page.getByRole('button', { name: /: NPO Radio 2$/u })).toBeVisible();
+  await expect(page.getByRole('button', { name: /: NPO Radio 2(?:, |$)/u })).toBeVisible();
 
   const elsewhere = asked.filter(
     (u) => !u.startsWith(new URL('.', DEMO).href) && !u.startsWith('data:')

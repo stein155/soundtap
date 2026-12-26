@@ -100,6 +100,7 @@ export const easeTransform = {};
 export const panY = {};
 export const contrastEdge = (_width: number): Record<string, never> => ({});
 export const noWrap = {};
+export const keepSpaces = {};
 export const wrapAnywhere = {};
 export const ellipsis = {};
 export const wrapNormal = {};

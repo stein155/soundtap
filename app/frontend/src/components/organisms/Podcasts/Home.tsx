@@ -100,7 +100,8 @@ function Lists({
               <EpisodeRow
                 key={`${p.feed} ${p.id}`}
                 title={title}
-                sub={line(show.name, leftText(p, p.durationMs, t))}
+                show={show.name}
+                facts={leftText(p, p.durationMs, t)}
                 cover={{ src: show.art, name: show.name }}
                 part={partOf(p)}
                 state={playing.stateOf(p.feed, p.id)}
@@ -121,11 +122,8 @@ function Lists({
               <EpisodeRow
                 key={`${feed} ${episode.id}`}
                 title={episode.title}
-                sub={line(
-                  name,
-                  dayText(episode.published, lang),
-                  lengthText(episode.durationMs, t)
-                )}
+                show={name}
+                facts={line(dayText(episode.published, lang), lengthText(episode.durationMs, t))}
                 cover={{ src: episode.art ?? art, name }}
                 state={playing.stateOf(feed, episode.id)}
                 onOpen={() => onOpen(show)}

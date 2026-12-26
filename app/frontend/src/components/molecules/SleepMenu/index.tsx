@@ -50,7 +50,6 @@ function TriggerText({
 // The sleep timer as a button: its label, how long is left, and a menu of lengths, the
 // chosen one ticked.
 export function SleepMenu({ timer, onChange, light = false }: Props): ReactElement {
-  const { t } = useI18n();
   const left = useMinutesLeft(timer?.endsAt ?? null);
   const trigger = useRef<Measured>(null);
   const [at, setAt] = useState<Box | null>(null);
@@ -63,7 +62,7 @@ export function SleepMenu({ timer, onChange, light = false }: Props): ReactEleme
   return (
     <View ref={trigger} style={light ? null : { width: '100%' }}>
       <Tap
-        label={t('sleepTimer')}
+        // No label: its name is what it shows, the time left too.
         popup="menu"
         expanded={at !== null}
         onPress={open}

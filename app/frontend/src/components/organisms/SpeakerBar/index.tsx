@@ -211,7 +211,8 @@ export function SpeakerBar({
     <View testID="spkbar-wrap" style={[s.wrap, shadow && s.shadow, raised && s.raised, tv.wrap]}>
       <Tap
         testID="spkbar"
-        label={`${t('speaker')}: ${name}`}
+        // All it shows, its line too (what plays, offline, updating), as a screen reader's name.
+        label={[`${t('speaker')}: ${name}`, waiting ? '' : status].filter(Boolean).join(', ')}
         onPress={onPress}
         style={[s.bar, tv.bar]}
         pressedStyle={s.pressed}

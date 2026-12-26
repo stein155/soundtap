@@ -220,7 +220,12 @@ function MiniPlayer({
     <RingColour.Provider value="#fff">
       <View style={s.mini}>
         <Blur src={artSrc(view)} tint="rgba(0, 0, 0, 0.5)" />
-        <Tap label={t('openPlayer', { name: view.title })} onPress={onPlayer} style={s.open}>
+        <Tap
+          // All it shows, its second line too, as a screen reader's name.
+          label={[t('openPlayer', { name: view.title }), line].filter(Boolean).join(', ')}
+          onPress={onPlayer}
+          style={s.open}
+        >
           {starting ? (
             <View style={s.waiting}>
               <Spinner />

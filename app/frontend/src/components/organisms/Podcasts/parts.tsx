@@ -56,7 +56,8 @@ function End({
 // button plays it. A show's own page lists its episodes as ListRow.
 export function EpisodeRow({
   title,
-  sub,
+  show,
+  facts,
   cover,
   part = null,
   state,
@@ -65,7 +66,10 @@ export function EpisodeRow({
   onPlaying,
 }: {
   readonly title: string;
-  readonly sub: string;
+  // Under the title: the show's name, cut short when it must, then what the episode is
+  // (its day and length, or what is left of it), never cut.
+  readonly show: string;
+  readonly facts: string;
   // The picture and the show's name.
   readonly cover: { src: string; name: string };
   // How far it is, from 0 to 1.
@@ -92,9 +96,14 @@ export function EpisodeRow({
           <Text numberOfLines={1} style={pc.title}>
             {title}
           </Text>
-          <Text numberOfLines={1} style={pc.sub}>
-            {sub}
-          </Text>
+          <View style={pc.subLine}>
+            <Text numberOfLines={1} style={pc.sub}>
+              {show}
+            </Text>
+            {facts !== '' && (
+              <Text style={[pc.sub, pc.facts]}>{show === '' ? facts : ` · ${facts}`}</Text>
+            )}
+          </View>
           {part !== null && (
             <View aria-hidden style={pc.track}>
               <View style={[pc.part, { width: `${Math.round(part * 100)}%` }]} />

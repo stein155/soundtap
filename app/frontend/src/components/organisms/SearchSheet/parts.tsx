@@ -12,6 +12,7 @@ import {
   asDiv,
   bleed,
   color,
+  contrastEdge,
   css,
   gutter,
   inheritFont,
@@ -41,8 +42,9 @@ const s = StyleSheet.create({
     backgroundColor: color.surface2,
     borderRadius: radius,
   },
-  // The focus line belongs to the whole field, not to the bare input inside it.
-  focused: { boxShadow: `inset 0 0 0 1.5px ${color.ink}` },
+  // The focus line belongs to the whole field, not to the bare input inside it; edged as well
+  // for high contrast, which drops the shadow (tokens).
+  focused: { boxShadow: `inset 0 0 0 1.5px ${color.ink}`, ...contrastEdge(2) },
   input: {
     ...inheritFont,
     ...noOutline,

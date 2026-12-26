@@ -89,7 +89,7 @@ export function Hero({
         </View>
       )}
       <View style={s.heroText}>
-        <Text role="heading" aria-level={3} style={s.title}>
+        <Text role="heading" aria-level={2} style={s.title}>
           {title}
         </Text>
         {Boolean(sub) && (

@@ -52,11 +52,15 @@ const center = (node) => {
   return [Math.floor((x + right) / 2), Math.floor(y + (bottom - y) / 3)];
 };
 
-// The node on top that is called `label`: by what it says, or by its name for a screen reader.
-// A layer over the page comes later in the tree, so the last one is taken.
+// The node on top that is called `label`: by what it says, or by its name for a screen reader,
+// which may go on after a comma (the speaker bar's: "Speaker: Keuken, Standby"). A layer over
+// the page comes later in the tree, so the last one is taken.
 function find(label) {
   // A button's text is in capitals on Android.
-  const same = (said) => said.toLowerCase() === label.toLowerCase();
+  const same = (said) => {
+    const [a, b] = [said.toLowerCase(), label.toLowerCase()];
+    return a === b || a.startsWith(`${b}, `);
+  };
   const is = (node) =>
     typeof label === 'string'
       ? same(attr(node, 'text')) || same(attr(node, 'content-desc'))

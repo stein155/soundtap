@@ -179,6 +179,8 @@ export const noAppearance = { appearance: 'none' };
 
 // One line of text that does not wrap, without cutting it off.
 export const noWrap = { whiteSpace: 'nowrap' };
+// One line that keeps its spaces, a leading one too (the app keeps them anyway).
+export const keepSpaces = { whiteSpace: 'pre' };
 
 // The pressed fade the web UI's buttons have (a web-only style React Native's types lack).
 export const fade = {
@@ -264,14 +266,16 @@ export const noLayer = { transform: 'none', zIndex: 'auto' };
 // Sets the page's side margin (--page-gutter) for what sits in it.
 // A note that opens a row's own page: the web styles it by its place (theme/marks.ts).
 export const noteIntro = {};
-// A text input's edge inside its box (tokens.native.ts draws a border instead).
+// A text input's edge inside its box (tokens.native.ts draws a border instead), edged as
+// well for high contrast, which drops the shadow.
 export const inputEdge = (
   px: number,
   colour: string,
   pad: number
-): { boxShadow: string; paddingHorizontal: number } => ({
+): { boxShadow: string; paddingHorizontal: number } & Partial<ReturnType<typeof contrastEdge>> => ({
   boxShadow: `inset 0 0 0 ${String(px)}px ${colour}`,
   paddingHorizontal: pad,
+  ...(px > 0 ? contrastEdge(px) : {}),
 });
 // A page that is one field stands it off the title.
 export const fieldLead = { marginTop: 22 };
