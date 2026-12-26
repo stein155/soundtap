@@ -70,6 +70,58 @@ describe('useSpeakerSettings save', () => {
     expect(result.current.form?.bass).toBe(3);
   });
 
+  // Two phones on the same speaker's page: what the other one changed shows here too, and a
+  // switch flipped here does not send back what this page read before.
+  it('takes what another phone changed, and does not send it back', async () => {
+    vi.useFakeTimers();
+    const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const panel = settingsFixture({
+      name: 'Hall',
+      bass: BASS,
+      hasDisplay: true,
+      display: { clockOff: false, hour12: false, timezone: zone },
+    });
+    vi.mocked(api.getSettings).mockResolvedValueOnce(panel);
+    const { result } = renderHook(() => useSpeakerSettings('Hall', 'Hall'));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.form?.maxVolume).toBe(0);
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...panel,
+      maxVolume: 40,
+      display: { ...panel.display, clockOff: true },
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(15000));
+    vi.useRealTimers();
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ name: 'Kitchen', bass: BASS }));
+    expect(result.current.form?.maxVolume).toBe(40);
+    expect(result.current.saved?.maxVolume).toBe(40);
+    expect(result.current.dirty).toBe(false);
+    vi.mocked(api.saveSettings).mockClear();
+    const display = must(result.current.form?.display, 'the clock');
+    await act(async () => result.current.commit('display', { ...display, hour12: true }));
+    expect(api.saveSettings).toHaveBeenCalledWith(
+      { display: { clockOff: true, hour12: true, timezone: zone } },
+      'Hall'
+    );
+  });
+
+  // What was changed here and not saved yet stays as it was typed.
+  it('keeps an unsaved edit over what another phone changed', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useSpeakerSettings('Kitchen', 'Kitchen'));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    act(() => result.current.set('name', 'Dining'));
+    vi.mocked(api.getSettings).mockResolvedValueOnce(
+      settingsFixture({ name: 'Lounge', bass: BASS, autoOff: -1 })
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(15000));
+    vi.useRealTimers();
+    expect(result.current.form?.name).toBe('Dining');
+    expect(result.current.form?.autoOff).toBe(-1);
+    expect(result.current.saved?.name).toBe('Lounge');
+    expect(result.current.dirty).toBe(true);
+  });
+
   it('recovers when only the first read failed', async () => {
     vi.useFakeTimers();
     vi.mocked(api.getSettings).mockResolvedValueOnce(null);
