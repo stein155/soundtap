@@ -47,20 +47,21 @@ pairing need more, and come later.
   the monotonic clock and smoothed) and sends lost packets again from the last second, never
   more than were sent. The UDP ports drop every packet that does not come from the receiver.
   A receiver that wants a password or pairing is not offered. No package is added to the image.
-- **Found while somebody looks.** soundtapd browses `_raop._tcp` through Avahi only while the
-  Group page asks (`POST /api/multiroom/find`, a 30 s lease, a search every 10 s) or, while the
-  speaker plays, an output that is on cannot be reached or is about to be called after 5 minutes
-  without a search (ADR 0153). SoundTap speakers are left out by their AirPlay model, by the
-  addresses of the speakers soundtapd knows and its own, and by the MAC in the receiver's name,
-  at any address: the MAC device id a speaker reports in `/api/info` (`deviceId`), which the
-  liveness probe of the speaker list reads anyway. Discovery's own id is the factory serial on
-  most models, so it matches only on a speaker without one, such as the ST300. A speaker that
-  said goodbye, went stale or misses its probes no longer counts. One that discovery learns of
-  after a search found it, or that an older version kept, leaves the list and the outputs file
-  by that MAC and is not dialled; a kept output is not forgotten for its address alone, which a
-  speaker may have taken after a new lease, nor called there: it says unreachable until a search
-  finds it elsewhere. Only private and link-local IPv4 addresses are
-  dialled. Nothing is kept until a row is switched on.
+- **Found while somebody looks.** soundtapd browses `_raop._tcp` through Avahi only while the Group
+  page asks (`POST /api/multiroom/find`, a 30 s lease, a search every 10 s) or, while the speaker
+  plays, an output that is on cannot be reached or is about to be called after 5 minutes without a
+  search (ADR 0153). The searches for an output that stays away come ever less often, the pause
+  doubling up to a minute, and start again at 10 s the next time the speaker plays. SoundTap
+  speakers are left out by their AirPlay model, by the addresses of the speakers soundtapd knows
+  and its own, and by the MAC in the receiver's name, at any address: the MAC device id a speaker
+  reports in `/api/info` (`deviceId`), which the liveness probe of the speaker list reads anyway.
+  Discovery's own id is the factory serial on most models, so it matches only on a speaker without
+  one, such as the ST300. A speaker that said goodbye, went stale or misses its probes no longer
+  counts. One that discovery learns of after a search found it, or that an older version kept,
+  leaves the list and the outputs file by that MAC and is not dialled; a kept output is not
+  forgotten for its address alone, which a speaker may have taken after a new lease, nor called
+  there: it says unreachable until a search finds it elsewhere. Only private and link-local IPv4
+  addresses are dialled. Nothing is kept until a row is switched on.
 - **Rows like any other.** `GET /api/multiroom` gives each output as a row of kind `airplay`
   with `state` (idle, connecting, playing, unreachable, refused, busy, lost, moved; ADR 0153
   adds late and ADR 0154 phone) and `delayMs`.

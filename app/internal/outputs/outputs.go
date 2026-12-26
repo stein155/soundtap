@@ -219,6 +219,9 @@ type Hub struct {
 	lease        time.Time // searching is wanted until then
 	scanned      time.Time
 	scanning     bool
+	// searches is the searches in a row for an output that stays away: each doubles the
+	// pause before the next, up to searchMost.
+	searches int
 	// check asks for a search before an output is called after a rest (checkAfter).
 	check   bool
 	held    bool

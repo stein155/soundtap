@@ -42,6 +42,9 @@ const (
 	// scanEvery is the pause between two searches; scanTimeout bounds one.
 	scanEvery   = 10 * time.Second
 	scanTimeout = 10 * time.Second
+	// searchMost bounds the pause between two searches for an output that stays away,
+	// which doubles with each one: one that comes back elsewhere is found within it.
+	searchMost = time.Minute
 )
 
 var (
@@ -248,22 +251,47 @@ func (h *Hub) search(ctx context.Context, serviceType string) ([]mdns.Instance, 
 // list is open, or, while the mix flows, an output that is on is not where it was (AirPlay
 // or Cast). While nothing plays nothing calls it, so nothing searches for it either: a
 // search every 10 s for as long as the output stays away would go on through every night.
-// The caller holds mu.
+// The searches for one that stays away come less and less often, up to searchMost apart;
+// the next time the speaker plays they start again at scanEvery. The caller holds mu.
 func (h *Hub) scanDue(now time.Time, flowing bool) bool {
-	if h.deps.Scan == nil || h.scanning || now.Before(h.scanned.Add(scanEvery)) {
+	if h.deps.Scan == nil || h.scanning {
 		return false
 	}
 
-	wanted := now.Before(h.lease) || h.check
+	wanted, pause, away := now.Before(h.lease) || h.check, scanEvery, flowing && h.away()
+	if !wanted {
+		if !away {
+			h.searches = 0
 
-	for _, dev := range h.devices {
-		// mDNS cannot find a Bluetooth device: one out of range is called again instead.
-		wanted = wanted || flowing && dev.On && dev.state == StateUnreachable && dev.Kind != multiroom.KindBluetooth
+			return false
+		}
+
+		pause = min(scanEvery<<min(h.searches, maxDoublings), searchMost)
 	}
 
-	h.scanning = wanted
+	if now.Before(h.scanned.Add(pause)) {
+		return false
+	}
 
-	return wanted
+	if !wanted {
+		h.searches++
+	}
+
+	h.scanning = true
+
+	return true
+}
+
+// away reports whether an AirPlay or Cast output that is on cannot be reached. mDNS cannot
+// find a Bluetooth device: one out of range is called again instead. The caller holds mu.
+func (h *Hub) away() bool {
+	for _, dev := range h.devices {
+		if dev.On && dev.state == StateUnreachable && dev.Kind != multiroom.KindBluetooth {
+			return true
+		}
+	}
+
+	return false
 }
 
 // scan searches once and takes what it finds as the list of outputs that are there. A
