@@ -75,3 +75,55 @@ func TestOwnLANStreamShowsItsICYTitle(t *testing.T) {
 		t.Errorf("loopback stream was read: %q", ent.song)
 	}
 }
+
+// A stream URL the user gave that is a .pls or .m3u, as a station's site offers it, shows
+// the song of the stream the playlist names, which is what the player plays. The
+// playlist itself carries no ICY title.
+func TestOwnPlaylistShowsItsStreamsICYTitle(t *testing.T) {
+	t.Parallel()
+
+	const meta = "StreamTitle='Artiest - Titel';"
+
+	const metaint = 16
+
+	block := append([]byte{byte((len(meta) + 15) / 16)}, meta...)
+	block = append(block, make([]byte, (len(meta)+15)/16*16-len(meta))...)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/live.mp3", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "audio/mpeg")
+		w.Header().Set("Icy-Metaint", strconv.Itoa(metaint))
+		_, _ = w.Write(make([]byte, metaint))
+		_, _ = w.Write(block)
+	})
+
+	lan := httptest.NewUnstartedServer(mux)
+
+	var err error
+
+	lan.Listener, err = new(net.ListenConfig).Listen(t.Context(), "tcp", lanAddr(t)+":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mux.HandleFunc("/listen.pls", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "audio/x-scpls")
+		_, _ = w.Write([]byte("[playlist]\nNumberOfEntries=1\nFile1=" + lan.URL + "/live.mp3\nLength1=-1\n"))
+	})
+	mux.HandleFunc("/listen.m3u", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "audio/x-mpegurl")
+		_, _ = w.Write([]byte("#EXTM3U\n#EXTINF:-1,Station\n" + lan.URL + "/live.mp3\n"))
+	})
+
+	lan.Start()
+	defer lan.Close()
+
+	enricher := New(nil, new(tunein.Client))
+
+	for _, list := range []string{"/listen.pls", "/listen.m3u"} {
+		ent := enricher.streamTrack(lan.URL + list)
+		if ent.artist != "Artiest" || ent.song != "Titel" {
+			t.Errorf("%s: artist %q song %q, want Artiest and Titel", list, ent.artist, ent.song)
+		}
+	}
+}

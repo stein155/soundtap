@@ -378,12 +378,10 @@ func capitals(text string) bool {
 }
 
 // streamURL returns the station's playable stream URL, resolved via TuneIn and
-// cached so each poll doesn't re-resolve. Empty on failure.
+// cached so each poll doesn't re-resolve. Empty on failure. A stream URL the user gave
+// that is a .pls or .m3u gives the first stream it lists, as the player plays it: the
+// list itself carries no ICY title.
 func (e *Enricher) streamURL(ctx context.Context, stationID string) string {
-	if speaker.OwnStream(stationID) {
-		return stationID
-	}
-
 	e.mu.Lock()
 	if cachedURL, ok := e.streamURLs[stationID]; ok && time.Since(cachedURL.at) < streamURLTTL {
 		e.mu.Unlock()
@@ -392,9 +390,20 @@ func (e *Enricher) streamURL(ctx context.Context, stationID string) string {
 	}
 	e.mu.Unlock()
 
-	// StreamURLs, not Resolve: a station TuneIn lists only by a .pls or .m3u (KINK) gives
-	// the streams it names, as the player plays them.
-	urls, err := e.tunein.StreamURLs(ctx, stationID)
+	var (
+		urls []string
+		err  error
+	)
+
+	if speaker.OwnStream(stationID) {
+		urls, err = tunein.PlaylistStreams(ctx, e.own, stationID)
+		urls = urls[:min(len(urls), 1)]
+	} else {
+		// StreamURLs, not Resolve: a station TuneIn lists only by a .pls or .m3u (KINK)
+		// gives the streams it names, as the player plays them.
+		urls, err = e.tunein.StreamURLs(ctx, stationID)
+	}
+
 	if err != nil {
 		return ""
 	}
