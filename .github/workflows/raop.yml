@@ -9,9 +9,9 @@ name: AirPlay sender
 on:
   push:
     branches: [main, 'wip/**']
-    paths: [app/internal/raop/**, tools/dev/raop-receiver/**, .github/workflows/raop.yml]
+    paths: [app/internal/raop/**, app/internal/bplist/**, app/vendor/golang.org/x/crypto/**, tools/dev/raop-receiver/**, .github/workflows/raop.yml]
   pull_request:
-    paths: [app/internal/raop/**, tools/dev/raop-receiver/**, .github/workflows/raop.yml]
+    paths: [app/internal/raop/**, app/internal/bplist/**, app/vendor/golang.org/x/crypto/**, tools/dev/raop-receiver/**, .github/workflows/raop.yml]
   workflow_dispatch:
 
 permissions:

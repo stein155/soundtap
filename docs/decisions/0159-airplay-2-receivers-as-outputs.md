@@ -45,8 +45,9 @@ when a message comes from the port it goes to, 319 or 320.
   The messages go from ports 319 and 320 through a raw socket with a UDP header of their own,
   using the CAP_NET_RAW soundtapd already holds. nqptp is left as it is.
 - **One dependency more.** `golang.org/x/crypto` (BSD-3-Clause, the Go project) is vendored
-  for ChaCha20-Poly1305 only. It brings `golang.org/x/sys/cpu` into soundtapd, so `x/sys` is
-  now compiled for the speakers, which ADR 0124 said was not so. HKDF comes from the standard
+  for ChaCha20-Poly1305 only. It brings `golang.org/x/sys/cpu` into soundtapd. `x/sys/unix`
+  was compiled for the speakers already (ALSA and the Bluetooth outputs), although ADR 0124
+  says nothing of `x/sys` is. HKDF comes from the standard
   library. SRP, TLV8, binary property lists (`internal/bplist`) and the PTP messages are
   written here. The property list reader bounds what an answer may make it read and allocate,
   as the answers come from the network.
@@ -75,9 +76,9 @@ sender runs in a second container, since the daemon takes no PTP from its own ad
 Receivers of other makers are proven by hand.
 
 Each AirPlay 2 output adds twenty small PTP packets a second to the leader's Wi-Fi. While one
-plays, the raw socket is handed a copy of every UDP packet the speaker gets, and throws them
-away. A socket filter can spare that if it ever shows in the CPU. The event connection is read and never answered, which shairport-sync does not mind; a
-receiver that asks there and waits is unproven. A receiver that wants HomeKit pairing with
+plays, a socket filter that takes no packet keeps the kernel from handing the raw socket a
+copy of every UDP packet the speaker gets. The event connection is read and never answered,
+which shairport-sync does not mind; a receiver that asks there and waits is unproven. A receiver that wants HomeKit pairing with
 a code, such as Apple's own boxes, is still refused.
 
 ## Code
@@ -85,7 +86,7 @@ a code, such as Apple's own boxes, is still refused.
 - `app/internal/raop/pair.go`: `pairSetup`, SRP-6a and TLV8.
 - `app/internal/raop/secure.go`: `secureConn`, the encrypted control connection.
 - `app/internal/raop/airplay2.go`: `handshake2`, `setupStream`, `seal`.
-- `app/internal/raop/ptp.go`: `startPTP`, `ptpMaster`.
+- `app/internal/raop/ptp.go`: `startPTP`, `ptpMaster`; `ptp_linux.go`: `dropAll`, the socket filter.
 - `app/internal/raop/wire.go`: `packSyncPTP`.
 - `app/internal/bplist`: binary property lists.
 - `app/internal/outputs/find.go`: `airPlay2`, the choice from the features word.
