@@ -57,10 +57,12 @@ prev=0 streaming=0 sel=0 meta= btvol=
         return calls.read_text().splitlines() if calls.exists() else []
 
 
+# bluealsa starts in the background, so its stub records late on purpose: the role line must
+# still come after it.
 START = """BLUETOOTHD=true
 sleep() { :; }
 chown() { :; }
-as_bluealsa() { rec "$*"; }
+as_bluealsa() { command sleep 0.2; rec "$*"; }
 start_bt_stack
 rec "role ${BT_SOURCE_ROLE}"
 """
