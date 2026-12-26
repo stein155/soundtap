@@ -10,10 +10,12 @@ import { room } from '../../../../hooks/testFixtures';
 import { CoreUpdate, useCoreLatest } from './CoreUpdate';
 import { UpdateScreen } from './UpdateScreen';
 
+vi.mock('../../../../lib/api/health', () => ({
+  getInstallFailures: vi.fn().mockResolvedValue(null),
+}));
 vi.mock('../../../../lib/api', () => ({
   getReleases: vi.fn(),
   startCoreUpdate: vi.fn(),
-  getInstallFailures: vi.fn().mockResolvedValue(null),
   getVersion: vi.fn().mockResolvedValue(null),
 }));
 

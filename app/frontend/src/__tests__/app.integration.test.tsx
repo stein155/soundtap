@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 
 // Mock the whole API client: no real network, deterministic data.
 vi.mock('../lib/api');
+vi.mock('../lib/api/health');
 import * as apiModule from '../lib/api';
 import { loadLanguage } from '../lib/i18n';
 

@@ -6,11 +6,12 @@ import { renderHook, act } from '@testing-library/react';
 import { useRoomUpdate } from './updates';
 import { UPDATE_MAX_POLLS, UPDATE_POLL_MS, useCoreUpdate } from './useCoreUpdate';
 import * as api from '../lib/api';
+import * as health from '../lib/api/health';
 import { version } from './testFixtures';
 import type { VersionInfo } from '../lib/types';
 
+vi.mock('../lib/api/health', () => ({ getInstallFailures: vi.fn() }));
 vi.mock('../lib/api', () => ({
-  getInstallFailures: vi.fn(),
   getTrial: vi.fn(),
   getVersion: vi.fn(),
   startCoreUpdate: vi.fn(),
@@ -214,7 +215,7 @@ describe('useCoreUpdate', () => {
         lose = reject;
       })
     );
-    vi.mocked(api.getInstallFailures).mockResolvedValueOnce(2).mockResolvedValue(3);
+    vi.mocked(health.getInstallFailures).mockResolvedValueOnce(2).mockResolvedValue(3);
     vi.mocked(api.getVersion)
       .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
       .mockResolvedValue(core('0.1.0'));
@@ -237,7 +238,7 @@ describe('useCoreUpdate', () => {
         lose = reject;
       })
     );
-    vi.mocked(api.getInstallFailures).mockResolvedValue(null);
+    vi.mocked(health.getInstallFailures).mockResolvedValue(null);
     vi.mocked(api.getVersion)
       .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
       .mockResolvedValue(core('0.1.0'));
@@ -261,7 +262,7 @@ describe('useCoreUpdate', () => {
         lose = reject;
       })
     );
-    vi.mocked(api.getInstallFailures).mockResolvedValue(null);
+    vi.mocked(health.getInstallFailures).mockResolvedValue(null);
     vi.mocked(api.getVersion)
       .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
       .mockResolvedValue(core('0.2.0'));
@@ -288,7 +289,7 @@ describe('useCoreUpdate', () => {
         lose = reject;
       })
     );
-    vi.mocked(api.getInstallFailures).mockResolvedValue(null);
+    vi.mocked(health.getInstallFailures).mockResolvedValue(null);
     vi.mocked(api.getVersion)
       .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
       .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 60 }))
@@ -315,7 +316,7 @@ describe('useCoreUpdate', () => {
       installed: true,
       restarting: true,
     });
-    vi.mocked(api.getInstallFailures).mockResolvedValue(2);
+    vi.mocked(health.getInstallFailures).mockResolvedValue(2);
     vi.mocked(api.getVersion).mockResolvedValue(core('0.1.0'));
     const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
     await act(async () => result.current.install());

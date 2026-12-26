@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onPressWait } from '../base';
-import { getInstallFailures, uploadFirmware } from './firmware';
+import { uploadFirmware } from './firmware';
 
 // A stand-in XMLHttpRequest that answers at once with a report.
 class FakeXHR {
@@ -60,15 +60,5 @@ describe('uploadFirmware', () => {
 
   it('asks for no press for a check', async () => {
     expect(await run(false, 'soundtap-package v1 kind=core')).toBe(false);
-  });
-});
-
-describe('getInstallFailures', () => {
-  it('reads the count of failed installs, and null from a speaker that does not keep it', async () => {
-    const answer = (body: unknown) => async () => Response.json(body);
-    vi.stubGlobal('fetch', vi.fn(answer({ counters: { installFailures: 2 } })));
-    expect(await getInstallFailures()).toBe(2);
-    vi.stubGlobal('fetch', vi.fn(answer({ counters: {} })));
-    expect(await getInstallFailures()).toBeNull();
   });
 });

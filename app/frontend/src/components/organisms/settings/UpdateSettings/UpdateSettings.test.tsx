@@ -8,12 +8,14 @@ import * as api from '../../../../lib/api';
 import type { Releases, VersionInfo } from '../../../../lib/types';
 import { UpdateSettings } from '.';
 
+vi.mock('../../../../lib/api/health', () => ({
+  getInstallFailures: vi.fn().mockResolvedValue(null),
+}));
 vi.mock('../../../../lib/api', () => ({
   getReleases: vi.fn(),
   getVersion: vi.fn(),
   startUpdate: vi.fn(),
   startCoreUpdate: vi.fn(),
-  getInstallFailures: vi.fn().mockResolvedValue(null),
   reboot: vi.fn(),
   uploadFirmware: vi.fn(),
 }));

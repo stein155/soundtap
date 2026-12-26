@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { getInstallFailures, getVersion, startCoreUpdate } from '../lib/api';
+import { getVersion, startCoreUpdate } from '../lib/api';
+import { getInstallFailures } from '../lib/api/health';
 import { noConnection } from '../lib/base';
 import { reportReason, statusOf } from '../lib/failure';
 import { updateFailure } from './trials';
