@@ -15,7 +15,7 @@ import { WifiPicker } from '../../components/organisms/settings/NetworkSettings'
 import { AppShell } from '../../components/templates/AppShell';
 import { getSettings, getWifiJoinFailed, saveSettings } from '../../lib/api';
 import { LANGS, useI18n, type I18nKey } from '../../lib/i18n';
-import { NAME_MAX_LENGTH } from '../../lib/limits';
+import { fitName, NAME_MAX_LENGTH } from '../../lib/limits';
 import { clean } from '../../lib/text';
 import { paragraph } from '../../ui/roles';
 import { usedKeyboard } from '../../ui/Tap';
@@ -173,7 +173,7 @@ function NameStep({
             <TextField
               id="setup-name"
               value={speaker.name}
-              onChangeText={(text) => speaker.type(text)}
+              onChangeText={(text) => speaker.type(fitName(text))}
               placeholder={t('namePlaceholder')}
               maxLength={NAME_MAX_LENGTH}
               autoComplete="off"
