@@ -54,8 +54,9 @@ export function normalizeNowPlaying(np: unknown): NowPlaying | null {
     album: clean(raw.album),
     playStatus: clean(raw.playStatus),
     art: clean(raw.art),
-    // For an episode the speaker gives its file's address there, which names no station.
-    tuneInId: podcast ? null : clean(raw.stationId) || null,
+    // For an episode or a media server's file the speaker gives the file's address there,
+    // which names no station: stored as one, a song played over and over as radio.
+    tuneInId: podcast || source === 'UPNP' ? null : clean(raw.stationId) || null,
     canSkip: raw.canSkip === true,
     podcast,
     failed: raw.failed === true,
