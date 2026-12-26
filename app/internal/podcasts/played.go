@@ -36,13 +36,19 @@ const (
 	cutShort = 8
 )
 
-// progress is what is remembered of an episode played this far.
+// progress is what is remembered of an episode played this far. With its advertisements it
+// can run past the length its feed gives; one whose feed gives none keeps none.
 func (p *Played) progress() Progress {
 	track := p.Track
 
+	length := track.Duration
+	if length > 0 {
+		length = max(length, p.Position)
+	}
+
 	return Progress{
 		Feed: track.Feed, ID: track.Episode, Title: track.Title, Show: track.Show, Art: track.Art, URL: track.URL,
-		PositionMs: p.Position.Milliseconds(), DurationMs: max(track.Duration, p.Position).Milliseconds(),
+		PositionMs: p.Position.Milliseconds(), DurationMs: length.Milliseconds(),
 		Done: p.done(),
 	}
 }
