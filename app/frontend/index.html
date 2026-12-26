@@ -142,6 +142,25 @@
           /* private mode / no matchMedia: default to light */
         }
       })();
+      // The app's script failed to load (a lossy Wi-Fi, the speaker restarting): try the page
+      // again, or the launch screen stays up for good, and a home-screen app has no reload
+      // button. A failed import of a script the app needs fails the app's own script too.
+      // ponytail: a fixed 3 s, a backoff if a broken build ever reloads for long.
+      window.addEventListener(
+        'error',
+        function (e) {
+          var launch = document.getElementById('launch');
+          if (
+            e.target instanceof HTMLScriptElement &&
+            launch &&
+            !launch.hasAttribute('data-leaving')
+          )
+            setTimeout(function () {
+              location.reload();
+            }, 3000);
+        },
+        true
+      );
     </script>
     <style>
       html,

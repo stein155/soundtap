@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 // index.html's launch screen: the mark and wordmark show before any script has run, in the
-// system's colour scheme, and leave once the app has drawn its first frame.
+// system's colour scheme, and leave once the app has drawn its first frame. A script that
+// failed to load is tried again without a reload by hand, which a home-screen app has no
+// button for.
 /* global getComputedStyle, document */
 import { expect, openHome, test } from './demo.mjs';
 
@@ -31,4 +33,18 @@ test('the launch screen leaves once the app is drawn', async ({ page }) => {
   expect(
     await page.evaluate(() => document.getElementById('root')?.childElementCount)
   ).toBeGreaterThan(0);
+});
+
+test('the app opens after its script failed to load once', async ({ page }) => {
+  let failed = false;
+  await page.route('**/assets/index-*.js', (route) => {
+    if (failed) return route.fallback();
+    failed = true;
+    return route.abort('connectionreset');
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Speaker: Woonkamer' })).toBeVisible({
+    timeout: 15000,
+  });
+  expect(failed).toBe(true);
 });
