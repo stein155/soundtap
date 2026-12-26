@@ -60,6 +60,7 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("POST /api/alarms", s.addAlarm)
 	mux.HandleFunc("PUT /api/alarms/{id}", s.putAlarm)
 	mux.HandleFunc("DELETE /api/alarms/{id}", s.delAlarm)
+	mux.HandleFunc("POST /api/alarms/ring", s.postAlarmRing) // an alarm the other half of a stereo pair hands over
 	mux.HandleFunc("GET /api/scenes", s.getScenes)
 	mux.HandleFunc("POST /api/scenes", s.addScene)
 	mux.HandleFunc("PUT /api/scenes/{id}", s.putScene)

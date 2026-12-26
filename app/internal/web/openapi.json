@@ -8252,10 +8252,11 @@
     }
   },
   "x-soundtap-internal": {
-    "description": "Routes the server registers that are not part of the stable API (ADR 0108): loopback hooks for the co-located player and receivers, the exchange of the scenes between speakers, the UI itself, the proxy that carries every /api/devices/{device}/ route, and the old name of the update route. They may change or vanish in any release.",
+    "description": "Routes the server registers that are not part of the stable API (ADR 0108): loopback hooks for the co-located player and receivers, the exchange of the scenes between speakers, the alarm one half of a stereo pair hands the other, the UI itself, the proxy that carries every /api/devices/{device}/ route, and the old name of the update route. They may change or vanish in any release.",
     "routes": [
       "GET /api/multiroom/listen-capabilities",
       "POST /api/scenes/sync",
+    "POST /api/alarms/ring",
       "POST /api/source",
       "POST /api/nowplaying",
       "POST /api/position",

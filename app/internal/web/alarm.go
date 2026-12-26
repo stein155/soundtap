@@ -208,7 +208,7 @@ func (s *Server) checkAlarm(ctx context.Context, now time.Time) bool {
 		return false
 	}
 
-	started, played := s.startAlarm(ctx, &due[0])
+	started, played := s.ringAlarm(ctx, &due[0])
 	if !started {
 		unclaim()
 
