@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithI18n } from '../../../test/render';
+import { must } from '../../../test/must';
 import { nowPlaying, room, selectedRoom } from '../../../hooks/testFixtures';
 import { setRun } from '../../../hooks/updates';
 import type { Playback } from '../../../hooks/usePlayback';
@@ -116,5 +117,14 @@ describe('SpeakersSheet', () => {
     const { getByRole, queryByRole } = await sheet(kitchen, [kitchen, away]);
     expect(getByRole('radio', { name: /Kitchen/u })).toBeChecked();
     expect(queryByRole('button', { name: 'More for Office' })).not.toBeInTheDocument();
+  });
+
+  // The bar is a border, not a shadow: high contrast drops shadows and paints backgrounds over,
+  // and the speaker this page controls then looked like the others.
+  it('marks the selected speaker in high contrast too', async () => {
+    const { getAllByTestId } = await sheet();
+    const bars = getAllByTestId('chosen-speaker');
+    expect(bars).toHaveLength(1);
+    expect(getComputedStyle(must(bars[0], 'bar')).borderLeftWidth).toBe('3px');
   });
 });
