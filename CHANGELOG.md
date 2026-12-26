@@ -16,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Stereo pair: an alarm set on the pair's second speaker now sounds on both speakers, as one set on the first does. Before, only that speaker came on and played the alarm on its one side, while the other stayed off. Switching the alarm off or deleting it on the second speaker while it sounds stops it on both. When the first speaker cannot be reached, the second one still sounds the alarm by itself.
 - Stereo pair: with *Keep groups* off, switching the pair off now also lets go of the other speakers that played along with it, as it does for a single speaker. Before, they stayed in the pair's group and came on again with it. The pair's two speakers stay together, as before.
 - Stereo pair: with *Sync volume* off, the group volume on the pair now moves only the pair's two speakers. Before, it turned the other speakers that played along up or down too.
+- Add speaker: speakers that still run Bose's software are now listed by name, in the same order at every search. Before, with more than one of them on the Wi-Fi, their order changed each time you searched.
 
 ## [v0.1.0-alpha.53] - 2026-12-26
 

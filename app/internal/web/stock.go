@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"encoding/xml"
@@ -14,6 +15,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -336,6 +338,10 @@ func (s *Server) stockList(w http.ResponseWriter, r *http.Request) {
 		list = append(list, peer)
 	}
 	reg.mu.Unlock()
+	// The same order every time: found is a map.
+	slices.SortFunc(list, func(a, b stockSpeaker) int {
+		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID))
+	})
 	writeJSON(w, http.StatusOK, list)
 }
 
