@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.53] - 2026-12-26
+
 ### Removed
 
 - Speaker page: the notice after an update, such as *Update to 0.1.0-alpha.51: all OK* with its OK button, is gone, whether the speaker's check of itself passed or not. Some problems, such as an amplifier fault, a clock that is not set, or Spotify, AirPlay or group playback that keeps stopping, still show under *What's wrong?* in *Help and support*; the rest is only in the support bundle. The speaker still checks itself after an update and keeps the result there and in `GET /api/selftest`, now marked seen from the start, so an older app shows no notice either.
