@@ -129,6 +129,7 @@ func TestWakeAlarmValidate(t *testing.T) {
 		"no id":       func(a *settings.WakeAlarm) { a.ID = "" },
 		"bad id":      func(a *settings.WakeAlarm) { a.ID = "../x" },
 		"wrong place": func(a *settings.WakeAlarm) { a.Timezone = "Mars/Olympus" },
+		"local":       func(a *settings.WakeAlarm) { a.Timezone = "Local" },
 	} {
 		bad := good
 		change(&bad)

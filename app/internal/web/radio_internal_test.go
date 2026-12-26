@@ -797,6 +797,8 @@ func TestSettingsCarryAlarmAndMultiroomPreferences(t *testing.T) {
 		`{"language":"nl","alarm":{"slot":7}}`,
 		`{"language":"nl","alarm":{"slot":0}}`,
 		`{"language":"nl","alarm":{"timezone":"Mars/Olympus"}}`,
+		`{"language":"nl","alarm":{"timezone":"Local"}}`,
+		`{"language":"nl","display":{"timezone":"Local"}}`,
 	} {
 		if rec := radioDo(t, handler, http.MethodPut, "/api/settings", bad); rec.Code != http.StatusBadRequest {
 			t.Errorf("PUT %s = %d, want 400", bad, rec.Code)
