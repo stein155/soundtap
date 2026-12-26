@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { getVersion, startCoreUpdate } from '../lib/api';
+import { getInstallFailures, getVersion, startCoreUpdate } from '../lib/api';
 import { noConnection } from '../lib/base';
-import { reportReason } from '../lib/failure';
+import { reportReason, statusOf } from '../lib/failure';
 import { updateFailure } from './trials';
 import { useI18n } from '../lib/i18n';
+import type { VersionInfo } from '../lib/types';
 import {
   isCurrentRun,
   nextRun,
@@ -28,11 +29,18 @@ export const UPDATE_MAX_POLLS = (11 * 60_000) / UPDATE_POLL_MS;
 // answers again on the new Core.
 const FIRST_POLL_MS = 6000;
 
+// What the page knows of an update the speaker took on: whether it said how far it was once
+// (it has the update in hand), and how many failed installs it counted before the update,
+// null when it does not say.
+interface Took {
+  update: boolean;
+  failures: number | null;
+}
+
 // How far the speaker says it is while the request stays open (it downloads and writes the
-// release meanwhile): GET /api/version's updateProgress, null when it does not say. What
-// it returns notes that the speaker said so once: it has the update in hand.
-function watchProgress(speaker: string, attempt: number): { update: boolean } {
-  const took = { update: false };
+// release meanwhile): GET /api/version's updateProgress, null when it does not say.
+function watchProgress(speaker: string, attempt: number): Took {
+  const took: Took = { update: false, failures: null };
   const watching = () => {
     const now = runOf(speaker);
     return isCurrentRun(speaker, attempt) && now.phase === 'busy' && now.stage === 'download';
@@ -54,6 +62,18 @@ function watchProgress(speaker: string, attempt: number): { update: boolean } {
 // release it finds when asked.
 const newCore = (os: string, target: string, from: string): boolean =>
   os !== '' && (os === target || (from !== '' && os !== from));
+
+// Whether the install failed on a speaker that answers v with no install under way: it counts
+// more failed installs than before the update. Never on a speaker that does not count them.
+async function failedSince(speaker: string, took: Took, v: VersionInfo): Promise<boolean> {
+  if (took.failures === null || typeof v.updateProgress === 'number') return false;
+  const now = await getInstallFailures(speaker);
+  return typeof now === 'number' && now > took.failures;
+}
+
+// A gateway's answer: the speaker could not fetch the release, or, to a retry that reached it
+// after its restart, could not yet (its clock not set, the release list out of reach).
+const gateway = (err: unknown): boolean => [502, 503].includes(statusOf(err) ?? 0);
 
 export interface CoreUpdate {
   phase: UpdatePhase;
@@ -79,8 +99,9 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
   // Done once the speaker answers on the new Core: the one on offer, or a newer one, since
   // the speaker installs the newest release it finds when asked, which may have come out
   // after the card was drawn. One that came back from its restart on the version it ran fell
-  // back to it. The timers live with the update, not with this page.
-  const waitForCore = (attempt: number) => {
+  // back to it, and one that never left and counts one more failed install than before failed
+  // there. The timers live with the update, not with this page.
+  const waitForCore = (attempt: number, took: Took) => {
     let polls = 0;
     let away = false;
     const tick = async () => {
@@ -94,8 +115,8 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
       if (!v) {
         away = true;
         setRun(speaker, { stage: 'restart' });
-      } else if (away) {
-        report('error', t('coreInstallFailed'));
+      } else if (away || (await failedSince(speaker, took, v))) {
+        if (isCurrentRun(speaker, attempt)) report('error', t('coreInstallFailed'));
         return;
       }
       if (polls >= UPDATE_MAX_POLLS) {
@@ -114,6 +135,23 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
     else report('done', t('upLatest'));
   };
 
+  // Lost on the way (a phone asleep while the speaker restarts), not refused: a speaker that
+  // said it was installing goes on without the answer, and the page follows it. So it does
+  // after a gateway's answer, unless the speaker answers on the release it ran: that one failed.
+  // The restart stage also stops the progress reads, whose timer would replace this one's.
+  const follows = async (err: unknown, took: Took, attempt: number): Promise<boolean> => {
+    if (!took.update || !isCurrentRun(speaker, attempt)) return false;
+    if (!noConnection(err)) {
+      if (!gateway(err)) return false;
+      const v = await getVersion(speaker);
+      if (v && !newCore(v.os, target, from)) return false;
+    }
+    if (!isCurrentRun(speaker, attempt)) return true;
+    setRun(speaker, { stage: 'restart' });
+    waitForCore(attempt, took);
+    return true;
+  };
+
   const install = async () => {
     if (['busy', 'updated'].includes(runOf(speaker).phase)) return;
     const attempt = nextRun(speaker);
@@ -121,6 +159,7 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
     report('busy', '', 'download');
     openUpdateScreen(speaker);
     const took = watchProgress(speaker, attempt);
+    took.failures = await getInstallFailures(speaker);
     try {
       const res = await startCoreUpdate(speaker);
       if (!isCurrentRun(speaker, attempt)) return;
@@ -130,20 +169,13 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
       }
       if (res.installed === true && res.restarting === true) {
         setRun(speaker, { stage: 'restart' });
-        waitForCore(attempt);
+        waitForCore(attempt, took);
         return;
       }
       const said = reportReason(res, t) || t('coreInstallFailed');
       report(res.installed === true ? 'done' : 'error', said);
     } catch (err) {
-      // Lost on the way (a phone asleep while the speaker restarts), not refused: a speaker
-      // that said it was installing goes on without the answer, and the page follows it. The
-      // restart stage also stops the progress reads, whose timer would replace this one's.
-      if (took.update && noConnection(err) && isCurrentRun(speaker, attempt)) {
-        setRun(speaker, { stage: 'restart' });
-        waitForCore(attempt);
-        return;
-      }
+      if (await follows(err, took, attempt)) return;
       const why = await updateFailure(err, speaker, t('coreInstallFailed'), t);
       if (isCurrentRun(speaker, attempt)) report('error', why);
     }

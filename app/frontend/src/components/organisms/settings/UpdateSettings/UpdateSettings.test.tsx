@@ -13,6 +13,7 @@ vi.mock('../../../../lib/api', () => ({
   getVersion: vi.fn(),
   startUpdate: vi.fn(),
   startCoreUpdate: vi.fn(),
+  getInstallFailures: vi.fn().mockResolvedValue(null),
   reboot: vi.fn(),
   uploadFirmware: vi.fn(),
 }));

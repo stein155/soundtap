@@ -13,6 +13,7 @@ import { UpdateScreen } from './UpdateScreen';
 vi.mock('../../../../lib/api', () => ({
   getReleases: vi.fn(),
   startCoreUpdate: vi.fn(),
+  getInstallFailures: vi.fn().mockResolvedValue(null),
   getVersion: vi.fn().mockResolvedValue(null),
 }));
 
