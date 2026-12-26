@@ -110,4 +110,22 @@ describe('Integration', () => {
     expect(await findByRole('alert')).toHaveTextContent('Couldn’t save');
     expect(await findByRole('switch', { name: 'AirPlay' })).toBeChecked();
   });
+
+  // Two phones on the Integrations pages: one switched AirPlay off while the other had the
+  // Spotify page open. The Spotify switch must send only itself, or it turns AirPlay back on in
+  // the whole household.
+  it('sends only its own switch, not what the page read of the other', async () => {
+    vi.mocked(getSettings).mockResolvedValue(
+      settingsFixture({ integrations: { spotify: true, airplay: true } })
+    );
+    vi.mocked(saveSettings).mockReset();
+    vi.mocked(saveSettings).mockResolvedValue(undefined);
+    const { findByRole } = renderWithI18n(
+      <Integration rooms={[room('Kitchen', 'SoundTouch 20', true)]} which="spotify" />
+    );
+    fireEvent.click(await findByRole('switch', { name: 'Spotify Connect' }));
+    await act(async () => Promise.resolve());
+    expect(saveSettings).toHaveBeenCalledWith({ integrations: { spotify: false } }, 'Kitchen');
+    expect(await findByRole('switch', { name: 'Spotify Connect' })).not.toBeChecked();
+  });
 });
