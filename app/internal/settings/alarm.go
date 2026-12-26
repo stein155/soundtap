@@ -6,7 +6,6 @@ package settings
 import (
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/stein155/soundtap/app/internal/speaker"
 )
@@ -74,7 +73,7 @@ func (a Alarm) Validate() error {
 	}
 
 	if a.Timezone != "" {
-		_, err = time.LoadLocation(a.Timezone)
+		err = loadZone(a.Timezone)
 		if err != nil {
 			return fmt.Errorf("%w %q", errAlarmTimezone, a.Timezone)
 		}

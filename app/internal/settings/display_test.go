@@ -38,6 +38,12 @@ func TestSetDisplayNeedsAZone(t *testing.T) {
 		t.Error("unknown timezone accepted")
 	}
 
+	// Go reads "Local" as the speaker's own zone, which is UTC: not a town's.
+	err = store.SetDisplay(settings.Display{ClockOff: false, Hour12: false, Timezone: "Local"})
+	if err == nil {
+		t.Error(`timezone "Local" accepted`)
+	}
+
 	err = store.SetDisplay(settings.Display{ClockOff: true, Hour12: false, Timezone: ""})
 	if err != nil {
 		t.Errorf("clock off without a zone refused: %v", err)

@@ -110,6 +110,19 @@ func (s *Store) SetMQTT(cfg *MQTT) error {
 	return s.replaceLocked(&next)
 }
 
+// loadZone reports whether zone is one a town has. Go also takes "Local", the speaker's
+// own zone, which is UTC: a clock or alarm stored with it would be off by the owner's
+// offset, so it is refused like a zone nobody has.
+func loadZone(zone string) error {
+	if zone == "Local" {
+		return errUnknownTimezone
+	}
+
+	_, err := time.LoadLocation(zone)
+
+	return err //nolint:wrapcheck // callers wrap it with the zone they were given
+}
+
 // NormalizeDisplay validates a standby-screen configuration and returns it in the
 // form it is stored in.
 func NormalizeDisplay(display Display) (Display, error) {
@@ -121,7 +134,7 @@ func NormalizeDisplay(display Display) (Display, error) {
 		return display, nil
 	}
 
-	_, err := time.LoadLocation(display.Timezone)
+	err := loadZone(display.Timezone)
 	if err != nil {
 		return display, fmt.Errorf("%w %q", errUnknownTimezone, display.Timezone)
 	}
