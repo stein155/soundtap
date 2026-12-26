@@ -20,7 +20,9 @@ import (
 // somebody about to stop looking at their phone; a countdown in a browser tab dies with
 // the tab, the screen lock or the phone's battery saver, and the radio plays on all
 // night. It is deliberately in memory only: a speaker that reboots comes up in standby,
-// so a timer that survived the reboot would have nothing left to turn off.
+// so a timer that survived the reboot would have nothing left to turn off. The one reboot
+// that plays on is the SoundTouch 300's bar reboot, which takes the timer along
+// (SleepLeft, ResumeSleep).
 
 // sleepMaxMinutes is the longest timer the API accepts. Four hours covers falling asleep
 // to a long programme; anything longer is a typo, not a sleep timer.
@@ -60,17 +62,12 @@ func (s *Server) postSleep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	retry := s.sleepRetry
-	if retry <= 0 {
-		retry = sleeptimer.RetryEvery
-	}
-
 	// A timer cancelled or replaced while it faded out gives the volume back. Its fade is
 	// taken before the new timer starts, whose own fade must not be undone.
 	old := s.takeSleepFade()
 
 	//nolint:contextcheck // the timer runs on its own, long after this request
-	s.sleep.Set(*body.Minutes, s.sleepMinute(), s.sleepFadeFor(), retry, s.sleepExpired)
+	s.sleep.Set(*body.Minutes, s.sleepMinute(), s.sleepFadeFor(), s.sleepRetryEvery(), s.sleepExpired)
 	//nolint:contextcheck // the levels go back past this request
 	safego.Go("sleep.restore", func() { s.giveSleepFade(old) })
 
@@ -80,6 +77,31 @@ func (s *Server) postSleep(w http.ResponseWriter, r *http.Request) {
 
 	s.hub.nudge()
 	writeJSON(w, http.StatusOK, s.sleep.View())
+}
+
+// sleepRetryEvery is how long an expired timer waits before it tries standby again.
+func (s *Server) sleepRetryEvery() time.Duration {
+	if s.sleepRetry > 0 {
+		return s.sleepRetry
+	}
+
+	return sleeptimer.RetryEvery
+}
+
+// SleepLeft is the sleep timer that runs, for the intent of the SoundTouch 300's bar reboot:
+// the minutes it was set for and what is left of it; 0 minutes when none runs.
+func (s *Server) SleepLeft() (int, time.Duration) { return s.sleep.Left() }
+
+// ResumeSleep sets the timer of minutes again with left to go, once the bar reboot has
+// started again what played. A timer the owner set while the bar came back stays.
+func (s *Server) ResumeSleep(minutes int, left time.Duration) {
+	if set, _ := s.sleep.Left(); set > 0 {
+		return
+	}
+
+	s.sleep.Resume(minutes, left, s.sleepFadeFor(), s.sleepRetryEvery(), s.sleepExpired)
+	s.log.Info("sleep timer goes on after the bar reboot", "minutes", minutes, "left", left.Round(time.Second))
+	s.hub.nudge()
 }
 
 // sleepExpired is the timer going off: the first attempt fades out over the timer's last

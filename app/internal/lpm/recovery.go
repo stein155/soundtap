@@ -446,6 +446,16 @@ type resumeIntent struct {
 	Answers  string          `json:"answers,omitempty"` // the 0x51 statuses (activation.trace)
 	// Alarm is the alarm that rang, as the alarm clock wrote it (Alarms.AlarmRun).
 	Alarm json.RawMessage `json:"alarm,omitempty"`
+	// SleepMinutes is the sleep timer that ran, as it was set, and SleepLeft what was left
+	// of it at At; 0 minutes for none (SleepTimer.SleepLeft).
+	SleepMinutes int           `json:"sleepMinutes,omitempty"`
+	SleepLeft    time.Duration `json:"sleepLeft,omitempty"`
+}
+
+// sleepLeft is what is left at now of the sleep timer that ran at the reboot, and whether
+// one ran.
+func (i *resumeIntent) sleepLeft(now time.Time) (time.Duration, bool) {
+	return i.SleepLeft - now.Sub(i.At), i.SleepMinutes > 0
 }
 
 // replayable says whether the intent names something resume can start again: a preset, a
@@ -482,6 +492,10 @@ func (l *Link) saveResume(
 
 	if l.Alarms != nil {
 		intent.Alarm = l.Alarms.AlarmRun(ctx)
+	}
+
+	if l.Sleep != nil {
+		intent.SleepMinutes, intent.SleepLeft = l.Sleep.SleepLeft()
 	}
 
 	err = atomicjson.Write(l.resumePath, intent, rebootMarkMode)
@@ -692,6 +706,13 @@ func (s *session) play(ctx context.Context, intent *resumeIntent, mark *rebootMa
 	}
 	defer operation.Unlock()
 
+	// The sleep timer would have turned the speaker off meanwhile, and the alarm with it.
+	if left, ran := intent.sleepLeft(time.Now()); ran && left <= 0 {
+		s.log.Info("lpm not resuming after the bar reboot", "why", "the sleep timer ran out")
+
+		return
+	}
+
 	if len(intent.Alarm) == 0 || s.l.Alarms == nil {
 		s.replay(ctx, intent, mark)
 
@@ -732,6 +753,10 @@ func (s *session) replay(ctx context.Context, intent *resumeIntent, mark *reboot
 		}, approve)
 		if played {
 			s.log.Info("lpm resuming after the bar reboot", "slot", intent.Slot, "location", intentLogURL(intent))
+
+			if left, ran := intent.sleepLeft(time.Now()); ran && s.l.Sleep != nil {
+				s.l.Sleep.ResumeSleep(intent.SleepMinutes, left)
+			}
 
 			return true
 		}

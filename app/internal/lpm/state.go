@@ -80,6 +80,8 @@ type Link struct {
 	// Alarms is the alarm clock, which goes on across the refusal path's bar reboot; nil
 	// for none.
 	Alarms Alarms
+	// Sleep is the sleep timer, which goes on across that reboot too; nil for none.
+	Sleep SleepTimer
 
 	// AudioModes: the 0x14 status carries it at 0x3f; 0 there is "unspecified".
 	AudioModes *Choice
@@ -102,6 +104,16 @@ type Alarms interface {
 	// MissedAlarms lets the alarms go off whose time came since, while the bar rebooted.
 	// rang is the run of the alarm that rang then, nil for none: it is not one of them.
 	MissedAlarms(ctx context.Context, since time.Time, rang json.RawMessage)
+}
+
+// SleepTimer is the sleep timer's side of the refusal path's bar reboot (web.Server): the
+// timer lives in memory, and what the reboot plays again would otherwise play on all night.
+type SleepTimer interface {
+	// SleepLeft is the timer that runs: the minutes it was set for and what is left of it;
+	// 0 minutes when none runs.
+	SleepLeft() (int, time.Duration)
+	// ResumeSleep sets the timer of minutes again with left to go.
+	ResumeSleep(minutes int, left time.Duration)
 }
 
 // New is the link of a module whose state lives in home (/mnt/nv/soundtap on a speaker):

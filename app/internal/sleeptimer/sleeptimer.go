@@ -4,7 +4,8 @@
 // Package sleeptimer is the speaker's sleep timer: one timer that, when it runs out,
 // calls a fire function (standby) and retries it a bounded number of times. It is in
 // memory only: a speaker that reboots comes up in standby, so a timer that survived the
-// reboot would have nothing left to turn off.
+// reboot would have nothing left to turn off. The exception is the SoundTouch 300's bar
+// reboot, which plays on what played: it carries the timer along (Resume, Left).
 package sleeptimer
 
 import (
@@ -51,17 +52,18 @@ func (t *Timer) Set(minutes int, unit, lead, retry time.Duration, fire func(ctx 
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	t.stopLocked()
+	t.setLocked(minutes, time.Duration(minutes)*unit, lead, retry, fire)
+}
 
-	if minutes <= 0 {
-		return
-	}
+// Resume is Set for a timer of minutes that has only left to go: one that ran before the
+// speaker's program restarted under music that plays on.
+func (t *Timer) Resume(
+	minutes int, left, lead, retry time.Duration, fire func(ctx context.Context, attempt int) error,
+) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 
-	d := time.Duration(minutes) * unit
-	t.minutes, t.endsAt = minutes, time.Now().Add(d)
-	ctx, cancel := context.WithCancel(context.Background())
-	t.cancel = cancel
-	t.scheduleLocked(ctx, t.gen, max(d-lead, 0), retry, fire, 1)
+	t.setLocked(minutes, max(left, 0), lead, retry, fire)
 }
 
 // Cancel stops a running timer, if there is one.
@@ -93,6 +95,19 @@ func (t *Timer) CancelFiring() {
 	}
 }
 
+// Left is the running timer's minutes, as it was set, and what is left of it; 0 minutes
+// when nothing runs.
+func (t *Timer) Left() (int, time.Duration) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if t.minutes <= 0 {
+		return 0, 0
+	}
+
+	return t.minutes, max(time.Until(t.endsAt), 0)
+}
+
 // View is the API shape: {"minutes": 0, "endsAt": "", "secondsLeft": 0} when nothing is
 // running. secondsLeft is what a client counts down from: endsAt is by this speaker's clock,
 // which until NTP has set it is not the client's. Both come from what is left on the
@@ -111,6 +126,22 @@ func (t *Timer) View() map[string]any {
 	}
 
 	return map[string]any{"minutes": t.minutes, "endsAt": ends, "secondsLeft": seconds}
+}
+
+// setLocked is Set with span to go. Caller holds t.mu.
+func (t *Timer) setLocked(
+	minutes int, span, lead, retry time.Duration, fire func(ctx context.Context, attempt int) error,
+) {
+	t.stopLocked()
+
+	if minutes <= 0 {
+		return
+	}
+
+	t.minutes, t.endsAt = minutes, time.Now().Add(span)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.cancel = cancel
+	t.scheduleLocked(ctx, t.gen, max(span-lead, 0), retry, fire, 1)
 }
 
 // stopLocked clears the timer and moves gen on. Caller holds t.mu.

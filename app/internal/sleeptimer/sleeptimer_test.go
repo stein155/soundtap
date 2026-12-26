@@ -177,6 +177,36 @@ func TestViewSaysHowLongIsLeft(t *testing.T) {
 	}
 }
 
+// A timer taken across a restart goes on with what was left of it, under the minutes it was
+// set for, and fires at its end.
+func TestResumeGoesOnWithWhatWasLeft(t *testing.T) {
+	t.Parallel()
+
+	var (
+		timer sleeptimer.Timer
+		fired atomic.Int32
+	)
+
+	if minutes, left := timer.Left(); minutes != 0 || left != 0 {
+		t.Fatalf("no timer: Left = %d, %v", minutes, left)
+	}
+
+	timer.Resume(30, 20*time.Minute, 0, time.Second, func(context.Context, int) error { return nil })
+
+	minutes, left := timer.Left()
+	if seconds, ok := timer.View()["secondsLeft"].(int); !ok || minutes != 30 || left > 20*time.Minute ||
+		left < 20*time.Minute-5*time.Second || seconds > 20*60 || seconds < 20*60-5 {
+		t.Fatalf("Left = %d, %v; view %v", minutes, left, timer.View())
+	}
+
+	timer.Resume(30, 2*time.Millisecond, 0, time.Millisecond, func(context.Context, int) error {
+		fired.Add(1)
+
+		return nil
+	})
+	waitUntil(t, func() bool { return fired.Load() == 1 })
+}
+
 // The first attempt comes lead before the end, to fade out; the view still counts down
 // to the end itself.
 func TestFiresLeadBeforeTheEnd(t *testing.T) {

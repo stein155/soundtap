@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- SoundTouch 300: a sleep timer now keeps running when the bar restarts itself and plays on what it played. Before, the timer was lost in the restart and the music played on all night. A timer that ran out during the restart leaves the speaker off.
 - A settings backup downloaded while a podcast episode played now restores (`POST /api/restore`). Once the speaker remembered 200 episodes, a backup taken during an episode it had not kept yet carried one too many, and the whole restore was refused with *too many podcasts followed*. The backup now leaves out the oldest episode, and backups made that way before restore without it.
 - Updates: when settings or presets could not be read, the notice after an update now asks for the support bundle by the name of its button on *Help and support*, as its other lines do. Before, in Dutch and nine other languages that line called it something else, such as "supportbundel" and "bugmelding" next to the button's "Supportpakket".
 - Group and Sound: the delay slider of an AirPlay, Cast or Bluetooth device on the Group page, and the tone and lip-sync sliders of a SoundTouch 300, no longer lie over the words around them. Before, such a slider had no height of its own, so its knob and bar covered part of the word *Delay* or the ends of the range under it.
