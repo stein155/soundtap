@@ -282,17 +282,14 @@ func (h *Hub) scanDue(now time.Time, flowing bool) bool {
 	return true
 }
 
-// unsearched reports whether an AirPlay output is on while no search went through since the
-// start. The file may say the other AirPlay than its receiver takes, and the search before
-// the first call may have failed, for example while the Wi-Fi came up after a power cut:
-// one is then made each round while the mix flows. The caller holds mu.
+// unsearched reports whether an AirPlay output is on that no search found since the start.
+// The file may say the other AirPlay than its receiver takes, and the search before the
+// first call may have failed or found nothing, for example while the Wi-Fi came up after a
+// power cut: one is then made each round while the mix flows. One that cannot be reached
+// is searched for less and less often (away). The caller holds mu.
 func (h *Hub) unsearched() bool {
-	if h.searched {
-		return false
-	}
-
 	for _, dev := range h.devices {
-		if dev.On && dev.Kind == multiroom.KindAirPlay {
+		if dev.On && dev.Kind == multiroom.KindAirPlay && !dev.searched && dev.state != StateUnreachable {
 			return true
 		}
 	}
@@ -323,8 +320,6 @@ func (h *Hub) scan(ctx context.Context) {
 	defer h.mu.Unlock()
 
 	h.scanning, h.scanned, h.check = false, h.deps.Now(), false
-	// A failed search is made again a round later while sound flows (scanDue).
-	h.searched = h.searched || err == nil
 	defer h.look() // an output that waited for this search is called now
 
 	found := make(map[string]Device, len(receivers)+len(casts))
@@ -372,6 +367,7 @@ func (h *Hub) scan(ctx context.Context) {
 			dev.retry, dev.misses = time.Time{}, 0
 		}
 
+		dev.searched = true
 		h.follow(dev, &seen)
 	}
 
