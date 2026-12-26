@@ -513,14 +513,53 @@ func clip(text string) string {
 	return string([]rune(text)[:maxText])
 }
 
-// published reads an RSS date; feeds that write another kind go without one.
+// rfc822Zone is the offset of a zone RFC 822 names besides UT and GMT, which Go reads. Go takes
+// a name it does not know where it runs for UTC, and the speaker knows none: a New York episode
+// out at 20:00 on New Year's Eve came out on the 31st, five hours early.
+func rfc822Zone(name string) (string, bool) {
+	switch strings.ToUpper(name) {
+	case "EDT":
+		return "-0400", true
+	case "EST", "CDT":
+		return "-0500", true
+	case "CST", "MDT":
+		return "-0600", true
+	case "MST", "PDT":
+		return "-0700", true
+	case "PST":
+		return "-0800", true
+	case "Z":
+		return "+0000", true
+	default:
+		return "", false
+	}
+}
+
+// numericZone is text with an RFC 822 zone name at its end written as a number.
+func numericZone(text string) string {
+	cut := strings.LastIndexByte(text, ' ')
+	if offset, named := rfc822Zone(text[cut+1:]); named && cut > 0 {
+		return text[:cut+1] + offset
+	}
+
+	return text
+}
+
+// published reads an RSS date; feeds that write another kind go without one. One without a
+// zone is read as UTC, which is at most hours off: without a date at all, one such episode
+// leaves the whole feed in its own order (newestFirst).
 func published(text string) int64 {
+	text = numericZone(strings.TrimSpace(text))
+
 	when, err := mail.ParseDate(text)
 	if err == nil {
 		return when.UnixMilli()
 	}
 
-	for _, layout := range []string{time.RFC3339, "Mon, 2 Jan 2006 15:04 MST", "2006-01-02 15:04:05", time.DateOnly} {
+	for _, layout := range []string{
+		time.RFC3339, "Mon, 2 Jan 2006 15:04 MST", "2006-01-02 15:04:05", time.DateOnly,
+		"Mon, 2 Jan 2006 15:04:05", "Mon, 2 Jan 2006 15:04", "2006-01-02T15:04:05",
+	} {
 		when, err = time.Parse(layout, text)
 		if err == nil {
 			return when.UnixMilli()
