@@ -293,6 +293,12 @@ func TestStockClock(t *testing.T) {
 			false,
 		},
 		{
+			"Local is no zone, and the rest is still taken",
+			clockXML(`timezoneInfo="Local" userEnable="false"`), "",
+			settings.Display{ClockOff: true, Hour12: false, Timezone: ""},
+			true,
+		},
+		{
 			"a link outside zoneinfo is no zone", clockXML(`userEnable="false"`), "/etc/passwd",
 			settings.Display{ClockOff: true, Hour12: false, Timezone: ""},
 			true,

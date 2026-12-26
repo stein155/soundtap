@@ -511,7 +511,7 @@ func stockClock(clockPath, localtimePath string) (settings.Display, bool) {
 		}
 	}
 
-	if zone != "" {
+	if zone != "" && zone != "Local" { // Go's name for the system zone, which settings refuse
 		_, zoneErr := time.LoadLocation(zone)
 		if zoneErr == nil {
 			display.Timezone = zone
