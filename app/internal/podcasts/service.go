@@ -423,12 +423,14 @@ func (s *Service) checkpoint() {
 }
 
 // keep writes how far an episode got; it reports whether there was something to write. One
-// left as soon as it began was only tapped, unless it was that short and played to its end.
+// left as soon as it began was only tapped, unless it was that short and played to its end: a
+// tap keeps nothing of an episode not kept yet, and leaves one heard as heard.
 func (s *Service) keep(played *Played) bool {
 	progress := played.progress()
 	whole := played.Ended && !played.BrokeOff
+	kept := s.heard(progress.Feed)[progress.ID]
 
-	if played.Position < nothingHeard && !whole && s.heard(progress.Feed)[progress.ID].Updated == 0 {
+	if played.Position < nothingHeard && !whole && (kept.Updated == 0 || kept.Done) {
 		return false
 	}
 
