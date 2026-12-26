@@ -384,8 +384,10 @@ func (tr *ownershipTracker) trackIdle(ampIdle bool, now time.Time) {
 func (tr *ownershipTracker) switchSource(source string) {
 	// A follower that picks another source stops following. Left running, its
 	// snapclient kept writing the leader's stream into the bus under the new
-	// source: the ST10 stuttered and the ST20 crackled (2026-09-29).
-	if tr.last == sourceMultiroom {
+	// source: the ST10 stuttered and the ST20 crackled (2026-09-29). One that picks it
+	// in the group's standby, or that a restart brought back on it, leaves as well:
+	// still following, it kept its outputs silent (2026-12-26).
+	if tr.last == sourceMultiroom || (source != sourceMultiroom && !idleSource(source)) {
 		tr.leaveMultiroom() // reads the follow now; the leave runs on its own goroutine
 	}
 	// A follower's handoff to another source is over once its source changed.
