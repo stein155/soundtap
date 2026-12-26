@@ -185,6 +185,9 @@ type device struct {
 	moved netip.AddrPort
 	// takenScans is the searches in a row that found another device at its address.
 	takenScans int
+	// redial is set when a search found that it takes another AirPlay while a call went
+	// out with the old one: the session that call opens is not kept.
+	redial bool
 	// The delay line: the session is fed the block next, which is hold blocks behind the
 	// newest; fed is false until the first one.
 	hold int
@@ -215,11 +218,12 @@ type Hub struct {
 	scanned      time.Time
 	scanning     bool
 	// check asks for a search before an output is called after a rest (checkAfter).
-	check   bool
-	held    bool
-	dirty   bool // the file is behind
-	active  bool // what Changed was last called for
-	scratch [audio.BlockBytes]byte
+	check    bool
+	searched bool // an AirPlay search went through since the start
+	held     bool
+	dirty    bool // the file is behind
+	active   bool // what Changed was last called for
+	scratch  [audio.BlockBytes]byte
 
 	// saveMu holds a write of the file, and closed (Close) stops the next ones.
 	saveMu sync.Mutex

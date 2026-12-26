@@ -259,6 +259,10 @@ func (h *Hub) scanDue(now time.Time, flowing bool) bool {
 	for _, dev := range h.devices {
 		// mDNS cannot find a Bluetooth device: one out of range is called again instead.
 		wanted = wanted || flowing && dev.On && dev.state == StateUnreachable && dev.Kind != multiroom.KindBluetooth
+		// Until a search went through once a start, for which AirPlay a kept receiver takes:
+		// the file may say the other one, and the search before the first call may have
+		// failed.
+		wanted = wanted || flowing && dev.On && dev.Kind == multiroom.KindAirPlay && !h.searched
 	}
 
 	h.scanning = wanted
@@ -277,6 +281,8 @@ func (h *Hub) scan(ctx context.Context) {
 	defer h.mu.Unlock()
 
 	h.scanning, h.scanned, h.check = false, h.deps.Now(), false
+	// A failed search is made again a round later while sound flows (scanDue).
+	h.searched = h.searched || err == nil
 	defer h.look() // an output that waited for this search is called now
 
 	found := make(map[string]Device, len(receivers)+len(casts))
@@ -406,8 +412,26 @@ func (h *Hub) follow(dev *device, seen *Device) {
 		h.dirty = true
 	}
 
+	if seen.AuthSetup != dev.AuthSetup || seen.AirPlay2 != dev.AirPlay2 {
+		dev.retake()
+	}
+
 	if seen.Name != dev.Name || seen.AuthSetup != dev.AuthSetup || seen.AirPlay2 != dev.AirPlay2 {
 		dev.Name, dev.AuthSetup, dev.AirPlay2 = seen.Name, seen.AuthSetup, seen.AirPlay2
 		h.dirty = true
+	}
+}
+
+// retake has dev called again, as its receiver takes another AirPlay than it was called
+// with: an AirPlay 2-only receiver takes a classic session and stays silent. The caller
+// holds the hub's mu.
+func (dev *device) retake() {
+	dev.redial = dev.dialing
+	dev.retry, dev.misses = time.Time{}, 0
+
+	if dev.session != nil {
+		release(dev)
+
+		dev.state = StateIdle
 	}
 }
