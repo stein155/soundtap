@@ -729,15 +729,6 @@ const ja: Messages = {
     'このスピーカーでクラッシュが発生しました。報告していただくと修正に役立ちます。',
   crashReportAction: 'このクラッシュを報告',
   crashReportDismiss: '閉じる',
-  selfTestOk: '{version} へのアップデート：すべて正常です。',
-  selfTestFailed: '{version} へのアップデート：一部が動作していません。',
-  selfTest_audio: 'サウンドが起動しませんでした。スピーカーを再起動してください。',
-  selfTest_network:
-    'スピーカーが Wi-Fi ネットワークに接続していません。Wi-Fi を開いてネットワークを選び直してください。',
-  selfTest_bluetooth:
-    'Bluetooth が起動しませんでした。スピーカーの電源プラグを 1 分間抜いてから差し直してください。',
-  selfTest_settings: '一部の設定またはプリセットを読み込めませんでした。',
-  selfTest_group: 'スピーカーがグループから外れました。もう一度グループに追加してください。',
   crashReportTitle: 'クラッシュを報告',
   crashReportPreview:
     'このスピーカーはクラッシュしました。このレポートは、ご自分でGitHubで送信するまで送られません。',

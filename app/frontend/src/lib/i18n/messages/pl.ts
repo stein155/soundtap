@@ -725,14 +725,6 @@ const pl: Messages = {
   crashReportFound: 'W tym głośniku wystąpiła awaria. Zgłoś ją, aby pomóc w jej naprawie.',
   crashReportAction: 'Zgłoś tę awarię',
   crashReportDismiss: 'Zamknij',
-  selfTestOk: 'Aktualizacja do {version}: wszystko w porządku.',
-  selfTestFailed: 'Aktualizacja do {version}: nie wszystko działa.',
-  selfTest_audio: 'Dźwięk się nie uruchomił. Uruchom głośnik ponownie.',
-  selfTest_network: 'Głośnik nie jest w swojej sieci Wi-Fi. Otwórz Wi-Fi i wybierz sieć ponownie.',
-  selfTest_bluetooth:
-    'Bluetooth się nie uruchomił. Odłącz głośnik od zasilania na minutę i podłącz go ponownie.',
-  selfTest_settings: 'Nie udało się odczytać niektórych ustawień lub presetów.',
-  selfTest_group: 'Głośnik opuścił swoją grupę. Dodaj go ponownie do grupy.',
   crashReportTitle: 'Zgłoś awarię',
   crashReportPreview:
     'Ten głośnik uległ awarii. Raport zostanie wysłany dopiero wtedy, gdy samodzielnie prześlesz go na GitHubie.',

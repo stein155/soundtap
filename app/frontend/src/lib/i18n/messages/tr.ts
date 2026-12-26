@@ -719,13 +719,6 @@ const tr: Messages = {
   crashReportFound: 'Bu hoparlör çöktü. Bildirmeniz sorunun düzeltilmesine yardımcı olur.',
   crashReportAction: 'Bu çökmeyi bildir',
   crashReportDismiss: 'Kapat',
-  selfTestOk: '{version} sürümüne güncelleme: her şey yolunda.',
-  selfTestFailed: '{version} sürümüne güncelleme: her şey çalışmıyor.',
-  selfTest_audio: 'Ses başlamadı. Hoparlörü yeniden başlatın.',
-  selfTest_network: 'Hoparlör kendi Wi-Fi ağında değil. Wi-Fi’yi açın ve ağı yeniden seçin.',
-  selfTest_bluetooth: 'Bluetooth açılmadı. Hoparlörün fişini bir dakika çekin ve yeniden takın.',
-  selfTest_settings: 'Bazı ayarlar veya ön ayarlar okunamadı.',
-  selfTest_group: 'Hoparlör grubundan ayrıldı. Onu gruba yeniden ekleyin.',
   crashReportTitle: 'Çökme bildir',
   crashReportPreview:
     'Bu hoparlör çöktü. Bu rapor yalnızca siz GitHub’da gönderdiğinizde gönderilir.',

@@ -716,15 +716,6 @@ const en = {
   crashReportFound: 'This speaker has crashed. Reporting it helps get it fixed.',
   crashReportAction: 'Report this crash',
   crashReportDismiss: 'Dismiss',
-  selfTestOk: 'Update to {version}: all OK.',
-  selfTestFailed: 'Update to {version}: not everything works.',
-  selfTest_audio: 'The sound did not start. Restart the speaker.',
-  selfTest_network:
-    'The speaker is not on its Wi-Fi network. Open Wi-Fi and pick the network again.',
-  selfTest_bluetooth:
-    'Bluetooth did not come up. Unplug the speaker for a minute and plug it in again.',
-  selfTest_settings: 'Some settings or presets could not be read.',
-  selfTest_group: 'The speaker left its group. Add it to the group again.',
   crashReportTitle: 'Report a crash',
   crashReportPreview:
     'This speaker has crashed. This report is sent only when you submit it on GitHub yourself.',

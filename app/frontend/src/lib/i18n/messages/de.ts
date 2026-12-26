@@ -745,16 +745,6 @@ const de: Messages = {
     'Dieser Lautsprecher ist abgestürzt. Wenn Sie es melden, kann der Fehler behoben werden.',
   crashReportAction: 'Diesen Absturz melden',
   crashReportDismiss: 'Ignorieren',
-  selfTestOk: 'Update auf {version}: alles in Ordnung.',
-  selfTestFailed: 'Update auf {version}: nicht alles funktioniert.',
-  selfTest_audio: 'Der Ton ist nicht gestartet. Starten Sie den Lautsprecher neu.',
-  selfTest_network:
-    'Der Lautsprecher ist nicht in seinem WLAN. Öffnen Sie WLAN und wählen Sie das Netzwerk erneut.',
-  selfTest_bluetooth:
-    'Bluetooth ist nicht gestartet. Ziehen Sie den Stecker für eine Minute und stecken Sie ihn wieder ein.',
-  selfTest_settings: 'Einige Einstellungen oder Presets konnten nicht gelesen werden.',
-  selfTest_group:
-    'Der Lautsprecher hat seine Gruppe verlassen. Fügen Sie ihn der Gruppe wieder hinzu.',
   crashReportTitle: 'Absturz melden',
   crashReportPreview:
     'Dieser Lautsprecher ist abgestürzt. Der Bericht wird erst gesendet, wenn Sie ihn selbst auf GitHub absenden.',

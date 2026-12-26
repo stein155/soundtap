@@ -729,15 +729,6 @@ const ro: Messages = {
   crashReportFound: 'Acest difuzor s-a blocat. Dacă raportați, ajutați la rezolvarea problemei.',
   crashReportAction: 'Raportați această blocare',
   crashReportDismiss: 'Ignorați',
-  selfTestOk: 'Actualizare la {version}: totul e în regulă.',
-  selfTestFailed: 'Actualizare la {version}: nu totul funcționează.',
-  selfTest_audio: 'Sunetul nu a pornit. Reporniți difuzorul.',
-  selfTest_network:
-    'Difuzorul nu este în rețeaua lui Wi-Fi. Deschideți Wi-Fi și alegeți din nou rețeaua.',
-  selfTest_bluetooth:
-    'Bluetooth nu a pornit. Scoateți difuzorul din priză un minut și puneți-l la loc.',
-  selfTest_settings: 'Unele setări sau presetări nu au putut fi citite.',
-  selfTest_group: 'Difuzorul a ieșit din grupul lui. Adăugați-l din nou în grup.',
   crashReportTitle: 'Raportați o blocare',
   crashReportPreview:
     'Acest difuzor s-a blocat. Raportul este trimis doar când îl trimiteți dvs. pe GitHub.',

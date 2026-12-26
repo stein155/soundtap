@@ -727,14 +727,6 @@ const fi: Messages = {
   crashReportFound: 'Tämä kaiutin on kaatunut. Raportoimalla autat korjaamaan vian.',
   crashReportAction: 'Raportoi tämä kaatuminen',
   crashReportDismiss: 'Ohita',
-  selfTestOk: 'Päivitys versioon {version}: kaikki kunnossa.',
-  selfTestFailed: 'Päivitys versioon {version}: kaikki ei toimi.',
-  selfTest_audio: 'Ääni ei käynnistynyt. Käynnistä kaiutin uudelleen.',
-  selfTest_network: 'Kaiutin ei ole Wi-Fi-verkossaan. Avaa Wi-Fi ja valitse verkko uudelleen.',
-  selfTest_bluetooth:
-    'Bluetooth ei käynnistynyt. Irrota kaiutin verkkovirrasta minuutiksi ja kytke se takaisin.',
-  selfTest_settings: 'Joitakin asetuksia tai pikavalintoja ei voitu lukea.',
-  selfTest_group: 'Kaiutin poistui ryhmästään. Lisää se ryhmään uudelleen.',
   crashReportTitle: 'Raportoi kaatuminen',
   crashReportPreview:
     'Tämä kaiutin on kaatunut. Raportti lähetetään vasta, kun lähetät sen itse GitHubissa.',

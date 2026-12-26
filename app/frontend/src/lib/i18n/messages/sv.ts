@@ -720,14 +720,6 @@ const sv: Messages = {
   crashReportFound: 'Den här högtalaren har kraschat. Om du rapporterar det kan felet åtgärdas.',
   crashReportAction: 'Rapportera den här kraschen',
   crashReportDismiss: 'Stäng',
-  selfTestOk: 'Uppdatering till {version}: allt OK.',
-  selfTestFailed: 'Uppdatering till {version}: allt fungerar inte.',
-  selfTest_audio: 'Ljudet startade inte. Starta om högtalaren.',
-  selfTest_network:
-    'Högtalaren är inte på sitt Wi-Fi-nätverk. Öppna Wi-Fi och välj nätverket igen.',
-  selfTest_bluetooth: 'Bluetooth startade inte. Dra ur sladden en minut och sätt i den igen.',
-  selfTest_settings: 'Vissa inställningar eller förval kunde inte läsas.',
-  selfTest_group: 'Högtalaren lämnade sin grupp. Lägg till den i gruppen igen.',
   crashReportTitle: 'Rapportera en krasch',
   crashReportPreview:
     'Den här högtalaren har kraschat. Rapporten skickas först när du själv skickar in den på GitHub.',

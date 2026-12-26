@@ -735,15 +735,6 @@ const fr: Messages = {
   crashReportFound: 'Cette enceinte a planté. Le signaler aide à corriger le problème.',
   crashReportAction: 'Signaler ce plantage',
   crashReportDismiss: 'Ignorer',
-  selfTestOk: 'Mise à jour vers {version} : tout fonctionne.',
-  selfTestFailed: 'Mise à jour vers {version} : certaines choses ne fonctionnent pas.',
-  selfTest_audio: 'Le son n’a pas démarré. Redémarrez l’enceinte.',
-  selfTest_network:
-    'L’enceinte n’est pas sur son réseau Wi-Fi. Ouvrez Wi-Fi et choisissez à nouveau le réseau.',
-  selfTest_bluetooth:
-    'Le Bluetooth n’a pas démarré. Débranchez l’enceinte une minute, puis rebranchez-la.',
-  selfTest_settings: 'Certains réglages ou présélections n’ont pas pu être lus.',
-  selfTest_group: 'L’enceinte a quitté son groupe. Ajoutez-la de nouveau au groupe.',
   crashReportTitle: 'Signaler un plantage',
   crashReportPreview:
     'Cette enceinte a planté. Ce rapport n’est envoyé que lorsque vous le soumettez vous-même sur GitHub.',

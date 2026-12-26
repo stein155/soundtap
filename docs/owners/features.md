@@ -29,7 +29,7 @@ ST20 means the SoundTouch 20 Series I and II.
 | Wi-Fi setup network | Yes | Yes | Yes | Yes | |
 | Wi-Fi security | Yes | Yes | Yes | Yes | Open, WEP, WPA and WPA2 ([ADR 0136](../decisions/0136-every-network-stock-joined-and-wpa3.md)); a WPA2/WPA3 network joins over WPA2. Management frame protection on the ST20 |
 | Backup, restore and factory reset | Yes | Yes | Yes | Yes | Factory reset is in the app. Backup and restore are API only (`GET /api/backup`, `POST /api/restore`) |
-| Firmware update from the web app | Yes | Yes | Yes | Yes | One universal STU, written to the inactive slot and booted from it. After an update the speaker checks itself once, silently, and tells you what it found |
+| Firmware update from the web app | Yes | Yes | Yes | Yes | One universal STU, written to the inactive slot and booted from it. After an update the speaker checks itself once, silently, and keeps what it found in the support bundle |
 | What's wrong? | Yes | Yes | Yes | Yes | Under Settings → Connection and maintenance → Help and support: what is wrong with the speaker in plain words, with what to do about it |
 | USB-stick recovery | Yes | Yes | No | Yes | ST300: started from the remote. WLA: recovers over ROM USB with `soundtap-recovery` |
 

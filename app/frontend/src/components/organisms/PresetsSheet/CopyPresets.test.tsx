@@ -19,7 +19,6 @@ vi.mock('../../../lib/api', () => ({
   clearPreset: vi.fn(),
   getBluetooth: vi.fn(),
   getCrashReport: vi.fn(),
-  getSelfTest: vi.fn(),
   getVersion: vi.fn(),
 }));
 // The sheet as the app has it, on board; the browser tests load it on demand.

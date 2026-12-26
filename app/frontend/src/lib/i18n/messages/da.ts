@@ -722,13 +722,6 @@ const da: Messages = {
     'Denne højttaler er gået ned. Hvis du rapporterer det, kan fejlen blive rettet.',
   crashReportAction: 'Rapporter dette nedbrud',
   crashReportDismiss: 'Luk',
-  selfTestOk: 'Opdatering til {version}: alt er OK.',
-  selfTestFailed: 'Opdatering til {version}: ikke alt virker.',
-  selfTest_audio: 'Lyden startede ikke. Genstart højttaleren.',
-  selfTest_network: 'Højttaleren er ikke på sit Wi-Fi-netværk. Åbn Wi-Fi, og vælg netværket igen.',
-  selfTest_bluetooth: 'Bluetooth startede ikke. Tag stikket ud i et minut, og sæt det i igen.',
-  selfTest_settings: 'Nogle indstillinger eller forvalg kunne ikke læses.',
-  selfTest_group: 'Højttaleren forlod sin gruppe. Føj den til gruppen igen.',
   crashReportTitle: 'Rapporter nedbrud',
   crashReportPreview:
     'Denne højttaler er gået ned. Rapporten sendes først, når du selv indsender den på GitHub.',

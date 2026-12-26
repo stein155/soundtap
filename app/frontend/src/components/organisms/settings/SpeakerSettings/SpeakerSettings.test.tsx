@@ -18,7 +18,6 @@ beforeEach(() => {
   vi.mocked(api.getBluetooth).mockResolvedValue(null);
   vi.mocked(api.getVersion).mockResolvedValue(null);
   vi.mocked(api.getCrashReport).mockResolvedValue(null);
-  vi.mocked(api.getSelfTest).mockResolvedValue(null);
   vi.mocked(api.saveSettings).mockResolvedValue(undefined);
 });
 

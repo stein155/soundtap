@@ -710,15 +710,6 @@ const ko: Messages = {
   crashReportFound: '이 스피커에서 충돌이 발생했습니다. 보고하면 문제 해결에 도움이 됩니다.',
   crashReportAction: '이 충돌 보고하기',
   crashReportDismiss: '닫기',
-  selfTestOk: '{version}(으)로 업데이트: 모두 정상입니다.',
-  selfTestFailed: '{version}(으)로 업데이트: 일부가 작동하지 않습니다.',
-  selfTest_audio: '소리가 시작되지 않았습니다. 스피커를 다시 시작하세요.',
-  selfTest_network:
-    '스피커가 Wi-Fi 네트워크에 연결되어 있지 않습니다. Wi-Fi를 열고 네트워크를 다시 선택하세요.',
-  selfTest_bluetooth:
-    'Bluetooth가 켜지지 않았습니다. 스피커 전원을 1분 동안 뽑았다가 다시 꽂으세요.',
-  selfTest_settings: '일부 설정이나 프리셋을 읽지 못했습니다.',
-  selfTest_group: '스피커가 그룹에서 빠졌습니다. 그룹에 다시 추가하세요.',
   crashReportTitle: '충돌 보고하기',
   crashReportPreview:
     '이 스피커에 충돌이 발생했습니다. 이 보고서는 GitHub에서 직접 제출할 때만 전송됩니다.',

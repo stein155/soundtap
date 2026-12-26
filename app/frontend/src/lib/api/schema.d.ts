@@ -6678,7 +6678,7 @@ export interface paths {
         put?: never;
         /**
          * Mark the self-test seen
-         * @description The app showed the self-test to the owner, so it is not shown again. 404 before the first self-test.
+         * @description Sets the self-test's seen, for a client that showed it to the owner; the SoundTap app shows it nowhere. 404 before the first self-test.
          */
         post: {
             parameters: {

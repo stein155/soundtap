@@ -731,14 +731,6 @@ const pt: Messages = {
   crashReportFound: 'Este alto-falante travou. Relatar isso ajuda a corrigir o problema.',
   crashReportAction: 'Relatar esta falha',
   crashReportDismiss: 'Dispensar',
-  selfTestOk: 'Atualização para {version}: tudo certo.',
-  selfTestFailed: 'Atualização para {version}: nem tudo funciona.',
-  selfTest_audio: 'O som não começou. Reinicie o alto-falante.',
-  selfTest_network: 'O alto-falante não está na rede Wi-Fi. Abra Wi-Fi e escolha a rede de novo.',
-  selfTest_bluetooth:
-    'O Bluetooth não ligou. Tire o alto-falante da tomada por um minuto e ligue de novo.',
-  selfTest_settings: 'Não foi possível ler algumas configurações ou predefinições.',
-  selfTest_group: 'O alto-falante saiu do grupo. Adicione-o de novo ao grupo.',
   crashReportTitle: 'Relatar uma falha',
   crashReportPreview:
     'Este alto-falante falhou. O relatório só é enviado quando você mesmo o envia no GitHub.',

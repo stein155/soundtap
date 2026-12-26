@@ -733,15 +733,6 @@ const hu: Messages = {
   crashReportFound: 'Ez a hangszóró összeomlott. Ha jelenti, segít kijavítani.',
   crashReportAction: 'Összeomlás jelentése',
   crashReportDismiss: 'Elvetés',
-  selfTestOk: 'Frissítés erre: {version}: minden rendben.',
-  selfTestFailed: 'Frissítés erre: {version}: nem minden működik.',
-  selfTest_audio: 'A hang nem indult el. Indítsa újra a hangszórót.',
-  selfTest_network:
-    'A hangszóró nincs a saját Wi-Fi-hálózatán. Nyissa meg a Wi-Fi-t, és válassza ki újra a hálózatot.',
-  selfTest_bluetooth:
-    'A Bluetooth nem indult el. Húzza ki a hangszórót egy percre, majd dugja vissza.',
-  selfTest_settings: 'Néhány beállítást vagy előbeállítást nem sikerült beolvasni.',
-  selfTest_group: 'A hangszóró kilépett a csoportjából. Adja hozzá újra a csoporthoz.',
   crashReportTitle: 'Összeomlás jelentése',
   crashReportPreview:
     'Ez a hangszóró összeomlott. A jelentés csak akkor megy el, amikor Ön beküldi a GitHubon.',

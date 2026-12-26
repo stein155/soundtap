@@ -1,6 +1,6 @@
 # 0158. A speaker checks itself once after an update, read-only, and tells the owner plainly
 
-Status: accepted — 2026-12-25
+Status: accepted — 2026-12-25; amended 2026-12-26: the app shows no notice of it
 
 ## Context
 
@@ -44,9 +44,12 @@ power key), or when the speaker is on its own setup network (a first install fro
 set up yet): the next boot runs it then. A daemon whose binary or system user is missing counts
 as down, so an update that lost one shows. A factory reset removes the result. The result is
 kept in `selftest.json` with the version, served by `GET /api/selftest` and written into the
-support bundle. The speaker page shows it once: "Update to X: all OK", or what failed with one
-plain line each on what to do. OK sends `POST /api/selftest/seen`, so another phone does not
-show it again.
+support bundle. `POST /api/selftest/seen` marks it seen.
+
+Amended 2026-12-26 (owner): the app shows no notice of the self-test, passed or failed. Owners
+do not need to be told that an update happened, and the speaker page's card with its OK button
+("Update to X: all OK") read as odd and fell outside the design. What a failed check points at
+shows under *What's wrong?* (ADR 0157) when that check fails there too, as an ordinary line.
 
 To know whether a daemon runs now rather than whether it crash-loops, `supervise` records each
 daemon as up when it starts and down when it exits (`counters.DaemonUp`).
@@ -71,8 +74,10 @@ noise).
 
 ## Consequences
 
-- An update that broke a part is reported the first time the owner opens the speaker, and kept
-  in the support bundle for a bug report.
+- An update that broke a part is kept in the support bundle for a bug report. The owner sees it
+  under *What's wrong?* only where ADR 0157 has a check for it (`restarts`, `amp`, `clock`,
+  `spotify`, `airplay`, `multiroom`); the self-test's own ids (`audio`, `network`,
+  `bluetooth`, `settings`, `group`) show nowhere in the app.
 - Three minutes is a guess at the time Wi-Fi, the clock and the daemons need; a slow network may
   show a `network` or `clock` failure that clears soon after. The line says what to check, not
   that the update failed.
@@ -83,8 +88,8 @@ noise).
   an update it may also not have started at all, which the same advice covers.
 
 Later options, each a change of its own: report a rollback (the `firmware-pending.json` target
-against the slot that booted); another delay than three minutes; the notice on the Updates page
-as well as the speaker page; ADR 0157's buttons beside the self-test's lines; telling a follower
+against the slot that booted); another delay than three minutes; the self-test's own ids as
+checks of ADR 0157; telling a follower
 whose leader left on purpose from one that lost it. - Do not let the self-test change state or
 feed the boot confirmation without a separate review.
 
@@ -96,4 +101,3 @@ feed the boot confirmation without a separate review.
 - `app/internal/web/checks.go`: `checkFacts`, `check`, which the self-test reuses.
 - `app/internal/counters/counters.go`: `DaemonUp`, `DaemonDown`, `DaemonGone`, `DaemonsUp`;
   `app/internal/supervise/supervise.go` sets them.
-- `app/frontend/src/components/organisms/settings/SelfTest/index.tsx`: `SelfTestNotice`.

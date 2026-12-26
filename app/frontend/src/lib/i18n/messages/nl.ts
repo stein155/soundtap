@@ -719,15 +719,6 @@ const nl: Messages = {
   crashReportFound: 'Deze speaker is gecrasht. Als je dat meldt, kan de fout worden opgelost.',
   crashReportAction: 'Deze crash melden',
   crashReportDismiss: 'Negeren',
-  selfTestOk: 'Update naar {version}: alles werkt.',
-  selfTestFailed: 'Update naar {version}: niet alles werkt.',
-  selfTest_audio: 'Het geluid is niet gestart. Herstart de speaker.',
-  selfTest_network:
-    'De speaker zit niet op zijn wifi-netwerk. Open Wifi en kies het netwerk opnieuw.',
-  selfTest_bluetooth:
-    'Bluetooth is niet opgestart. Haal de stekker er een minuut uit en steek hem er weer in.',
-  selfTest_settings: 'Sommige instellingen of presets konden niet worden gelezen.',
-  selfTest_group: 'De speaker is uit zijn groep gegaan. Voeg hem opnieuw toe aan de groep.',
   crashReportTitle: 'Crash melden',
   crashReportPreview:
     'Deze speaker is gecrasht. Dit rapport gaat pas weg als je het zelf op GitHub verstuurt.',

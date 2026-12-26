@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Removed
+
+- Speaker page: the notice after an update, such as *Update to 0.1.0-alpha.51: all OK* with its OK button, is gone, whether the speaker's check of itself passed or not. A part that does not work shows under *What's wrong?* in *Help and support*, as before. The speaker still checks itself after an update and keeps the result in the support bundle and in `GET /api/selftest`.
+
 ### Fixed
 
 - SoundTouch 300: the log the speaker saves just before it restarts a bar that stopped answering now holds its last 32 KiB also when the running log had just filled up and started over. Before, the saved log could hold only a few lines, without the silence that caused the restart.
