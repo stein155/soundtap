@@ -50,6 +50,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - A support bundle now masks the id of a Cast device playing along under *Other devices*, as it masks MAC addresses and serial numbers. Before, the speaker's log named the device by that id each time it was switched on or did not answer.
 - A support bundle no longer shows the token of a private podcast feed, which some podcasts give their paying listeners. Before, the speaker's log named the feed and its episodes with the whole address when a feed could not be read or an episode would not start, each time an episode played and when a SoundTouch 300 played on after the bar restarted itself; in the logs older SoundTap versions kept from earlier boots, the podcast lines are masked too.
 - Alarms: when a speaker cannot delete an alarm, for example because it went off the network, the alarm's page now stays open and says *Couldn’t save*, and *Delete alarm* waits until the speaker has answered. Before, the page jumped back to the list and then opened the alarm again without a word.
+- Settings: when a speaker does not take a change made on a setting's own page, such as switching on *Maximum volume*, moving the bass under *Sound* or a choice under *Display*, the app now says *Couldn’t save* while you are on that page. Before, the switch or slider went back without a word, and the reason waited on the speaker's list of settings, hidden behind the page.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 

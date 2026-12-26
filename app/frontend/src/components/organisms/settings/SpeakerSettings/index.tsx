@@ -15,6 +15,7 @@ import { TrialCard } from '../../TrialSheet/notice';
 import { useTrial } from '../../../../hooks/trials';
 import { useSpeakerSettings } from '../../../../hooks/useSpeakerSettings';
 import { useI18n } from '../../../../lib/i18n';
+import { useNotify } from '../../../../hooks/useNotify';
 import type { BassCaps } from '../../../../lib/types';
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
 import {
@@ -53,10 +54,16 @@ function useSpeakerActions(page: Page, onRenamed: () => void) {
   const [error, setError] = useState('');
   const bassTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(bassTimer.current), []);
+  const notify = useNotify();
   const fail = (e: unknown) => setError(failureText(e, t('saveFailed'), t));
   const commit: Commit = (field, value) => {
     setError('');
-    page.commit(field, value).catch(fail);
+    page.commit(field, value).catch((e: unknown) => {
+      // In the page's toast: the control may be on a row's own page (Maximum volume, Sound),
+      // which hides the list this page's own line is on.
+      if (notify) notify(failureText(e, t('saveFailed'), t));
+      else fail(e);
+    });
   };
   const onBass = (bass: number) => {
     page.set('bass', bass);
