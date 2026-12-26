@@ -414,12 +414,12 @@ a speaker that leads a group lets them in, so group two speakers first.
    or mute it there.
 
 A device that is gone shows *Not connected*; *Forget* takes it off the list until it connects
-again. The speaker takes no changes from the Snapcast app itself: its volume, name and latency
-settings do nothing there, so set the volume and mute on the *Group* page. A computer that plays
-a little behind the speakers can start `snapclient` with `--latency` and the milliseconds to
-play earlier, for example `snapclient --latency 100`. While the group plays, the speaker that
-leads lets every device on your home network connect to it, and lists each one on the *Group*
-page.
+again. The speaker takes no changes from the Snapcast app itself: the app's volume, name and
+latency settings do nothing on the speaker, so set the volume and mute on the *Group* page. A
+phone or TV that plays ahead of or behind the speakers cannot be shifted. A computer that plays
+a little behind them can start `snapclient` with `--latency` and the milliseconds to play
+earlier, for example `snapclient --latency 100`. While the group plays, the speaker that leads
+lets every device on your home network connect to it, and lists each one on the *Group* page.
 
 ### Can other speakers play along?
 
