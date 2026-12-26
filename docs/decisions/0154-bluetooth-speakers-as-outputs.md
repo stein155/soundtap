@@ -44,15 +44,17 @@ which side of A2DP the host plays; one radio does have one air time, shared with
   paired, are rows for 30 s, as long as BlueZ remembers a device it found. Nothing searches on
   its own: a search takes the radio.
 - **Pairing without a press.** Switching a found row on pairs it from soundtapd at once, also
-  while nothing plays: BlueZ forgets a found device 30 s after the search. For that one
-  device, for one minute, the agent answers yes without a pairing window (`Expect`): the
-  confirmation, the authorization and the audio profiles, and `0000` to a device that asks for
-  a PIN, which is what a speaker without a keypad expects. Any other device is still refused
-  outside the window, so the speaker cannot be paired from outside the home this way, and is
-  never made discoverable for it. The device is trusted, so it may connect back by itself, and
-  the A2DP sink profile is connected once there is music. A row forgotten while it pairs is
-  unpaired again when the pairing ends. The owner already picked the device on the Group page,
-  which only the home network reaches; a phone still pairs only in the window.
+  while nothing plays, and while a phone plays to the speaker (the one use of the radio then;
+  the device rests for the phone once paired): BlueZ forgets a found device 30 s after the
+  search. For that one device, for one minute, the agent answers yes without a pairing window
+  (`Expect`): the confirmation, the authorization and the audio profiles, and `0000` to a
+  device that asks for a PIN, which is what a speaker without a keypad expects. Any other
+  device is still refused outside the window, so the speaker cannot be paired from outside the
+  home this way, and is never made discoverable for it. The device is trusted, so it may
+  connect back by itself, and the A2DP sink profile is connected once there is music. A row
+  forgotten while it pairs is unpaired again when the pairing ends. The owner already picked
+  the device on the Group page, which only the home network reaches; a phone still pairs only
+  in the window.
 - **An output is no phone.** The agent, bt.sh and bt-ctl.sh leave a kept output out of what
   they do for phones: it takes nothing over and is never taken over (a newer phone
   takes over an older one), its link does not select Bluetooth or count as the phone that
