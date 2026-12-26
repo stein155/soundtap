@@ -142,11 +142,9 @@ func (f *fakeSession) lastVolume() int {
 
 // world is everything around a Hub under test.
 type world struct {
-	mu       sync.Mutex
-	now      time.Time
-	sessions []*fakeSession
-	// receivers are the AirPlay receivers dialled, in order.
-	receivers []raop.Receiver
+	mu        sync.Mutex
+	now       time.Time
+	sessions  []*fakeSession
 	dialErr   error
 	instances []mdns.Instance
 	casts     []mdns.Instance
@@ -154,7 +152,10 @@ type world struct {
 	sound     atomic.Int64 // the leader's sound delay
 	hold      atomic.Bool
 	changes   atomic.Int32
-	scans     atomic.Int32 // mDNS searches, one per service type
+	scans     atomic.Int32    // mDNS searches, one per service type
+	receivers []raop.Receiver // what the AirPlay dials were given
+	dialGate  chan struct{}   // an AirPlay dial waits for it while it is set
+	scanErr   error           // an AirPlay search fails with it
 	// The Bluetooth side: what a search finds, the addresses paired, dialled and unpaired,
 	// and what KeptBluetooth was told last. A pairing fails with pairErr, and waits for
 	// pairGate while that is set.
@@ -244,7 +245,12 @@ func (w *world) failDials(err error) {
 func (w *world) dial(_ context.Context, receiver raop.Receiver) (Session, error) { //nolint:ireturn // as Deps.Dial
 	w.mu.Lock()
 	w.receivers = append(w.receivers, receiver)
+	gate := w.dialGate
 	w.mu.Unlock()
+
+	if gate != nil {
+		<-gate
+	}
 
 	return w.open()
 }
@@ -319,8 +325,18 @@ func instance(mac, name, addr string, txt map[string]string) mdns.Instance {
 	return mdns.Instance{Name: mac + "@" + name, Addr: netip.MustParseAddrPort(addr), TXT: txt}
 }
 
-// newHub is a hub at path whose network has a kitchen and a study receiver.
+// newHub is a hub at path whose network has a kitchen and a study receiver, searched once.
 func newHub(t *testing.T, path string) (*Hub, *world) {
+	t.Helper()
+
+	hub, env := newUnsearchedHub(t, path)
+	hub.scan(t.Context())
+
+	return hub, env
+}
+
+// newUnsearchedHub is newHub as soundtapd starts it: nothing has searched yet.
+func newUnsearchedHub(t *testing.T, path string) (*Hub, *world) {
 	t.Helper()
 
 	env := &world{now: time.Unix(1_800_000_000, 0)}
@@ -344,7 +360,7 @@ func newHub(t *testing.T, path string) (*Hub, *world) {
 				return env.casts, env.castErr
 			}
 
-			return env.instances, nil
+			return env.instances, env.scanErr
 		},
 		Ours:          env.ours,
 		Dial:          env.dial,
@@ -375,7 +391,6 @@ func newHub(t *testing.T, path string) (*Hub, *world) {
 		Now: env.clock,
 		Log: slog.New(slog.DiscardHandler),
 	})
-	hub.scan(t.Context())
 
 	return hub, env
 }
@@ -607,6 +622,131 @@ func TestLoadKeepsOnlyWhatItWrote(t *testing.T) {
 
 	if rowOf(t, hub, "airplay-000000000006").Member {
 		t.Fatal("a fifth output is on")
+	}
+}
+
+// A kept AirPlay output plays the AirPlay its receiver announces, whatever the file says: a
+// file from before the field reads as classic, and one written before a search found the
+// receiver says classic too. An AirPlay 2-only receiver takes a classic session and stays
+// silent. The search before the first call says which, and when that search fails, the next
+// one a round later, while sound flows: a session or a call of the other kind is then
+// replaced. A classic receiver keeps its session.
+func TestKeptOutputPlaysTheAirPlayItsReceiverTakes(t *testing.T) {
+	t.Parallel()
+
+	const airPlay2, classic = "0x401C4A00,0x10340", "0x401C4A00,0x340"
+
+	for name, test := range map[string]struct {
+		field, ft string
+		// The first search fails; the call that goes out then is still going when the
+		// next search comes back.
+		failing, calling bool
+	}{
+		"no field":                 {ft: airPlay2},
+		"written as classic":       {field: `"airPlay2":false,`, ft: airPlay2},
+		"found after a failed one": {ft: airPlay2, failing: true},
+		"found while it calls":     {ft: airPlay2, failing: true, calling: true},
+		"classic receiver":         {field: `"airPlay2":false,`, ft: classic},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			path := filepath.Join(t.TempDir(), "outputs.json")
+
+			err := os.WriteFile(path, []byte(`{"devices":[{"id":"`+kitchen+`","kind":"airplay","name":"Kitchen",`+
+				`"addr":"192.168.1.20:7000","authSetup":true,`+test.field+`"on":true,"percent":30}]}`), fileMode)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			hub, env := newUnsearchedHub(t, path)
+			dialGate := make(chan struct{})
+
+			env.mu.Lock()
+			env.instances[0].TXT["ft"] = test.ft
+
+			if test.calling {
+				env.dialGate = dialGate
+			}
+
+			if test.failing {
+				env.scanErr = errNoRoute
+			}
+			env.mu.Unlock()
+
+			hub.TapMix(block(1))
+			hub.keep(t.Context())
+
+			// The search before the first call.
+			eventually(t, func() bool {
+				hub.mu.Lock()
+				defer hub.mu.Unlock()
+
+				return env.scans.Load() >= 2 && !hub.scanning
+			})
+
+			if test.failing {
+				// The next one is due a round later, while sound still flows.
+				env.mu.Lock()
+				env.scanErr = nil
+				env.mu.Unlock()
+				env.advance(scanEvery)
+				eventually(t, func() bool {
+					hub.TapMix(block(1))
+					hub.keep(t.Context())
+					hub.mu.Lock()
+					defer hub.mu.Unlock()
+
+					return env.scans.Load() >= 4 && !hub.scanning
+				})
+			}
+
+			if test.calling {
+				env.mu.Lock()
+				env.dialGate = nil
+				env.mu.Unlock()
+				close(dialGate)
+			}
+
+			want := test.ft == airPlay2
+
+			eventually(t, func() bool {
+				hub.TapMix(block(1))
+				hub.keep(t.Context())
+
+				return rowOf(t, hub, kitchen).State == StatePlaying && hub.Devices()[0].AirPlay2 == want
+			})
+
+			// The sessions replaced are closed on a goroutine of their own.
+			eventually(t, func() bool {
+				env.mu.Lock()
+				defer env.mu.Unlock()
+
+				for i := range len(env.sessions) - 1 {
+					if !env.sessions[i].closed.Load() {
+						return false
+					}
+				}
+
+				return true
+			})
+
+			env.mu.Lock()
+			defer env.mu.Unlock()
+
+			last := len(env.sessions) - 1
+			if last < 0 || env.receivers[last].AirPlay2 != want || env.sessions[last].closed.Load() {
+				t.Fatalf("dialled %+v: the session that plays is not the receiver's AirPlay", env.receivers)
+			}
+
+			if test.failing && last == 0 {
+				t.Fatalf("one call only: %+v", env.receivers)
+			}
+
+			if !want && last != 0 {
+				t.Fatalf("a classic receiver was called again: %+v", env.receivers)
+			}
+		})
 	}
 }
 
