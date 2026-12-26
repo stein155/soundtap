@@ -54,29 +54,72 @@ const pendingFor = (station: PlayTarget, shown: Shown): Pending => ({
   source: station.source,
 });
 
-// A pause or resume shows at once, before the speaker says it has done it (Spotify can take
-// a moment). The function flipPlayStatus returns puts back what the speaker said before, for
-// a request that failed, unless the speaker has said something since.
+// How long a pause or resume shown at once holds against readings that still say the
+// state before: Spotify answers once it has paused (up to 3 s), a key on a podcast or a
+// phone on Bluetooth before the player has.
+export const FLIP_HOLD_MS = 5000;
+
+interface Flip {
+  from: string;
+  to: string;
+  source: string;
+  name: string;
+  until: number;
+}
+
+// Whether a reading is of what was playing when the flip was made.
+const sameItem = (np: NowPlaying, f: Flip): boolean =>
+  !np.standby && (np.source ?? '') === f.source && (np.stationName ?? '') === f.name;
+
+// A pause or resume shows at once, before the speaker says it has done it. Until a reading
+// says the new state, or FLIP_HOLD_MS passes, a reading of the same item with the state
+// before shows the new one (`held`), so a read already on its way cannot flip it back. The
+// function flipPlayStatus returns puts the state before back, for a request that failed,
+// unless the speaker has said the new state meanwhile.
 function useFlip(
   nowPlaying: NowPlaying | null,
   setNowPlaying: Dispatch<SetStateAction<NowPlaying | null>>
-): OptimisticPlay['flipPlayStatus'] {
+): { flipPlayStatus: OptimisticPlay['flipPlayStatus']; held: (np: NowPlaying) => NowPlaying } {
   // Read by a tap, between renders.
   const nowRef = useRef(nowPlaying);
   useEffect(() => {
     nowRef.current = nowPlaying;
   }, [nowPlaying]);
-  return useCallback(
-    (playStatus: string) => {
+  const flipRef = useRef<Flip | null>(null);
+  const held = useCallback((np: NowPlaying): NowPlaying => {
+    const f = flipRef.current;
+    if (!f) return np;
+    if (sameItem(np, f) && np.playStatus === f.from && Date.now() < f.until)
+      return { ...np, playStatus: f.to };
+    flipRef.current = null;
+    return np;
+  }, []);
+  const flipPlayStatus = useCallback(
+    (to: string) => {
       const was = nowRef.current;
       if (!was || was.standby) return () => undefined;
-      const shown = { ...was, playStatus };
+      const f: Flip = {
+        from: was.playStatus ?? '',
+        to,
+        source: was.source ?? '',
+        name: was.stationName ?? '',
+        until: Date.now() + FLIP_HOLD_MS,
+      };
+      flipRef.current = f;
+      const shown = { ...was, playStatus: to };
       nowRef.current = shown;
       setNowPlaying(shown);
-      return () => setNowPlaying((p) => (p === shown ? was : p));
+      return () => {
+        if (flipRef.current !== f) return;
+        flipRef.current = null;
+        setNowPlaying((p) =>
+          p && sameItem(p, f) && p.playStatus === to ? { ...p, playStatus: f.from } : p
+        );
+      };
     },
     [setNowPlaying]
   );
+  return { flipPlayStatus, held };
 }
 
 // The playback side of useSpeaker: the raw now-playing, and the optimistic target a tap
@@ -91,7 +134,7 @@ export function useOptimisticPlay(): OptimisticPlay {
   // fallback until TuneIn enrichment warms up. We keep what we already knew and
   // backfill it for the same station so the logo never regresses.
   const [lastPicked, setLastPicked] = useState<Picked | null>(null);
-  const flipPlayStatus = useFlip(nowPlaying, setNowPlaying);
+  const { flipPlayStatus, held } = useFlip(nowPlaying, setNowPlaying);
 
   // Read by applyNowPlaying, which runs from timers and the SSE stream.
   const pendingRef = useRef<Pending | null>(null);
@@ -118,20 +161,23 @@ export function useOptimisticPlay(): OptimisticPlay {
   // Fold a fresh now-playing (from a poll or an SSE push) into local state: object /
   // {standby} / null-or-undefined when unknown. Both sources funnel through here so the
   // optimistic holds behave identically whichever delivered the update.
-  const applyNowPlaying = useCallback((np: NowPlaying | null | undefined) => {
-    // Right after Stop the box still reports the old station as PLAY_STATE for a
-    // moment; ignore now-playing until it catches up or the hold expires, so the
-    // stopped station doesn't pop back on screen.
-    const { holding, release } = stopHold(stopHoldRef.current, np, Date.now());
-    if (release) stopHoldRef.current = 0;
-    if (np == null || holding) return;
-    setNowPlaying(np);
-    const p = pendingRef.current;
-    if (!p) return;
-    const { failed, clear } = pendingOutcome(np, p, Date.now());
-    if (failed) setGaveUp(p);
-    if (clear) setPending(null);
-  }, []);
+  const applyNowPlaying = useCallback(
+    (np: NowPlaying | null | undefined) => {
+      // Right after Stop the box still reports the old station as PLAY_STATE for a
+      // moment; ignore now-playing until it catches up or the hold expires, so the
+      // stopped station doesn't pop back on screen.
+      const { holding, release } = stopHold(stopHoldRef.current, np, Date.now());
+      if (release) stopHoldRef.current = 0;
+      if (np == null || holding) return;
+      setNowPlaying(held(np));
+      const p = pendingRef.current;
+      if (!p) return;
+      const { failed, clear } = pendingOutcome(np, p, Date.now());
+      if (failed) setGaveUp(p);
+      if (clear) setPending(null);
+    },
+    [held]
+  );
 
   // Optimistically show a station as starting the instant the user taps it, so the
   // UI reacts immediately and keeps that station on screen through wake + buffering.

@@ -183,7 +183,8 @@ test('pause shows at once while the speaker is still answering', async ({ page, 
     await new Promise((done) => {
       setTimeout(done, 5000);
     });
-    await r.continue();
+    // The test may be over by then.
+    await r.continue().catch(() => undefined);
   });
   await sheet.getByRole('button', { name: /^Pause/u }).click();
   await expect(sheet.getByRole('button', { name: /^Resume/u })).toBeVisible({ timeout: 2000 });

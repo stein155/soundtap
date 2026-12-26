@@ -4,6 +4,7 @@
 import { pauseKey, setPaused, setPower, skipKey, skipSpotify, stopPlayback } from '../../lib/api';
 import { phonePlayer } from '../../lib/playback';
 import { stationOf } from '../../lib/rooms';
+import { FLIP_HOLD_MS } from '../speaker/play';
 import type { PlaybackContext } from './context';
 
 const STOP_SETTLE_MS = 1000;
@@ -63,6 +64,11 @@ export function transports(c: PlaybackContext): Transports {
       leadFailed(err);
     });
     c.settle(key);
+    // A player that ignored the key (a phone on Bluetooth) says nothing new: once the shown
+    // state stops holding, read what it really does.
+    setTimeout(() => {
+      void live.refreshNowPlaying();
+    }, FLIP_HOLD_MS + 500);
   };
 
   const skip = async (dir: 'previous' | 'next') => {

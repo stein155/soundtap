@@ -218,6 +218,12 @@ describe('useSpeaker buffering feedback', () => {
       undo = result.current.flipPlayStatus('PAUSE_STATE');
     });
     expect(result.current.player.status).toBe('paused');
+    // A key on a podcast or a phone is answered before the player has paused: a reading
+    // that still says playing does not flip it back.
+    await act(async () => {
+      await result.current.refreshNowPlaying();
+    });
+    expect(result.current.player.status).toBe('paused');
     act(() => undo());
     expect(result.current.player.status).toBe('playing');
 
