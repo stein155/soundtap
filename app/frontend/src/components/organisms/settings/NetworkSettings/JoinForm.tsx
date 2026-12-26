@@ -60,7 +60,9 @@ export function JoinForm({
 
 // How the join goes, and on the first-run page where to find the speaker once it is done:
 // soundtap.local, never a speaker's own .local name (ADR 0043), or the router's list of
-// devices, which names the speaker after device, its name.
+// devices, which lists the speaker by the Latin letters and digits of device, its name. A name
+// with none is listed by the speaker's own name, which is not for people: no hint then
+// (dhcpHostname in identity.go).
 export function JoinStatus({
   join,
   fixedSurvey = false,
@@ -83,7 +85,9 @@ export function JoinStatus({
       {kind === 'done' && fixedSurvey && (
         <>
           <Note>{t('setupNextSteps', { host: 'soundtap.local' })}</Note>
-          {device !== undefined && device !== '' && <Note>{t('setupRouterHint', { device })}</Note>}
+          {device !== undefined && /[a-z0-9]/iu.test(device.normalize('NFKD')) && (
+            <Note>{t('setupRouterHint', { device })}</Note>
+          )}
         </>
       )}
     </>

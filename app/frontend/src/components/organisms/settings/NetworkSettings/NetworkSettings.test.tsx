@@ -184,6 +184,19 @@ describe('WifiPicker', () => {
     expect(await findByText(/look for Kitchen in your router/u)).toBeTruthy();
   });
 
+  // A name of only emoji or CJK leaves the router nothing to list it by: it then shows the
+  // speaker's own name, which is not for people, so there is nothing to look for.
+  it('names no router entry for a name the router cannot list', async () => {
+    vi.mocked(scanWifi).mockResolvedValue([{ ssid: 'Home', secure: false, signal: 'good' }]);
+    vi.mocked(setWifi).mockResolvedValue(undefined);
+    const { findByRole, findByText, queryByText } = renderWithI18n(
+      <WifiPicker network={null} fixedSurvey device="客厅" />
+    );
+    fireEvent.click(await findByRole('button', { name: 'Connect' }));
+    expect(await findByText(/open http:\/\/soundtap\.local\./u)).toBeTruthy();
+    expect(queryByText(/in your router/u)).toBeNull();
+  });
+
   // A survey that times out is not an empty one: say it failed and offer to retry.
   it('tells a failed survey from an empty one', async () => {
     vi.mocked(scanWifi).mockResolvedValue(null);
