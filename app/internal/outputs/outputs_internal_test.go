@@ -628,9 +628,10 @@ func TestLoadKeepsOnlyWhatItWrote(t *testing.T) {
 // A kept AirPlay output plays the AirPlay its receiver announces, whatever the file says: a
 // file from before the field reads as classic, and one written before a search found the
 // receiver says classic too. An AirPlay 2-only receiver takes a classic session and stays
-// silent. The search before the first call says which, and when that search fails, the next
-// one a round later, while sound flows: a session or a call of the other kind is then
-// replaced. A classic receiver keeps its session.
+// silent. The search before the first call says which, and when that search fails or does
+// not find the receiver, as while the Wi-Fi comes up, the next one a round later, while
+// sound flows: a session or a call of the other kind is then replaced. A classic receiver
+// keeps its session.
 func TestKeptOutputPlaysTheAirPlayItsReceiverTakes(t *testing.T) {
 	t.Parallel()
 
@@ -638,14 +639,15 @@ func TestKeptOutputPlaysTheAirPlayItsReceiverTakes(t *testing.T) {
 
 	for name, test := range map[string]struct {
 		field, ft string
-		// The first search fails; the call that goes out then is still going when the
-		// next search comes back.
-		failing, calling bool
+		// The first search fails, or finds nothing; the call that goes out then is still
+		// going when the next search comes back.
+		failing, empty, calling bool
 	}{
 		"no field":                 {ft: airPlay2},
 		"written as classic":       {field: `"airPlay2":false,`, ft: airPlay2},
 		"found after a failed one": {ft: airPlay2, failing: true},
 		"found while it calls":     {ft: airPlay2, failing: true, calling: true},
+		"found after an empty one": {ft: airPlay2, empty: true},
 		"classic receiver":         {field: `"airPlay2":false,`, ft: classic},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -672,6 +674,11 @@ func TestKeptOutputPlaysTheAirPlayItsReceiverTakes(t *testing.T) {
 			if test.failing {
 				env.scanErr = errNoRoute
 			}
+
+			found := env.instances
+			if test.empty {
+				env.instances = nil
+			}
 			env.mu.Unlock()
 
 			hub.TapMix(block(1))
@@ -685,10 +692,10 @@ func TestKeptOutputPlaysTheAirPlayItsReceiverTakes(t *testing.T) {
 				return env.scans.Load() >= 2 && !hub.scanning
 			})
 
-			if test.failing {
+			if test.failing || test.empty {
 				// The next one is due a round later, while sound still flows.
 				env.mu.Lock()
-				env.scanErr = nil
+				env.scanErr, env.instances = nil, found
 				env.mu.Unlock()
 				env.advance(scanEvery)
 				eventually(t, func() bool {
@@ -739,7 +746,7 @@ func TestKeptOutputPlaysTheAirPlayItsReceiverTakes(t *testing.T) {
 				t.Fatalf("dialled %+v: the session that plays is not the receiver's AirPlay", env.receivers)
 			}
 
-			if test.failing && last == 0 {
+			if (test.failing || test.empty) && last == 0 {
 				t.Fatalf("one call only: %+v", env.receivers)
 			}
 
