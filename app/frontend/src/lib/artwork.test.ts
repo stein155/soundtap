@@ -18,7 +18,7 @@ describe('logoURL', () => {
     expect(logoURL({ logo: '/api/art/1' }, 'abc')).toBe('/api/devices/abc/api/art/1');
   });
 
-  // Spotify's and AirPlay's items name no TuneIn station: asking TuneIn for a logo by their
+  // A Spotify item or a plain stream address names no TuneIn station: asking TuneIn for a logo by their
   // address only fails, and hands it to TuneIn.
   it('asks TuneIn only for a guide id', () => {
     expect(logoURL({ tuneInId: 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M' })).toBeNull();
