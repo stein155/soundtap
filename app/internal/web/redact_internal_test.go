@@ -327,6 +327,40 @@ func TestScrubNumbersPersonalDeviceHosts(t *testing.T) {
 	}
 }
 
+// bluetoothctl names a device after its owner in its prompt and in its [NEW] and [DEL] lines.
+// Older firmware wrote those into the log, and init keeps the logs of the last three boots.
+func TestScrubBluetoothctlDeviceNames(t *testing.T) {
+	t.Parallel()
+
+	red := newRedactorFrom(nil)
+
+	got := red.scrub(strings.Join([]string{
+		"[bt] pairing list full: forgetting AA:BB:CC:DD:EE:01",
+		"[DEL] Device AA:BB:CC:DD:EE:01 iPhone van Jan",
+		"\x1b[0;94m[bluetoothctl]> \x1b[0m        [Annes Galaxy]> menu player",
+		"[Pieters JBL]# pause",
+		"[NEW] Device AA:BB:CC:DD:EE:02 Telefoon van Kees",
+		"[CHG] Device AA:BB:CC:DD:EE:02 Alias: Marie",
+		"[CHG] Device AA:BB:CC:DD:EE:02 Connected: yes",
+		"[bluetooth]# quit",
+	}, "\n"))
+
+	for _, leak := range []string{"Jan", "Anne", "Pieter", "Kees", "Marie"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("scrub left %q in:\n%s", leak, got)
+		}
+	}
+
+	for _, kept := range []string{
+		"forgetting <mac-1>", "[DEL] Device <mac-1> <bt-name>", "[bluetoothctl]> ", "[<bt-name>]> menu player",
+		"[<bt-name>]# pause", "Device <mac-2> Connected: yes", "[bluetooth]# quit",
+	} {
+		if !strings.Contains(got, kept) {
+			t.Errorf("scrub lost %q:\n%s", kept, got)
+		}
+	}
+}
+
 // A learned id is replaced wherever it stands alone, also after an underscore and also
 // when the factory serial has punctuation in it; a longer run that holds it stays.
 func TestScrubLearnedIDBoundaries(t *testing.T) {
