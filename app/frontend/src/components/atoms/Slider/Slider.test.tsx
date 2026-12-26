@@ -25,6 +25,20 @@ describe('Slider', () => {
     expect(onChange).toHaveBeenLastCalledWith(0);
   });
 
+  // Its flex basis of 0% lets it share a row; in a column, under a label, that alone folded it
+  // to no height, and its knob and rail lay over the label above.
+  it('keeps its height in a column as in a row', () => {
+    const { getAllByRole } = render(
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <Slider value={20} onChange={vi.fn()} label="Delay" />
+        <Slider tall value={20} onChange={vi.fn()} label="Bass" />
+      </div>
+    );
+    const [plain, tall] = getAllByRole('slider');
+    expect(getComputedStyle(plain).minHeight).toBe('24px');
+    expect(getComputedStyle(tall).minHeight).toBe('22px');
+  });
+
   it('steps with the keyboard and jumps with Home/End', () => {
     const onChange = vi.fn();
     const { getByRole } = render(<Slider value={50} onChange={onChange} label="Volume" step={2} />);
