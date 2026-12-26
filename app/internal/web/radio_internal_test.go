@@ -2205,3 +2205,47 @@ func TestSpotifyEchoOfSoundTapsOwnLevelIsDropped(t *testing.T) {
 		t.Fatalf("after MUTE again: %+v, want 40 heard", st)
 	}
 }
+
+// The Spotify app's presses past the leader's maximum volume leave the partner where the
+// leader stops: the pair stays in balance, however often the phone asks for more.
+func TestSpotifySliderStopsThePairAtTheMaximum(t *testing.T) {
+	t.Parallel()
+
+	fixture := groupServer(t, settings.Multiroom{DissolveGroups: false, SyncVolume: false})
+	srv, partner := fixture.srv, fixture.followerA
+	partner.channel = channelRight
+
+	err := srv.settings.SetChannel(channelLeft)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := radioDo(t, srv.Handler(), http.MethodPut, "/api/settings", `{"maxVolume":35}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT maxVolume = %d %s", rec.Code, rec.Body)
+	}
+
+	press := func(levels ...int) {
+		for _, level := range levels {
+			body := fmt.Sprintf(`{"volume":%d,"source":"SPOTIFY"}`, level)
+			if rec := radioDo(t, srv.Handler(), http.MethodPost, "/api/volume", body); rec.Code != http.StatusOK {
+				t.Fatalf("POST volume %d = %d", level, rec.Code)
+			}
+		}
+
+		srv.group.WaitPeers()
+	}
+
+	press(40, 45, 50)
+
+	if va, _, _ := partner.snapshot(); va != 55 {
+		t.Fatalf("partner at %d, want 55: the leader stopped at 35, 5 up", va)
+	}
+
+	// Down again from past the maximum: the partner waits until the leader moves.
+	press(45, 40, 30)
+
+	if va, _, _ := partner.snapshot(); va != 50 {
+		t.Fatalf("partner at %d, want 50: the leader is back at 30", va)
+	}
+}

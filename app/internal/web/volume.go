@@ -140,6 +140,7 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 	}
 
 	volume := min(max(asked, 0), maxVolume)
+	asked = s.stepTo(asked, volume, body.Source)
 
 	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
 	defer cancel()
@@ -255,6 +256,17 @@ func volumeRange(group bool) (int, int) {
 	}
 
 	return 0, maxVolume
+}
+
+// stepTo is the level the followers' step is measured to: the one asked, but Spotify's
+// slider runs past the owner's maximum, where this speaker stops, and a pair's partner
+// steps no further than it goes (ADR 0156).
+func (s *Server) stepTo(asked, volume int, source string) int {
+	if source == sourceSpotify {
+		return min(volume, s.volumeTop())
+	}
+
+	return asked
 }
 
 // muteMaxBody bounds a POST /api/mute body: {"muted":true}.
