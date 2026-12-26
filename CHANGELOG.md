@@ -9,6 +9,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Podcasts: an episode shorter than ten seconds, such as a short trailer, now counts as heard once it plays to its end. Before, it stayed under *New*, and a preset or an alarm set to the newest episode you have not heard started that same episode again at every press.
 - Phone app: the blurred cover behind the player and its colour wash now come back the next time a station or track is shown whose picture could not be loaded once, for example while the speaker restarted. Before, that picture stayed grey until the app was closed. An app left open for days also no longer holds on to every cover it has shown.
 - Home page: *Recently played* and your favorites are now read again when you come back to a page or app you left open, for example when you unlock your phone the next morning. Before, they stayed as they were when you last looked, without what an alarm or another phone played or saved meanwhile, and *Recently played* went on saying *now* or *2 minutes ago* for something that stopped hours before.
 - Home page: a page or app you left open now reads Spotify's state on the speaker again when you come back to it. Before, once the speaker had been picked in the Spotify app meanwhile, for example on another phone, the Spotify card went on saying to pick it there until the page was reloaded.
