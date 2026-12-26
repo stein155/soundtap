@@ -174,14 +174,23 @@ export function Blur({
 }
 
 // The now-playing screen's backdrop as in Stockholm: the blurred artwork, darkened and
-// washed with its own main colour. The wash stays black until that colour is known.
+// washed with its own main colour. The wash stays black until that colour is known, and
+// goes back to black when there is no picture (standby, an input): a new picture keeps the
+// last colour until its own is known.
+const NO_WASH = '0 0 0';
+
 export function WashedBlur({ src }: { readonly src?: string | null }): ReactElement {
-  const [wash, setWash] = useState('0 0 0');
+  const [wash, setWash] = useState(NO_WASH);
+  const [washed, setWashed] = useState(src);
+  if (src !== washed) {
+    setWashed(src);
+    if (!src) setWash(NO_WASH);
+  }
   useEffect(() => {
     let stale = false;
     if (src)
       void artColor(src).then((rgb) => {
-        if (!stale) setWash(rgb ? rgb.join(' ') : '0 0 0');
+        if (!stale) setWash(rgb ? rgb.join(' ') : NO_WASH);
       });
     return () => {
       stale = true;
