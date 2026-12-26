@@ -452,6 +452,8 @@ const tr: Messages = {
     'Açılmazsa modeminizin cihaz listesinde {device} cihazını bulun ve IP adresini açın.',
   wifiFailNotFound:
     'Son deneme: hoparlör bu ağı bulamadı. Ağ adını ve modemin açık ve yakında olduğunu kontrol edin.',
+  wifiFailNotFound24:
+    'Son deneme: hoparlör bu ağı bulamadı. Bu hoparlör yalnızca 2,4 GHz ağları bulabilir: ağ adını ve modemin açık, yakında ve 2,4 GHz bandının açık olduğunu kontrol edin.',
   wifiFailPmf: 'Bu ağ, bu hoparlörün desteklemediği PMF gerektiriyor.',
   wifiFailWpa3:
     'Bu ağ yalnızca WPA3 kabul ediyor ve bu hoparlör WPA3 desteklemiyor. Yönlendiriciyi WPA2 veya WPA2/WPA3 olarak ayarlayın.',

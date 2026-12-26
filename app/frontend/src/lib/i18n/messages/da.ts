@@ -452,6 +452,8 @@ const da: Messages = {
     'Hvis den ikke åbner, så find {device} på routerens liste over enheder, og åbn dens IP-adresse.',
   wifiFailNotFound:
     'Sidste forsøg: højttaleren fandt ikke dette netværk. Tjek navnet, og at routeren er tændt og i nærheden.',
+  wifiFailNotFound24:
+    'Sidste forsøg: højttaleren fandt ikke dette netværk. Denne højttaler finder kun 2,4 GHz-netværk: tjek navnet, og at routeren er tændt, i nærheden og har 2,4 GHz slået til.',
   wifiFailPmf: 'Dette netværk kræver PMF, som denne højttaler ikke understøtter.',
   wifiFailWpa3:
     'Dette netværk accepterer kun WPA3, som denne højttaler ikke understøtter. Indstil routeren til WPA2 eller WPA2/WPA3.',

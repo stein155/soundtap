@@ -457,6 +457,8 @@ const fi: Messages = {
     'Jos sivu ei aukea, etsi {device} reitittimen laiteluettelosta ja avaa sen IP-osoite.',
   wifiFailNotFound:
     'Edellinen yritys: kaiutin ei löytänyt tätä verkkoa. Tarkista nimi ja että reititin on päällä ja lähellä.',
+  wifiFailNotFound24:
+    'Edellinen yritys: kaiutin ei löytänyt tätä verkkoa. Tämä kaiutin löytää vain 2,4 GHz:n verkkoja: tarkista nimi ja että reititin on päällä, lähellä ja sen 2,4 GHz:n taajuus on käytössä.',
   wifiFailPmf: 'Tämä verkko vaatii PMF:n, jota tämä kaiutin ei tue.',
   wifiFailWpa3:
     'Tämä verkko hyväksyy vain WPA3:n, jota tämä kaiutin ei tue. Aseta reititin tilaan WPA2 tai WPA2/WPA3.',

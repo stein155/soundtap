@@ -464,6 +464,8 @@ const hu: Messages = {
     'Ha nem nyílik meg, keresse meg a(z) {device} eszközt a router eszközlistájában, és nyissa meg az IP-címét.',
   wifiFailNotFound:
     'Utolsó próbálkozás: a hangszóró nem találta ezt a hálózatot. Ellenőrizze a nevet, és hogy a router be van-e kapcsolva és közel van-e.',
+  wifiFailNotFound24:
+    'Utolsó próbálkozás: a hangszóró nem találta ezt a hálózatot. Ez a hangszóró csak 2,4 GHz-es hálózatokat talál: ellenőrizze a nevet, és hogy a router be van-e kapcsolva, közel van-e, és be van-e kapcsolva rajta a 2,4 GHz.',
   wifiFailPmf: 'Ez a hálózat PMF-et igényel, amit ez a hangszóró nem támogat.',
   wifiFailWpa3:
     'Ez a hálózat csak WPA3-at fogad el, amit ez a hangszóró nem támogat. Állítsa a routert WPA2 vagy WPA2/WPA3 módra.',

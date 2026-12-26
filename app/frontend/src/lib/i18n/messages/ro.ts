@@ -459,6 +459,8 @@ const ro: Messages = {
     'Dacă nu se deschide, căutați {device} în lista de dispozitive a routerului și deschideți adresa sa IP.',
   wifiFailNotFound:
     'Ultima încercare: difuzorul nu a găsit această rețea. Verificați numele și dacă routerul este pornit și aproape.',
+  wifiFailNotFound24:
+    'Ultima încercare: difuzorul nu a găsit această rețea. Acest difuzor găsește doar rețele de 2,4 GHz: verificați numele și dacă routerul este pornit, aproape și are banda de 2,4 GHz activată.',
   wifiFailPmf: 'Această rețea necesită PMF, pe care acest difuzor nu îl acceptă.',
   wifiFailWpa3:
     'Această rețea acceptă doar WPA3, pe care acest difuzor nu îl acceptă. Setați routerul la WPA2 sau WPA2/WPA3.',

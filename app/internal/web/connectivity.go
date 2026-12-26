@@ -416,12 +416,22 @@ func (s *Server) savedWifi(w http.ResponseWriter, _ *http.Request) {
 		}
 	}
 
+	_, err := os.Stat(sysPath(s.sysRoot, bcoLink))
+
 	writeJSON(w, http.StatusOK, struct {
 		Networks   []WifiProfile `json:"networks"`
 		JoinFailed string        `json:"joinFailed,omitempty"`
 		FellBack   string        `json:"fellBack,omitempty"`
-	}{nets, wifiReason(sysPath(s.sysRoot, wifiJoinFailedFile)), wifiReason(sysPath(s.sysRoot, wifiFallbackFile))})
+		Only24GHz  bool          `json:"only24GHz,omitempty"`
+	}{
+		nets, wifiReason(sysPath(s.sysRoot, wifiJoinFailedFile)), wifiReason(sysPath(s.sysRoot, wifiFallbackFile)),
+		err == nil,
+	})
 }
+
+// bcoLink is the ST20's network card with SoundTap's app on it (soundtap_bco, ADR 0031), whose
+// radio finds only 2.4 GHz networks; a system path (sysPath).
+const bcoLink = "/sys/class/net/bcolink0"
 
 // wifiJoinFailedFile is where the Wi-Fi manager writes why its last join failed, a system
 // path (sysPath).

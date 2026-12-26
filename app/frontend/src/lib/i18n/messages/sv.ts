@@ -452,6 +452,8 @@ const sv: Messages = {
     'Om den inte öppnas, leta upp {device} i routerns enhetslista och öppna dess IP-adress.',
   wifiFailNotFound:
     'Senaste försöket: högtalaren hittade inte nätverket. Kontrollera namnet och att routern är på och i närheten.',
+  wifiFailNotFound24:
+    'Senaste försöket: högtalaren hittade inte nätverket. Den här högtalaren hittar bara 2,4 GHz-nätverk: kontrollera namnet och att routern är på, i närheten och har 2,4 GHz påslaget.',
   wifiFailPmf: 'Det här nätverket kräver PMF, som den här högtalaren inte stöder.',
   wifiFailWpa3:
     'Det här nätverket accepterar bara WPA3, som den här högtalaren inte stöder. Ställ in routern på WPA2 eller WPA2/WPA3.',

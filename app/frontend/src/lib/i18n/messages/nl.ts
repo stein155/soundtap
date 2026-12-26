@@ -453,6 +453,8 @@ const nl: Messages = {
     'Opent dat niet, zoek dan {device} op in de apparatenlijst van je router en open het IP-adres.',
   wifiFailNotFound:
     'Vorige poging: de speaker vond dit netwerk niet. Controleer de naam en of de router aan staat en dichtbij is.',
+  wifiFailNotFound24:
+    'Vorige poging: de speaker vond dit netwerk niet. Deze speaker vindt alleen 2,4 GHz-netwerken: controleer de naam en of de router aan staat, dichtbij is en 2,4 GHz aan heeft.',
   wifiFailPmf: 'Dit netwerk vereist PMF, wat deze speaker niet ondersteunt.',
   wifiFailWpa3:
     'Dit netwerk accepteert alleen WPA3, wat deze speaker niet ondersteunt. Zet de router op WPA2 of WPA2/WPA3.',

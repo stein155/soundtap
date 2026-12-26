@@ -417,6 +417,8 @@ const zhHans: Messages = {
   setupNextSteps: '下一步：让手机重新连接到您的家庭 Wi-Fi，然后打开 http://{host}。',
   setupRouterHint: '如果打不开，请在路由器的设备列表中找到 {device}，然后打开它的 IP 地址。',
   wifiFailNotFound: '上次尝试：扬声器未找到此网络。请检查名称，并确认路由器已开启且在附近。',
+  wifiFailNotFound24:
+    '上次尝试：扬声器未找到此网络。此扬声器只能找到 2.4 GHz 网络：请检查名称，并确认路由器已开启、在附近且已启用 2.4 GHz。',
   wifiFailPmf: '此网络需要 PMF，但此扬声器不支持。',
   wifiFailWpa3: '此网络仅接受 WPA3，但此扬声器不支持。请将路由器设置为 WPA2 或 WPA2/WPA3。',
   wifiFailPassword: '上次尝试：密码未被接受。请检查后重试。',

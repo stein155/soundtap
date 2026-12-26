@@ -460,6 +460,8 @@ const fr: Messages = {
     'Si la page ne s’ouvre pas, cherchez {device} dans la liste des appareils de votre routeur et ouvrez son adresse IP.',
   wifiFailNotFound:
     'Dernier essai : l’enceinte n’a pas trouvé ce réseau. Vérifiez le nom et que le routeur est allumé et à proximité.',
+  wifiFailNotFound24:
+    'Dernier essai : l’enceinte n’a pas trouvé ce réseau. Cette enceinte ne trouve que les réseaux 2,4 GHz : vérifiez le nom et que le routeur est allumé, à proximité et que sa bande 2,4 GHz est activée.',
   wifiFailPmf: 'Ce réseau exige PMF, que cette enceinte ne prend pas en charge.',
   wifiFailWpa3:
     'Ce réseau accepte uniquement WPA3, que cette enceinte ne prend pas en charge. Réglez le routeur sur WPA2 ou WPA2/WPA3.',

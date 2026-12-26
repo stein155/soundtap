@@ -29,4 +29,14 @@ describe('SetupPage', () => {
     expect(await findByText(/look for Kitchen in your router/u)).toBeTruthy();
     expect(container.textContent).not.toContain('soundtap-st10');
   });
+
+  // The SoundTouch 20's network card finds only 2.4 GHz networks: say so when it found none.
+  it('says a speaker that finds only 2.4 GHz networks may not see one on 5 GHz', async () => {
+    vi.mocked(getWifiJoinFailed).mockResolvedValue('not_found_24');
+    vi.mocked(getSettings).mockResolvedValue(settingsFixture({ name: 'SoundTouch 20' }));
+    vi.mocked(scanWifi).mockResolvedValue([]);
+    const { findByRole, findByText } = renderWithI18n(<SetupPage />);
+    fireEvent.click(await findByRole('button', { name: 'Next' }));
+    expect(await findByText(/finds only 2\.4 GHz networks/u)).toBeTruthy();
+  });
 });

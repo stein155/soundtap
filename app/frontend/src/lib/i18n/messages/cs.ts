@@ -451,6 +451,8 @@ const cs: Messages = {
     'Pokud se stránka neotevře, najděte {device} v seznamu zařízení routeru a otevřete jeho IP adresu.',
   wifiFailNotFound:
     'Poslední pokus: reproduktor tuto síť nenašel. Zkontrolujte název a zda je router zapnutý a nablízku.',
+  wifiFailNotFound24:
+    'Poslední pokus: reproduktor tuto síť nenašel. Tento reproduktor najde jen sítě 2,4 GHz: zkontrolujte název a zda je router zapnutý, nablízku a má zapnuté pásmo 2,4 GHz.',
   wifiFailPmf: 'Tato síť vyžaduje PMF, které tento reproduktor nepodporuje.',
   wifiFailWpa3:
     'Tato síť přijímá pouze WPA3, které tento reproduktor nepodporuje. Nastavte router na WPA2 nebo WPA2/WPA3.',

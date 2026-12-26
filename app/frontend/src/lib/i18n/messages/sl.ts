@@ -454,6 +454,8 @@ const sl: Messages = {
     'Če se ne odpre, poiščite {device} na seznamu naprav usmerjevalnika in odprite njegov naslov IP.',
   wifiFailNotFound:
     'Zadnji poskus: zvočnik tega omrežja ni našel. Preverite ime omrežja ter ali je usmerjevalnik vklopljen in v bližini.',
+  wifiFailNotFound24:
+    'Zadnji poskus: zvočnik tega omrežja ni našel. Ta zvočnik najde le omrežja 2,4 GHz: preverite ime omrežja ter ali je usmerjevalnik vklopljen, v bližini in ima vklopljen pas 2,4 GHz.',
   wifiFailPmf: 'To omrežje zahteva PMF, ki ga ta zvočnik ne podpira.',
   wifiFailWpa3:
     'To omrežje sprejema samo WPA3, ki ga ta zvočnik ne podpira. Nastavite usmerjevalnik na WPA2 ali WPA2/WPA3.',

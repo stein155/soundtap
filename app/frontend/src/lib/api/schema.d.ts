@@ -5395,6 +5395,8 @@ export interface paths {
                              * @enum {string}
                              */
                             fellBack?: "not_found" | "wrong_password" | "pmf_required" | "wpa3_required" | "refused" | "no_address" | "timeout";
+                            /** @description True when the speaker's radio finds only 2.4 GHz networks (the SoundTouch 20's network card with SoundTap's app on it), so a network it cannot find may be one on 5 GHz only; absent otherwise */
+                            only24GHz?: boolean;
                         };
                     };
                 };

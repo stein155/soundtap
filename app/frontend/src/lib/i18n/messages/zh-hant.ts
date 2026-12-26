@@ -419,6 +419,8 @@ const zhHant: Messages = {
   setupNextSteps: '下一步：讓手機重新連線到您的家用 Wi-Fi，然後開啟 http://{host}。',
   setupRouterHint: '如果打不開，請在路由器的裝置清單中找到 {device}，然後開啟它的 IP 位址。',
   wifiFailNotFound: '上次嘗試：揚聲器找不到此網路。請檢查名稱，並確認路由器已開啟且在附近。',
+  wifiFailNotFound24:
+    '上次嘗試：揚聲器找不到此網路。此揚聲器只能找到 2.4 GHz 網路：請檢查名稱，並確認路由器已開啟、在附近且已啟用 2.4 GHz。',
   wifiFailPmf: '此網路需要 PMF，但此揚聲器不支援。',
   wifiFailWpa3: '此網路僅接受 WPA3，但此揚聲器不支援。請將路由器設定為 WPA2 或 WPA2/WPA3。',
   wifiFailPassword: '上次嘗試：密碼未被接受。請檢查後再試一次。',

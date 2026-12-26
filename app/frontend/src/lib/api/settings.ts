@@ -293,10 +293,15 @@ export async function getSavedWifi(speaker?: string): Promise<SavedWifi[]> {
   }
 }
 
-// Why the speaker's last Wi-Fi join failed (wrong_password, not_found, ...), or ''.
+// Why the speaker's last Wi-Fi join failed (wrong_password, not_found, ...), or ''. A radio
+// that finds only 2.4 GHz networks gives not_found_24 for not_found: the network may be on 5 GHz.
 export async function getWifiJoinFailed(speaker?: string): Promise<string> {
   try {
-    const r = await getJSON<{ joinFailed?: string }>('/api/wifi/saved', speaker);
+    const r = await getJSON<{ joinFailed?: string; only24GHz?: boolean }>(
+      '/api/wifi/saved',
+      speaker
+    );
+    if (r.joinFailed === 'not_found' && r.only24GHz === true) return 'not_found_24';
     return r.joinFailed ?? '';
   } catch {
     return '';

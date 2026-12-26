@@ -461,6 +461,8 @@ const pt: Messages = {
     'Se não abrir, procure {device} na lista de dispositivos do roteador e abra o endereço IP dele.',
   wifiFailNotFound:
     'Última tentativa: o alto-falante não encontrou esta rede. Verifique o nome e se o roteador está ligado e por perto.',
+  wifiFailNotFound24:
+    'Última tentativa: o alto-falante não encontrou esta rede. Este alto-falante só encontra redes de 2,4 GHz: verifique o nome e se o roteador está ligado, por perto e com os 2,4 GHz ativados.',
   wifiFailPmf: 'Esta rede requer PMF, que este alto-falante não suporta.',
   wifiFailWpa3:
     'Esta rede só aceita WPA3, que este alto-falante não suporta. Configure o roteador para WPA2 ou WPA2/WPA3.',

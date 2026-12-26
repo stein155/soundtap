@@ -90,6 +90,31 @@ func TestSavedWifiSaysWhyTheJoinFailed(t *testing.T) {
 	}
 }
 
+// The ST20's network card (soundtap_bco's bcolink0) has a 2.4 GHz radio: a network it cannot
+// find may be one on 5 GHz only, which the page then says. Other radios say nothing.
+func TestSavedWifiSaysTheRadioFindsOnly24GHz(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	srv, _, _ := newServerSrv(t)
+	srv.SetSystemRootForTest(root)
+
+	handler := srv.Handler()
+	if rec := do(t, handler, "GET", "/api/wifi/saved", ""); strings.Contains(rec.Body.String(), "only24GHz") {
+		t.Fatalf("no BCO link: %s", rec.Body)
+	}
+
+	err := os.MkdirAll(filepath.Join(root, "sys", "class", "net", "bcolink0"), 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := do(t, handler, "GET", "/api/wifi/saved", "")
+	if !strings.Contains(rec.Body.String(), `"only24GHz":true`) {
+		t.Fatalf("BCO link: %s", rec.Body)
+	}
+}
+
 func TestSavedWifiSaysWhyNewSettingsFellBackUntilDismissed(t *testing.T) {
 	t.Parallel()
 

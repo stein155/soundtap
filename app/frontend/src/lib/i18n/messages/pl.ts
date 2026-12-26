@@ -455,6 +455,8 @@ const pl: Messages = {
     'Jeśli strona się nie otworzy, znajdź {device} na liście urządzeń routera i otwórz jego adres IP.',
   wifiFailNotFound:
     'Ostatnia próba: głośnik nie znalazł tej sieci. Sprawdź nazwę i upewnij się, że router jest włączony i stoi w pobliżu.',
+  wifiFailNotFound24:
+    'Ostatnia próba: głośnik nie znalazł tej sieci. Ten głośnik znajduje tylko sieci 2,4 GHz: sprawdź nazwę i upewnij się, że router jest włączony, stoi w pobliżu i ma włączone pasmo 2,4 GHz.',
   wifiFailPmf: 'Ta sieć wymaga PMF, którego ten głośnik nie obsługuje.',
   wifiFailWpa3:
     'Ta sieć akceptuje tylko WPA3, którego ten głośnik nie obsługuje. Ustaw w routerze WPA2 lub WPA2/WPA3.',

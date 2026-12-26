@@ -457,6 +457,8 @@ const it: Messages = {
     'Se non si apre, cerca {device} nell’elenco dei dispositivi del router e apri il suo indirizzo IP.',
   wifiFailNotFound:
     'Ultimo tentativo: il diffusore non ha trovato questa rete. Controlla il nome e che il router sia acceso e vicino.',
+  wifiFailNotFound24:
+    'Ultimo tentativo: il diffusore non ha trovato questa rete. Questo diffusore trova solo reti a 2,4 GHz: controlla il nome e che il router sia acceso, vicino e con i 2,4 GHz attivi.',
   wifiFailPmf: 'Questa rete richiede PMF, che questo altoparlante non supporta.',
   wifiFailWpa3:
     'Questa rete accetta solo WPA3, che questo altoparlante non supporta. Imposta il router su WPA2 o WPA2/WPA3.',

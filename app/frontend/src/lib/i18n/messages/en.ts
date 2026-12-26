@@ -449,6 +449,8 @@ const en = {
     'If it does not open, look for {device} in your router’s list of devices and open its IP address.',
   wifiFailNotFound:
     'Last try: the speaker couldn’t find this network. Check the name and that the router is on and nearby.',
+  wifiFailNotFound24:
+    'Last try: the speaker couldn’t find this network. This speaker finds only 2.4 GHz networks: check the name, and that the router is on, nearby and has 2.4 GHz switched on.',
   wifiFailPmf: 'This network requires PMF, which this speaker does not support.',
   wifiFailWpa3:
     'This network only accepts WPA3, which this speaker does not support. Set the router to WPA2 or WPA2/WPA3.',

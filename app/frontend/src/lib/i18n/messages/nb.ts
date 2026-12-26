@@ -452,6 +452,8 @@ const nb: Messages = {
   setupRouterHint: 'Hvis den ikke åpnes, finn {device} i ruterens enhetsliste og åpne IP-adressen.',
   wifiFailNotFound:
     'Siste forsøk: høyttaleren fant ikke dette nettverket. Sjekk navnet og at ruteren er på og i nærheten.',
+  wifiFailNotFound24:
+    'Siste forsøk: høyttaleren fant ikke dette nettverket. Denne høyttaleren finner bare 2,4 GHz-nettverk: sjekk navnet og at ruteren er på, i nærheten og har 2,4 GHz slått på.',
   wifiFailPmf: 'Dette nettverket krever PMF, som denne høyttaleren ikke støtter.',
   wifiFailWpa3:
     'Dette nettverket godtar bare WPA3, som denne høyttaleren ikke støtter. Sett ruteren til WPA2 eller WPA2/WPA3.',

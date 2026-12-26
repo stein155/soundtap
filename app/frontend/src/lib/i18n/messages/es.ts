@@ -456,6 +456,8 @@ const es: Messages = {
     'Si no se abre, busca {device} en la lista de dispositivos de tu router y abre su dirección IP.',
   wifiFailNotFound:
     'Último intento: el altavoz no encontró esta red. Comprueba el nombre y que el router esté encendido y cerca.',
+  wifiFailNotFound24:
+    'Último intento: el altavoz no encontró esta red. Este altavoz solo encuentra redes de 2,4 GHz: comprueba el nombre y que el router esté encendido, cerca y con los 2,4 GHz activados.',
   wifiFailPmf: 'Esta red requiere PMF, que este altavoz no admite.',
   wifiFailWpa3:
     'Esta red solo admite WPA3, que este altavoz no admite. Configura el router en WPA2 o WPA2/WPA3.',

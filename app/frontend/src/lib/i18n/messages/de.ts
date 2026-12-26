@@ -467,6 +467,8 @@ const de: Messages = {
     'Öffnet sich die Seite nicht, suchen Sie {device} in der Geräteliste Ihres Routers und öffnen Sie seine IP-Adresse.',
   wifiFailNotFound:
     'Letzter Versuch: Der Lautsprecher hat dieses Netzwerk nicht gefunden. Prüfen Sie den Namen und ob der Router eingeschaltet und in der Nähe ist.',
+  wifiFailNotFound24:
+    'Letzter Versuch: Der Lautsprecher hat dieses Netzwerk nicht gefunden. Dieser Lautsprecher findet nur 2,4-GHz-Netzwerke: Prüfen Sie den Namen und ob der Router eingeschaltet, in der Nähe und 2,4 GHz aktiviert ist.',
   wifiFailPmf: 'Dieses Netzwerk benötigt PMF, das dieser Lautsprecher nicht unterstützt.',
   wifiFailWpa3:
     'Dieses Netzwerk akzeptiert nur WPA3, das dieser Lautsprecher nicht unterstützt. Stellen Sie den Router auf WPA2 oder WPA2/WPA3 ein.',

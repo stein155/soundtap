@@ -32,6 +32,7 @@ const HOST = 'soundtap.local';
 // The Wi-Fi manager's reasons for a failed join, and what to tell the person about each.
 const JOIN_FAILED: Record<string, I18nKey> = {
   not_found: 'wifiFailNotFound',
+  not_found_24: 'wifiFailNotFound24',
   pmf_required: 'wifiFailPmf',
   wpa3_required: 'wifiFailWpa3',
   wrong_password: 'wifiFailPassword',

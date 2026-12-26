@@ -453,6 +453,8 @@ const af: Messages = {
     'As dit nie oopmaak nie, soek {device} in jou router se lys toestelle en maak sy IP-adres oop.',
   wifiFailNotFound:
     'Vorige poging: die luidspreker kon hierdie netwerk nie vind nie. Kontroleer die naam en of die router aan en naby is.',
+  wifiFailNotFound24:
+    'Vorige poging: die luidspreker kon hierdie netwerk nie vind nie. Hierdie luidspreker vind net 2.4 GHz-netwerke: kontroleer die naam, en of die router aan en naby is en 2.4 GHz aangeskakel het.',
   wifiFailPmf: 'Hierdie netwerk vereis PMF, wat hierdie luidspreker nie ondersteun nie.',
   wifiFailWpa3:
     'Hierdie netwerk aanvaar net WPA3, wat hierdie luidspreker nie ondersteun nie. Stel die router op WPA2 of WPA2/WPA3.',
