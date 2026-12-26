@@ -47,12 +47,23 @@ func multiroomPrefsView(m settings.Multiroom) map[string]bool {
 // volumeSyncWanted reports whether a volume request on this speaker should be passed on
 // to its followers: the request is the group control (its body says "group": true; a
 // per-room slider never does), the user asked for volume sync (or this speaker is half of a
-// stereo pair), the request is not itself a forwarded one, and this speaker has a
-// snapserver to have followers on at all.
+// stereo pair, and then only its partner moves: syncEnv), the request is not itself a
+// forwarded one, and this speaker has a snapserver to have followers on at all.
 // Whether anyone actually follows is asked later, off the request path.
 func (s *Server) volumeSyncWanted(r *http.Request, group bool) bool {
 	return group && s.settings != nil && (s.settings.Get().Multiroom.SyncVolume || s.Paired()) &&
 		r.Header.Get(volumeSyncHeader) == "" && s.multiroom != nil
+}
+
+// syncEnv is the group's Env for a group volume step: every follower with volume sync on,
+// else only a stereo pair's partner (volumeSyncWanted).
+func (s *Server) syncEnv() multiroom.Env {
+	env := s.groupEnv()
+	if !s.settings.Get().Multiroom.SyncVolume {
+		env.FollowerPeers = s.followersOfSide(true)
+	}
+
+	return env
 }
 
 // following reports whether this speaker plays another speaker's stream. A follower has
@@ -114,6 +125,58 @@ func (s *Server) followerPeersKnown(ctx context.Context) ([]string, bool) {
 	}
 
 	return peers, true
+}
+
+// followersOfSide is followerPeers narrowed to the followers that play one channel of a
+// stereo pair (paired), or to the ones that play both. A follower that does not say which is
+// in neither: it is neither let go nor moved. One too old to have channels plays both.
+//
+//nolint:revive // flag-parameter: paired picks the side
+func (s *Server) followersOfSide(paired bool) func(context.Context) []string {
+	return func(ctx context.Context) []string {
+		var out []string
+
+		for _, base := range s.followerPeers(ctx) {
+			side, err := s.peerNet.paired(ctx, base)
+			if err == nil && side == paired {
+				out = append(out, base)
+			}
+		}
+
+		return out
+	}
+}
+
+// paired reports whether the speaker at base plays one channel of a stereo pair.
+func (pn *peerNet) paired(ctx context.Context, base string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, peerTimeout)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/channel", http.NoBody)
+	if err != nil {
+		return false, fmt.Errorf("GET channel request: %w", err)
+	}
+
+	resp, err := pn.client.Do(req)
+	if err != nil {
+		return false, fmt.Errorf("GET channel: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotFound {
+		return false, nil // a SoundTap from before stereo pairs
+	}
+
+	var side struct {
+		Channel string `json:"channel"`
+	}
+
+	err = json.NewDecoder(io.LimitReader(resp.Body, smallBody)).Decode(&side)
+	if resp.StatusCode != http.StatusOK || err != nil {
+		return false, &peerAnswerError{request: "GET channel", status: resp.Status}
+	}
+
+	return side.Channel == channelLeft || side.Channel == channelRight, nil
 }
 
 // followerAddress is the API base URL of follower id, whose snapclient connected from ip:

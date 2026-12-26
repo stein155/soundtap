@@ -195,7 +195,8 @@ func (s *Server) WatchStandby(b standbyNotifier) {
 // a running sleep timer has nothing left to turn off (and gives back the volume its fade
 // took), a sounding alarm is dismissed, and the followers are released
 // when this speaker's owner asked for groups not to outlive it (a stereo pair always
-// outlives it: standby is the pair's, see WatchLeaderPower). Followers keep playing
+// outlives it: standby is the pair's, see WatchLeaderPower; plain speakers that follow the
+// pair go). Followers keep playing
 // a stream that has gone silent otherwise. Both steps are cheap and non-blocking, so
 // this is safe to run on the backend's goroutine.
 //
@@ -212,9 +213,14 @@ func (s *Server) standbyHappened(ctx context.Context) {
 	s.restoreSleepFadeLater()
 	s.dismissAlarm(ctx)
 
-	if s.settings != nil && !s.settings.Get().Multiroom.KeepGroups() && !s.Paired() {
+	if s.settings != nil && !s.settings.Get().Multiroom.KeepGroups() {
+		env := s.groupEnv()
+		if s.Paired() {
+			// The partner's standby is the pair's; a plain speaker that follows the pair goes.
+			env.FollowerPeers = s.followersOfSide(false)
+		}
 		//nolint:contextcheck // the followers are released in the background, past standby
-		s.group.ReleaseFollowers(s.groupEnv())
+		s.group.ReleaseFollowers(env)
 	}
 
 	s.hub.nudge()

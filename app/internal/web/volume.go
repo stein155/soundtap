@@ -183,7 +183,7 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 
 		if asked != before {
 			//nolint:contextcheck // the followers are stepped in the background, past this request
-			s.group.SyncFollowerVolume(s.groupEnv(), asked-before)
+			s.group.SyncFollowerVolume(s.syncEnv(), asked-before)
 		}
 	}
 	s.volumeMu.Unlock()

@@ -830,6 +830,7 @@ type fakeFollower struct {
 	volume    int
 	posts     []string // path + forwarded header
 	following string
+	channel   string // what GET /api/channel answers; "" for a speaker without the route
 	active    atomic.Int32
 	overlap   atomic.Bool
 }
@@ -856,6 +857,8 @@ func (f *fakeFollower) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/api/volume":
 		writeJSON(w, 200, map[string]int{"volume": f.volume})
+	case r.Method == http.MethodGet && r.URL.Path == "/api/channel" && f.channel != "":
+		writeJSON(w, 200, map[string]string{"channel": f.channel})
 	case r.Method == http.MethodPost && r.URL.Path == "/api/volume":
 		var body struct {
 			Volume *int `json:"volume"`
@@ -1161,6 +1164,76 @@ func TestStandbyReleasesFollowersOnlyWhenGroupsAreNotKept(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The leader of a stereo pair that also leads plain speakers: with keep groups off its
+// standby lets the plain ones go, as any leader's does, and keeps its partner, whose standby
+// is the pair's. It let none go (2026-12-26).
+func TestPairStandbyReleasesOnlyThePlainFollowers(t *testing.T) {
+	t.Parallel()
+
+	fixture := groupServer(t, settings.Multiroom{DissolveGroups: true, SyncVolume: false})
+	srv, spk, partner, plain := fixture.srv, fixture.spk, fixture.followerA, fixture.followerB
+	partner.channel, plain.channel = channelRight, "stereo"
+
+	err := srv.settings.SetChannel(channelLeft)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	playStation(t, spk)
+	radioDo(t, srv.Handler(), http.MethodPost, "/api/stop", "")
+	srv.group.WaitPeers()
+
+	if _, posts, following := partner.snapshot(); following != "leader" || len(posts) != 0 {
+		t.Fatalf("the pair's partner was let go: %q %v", following, posts)
+	}
+
+	if _, posts, following := plain.snapshot(); following != "" || len(posts) != 1 {
+		t.Fatalf("a plain follower of the pair kept following: %q %v", following, posts)
+	}
+}
+
+// The group slider on a stereo pair's leader moves its partner whatever sync volume says
+// (ADR 0107), and a plain follower of the pair only when sync volume is on. It moved every
+// follower (2026-12-26).
+func TestPairGroupVolumeMovesPlainFollowersOnlyWithSync(t *testing.T) {
+	t.Parallel()
+
+	for _, synced := range []bool{false, true} {
+		t.Run(fmt.Sprintf("sync %v", synced), func(t *testing.T) {
+			t.Parallel()
+
+			fixture := groupServer(t, settings.Multiroom{DissolveGroups: false, SyncVolume: synced})
+			srv, partner, plain := fixture.srv, fixture.followerA, fixture.followerB
+			partner.channel = channelRight
+
+			err := srv.settings.SetChannel(channelLeft)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			rec := radioDo(t, srv.Handler(), http.MethodPost, "/api/volume", `{"volume":40,"group":true}`)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("POST volume = %d", rec.Code)
+			}
+
+			srv.group.WaitPeers()
+
+			want := 95
+			if synced {
+				want = 100
+			}
+
+			if va, _, _ := partner.snapshot(); va != 60 {
+				t.Fatalf("partner at %d, want 60", va)
+			}
+
+			if vb, _, _ := plain.snapshot(); vb != want {
+				t.Fatalf("plain follower at %d, want %d", vb, want)
+			}
+		})
+	}
 }
 
 // A follower discovery has no address for is still released: snapserver knows where its

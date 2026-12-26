@@ -119,6 +119,7 @@ func TestPairKeepsGroupAndSyncsVolume(t *testing.T) {
 
 	fixture := groupServer(t, settings.Multiroom{DissolveGroups: true, SyncVolume: false})
 	srv, spk, followerA := fixture.srv, fixture.spk, fixture.followerA
+	followerA.channel = channelRight
 
 	err := srv.settings.SetChannel("left")
 	if err != nil {
