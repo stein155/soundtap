@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/settings"
+	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
 // A follower's transport key reaches the leader through POST /api/key; anything
@@ -182,6 +184,76 @@ func TestPairWakesThroughItsLeaderFromStandby(t *testing.T) {
 	err = leader.settings.SetChannel("left")
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	err = follower.ForwardKey(ctx, "POWER", true)
+	if err != nil || lsp.StatusSnapshot().Standby {
+		t.Fatalf("leader in standby not woken: %v", err)
+	}
+
+	err = follower.ForwardKey(ctx, "POWER", true)
+	if err != nil || lsp.StatusSnapshot().Standby {
+		t.Fatalf("playing leader switched off by a wake from standby: %v", err)
+	}
+}
+
+// A leader from before the wake (0.1.0-alpha.52 and older) read only the key of POST
+// /api/key and pressed it: power from the other half's standby switched a pair that
+// already played off. The half does not send a wake to a leader that plays.
+func TestPairWakeLeavesAnOlderPlayingLeaderOn(t *testing.T) {
+	t.Parallel()
+
+	leader, lsp, _ := radioServer(t)
+	own := leader.Handler()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/key" {
+			// What alpha.52's postKey did: the key, pressed, whatever else came along.
+			var body struct {
+				Key string `json:"key"`
+			}
+
+			err := json.NewDecoder(r.Body).Decode(&body)
+			if err == nil {
+				err = lsp.Key(r.Context(), body.Key)
+			}
+
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+
+				return
+			}
+
+			writeJSON(w, http.StatusOK, map[string]string{"key": body.Key})
+
+			return
+		}
+
+		own.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+
+	leaderURL, _ := url.Parse(srv.URL)
+	follower, _, _ := radioServer(t)
+
+	// The test speakers listen on a port of their own, which the follow carries.
+	follower.peer.now = func(ctx context.Context, _ string) (speaker.NowPlaying, bool) {
+		playing, nowErr := lsp.NowPlaying(ctx)
+
+		return *playing, nowErr == nil
+	}
+
+	err := follower.setFollow(leaderURL.Host, "leader")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := t.Context()
+
+	for _, set := range []*Server{leader, follower} {
+		err = set.settings.SetChannel(channelLeft)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	err = follower.ForwardKey(ctx, "POWER", true)
