@@ -29,6 +29,7 @@ func (fakeWeb) RoundTrip(r *http.Request) (*http.Response, error) {
 	case "edge.example":
 		block := append([]byte{byte((len(meta) + 15) / 16)}, meta...)
 		block = append(block, make([]byte, (len(meta)+15)/16*16-len(meta))...)
+
 		resp.Header.Set("Icy-Metaint", strconv.Itoa(16))
 		resp.Body = io.NopCloser(strings.NewReader(string(make([]byte, 16)) + string(block)))
 	default:
