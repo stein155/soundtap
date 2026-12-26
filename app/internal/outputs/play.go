@@ -355,7 +355,8 @@ func (h *Hub) atSpeaker(output string, dev *device) bool {
 		return false
 	case h.named(&dev.Device):
 		h.forgetSpeaker(output)
-	case h.ours(&dev.Device):
+	case h.ours(&dev.Device) && (dev.session == nil || !ended(dev.session)):
+		// A session that ended is step's: a hang-up switches the output off.
 		if dev.state != StateUnreachable {
 			h.deps.Log.Info("a speaker is at an output's address", "id", output)
 		}
@@ -602,9 +603,10 @@ func (h *Hub) dial(
 	}
 
 	switch {
-	case dev == nil || !dev.On || dev.session != nil || parent.Err() != nil:
-		// Switched off, forgotten or served by another dial meanwhile, or soundtapd is going:
-		// closeAll may have gone by already.
+	case dev == nil || !dev.On || dev.session != nil || parent.Err() != nil || h.ours(&dev.Device):
+		// Switched off, forgotten or served by another dial meanwhile, soundtapd is going
+		// (closeAll may have gone by already), or a speaker turned out to be at the address
+		// (atSpeaker).
 		if err == nil {
 			safego.Go("outputs.close", session.Close)
 		}

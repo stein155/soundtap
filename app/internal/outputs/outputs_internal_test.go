@@ -2132,6 +2132,12 @@ func TestKeptOutputIsNotCalledAtASpeakersAddress(t *testing.T) {
 
 	hub.TapMix(block(1))
 	hub.keep(t.Context())
+	eventually(t, func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+
+		return !hub.devices[kitchen].dialing
+	})
 	hub.keep(t.Context())
 
 	env.mu.Lock()
