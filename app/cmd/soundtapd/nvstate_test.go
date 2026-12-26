@@ -647,7 +647,7 @@ func loadNV(t *testing.T, nvDir string, wantSettings *settings.Settings) {
 	kind := outputs.New(outputs.Deps{
 		Path: filepath.Join(home, "outputs.json"), SoundDelay: nil, Hold: nil, Changed: nil, Scan: nil, Ours: nil,
 		Dial: nil, DialCast: nil, DialBluetooth: nil, PairBluetooth: nil, ScanBluetooth: nil, ForgetBluetooth: nil,
-		PhonePlays: nil, KeptBluetooth: nil, Now: nil, Log: quietLog(),
+		PhonePlays: nil, KeptBluetooth: nil, Now: nil, Log: quietLog(), OffAtStart: false,
 	})
 	check("outputs.json", kind.Devices(), nvOutputsFixture())
 

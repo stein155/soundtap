@@ -241,7 +241,10 @@ line pointing at the bus config.
    the offset against the speakers by ear, and whether the app keeps playing for an hour
    with the screen off. A device that is not added must never be heard.
 9. Bluetooth speakers as outputs ([ADR 0154](../decisions/0154-bluetooth-speakers-as-outputs.md)),
-   on a model with Bluetooth, the leader at volume 3 at most and the Bluetooth speaker muted or
+   on a model with Bluetooth. In 1.0 the Group page shows no outputs and has no *Add a Bluetooth
+   speaker* (check that), so items 9 and 10 run on a build with `OUTPUTS_SHOWN` set in
+   `app/frontend/src/components/organisms/GroupSheet/outputsShown.ts`; a 1.0 build starts with
+   every output off. Then, the leader at volume 3 at most and the Bluetooth speaker muted or
    at its lowest. Put the speaker in pairing mode and use *Add a Bluetooth speaker* under
    *Other devices*: it is listed within about 15 s, and switching it on pairs it with no press
    on the leader and plays the group's sound; the row's volume, mute and delay act on it, and

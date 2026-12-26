@@ -107,8 +107,12 @@ listed there but need a separate host audio bridge to play through macOS CoreAud
 The speaker that leads plays to AirPlay speakers of other makers, Cast devices and Bluetooth
 speakers as outputs ([ADR 0152](docs/decisions/0152-outputs-of-another-kind.md),
 [ADR 0153](docs/decisions/0153-cast-devices-as-outputs.md),
-[ADR 0154](docs/decisions/0154-bluetooth-speakers-as-outputs.md)). It searches while the
-Group page calls `POST /api/multiroom/find` (AirPlay and Cast, 30 s each call) or
+[ADR 0154](docs/decisions/0154-bluetooth-speakers-as-outputs.md)). In 1.0 they are set
+through the API only: the app's Group page does not show them, and each start of the speaker
+has them all off until the API switches one on again (`OUTPUTS_SHOWN` in
+`app/frontend/src/components/organisms/GroupSheet/outputsShown.ts` and `OffAtStart` in
+`app/cmd/soundtapd/outputs.go` bring them back). It searches while a client calls
+`POST /api/multiroom/find` (AirPlay and Cast, 30 s each call) or
 `POST /api/multiroom/bluetooth/find` (Bluetooth, 15 s; what it finds is listed for 30 s). While
 the speaker plays it also searches for an AirPlay or Cast output that is on and away, 10 s
 apart and then less and less often, up to once a minute, and before it calls an output

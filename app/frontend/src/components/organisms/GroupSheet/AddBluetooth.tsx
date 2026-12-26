@@ -10,6 +10,7 @@ import { findBluetoothOutputs } from '../../../lib/api/multiroom';
 import type { MultiroomClient } from '../../../lib/types';
 import { speakerArg } from '../../../hooks/rooms/household';
 import type { Room } from '../../../hooks/useRooms';
+import { OUTPUTS_SHOWN } from './outputsShown';
 
 // How long the leader looks for Bluetooth devices after it is asked (btout.ScanTime), and
 // the time its last answer takes to come in, before the list is read again.
@@ -59,7 +60,7 @@ export function useBluetoothSearch(
   }, [looking, offered]);
 
   return {
-    able: able && lead.sources.includes('BLUETOOTH'),
+    able: OUTPUTS_SHOWN && able && lead.sources.includes('BLUETOOTH'),
     looking,
     found,
     search: () => {

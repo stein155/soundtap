@@ -348,6 +348,7 @@ func newUnsearchedHub(t *testing.T, path string) (*Hub, *world) {
 
 	hub := New(Deps{
 		Path:       path,
+		OffAtStart: false,
 		SoundDelay: func() time.Duration { return time.Duration(env.sound.Load()) },
 		Hold:       env.hold.Load,
 		Changed:    func() { env.changes.Add(1) },
@@ -754,6 +755,38 @@ func TestKeptOutputPlaysTheAirPlayItsReceiverTakes(t *testing.T) {
 				t.Fatalf("a classic receiver was called again: %+v", env.receivers)
 			}
 		})
+	}
+}
+
+// With OffAtStart an output switched on before starts off, its volume kept, and plays along
+// once switched on again.
+func TestOffAtStartSwitchesKeptOutputsOff(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+
+	err := Write(path, []Device{{
+		ID: kitchen, Kind: multiroom.KindAirPlay, Name: "Kitchen",
+		Addr: netip.MustParseAddrPort("192.168.1.20:7000"), On: true, Percent: 35,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// newHub reads the file as it is; read it again as a start with OffAtStart does.
+	hub, _ := newHub(t, path)
+	hub.deps.OffAtStart = true
+	hub.devices = map[string]*device{}
+	hub.load()
+
+	row := rowOf(t, hub, kitchen)
+	if row.Member || row.Percent != 35 || hub.Active() {
+		t.Fatalf("kept output at start %+v", row)
+	}
+
+	err = hub.SetMember(kitchen, true)
+	if err != nil || !rowOf(t, hub, kitchen).Member {
+		t.Fatalf("switched on again: %v", err)
 	}
 }
 
@@ -2827,7 +2860,7 @@ func TestNoBluetooth(t *testing.T) {
 
 	hub := New(Deps{
 		Path: path, SoundDelay: func() time.Duration { return time.Second }, Hold: func() bool { return false },
-		Changed: nil, Scan: nil, Ours: nil, Dial: nil, DialCast: nil,
+		OffAtStart: false, Changed: nil, Scan: nil, Ours: nil, Dial: nil, DialCast: nil,
 		DialBluetooth: nil, PairBluetooth: nil, ScanBluetooth: nil, ForgetBluetooth: nil,
 		PhonePlays: nil, KeptBluetooth: nil, Now: nil, Log: slog.New(slog.DiscardHandler),
 	})
