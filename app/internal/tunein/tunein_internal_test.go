@@ -80,8 +80,8 @@ func TestSearch(t *testing.T) {
 		t.Errorf("decoded query = %q, want %q", q, "radio & jazz?")
 	}
 
-	if f := mustParseQuery(t, gotRawQuery).Get("formats"); f != formats {
-		t.Errorf("formats = %q, want %q", f, formats)
+	if f := mustParseQuery(t, gotRawQuery).Get("formats"); f != Formats {
+		t.Errorf("formats = %q, want %q", f, Formats)
 	}
 
 	if ty := mustParseQuery(t, gotRawQuery).Get("types"); ty != "station" {
@@ -335,8 +335,8 @@ func TestResolve(t *testing.T) {
 		t.Errorf("id = %q, want s6712", query.Get("id"))
 	}
 
-	if query.Get("formats") != formats {
-		t.Errorf("formats = %q, want %q", query.Get("formats"), formats)
+	if query.Get("formats") != Formats {
+		t.Errorf("formats = %q, want %q", query.Get("formats"), Formats)
 	}
 }
 

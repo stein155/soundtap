@@ -42,8 +42,8 @@ var (
 	errStatus      = errors.New("tunein status")
 )
 
-// formats is the codec list we ask TuneIn for. Some stations answer only with HLS.
-const formats = "mp3,aac,hls"
+// Formats is the codec list we ask TuneIn for. Some stations answer only with HLS.
+const Formats = "mp3,aac,hls"
 
 // Station is a search result.
 type Station struct {
@@ -116,7 +116,7 @@ type nowPlayingItem struct {
 // Search returns matching radio stations for a free-text query.
 func (c *Client) Search(ctx context.Context, query string) ([]Station, error) {
 	u := fmt.Sprintf("%s/Search.ashx?query=%s&types=station&formats=%s&render=json",
-		c.root, url.QueryEscape(query), formats)
+		c.root, url.QueryEscape(query), Formats)
 
 	body, err := c.get(ctx, u)
 	if err != nil {
@@ -239,7 +239,7 @@ func decodeNowPlaying(body []byte) (nowPlayingItem, bool) {
 
 // Resolve returns the stream URLs for a station id, in TuneIn's order.
 func (c *Client) Resolve(ctx context.Context, stationID string) ([]string, error) {
-	u := fmt.Sprintf("%s/Tune.ashx?id=%s&formats=%s", c.root, url.QueryEscape(stationID), formats)
+	u := fmt.Sprintf("%s/Tune.ashx?id=%s&formats=%s", c.root, url.QueryEscape(stationID), Formats)
 
 	body, err := c.get(ctx, u)
 	if err != nil {

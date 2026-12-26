@@ -73,10 +73,14 @@ func (s *Server) tuneinProxy(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	target := tuneInBase + path
-	if r.URL.RawQuery != "" {
-		target += "?" + r.URL.RawQuery
+	// Without formats TuneIn lists only stations with an MP3 stream: the BBC (HLS) and
+	// Radio Paradise (AAC) were missing from search and browse. Its links carry them on.
+	query := r.URL.RawQuery
+	if !r.URL.Query().Has("formats") {
+		query = strings.TrimPrefix(query+"&formats="+tunein.Formats, "&")
 	}
+
+	target := tuneInBase + path + "?" + query
 
 	s.relay(w, r, target, "application/json", tuneinAnswerLimit, "")
 }

@@ -295,7 +295,7 @@ export interface paths {
         };
         /**
          * Browse TuneIn
-         * @description Passes a request on to TuneIn's own browse API (opml.radiotime.com): what follows `/api/tunein/` and the query go to TuneIn as they are, for example `/api/tunein/Browse.ashx?c=local&render=json`.
+         * @description Passes a request on to TuneIn's own browse API (opml.radiotime.com): what follows `/api/tunein/` and the query go to TuneIn as they are, for example `/api/tunein/Browse.ashx?c=local&render=json`. A query without `formats` gets `formats=mp3,aac,hls`, the streams the speaker plays; without it TuneIn lists only stations with an MP3 stream.
          */
         get: {
             parameters: {
