@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -22,10 +23,11 @@ import (
 
 // An AirPlay 2 receiver, one that announces transient pairing and PTP in its features, takes
 // the same audio as a classic one but by another dialogue (ADR 0159): after pair-setup every
-// request goes encrypted; a first SETUP sets the session up with PTP as its clock, a second
-// the realtime audio stream with the key its packets are encrypted with. There is no timing
-// port: the receiver follows the PTP clock this sender is master of, and the sync packets
-// give times on that clock.
+// request goes encrypted; a first SETUP sets the session up with its clock, a second the
+// realtime audio stream with the key its packets are encrypted with. The clock is NTP, as for
+// a classic receiver: the receiver asks this sender's timing port and the sync packets give
+// NTP times. A receiver that refuses NTP follows a PTP clock this sender is master of
+// instead, and the sync packets give times on that clock.
 const (
 	plistHeader = "Content-Type: application/x-apple-binary-plist\r\n"
 	// The realtime stream: type 96, ALAC (compression type 2, audio format 0x40000: ALAC at
@@ -55,16 +57,31 @@ func (s *Sender) handshake2(ctx context.Context, clock clockFunc) error {
 
 	_ = binary.Read(rand.Reader, binary.BigEndian, &ids)
 
-	s.clockID = ids.Clock | 1 // never 0, which is no clock
 	device := fmt.Sprintf("%02X:%02X:%02X:%02X:%02X:%02X", ids.Device[0], ids.Device[1], ids.Device[2],
 		ids.Device[3], ids.Device[4], ids.Device[5])
 	local := s.local.String()
 
-	got, err := s.setupPlist(ctx, map[string]any{
+	session := map[string]any{
 		"deviceID": device, "macAddress": device, "sessionUUID": uuid(ids.Session), "groupUUID": uuid(ids.Group),
 		"groupContainsGroupLeader": false, "isMultiSelectAirPlay": true, "name": "SoundTap", "model": "SoundTap1,1",
-		"timingProtocol": "PTP", "timingPeerInfo": map[string]any{"Addresses": []any{local}, "ID": local},
-	})
+		"timingProtocol": "NTP", "timingPort": int(localPort(s.timing)),
+	}
+
+	// NTP first, as the open senders ask: a receiver with Apple's own PTP renders nothing
+	// from a sender that is master of the clock (2026-12-26). One that refuses NTP, as
+	// shairport-sync does with 501, is asked again for PTP on the same connection.
+	got, err := s.setupPlist(ctx, session)
+	ptp := errors.Is(err, errStatus)
+
+	if ptp {
+		s.log.Info("raop receiver refused NTP timing; asking for PTP", "err", err)
+
+		delete(session, "timingPort")
+		session["timingProtocol"] = "PTP"
+		session["timingPeerInfo"] = map[string]any{"Addresses": []any{local}, "ID": local}
+		got, err = s.setupPlist(ctx, session)
+	}
+
 	if err != nil {
 		return err
 	}
@@ -73,11 +90,15 @@ func (s *Sender) handshake2(ctx context.Context, clock clockFunc) error {
 		s.openEvents(ctx, uint16(port))
 	}
 
-	localAddr, _ := netip.AddrFromSlice(s.local.To4())
+	if ptp {
+		localAddr, _ := netip.AddrFromSlice(s.local.To4())
 
-	s.clock, err = clock(localAddr, s.peer, s.clockID, s.epoch)
-	if err != nil {
-		return err
+		s.clockID = ids.Clock | 1 // never 0, which is no clock
+
+		s.clock, err = clock(localAddr, s.peer, s.clockID, s.epoch)
+		if err != nil {
+			return err
+		}
 	}
 
 	err = s.setupStream(ctx, ids.Connection>>1)

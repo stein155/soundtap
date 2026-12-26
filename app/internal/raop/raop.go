@@ -96,8 +96,9 @@ type Sender struct {
 	audio     *net.UDPConn
 	controlTo netip.AddrPort
 	closing   sync.Once
-	// What an AirPlay 2 session has besides (ADR 0159): the PTP clock's id and the clock, the
-	// event connection, and the key the audio is encrypted with, nil in a classic session.
+	// What an AirPlay 2 session has besides (ADR 0159): the PTP clock's id and the clock, only
+	// when it is timed by PTP, the event connection, and the key the audio is encrypted with;
+	// all nil in a classic session.
 	clockID uint64
 	clock   io.Closer
 	events  net.Conn
@@ -450,7 +451,7 @@ func (s *Sender) sync(lead time.Duration) {
 		flags = syncFirst
 	}
 
-	if s.key != nil {
+	if s.clockID != 0 {
 		named := s.stamp - latency + ptpAnchorAhead
 		at := uint64(s.epoch.Add(playing.Sub(s.epoch)).UnixNano())
 		pkt := packSyncPTP(flags, named, at, named+latency, s.clockID)

@@ -29,6 +29,8 @@ var (
 	ErrAnswer = errors.New("unexpected answer")
 	// ErrClosed is a session that has ended.
 	ErrClosed = errors.New("the session has ended")
+	// errStatus is an ErrAnswer that is a status, not an answer that does not hold.
+	errStatus = errors.New("status")
 )
 
 // Limits on what a receiver may make the speaker hold or wait for.
@@ -215,7 +217,7 @@ func check(method string, status int) error {
 	case statusPassword, statusForbidden, statusNeedPairing:
 		return fmt.Errorf("%s: status %d: %w", method, status, ErrRefused)
 	default:
-		return fmt.Errorf("%s: status %d: %w", method, status, ErrAnswer)
+		return fmt.Errorf("%s: %w %d: %w", method, errStatus, status, ErrAnswer)
 	}
 }
 
