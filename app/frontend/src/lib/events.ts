@@ -155,11 +155,13 @@ export function subscribeState(
 // with self for itself. One connection for the whole home screen, where a stream per
 // room would use up the browser's six connections to this origin.
 //   followers — the device ids playing along with that speaker, when it reports them.
+//   leader    — the address of the speaker it follows, '' when it follows none.
 //   devices   — a revision of that speaker's device list; it changes when /api/devices does.
 export interface HouseholdState {
   now?: NowPlaying | undefined;
   volume?: number | undefined;
   followers?: string[] | undefined;
+  leader?: string | undefined;
   devices?: string | undefined;
 }
 
@@ -190,6 +192,7 @@ export function subscribeHousehold({
           volume?: unknown;
           muted?: unknown;
           followers?: unknown;
+          leader?: unknown;
           devices?: unknown;
         } = typeof data.state === 'object' && data.state !== null ? data.state : {};
         onState(
@@ -200,6 +203,7 @@ export function subscribeHousehold({
             followers: Array.isArray(s.followers)
               ? s.followers.filter((f): f is string => typeof f === 'string')
               : undefined,
+            leader: typeof s.leader === 'string' ? s.leader : '',
             devices: typeof s.devices === 'string' ? s.devices : undefined,
           }
         );

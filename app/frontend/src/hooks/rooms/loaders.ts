@@ -57,26 +57,52 @@ async function discoverSpeakers(
   return [await selfWithoutRegistry(), ...(list ?? [])].sort(byName);
 }
 
-// Who follows whom among `list`, from each leader's snapserver or, where given, from what
-// the stream said (`pushed`). `unread` are the speakers whose read failed.
-async function readGroups(
+// What the stream said about each speaker, keyed by id ('' for the one that serves the page,
+// from one too old to say its own id): who follows it, and whom it follows.
+export interface Pushed {
+  followers: Record<string, string[]>;
+  leaders: Record<string, string>;
+}
+
+// What the stream said about `d`, if anything.
+function pushedFor<T>(said: Record<string, T> | undefined, d: SpeakerDevice): T | undefined {
+  return said?.[d.id] ?? (d.self ? said?.[''] : undefined);
+}
+
+// One speaker's word: who follows it (undefined when the read failed), and the id of the
+// speaker it follows itself.
+async function readSpeaker(
+  d: SpeakerDevice,
   list: SpeakerDevice[],
   from: GroupsFrom,
-  pushed: Record<string, string[]> | null
+  pushed: Pushed | null
 ) {
+  const said = pushedFor(pushed?.followers, d);
+  const host = pushedFor(pushed?.leaders, d);
+  const rows = said || from === 'push' ? undefined : await getMultiroom(speakerArg(d));
+  const leader =
+    host === undefined
+      ? rows?.find((r) => r.current)?.leaderDeviceId
+      : list.find((l) => host !== '' && l.ip === host)?.id;
+  const followers = said ?? rows?.filter((r) => r.connected).map((r) => r.deviceId);
+  return { followers, leader };
+}
+
+// Who follows whom among `list`, from each leader's snapserver and each speaker's own word
+// on whom it follows, or, where given, from what the stream said (`pushed`). A follower kept
+// in its group's standby is not connected to its leader's snapserver: only its own word keeps
+// it in the group. `unread` are the speakers whose read failed.
+async function readGroups(list: SpeakerDevice[], from: GroupsFrom, pushed: Pushed | null) {
   const known = new Set(list.map((d) => d.id));
   const next: Leaders = {};
+  const own: Leaders = {};
   const unread = new Set<string>();
   await Promise.all(
     list.map(async (d) => {
-      // null: the read failed. That says nothing about who follows this speaker, so
-      // what was last confirmed for it stays.
-      const said = pushed?.[d.id] ?? (d.self ? pushed?.[''] : undefined);
-      const followers =
-        said ??
-        (from === 'push' ? null : await getMultiroom(speakerArg(d)))
-          ?.filter((r) => r.connected)
-          .map((r) => r.deviceId);
+      const { followers, leader } = await readSpeaker(d, list, from, pushed);
+      if (leader && leader !== d.id && known.has(leader)) own[d.id] = leader;
+      // The read failed. That says nothing about who follows this speaker, so what was
+      // last confirmed for it stays.
       if (!followers) {
         unread.add(d.id);
         return;
@@ -84,6 +110,8 @@ async function readGroups(
       for (const f of followers) if (f && f !== d.id && known.has(f)) next[f] = d.id;
     })
   );
+  // A leader's snapserver says who plays along now; a follower's own word only fills in.
+  for (const [f, l] of Object.entries(own)) if (!(f in next)) next[f] = l;
   // A speaker that follows cannot also lead; if two answers disagree (a follower that
   // just moved), the one that is itself followed keeps its own stream.
   // Decided in key order: a leader dropped earlier no longer counts as followed.
@@ -99,8 +127,9 @@ async function readGroups(
 // The read groups, with what was last confirmed for a speaker whose read failed.
 function withUnread(prev: Leaders, read: Awaited<ReturnType<typeof readGroups>>): Leaders {
   const out = { ...read.next };
+  // A follower whose own word was not read either may be one kept in its group's standby.
   for (const [f, l] of Object.entries(prev))
-    if (read.unread.has(l) && read.known.has(f) && !(f in out)) out[f] = l;
+    if ((read.unread.has(l) || read.unread.has(f)) && read.known.has(f) && !(f in out)) out[f] = l;
   return out;
 }
 
@@ -162,8 +191,9 @@ export function useRoomLoaders(householdRef: HouseholdRef, set: RoomSetters): Ro
       // A lone speaker can lead nobody: skip the round trip.
       const online = householdRef.current.devices.filter((d) => d.online);
       const list = online.length < 2 ? [] : online;
+      const { live, pushedFollowers, pushedLeaders } = householdRef.current;
       const pushed =
-        householdRef.current.live && from !== 'ask' ? householdRef.current.pushedFollowers : null;
+        live && from !== 'ask' ? { followers: pushedFollowers, leaders: pushedLeaders } : null;
       const read = await readGroups(list, from, pushed);
       if (seq !== householdRef.current.groupsSeq) return;
       setLeaders((prev) => {

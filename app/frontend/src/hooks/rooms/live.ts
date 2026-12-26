@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { useCallback, useEffect } from 'react';
-import { subscribeHousehold } from '../../lib/events';
-import { forgetStream, type HouseholdRef, type RoomSetters } from './household';
+import { subscribeHousehold, type HouseholdState } from '../../lib/events';
+import { forgetStream, type Household, type HouseholdRef, type RoomSetters } from './household';
 import type { RoomLoaders as Loaders } from './loaders';
 
 // Room state, groups and the device list are polled only while the household stream is
@@ -66,6 +66,16 @@ export function usePolling(
   }, [householdRef, visible, refresh, loadDevices, loadState, loadGroups]);
 }
 
+// Records what a push says about groups, and whether they need working out again.
+function pushedGroup(household: Household, key: string, s: HouseholdState): boolean {
+  // From nothing known to following none is no news.
+  const leader = s.leader ?? '';
+  const moved = (household.pushedLeaders[key] ?? '') !== leader;
+  household.pushedLeaders[key] = leader;
+  if (s.followers) household.pushedFollowers[key] = s.followers;
+  return s.followers !== undefined || moved;
+}
+
 // The household stream. Open only while the page is on screen; closing it hands state back
 // to the poll, which reconciles everything when the page returns.
 export function useHouseholdStream(
@@ -88,10 +98,8 @@ export function useHouseholdStream(
           household.devicesWant = s.devices;
           void loadDevices().then(async () => loadGroups('push'));
         }
-        if (s.followers && (who.id !== undefined || who.self)) {
-          household.pushedFollowers[who.id ?? ''] = s.followers;
+        if ((who.id !== undefined || who.self) && pushedGroup(household, who.id ?? '', s))
           void loadGroups('push');
-        }
         const id = who.id ?? (who.self ? household.devices.find((d) => d.self)?.id : undefined);
         if (!id || id === household.skip) return;
         household.pushed.add(id);

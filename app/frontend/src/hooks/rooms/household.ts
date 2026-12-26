@@ -43,6 +43,8 @@ export interface Household {
   // What the stream last said: who follows each speaker (keyed by id; '' is the one that
   // serves the page, from one too old to say its own id) and the revision of its device list.
   pushedFollowers: Record<string, string[]>;
+  // And the address of the speaker each one follows, keyed the same way; '' for none.
+  pushedLeaders: Record<string, string>;
   // `devicesWant` is the newest revision announced, `devicesRev` the one a read confirmed.
   devicesRev: string | undefined;
   devicesWant: string | undefined;
@@ -72,6 +74,7 @@ export function useHousehold(devices: SpeakerDevice[], skip: string | null): Hou
     live: false,
     pushed: new Set(),
     pushedFollowers: {},
+    pushedLeaders: {},
     devicesRev: undefined,
     devicesWant: undefined,
     devicesRead: false,
@@ -88,6 +91,7 @@ export function forgetStream(household: Household): void {
   household.live = false;
   household.pushed.clear();
   household.pushedFollowers = {};
+  household.pushedLeaders = {};
   household.devicesRev = undefined;
   household.devicesWant = undefined;
 }
