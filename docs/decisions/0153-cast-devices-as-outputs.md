@@ -18,8 +18,10 @@ per session.
 - **Cast devices are outputs of kind `cast`.** They live in the same list as AirPlay speakers
   (`outputs.json`, at most 4 outputs on at once, rows with a switch, volume, mute, a delay and
   a state), and follow every rule of ADR 0152 that is not about AirPlay: released when idle,
-  switched off with "stopped by the device" when somebody else takes the device, tried again
-  when the network drops it.
+  switched off with "stopped by the device" when somebody else takes the device, or stops or
+  pauses it from a phone or the maker's app (a live stream does not go on from a pause, and a
+  paused media receiver is stopped so it does not hold the device), tried again when the
+  network drops it.
 - **Found while somebody looks.** The same search as for AirPlay looks for `_googlecast._tcp`
   too, each search on its own: a failed Cast search leaves the AirPlay rows and the Cast rows
   of the last list. A device is known by the `id` of its TXT record, dashes left out, and

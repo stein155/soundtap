@@ -119,8 +119,10 @@ type Session struct {
 	carry   []byte
 	newerMu sync.Mutex
 	newer   chan struct{}
-	// played is set once the device has said it plays the stream.
+	// played is set once the device has said it plays the stream; paused while its last
+	// status said it was paused. Only readLoop touches paused.
 	played atomic.Bool
+	paused bool
 
 	done   chan struct{}
 	ending sync.Once
@@ -617,9 +619,9 @@ func (s *Session) readLoop() {
 
 // over looks at one message from the device, and reports whether it ends the session,
 // and whether that is the device's doing: another app runs, another sender loaded
-// something, somebody stopped it, or the media receiver will not play the stream. A
-// stream that broke after it played, or that the device never fetched, is the network's
-// doing, or this speaker's. The third result is what the device said, for the log.
+// something, somebody stopped or paused it, or the media receiver will not play the
+// stream. A stream that broke after it played, or that the device never fetched, is the
+// network's doing, or this speaker's. The third result is what the device said, for the log.
 func (s *Session) over(got frame, said *incoming) (bool, bool, string) {
 	switch {
 	case got.namespace == nsConnection:
@@ -653,11 +655,22 @@ func (s *Session) mediaOver(said *incoming) (bool, bool, string) {
 
 	for _, media := range status {
 		why := "MEDIA_STATUS IDLE " + media.IdleReason
+		pausedBefore := s.paused
+		s.paused = media.PlayerState == "PAUSED"
 
 		switch {
 		case media.PlayerState == "PLAYING":
 			s.played.Store(true)
 			s.measure(media.CurrentTime)
+		case s.paused && pausedBefore:
+			// This sender never pauses: somebody did, from a phone's controls or the
+			// maker's app. A live stream does not go on from where it paused, so that is a
+			// stop; the paused media receiver is stopped too, or it would hold the device.
+			// Only a pause the next status (pingEvery) still reports counts: a speaker with
+			// a voice assistant may pause for a question and go on after the answer.
+			s.stop()
+
+			return true, true, "MEDIA_STATUS PAUSED"
 		case media.PlayerState != "IDLE":
 		case media.IdleReason == "INTERRUPTED" || media.IdleReason == "CANCELLED":
 			return true, true, why
