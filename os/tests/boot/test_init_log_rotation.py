@@ -6,6 +6,7 @@
 Runs the init script's save-log / rotate-logs subcommands, its 15-minute save loop and its
 network watch against a temp dir.
 """
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -51,6 +52,26 @@ class LogRotation(unittest.TestCase):
             self.ram_log(tmp, "x" * 100000)
             nv = self.run_cmd(tmp, "save-log")
             self.assertEqual((nv / "current-boot.log").stat().st_size, 32768)
+
+    def test_tail_reaches_into_the_rotated_copy(self) -> None:
+        """Just after syslogd rotated the log, the saved tail still holds 32 KiB: the rest from soundtap.log.0."""
+        with tempfile.TemporaryDirectory() as tmp:
+            log = InitScript(tmp).log
+            Path(f"{log}.0").write_text("old\n" + "o" * 40000)
+            self.ram_log(tmp, "new\n")
+            nv = self.run_cmd(tmp, "save-log")
+            saved = (nv / "current-boot.log").read_text()
+            self.assertEqual(len(saved), 32768)
+            self.assertTrue(saved.endswith("o" * 100 + "new\n"), saved[-120:])
+
+    def test_a_fifo_in_place_of_the_rotated_copy_is_not_read(self) -> None:
+        """A FIFO where the rotated copy goes (soundtapd can make one in /tmp) neither blocks nor gets read."""
+        with tempfile.TemporaryDirectory() as tmp:
+            log = InitScript(tmp).log
+            os.mkfifo(f"{log}.0")
+            self.ram_log(tmp, "new\n")
+            nv = self.run_cmd(tmp, "save-log")
+            self.assertEqual((nv / "current-boot.log").read_text(), "new\n")
 
     def test_long_volume_name_still_saves(self) -> None:
         """A long UBI volume name still saves; BusyBox df without -P puts it on its own line."""
