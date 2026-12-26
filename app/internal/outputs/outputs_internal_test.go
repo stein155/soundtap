@@ -781,6 +781,120 @@ func TestDialFailures(t *testing.T) {
 	env.session(t, 0)
 }
 
+// lockedLog is a log the dial goroutines may write to while the test reads it.
+type lockedLog struct {
+	mu  sync.Mutex
+	out strings.Builder
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return l.out.Write(p) //nolint:wrapcheck // a strings.Builder does not fail
+}
+
+func (l *lockedLog) count(text string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	return strings.Count(l.out.String(), text)
+}
+
+// An output left switched on that stays away (a TV that sleeps, headphones in a drawer) is
+// called less and less often while the speaker plays, up to a cap, and the log says so once
+// per outage, not at every call. Once it answers, a later outage starts from the short wait.
+func TestAnOutputThatStaysAwayIsCalledLessOften(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	logged := &lockedLog{}
+	hub.deps.Log = slog.New(slog.NewTextHandler(logged, nil))
+
+	env.failDials(errNoRoute)
+
+	err := hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// call lets the next call happen and returns the wait it leaves before the one after.
+	call := func() time.Duration {
+		t.Helper()
+
+		hub.mu.Lock()
+		env.advance(max(hub.devices[kitchen].retry.Sub(env.clock()), 0))
+		hub.mu.Unlock()
+
+		hub.TapMix(block(1))
+		hub.keep(t.Context())
+		eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StateUnreachable })
+
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+
+		return hub.devices[kitchen].retry.Sub(env.clock())
+	}
+
+	waits := make([]time.Duration, 0, 20)
+
+	for i := range 20 {
+		if i == 2 {
+			hub.scan(t.Context()) // still listed: the pause goes on growing
+		}
+
+		waits = append(waits, call())
+	}
+
+	if waits[0] != retryAfter || waits[1] <= waits[0] || waits[2] <= waits[1] {
+		t.Errorf("the wait did not grow: %v", waits[:4])
+	}
+
+	if last := waits[len(waits)-1]; last > 2*time.Minute || last < time.Minute {
+		t.Errorf("after 20 calls the wait is %v, want between 1 and 2 min", last)
+	}
+
+	if n := logged.count("output does not answer"); n != 1 {
+		t.Errorf("logged %d times for one outage", n)
+	}
+
+	// Gone from the network and back: called at once.
+	env.mu.Lock()
+	kept := env.instances
+	env.instances = nil
+	env.mu.Unlock()
+	hub.scan(t.Context())
+	env.mu.Lock()
+	env.instances = kept
+	env.mu.Unlock()
+	hub.scan(t.Context())
+
+	if wait := call(); wait != retryAfter {
+		t.Errorf("back on the network, the wait is %v, want %v", wait, retryAfter)
+	}
+
+	// It answers: playing again, and the next outage starts from the short wait.
+	env.failDials(nil)
+	hub.mu.Lock()
+	env.advance(hub.devices[kitchen].retry.Sub(env.clock()))
+	hub.mu.Unlock()
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	session := env.session(t, 0)
+	eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StatePlaying })
+	close(session.done)
+	hub.keep(t.Context())
+
+	hub.mu.Lock()
+	wait := hub.devices[kitchen].retry.Sub(env.clock())
+	hub.mu.Unlock()
+
+	if wait != retryAfter {
+		t.Errorf("after it played the wait is %v, want %v", wait, retryAfter)
+	}
+}
+
 func TestLimitHoldAndForget(t *testing.T) {
 	t.Parallel()
 
