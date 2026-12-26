@@ -12,9 +12,10 @@
 #
 # Silent by design when nothing is connected — bluez answers "No default player
 # available" and there is nothing for the user to do about it.
-# The FIFO init.d/soundtap drains into syslogd; the file when there is no syslogd.
-LOG=/run/soundtap/log.fifo
-[ -p "${LOG}" ] || LOG=/tmp/soundtap.log
+# The FIFO init.d/soundtap drains into syslogd; the file when there is no syslogd. BT_LOG is
+# the tests' file.
+LOG=${BT_LOG:-/run/soundtap/log.fifo}
+[ -p "${LOG}" ] || LOG=${BT_LOG:-/tmp/soundtap.log}
 
 BT_STATE=${BT_STATE:-/var/lib/bluetooth}
 # Bluetooth speakers the speaker plays to (ADR 0154), one address a line. soundtapd connects,

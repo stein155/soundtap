@@ -131,5 +131,56 @@ class Disconnect(unittest.TestCase):
         self.assertEqual(got, ["dc-AA:BB:CC:DD:EE:99"])
 
 
+class LeavesNamesOut(unittest.TestCase):
+    """bluetoothctl names a device after its owner ("iPhone van Jan"): that stays out of the log.
+
+    The log is the support bundle's, which owners paste into public issues.
+    """
+
+    def run_ctl(self, verb: str, devices: int = 0) -> str:
+        """Run `bt-ctl.sh verb` against a bluetoothctl that says names; return the log it wrote."""
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for n in range(1, devices + 1):
+                info = root / "state" / "00:11:22:33:44:55" / (MAC % n) / "info"
+                info.parent.mkdir(parents=True)
+                info.write_text("[General]\nTrusted=true\n")
+                os.utime(info, (n, n))
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            # As BlueZ 5's bluetoothctl answers: remove names the device it drops, and the
+            # piped player menu prompts with the connected phone's name.
+            stub = """#!/bin/sh
+case "$*" in
+remove*) echo "[DEL] Device $2 iPhone van Jan"; echo "Device has been removed" ;;
+"") while read -r line; do echo "[iPhone van Jan]> $line"; done; echo "No default player available" ;;
+esac
+"""
+            (bin_dir / "bluetoothctl").write_text(stub)
+            (bin_dir / "bluetoothctl").chmod(0o755)
+            log = root / "log"
+            env = {
+                **os.environ,
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "BT_STATE": str(root / "state"),
+                "BT_OUTPUTS": str(root / "bt-outputs"),
+                "BT_LOG": str(log),
+            }
+            subprocess.run(["sh", str(CTL), verb], check=True, env=env, capture_output=True, timeout=30)
+            return log.read_text() if log.exists() else ""
+
+    def test_a_player_key_logs_no_name(self) -> None:
+        """A track key pressed while a phone plays leaves bluetoothctl's prompt out of the log."""
+        for verb in ("next", "prev", "play", "pause"):
+            with self.subTest(verb=verb):
+                self.assertNotIn("Jan", self.run_ctl(verb))
+
+    def test_trim_logs_the_address_and_no_name(self) -> None:
+        """A device the full list forgets is logged by its address, not by its name."""
+        log = self.run_ctl("trim", devices=9)
+        self.assertNotIn("Jan", log)
+        self.assertIn(f"forgetting {MAC % 1}", log)
+
+
 if __name__ == "__main__":
     unittest.main()
