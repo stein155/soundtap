@@ -5,9 +5,11 @@ package web
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // What the redactor must leave alone: addresses that say nothing about where the owner
@@ -435,5 +437,32 @@ func TestScrubLearnedIDBoundaries(t *testing.T) {
 
 	if got != want {
 		t.Errorf("scrub = %q, want %q", got, want)
+	}
+}
+
+// A paired client is named by whoever paired it, often after its owner ("Anna's laptop"):
+// the support bundle says which client did what without the name, here and in a log line.
+func TestSupportBundleMasksAPairedClientsName(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := outputsServer(&fakeMultiroom{})
+	srv.pairs = openPairedClients(filepath.Join(t.TempDir(), pairedClientsFile))
+
+	for _, name := range []string{"Anna's laptop", "Huiskamer hub"} {
+		_, _, err := srv.pairs.add(name, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var bundle strings.Builder
+
+	srv.writeDebugPairedClients(&bundle)
+	bundle.WriteString("[api] paired client Huiskamer hub\n")
+
+	text := srv.newRedactor(t.Context()).scrub(bundle.String())
+	if strings.Contains(text, "Anna") || strings.Contains(text, "Huiskamer") ||
+		!strings.Contains(text, "<client-name-1>") || !strings.Contains(text, "<client-name-2>") {
+		t.Fatalf("support bundle paired clients:\n%s", text)
 	}
 }

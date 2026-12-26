@@ -172,7 +172,7 @@ type redactor struct {
 // newRedactor collects the secrets the bundle must not carry: the Wi-Fi networks and keys
 // (wifi.conf, its known list, the live wpa_supplicant.conf and the network the speaker
 // is on), the MQTT broker password, the Spotify credentials librespot keeps, the press
-// token and a household token older firmware left behind.
+// token, a household token older firmware left behind and the paired clients' names.
 func (s *Server) newRedactor(ctx context.Context) *redactor {
 	collector := &secretCollector{seen: map[string]bool{}}
 
@@ -201,6 +201,7 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 
 	collector.file(sysPath(s.sysRoot, confirmTokenFile), "<confirm-token>")
 	collector.file(filepath.Join(s.homeDir, "api-token"), "<household-token>")
+	collector.clients(s.pairs)
 
 	red := newRedactorFrom(collector.out)
 	// The device id is the speaker's MAC or its serial: it gets the placeholder of that MAC
@@ -873,6 +874,18 @@ func (c *secretCollector) ssid(name string) {
 
 	c.ssids++
 	c.add(name, fmt.Sprintf("<wifi-ssid-%d>", c.ssids), true)
+}
+
+// clients adds the paired clients' names under numbered labels: a name is whatever its
+// pairer typed, often its owner's.
+func (c *secretCollector) clients(pairs *pairedClients) {
+	if pairs == nil {
+		return
+	}
+
+	for i, client := range pairs.list() {
+		c.add(client.Name, fmt.Sprintf("<client-name-%d>", i+1), true)
+	}
 }
 
 func (c *secretCollector) psk(key string) { c.add(key, "<wifi-key>", false) }
