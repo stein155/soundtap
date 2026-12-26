@@ -52,6 +52,16 @@ describe('Checks', () => {
     ]);
   });
 
+  // An alarm due while the clock is not set is skipped, not rung late (web/alarm.go), as the
+  // Alarms page says too.
+  it('says that alarms do not ring without the time, not that they wait for it', async () => {
+    vi.mocked(api.getChecks).mockResolvedValue([{ id: 'clock', status: 'warn', action: 'wifi' }]);
+    const { findByRole } = show();
+    const text = (await findByRole('group')).textContent;
+    expect(text).toContain('Alarms will not ring until it has');
+    expect(text).not.toContain('wait');
+  });
+
   // A fail was told from a warning by its red alone, which not everyone sees.
   it('draws a fail in another shape than a warning, not only in red', async () => {
     vi.mocked(api.getChecks).mockResolvedValue([
