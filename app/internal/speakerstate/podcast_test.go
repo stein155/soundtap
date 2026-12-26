@@ -174,6 +174,40 @@ func TestAPodcastTellsHowFarItGot(t *testing.T) {
 	}
 }
 
+// A paused episode is moved to where another speaker left it, and plays on from there; one
+// that plays again is not moved, nor is another episode.
+func TestMovePodcastWhilePaused(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		spk := playingPodcast(t, 5*time.Minute)
+		track := spk.Podcast().Track
+
+		time.Sleep(2 * time.Minute)
+		spk.ApplyKey("PAUSE")
+		_ = spk.TakePodcasts()
+
+		spk.MovePodcast(podTrack(0), 30*time.Second)
+		spk.MovePodcast(track, 19*time.Minute)
+
+		if played := spk.Podcast(); played.Position != 19*time.Minute || played.Running {
+			t.Fatalf("paused: %+v", played)
+		}
+
+		spk.ApplyKey("POWER")
+
+		if left := spk.TakePodcasts(); len(left) != 0 {
+			t.Errorf("kept again at standby: %+v", left)
+		}
+
+		spk = playingPodcast(t, 5*time.Minute)
+		spk.MovePodcast(spk.Podcast().Track, 19*time.Minute)
+
+		if spk.StartAt() != 5*time.Minute {
+			t.Errorf("moved while it plays: %v", spk.StartAt())
+		}
+	})
+}
+
 // playingPodcast is a speaker on which a podcast plays from start.
 func playingPodcast(t *testing.T, start time.Duration) *speakerstate.Speaker {
 	t.Helper()

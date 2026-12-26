@@ -25,6 +25,7 @@ type fakeSpeaker struct {
 	failed  string
 	now     Played
 	left    []Played
+	moved   []time.Duration
 }
 
 func (f *fakeSpeaker) SetPodcasts(hooks Hooks) { f.hooks = hooks }
@@ -44,6 +45,13 @@ func (f *fakeSpeaker) PlayPodcast(_ context.Context, track *Track, ask string) e
 }
 
 func (f *fakeSpeaker) Podcast() Played { return f.now }
+
+func (f *fakeSpeaker) MovePodcast(track *Track, to time.Duration) {
+	if f.now.Track == track && !f.now.Running {
+		f.now.Position = to
+		f.moved = append(f.moved, to)
+	}
+}
 
 func (f *fakeSpeaker) TakePodcasts() []Played {
 	left := f.left
@@ -469,4 +477,43 @@ func TestUnfollowForgetsTheFeed(t *testing.T) {
 
 func pinned(feeds map[string]bool) func() map[string]bool {
 	return func() map[string]bool { return feeds }
+}
+
+// An episode paused here goes on where another speaker of the household has since left it, not
+// from where it was paused: pressed Play later, it would play that part again, and its stop
+// would put the household's place back.
+func TestAPausedEpisodeGoesOnWhereAnotherSpeakerLeftIt(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(1)
+	made, speaker, _ := service(t, &feed)
+	track := &Track{Feed: feedA, Episode: "id-1", URL: "https://media.example.org/1.mp3", Duration: 30 * time.Minute}
+
+	speaker.now = Played{Track: track, Position: 7 * time.Minute}
+	speaker.left = []Played{speaker.now}
+
+	made.absorb()
+
+	// The kitchen went on with it for twelve minutes, and stopped.
+	kitchen := made.store.State()
+	kitchen.Progress[0].PositionMs = (19 * time.Minute).Milliseconds()
+	kitchen.Progress[0].Updated += time.Minute.Milliseconds()
+	must(t, made.Merge(kitchen))
+
+	if len(speaker.moved) != 1 || speaker.now.Position != 19*time.Minute {
+		t.Fatalf("paused at %v, moved %v", speaker.now.Position, speaker.moved)
+	}
+
+	// Nothing new: it stays.
+	must(t, made.Merge(kitchen))
+
+	// Playing here, it is not moved under the listener.
+	speaker.now.Running = true
+	kitchen.Progress[0].PositionMs = (25 * time.Minute).Milliseconds()
+	kitchen.Progress[0].Updated += time.Minute.Milliseconds()
+	must(t, made.Merge(kitchen))
+
+	if len(speaker.moved) != 1 {
+		t.Errorf("moved %v", speaker.moved)
+	}
 }

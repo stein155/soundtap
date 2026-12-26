@@ -179,6 +179,22 @@ func (s *Speaker) playPodcastLocked(track *podcasts.Track) {
 	}
 }
 
+// MovePodcast puts track at place while it is paused, as a seek does: another speaker went on
+// with it. Once it plays again, or something else took its place, it stays as it is.
+func (s *Speaker) MovePodcast(track *podcasts.Track, place time.Duration) {
+	s.lock()
+	defer s.unlock()
+
+	if s.source != sourceUPnP || s.upnp.podcast != track || s.playStatus != statePause || s.upnp.ended {
+		return
+	}
+
+	// Kept by the speaker that left it there: standby has nothing new to keep.
+	s.startAt, s.podcastSaved = place, place
+	s.playGen++
+	s.selectionGen++
+}
+
 // lastBit is what a skip ahead leaves of an episode.
 const lastBit = 2 * time.Second
 
