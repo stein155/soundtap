@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { getRecent, removeRecent } from '../lib/api';
 import { recentItems, type RecentItem } from '../lib/recent';
+import { usePageVisible } from './usePageVisible';
 
 // The speaker records an entry when a station stops or is replaced; give it a moment. A
 // switch to another speaker reads its list at once: nothing changed on it to wait for.
@@ -21,7 +22,8 @@ export interface Recent {
   remove: (item: RecentItem) => Promise<void>;
 }
 
-// What the selected speaker played recently, re-read whenever what plays changes. onFail
+// What the selected speaker played recently, re-read whenever what plays changes and whenever
+// the page is back on screen: what an alarm or another phone played meanwhile. onFail
 // hears about a removal the speaker did not take; the read-back then shows the entry again.
 export function useRecent(
   speaker: string,
@@ -42,7 +44,9 @@ export function useRecent(
   const readFor = useRef<string | null>(null);
   // Entries being removed: a read that started before the DELETE must not bring them back.
   const removing = useRef(new Set<string>());
+  const visible = usePageVisible();
   useEffect(() => {
+    if (!visible) return undefined;
     let live = true;
     let id: ReturnType<typeof setTimeout>;
     const load = (after: number) => {
@@ -66,7 +70,7 @@ export function useRecent(
       live = false;
       clearTimeout(id);
     };
-  }, [speaker, playing, generation]);
+  }, [speaker, playing, generation, visible]);
   // Gone from the list at once; the speaker's list is read back afterwards either way.
   const remove = async (item: RecentItem) => {
     const removal = removalOf(speaker, item);

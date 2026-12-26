@@ -243,4 +243,29 @@ describe('useFavorites', () => {
     await act(async () => first.answer([]));
     expect(result.current.items).toEqual([recentEntry({ name: 'New' })]);
   });
+
+  // A favorite saved on another phone while this page was out of sight.
+  it('reads the list again when the page is back on screen', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getFavorites)
+      .mockReset()
+      .mockResolvedValueOnce([recentEntry({ name: 'Jazz' })])
+      .mockResolvedValue([recentEntry({ name: 'Jazz' }), recentEntry({ name: 'Rock' })]);
+    const { result, unmount } = renderHook(() => useFavorites('Kitchen', vi.fn()));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.items).toHaveLength(1);
+    const turn = () =>
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    turn();
+    state.mockReturnValue('visible');
+    turn();
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(result.current.items).toHaveLength(2);
+    unmount();
+    state.mockRestore();
+    vi.useRealTimers();
+  });
 });

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { addFavorite, getFavorites, removeFavorite } from '../lib/api';
 import { recentItems, type RecentItem } from '../lib/recent';
 import type { FavoriteEntry } from '../lib/types';
+import { usePageVisible } from './usePageVisible';
 
 // After a failed read the list is read again, as useRecent does.
 const RETRY_MS = 15000;
@@ -17,7 +18,8 @@ export interface Favorites {
   remove: (item: RecentItem) => Promise<void>;
 }
 
-// The selected speaker's favorites, kept with the speaker they belong to as useRecent does.
+// The selected speaker's favorites, kept with the speaker they belong to as useRecent does,
+// and read again when the page is back on screen: one saved on another phone meanwhile.
 export function useFavorites(speaker: string, failed: () => void): Favorites {
   // null until the first answer: an empty list is the speaker's answer, not a wait for one.
   const [read, setRead] = useState<{ speaker: string; items: RecentItem[] } | null>(null);
@@ -37,7 +39,9 @@ export function useFavorites(speaker: string, failed: () => void): Favorites {
   // The selection's read: one pending retry per selection. A read that fails, whoever asked
   // for it, is read again after RETRY_MS, and a newer read takes the place of that wait.
   const refresh = useRef<(() => Promise<void>) | undefined>(undefined);
+  const visible = usePageVisible();
   useEffect(() => {
+    if (!visible) return undefined;
     selected.current = speaker;
     let live = true;
     let id: ReturnType<typeof setTimeout> | undefined;
@@ -57,7 +61,7 @@ export function useFavorites(speaker: string, failed: () => void): Favorites {
       selected.current = null;
       clearTimeout(id);
     };
-  }, [load, speaker]);
+  }, [load, speaker, visible]);
   // After a write, read this speaker's list again. refresh is the selection's read, and the
   // selection may have moved on to another speaker while the write was on the way.
   const reread = async () => {

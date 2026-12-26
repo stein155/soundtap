@@ -154,4 +154,29 @@ describe('useRecent', () => {
     expect(result.current.items).toHaveLength(1);
     vi.useRealTimers();
   });
+
+  // A phone's tab left open overnight: what the alarm or another phone played meanwhile.
+  it('reads the list again when the page is back on screen', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getRecent)
+      .mockReset()
+      .mockResolvedValueOnce([recentEntry({ name: 'Jazz' })])
+      .mockResolvedValue([recentEntry({ name: 'Rock' }), recentEntry({ name: 'Jazz' })]);
+    const { result, unmount } = renderHook(() => useRecent('Kitchen', ''));
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(result.current.items).toHaveLength(1);
+    const turn = () =>
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    turn();
+    state.mockReturnValue('visible');
+    turn();
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(result.current.items).toHaveLength(2);
+    unmount();
+    state.mockRestore();
+    vi.useRealTimers();
+  });
 });
