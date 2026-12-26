@@ -139,12 +139,12 @@ func wireTransport(
 		frame := panel.Say("Action unavailable")
 		disp.SetTransient(display.Content{Frame: frame}, transportUnavailableShown)
 	}, log.With("comp", "transport")))
-	speaker.OnForwardKey(func(key string) bool {
-		if !webSrv.ForwardsKey(key) {
+	speaker.OnForwardKey(func(key string, standby bool) bool {
+		if !webSrv.ForwardsKey(key, standby) {
 			return false
 		}
 
-		err := webSrv.ForwardKey(ctx, key)
+		err := webSrv.ForwardKey(ctx, key, standby)
 		if err != nil {
 			log.Warn("key not forwarded to the leader, acting locally", "comp", "transport", "key", key, "err", err)
 

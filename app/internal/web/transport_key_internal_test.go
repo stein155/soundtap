@@ -34,7 +34,7 @@ func TestFollowerForwardsTransportToLeader(t *testing.T) {
 
 	follower.homeDir = t.TempDir()
 
-	err = follower.ForwardKey(ctx, "PLAY_PAUSE")
+	err = follower.ForwardKey(ctx, "PLAY_PAUSE", false)
 	if err == nil {
 		t.Fatal("forwarded with no leader")
 	}
@@ -46,7 +46,7 @@ func TestFollowerForwardsTransportToLeader(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = follower.ForwardKey(ctx, "PLAY_PAUSE")
+	err = follower.ForwardKey(ctx, "PLAY_PAUSE", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,13 +75,13 @@ func TestVolumeKeysStayOnThePressedSpeaker(t *testing.T) {
 
 	srv, _, _ := radioServer(t)
 	for _, k := range []string{"PLAY", "PAUSE", "PLAY_PAUSE", "STOP", "NEXT_TRACK", "PREV_TRACK"} {
-		if !srv.ForwardsKey(k) {
+		if !srv.ForwardsKey(k, false) {
 			t.Errorf("%s not forwarded to the leader", k)
 		}
 	}
 
 	for _, k := range []string{"VOLUME_UP", "VOLUME_DOWN", "MUTE", "POWER", "PRESET_1", "AUX_INPUT", "BLUETOOTH"} {
-		if srv.ForwardsKey(k) {
+		if srv.ForwardsKey(k, false) {
 			t.Errorf("%s forwarded to the leader, want local", k)
 		}
 	}
@@ -100,13 +100,13 @@ func TestPairForwardsPowerAndPresets(t *testing.T) {
 	}
 
 	for _, k := range []string{"POWER", "PRESET_1", "PRESET_6", "PLAY_PAUSE"} {
-		if !srv.ForwardsKey(k) {
+		if !srv.ForwardsKey(k, false) {
 			t.Errorf("%s not forwarded in a pair", k)
 		}
 	}
 
 	for _, k := range []string{"VOLUME_UP", "MUTE", "PRESET_7"} {
-		if srv.ForwardsKey(k) {
+		if srv.ForwardsKey(k, false) {
 			t.Errorf("%s forwarded in a pair, want local", k)
 		}
 	}
@@ -132,5 +132,63 @@ func TestPairKeepsGroupAndSyncsVolume(t *testing.T) {
 
 	if v, posts, following := followerA.snapshot(); following != "leader" || v != 60 {
 		t.Fatalf("follower: volume %d, following %q, posts %v", v, following, posts)
+	}
+}
+
+// Half of a pair in standby hands power and presets to its leader, power as a wake: a
+// leader in standby wakes, and one already playing, which this half has not joined yet,
+// stays on. A leader that is no half of a pair refuses it, and a plain follower's keys act
+// on itself in standby.
+func TestPairWakesThroughItsLeaderFromStandby(t *testing.T) {
+	t.Parallel()
+
+	leader, lsp, _ := radioServer(t)
+	srv := httptest.NewServer(leader.Handler())
+	t.Cleanup(srv.Close)
+
+	u, _ := url.Parse(srv.URL)
+	follower, _, _ := radioServer(t)
+
+	err := follower.setFollow(u.Host, "leader")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, k := range []string{"POWER", "PRESET_1", "PLAY_PAUSE"} {
+		if follower.ForwardsKey(k, true) {
+			t.Errorf("plain follower forwards %s from standby", k)
+		}
+	}
+
+	err = follower.settings.SetChannel("right")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !follower.ForwardsKey("POWER", true) || !follower.ForwardsKey("PRESET_2", true) ||
+		follower.ForwardsKey("PLAY_PAUSE", true) {
+		t.Fatal("half of a pair in standby: want power and presets forwarded, the transport not")
+	}
+
+	ctx := t.Context()
+
+	err = follower.ForwardKey(ctx, "POWER", true)
+	if err == nil || !lsp.StatusSnapshot().Standby {
+		t.Fatalf("a leader outside a pair took the power key: %v", err)
+	}
+
+	err = leader.settings.SetChannel("left")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = follower.ForwardKey(ctx, "POWER", true)
+	if err != nil || lsp.StatusSnapshot().Standby {
+		t.Fatalf("leader in standby not woken: %v", err)
+	}
+
+	err = follower.ForwardKey(ctx, "POWER", true)
+	if err != nil || lsp.StatusSnapshot().Standby {
+		t.Fatalf("playing leader switched off by a wake from standby: %v", err)
 	}
 }

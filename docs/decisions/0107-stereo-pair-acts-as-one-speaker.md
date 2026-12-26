@@ -58,8 +58,11 @@ forwarding every key (volume and mute are per speaker on purpose).
   multiroom's timing, so left and right are as close as multiroom keeps two speakers.
 - A speaker left on `left` or `right` after its partner disappears keeps playing one side; the
   settings page shows that state and offers to end it.
-- Powering on a follower that sits in standby wakes it alone (no forward from standby); it
-  rejoins when its leader plays.
+- Powering on a follower of a plain group that sits in standby wakes it alone. Half of a pair
+  forwards `POWER` and the presets from standby as well (2026-12-26): woken alone, it played a
+  source of its own on one side and stayed out of the pair when the leader came on. `POWER`
+  from standby goes with `"wake": true`, so a leader that already plays stays on; the follower
+  joins it at the next `WatchLeaderPower` tick.
 - Left/right synchronisation still has to be measured on two real speakers; the
   [hardware test](../hardware/hardware-test.md) has no pair run yet.
 

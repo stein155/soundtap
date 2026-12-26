@@ -1062,7 +1062,7 @@ export interface paths {
         put?: never;
         /**
          * Send a transport key
-         * @description What a grouped follower sends its leader for PLAY, PAUSE, PLAY_PAUSE, STOP, NEXT_TRACK and PREV_TRACK. Half of a stereo pair (channel left or right) also sends POWER and PRESET_1 to PRESET_6. Any other key is refused. While a podcast plays, NEXT_TRACK goes 30 seconds ahead and PREV_TRACK 15 seconds back.
+         * @description What a grouped follower sends its leader for PLAY, PAUSE, PLAY_PAUSE, STOP, NEXT_TRACK and PREV_TRACK. Half of a stereo pair (channel left or right) also sends POWER and PRESET_1 to PRESET_6, also from standby, POWER then with wake. Any other key is refused. While a podcast plays, NEXT_TRACK goes 30 seconds ahead and PREV_TRACK 15 seconds back.
          */
         post: {
             parameters: {
@@ -1084,6 +1084,8 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         key: "PLAY" | "PAUSE" | "PLAY_PAUSE" | "STOP" | "NEXT_TRACK" | "PREV_TRACK" | "POWER" | "PRESET_1" | "PRESET_2" | "PRESET_3" | "PRESET_4" | "PRESET_5" | "PRESET_6";
+                        /** @description With POWER: only switch on a speaker in standby, and leave one that plays on. */
+                        wake?: boolean;
                     };
                 };
             };

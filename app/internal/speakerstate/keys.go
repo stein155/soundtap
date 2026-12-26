@@ -30,22 +30,26 @@ func (s *Speaker) ApplyKeyFrom(origin, key string) {
 	s.pressKey(key, speaker.Origin{Name: origin}, nil)
 }
 
-// OnForwardKey registers the hook that sends a follower's keys to its leader.
-func (s *Speaker) OnForwardKey(fn func(key string) bool) {
+// OnForwardKey registers the hook that sends a follower's keys to its leader; standby says
+// the key was pressed in standby.
+func (s *Speaker) OnForwardKey(fn func(key string, standby bool) bool) {
 	s.lock()
 	defer s.unlock()
 
 	s.forwardKey = fn
 }
 
-// forwardsKey hands key to the leader while this speaker plays the group's stream. The
-// hook runs outside the lock: it is a network call.
+// forwardsKey hands key to the leader while this speaker plays the group's stream, or sits
+// in standby, where half of a stereo pair wakes the pair through its leader (the hook
+// decides which keys go). The hook runs outside the lock: it is a network call.
 func (s *Speaker) forwardsKey(key string) bool {
 	s.lock()
-	fn, following := s.forwardKey, s.source == sourceMultiroom
+	fn, source := s.forwardKey, s.source
 	s.unlock()
 
-	return fn != nil && following && fn(key)
+	standby := source == sourceStandby
+
+	return fn != nil && (source == sourceMultiroom || standby) && fn(key, standby)
 }
 
 // TransportAckWindow is how long TransportAck stays true: the length of the single

@@ -85,8 +85,9 @@ type Speaker struct {
 	transportQ    chan func()
 	transportOnce sync.Once
 	// forwardKey hands a key to the leader while this speaker follows one, and reports
-	// whether the leader took it. Nil, or false, and the key acts locally.
-	forwardKey func(key string) bool
+	// whether the leader took it. Nil, or false, and the key acts locally. It is asked on
+	// MULTIROOM and in standby.
+	forwardKey func(key string, standby bool) bool
 
 	source     string // sourceStandby when idle/off
 	lastSource string // last non-standby source, restored on wake

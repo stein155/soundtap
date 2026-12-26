@@ -737,10 +737,10 @@ func TestFollowerKeysGoToTheLeader(t *testing.T) {
 
 	take := true
 
-	spk.OnForwardKey(func(key string) bool {
+	spk.OnForwardKey(func(key string, standby bool) bool {
 		sent = append(sent, key)
 
-		return take
+		return take && !standby
 	})
 	spk.ApplyKey("PLAY_PAUSE")
 
@@ -754,5 +754,43 @@ func TestFollowerKeysGoToTheLeader(t *testing.T) {
 
 	if st := spk.StatusSnapshot(); st.PlayStatus != "PAUSE_STATE" {
 		t.Fatalf("refused key did not fall back: %+v", st)
+	}
+}
+
+// In standby a key is offered to the leader first as well: half of a stereo pair wakes the
+// pair through it (ADR 0107). A key the leader does not take wakes this speaker alone, and
+// on a source of its own nothing is offered.
+func TestStandbyKeysAreOfferedToTheLeader(t *testing.T) {
+	t.Parallel()
+
+	spk := New()
+
+	var sent []string
+
+	take := true
+
+	spk.OnForwardKey(func(key string, standby bool) bool {
+		sent = append(sent, key)
+
+		return take && standby
+	})
+	spk.ApplyKey("POWER")
+
+	if st := spk.StatusSnapshot(); !st.Standby || len(sent) != 1 {
+		t.Fatalf("standby key not offered to the leader, or also acted here: %+v %v", st, sent)
+	}
+
+	take = false
+
+	spk.ApplyKey("POWER")
+
+	if st := spk.StatusSnapshot(); st.Standby {
+		t.Fatalf("refused key did not wake the speaker: %+v", st)
+	}
+
+	spk.ApplyKey("PLAY_PAUSE")
+
+	if len(sent) != 2 {
+		t.Fatalf("key on the speaker's own source offered to the leader: %v", sent)
 	}
 }

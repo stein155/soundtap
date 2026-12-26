@@ -21,6 +21,9 @@ func leaderKeys() []string {
 	return []string{"PLAY", "PAUSE", "PLAY_PAUSE", "STOP", "NEXT_TRACK", "PREV_TRACK"}
 }
 
+// keyPower is the power key, which a pair's half forwards from standby as a wake.
+const keyPower = "POWER"
+
 // errNotFollowing is a key forwarded while this speaker follows no leader.
 var errNotFollowing = errors.New("not following a leader")
 
@@ -51,13 +54,27 @@ func (s *Server) keyAllowed(key string) bool {
 	return slices.Contains(leaderKeys(), key) || slices.Contains(pairKeys(), key) && s.paired()
 }
 
-// ForwardsKey reports whether a follower forwards key to its leader.
-func (s *Server) ForwardsKey(key string) bool { return s.keyAllowed(key) }
+// ForwardsKey reports whether a follower forwards key, pressed in standby or not, to its
+// leader. In standby only half of a pair does, its power and presets, while it follows:
+// woken alone, it played a source of its own on one side, out of step with the pair, and
+// stayed so when the leader came on.
+//
+//nolint:revive // flag-parameter: standby is the state the key was pressed in
+func (s *Server) ForwardsKey(key string, standby bool) bool {
+	if !standby {
+		return s.keyAllowed(key)
+	}
+
+	return s.paired() && slices.Contains(pairKeys(), key) && s.following()
+}
 
 // postKey applies a transport key a follower forwarded. POST /api/key {"key":"NEXT_TRACK"}.
+// With wake, POWER only switches on a speaker in standby: half of a pair pressed it in
+// standby, and a leader that already plays, which that half has not joined yet, stays on.
 func (s *Server) postKey(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Key string `json:"key"`
+		Key  string `json:"key"`
+		Wake bool   `json:"wake"`
 	}
 
 	err := decodeJSON(w, r, maxRequestBody, &body)
@@ -67,8 +84,11 @@ func (s *Server) postKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A wake for a speaker that already plays presses nothing.
+	awake := body.Wake && body.Key == keyPower && !s.inStandby(r.Context())
+
 	skipped, err := s.skipPodcast(r.Context(), body.Key)
-	if !skipped {
+	if !skipped && !awake {
 		err = s.backend.Key(r.Context(), body.Key)
 	}
 
@@ -82,8 +102,12 @@ func (s *Server) postKey(w http.ResponseWriter, r *http.Request) {
 }
 
 // ForwardKey sends a transport key to the leader this speaker follows. An error means
-// there is no leader or it did not take the key, and the caller acts locally.
-func (s *Server) ForwardKey(ctx context.Context, key string) error {
+// there is no leader or it did not take the key, and the caller acts locally. Power from
+// standby goes as a wake (postKey); this half joins the leader at the next WatchLeaderPower
+// tick.
+//
+//nolint:revive // flag-parameter: standby is the state the key was pressed in
+func (s *Server) ForwardKey(ctx context.Context, key string, standby bool) error {
 	host, _ := s.Follow()
 	if host == "" {
 		return errNotFollowing
@@ -92,7 +116,12 @@ func (s *Server) ForwardKey(ctx context.Context, key string) error {
 	ctx, cancel := context.WithTimeout(ctx, forwardKeyTimeout)
 	defer cancel()
 
-	body, err := json.Marshal(map[string]string{"key": key})
+	payload := map[string]any{"key": key}
+	if key == keyPower && standby {
+		payload["wake"] = true
+	}
+
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("key body: %w", err)
 	}
