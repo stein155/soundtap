@@ -4,6 +4,8 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
+import { loadLanguage, makeT } from '../../../../lib/i18n';
+import { LANGS } from '../../../../lib/i18n/langs';
 import * as api from '../../../../lib/api';
 import type { SelfTest } from '../../../../lib/types';
 import { SelfTestNotice } from '.';
@@ -59,6 +61,24 @@ describe('SelfTestNotice', () => {
     expect(container.textContent).toContain('Alarms wait for it');
     expect(container.textContent).toContain('Spotify Connect keeps stopping. SoundTap tries again');
     expect(container.textContent).not.toContain('The sound did not start');
+  });
+
+  // The settings line asks for the support bundle as the checks do, by the name of its button,
+  // not a word of its own.
+  it('asks for the support bundle in the words of the checks, in every language', async () => {
+    vi.mocked(api.getSelfTest).mockResolvedValue(
+      result({ checks: [{ id: 'settings', status: 'fail' }] })
+    );
+    for (const { code } of LANGS) {
+      await loadLanguage(code);
+      const t = makeT(code);
+      const { findByText, container, unmount } = renderWithI18n(<SelfTestNotice speaker="hall" />, {
+        lang: code,
+      });
+      await findByText(t('selfTestFailed', { version: '0.1.0-alpha.46' }));
+      expect(container.textContent, code).toContain(t('checkDo_report'));
+      unmount();
+    }
   });
 
   it('goes away on OK and tells the speaker it was seen', async () => {
