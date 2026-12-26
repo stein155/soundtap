@@ -64,6 +64,16 @@ export const sourcesIcons = {
       </>
     ),
   },
+  // A Cast device: a screen with the waves going to it from its corner.
+  cast: {
+    svg: line('2'),
+    body: (
+      <>
+        <path d="M3 9V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
+        <path d="M3 13a7 7 0 0 1 7 7M3 17a3 3 0 0 1 3 3M3 20h.01" />
+      </>
+    ),
+  },
   spotify: {
     svg: { viewBox: '0 0 24 24' },
     body: (

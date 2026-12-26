@@ -2,11 +2,12 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../test/render';
 import { multiroomClient, room } from '../../../hooks/testFixtures';
 import * as multiroom from '../../../lib/api/multiroom';
 import type { MultiroomClient } from '../../../lib/types';
+import { Icon, type IconName } from '../../atoms/Icon';
 import { Others } from './Others';
 
 vi.mock('../../../lib/api/multiroom', () => ({
@@ -125,6 +126,26 @@ describe('Others', () => {
     expect(view.getByRole('switch', { name: /Telefoon/u })).toBeChecked();
     expect(view.getByRole('switch', { name: /werkkamer/u })).not.toBeChecked();
     expect(view.queryByRole('switch', { name: /keuken/u })).toBeNull();
+  });
+
+  it('draws each kind of device with its own picture', async () => {
+    vi.mocked(multiroom.getMultiroom).mockResolvedValue([own, phone, airplay, cast, headphones]);
+    const view = renderWithI18n(<Others lead={btLead} />);
+    await open(view);
+    const drawing = (name: IconName) => {
+      const Picture = Icon[name];
+      return render(<Picture />).container.querySelector('svg')?.innerHTML;
+    };
+    // The first picture in the row of the device's switch.
+    const pictureOf = (name: RegExp) => {
+      let row: HTMLElement | null = view.getByRole('switch', { name });
+      while (row?.querySelector('svg') === null) row = row.parentElement;
+      return row?.querySelector('svg')?.innerHTML;
+    };
+    expect(pictureOf(/Telefoon/u)).toBe(drawing('speaker'));
+    expect(pictureOf(/Keukenradio/u)).toBe(drawing('airplay'));
+    expect(pictureOf(/Badkamer/u)).toBe(drawing('cast'));
+    expect(pictureOf(/Koptelefoon/u)).toBe(drawing('bluetooth'));
   });
 
   it('adds a device to the group and takes it out on the leader', async () => {

@@ -32,6 +32,7 @@ import { useOthers, type OthersCalls } from './useOthers';
 const PICTURE: Partial<Record<string, IconName>> = {
   snapcast: 'speaker',
   airplay: 'airplay',
+  cast: 'cast',
   bluetooth: 'bluetooth',
 };
 
