@@ -69,10 +69,10 @@ type backupSpeaker struct {
 }
 
 type backupSettings struct {
-	Name     string         `json:"name"`
-	Language string         `json:"language"`
-	Audio    settings.Audio `json:"audio"`
-	MQTT     backupMQTT     `json:"mqtt"`
+	Name     string      `json:"name"`
+	Language string      `json:"language"`
+	Audio    backupAudio `json:"audio"`
+	MQTT     backupMQTT  `json:"mqtt"`
 	// Absent from files exported before these were added; a restore of such a file
 	// leaves the speaker's own values alone.
 	Display *settings.Display `json:"display,omitempty"`
@@ -92,6 +92,14 @@ type backupSettings struct {
 	// CrashReports is the owner's opt-in (ADR 0126); absent keeps the speaker's own. The
 	// crashes already reported or dismissed stay with the speaker they happened on.
 	CrashReports *bool `json:"crashReports,omitempty"`
+}
+
+// backupAudio is settings.Audio with the maximum volume always written: absent, in a file
+// from before it, a restore leaves the speaker's own, where 0 would lift the owner's limit.
+type backupAudio struct {
+	settings.Audio
+
+	MaxVolume *int `json:"maxVolume"`
 }
 
 // backupMQTT mirrors settings.MQTT minus Password.
@@ -136,7 +144,7 @@ func (s *Server) exportBackup(w http.ResponseWriter, r *http.Request) {
 		Settings: backupSettings{
 			Name:     set.Name,
 			Language: set.Language,
-			Audio:    set.Audio,
+			Audio:    backupAudio{Audio: set.Audio, MaxVolume: &set.Audio.MaxVolume},
 			MQTT: backupMQTT{
 				Enabled: set.MQTT.Enabled, Host: set.MQTT.Host, Port: set.MQTT.Port,
 				Username: set.MQTT.Username, BaseTopic: set.MQTT.BaseTopic,
@@ -361,7 +369,13 @@ func (bs *backupSettings) applyTo(next *settings.Settings, name string) {
 		next.Language = bs.Language
 	}
 
-	next.Audio = bs.Audio
+	top := next.Audio.MaxVolume
+	next.Audio = bs.Audio.Audio
+
+	next.Audio.MaxVolume = top
+	if bs.Audio.MaxVolume != nil {
+		next.Audio.MaxVolume = *bs.Audio.MaxVolume
+	}
 
 	next.Audio.AutoOff = settings.NormalizeAutoOff(bs.Audio.AutoOff)
 	if d := bs.Display; d != nil {
@@ -420,7 +434,7 @@ func (s *Server) applyRestoredLive(
 	}
 
 	// Before the volume, which it may hold down.
-	try("maximum volume", s.applyMaxVolume(ctx, restored.Audio.MaxVolume))
+	try("maximum volume", s.applyMaxVolume(ctx, s.settings.Get().Audio.MaxVolume))
 
 	if a := restored.Audio; a.HasVolume {
 		// Live as well as stored: the prefs saver persists whatever the speaker plays at,
