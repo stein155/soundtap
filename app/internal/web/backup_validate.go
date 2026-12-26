@@ -96,8 +96,31 @@ func (b *backup) validate() error {
 	return validatePresets(b.Presets)
 }
 
+// dropLocalZones leaves out a "Local" zone, which the settings took before they refused it:
+// the restore keeps the speaker's own clock, and an alarm without a zone rings at the time
+// it did (Local is the speaker's system zone, the zone an alarm without one falls back to).
+func (bs *backupSettings) dropLocalZones() {
+	const local = "Local"
+
+	if bs.Display != nil && bs.Display.Timezone == local {
+		bs.Display = nil
+	}
+
+	if bs.Alarm != nil && bs.Alarm.Timezone == local {
+		bs.Alarm.Timezone = ""
+	}
+
+	for i := range bs.Alarms {
+		if bs.Alarms[i].Timezone == local {
+			bs.Alarms[i].Timezone = ""
+		}
+	}
+}
+
 // validate checks the settings a backup carries, as the settings API would.
 func (bs *backupSettings) validate() error { //nolint:gocognit,cyclop // moved unchanged
+	bs.dropLocalZones()
+
 	// A name nobody sees, which a speaker took before NormalizeName refused it, is left out:
 	// the restore keeps the speaker's own name.
 	if bs.Name != "" {

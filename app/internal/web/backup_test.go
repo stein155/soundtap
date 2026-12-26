@@ -1107,3 +1107,30 @@ func TestAnInvisibleNameIsRefusedAndARestoreKeepsTheName(t *testing.T) {
 		t.Fatalf("after restore: %s", got)
 	}
 }
+
+// A backup taken while the API still took "Local" as a zone restores without it: the
+// speaker keeps its own clock, and an alarm without a zone rings at the same time as before.
+func TestRestoreLeavesOutALocalZone(t *testing.T) {
+	t.Parallel()
+
+	srv, _, _ := newServerSrv(t)
+	handler := srv.Handler()
+
+	zones := `{"display":{"timezone":"Europe/Amsterdam"},"alarm":{"time":"07:00","timezone":"Europe/Amsterdam"}}`
+	do(t, handler, "PUT", "/api/settings", zones)
+	saved := do(t, handler, "GET", "/api/backup", "").Body.String()
+
+	local := strings.ReplaceAll(saved, `"timezone":"Europe/Amsterdam"`, `"timezone":"Local"`)
+	if local == saved {
+		t.Fatal("backup carries no zone")
+	}
+
+	if rec := do(t, handler, "POST", "/api/restore", local); rec.Code != 200 {
+		t.Fatalf("restore with a Local zone: %d %s", rec.Code, rec.Body)
+	}
+
+	got := do(t, handler, "GET", "/api/settings", "").Body.String()
+	if strings.Contains(got, `"Local"`) || !strings.Contains(got, `"timezone":"Europe/Amsterdam"`) {
+		t.Fatalf("after restore: %s", got)
+	}
+}
