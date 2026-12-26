@@ -1941,6 +1941,57 @@ func TestOneBluetoothAtATime(t *testing.T) {
 	}
 }
 
+// A found device that may not be switched on is not kept: it stays a found row, and leaves
+// the list with the search. Kept, a Bluetooth device would stay unpaired after BlueZ forgot
+// it, and say "Not responding" whenever it is switched on.
+func TestRefusedOutputIsNotKept(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+	btOn(t, hub)
+
+	err := hub.SetMember(btPhones, true)
+	if !errors.Is(err, ErrOneBluetooth) {
+		t.Fatalf("a second Bluetooth output: %v", err)
+	}
+
+	plain := map[string]string{"et": "0"}
+	env.instances = []mdns.Instance{instance("0000000000ff", "Hall", "192.168.1.41:7000", plain)}
+
+	for i := range MaxOn - 1 {
+		room := fmt.Sprintf("00000000000%d", i+1)
+		env.instances = append(env.instances, instance(room, "Room "+room, "192.168.1.40:7000", plain))
+	}
+
+	hub.scan(t.Context())
+
+	for i := range MaxOn - 1 {
+		err = hub.SetMember(fmt.Sprintf("airplay-00000000000%d", i+1), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	err = hub.SetMember("airplay-0000000000ff", true)
+	if !errors.Is(err, ErrFull) {
+		t.Fatalf("a fifth output: %v", err)
+	}
+
+	if kept := hub.Devices(); slices.ContainsFunc(kept, func(d Device) bool {
+		return d.ID == btPhones || d.ID == "airplay-0000000000ff"
+	}) {
+		t.Errorf("a refused output was kept: %+v", kept)
+	}
+
+	env.advance(btFoundFor)
+	hub.keep(t.Context())
+
+	if hub.Has(btPhones) {
+		t.Errorf("the refused Bluetooth device is still listed after BlueZ forgot it: %+v", rowOf(t, hub, btPhones))
+	}
+}
+
 // While a phone plays to this speaker over Bluetooth, the Bluetooth output rests and its row
 // says why; it plays again when the phone is done.
 func TestBluetoothRestsWhileAPhonePlays(t *testing.T) {
