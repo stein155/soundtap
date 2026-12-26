@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -85,6 +86,55 @@ func TestProxyForwardsOnlyToTheAnnouncedSpeaker(t *testing.T) {
 		if wantHits := map[bool]int{true: 1, false: 0}[testCase.want == http.StatusOK]; hits != wantHits {
 			t.Errorf("peer answering %s: %d forwarded requests, want %d", testCase.answer, hits, wantHits)
 		}
+	}
+}
+
+// Two speakers that swap addresses (a router that restarted) leave the proxy's check of the
+// old address behind. Another speaker announced there, or a probe that finds the speaker
+// gone from it, makes the proxy ask /api/info again, so the request is not forwarded to
+// the speaker that took the address.
+func TestProxyChecksAnAddressAgainAfterASwap(t *testing.T) {
+	t.Parallel()
+
+	for name, swap := range map[string]func(*Server, Device){
+		"another speaker announced": func(srv *Server, keuken Device) {
+			zolder := keuken
+			zolder.ID, zolder.Name = "SN-zolder", "Zolder"
+			srv.SetDevice(zolder)
+		},
+		"a probe found it gone": func(srv *Server, _ Device) {
+			srv.peerGone = func(Device) bool { return true }
+			srv.probePeers(t.Context())
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var hits atomic.Int32
+
+			answer := atomic.Value{}
+			answer.Store(`{"id":"SN-keuken"}`)
+
+			srv, deviceID := proxyTo(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/info" {
+					_, _ = io.WriteString(w, answer.Load().(string))
+
+					return
+				}
+
+				hits.Add(1)
+			}))
+
+			keuken := srv.devices.by[deviceID].device
+
+			answer.Store(`{"id":"SN-zolder"}`)
+			swap(srv, keuken)
+
+			rec := proxyRequest(t, srv, "GET", "/api/devices/"+deviceID+"/api/volume")
+			if rec.Code == http.StatusOK || hits.Load() != 0 {
+				t.Fatalf("status %d, %d requests forwarded to the speaker that took the address", rec.Code, hits.Load())
+			}
+		})
 	}
 }
 
