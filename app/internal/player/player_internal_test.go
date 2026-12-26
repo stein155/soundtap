@@ -222,7 +222,7 @@ func TestRunPlayerUPnPTrackEndIsNotADrop(t *testing.T) {
 // An episode whose decoder exits 0 is told as ended either way; as broken off when ffmpeg's
 // last words were those of ffmpeg 9.1 on a connection closed mid-file (a stand-in server
 // that cut it at a third, playbackInput's options), not when the file itself ran out, also
-// after a reconnect that got the rest.
+// after a reconnect that got the rest. The end is told once the Mixer has played it out.
 func TestRunPlayerTellsAnEpisodeThatBrokeOff(t *testing.T) {
 	t.Parallel()
 
@@ -237,6 +237,8 @@ func TestRunPlayerTellsAnEpisodeThatBrokeOff(t *testing.T) {
 	} {
 		cfg := testConfig()
 		spawns := fakeDecoder(t, cfg, script)
+		playedOut := make(chan struct{})
+		cfg.MarkStreamEnd = func() <-chan struct{} { return playedOut }
 		speakerState := startPlayerWith(t, nil, cfg)
 
 		err := speakerState.PlayPodcast(t.Context(), &podcasts.Track{
@@ -248,6 +250,13 @@ func TestRunPlayerTellsAnEpisodeThatBrokeOff(t *testing.T) {
 		}
 
 		nextSpawn(t, spawns, 2*time.Second)
+		time.Sleep(100 * time.Millisecond)
+
+		if left := speakerState.TakePodcasts(); len(left) != 0 {
+			t.Errorf("%q: told %+v before it played out", script, left)
+		}
+
+		close(playedOut)
 		waitStatus(t, speakerState, playStopped)
 
 		left := speakerState.TakePodcasts()
