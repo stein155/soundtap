@@ -28,7 +28,7 @@ import { HomeOverlays } from './HomeOverlays';
 import { PageLoading } from './PageLoading';
 import { SourcePage } from './loadSourcePage';
 import { PlayerDock } from './PlayerDock';
-import { PlayerLayers } from './PlayerLayers';
+import { PlayerLayers } from './loadPlayerLayers';
 import { holdRecent } from './holdRecent';
 import { useSideNav } from './sideNav';
 import { useLayers, type Layers } from './useLayers';

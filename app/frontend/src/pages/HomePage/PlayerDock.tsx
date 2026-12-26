@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ReactElement } from 'react';
+import { Suspense, type ReactElement } from 'react';
 import { Dock } from '../../components/organisms/Dock';
-import { VolumePanel } from '../../components/organisms/VolumePanel';
+import { VolumePanel } from '../../components/organisms/VolumePanel/loadVolumePanel';
 import {
   UpdateNotice,
   useUpdateNotice,
@@ -60,14 +60,16 @@ export function PlayerDock({
         onSpeaker={() => layers.show('speakers')}
         onVolume={() => layers.show('volume')}
       />
-      <VolumePanel
-        open={layers.open.volume}
-        onClose={() => layers.hide('volume')}
-        name={groupName(lead, members)}
-        group={[lead, ...members]}
-        volume={volume}
-        onMute={onMute}
-      />
+      <Suspense fallback={null}>
+        <VolumePanel
+          open={layers.open.volume}
+          onClose={() => layers.hide('volume')}
+          name={groupName(lead, members)}
+          group={[lead, ...members]}
+          volume={volume}
+          onMute={onMute}
+        />
+      </Suspense>
     </>
   );
 }

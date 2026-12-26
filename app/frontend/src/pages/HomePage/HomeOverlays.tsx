@@ -3,13 +3,13 @@
 
 import { Suspense, useState, type ReactNode, type ReactElement } from 'react';
 import { ConnectionBanner } from '../../components/molecules/ConnectionBanner';
-import { ErrorPage } from '../../components/molecules/ErrorPage';
+import { ErrorPage } from '../../components/molecules/ErrorPage/loadErrorPage';
 import { OfflineCard } from '../../components/organisms/OfflinePage';
 import { useLostSince } from './useLongLost';
 import { PressHere } from '../../components/molecules/PressPrompt/here';
 import { Toast } from '../../components/molecules/Toast';
 import { TopLayer } from '../../components/molecules/TopLayer';
-import { DrawerMenu } from '../../components/organisms/DrawerMenu';
+import { DrawerMenu } from '../../components/organisms/DrawerMenu/loadDrawerMenu';
 import { UpdateScreen } from '../../components/organisms/settings/UpdateSettings/UpdateScreen';
 import { useGoingBack, useShownTrial, useTrials, useTrialWatch } from '../../hooks/trials';
 import type { useErrorReporter } from '../../hooks/useErrorReporter';
@@ -26,7 +26,7 @@ interface HomeOverlaysProps {
   readonly layers: Layers;
   readonly selected: SelectedRoom;
   readonly errors: ReturnType<typeof useErrorReporter>;
-  // The layers of the selected room's player.
+  // The layers of the selected room's player, which load just after the first page.
   readonly children: ReactNode;
 }
 
@@ -112,17 +112,23 @@ export function HomeOverlays({
   return (
     <>
       <Notices lead={lead} lost={live.unreachable} layers={layers} errors={errors} />
-      <ErrorPage
-        open={errors.blocked.open}
-        message={errors.blocked.text}
-        onClose={errors.dismissBlocked}
-      />
-      <DrawerMenu
-        open={open.drawer && drawer}
-        onClose={() => hide('drawer')}
-        {...navTargets(layers)}
-      />
-      <NotifyContext.Provider value={errors.notify}>{children}</NotifyContext.Provider>
+      <Suspense fallback={null}>
+        <ErrorPage
+          open={errors.blocked.open}
+          message={errors.blocked.text}
+          onClose={errors.dismissBlocked}
+        />
+      </Suspense>
+      <Suspense fallback={null}>
+        <DrawerMenu
+          open={open.drawer && drawer}
+          onClose={() => hide('drawer')}
+          {...navTargets(layers)}
+        />
+      </Suspense>
+      <NotifyContext.Provider value={errors.notify}>
+        <Suspense fallback={null}>{children}</Suspense>
+      </NotifyContext.Provider>
       <UpdateScreen rooms={selected.rooms} onOther={() => layers.show('speakers')} />
       <Trial selected={selected} errors={errors} layers={layers} />
     </>

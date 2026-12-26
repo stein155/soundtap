@@ -84,7 +84,9 @@ export function later<P extends object>(
 }
 
 // The same for a part that is likely opened soon: fetched once the first page had its turn, or
-// when it is opened before that.
+// when it is opened before that. A part drawn all the time (a layer that starts closed) has no
+// next opening to fetch it again: when its script did not arrive it says so where it stands
+// until the page is reloaded, which is what it offers.
 export function soon<P extends object>(load: () => Promise<Loaded<P>>): (props: P) => ReactElement {
   setTimeout(() => {
     load().catch(() => null);
