@@ -114,9 +114,10 @@ const volumeMaxBody = 1 << 10
 
 // setVolume sets this speaker's volume. With "group": true -- the UI's group slider,
 // never a per-room one -- and the owner's syncVolume preference on, the followers move
-// by the same step (groupprefs.go). A group level may lie past 0..100: the leader stops
-// at the bound, but the step it asks of the followers is the full one, so a leader at
-// 100 can still bring a quieter follower up.
+// by the same step (groupprefs.go). On a stereo pair's leader the group slider, and the
+// Spotify app's slider too, move the partner whatever syncVolume says. A group level may
+// lie past 0..100: the leader stops at the bound, but the step it asks of the followers is
+// the full one, so a leader at 100 can still bring a quieter follower up.
 func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Volume *int   `json:"volume"`

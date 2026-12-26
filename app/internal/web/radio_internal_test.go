@@ -1277,6 +1277,10 @@ func TestSpotifySliderMovesTheWholePair(t *testing.T) {
 			if va, _, _ := partner.snapshot(); va != want {
 				t.Fatalf("partner at %d, want %d", va, want)
 			}
+
+			if vb, _, _ := fixture.followerB.snapshot(); vb != 95 {
+				t.Fatalf("plain follower at %d, want 95: syncVolume is off", vb)
+			}
 		})
 	}
 }
