@@ -609,12 +609,18 @@ func (s *Service) track(address string, feed *Feed, episode *Episode, heard map[
 	return track
 }
 
-// track is the episode as its progress remembers it.
+// track is the episode as its progress remembers it. An unfinished one kept with its place for
+// its length, as the speaker did for a feed that gives none, has no known length.
 func (p *Progress) track() *Track {
+	length := p.DurationMs
+	if length <= p.PositionMs {
+		length = 0
+	}
+
 	return &Track{
 		Feed: p.Feed, Episode: p.ID, URL: p.URL, Title: p.Title, Show: p.Show, Art: p.Art,
 		Start:    time.Duration(p.PositionMs) * time.Millisecond,
-		Duration: time.Duration(p.DurationMs) * time.Millisecond,
+		Duration: time.Duration(length) * time.Millisecond,
 	}
 }
 
