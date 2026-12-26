@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -1146,4 +1147,46 @@ func TestResumeNotDuringAnInstall(t *testing.T) { //nolint:paralleltest // swaps
 	}
 
 	install.Unlock()
+}
+
+// Right after syslogd moved a full log to soundtap.log.0 and started an empty one, the save
+// takes the rest of its lpmLogKeep bytes from the moved copy: the reboot's cause is there.
+func TestCopyTailReachesIntoTheRotatedLog(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "soundtap.log"), filepath.Join(dir, "current-boot.log")
+	old := bytes.Repeat([]byte("old line\n"), lpmLogKeep/4)
+	live := []byte("fresh line\n")
+
+	if os.WriteFile(src+".0", old, 0o600) != nil || os.WriteFile(src, live, 0o600) != nil {
+		t.Fatal("writing the logs")
+	}
+
+	err := copyTail(src, dst, lpmLogKeep)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := append(old[len(old)-(lpmLogKeep-len(live)):], live...)
+	if saved, _ := os.ReadFile(dst); !bytes.Equal(saved, want) {
+		t.Fatalf("saved %d bytes, want %d ending in the live log", len(saved), len(want))
+	}
+}
+
+// A FIFO in place of the rotated log is not read: opening it would wait for a writer.
+func TestCopyTailSkipsAFIFOForTheRotatedLog(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "soundtap.log"), filepath.Join(dir, "current-boot.log")
+
+	if syscall.Mkfifo(src+".0", 0o600) != nil || os.WriteFile(src, []byte("line\n"), 0o600) != nil {
+		t.Fatal("writing the logs")
+	}
+
+	err := copyTail(src, dst, lpmLogKeep)
+	if saved, _ := os.ReadFile(dst); err != nil || string(saved) != "line\n" {
+		t.Fatalf("saved %q, %v", saved, err)
+	}
 }
