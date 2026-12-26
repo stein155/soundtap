@@ -308,9 +308,9 @@ func (h *Hub) scan(ctx context.Context) {
 }
 
 // put adds dev to found. Of two that announce one id, the one at the kept output's address
-// stays: another may be anybody on the network. The caller holds mu.
+// stays, on whatever port: another may be anybody on the network. The caller holds mu.
 func (h *Hub) put(found map[string]Device, dev *Device) {
-	if kept, ok := h.devices[dev.ID]; ok && kept.Addr.IsValid() && found[dev.ID].Addr == kept.Addr {
+	if kept, ok := h.devices[dev.ID]; ok && kept.Addr.IsValid() && found[dev.ID].Addr.Addr() == kept.Addr.Addr() {
 		return
 	}
 
@@ -318,12 +318,14 @@ func (h *Hub) put(found map[string]Device, dev *Device) {
 }
 
 // follow takes in where a search found the kept output dev. At its address it takes the
-// name and the encryption it announces. At another it is not followed: anybody on the
-// network can announce its id, and that must not take the sound elsewhere unseen. It is
-// switched off and marked moved, until the user switches it on there. The caller holds mu.
+// port, the name and the encryption it announces: a Cast speaker group takes a new port
+// whenever the device that leads it changes or restarts. At another address it is not
+// followed: anybody on the network can announce its id, and that must not take the sound
+// elsewhere unseen. It is switched off and marked moved, until the user switches it on
+// there. The caller holds mu.
 func (h *Hub) follow(dev *device, seen *Device) {
-	if !dev.Addr.IsValid() {
-		dev.Addr, h.dirty = seen.Addr, true // never found before: nothing to keep to
+	if !dev.Addr.IsValid() || seen.Addr.Addr() == dev.Addr.Addr() && seen.Addr != dev.Addr {
+		dev.Addr, h.dirty = seen.Addr, true // never found before, or only its port moved
 	}
 
 	if seen.Addr != dev.Addr {

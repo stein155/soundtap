@@ -1143,6 +1143,43 @@ func TestKeptOutputDoesNotFollowItsID(t *testing.T) {
 	}
 }
 
+// A kept output that announces itself at its own address on another port is the same device:
+// a Cast speaker group takes a new port whenever the device that leads it changes or
+// restarts. It stays on and plays at the new port, where an announcement only another
+// address carries still counts as moved.
+func TestKeptOutputFollowsANewPortAtItsAddress(t *testing.T) {
+	t.Parallel()
+
+	group := "0123456789abcdef0123456789abcdef"
+	output := "cast-" + group
+	hub, env := newHub(t, "")
+	env.casts = []mdns.Instance{castInstance(group, "Downstairs", "192.168.1.30:32187")}
+
+	hub.scan(t.Context())
+
+	err := hub.SetMember(output, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	env.mu.Lock()
+	env.casts = []mdns.Instance{
+		castInstance(group, "Downstairs", "192.168.1.66:8009"),
+		castInstance(group, "Downstairs", "192.168.1.30:32211"),
+	}
+	env.mu.Unlock()
+
+	hub.scan(t.Context())
+
+	if row := rowOf(t, hub, output); !row.Member || row.State == StateMoved || row.IP != "192.168.1.30" {
+		t.Fatalf("at a new port of its own address: %+v", row)
+	}
+
+	if got := hub.Devices()[0].Addr.Port(); got != 32211 {
+		t.Fatalf("dialled at port %d, want 32211", got)
+	}
+}
+
 // A Cast device gets the mix as it is, from the newest block: it keeps seconds of its own,
 // and its row says it plays late. Once it says it keeps less than the leader's delay, the
 // rest is held back here, and it plays with the group.
