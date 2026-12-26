@@ -48,6 +48,30 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 vi.mock('../../ui/tokens', () => {
   throw new Error('a widget read the tokens');
 });
+// The phone's picture loader: it fetches the picture and fails on a drawing, which it cannot
+// read; what it makes of a picture is the phone's.
+const read = vi.hoisted(() => ({ sizes: [] as unknown[] }));
+vi.mock('expo-image-manipulator', () => ({
+  SaveFormat: { PNG: 'png' },
+  ImageManipulator: {
+    manipulate: (url: string, size: unknown) => {
+      read.sizes.push(size);
+      const picture = {
+        saveAsync: async () => Promise.resolve({ base64: 'cG5n' }),
+        release: () => undefined,
+      };
+      const context = {
+        renderAsync: async () => {
+          const res = await fetch(url);
+          if (res.headers.get('Content-Type') !== 'image/png') throw new Error('not a picture');
+          return picture;
+        },
+        release: () => undefined,
+      };
+      return { ...context, resize: () => context };
+    },
+  },
+}));
 vi.mock('../../lib/origin', async () => import('../../lib/origin.native'));
 vi.mock('../../lib/storage', async (web) => ({
   ...(await web<object>()),
@@ -83,16 +107,13 @@ let away = false;
 let unlisted = false;
 let drawing = false;
 let attic = false;
+let large = false;
 
-// A logo. Node's Response hands out Node's Blob, which jsdom's FileReader refuses as not its
-// own; covers.ts takes that for a picture that did not come, keeps none and asks again. On the
-// phone, fetch and FileReader are React Native's, one pair; here the picture is jsdom's Blob.
-const logo = () => {
-  const type = drawing ? 'image/svg+xml' : 'image/png';
-  return Object.assign(new Response(null, { headers: { 'Content-Type': type } }), {
-    blob: async () => Promise.resolve(new Blob(['png'], { type })),
+// A logo, or a podcast's cover of half a megabyte.
+const logo = () =>
+  new Response(large ? 'p'.repeat(500_000) : 'png', {
+    headers: { 'Content-Type': drawing ? 'image/svg+xml' : 'image/png' },
   });
-};
 
 function answer(url: string, method: string): Response {
   if (url.startsWith('http://logos/')) return logo();
@@ -140,6 +161,8 @@ beforeEach(() => {
   asked = [];
   sent = [];
   drawing = false;
+  large = false;
+  read.sizes = [];
   now = { source: 'STANDBY', standby: true };
   away = false;
   unlisted = false;
@@ -315,6 +338,19 @@ describe('a widget on the home screen', () => {
     await send({ widgetAction: 'WIDGET_ADDED' });
     await send({ widgetAction: 'WIDGET_UPDATE' });
     expect(asked.filter((a) => a === 'GET http://logos/fip.png')).toHaveLength(1);
+    const images = elements(last(1)).filter((e) => e.type === 'image');
+    expect(images.map((e) => e.props['image'])).toEqual([
+      expect.stringMatching(/^data:image\/png/u),
+    ]);
+  });
+
+  it('draws a cover that comes large, as a podcast cover does, read at its size', async () => {
+    large = true;
+    await send({ widgetAction: 'WIDGET_ADDED' });
+    expect(read.sizes).not.toEqual([]);
+    expect(new Set(read.sizes.map((size) => JSON.stringify(size)))).toEqual(
+      new Set(['{"maxWidth":168}'])
+    );
     const images = elements(last(1)).filter((e) => e.type === 'image');
     expect(images.map((e) => e.props['image'])).toEqual([
       expect.stringMatching(/^data:image\/png/u),

@@ -19,7 +19,6 @@
     // What Metro takes on an iPhone alone, and the widgets iOS draws outside the app.
     "src/native/widget/index.ios.ts",
     "src/native/widget/screen.ios.ts",
-    "src/native/widget/picture.ios.ts",
     "src/native/widget/ios/player.tsx",
     "src/native/widget/ios/presets.tsx"
   ]

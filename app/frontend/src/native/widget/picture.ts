@@ -1,32 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-const WAIT_MS = 5000;
-// Room for a large album cover; a logo is a few kilobytes.
-const MOST_BYTES = 400_000;
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Platform } from 'react-native';
+import { pictureAddress } from '../pictureAddress';
 
-const asData = async (blob: Blob) =>
-  new Promise<string>((done, fail) => {
-    const reader = new FileReader();
-    reader.onload = () => done(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => fail(new Error('unreadable picture'));
-    reader.readAsDataURL(blob);
-  });
+// Three pixels to a point (iOS) or dp (Android) on the largest cover a widget has. A widget
+// gets its pictures as text and has little memory, so they are made small here; a podcast's
+// cover comes thousands of pixels wide.
+const SIDE = Platform.OS === 'ios' ? 120 : 168;
 
-// One picture as data; null for one that does not come, is too large, or is a drawing (SVG),
-// which Android's bitmaps cannot show. picture.ios.ts is the iPhone's.
+// One picture as data; null for one that does not come or that the phone cannot read, such
+// as a drawing (SVG). It is read at the widget's size: a full cover would take tens of MB.
 export async function loadPicture(url: string): Promise<string | null> {
-  const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), WAIT_MS);
+  const context = ImageManipulator.manipulate(pictureAddress(url), { maxWidth: SIDE });
   try {
-    const res = await fetch(url, { signal: stop.signal });
-    const type = res.headers.get('Content-Type') ?? '';
-    if (!res.ok || !/^image\/(?!svg)/u.test(type)) return null;
-    const blob = await res.blob();
-    return blob.size > MOST_BYTES ? null : await asData(blob);
+    const image = await context.resize({ width: SIDE }).renderAsync();
+    try {
+      const { base64 } = await image.saveAsync({ format: SaveFormat.PNG, base64: true });
+      return base64 === undefined ? null : `data:image/png;base64,${base64}`;
+    } finally {
+      image.release();
+    }
   } catch {
     return null;
   } finally {
-    clearTimeout(timer);
+    context.release();
   }
 }
