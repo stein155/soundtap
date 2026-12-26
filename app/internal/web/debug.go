@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -66,6 +67,7 @@ func (s *Server) debugText(r *http.Request) string {
 	s.writeDebugSelfTest(&out)
 	s.writeDebugAudio(&out, r)
 	s.writeDebugSnapcast(&out, r)
+	s.writeDebugOutputs(&out)
 	out.WriteString("\n== discovery ==\n")
 	s.writeDiscoveryDebug(&out)
 
@@ -413,6 +415,25 @@ func (s *Server) writeDebugSnapcast(out *strings.Builder, r *http.Request) {
 	}
 
 	fmt.Fprintf(out, "status     : %d groups, %d clients, %d connected\n", len(status.Groups), clients, connected)
+}
+
+// writeDebugOutputs lists the AirPlay, Cast and Bluetooth devices of the Group page, kept
+// and found, with what the page shows of each. Not their names: an owner names headphones
+// after a person, and the id says which row a log line is about.
+func (s *Server) writeDebugOutputs(out *strings.Builder) {
+	if s.outputs == nil {
+		return
+	}
+
+	out.WriteString("\n== other devices ==\n")
+
+	rows := s.outputs.Rows()
+	for i := range rows {
+		row := &rows[i]
+		fmt.Fprintf(out, "output     : %s %s on=%v state=%s there=%v volume=%d muted=%v delay=%dms\n",
+			row.ID, row.Kind, row.Member, cmp.Or(row.State, "found"), row.Connected, row.Percent, row.Muted,
+			row.DelayMS)
+	}
 }
 
 // kernelMessagePrefixes are the subsystems whose failures never reach a userspace log.
