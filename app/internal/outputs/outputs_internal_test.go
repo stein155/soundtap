@@ -940,6 +940,65 @@ func TestUnreachableSearchedOnlyWhilePlaying(t *testing.T) {
 	}
 }
 
+// An output that stays away while the speaker plays is searched for less and less often,
+// up to once a minute: a search every 10 s went on for as long as the music played. One
+// that comes back at another address is still found within that minute.
+func TestUnreachableSearchedLessOften(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+
+	err := hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	env.mu.Lock()
+	env.instances = env.instances[1:] // the kitchen is gone from the network
+	env.mu.Unlock()
+	env.failDials(errNoRoute)
+
+	step := func() {
+		env.advance(5 * time.Second)
+		hub.TapMix(block(1))
+		hub.keep(t.Context())
+		eventually(t, func() bool {
+			hub.mu.Lock()
+			defer hub.mu.Unlock()
+
+			return !hub.scanning && !hub.devices[kitchen].dialing
+		})
+	}
+
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StateUnreachable })
+
+	before := env.scans.Load()
+
+	for range 120 { // 10 minutes
+		step()
+	}
+
+	// Two searches each time: AirPlay and Cast.
+	if n := (env.scans.Load() - before) / 2; n > 20 {
+		t.Fatalf("%d searches in 10 minutes for an output that stays away", n)
+	}
+
+	env.mu.Lock()
+	env.instances = append(env.instances,
+		instance("AABBCCDDEEFF", "Kitchen", "192.168.1.30:7000", map[string]string{"et": "0,4"}))
+	env.mu.Unlock()
+
+	for range 13 { // a minute and a step
+		step()
+	}
+
+	if row := rowOf(t, hub, kitchen); row.State != StateMoved {
+		t.Fatalf("not found a minute after it came back: row %+v", row)
+	}
+}
+
 // lockedLog is a log the dial goroutines may write to while the test reads it.
 type lockedLog struct {
 	mu  sync.Mutex
