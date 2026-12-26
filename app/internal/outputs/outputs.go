@@ -215,6 +215,10 @@ type Hub struct {
 	// saveMu holds a write of the file, and closed (Close) stops the next ones.
 	saveMu sync.Mutex
 	closed bool
+	// loadErr is what load found wrong with the file. When it wraps atomicjson.ErrUnreadable
+	// the file is not written: it may still hold the owner's outputs, and a write would
+	// replace them with what this start knows.
+	loadErr error
 }
 
 // Write writes devices as the outputs file at path.
@@ -521,6 +525,10 @@ func (h *Hub) Close() error {
 	return nil
 }
 
+// LoadErr is what opening the outputs file found wrong with it, nil when it read or was
+// absent.
+func (h *Hub) LoadErr() error { return h.loadErr }
+
 // BluetoothAddrs are the addresses of the kept Bluetooth outputs, AA:BB:CC:DD:EE:FF.
 func (h *Hub) BluetoothAddrs() []string {
 	h.mu.Lock()
@@ -647,8 +655,8 @@ func (h *Hub) load() {
 
 	var file saved
 
-	err := atomicjson.Load(h.deps.Path, &file)
-	atomicjson.LogLoad(h.deps.Log, "outputs", h.deps.Path, err)
+	h.loadErr = atomicjson.Load(h.deps.Path, &file)
+	atomicjson.LogLoad(h.deps.Log, "outputs", h.deps.Path, h.loadErr)
 
 	switchedOn := 0
 
@@ -778,7 +786,7 @@ func (h *Hub) save() {
 	h.dirty = false
 	h.mu.Unlock()
 
-	if h.deps.Path != "" {
+	if h.deps.Path != "" && !errors.Is(h.loadErr, atomicjson.ErrUnreadable) {
 		err := Write(h.deps.Path, devices)
 		if err != nil {
 			h.deps.Log.Warn("outputs not saved", "err", err)

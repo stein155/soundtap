@@ -161,6 +161,10 @@ func (s *Server) storeLoadErrs() []storeLoad {
 		add("paired", s.pairs.LoadErr())
 	}
 
+	if kept, ok := s.outputs.(interface{ LoadErr() error }); ok {
+		add("outputs", kept.LoadErr())
+	}
+
 	return out
 }
 
