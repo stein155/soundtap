@@ -94,9 +94,12 @@ if [ "${cmd}" = trim ]; then
 		[ "${kept}" -gt "${BT_KEEP:-8}" ] || continue
 		timeout 5 bluetoothctl info "${addr}" </dev/null 2>/dev/null | grep -q 'Connected: yes' && continue # no bluetoothd: not connected
 		echo "[bt] pairing list full: forgetting ${addr}" >>"${LOG}"
-		timeout 5 bluetoothctl remove "${addr}" </dev/null >>"${LOG}" 2>&1
+		# Not into the log: bluetoothctl's "[DEL] Device <address> <name>" names the phone after
+		# its owner, and the log goes into the support bundle.
+		timeout 5 bluetoothctl remove "${addr}" </dev/null >/dev/null 2>&1
 	done
 	exit 0
 fi
 
-printf '%s\n' 'menu player' "${cmd}" 'quit' | timeout 5 bluetoothctl >>"${LOG}" 2>&1
+# Its output stays out of the log: the menu and, as its prompt, the connected phone's name.
+printf '%s\n' 'menu player' "${cmd}" 'quit' | timeout 5 bluetoothctl >/dev/null 2>&1
