@@ -190,15 +190,13 @@ describe('the desktop app in use', () => {
 // the phone (native/gateway.test.tsx), the app opens on choosing its Wi-Fi there, and keeps the
 // speaker used last and its rooms for when the computer is back on its own network.
 describe('a speaker on its own setup network', () => {
-  const SETUP = 'http://192.168.42.1';
-
   it('opens on choosing its Wi-Fi', async () => {
     answering(async () => new Response('{"api":1}'));
     invoke.mockResolvedValueOnce([{ ip: '192.168.42.1', port: 80 }]);
     start();
     expect(await screen.findByText('choose Wi-Fi')).toBeInTheDocument();
     expect(screen.queryByText('home')).not.toBeInTheDocument();
-    expect(localStorage.getItem('soundtap.gateway')).not.toBe(SETUP);
+    expect(localStorage.getItem('soundtap.gateway')).toBeNull();
   });
 
   it('keeps the speaker used last and its rooms', async () => {
