@@ -53,6 +53,14 @@ type fakeSession struct {
 	err     error // why it ended, set before done is closed
 	// keeps is what a Cast device says it keeps before it sounds a block; 0 is not said.
 	keeps atomic.Int64
+	// muted and mutedNews are what a Cast device says of its mute (Muted).
+	muted, mutedNews atomic.Bool
+}
+
+func (f *fakeSession) Muted() (bool, bool) {
+	news := f.mutedNews.Swap(false)
+
+	return f.muted.Load(), news
 }
 
 func (f *fakeSession) Buffered() (time.Duration, bool) {
@@ -86,6 +94,19 @@ func (f *fakeSession) HungUp() bool { return f.hungUp.Load() }
 func (f *fakeSession) Err() error { return f.err }
 
 func (f *fakeSession) Close() { f.closed.Store(true) }
+
+// mute has the device say it was muted or unmuted.
+func (f *fakeSession) mute(muted bool) {
+	f.muted.Store(muted)
+	f.mutedNews.Store(true)
+}
+
+func (f *fakeSession) volumesSet() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return slices.Clone(f.volumes)
+}
 
 func (f *fakeSession) taken() []written {
 	f.mu.Lock()
@@ -135,6 +156,12 @@ type world struct {
 	phone    atomic.Bool
 	// speakers are the SoundTap speakers discovery knows, by address or device id.
 	speakers []string
+	// castLevels is the volume each Cast session was opened at; castMuted has the device
+	// say it is muted when one opens.
+	castLevels []int
+	castMuted  bool
+	// castGate holds a Cast dial until it is closed, while set.
+	castGate chan struct{}
 }
 
 func (w *world) pairBluetooth(ctx context.Context, addr string) error {
@@ -205,8 +232,23 @@ func (w *world) dial(context.Context, raop.Receiver) (Session, error) { //nolint
 	return w.open()
 }
 
-func (w *world) dialCast(context.Context, netip.AddrPort, int) (Session, error) { //nolint:ireturn // as Deps.DialCast
-	return w.open()
+//nolint:ireturn // as Deps.DialCast
+func (w *world) dialCast(_ context.Context, _ netip.AddrPort, percent int) (Session, error) {
+	w.mu.Lock()
+	w.castLevels = append(w.castLevels, percent)
+	muted, gate := w.castMuted || percent <= 0, w.castGate
+	w.mu.Unlock()
+
+	if gate != nil {
+		<-gate
+	}
+
+	session, err := w.open()
+	if err == nil {
+		session.(*fakeSession).mute(muted)
+	}
+
+	return session, err
 }
 
 func (w *world) open() (Session, error) { //nolint:ireturn // as Deps.Dial
@@ -1738,6 +1780,187 @@ func TestCastPlaysLateUntilItsBufferAllows(t *testing.T) {
 
 	if state := rowOf(t, hub, den).State; state != StateLate {
 		t.Fatalf("state %q 2 s late", state)
+	}
+}
+
+// castPlays switches the Cast output den on, and has its session open.
+func castPlays(t *testing.T, hub *Hub, env *world, index int) *fakeSession {
+	t.Helper()
+
+	err := hub.SetMember(den, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	session := env.session(t, index)
+
+	eventually(t, func() bool { return rowOf(t, hub, den).State == StateLate })
+
+	return session
+}
+
+// A Cast device muted or unmuted on its own controls (its maker's app, a phone, a voice)
+// has its row follow, and SoundTap does not undo it: not when a session starts, nor with a
+// volume asked before the row showed it (owner, 2026-12-26).
+func TestCastFollowsTheDevicesMute(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, filepath.Join(t.TempDir(), "outputs.json"))
+	env.casts = []mdns.Instance{castInstance("0123456789abcdef0123456789abcdef", "Den", "192.168.1.30:8009")}
+	env.castMuted = true
+
+	hub.scan(t.Context())
+
+	// Muted before the session: it opens at the row's level and stays muted.
+	session := castPlays(t, hub, env, 0)
+	hub.keep(t.Context())
+
+	if !rowOf(t, hub, den).Muted || slices.ContainsFunc(session.volumesSet(), func(v int) bool { return v > 0 }) {
+		t.Fatalf("muted %v, volumes %v", rowOf(t, hub, den).Muted, session.volumesSet())
+	}
+
+	// Unmuted on the device: followed.
+	session.mute(false)
+	hub.keep(t.Context())
+
+	if rowOf(t, hub, den).Muted {
+		t.Fatal("unmute not followed")
+	}
+
+	// Muted on the device, and a volume asked before the row showed it: the level is
+	// kept, the mute stands.
+	session.mute(true)
+
+	err := hub.SetVolume(t.Context(), den, 40, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if row := rowOf(t, hub, den); !row.Muted || row.Percent != 40 || session.lastVolume() != 0 {
+		t.Fatalf("row %+v, volume %d", row, session.lastVolume())
+	}
+
+	// Nor does the slider's next step, or a step of the sleep timer's fade.
+	err = hub.SetVolume(t.Context(), den, 45, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if row := rowOf(t, hub, den); !row.Muted || row.Percent != 45 || session.lastVolume() != 0 {
+		t.Fatalf("next step: row %+v, volume %d", row, session.lastVolume())
+	}
+
+	// The row's mute button, which asks for the level it has, unmutes it here; muting it again
+	// leaves the device's mute standing for the rest.
+	err = hub.SetVolume(t.Context(), den, 45, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if row := rowOf(t, hub, den); row.Muted || session.lastVolume() != 45 {
+		t.Fatalf("unmuted here: row %+v, volume %d", row, session.lastVolume())
+	}
+
+	session.mute(true)
+
+	err = hub.SetVolume(t.Context(), den, 40, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The mute is kept in the file.
+	hub.keep(t.Context())
+
+	if devices := hub.Devices(); !devices[0].Muted {
+		t.Fatalf("kept %+v", devices)
+	}
+
+	// Unmuted on the device while nothing plays: the next session leaves the mute to it.
+	env.castMuted = false
+
+	env.hold.Store(true)
+	hub.keep(t.Context())
+	env.hold.Store(false)
+	hub.keep(t.Context())
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	env.session(t, 1)
+	eventually(t, func() bool {
+		hub.keep(t.Context())
+
+		return !rowOf(t, hub, den).Muted
+	})
+
+	env.mu.Lock()
+	levels := slices.Clone(env.castLevels)
+	env.mu.Unlock()
+
+	if !slices.Equal(levels, []int{20, 40}) {
+		t.Fatalf("opened at %v", levels)
+	}
+
+	// Unmuted here: SoundTap's own choice from then on.
+	err = hub.SetVolume(t.Context(), den, 40, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = hub.SetVolume(t.Context(), den, 30, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if row := rowOf(t, hub, den); row.Muted || env.session(t, 1).lastVolume() != 30 {
+		t.Fatalf("row %+v, volume %d", row, env.session(t, 1).lastVolume())
+	}
+}
+
+// A mute asked while a Cast output connects is the owner's: the device the session opened
+// unmuted is muted.
+func TestCastMutedWhileConnecting(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	env.casts = []mdns.Instance{castInstance("0123456789abcdef0123456789abcdef", "Den", "192.168.1.30:8009")}
+	env.castGate = make(chan struct{})
+
+	hub.scan(t.Context())
+
+	err := hub.SetMember(den, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	eventually(t, func() bool {
+		env.mu.Lock()
+		defer env.mu.Unlock()
+
+		return len(env.castLevels) == 1
+	})
+
+	err = hub.SetVolume(t.Context(), den, defaultPercent, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	close(env.castGate)
+
+	session := env.session(t, 0)
+
+	eventually(t, func() bool { return session.lastVolume() == 0 })
+	hub.keep(t.Context())
+
+	if !rowOf(t, hub, den).Muted {
+		t.Fatal("the mute was lost")
 	}
 }
 

@@ -44,6 +44,9 @@ type standIn struct {
 	leftover []any
 	// keeps is how much of the stream it holds before it plays, as it reports.
 	keeps time.Duration
+	// muted is a device muted on its own controls before the sender came; launchMuted one
+	// muted there while the sender started.
+	muted, launchMuted bool
 
 	mu       sync.Mutex
 	conn     *tls.Conn
@@ -160,7 +163,9 @@ func (d *standIn) answer(got frame, msg map[string]any) {
 	case d.deaf && got.namespace == nsReceiver:
 	case kind == "GET_STATUS" && got.namespace == nsReceiver:
 		d.say(nsReceiver, got.source, map[string]any{
-			"type": "RECEIVER_STATUS", "requestId": request, "status": map[string]any{"applications": d.apps},
+			"type": "RECEIVER_STATUS", "requestId": request, "status": map[string]any{
+				"applications": d.apps, "volume": map[string]any{"level": 0.5, "muted": d.muted},
+			},
 		})
 	case kind == "LAUNCH" && d.launchFails:
 		d.say(nsReceiver, got.source, map[string]any{
@@ -205,8 +210,11 @@ func (d *standIn) running(request float64) {
 	}
 
 	apps := []application{{AppID: mediaReceiver, SessionID: "session-1", TransportID: transport}}
+	muted := d.muted || d.launchMuted
+
 	d.say(nsReceiver, senderID, map[string]any{
-		"type": "RECEIVER_STATUS", "requestId": request, "status": map[string]any{"applications": apps},
+		"type": "RECEIVER_STATUS", "requestId": request,
+		"status": map[string]any{"applications": apps, "volume": map[string]any{"level": 0.2, "muted": muted}},
 	})
 }
 
@@ -515,6 +523,100 @@ func TestVolumeIsTheDevices(t *testing.T) {
 	got, err := json.Marshal(volumes)
 	if err != nil || string(got) != `[{"level":0.3},{"muted":false},{"muted":true}]` {
 		t.Fatalf("volumes %s", got)
+	}
+}
+
+// A device muted on its own controls (its maker's app, a phone, a voice) stays muted when a
+// session starts: the level is set, the mute is left, and the session says it is muted.
+func TestMutedDeviceStaysMuted(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	device.muted = true
+	session := dialStandIn(t, device)
+
+	eventually(t, func() bool { return slices.Contains(device.types(), "LOAD") })
+
+	device.mu.Lock()
+	volumes := []any{}
+
+	for _, msg := range device.said {
+		if msg["type"] == setVolume {
+			volumes = append(volumes, msg["volume"])
+		}
+	}
+	device.mu.Unlock()
+
+	got, err := json.Marshal(volumes)
+	if err != nil || string(got) != `[{"level":0.2},{"muted":true}]` {
+		t.Fatalf("volumes %s", got)
+	}
+
+	if muted, changed := session.Muted(); !muted || !changed {
+		t.Fatalf("muted %v, changed %v", muted, changed)
+	}
+}
+
+// A device muted on its own controls while the session starts is heard.
+func TestMutedWhileStartingIsHeard(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	device.launchMuted = true
+	session := dialStandIn(t, device)
+
+	if muted, changed := session.Muted(); !muted || !changed {
+		t.Fatalf("muted %v, changed %v", muted, changed)
+	}
+}
+
+// A mute or unmute on the device while it plays is heard, once each.
+func TestDeviceMuteIsHeard(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	if muted, changed := session.Muted(); muted || !changed {
+		t.Fatalf("at the start: muted %v, changed %v", muted, changed)
+	}
+
+	if _, changed := session.Muted(); changed {
+		t.Fatal("changed twice")
+	}
+
+	status := func(request int, muted bool) {
+		apps := []application{{AppID: mediaReceiver, SessionID: "session-1", TransportID: "transport-1"}}
+		device.say(nsReceiver, senderID, map[string]any{
+			"type": "RECEIVER_STATUS", "requestId": request,
+			"status": map[string]any{"applications": apps, "volume": map[string]any{"level": 0.2, "muted": muted}},
+		})
+	}
+
+	// The answer to a volume this session set is no news: it may come after a newer one.
+	status(50, true)
+	status(51, false)
+	time.Sleep(20 * time.Millisecond)
+
+	if _, changed := session.Muted(); changed {
+		t.Fatal("its own volume taken for the device's")
+	}
+
+	for _, want := range []bool{true, false} {
+		status(0, want)
+		status(0, want)
+
+		eventually(t, func() bool {
+			muted, changed := session.Muted()
+
+			return changed && muted == want
+		})
+
+		time.Sleep(20 * time.Millisecond)
+
+		if _, changed := session.Muted(); changed {
+			t.Fatalf("muted %v heard twice", want)
+		}
 	}
 }
 
