@@ -248,7 +248,7 @@ func (h *Hub) scanDue(now time.Time, flowing bool) bool {
 		return false
 	}
 
-	wanted := now.Before(h.lease)
+	wanted := now.Before(h.lease) || h.check
 
 	for _, dev := range h.devices {
 		// mDNS cannot find a Bluetooth device: one out of range is called again instead.
@@ -270,7 +270,8 @@ func (h *Hub) scan(ctx context.Context) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	h.scanning, h.scanned = false, h.deps.Now()
+	h.scanning, h.scanned, h.check = false, h.deps.Now(), false
+	defer h.look() // an output that waited for this search is called now
 
 	found := make(map[string]Device, len(receivers)+len(casts))
 	airplay := map[netip.Addr]bool{}
@@ -318,6 +319,34 @@ func (h *Hub) scan(ctx context.Context) {
 	}
 
 	h.found = found
+
+	for output, dev := range h.devices {
+		if dev.On && h.taken(output, dev) {
+			h.stopTaken(output, dev)
+		}
+	}
+}
+
+// taken reports whether the last search found another device at the kept output dev's
+// address and not dev there: a router that restarted handed that address to the other
+// device, which would play what is meant for this one (a TV that turns itself on). Nothing
+// at its address is no sign: a device asleep may announce nothing. The caller holds mu.
+func (h *Hub) taken(output string, dev *device) bool {
+	if dev.Kind == multiroom.KindBluetooth || !dev.Addr.IsValid() {
+		return false
+	}
+
+	if seen, ok := h.found[output]; ok && seen.Addr.Addr() == dev.Addr.Addr() {
+		return false
+	}
+
+	for id, other := range h.found {
+		if id != output && other.Addr.Addr() == dev.Addr.Addr() {
+			return true
+		}
+	}
+
+	return false
 }
 
 // put adds dev to found. Of two that announce one id, the one at the kept output's address

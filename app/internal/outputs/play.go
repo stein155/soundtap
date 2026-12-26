@@ -68,6 +68,9 @@ const (
 	// the connection: a minute at most.
 	btDialTimeout = time.Minute
 	lookEvery     = time.Second
+	// checkAfter without a search, an output is not called before one: a router that
+	// restarted may have handed its address to another device meanwhile (scan).
+	checkAfter = 5 * time.Minute
 )
 
 // ring is the newest blocks of the mix. The Mixer writes it and must never wait: its lock
@@ -398,6 +401,7 @@ func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time
 		release(dev)
 		dev.state = StateIdle
 	case dev.session != nil || !dev.On || dev.dialing:
+	case h.waits(dev, flowing, now):
 	default:
 		h.due(ctx, dev, flowing, now)
 	}
@@ -433,6 +437,38 @@ func (h *Hub) due(ctx context.Context, dev *device, flowing bool, now time.Time)
 		dev.state = StateIdle
 	default:
 	}
+}
+
+// waits holds back an AirPlay or Cast output that is on and has no session nor a call
+// going, and reports whether it did. One whose address another device has (taken) is called
+// nowhere: it says unreachable, which keeps the searches going, until one finds where it
+// went (moved) or it is back. One about to be called after no search ran for checkAfter
+// waits for one, which says whether it is still where it was; one that does not answer has
+// searches of its own. Bluetooth has an address of its own. The caller holds mu.
+func (h *Hub) waits(dev *device, flowing bool, now time.Time) bool {
+	switch {
+	case h.taken(dev.ID, dev):
+		h.stopTaken(dev.ID, dev)
+	case flowing && !now.Before(dev.retry) && dev.Kind != multiroom.KindBluetooth &&
+		dev.state != StateUnreachable && h.deps.Scan != nil && now.Sub(h.scanned) >= checkAfter:
+		dev.state, h.check = StateConnecting, true
+	default:
+		return false
+	}
+
+	return true
+}
+
+// stopTaken stops output dev, whose address another device has (taken). The caller holds
+// mu.
+func (h *Hub) stopTaken(output string, dev *device) {
+	if dev.state != StateUnreachable {
+		h.deps.Log.Info("another device is at an output's address", "id", output)
+	}
+
+	release(dev)
+
+	dev.state = StateUnreachable
 }
 
 // sessionEnded takes in a session that is over. The caller holds mu.

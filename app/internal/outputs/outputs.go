@@ -210,10 +210,12 @@ type Hub struct {
 	lease        time.Time // searching is wanted until then
 	scanned      time.Time
 	scanning     bool
-	held         bool
-	dirty        bool // the file is behind
-	active       bool // what Changed was last called for
-	scratch      [audio.BlockBytes]byte
+	// check asks for a search before an output is called after a rest (checkAfter).
+	check   bool
+	held    bool
+	dirty   bool // the file is behind
+	active  bool // what Changed was last called for
+	scratch [audio.BlockBytes]byte
 
 	// saveMu holds a write of the file, and closed (Close) stops the next ones.
 	saveMu sync.Mutex

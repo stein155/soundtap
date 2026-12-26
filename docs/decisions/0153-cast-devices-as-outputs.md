@@ -37,7 +37,11 @@ per session.
   the sound still goes to no other address. A group whose leading passes to another of its
   speakers announces another address, and is switched on there once more. This replaces ADR 0152's "a search corrects
   the address" for AirPlay rows too; a device that only got a new address from the router
-  costs one tap.
+  costs one tap. The address is checked as well: a router that restarted may have handed it
+  to another device, which would play (a TV turns itself on). After 5 minutes without a
+  search, a search runs before an output is called, and one whose address a search finds
+  another device at, and not the output, is called nowhere: it says unreachable until a search finds
+  it at its address again, or elsewhere (`moved`).
 - **Cast in Go, in soundtapd** (`internal/cast`). A session connects, asks the device's status
   and gives up with "in use" when anything but its idle screen runs (SoundTap does not take a
   device from whoever uses it; tried again after 30 s, then less often, as ADR 0152 says). A
