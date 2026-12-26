@@ -13,6 +13,9 @@ export const FEED = 'https://raw.githubusercontent.com/stein155/soundtap/main/up
 // 192.0.2.1 (docs/owners/install.md, "Put the speaker in setup mode").
 export const SETUP_GATEWAYS = ['192.0.2.1', '192.168.1.1'] as const;
 
+// Where SoundTap answers on its own setup network, which it opens while it has no Wi-Fi.
+export const SOUNDTAP_AP = '192.168.42.1';
+
 // The ports, as on every speaker. Tests point them at a fake speaker (as install.sh's
 // SOUNDTAP_STOCK_PORT and SOUNDTAP_WEB_PORT do).
 export const ports = { stock: 8090, upload: 17008, web: 80 };

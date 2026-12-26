@@ -36,6 +36,7 @@ vi.mock('./discovery', () => ({
   scanNetwork: async () => Promise.resolve(),
 }));
 vi.mock('./install', () => ({ InstallWizard: () => null }));
+vi.mock('../pages/SetupPage', () => ({ SetupPage: () => <Text>choose Wi-Fi</Text> }));
 // The welcome pages draw with react-native-svg, which the web's test run cannot load.
 vi.mock('./FirstStart', () => ({
   Denied: () => <Text>denied</Text>,
@@ -106,6 +107,30 @@ describe('the phone app starts', () => {
     fireEvent.click(screen.getByText('Search again'));
     expect(screen.getByText('Your speakers')).toBeInTheDocument();
     expect(screen.queryByText('Recently played')).not.toBeInTheDocument();
+  });
+});
+
+// The install wizard ends on the speaker's own setup network when it has no Wi-Fi yet: the app
+// opens on choosing one there, as the wizard says, and does not keep that address.
+describe('a speaker on its own setup network', () => {
+  const SETUP = 'http://192.168.42.1';
+
+  it('opens on choosing its Wi-Fi', async () => {
+    answering(async () => new Response('{"api":1}'));
+    start();
+    act(() =>
+      handlers?.onFound({
+        service: 'a',
+        id: 'a',
+        name: 'a',
+        model: '',
+        ip: '192.168.42.1',
+        port: 80,
+      })
+    );
+    expect(await screen.findByText('choose Wi-Fi')).toBeInTheDocument();
+    expect(screen.queryByText('home')).not.toBeInTheDocument();
+    expect(localStorage.getItem('soundtap.gateway')).not.toBe(SETUP);
   });
 });
 

@@ -7,11 +7,12 @@ import { o } from '../components/organisms/OfflinePage/look';
 import { addNetworkStateListener, getIpAddressAsync } from 'expo-network';
 import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
-import { installable, stockInfo } from '../lib/install/stock';
+import { installable, SOUNDTAP_AP, stockInfo } from '../lib/install/stock';
 import { expectTrial } from '../hooks/trials';
 import { browse, browseStock, scanNetwork, type Access } from '../native/discovery';
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
+import { SetupPage } from '../pages/SetupPage';
 import { SpeakerList, type Stock } from '../native/gatewayList';
 import { GATEWAY_PREF, gatewayHeld, pinned } from '../native/gatewayPref';
 import { AddressPage, answers, HomeSkeleton, stillThere } from './gatewayParts';
@@ -59,6 +60,9 @@ function useNetwork(active: string | null, restart: () => void): void {
     };
   }, [active]);
 }
+
+// A speaker on its own setup network: it has no Wi-Fi yet (the install wizard ends there).
+const onSetupNetwork = (origin: string): boolean => new URL(origin).hostname === SOUNDTAP_AP;
 
 // A speaker joins the list once: by its address, or by its ID at another address.
 function withStock(list: Stock[], item: Stock): Stock[] {
@@ -192,10 +196,12 @@ function useGateway(searching: boolean) {
     removePref(PREF.rooms);
     setStale(null);
   };
+  // A speaker's setup network is not where the app finds it next time: it is gone once the
+  // speaker is on the Wi-Fi.
   const connect = (origin: string): void => {
     if (origin !== readPref(GATEWAY_PREF)) forget();
     setGateway(origin);
-    writePref(GATEWAY_PREF, origin);
+    if (!onSetupNetwork(origin)) writePref(GATEWAY_PREF, origin);
     setActive(origin);
   };
   const found = useEffectEvent(connect);
@@ -262,6 +268,9 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
     useGateway(searching && installing === null && !typing);
   if (active) {
     if (pinned) setGateway(pinned);
+    // There the app opens on choosing its Wi-Fi, as the speaker's own page does; once the
+    // speaker and the phone are on the Wi-Fi, the move starts the search again.
+    if (onSetupNetwork(active)) return <SetupPage />;
     return <View style={{ flex: 1 }}>{children}</View>;
   }
   // Asked for the network, the page stays under the system's question and until a speaker had

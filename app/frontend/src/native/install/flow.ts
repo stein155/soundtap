@@ -4,6 +4,7 @@
 import {
   runsSoundTap,
   SETUP_GATEWAYS,
+  SOUNDTAP_AP,
   startInstall,
   stockClock,
   stockInfo,
@@ -25,10 +26,9 @@ import {
 } from '../../lib/install/network';
 export type { Phase, Route, Sink } from '../../lib/install/network';
 // Restarted without Wi-Fi, SoundTap opens its own setup network (named after the speaker,
-// starting with "SoundTap") at this address; the phone has to join it. Asked for once the
+// starting with "SoundTap") at SOUNDTAP_AP; the phone has to join it. Asked for once the
 // speaker stays away this long: soon after an upload through setup mode, whose network is
 // gone then, later after the network route (a SoundTouch 20 may join by itself).
-const SOUNDTAP_AP = '192.168.42.1';
 const JOIN_AFTER_MS = { upload: 60_000, network: 4 * 60_000 } as const;
 
 // Bose's software on the speaker, asked to download the newest release from its own feed. The
