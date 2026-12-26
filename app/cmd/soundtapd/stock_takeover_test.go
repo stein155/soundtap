@@ -81,7 +81,9 @@ func TestStockDeviceNameTooLongIsCut(t *testing.T) {
 	stockConfigPath := filepath.Join(t.TempDir(), "SystemConfigurationDB.xml")
 	long := "Колонка в спальне на втором этаже"
 
-	err := os.WriteFile(stockConfigPath, []byte("<SystemConfiguration><DeviceName>"+long+" дома</DeviceName></SystemConfiguration>"), 0o600)
+	config := "<SystemConfiguration><DeviceName>" + long + " дома</DeviceName></SystemConfiguration>"
+
+	err := os.WriteFile(stockConfigPath, []byte(config), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
