@@ -22,6 +22,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - First install from Bose: a speaker name with a control character in it, such as a line break or a tab, is now kept without it. Before, the name was refused whole and the speaker came up under its default name.
 - Group: an AirPlay or Cast device under *Other devices* whose address another SoundTap speaker, or this one, got from the router, for example after the router restarted, no longer has the music played on that speaker. Before, the speaker that took the address started playing the music meant for the other device, in its own room. The device now shows *Not responding* until it is found at its new address, where one tap switches it on again.
 - Group: an AirPlay or Cast device under *Other devices* whose address the router gave to another device, for example after the router restarted, no longer has the music played on that other device, such as a TV that turned itself on. The speaker now looks whether the device is still at its address before it plays there after a rest or a restart, which can take a few seconds more. Until it is found, the device shows *Not responding*; found at a new address, it is switched on there with one tap.
+- Home page: the TuneIn row under *Music services* shows TuneIn's logo in its own teal on its dark blue tile again, as in alpha.49. Since alpha.50 it stood in plain black and white there too; only the search shows it plain.
 
 ## [v0.1.0-alpha.52] - 2026-12-26
 

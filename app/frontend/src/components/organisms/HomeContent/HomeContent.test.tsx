@@ -54,16 +54,13 @@ describe('HomeContent', () => {
     expect(screen.getByText(/Woonkamer/u)).toBeInTheDocument();
   });
 
-  // TuneIn's mark on the Find new row: black and white in the text's colour, on no tile.
-  it("shows TuneIn's mark on no tile colour, in the text's colour", () => {
+  // TuneIn's mark on the home page keeps TuneIn's colours: teal on its dark blue tile. Only the
+  // search shows it plain (SearchSheet.test.tsx).
+  it("shows TuneIn's mark in teal on TuneIn's dark blue tile", () => {
     const { container } = render(<HomeContent {...props} spotifyReady />);
     const mark = container.querySelector<SVGSVGElement>('svg.tunein-logo');
     if (!mark?.parentElement) throw new Error('no TuneIn mark on the home page');
-    for (const el of [mark, mark.parentElement]) {
-      expect(getComputedStyle(el).backgroundColor).toMatch(
-        /^(?:|transparent|rgba\(0, 0, 0, 0\))$/u
-      );
-    }
-    expect(mark.style.color).toBe('var(--ink)');
+    expect(getComputedStyle(mark.parentElement).backgroundColor).toBe('rgb(28, 32, 60)');
+    expect(mark.style.color).toBe('rgb(99, 211, 198)');
   });
 });
