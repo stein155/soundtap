@@ -41,9 +41,9 @@ model's hardware, and on which build, is in the
 The web page has no login: anyone on the network can control the speaker
 ([ADR 0055](../decisions/0055-household-token-and-windows.md)).
 
-The SoundTouch 20 Series III and the SoundTouch 30 (not tested yet) and the previews take the
-same software, but nothing has run on one of them, so no row of this table is promised for them
-([compatibility](compatibility.md)).
+The SoundTouch 20 Series III and the SoundTouch 30 are not tested yet, and the other models
+on the [compatibility page](compatibility.md) are previews: no row of this table is promised
+for them.
 
 The Wireless Link runs the same features as the ST10 except where it has no hardware for them:
 no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and a 3.5 mm
@@ -53,10 +53,10 @@ no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and 
 
 - **Who groups.** SoundTap speakers group with each other; they do not group with speakers that
   still run Bose's software. A group is one speaker that leads and the speakers that follow it.
-  Keep every speaker on the same SoundTap version: one on an older version stays silent when it
-  follows an updated one.
-- **How many.** SoundTap sets no limit on the speakers in a group. The leader sends its stream to
-  each follower over its own Wi-Fi or cable, so its network and processor set how many it can
+  Keep every speaker on the same SoundTap version: one on an older version may stay silent when
+  it follows an updated one.
+- **How many.** SoundTap sets no limit on the speakers in a group. The leader sends each follower
+  a stream of its own, over Wi-Fi or cable, so its network and processor set how many it can
   carry.
 - **In sync.** Each follower plays in step with the leader: SoundTap measures every speaker's
   audio chain and corrects for it ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md#sync-from-each-speakers-measured-audio-chain)).
@@ -67,8 +67,9 @@ no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and 
   TV cannot be shifted; `snapclient` on a computer can, with `--latency`. Speakers of other
   makers join only as AirPlay, Cast, Bluetooth or Snapcast devices, never as the leader.
 - **When the network drops.** A follower that loses the leader goes silent within about a second and
-  plays again when the stream comes back. After five minutes in which the leader cannot be
-  reached at all, it leaves the group and goes to standby.
+  plays again when the stream comes back. After five minutes in which the follower is on the
+  network but cannot reach the leader at all, it leaves the group and goes to standby; an outage
+  of the follower's own network, such as a router restarting, does not end the group.
 - **Stereo pair.** Two speakers grouped, one playing the left channel and the other the right
   ([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)).
 
