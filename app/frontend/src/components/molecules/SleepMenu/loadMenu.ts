@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import type { ComponentProps } from 'react';
-import { later } from '../../../ui/later';
-import type { SleepChoices as Choices } from './Menu';
+import { lazy } from 'react';
 
 // The menu of lengths loads when the sleep timer is first opened, not with the first page
-// (loadMenu.native.ts: the app has it on board). A script that does not come says so in the
-// menu (ui/later.tsx).
-export const SleepChoices = later<ComponentProps<typeof Choices>>(async () =>
+// (loadMenu.native.ts: the app has it on board).
+export const SleepChoices = lazy(async () =>
   import('./Menu').then((m) => ({ default: m.SleepChoices }))
 );

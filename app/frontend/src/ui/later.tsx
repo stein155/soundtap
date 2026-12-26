@@ -2,12 +2,11 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import {
-  Component,
   lazy,
+  useEffect,
   type ComponentType,
   type LazyExoticComponent,
   type ReactElement,
-  type ReactNode,
 } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/atoms/Button';
@@ -39,47 +38,34 @@ function LoadFailed(): ReactElement {
   );
 }
 
-// Keeps a part whose script did not arrive to its own place: what plays stays in reach.
-// eslint-disable-next-line react/require-optimization -- a boundary must not skip its children's renders
-class Part extends Component<
-  { readonly children: ReactNode; readonly onFail: () => void },
-  { failed: boolean }
-> {
-  public override state = { failed: false };
-
-  public static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
-  }
-
-  public override componentDidCatch(error: Error): void {
-    const { onFail } = this.props;
-    console.error(error);
-    onFail();
-  }
-
-  public override render(): ReactNode {
-    const { failed } = this.state;
-    const { children } = this.props;
-    return failed ? <LoadFailed /> : children;
-  }
-}
-
 // A part of the web page that is not needed to show it, fetched when it is first drawn. When
 // the script does not arrive (no Wi-Fi, or the speaker was updated since) the part says so in
-// its own place, and is fetched again the next time it is opened.
+// its own place, and is fetched again the next time it is opened. Only a script that did not
+// arrive stays in that place: a part that breaks while drawing goes to the page's crash screen,
+// with what is needed to report it.
 export function later<P extends object>(
   load: () => Promise<Loaded<P>>
 ): (props: P) => ReactElement {
-  let Loading: LazyExoticComponent<ComponentType<P>> = lazy(load);
-  const renew = () => {
-    Loading = lazy(load);
-  };
-  return function Later(props: P): ReactElement {
-    return (
-      <Part onFail={renew}>
-        <Loading {...props} />
-      </Part>
+  const fetchPart = (): LazyExoticComponent<ComponentType<P>> =>
+    lazy(async () =>
+      load().catch((error: unknown) => {
+        console.error(error);
+        return { default: Failed };
+      })
     );
+  let Loading = fetchPart();
+  // Says the part did not arrive; once that is closed, the next opening fetches it again.
+  function Failed(): ReactElement {
+    useEffect(
+      () => () => {
+        Loading = fetchPart();
+      },
+      []
+    );
+    return <LoadFailed />;
+  }
+  return function Later(props: P): ReactElement {
+    return <Loading {...props} />;
   };
 }
 
