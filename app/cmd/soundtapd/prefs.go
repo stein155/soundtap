@@ -160,15 +160,12 @@ func currentAudioPrefs(ctx context.Context, state *speakerstate.Speaker, keep fu
 // selected, playing source, and all of them leave the amp powered for nothing. The
 // nonzero-block counter only advances when real audio is coming out of the speaker.
 // AUX, whose silence is the input's noise floor, counts while its peaks reach the model's
-// quiet level (auxMeasured, model.AuxQuietLevel), as stock switches off a silent AUX; where
+// quiet level (model.AuxQuietLevel), as stock switches off a silent AUX; where
 // the Mixer does not see it (snd-shelby2's hardware route) it counts while selected. An
 // input the ST300's processor plays (PRODUCT) counts while selected: its audio never
 // reaches our sink, and the processor switches itself off.
-//
-//nolint:revive // flag-parameter: auxMeasured is what the board can tell, set once
 func runAutoOff(
-	ctx context.Context, state *speakerstate.Speaker, set *settings.Store, health audioHealth, auxMeasured bool,
-	log *slog.Logger,
+	ctx context.Context, state *speakerstate.Speaker, set *settings.Store, health audioHealth, log *slog.Logger,
 ) {
 	if health == nil {
 		return // no arbiter: no trustworthy idleness signal
@@ -197,7 +194,7 @@ func runAutoOff(
 		user := userFacing(&snap)
 		// BlueZ is asked only while Bluetooth is paused, the one case where it decides.
 		phone := snap.Source == sourceBluetooth && snap.PlayStatus == statusPaused && bluetoothPhoneConnected(ctx)
-		if autoOffHasActivity(&snap, phone, &now, &last, auxMeasured) || user != lastUser {
+		if autoOffHasActivity(&snap, phone, &now, &last) || user != lastUser {
 			last, lastUser = now, user
 			quietSince = time.Now()
 
@@ -231,11 +228,12 @@ func runAutoOff(
 // even silence, or is paused but still connected; otherwise PCM reaching the DAC.
 // A lost phone also leaves Bluetooth paused, and auto-off is what ends that wait.
 func autoOffHasActivity(
-	snap *speakerstate.StatusSnapshot, phoneConnected bool, now, last *audio.Health, auxMeasured bool,
+	snap *speakerstate.StatusSnapshot, phoneConnected bool, now, last *audio.Health,
 ) bool {
 	if snap.Source == sourceAux {
 		// Not the DAC's blocks: the input's noise floor reaches it as non-zero samples.
-		return !auxMeasured || now.SourceLoudBlocks != last.SourceLoudBlocks
+		// No quiet level: the Mixer does not measure this AUX (snd-shelby2's hardware route).
+		return now.QuietLevel == 0 || now.SourceLoudBlocks != last.SourceLoudBlocks
 	}
 
 	bluetooth := snap.Source == sourceBluetooth &&

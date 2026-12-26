@@ -669,7 +669,7 @@ func logPCMHealth(ctx context.Context, mix *audio.Mixer, arb *audio.Arbiter, sin
 				log.Info("audio pcm health", "owner", owner,
 					"silence_blocks", silence, "underruns_delta", health.Underruns-last.Underruns,
 					"source_Bps", perSec(health.SourceBytes-last.SourceBytes),
-					// The highest AUX peak of the window, of 32767: the input's noise floor
+					// The highest AUX peak since the last logged line: the input's noise floor
 					// when nothing plays (model.AuxQuietLevel). 0 on every other source.
 					"source_peak", mix.TakeSourcePeak(),
 					"mixed_Bps", perSec(health.MixedBytes-last.MixedBytes),

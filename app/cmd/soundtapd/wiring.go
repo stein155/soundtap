@@ -454,7 +454,7 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap, ro
 	}
 	wiring.savePrefs.Store(&finalSave)
 	goSafe("autoOff", func() {
-		runAutoOff(ctx, speaker, set, tap.Health, auxQuiet(sourceAux) > 0, log.With("comp", "autooff"))
+		runAutoOff(ctx, speaker, set, tap.Health, log.With("comp", "autooff"))
 	})
 	goSafe("sourceRouting", func() {
 		router.run(ctx, speaker, board.ShelbySource, log.With("comp", "source-route"))

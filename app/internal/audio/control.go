@@ -21,9 +21,11 @@ type Health struct {
 	BusBytes            uint64
 	SourceBytes         uint64
 	SourceNonzeroBlocks uint64
-	// SourceLoudBlocks counts the source blocks whose peak reached the level SetQuietLevel
-	// set, while one is set: a line input's noise floor is never all zero.
+	// SourceLoudBlocks counts the source blocks whose peak reached QuietLevel, the level
+	// SetQuietLevel set, while one is set (0: none): a line input's noise floor is never
+	// all zero.
 	SourceLoudBlocks   uint64
+	QuietLevel         int
 	MixedBytes         uint64
 	MixedNonzeroBlocks uint64
 	SinkBytes          uint64
@@ -41,6 +43,7 @@ func (m *Mixer) Health() Health {
 		SourceBytes:         m.sourceBytes.Load(),
 		SourceNonzeroBlocks: m.sourceNonzeroBlocks.Load(),
 		SourceLoudBlocks:    m.sourceLoudBlocks.Load(),
+		QuietLevel:          int(m.quietLevel.Load()),
 		MixedBytes:          m.mixedBytes.Load(),
 		MixedNonzeroBlocks:  m.mixedNonzeroBlocks.Load(),
 		SinkBytes:           m.sinkBytes.Load(),
