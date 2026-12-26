@@ -39,9 +39,13 @@ per session.
   the address" for AirPlay rows too; a device that only got a new address from the router
   costs one tap. The address is checked as well: a router that restarted may have handed it
   to another device, which would play (a TV turns itself on). After 5 minutes without a
-  search, a search runs before an output is called, and one whose address a search finds
-  another device at, and not the output, is called nowhere: it says unreachable until a search finds
-  it at its address again, or elsewhere (`moved`).
+  search, a search runs before an output is called; one that fails lets the call go. An
+  output whose address a search finds another device at, and not the output, is not called:
+  it says unreachable until a search finds nothing else there, finds it there again, or finds
+  it elsewhere (`moved`). Every device found there counts, also one the list leaves out, such
+  as a TV that is an AirPlay receiver and a Cast device at once. One that plays stops after
+  two such searches in a row: one search may miss a record, such as that of a Cast speaker
+  group at the address of the device that leads it.
 - **Cast in Go, in soundtapd** (`internal/cast`). A session connects, asks the device's status
   and gives up with "in use" when anything but its idle screen runs (SoundTap does not take a
   device from whoever uses it; tried again after 30 s, then less often, as ADR 0152 says). A

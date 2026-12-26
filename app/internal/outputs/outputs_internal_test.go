@@ -1410,8 +1410,57 @@ func TestOutputIsNotCalledAtAnAddressAnotherDeviceTook(t *testing.T) {
 	}
 }
 
+// A TV that is an AirPlay receiver and a Cast device at once, at a kept Cast device's
+// address, has taken it too, although the list shows neither of its two.
+func TestCastIsNotCalledWhereADeviceOfBothKindsIs(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	env.casts = []mdns.Instance{castInstance("0123456789abcdef0123456789abcdef", "Den", "192.168.1.30:8009")}
+
+	hub.scan(t.Context())
+
+	err := hub.SetMember(den, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	_ = env.session(t, 0)
+
+	env.advance(stallAfter + time.Second)
+	hub.keep(t.Context())
+
+	env.mu.Lock()
+	env.instances = []mdns.Instance{
+		instance("665544332211", "TV", "192.168.1.30:7000", map[string]string{"et": "0,1"}),
+	}
+	env.casts = []mdns.Instance{castInstance("fedcba9876543210fedcba9876543210", "TV", "192.168.1.30:8009")}
+	env.mu.Unlock()
+	env.advance(checkAfter)
+
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	hub.scan(t.Context())
+	hub.keep(t.Context())
+	eventually(t, func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+
+		return !hub.devices[den].dialing
+	})
+	hub.keep(t.Context())
+
+	if row := rowOf(t, hub, den); env.dialled() != 1 || !row.Member || row.State != StateUnreachable {
+		t.Fatalf("%d sessions, row %+v", env.dialled(), row)
+	}
+}
+
 // A search that finds another device at the address of an output that plays, and not the
-// output, stops it there: it was called before the search could tell.
+// output, stops it there: it was called before the search could tell. One search alone does
+// not: it may miss the output's record.
 func TestPlayingOutputStopsWhenAnotherDeviceHasItsAddress(t *testing.T) {
 	t.Parallel()
 
@@ -1423,6 +1472,14 @@ func TestPlayingOutputStopsWhenAnotherDeviceHasItsAddress(t *testing.T) {
 		instance("001122334455", "Study", "192.168.1.20:5000", map[string]string{"et": "0,1"}),
 	}
 	env.mu.Unlock()
+	hub.scan(t.Context())
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	if row := rowOf(t, hub, kitchen); row.State != StatePlaying {
+		t.Fatalf("after one search: row %+v", row)
+	}
+
 	hub.scan(t.Context())
 
 	eventually(t, session.closed.Load)

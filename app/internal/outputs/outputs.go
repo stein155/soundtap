@@ -183,6 +183,8 @@ type device struct {
 	// moved is where a search found it since, not followed: anybody on the network can
 	// announce an output's id. Switching it on again takes it.
 	moved netip.AddrPort
+	// takenScans is the searches in a row that found another device at its address.
+	takenScans int
 	// The delay line: the session is fed the block next, which is hold blocks behind the
 	// newest; fed is false until the first one.
 	hold int
@@ -202,6 +204,8 @@ type Hub struct {
 	mu      sync.Mutex
 	devices map[string]*device
 	found   map[string]Device // the last search, by id
+	// seenAt is every id the last search found at each address, those found leaves out too.
+	seenAt map[netip.Addr][]string
 	// btFound is what the last Bluetooth search found, until btFoundUntil.
 	btFound      map[string]Device
 	btFoundUntil time.Time

@@ -207,8 +207,10 @@ func (h *Hub) forgetSpeaker(id string) {
 // addCasts adds to found the Cast devices among casts that are not AirPlay receivers too:
 // not at an address in airplay, nor at a kept AirPlay receiver's. One already kept as a Cast
 // device stays one, and the AirPlay receiver at its address is not listed besides, unless
-// that is kept too. The caller holds mu.
-func (h *Hub) addCasts(found map[string]Device, airplay map[netip.Addr]bool, casts []mdns.Instance) {
+// that is kept too. Each one is added to seenAt as well. The caller holds mu.
+func (h *Hub) addCasts(
+	found map[string]Device, airplay map[netip.Addr]bool, seenAt map[netip.Addr][]string, casts []mdns.Instance,
+) {
 	keptCast := map[netip.Addr]bool{}
 
 	for _, dev := range h.devices {
@@ -224,6 +226,10 @@ func (h *Hub) addCasts(found map[string]Device, airplay map[netip.Addr]bool, cas
 
 	for i := range casts {
 		dev, ok := h.castDevice(&casts[i])
+		if ok {
+			seenAt[dev.Addr.Addr()] = append(seenAt[dev.Addr.Addr()], dev.ID)
+		}
+
 		if _, kept := h.devices[dev.ID]; ok && (kept || !airplay[dev.Addr.Addr()]) {
 			h.put(found, &dev)
 		}
@@ -275,11 +281,13 @@ func (h *Hub) scan(ctx context.Context) {
 
 	found := make(map[string]Device, len(receivers)+len(casts))
 	airplay := map[netip.Addr]bool{}
+	seenAt := map[netip.Addr][]string{}
 
 	for i := range receivers {
 		if dev, ok := h.receiver(&receivers[i]); ok {
 			h.put(found, &dev)
 			airplay[dev.Addr.Addr()] = true
+			seenAt[dev.Addr.Addr()] = append(seenAt[dev.Addr.Addr()], dev.ID)
 		}
 	}
 
@@ -297,11 +305,12 @@ func (h *Hub) scan(ctx context.Context) {
 		for id, dev := range h.found {
 			if dev.Kind == multiroom.KindCast {
 				found[id] = dev
+				seenAt[dev.Addr.Addr()] = append(seenAt[dev.Addr.Addr()], id)
 			}
 		}
 	}
 
-	h.addCasts(found, airplay, casts)
+	h.addCasts(found, airplay, seenAt, casts)
 
 	for output, dev := range h.devices {
 		seen, ok := found[output]
@@ -318,10 +327,24 @@ func (h *Hub) scan(ctx context.Context) {
 		h.follow(dev, &seen)
 	}
 
-	h.found = found
+	h.found, h.seenAt = found, seenAt
+	h.stopTakenSessions()
+}
 
+// stopTakenSessions counts for each output the searches in a row that found its address
+// taken, and stops a session after two: one search may miss the record of a device that is
+// there, such as a Cast speaker group at the address of the device that leads it. One that
+// has no session is not called while its address is taken (waits). The caller holds mu.
+func (h *Hub) stopTakenSessions() {
 	for output, dev := range h.devices {
-		if dev.On && h.taken(output, dev) {
+		if !h.taken(output, dev) {
+			dev.takenScans = 0
+
+			continue
+		}
+
+		dev.takenScans++
+		if dev.session != nil && dev.takenScans >= 2 {
 			h.stopTaken(output, dev)
 		}
 	}
@@ -329,24 +352,18 @@ func (h *Hub) scan(ctx context.Context) {
 
 // taken reports whether the last search found another device at the kept output dev's
 // address and not dev there: a router that restarted handed that address to the other
-// device, which would play what is meant for this one (a TV that turns itself on). Nothing
-// at its address is no sign: a device asleep may announce nothing. The caller holds mu.
+// device, which would play what is meant for this one (a TV that turns itself on). Every id
+// found there counts, also one found leaves out, such as a TV that is an AirPlay receiver
+// and a Cast device at a kept Cast device's address. Nothing at its address is no sign: a
+// device asleep may announce nothing. The caller holds mu.
 func (h *Hub) taken(output string, dev *device) bool {
 	if dev.Kind == multiroom.KindBluetooth || !dev.Addr.IsValid() {
 		return false
 	}
 
-	if seen, ok := h.found[output]; ok && seen.Addr.Addr() == dev.Addr.Addr() {
-		return false
-	}
+	ids := h.seenAt[dev.Addr.Addr()]
 
-	for id, other := range h.found {
-		if id != output && other.Addr.Addr() == dev.Addr.Addr() {
-			return true
-		}
-	}
-
-	return false
+	return len(ids) > 0 && !slices.Contains(ids, output)
 }
 
 // put adds dev to found. Of two that announce one id, the one at the kept output's address

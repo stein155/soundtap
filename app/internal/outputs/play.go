@@ -471,6 +471,12 @@ func (h *Hub) stopTaken(output string, dev *device) {
 	dev.state = StateUnreachable
 }
 
+// occupied reports whether a speaker (atSpeaker) or another device (taken) turned out to be
+// at output dev's address. The caller holds mu.
+func (h *Hub) occupied(output string, dev *device) bool {
+	return h.ours(&dev.Device) || h.taken(output, dev)
+}
+
 // sessionEnded takes in a session that is over. The caller holds mu.
 func (h *Hub) sessionEnded(dev *device, now time.Time) {
 	hungUp, why := dev.session.HungUp(), dev.session.Err()
@@ -639,10 +645,10 @@ func (h *Hub) dial(
 	}
 
 	switch {
-	case dev == nil || !dev.On || dev.session != nil || parent.Err() != nil || h.ours(&dev.Device):
+	case dev == nil || !dev.On || dev.session != nil || parent.Err() != nil || h.occupied(output, dev):
 		// Switched off, forgotten or served by another dial meanwhile, soundtapd is going
-		// (closeAll may have gone by already), or a speaker turned out to be at the address
-		// (atSpeaker).
+		// (closeAll may have gone by already), or another device turned out to be at the
+		// address.
 		if err == nil {
 			safego.Go("outputs.close", session.Close)
 		}
