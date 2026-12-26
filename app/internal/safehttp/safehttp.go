@@ -266,6 +266,10 @@ var secretQuery = regexp.MustCompile(`(?i)([?&;](?:[a-z0-9.]*[_-])?` +
 	`(?:partnertok|token|tok|key|apikey|pass|password|passwd|pwd|secret|sig|signature|auth|` +
 	`partnerid|serial)=)[^&#\s"']*`)
 
+// bareQuery is a query that starts with a value of no name, as a premium stream's listen key
+// (stream?<key>), and what follows it: an "=" makes it a name after all.
+var bareQuery = regexp.MustCompile(`\?([^=&#;\s"'\\?]+)(=?)`)
+
 // LogURL is text, a URL or a line that holds some, without the user:password@ part of
 // any URL in it and without the values of query parameters that name a credential. A
 // custom stream may carry its credentials there, and some services put a token in the
@@ -353,14 +357,23 @@ type privateURLError struct {
 func (e privateURLError) Error() string { return e.text }
 func (e privateURLError) Unwrap() error { return e.err }
 
-// RedactQuery is text with the value of every query parameter that names a credential
-// replaced by "<redacted>".
+// RedactQuery is text with the value of every query parameter that names a credential, and
+// a nameless value at the start of a query that reads as a key (pathKey), replaced by
+// "<redacted>".
 func RedactQuery(text string) string {
 	if !strings.ContainsAny(text, "?&;") {
 		return text
 	}
 
-	return secretQuery.ReplaceAllString(text, "${1}<redacted>")
+	text = secretQuery.ReplaceAllString(text, "${1}<redacted>")
+
+	return bareQuery.ReplaceAllStringFunc(text, func(query string) string {
+		if sub := bareQuery.FindStringSubmatch(query); sub[2] == "" && pathKey(sub[1]) {
+			return "?<redacted>"
+		}
+
+		return query
+	})
 }
 
 // HTTPStatusError is returned when a fetch gets a non-200 response.

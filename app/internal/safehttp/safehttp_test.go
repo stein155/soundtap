@@ -109,6 +109,25 @@ func TestLogURLDropsQueryCredentials(t *testing.T) {
 	}
 }
 
+// A premium stream may take its listen key as the whole query, without a name: it goes too.
+// A query that reads as a name or a number (a cache-buster) stays.
+func TestLogURLDropsABareQueryKey(t *testing.T) {
+	t.Parallel()
+
+	for text, want := range map[string]string{
+		"http://prem.example:80/trance_hi?a1b2c3d4e5f6a7b8c9d0e1f2": "http://prem.example:80/trance_hi?<redacted>",
+		`open "http://p.example/x?a1b2c3d4e5f6a7b8": 403`:           `open "http://p.example/x?<redacted>": 403`,
+		"http://p.example/x?a1b2c3d4e5f6a7b8&type=aac":              "http://p.example/x?<redacted>&type=aac",
+		"http://p.example/x?1703601234567":                          "http://p.example/x?1703601234567",
+		"http://p.example/x?listen":                                 "http://p.example/x?listen",
+		"http://p.example/x?a1b2c3d4e5f6a7b8=1":                     "http://p.example/x?a1b2c3d4e5f6a7b8=1",
+	} {
+		if got := safehttp.LogURL(text); got != want {
+			t.Errorf("LogURL(%q) = %q, want %q", text, got, want)
+		}
+	}
+}
+
 // Some hosts put a private feed's token in the path instead: a part that reads as a key (a
 // UUID, or a long run of letters and digits) goes, the names around it stay.
 func TestLogPrivateURLDropsATokenInThePath(t *testing.T) {
