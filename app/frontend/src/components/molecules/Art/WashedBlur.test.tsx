@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { WashedBlur } from './index';
 
@@ -10,6 +10,8 @@ vi.mock('../../../lib/artColor', () => ({ artColor: vi.fn(async () => [200, 100,
 const bar = () => document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
 
 describe('WashedBlur', () => {
+  afterEach(() => document.querySelector('meta[name="theme-color"]')?.remove());
+
   // Spotify, then standby or an input: no picture, so no colour of the one before.
   it('leaves the colour of the picture before once there is none', async () => {
     const meta = document.createElement('meta');
@@ -21,6 +23,5 @@ describe('WashedBlur', () => {
     rerender(<WashedBlur src={null} />);
     await act(async () => undefined);
     expect(bar()).toBe('#000000');
-    meta.remove();
   });
 });
