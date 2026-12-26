@@ -392,7 +392,8 @@ func runChainMeter(ctx context.Context, mix *audio.Mixer, pipes chainPipes,
 var chainSession atomic.Uint64
 
 // chainSignals are what runChainMeter checks before each sample: the follower's hold, the
-// leader's tap and which opening or closing of it this is, and the follow session.
+// leader's tap and which opening or closing of it, or of snapserver's feed, this is
+// (leaderDelay), and the follow session.
 type chainSignals struct {
 	held, tap       bool
 	tapGen, session uint64
@@ -415,8 +416,8 @@ type chainOut struct {
 }
 
 // observe takes the signals before a sample. A change of any of them forgets the smoothed
-// chain: a hold has its own raw windows, and a new session or a tap that just opened or
-// closed is another chain. It reports whether the samples so far must be dropped.
+// chain: a hold has its own raw windows, and a new session or a tap or feed that just opened
+// or closed is another chain. It reports whether the samples so far must be dropped.
 func (st *chainState) observe(now chainSignals) bool {
 	if now == st.chainSignals {
 		return false
@@ -460,7 +461,9 @@ func (st *chainState) publish(window chainSample, out chainOut) {
 			out.downstream.trim.Store(int64(leaderTrim(mean, blocks.Load())))
 			out.downstream.sound.Store(int64(time.Duration(blocks.Load())*blockDuration + mean.sink))
 		})
-		if !moved { // the tap closed, or closed and opened again, after this window's last look
+		// The tap closed, or closed and opened again, after this window's last look. A move of
+		// the feed alone leaves the delay as it was, and what it sounds at with it.
+		if !moved && !out.delay.sameOpening(st.tapGen) {
 			out.downstream.trim.Store(0)
 			out.downstream.sound.Store(0)
 		}

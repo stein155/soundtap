@@ -207,7 +207,8 @@ func fade(pcm []byte, direction fadeDirection, samples []int16) []int16 {
 // With the leader's gain baked in, a follower scaled it a second time -- the WLA and the
 // ST10 both at 10 left the ST10 at about 1%, silent (2026-09-29).
 // With no follower the tap stays quiet: feeding it cost snapserver 13-15% CPU and its
-// anchor client 4-5% on a speaker playing alone, which Spotify needed (2026-09-29).
+// anchor client 4-5% on a speaker playing alone, which Spotify needed (2026-09-29). So it
+// does with only outputs of another kind playing along: they take the mix through TapMix.
 type tapWriter struct {
 	primary io.Writer
 	tapFD   int

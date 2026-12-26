@@ -32,12 +32,12 @@ import (
 var mixOutputs atomic.Pointer[outputs.Hub]
 
 // playsAlong is whether another device plays along with this speaker: a Snapcast listener
-// or an output of another kind. Either has the mix tapped and the speaker's own sound
-// delayed (audioTap.SetMultiroom).
+// or an output of another kind. Either has the speaker's own sound delayed; only a listener
+// has snapserver fed (audioTap.SetMultiroom).
 type playsAlong struct {
 	listening atomic.Bool
 	outputs   func() bool
-	set       func(bool)
+	set       func(lead, listeners bool)
 	// mu makes each look and its switch one step: the watch and the outputs call apply
 	// at any time, and a stale look must not switch the tap off after a fresh one.
 	mu sync.Mutex
@@ -49,12 +49,13 @@ func (p *playsAlong) listener(listening bool) {
 	p.apply()
 }
 
-// apply switches the tap and the delay for both kinds together.
+// apply switches the delay for both kinds together, and the tap for listeners.
 func (p *playsAlong) apply() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	p.set(p.listening.Load() || p.outputs())
+	listening := p.listening.Load()
+	p.set(listening || p.outputs(), listening)
 }
 
 // startOutputs starts the outputs of another kind off this speaker's mix and hands them to

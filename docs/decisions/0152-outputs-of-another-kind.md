@@ -34,10 +34,13 @@ pairing need more, and come later.
   hold moves only when the lead leaves 700 to 900 ms, so the leader's delay settling by a block
   repeats or skips nothing. The leader's sound delay comes from the chain meter's own window
   (`chainReport.SoundDelay`), and is 1 s until the chain is measured.
-- **An output keeps the tap on.** An output that is on counts as a listener for the tap and the
-  leader's delay (`playsAlong` in soundtapd): the tap is on while a Snapcast listener or an
-  output plays along, so the watch's tick does not switch it off. A speaker that plays only to
-  an output is announced for Snapcast devices too, as for a listener (ADR 0151).
+- **An output keeps the delay on.** An output that is on counts as a listener for the leader's
+  delay (`playsAlong` in soundtapd): the delay is on while a Snapcast listener or an output
+  plays along, so the watch's tick does not switch it off. The tap into snapserver is on only
+  while a Snapcast listener plays along: an output takes the mix from the Mixer itself. The
+  ST300's TV share into snapserver, which never reached outputs, follows listeners too. A
+  speaker that plays only to an output is announced for Snapcast devices too, as for a listener
+  (ADR 0151).
 - **Classic AirPlay, in Go.** `internal/raop` sends RAOP: `OPTIONS`, `POST /auth-setup` for a
   receiver that announces type 4 (a random 32-byte key; nothing later depends on the answer),
   `ANNOUNCE` with uncompressed ALAC 44100 Hz 16-bit stereo and no key, `SETUP`, `RECORD`, the
@@ -92,7 +95,9 @@ second after play. An output that does not answer, gone from the network or swit
 wall, adds no delay while it is called again, and adds it once it plays again (2026-12-26): before,
 it held the speaker's own sound about a second back for nothing. Announcements and the leader's own
 mute reach outputs as they reach followers: not at all, and as silence. While only outputs play
-along, snapserver still encodes the tap for nobody. CI proves the sender against a stand-in
+along, snapserver gets nothing to read: it encoded the tap for nobody before, 13-15 % of a
+single-core speaker's CPU, and fell up to 880 ms behind on a Wireless Link sending to an AirPlay
+speaker (2026-12-26). CI proves the sender against a stand-in
 receiver and against an unpatched classic shairport-sync (`make raop-check`), sample for sample;
 receivers of other makers are proven by hand. Cast devices ([ADR
 0153](0153-cast-devices-as-outputs.md)) and Bluetooth speakers ([ADR
