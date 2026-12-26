@@ -64,26 +64,35 @@ interface Props {
 // What plays, in words: a station that names its song shows the station small above, the
 // song as the title and the artist under it, as the design has it; anything else keeps its
 // title and second line.
+// A long name (a symphony's movement, a station's whole sentence of song text) is cut short,
+// so the artwork and the controls under it stay on the screen. `whole` keeps the second line
+// whole: why a station did not start.
+const TITLE_LINES = 2;
+const LINE_LINES = 2;
+
 function Titles({
   eyebrow,
   title,
   track,
   artist,
   line,
+  whole = false,
 }: {
   readonly eyebrow: string;
   readonly title: string;
   readonly track?: string | undefined;
   readonly artist?: string | undefined;
   readonly line: string;
+  readonly whole?: boolean;
 }) {
+  const lines = whole ? undefined : LINE_LINES;
   if (!track) {
     return (
       <>
-        <Text role="heading" aria-level={2} style={np.title}>
+        <Text role="heading" aria-level={2} numberOfLines={TITLE_LINES} style={np.title}>
           {title}
         </Text>
-        <Text {...paragraph} style={np.line}>
+        <Text {...paragraph} numberOfLines={lines} style={np.line}>
           {line}
         </Text>
       </>
@@ -92,15 +101,15 @@ function Titles({
   return (
     <>
       {eyebrow !== '' && (
-        <Text {...paragraph} style={np.eyebrow}>
+        <Text {...paragraph} numberOfLines={1} style={np.eyebrow}>
           {eyebrow}
         </Text>
       )}
-      <Text role="heading" aria-level={2} style={np.title}>
+      <Text role="heading" aria-level={2} numberOfLines={TITLE_LINES} style={np.title}>
         {track}
       </Text>
       {Boolean(artist) && (
-        <Text {...paragraph} style={np.line}>
+        <Text {...paragraph} numberOfLines={lines} style={np.line}>
           {artist}
         </Text>
       )}
@@ -190,6 +199,7 @@ function NowTitles({
         track={t('stationFailed')}
         artist={failed}
         line=""
+        whole
       />
     );
   return (

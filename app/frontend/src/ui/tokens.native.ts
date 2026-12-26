@@ -103,6 +103,7 @@ export const noWrap = {};
 export const keepSpaces = {};
 export const wrapAnywhere = {};
 export const ellipsis = {};
+export const clamped = {};
 export const wrapNormal = {};
 export const normalLeading = undefined;
 export const pretty = {};

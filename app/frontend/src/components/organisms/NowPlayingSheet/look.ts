@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native';
 import {
   asDiv,
   asTextBlock,
+  clamped,
   easeTransform,
   ellipsis,
   fade,
@@ -88,6 +89,8 @@ export const np = StyleSheet.create({
   like: { marginTop: -4, marginRight: -10 },
   eyebrow: {
     ...asTextBlock,
+    ...noWrap,
+    ...ellipsis,
     ...inheritFont,
     ...weight(700),
     marginBottom: 6,
@@ -102,6 +105,7 @@ export const np = StyleSheet.create({
     ...inheritFont,
     ...weight(600),
     ...wrapAnywhere,
+    ...clamped,
     fontSize: 24,
     lineHeight: 24 * 1.2,
     letterSpacing: 24 * -0.018,
@@ -110,6 +114,7 @@ export const np = StyleSheet.create({
   },
   line: {
     ...asTextBlock,
+    ...clamped,
     ...inheritFont,
     ...weight(400),
     marginTop: 4,

@@ -159,6 +159,10 @@ export const pretty = { textWrap: 'pretty' };
 // Cut off with an ellipsis where it runs out of room (the app: numberOfLines).
 export const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis' };
 
+// A block of text (asTextBlock) cut to the lines its numberOfLines gives, with an ellipsis:
+// the block's own display would otherwise undo react-native-web's clamp.
+export const clamped = { display: '-webkit-box', WebkitBoxOrient: 'vertical', overflow: 'hidden' };
+
 // Wraps after all, where the style it starts from keeps it on one line.
 export const wrapNormal = { whiteSpace: 'normal' };
 

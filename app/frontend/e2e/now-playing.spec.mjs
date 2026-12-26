@@ -17,10 +17,21 @@ const SPOTIFY = {
   art: '/api/demo/cover/Sun.svg',
 };
 
+// A movement of a symphony as Spotify names it: a long title, a long list of performers and
+// a long album.
+const LONG = {
+  ...SPOTIFY,
+  track:
+    'Symphony No. 9 in D Minor, Op. 125 "Choral": IV. Presto - Allegro assai - Allegro assai vivace (Alla marcia) - Andante maestoso - Adagio ma non troppo, ma divoto',
+  artist:
+    'Berliner Philharmoniker, Herbert von Karajan, Gundula Janowitz, Hilde Rössel-Majdan, Waldemar Kmentt, Walter Berry, Wiener Singverein',
+  album: 'Beethoven: Symphony No. 9 in D Minor, Op. 125 "Choral" (Remastered 2015)',
+};
+
 // Every speaker plays a Spotify track, one minute into three and a half.
-async function playSpotify(page) {
+async function playSpotify(page, now = SPOTIFY) {
   const json = (body) => ({ contentType: 'application/json', body: JSON.stringify(body) });
-  await page.route(/\/api\/now(?:\?|$)/u, (r) => r.fulfill(json(SPOTIFY)));
+  await page.route(/\/api\/now(?:\?|$)/u, (r) => r.fulfill(json(now)));
   await page.route(/\/api\/position(?:\?|$)/u, (r) =>
     r.fulfill(json({ positionMs: 60000, durationMs: 214000, seekable: true }))
   );
@@ -33,7 +44,7 @@ async function playSpotify(page) {
   await page.route(/\/api\/events(?:\?|$)/u, (r) =>
     r.fulfill({
       contentType: 'text/event-stream',
-      body: `event: state\ndata: ${JSON.stringify({ now: SPOTIFY, volume: 28, presets: 'demo' })}\n\n`,
+      body: `event: state\ndata: ${JSON.stringify({ now, volume: 28, presets: 'demo' })}\n\n`,
     })
   );
 }
@@ -112,6 +123,19 @@ for (const [w, h, big] of [
     await fitsOneScreen(page, sheet);
   });
 }
+
+// A long title is cut short: the artwork and every control stay on a small phone.
+test('a track with a very long title keeps its artwork and controls on a small phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await playSpotify(page, LONG);
+  const sheet = await openPlayer(page);
+  await expect(sheet.getByTestId('np-frame')).toBeVisible();
+  const frame = await sheet.getByTestId('np-frame').boundingBox();
+  expect(frame.height).toBeGreaterThan(100);
+  await fitsOneScreen(page, sheet);
+});
 
 test('radio keeps its own buttons, without shuffle, repeat or a progress line', async ({
   page,
