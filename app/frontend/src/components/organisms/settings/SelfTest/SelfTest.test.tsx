@@ -63,23 +63,20 @@ describe('SelfTestNotice', () => {
     expect(container.textContent).not.toContain('The sound did not start');
   });
 
-  // The settings line asks for the support bundle as the checks do, by the name of its button,
-  // not a word of its own.
-  it('asks for the support bundle in the words of the checks, in every language', async () => {
-    vi.mocked(api.getSelfTest).mockResolvedValue(
-      result({ checks: [{ id: 'settings', status: 'fail' }] })
-    );
-    for (const { code } of LANGS) {
+  // The settings line asks for the support bundle as the checks do, by the name it has on Help
+  // and support, not in words of its own.
+  it.each(LANGS.map((l) => l.code))(
+    'asks for the support bundle in the words of the checks, in %s',
+    async (code) => {
+      vi.mocked(api.getSelfTest).mockResolvedValue(
+        result({ checks: [{ id: 'settings', status: 'fail' }] })
+      );
       await loadLanguage(code);
       const t = makeT(code);
-      const { findByText, container, unmount } = renderWithI18n(<SelfTestNotice speaker="hall" />, {
-        lang: code,
-      });
-      await findByText(t('selfTestFailed', { version: '0.1.0-alpha.46' }));
-      expect(container.textContent, code).toContain(t('checkDo_report'));
-      unmount();
+      const { findByText } = renderWithI18n(<SelfTestNotice speaker="hall" />, { lang: code });
+      expect(await findByText(`${t('selfTest_settings')} ${t('checkDo_report')}`)).toBeTruthy();
     }
-  });
+  );
 
   it('goes away on OK and tells the speaker it was seen', async () => {
     vi.mocked(api.getSelfTest).mockResolvedValue(result());
