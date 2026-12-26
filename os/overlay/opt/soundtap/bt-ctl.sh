@@ -25,7 +25,7 @@ is_output() { grep -qiFx -- "$1" "${BT_OUTPUTS}" 2>/dev/null; } # no file: no ou
 # bluetoothctl names a device after its owner ("iPhone van Jan") in its [NEW] and [DEL] lines
 # and when a Name or Alias changes. The log, which goes into the support bundle, keeps what it
 # says up to the address.
-no_names() { sed -E 's/^(.*(NEW|DEL).*Device [0-9A-Fa-f:]{17}) .*/\1/; s/(Device [0-9A-Fa-f:]{17} (Name|Alias):) .*/\1/'; }
+no_names() { sed -E 's/((NEW|DEL)[^ ]* Device [0-9A-Fa-f:]{17}) .*/\1/; s/(Device [0-9A-Fa-f:]{17} (Name|Alias):) .*/\1/'; }
 
 case "${1:-}" in
 	next) cmd=next ;;
