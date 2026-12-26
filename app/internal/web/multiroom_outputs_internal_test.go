@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -13,9 +14,11 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 
+	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/outputs"
 	"github.com/stein155/soundtap/app/internal/snapcast"
@@ -33,7 +36,11 @@ type fakeOutputs struct {
 	// btAddr is a paired Bluetooth output's address; btErr what a Bluetooth search answers.
 	btAddr string
 	btErr  error
+	// loadErr is what opening its file found.
+	loadErr error
 }
+
+func (f *fakeOutputs) LoadErr() error { return f.loadErr }
 
 func (f *fakeOutputs) Close() error {
 	f.closed = true
@@ -100,6 +107,23 @@ func outputsServer(fake *fakeMultiroom) (*Server, *fakeOutputs) {
 	srv.SetOutputs(out)
 
 	return srv, out
+}
+
+// An outputs file that could not be read is named among the stores in the support bundle,
+// and fails the self-test's store check, as the other stores of the owner's state do.
+func TestUnreadableOutputsFileIsReported(t *testing.T) {
+	t.Parallel()
+
+	srv, out := outputsServer(&fakeMultiroom{})
+	out.loadErr = fmt.Errorf("%w: permission denied", atomicjson.ErrUnreadable)
+
+	var bundle strings.Builder
+
+	srv.writeDebugStores(&bundle)
+
+	if !strings.Contains(bundle.String(), "outputs    : "+out.loadErr.Error()) {
+		t.Fatalf("support bundle stores:\n%s", bundle.String())
+	}
 }
 
 // An output is a row of the list like any other device, and the calls on a row reach it by

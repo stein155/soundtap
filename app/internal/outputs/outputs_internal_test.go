@@ -4,6 +4,7 @@
 package outputs
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -1404,6 +1405,44 @@ func TestClosedHubWritesNoFile(t *testing.T) {
 	_, err = os.Stat(path)
 	if !os.IsNotExist(err) {
 		t.Errorf("a closed hub wrote %s: %v", path, err)
+	}
+}
+
+// An outputs file that is there but cannot be read (a flash read error, a mode that shuts
+// soundtapd out) may still hold the owner's outputs: switching one on again must not
+// replace it with that one alone.
+func TestUnreadableFileIsNotOverwritten(t *testing.T) {
+	t.Parallel()
+
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a mode-000 file")
+	}
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+	saved := []byte(`{"devices":[{"id":"airplay-001122334455","kind":"airplay","name":"Study",` +
+		`"addr":"192.168.1.21:5000","on":true,"percent":35}]}`)
+
+	err := os.WriteFile(path, saved, 0o000)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub, _ := newHub(t, path)
+
+	err = hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+
+	err = os.Chmod(path, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if data, _ := os.ReadFile(path); !bytes.Equal(data, saved) {
+		t.Fatalf("unreadable outputs file overwritten with %s", data)
 	}
 }
 
