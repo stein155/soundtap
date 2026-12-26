@@ -310,6 +310,22 @@ describe('failText', () => {
   });
 });
 
+describe('a song from a media server', () => {
+  const now = normalizeNowPlaying({
+    source: 'UPNP',
+    playStatus: 'PLAY_STATE',
+    station: 'Song',
+    track: 'Song',
+    stationId: 'http://192.168.1.10:8200/MediaItems/22.mp3',
+  });
+
+  // Its file's address names no station: held onto a preset or added as the favorite, it
+  // went in as a radio station of that address, which played the song over and over.
+  it('is no station the page can store', () => {
+    expect(now?.tuneInId).toBeNull();
+  });
+});
+
 describe('a podcast', () => {
   const now = normalizeNowPlaying({
     source: 'UPNP',
