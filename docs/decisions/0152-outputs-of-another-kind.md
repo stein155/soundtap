@@ -48,9 +48,10 @@ pairing need more, and come later.
   more than were sent. The UDP ports drop every packet that does not come from the receiver.
   A receiver that wants a password or pairing is not offered. No package is added to the image.
 - **Found while somebody looks.** soundtapd browses `_raop._tcp` through Avahi only while the
-  Group page asks (`POST /api/multiroom/find`, a 30 s lease, a search every 10 s) or an output
-  that is on cannot be reached. SoundTap speakers are left out by their AirPlay model, by the
-  addresses of the speakers soundtapd knows and its own, and by the MAC in the receiver's
+  Group page asks (`POST /api/multiroom/find`, a 30 s lease, a search every 10 s) or, while
+  the speaker plays, an output that is on cannot be reached. SoundTap speakers are left out
+  by their AirPlay model, by the addresses of the speakers soundtapd knows and its own, and
+  by the MAC in the receiver's
   name, at any address: the MAC device id a speaker reports in `/api/info` (`deviceId`),
   which the liveness probe of the speaker list reads anyway. Discovery's own id is the
   factory serial on most models, so it matches only on a speaker without one, such as the

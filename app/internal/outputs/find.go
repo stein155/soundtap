@@ -239,8 +239,11 @@ func (h *Hub) search(ctx context.Context, serviceType string) ([]mdns.Instance, 
 }
 
 // scanDue reports whether a search has to start now, and then counts it as started: the
-// list is open, or an output that is on is not where it was (AirPlay or Cast). The caller holds mu.
-func (h *Hub) scanDue(now time.Time) bool {
+// list is open, or, while the mix flows, an output that is on is not where it was (AirPlay
+// or Cast). While nothing plays nothing calls it, so nothing searches for it either: a
+// search every 10 s for as long as the output stays away would go on through every night.
+// The caller holds mu.
+func (h *Hub) scanDue(now time.Time, flowing bool) bool {
 	if h.deps.Scan == nil || h.scanning || now.Before(h.scanned.Add(scanEvery)) {
 		return false
 	}
@@ -249,7 +252,7 @@ func (h *Hub) scanDue(now time.Time) bool {
 
 	for _, dev := range h.devices {
 		// mDNS cannot find a Bluetooth device: one out of range is called again instead.
-		wanted = wanted || dev.On && dev.state == StateUnreachable && dev.Kind != multiroom.KindBluetooth
+		wanted = wanted || flowing && dev.On && dev.state == StateUnreachable && dev.Kind != multiroom.KindBluetooth
 	}
 
 	h.scanning = wanted

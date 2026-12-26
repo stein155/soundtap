@@ -331,7 +331,7 @@ func (h *Hub) keep(ctx context.Context) {
 	active := h.refreshLive()
 	changed := active != h.active
 	h.active = active
-	dirty, scan := h.dirty, h.scanDue(now)
+	dirty, scan := h.dirty, h.scanDue(now, flowing)
 	h.mu.Unlock()
 
 	if dirty {

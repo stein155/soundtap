@@ -772,7 +772,7 @@ func TestDialFailures(t *testing.T) {
 	hub.TapMix(block(1))
 
 	hub.mu.Lock()
-	due := hub.scanDue(env.clock())
+	due := hub.scanDue(env.clock(), true)
 	hub.scanning = false
 	hub.mu.Unlock()
 
@@ -1710,7 +1710,7 @@ func TestBluetoothDialFailures(t *testing.T) {
 	// No mDNS search for it: that cannot find a Bluetooth device.
 	hub.mu.Lock()
 	hub.lease = time.Time{}
-	due := hub.scanDue(env.clock().Add(2 * scanEvery))
+	due := hub.scanDue(env.clock().Add(2*scanEvery), true)
 	hub.scanning = false
 	hub.mu.Unlock()
 
