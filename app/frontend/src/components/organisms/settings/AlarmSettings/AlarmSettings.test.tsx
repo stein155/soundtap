@@ -201,6 +201,23 @@ describe('Alarms', () => {
     expect(api.deleteAlarm).toHaveBeenCalledWith('a', 'kitchen');
   });
 
+  it('says why a delete was refused, on the alarm it left, and deletes once at a time', async () => {
+    let refuse: (e: Error) => void = vi.fn();
+    vi.mocked(api.deleteAlarm).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        refuse = reject;
+      })
+    );
+    show();
+    await press(/^7:00/u);
+    await press('Delete alarm');
+    await press('Remove');
+    expect(screen.getByRole('button', { name: 'Delete alarm' })).toBeDisabled();
+    refuse(new Error('offline'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save');
+    expect(screen.getByRole('button', { name: 'Delete alarm' })).toBeInTheDocument();
+  });
+
   it('only switches the one alarm of a speaker that holds no more', () => {
     const { alarms: _, ...old } = settingsFixture();
     show(old);
