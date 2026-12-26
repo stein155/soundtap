@@ -116,6 +116,9 @@ type Session interface {
 	Done() <-chan struct{}
 	// HungUp reports, after Done, that the receiver ended the session itself.
 	HungUp() bool
+	// Err is, after Done, why the session ended, for the log. After Close it is nil or what
+	// the closing caused.
+	Err() error
 	Close()
 }
 

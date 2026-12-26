@@ -598,6 +598,10 @@ func TestAnotherAppHangsUp(t *testing.T) {
 		t.Fatal("not hung up")
 	}
 
+	if !errors.Is(session.Err(), errDeviceEnded) || !strings.Contains(session.Err().Error(), "RECEIVER_STATUS") {
+		t.Fatalf("err %v does not say what the device said", session.Err())
+	}
+
 	session.Close()
 	time.Sleep(50 * time.Millisecond)
 
@@ -621,8 +625,8 @@ func TestCloseFreesTheDevice(t *testing.T) {
 
 	session.Close()
 
-	if session.HungUp() {
-		t.Fatal("hung up")
+	if session.HungUp() || session.Err() != nil {
+		t.Fatalf("hung up %v, err %v", session.HungUp(), session.Err())
 	}
 
 	eventually(t, func() bool { return device.last("STOP") != nil })

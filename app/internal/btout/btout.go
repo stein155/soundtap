@@ -91,6 +91,10 @@ var (
 	// errNoRole is a stack that did not come back with the source role in time.
 	errNoRole = errors.New("bluetooth source role not started")
 	errBadPCM = errors.New("bluetooth PCM format not playable")
+	// errBusGone and errPCMGone are why a session that played ended: the system bus
+	// connection closed, or bluealsa no longer has the PCM (the device went).
+	errBusGone = errors.New("system bus connection closed")
+	errPCMGone = errors.New("bluealsa no longer has the PCM")
 )
 
 // Bus opens a connection to the system bus; the caller closes it.
@@ -573,6 +577,7 @@ type Session struct {
 	delay   atomic.Int64 // what bluealsa reports, 0 when nothing
 	closing atomic.Bool
 	hungUp  atomic.Bool
+	err     error // why it ended: set once, before done closes
 	once    sync.Once
 	done    chan struct{}
 }
@@ -610,7 +615,7 @@ func (p pipe) Write(data []byte) (int, error) {
 		return len(data), nil // dropped: bluealsa is behind
 	default:
 		// EPIPE: bluealsa closed the PCM, the device went.
-		p.s.end(true)
+		p.s.end(true, fmt.Errorf("bluealsa pcm: %w", err))
 
 		return 0, fmt.Errorf("pcm pipe: %w", err)
 	}
@@ -646,12 +651,22 @@ func (s *Session) Done() <-chan struct{} { return s.done }
 // of range, or taken by its owner.
 func (s *Session) HungUp() bool { return s.hungUp.Load() }
 
+// Err is, after Done, why the session ended; nil after Close.
+func (s *Session) Err() error {
+	select {
+	case <-s.done:
+		return s.err
+	default:
+		return nil
+	}
+}
+
 // Close ends the session and drops the link, so that the device is free. Only Close
 // closes the pipe: Write may run until it is called, and must never find its descriptor
 // given to another file.
 func (s *Session) Close() {
 	s.closing.Store(true)
-	s.end(false)
+	s.end(false, nil)
 	_ = s.stream.Close()
 	_ = s.control.Close()
 	disconnect(context.Background(), s.conn, s.dev)
@@ -668,9 +683,10 @@ func (s *Session) ended() bool {
 }
 
 // end marks the session over once; hungUp says the device went, unless Close came first.
-func (s *Session) end(hungUp bool) {
+func (s *Session) end(hungUp bool, err error) {
 	s.once.Do(func() {
 		s.hungUp.Store(hungUp && !s.closing.Load())
+		s.err = err
 		close(s.done)
 	})
 }
@@ -685,12 +701,12 @@ func (s *Session) watch() {
 		case <-s.done:
 			return
 		case <-s.conn.Done():
-			s.end(true)
+			s.end(true, errBusGone)
 
 			return
 		case <-ticker.C:
 			if !s.readDelay(context.Background()) {
-				s.end(true)
+				s.end(true, errPCMGone)
 
 				return
 			}

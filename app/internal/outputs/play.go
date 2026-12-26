@@ -413,19 +413,19 @@ func (h *Hub) due(ctx context.Context, dev *device, flowing bool, now time.Time)
 
 // sessionEnded takes in a session that is over. The caller holds mu.
 func (h *Hub) sessionEnded(dev *device, now time.Time) {
-	hungUp := dev.session.HungUp()
+	hungUp, why := dev.session.HungUp(), dev.session.Err()
 	release(dev)
 
 	if hungUp {
 		// The receiver hung up. It is not taken back: whoever took it meant to.
 		dev.On, dev.state, h.dirty = false, StateLost, true
-		h.deps.Log.Info("output lost", "id", dev.ID)
+		h.deps.Log.Info("output lost", "id", dev.ID, "err", why)
 
 		return
 	}
 	// The network failed it, this speaker's or the receiver's: tried again.
 	dev.state, dev.retry = StateUnreachable, now.Add(dev.backoff(dev.retryAfter()))
-	h.deps.Log.Info("output dropped", "id", dev.ID)
+	h.deps.Log.Info("output dropped", "id", dev.ID, "err", why)
 }
 
 // ended reports whether session is over.

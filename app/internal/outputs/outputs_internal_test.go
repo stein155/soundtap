@@ -632,11 +632,11 @@ func TestTheLogSaysWhyASessionEnded(t *testing.T) {
 		session := playing(t, hub, env, 0)
 
 		session.hungUp.Store(hungUp)
-		session.err = errors.New("LOAD_FAILED")
+		session.err = fmt.Errorf("%w: LOAD_FAILED", errNoRoute)
 		close(session.done)
 		hub.keep(t.Context())
 
-		if logged.count("err=LOAD_FAILED") != 1 {
+		if logged.count("LOAD_FAILED") != 1 {
 			t.Fatalf("hung up %v: %s", hungUp, logged.out.String())
 		}
 	}

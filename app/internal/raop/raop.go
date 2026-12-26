@@ -291,6 +291,16 @@ func (s *Sender) HungUp() bool {
 	}
 }
 
+// Err is, after Done, what ended the session: io.EOF when the receiver hung up.
+func (s *Sender) Err() error {
+	select {
+	case <-s.ctl.done:
+		return s.ctl.err
+	default:
+		return nil
+	}
+}
+
 // Close ends the session and frees the receiver. It may be called more than once.
 func (s *Sender) Close() {
 	s.closing.Do(func() {

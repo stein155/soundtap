@@ -45,6 +45,8 @@ var (
 	ErrRefused = errors.New("the device does not start the media receiver")
 	// ErrAnswer is a message that cannot be read.
 	ErrAnswer = errors.New("unexpected message")
+	// errDeviceEnded is a session the device ended, with what it said.
+	errDeviceEnded = errors.New("the device ended the session")
 )
 
 // The protocol's names: the default media receiver every device has, the namespaces this
@@ -123,6 +125,7 @@ type Session struct {
 	done   chan struct{}
 	ending sync.Once
 	hungUp atomic.Bool
+	err    error // why it ended: set once, before done closes
 }
 
 // Dial starts the media receiver on the Cast device at addr and has it play this
@@ -284,7 +287,18 @@ func (s *Session) HungUp() bool { return s.hungUp.Load() }
 
 // Close stops the media receiver, which frees the device, and ends the session. It may be
 // called more than once.
-func (s *Session) Close() { s.end(false) }
+func (s *Session) Close() { s.end(false, nil) }
+
+// Err is, after Done, why the session ended, in the device's words where it said; nil after
+// Close.
+func (s *Session) Err() error {
+	select {
+	case <-s.done:
+		return s.err
+	default:
+		return nil
+	}
+}
 
 // takeOver gives the stream to a new request: its number, and what tells it a newer one
 // came.
@@ -548,9 +562,10 @@ func (s *Session) serve() (string, error) {
 // is told to stop the media receiver this session started.
 //
 //nolint:revive // flag-parameter: who ended it decides whether the device is told
-func (s *Session) end(hungUp bool) {
+func (s *Session) end(hungUp bool, err error) {
 	s.ending.Do(func() {
 		s.hungUp.Store(hungUp)
+		s.err = err
 
 		if !hungUp {
 			s.stop()
@@ -582,7 +597,7 @@ func (s *Session) readLoop() {
 
 		got, err := readFrame(s.conn)
 		if err != nil {
-			s.end(false)
+			s.end(false, fmt.Errorf("cast read: %w", err))
 
 			return
 		}
@@ -592,8 +607,8 @@ func (s *Session) readLoop() {
 			continue
 		}
 
-		if over, hungUp := s.over(got, &said); over {
-			s.end(hungUp)
+		if over, hungUp, why := s.over(got, &said); over {
+			s.end(hungUp, fmt.Errorf("%w: %s", errDeviceEnded, why))
 
 			return
 		}
@@ -604,53 +619,55 @@ func (s *Session) readLoop() {
 // and whether that is the device's doing: another app runs, another sender loaded
 // something, somebody stopped it, or the media receiver will not play the stream. A
 // stream that broke after it played, or that the device never fetched, is the network's
-// doing, or this speaker's.
-func (s *Session) over(got frame, said *incoming) (bool, bool) {
+// doing, or this speaker's. The third result is what the device said, for the log.
+func (s *Session) over(got frame, said *incoming) (bool, bool, string) {
 	switch {
 	case got.namespace == nsConnection:
-		return said.Type == "CLOSE", true
+		return said.Type == "CLOSE", true, "CLOSE"
 	case got.namespace == nsReceiver && said.Type == "RECEIVER_STATUS":
 		var status receiverStatus
 
 		gone := json.Unmarshal(said.Status, &status) == nil &&
 			!slices.ContainsFunc(status.Applications, func(app application) bool { return app.SessionID == s.app })
 
-		return gone, true
+		return gone, true, "RECEIVER_STATUS without this session's app"
 	case got.namespace != nsMedia:
-		return false, false
+		return false, false, ""
 	case said.Type == "LOAD_CANCELLED":
-		return true, true
+		return true, true, said.Type
 	case said.Type == "LOAD_FAILED":
-		return true, s.streams.Load() > 0
+		return true, s.streams.Load() > 0, said.Type
 	case said.Type != "MEDIA_STATUS":
-		return false, false
+		return false, false, ""
 	default:
 		return s.mediaOver(said)
 	}
 }
 
 // mediaOver is over for the media receiver's status.
-func (s *Session) mediaOver(said *incoming) (bool, bool) {
+func (s *Session) mediaOver(said *incoming) (bool, bool, string) {
 	var status []mediaStatus
 	if json.Unmarshal(said.Status, &status) != nil {
-		return false, false
+		return false, false, ""
 	}
 
 	for _, media := range status {
+		why := "MEDIA_STATUS IDLE " + media.IdleReason
+
 		switch {
 		case media.PlayerState == "PLAYING":
 			s.played.Store(true)
 			s.measure(media.CurrentTime)
 		case media.PlayerState != "IDLE":
 		case media.IdleReason == "INTERRUPTED" || media.IdleReason == "CANCELLED":
-			return true, true
+			return true, true, why
 		case media.IdleReason == "ERROR" || media.IdleReason == "FINISHED":
-			return true, !s.played.Load() && s.streams.Load() > 0
+			return true, !s.played.Load() && s.streams.Load() > 0, why
 		default:
 		}
 	}
 
-	return false, false
+	return false, false, ""
 }
 
 // measure takes how far the device has played, in seconds of the stream, as it says it

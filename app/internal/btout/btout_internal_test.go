@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -686,6 +687,10 @@ func TestBrokenPipeHangsUp(t *testing.T) {
 
 	if !session.HungUp() {
 		t.Error("a broken pipe did not count as the device hanging up")
+	}
+
+	if !errors.Is(session.Err(), syscall.EPIPE) {
+		t.Errorf("err %v, not the broken pipe", session.Err())
 	}
 }
 
