@@ -5,6 +5,7 @@ package multiroom_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/snapcast"
@@ -123,5 +124,34 @@ func TestMutedImpostorIsNoListener(t *testing.T) {
 	status.Groups[1].Clients[0].Host.IP = "192.0.2.10"
 	if !multiroom.HasListener(status, self.ID, speakers) {
 		t.Fatal("a muted speaker in a group of its own was missed")
+	}
+}
+
+// Another Snapcast device switched off at the wall stays connected on snapserver until TCP
+// gives up, about 15 minutes; it no longer sends its time sync, once a second. Silent for
+// longer than staleAfter, it no longer keeps the speaker leading, and the speaker's own
+// sound no longer waits for it (owner, 2026-12-26). One that just spoke still counts.
+func TestSilentOtherDeviceIsNoListener(t *testing.T) {
+	t.Parallel()
+
+	self := snapClient("soundtap-leader", true)
+	other := snapClient("phone-in-the-kitchen", true)
+	other.LastSeen.Sec = time.Now().Add(-time.Minute).Unix()
+	status := snapcast.Status{Groups: []snapcast.Group{
+		{ID: "a", Clients: []snapcast.ClientInfo{self, other}},
+	}}
+
+	if multiroom.HasListener(status, self.ID, nil) {
+		t.Fatal("another device silent for a minute kept the speaker leading")
+	}
+
+	status.Groups[0].Clients[1].LastSeen.Sec = time.Now().Unix()
+	if !multiroom.HasListener(status, self.ID, nil) {
+		t.Fatal("another device that just spoke was missed")
+	}
+	// A clock that stepped back after its time was set still counts it.
+	status.Groups[0].Clients[1].LastSeen.Sec = time.Now().Add(time.Hour).Unix()
+	if !multiroom.HasListener(status, self.ID, nil) {
+		t.Fatal("another device seen ahead of the clock was missed")
 	}
 }

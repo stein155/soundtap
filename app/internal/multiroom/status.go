@@ -7,6 +7,7 @@ package multiroom
 
 import (
 	"strings"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/snapcast"
 )
@@ -80,15 +81,17 @@ func FindClientVolume(status snapcast.Status, id string) (snapcast.Volume, bool)
 // client that is not a SoundTap speaker and is outside this speaker's group does not count:
 // a phone left connected but never turned on in the Group page must not keep a speaker
 // leading by itself. One the owner added and then muted is still in the group, and counts.
+// Nor does another device that has been silent for staleAfter (silent).
 func HasListener(status snapcast.Status, localID string, speakers Speakers) bool {
 	localGroup, _ := FindClient(status, localID)
+	nowSec := time.Now().Unix()
 
 	for _, group := range status.Groups {
 		for i := range group.Clients {
 			client := &group.Clients[i]
+			mutedOutside := client.Config.Volume.Muted && (localGroup == "" || group.ID != localGroup)
+			outsider := !Speaker(client, localID, speakers) && (mutedOutside || silent(client, nowSec))
 
-			outsider := !Speaker(client, localID, speakers) && client.Config.Volume.Muted &&
-				(localGroup == "" || group.ID != localGroup)
 			if client.Connected && client.ID != localID && !outsider {
 				return true
 			}
@@ -125,4 +128,17 @@ func Speaker(client *snapcast.ClientInfo, localID string, speakers Speakers) boo
 	ip := speakers(deviceID)
 
 	return ip != "" && ip == client.Host.IP
+}
+
+// staleAfter is how long a connected client may be silent before it counts as gone. Each
+// snapclient sends its time sync once a second, and snapserver notes when (lastSeen); a
+// device switched off at the wall stays connected until TCP gives up, about 15 minutes.
+const staleAfter = 10 * time.Second
+
+// silent reports whether client, connected, has said nothing for staleAfter at nowSec: the speaker's own sound then no longer waits for it (owner, 2026-12-26). A time
+// ahead of now, after the clock stepped back, is not silence; nor is none at all.
+func silent(client *snapcast.ClientInfo, nowSec int64) bool {
+	seenSec := client.LastSeen.Sec
+
+	return seenSec > 0 && time.Duration(nowSec-seenSec)*time.Second > staleAfter
 }

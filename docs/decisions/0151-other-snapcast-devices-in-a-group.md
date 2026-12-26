@@ -34,7 +34,9 @@ next to the speakers, and later other kinds of device too.
   notifications or writes on the control port.
 - **A device plays only once it is added.** A connected client that is not a SoundTap speaker
   and is outside the leader's group is muted by soundtapd; adding it to the group unmutes it. A
-  muted outsider does not count as a listener, so it alone never keeps a speaker leading.
+  muted outsider does not count as a listener, so it alone never keeps a speaker leading. Nor
+  does a device that has sent nothing for 10 seconds, such as one switched off at the wall,
+  which snapserver still lists as connected for about 15 minutes (2026-12-26).
   snapserver starts a client it has not seen before at volume 0 (`initial_volume`), and
   soundtapd mutes it as soon as snapserver's control connection reports the connect, with the
   watch tick as the fallback: at snapserver's default of 100 a newcomer played the group at its
