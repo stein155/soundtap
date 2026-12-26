@@ -9,13 +9,18 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
 
 // errorCodeSpec is the enum of the Error schema's code property.
 type errorCodeSpec struct {
 	Enum []apierror.Code `json:"enum"`
+}
+
+// settingsRefusalReasons is every reason a refused PUT /api/settings carries, in
+// openapi.json's order; TestSettingsRefusalCarriesAReason gets each one from the speaker.
+func settingsRefusalReasons() []string {
+	return []string{"name_empty", "name_too_long", "name_invalid", "timezone_unknown"}
 }
 
 // errorReasonSpec is the enum of the Error schema's reason property.
@@ -70,7 +75,7 @@ func TestOpenAPIListsEveryErrorCode(t *testing.T) {
 		t.Errorf("openapi.json Error.code enum %v, apierror.Codes %v", got, apierror.Codes())
 	}
 
-	if got := spec.Components.Schemas.Error.Properties.Reason.Enum; !slices.Equal(got, settings.RefusalReasons()) {
-		t.Errorf("openapi.json Error.reason enum %v, settings.RefusalReasons %v", got, settings.RefusalReasons())
+	if got := spec.Components.Schemas.Error.Properties.Reason.Enum; !slices.Equal(got, settingsRefusalReasons()) {
+		t.Errorf("openapi.json Error.reason enum %v, settingsRefusalReasons %v", got, settingsRefusalReasons())
 	}
 }

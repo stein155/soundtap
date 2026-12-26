@@ -924,6 +924,7 @@ func TestSettingsRefusalCarriesAReason(t *testing.T) {
 	t.Parallel()
 
 	handler, _ := newServer(t)
+	seen := map[string]bool{}
 
 	for body, want := range map[string]string{
 		`{"name":"   "}`: "name_empty",
@@ -943,6 +944,14 @@ func TestSettingsRefusalCarriesAReason(t *testing.T) {
 		err := json.Unmarshal(rec.Body.Bytes(), &got)
 		if err != nil || rec.Code != http.StatusBadRequest || got.Code != "invalid_request" || got.Reason != want {
 			t.Errorf("PUT %s = %d %s, want 400 invalid_request with reason %q", body, rec.Code, rec.Body, want)
+		}
+
+		seen[got.Reason] = true
+	}
+
+	for _, reason := range settingsRefusalReasons() {
+		if !seen[reason] {
+			t.Errorf("no refusal carried reason %q, which openapi.json lists", reason)
 		}
 	}
 }
