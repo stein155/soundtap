@@ -536,8 +536,8 @@ func TestAlarmSaysItRingsWhileItsSourcePlays(t *testing.T) {
 			t.Fatalf("%v: %s", err, rec.Body)
 		}
 
-		if playing.Alarm != srv.AlarmSounds(ctx) {
-			t.Fatalf("now playing says alarm %v, AlarmSounds %v", playing.Alarm, srv.AlarmSounds(ctx))
+		if sounds := srv.AlarmSounds(t.Context()); playing.Alarm != sounds {
+			t.Fatalf("now playing says alarm %v, AlarmSounds %v", playing.Alarm, sounds)
 		}
 
 		return playing.Alarm
@@ -556,6 +556,12 @@ func TestAlarmSaysItRingsWhileItsSourcePlays(t *testing.T) {
 		t.Fatalf("the owner went on to AirPlay, still the alarm (%v)", err)
 	}
 
+	// The alarm's sound is over, also when its source comes back.
+	err = spk.Select(ctx, "TUNEIN", "stationurl", "s6", "Radio 6", "", "")
+	if err != nil || says() {
+		t.Fatalf("back to TuneIn after AirPlay, the alarm again (%v)", err)
+	}
+
 	srv2, _ := wakeServer(t, alarm)
 	if !srv2.checkAlarm(ctx, december(21)) || !srv2.AlarmSounds(ctx) {
 		t.Fatal("the second speaker's alarm does not say it sounds")
@@ -564,6 +570,64 @@ func TestAlarmSaysItRingsWhileItsSourcePlays(t *testing.T) {
 	err = srv2.enterStandby(ctx)
 	if err != nil || srv2.AlarmSounds(ctx) {
 		t.Fatalf("standby ended the alarm, which still sounds (%v)", err)
+	}
+}
+
+// An alarm that started no source rings with the tone, over what the speaker woke into: that
+// sounds as its alarm until the owner picks another source, and not again after. A standby
+// reading, as when a bar reboot resumes the alarm, ends nothing.
+func TestAToneOnlyAlarmEndsWithAnotherSource(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	srv, spk := wakeServer(t)
+	actx := srv.newAlarmRun(ctx, "a")
+	srv.alarmToneAlone(actx)
+
+	if !srv.alarmSoundsFor("STANDBY") {
+		t.Fatal("the tone is due and does not sound as the alarm")
+	}
+
+	spk.Wake(ctx)
+	srv.alarmWokeInto(actx)
+
+	woke, err := spk.NowPlaying(ctx)
+	if err != nil || woke.Source == "AIRPLAY" {
+		t.Fatalf("woke into %v (%v)", woke.Source, err)
+	}
+
+	for i, step := range []struct {
+		source string
+		want   bool
+	}{{woke.Source, true}, {"STANDBY", true}, {woke.Source, true}, {"AIRPLAY", false}, {woke.Source, false}} {
+		if got := srv.alarmSoundsFor(step.source); got != step.want {
+			t.Fatalf("step %d, %s: alarm sounds = %v, want %v", i, step.source, got, step.want)
+		}
+	}
+}
+
+// A bar reboot after the owner went on to another source brings back no tone, also when
+// nothing asked whether the alarm still sounds in between.
+func TestAToneOnlyAlarmMovedOnFromKeepsNoToneOverABarReboot(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	srv, spk := wakeServer(t)
+	actx := srv.newAlarmRun(ctx, "a")
+	srv.alarmToneAlone(actx)
+	spk.Wake(ctx)
+	srv.alarmWokeInto(actx)
+
+	err := spk.Select(ctx, "AIRPLAY", "", "", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var run alarmRun
+
+	err = json.Unmarshal(srv.AlarmRun(ctx), &run)
+	if err != nil || run.Plays || run.ToneOnly {
+		t.Fatalf("the run keeps the tone after the owner went on to AirPlay: %+v (%v)", run, err)
 	}
 }
 

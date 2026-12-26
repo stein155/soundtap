@@ -575,3 +575,6 @@ func (s *Server) alarmSoundsFor(source string) bool {
 
 	return s.alarmStop != nil && (s.alarmToneOnly || s.alarmPlaying != "" && source == s.alarmPlaying)
 }
+
+// alarmWokeInto is empty here.
+func (s *Server) alarmWokeInto(context.Context) {}

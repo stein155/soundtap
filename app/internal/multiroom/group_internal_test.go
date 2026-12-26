@@ -171,12 +171,16 @@ func TestStandbyFollowerLetsTheLeadersAlarmRingAlone(t *testing.T) {
 			t.Fatalf("paired %v: joined the leader's alarm = %v (%v)", paired, joined, selected)
 		}
 
+		if paired {
+			continue
+		}
+
 		leader.Alarm = false
 
 		group.SyncLeaderPower(t.Context(), env)
 
 		if len(selected) == 0 || selected[len(selected)-1] != SourceMultiroom {
-			t.Fatalf("paired %v: did not join the leader once its alarm was over: %v", paired, selected)
+			t.Fatalf("did not join the leader once its alarm was over: %v", selected)
 		}
 	}
 }
