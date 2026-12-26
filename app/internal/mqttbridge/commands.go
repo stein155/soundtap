@@ -130,7 +130,8 @@ func (b *Bridge) playingPreset(ctx context.Context, playing *speaker.NowPlaying)
 	match := presetNone
 
 	for _, preset := range presets {
-		if preset.Name != "" && (preset.Name == playing.Station || (playing.Location != "" && preset.Location == playing.Location)) {
+		held := preset.Name == playing.Station || (playing.Location != "" && preset.Location == playing.Location)
+		if preset.Name != "" && held {
 			if preset.Slot == selected {
 				return preset.Name
 			}
