@@ -49,6 +49,10 @@ func (s *Speaker) unlock() {
 		s.volumeOrigin = origin.Name
 	}
 
+	if now.source != was.source || now.selection != was.selection {
+		s.sourceOrigin = origin.Name
+	}
+
 	moved := now != was
 	podcastLeft := s.leftPodcastLocked(&s.lockedPodcast)
 	s.mu.Unlock()

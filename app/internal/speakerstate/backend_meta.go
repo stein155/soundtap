@@ -341,13 +341,6 @@ func (s *Speaker) enterStandbyIfSource(ctx context.Context, source string) error
 	return nil
 }
 
-func (s *Speaker) applySource(source, location, name, art string) {
-	s.lock()
-	defer s.unlock()
-
-	s.applySourceLocked(source, location, name, art)
-}
-
 func (s *Speaker) applySourceLocked(source, location, name, art string) {
 	s.playGen++ // supersede any in-flight buffering confirmation from the old source
 	s.selectionGen++

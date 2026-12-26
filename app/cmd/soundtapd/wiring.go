@@ -357,7 +357,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 		// have been written, and that one is not this leave's to end.
 		host, id := webSrv.Follow()
 		go webSrv.LeaveFollow(host, id)
-	}, router, log.With("comp", "audio"))
+	}, webSrv.Paired, router, log.With("comp", "audio"))
 	fade := tap.FadeOut
 	wiring.fadeOut.Store(&fade)
 

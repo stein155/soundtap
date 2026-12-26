@@ -21,6 +21,10 @@ var adapterSession atomic.Pointer[abl.Session]
 // adapterActions is how many of the host's keys and selections may wait for the one before.
 const adapterActions = 16
 
+// originHostLink names the adapter's host as the origin of what it changes: its keys and
+// presets are no pick on this speaker, and do not end a group's standby.
+const originHostLink = "host link"
+
 // adapterFullScale is the mixer level while the host or the soundbar applies the volume.
 const adapterFullScale = 100
 
@@ -54,11 +58,11 @@ func (a adapterSpeaker) Volume() int { return a.speaker.StatusSnapshot().Volume 
 // SetVolume takes a level the host reported unmuted: the host plays it, so SoundTap's mute
 // ends too, also when the level is below the one stored for the unmute.
 func (a adapterSpeaker) SetVolume(level int) {
-	_ = a.speaker.SetUnmutedVolume(speakerstate.WithOrigin(a.ctx, "host link", ""), level)
+	_ = a.speaker.SetUnmutedVolume(speakerstate.WithOrigin(a.ctx, originHostLink, ""), level)
 }
 
 // MarkMuted takes the host's own mute.
-func (a adapterSpeaker) MarkMuted() { a.speaker.MarkMuted("host link") }
+func (a adapterSpeaker) MarkMuted() { a.speaker.MarkMuted(originHostLink) }
 
 // HostLeft follows the host to its own source or off, as stock does: SoundTap stops.
 func (a adapterSpeaker) HostLeft() { a.do(func() { _ = a.speaker.EnterStandby(a.ctx) }) }
@@ -115,10 +119,10 @@ func runAdapterLink(ctx context.Context, speaker *speakerstate.Speaker, btPair f
 	session.OnSelect = func(preset int) {
 		handOver(func() {
 			if preset > 0 {
-				_ = speaker.PlayPreset(ctx, preset)
+				_ = speaker.PlayPreset(speakerstate.WithOrigin(ctx, originHostLink, ""), preset)
 			} else if speaker.StatusSnapshot().Standby {
 				// Wakes into the last source, as stock's TellBoseAppToSelectLastSoundtouchSource.
-				speaker.ApplyKeyFrom("host link", "POWER")
+				speaker.ApplyKeyFrom(originHostLink, "POWER")
 			}
 		})
 	}
@@ -144,7 +148,7 @@ func adapterKey(
 			log.Warn("adapter: host remote store preset", "preset", hostKey.preset, "stored", ok, "err", err)
 		}
 	case hostKey.preset > 0:
-		_ = speaker.PlayPreset(ctx, hostKey.preset)
+		_ = speaker.PlayPreset(speakerstate.WithOrigin(ctx, originHostLink, ""), hostKey.preset)
 	case hostKey.key == abl.KeyBTPair:
 		if btPair != nil {
 			btPair()
@@ -153,7 +157,7 @@ func adapterKey(
 		// Not cut short when the link ends: the owner asked for the pairings to go.
 		clearBluetoothPairings(context.WithoutCancel(ctx), log)
 	case hostKey.key != "":
-		speaker.ApplyKeyFrom("host link", hostKey.key)
+		speaker.ApplyKeyFrom(originHostLink, hostKey.key)
 	default: // no key and no preset: nothing to do
 	}
 }

@@ -135,7 +135,7 @@ func TestNowPlayingTellsAFailureFromAStop(t *testing.T) {
 	t.Parallel()
 
 	spk := New()
-	spk.applySource("TUNEIN", "http://h/a", "A", "")
+	_ = spk.Select(context.Background(), "TUNEIN", "", "http://h/a", "A", "", "")
 	gen := spk.BeginBuffering("TUNEIN")
 	spk.FailPlayback(gen)
 
@@ -144,7 +144,7 @@ func TestNowPlayingTellsAFailureFromAStop(t *testing.T) {
 		t.Fatalf("a stream that never played reads as failed, got %+v, %v", playing, err)
 	}
 
-	spk.applySource("TUNEIN", "http://h/b", "B", "")
+	_ = spk.Select(context.Background(), "TUNEIN", "", "http://h/b", "B", "", "")
 	spk.BeginBuffering("TUNEIN")
 	spk.ApplyKey("STOP")
 

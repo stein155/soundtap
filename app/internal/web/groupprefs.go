@@ -51,7 +51,7 @@ func multiroomPrefsView(m settings.Multiroom) map[string]bool {
 // snapserver to have followers on at all.
 // Whether anyone actually follows is asked later, off the request path.
 func (s *Server) volumeSyncWanted(r *http.Request, group bool) bool {
-	return group && s.settings != nil && (s.settings.Get().Multiroom.SyncVolume || s.paired()) &&
+	return group && s.settings != nil && (s.settings.Get().Multiroom.SyncVolume || s.Paired()) &&
 		r.Header.Get(volumeSyncHeader) == "" && s.multiroom != nil
 }
 

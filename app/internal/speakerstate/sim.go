@@ -212,6 +212,8 @@ type Speaker struct {
 	origin speaker.Origin
 	// volumeOrigin is what the last volume or mute change came from (StatusSnapshot).
 	volumeOrigin string
+	// sourceOrigin is what the last change of source came from (StatusSnapshot).
+	sourceOrigin string
 	log          *slog.Logger // nil logs to slog.Default
 }
 
@@ -313,6 +315,11 @@ type StatusSnapshot struct {
 	// VolumeOrigin is what the last volume or mute change came from, as speaker.WithOrigin
 	// named it ("" for none), so the ST20's panel can leave out the changes nobody made.
 	VolumeOrigin string
+	// SourceOrigin is what the last change of source or of what it plays came from, named
+	// the same way, and Selection counts those changes: a follower leaves its group's
+	// standby only for something picked on it.
+	SourceOrigin string
+	Selection    uint64
 }
 
 // Output is the volume actually heard: 0 while muted.
@@ -367,6 +374,7 @@ func (s *Speaker) Wake(ctx context.Context) {
 	s.lock()
 
 	if s.source == sourceStandby {
+		s.origin = speaker.OriginOf(ctx)
 		s.powerToggleLocked(false)
 	}
 
@@ -397,6 +405,8 @@ func (s *Speaker) statusLocked() StatusSnapshot {
 		TransportAck: time.Now().Before(s.transportAckUntil),
 		IP:           s.IP,
 		VolumeOrigin: s.volumeOrigin,
+		SourceOrigin: s.sourceOrigin,
+		Selection:    s.selectionGen,
 	}
 }
 

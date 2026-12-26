@@ -174,6 +174,7 @@ type ownershipFlags struct {
 	ampDemand         *atomic.Int32
 	notificationReady *atomic.Bool
 	auxOwnsSink       *atomic.Bool
+	paired            func() bool // half of a stereo pair
 }
 
 // ampDrive is what trackOwnership drives the amplifier through: the speaker's ampControl,
@@ -206,7 +207,7 @@ func trackOwnership(
 
 	tracker.arb, tracker.health, tracker.log = arb, health, log
 	tracker.ampDemand, tracker.notificationReady, tracker.leaveMultiroom = ampDemand, notificationReady, leaveMultiroom
-	tracker.lines, tracker.auxOwnsSink = amp, flags.auxOwnsSink
+	tracker.lines, tracker.auxOwnsSink, tracker.paired = amp, flags.auxOwnsSink, flags.paired
 	tracker.amp.enabled = amp.hasPower()
 	tracker.amp.delay = cmp.Or(board.AmpPowerDelay, ampPowerDelay)
 	tracker.mute.muted = true // the boot script leaves the amp muted
@@ -245,9 +246,11 @@ type ownershipTracker struct {
 	notificationReady *atomic.Bool
 	auxOwnsSink       *atomic.Bool
 	leaveMultiroom    func()
+	paired            func() bool // half of a stereo pair; nil for never
 	log               *slog.Logger
 
 	last         string       // the source of the previous step
+	selection    uint64       // its Selection
 	flowBase     audio.Health // the counts at the last source change
 	changedAt    time.Time    // when the source last changed
 	audioFlowing bool         // the source's PCM reached the sink since the change
@@ -268,9 +271,7 @@ func (tr *ownershipTracker) tick(snap *speakerstate.StatusSnapshot) time.Duratio
 	tr.arb.SetBass(snap.Bass)
 
 	idle := idleSource(snap.Source)
-	if snap.Source != tr.last {
-		tr.switchSource(snap.Source)
-	}
+	tr.noteSource(snap)
 
 	tr.followSound(snap.Source)
 
@@ -364,6 +365,27 @@ func (tr *ownershipTracker) driveAmp(moment ownershipMoment) ownershipAmp {
 	return ownershipAmp{powered: powered, ready: ampReady, muted: muted, want: want}
 }
 
+// The origins, as speakerstate names them, of a source picked on this speaker: a key on it
+// or its remote, and the app.
+const (
+	originKey = "key"
+	originWeb = "web"
+)
+
+// leavesGroupStandby says whether a follower that kept its follow through its group's
+// standby leaves the group for source. Still following, it kept its outputs silent
+// (2026-12-26), so it leaves for what the owner picked on it, with a key or in the app.
+// An alarm, a wake, the TV, the adapter's host or a phone that starts AirPlay, Spotify or
+// Bluetooth leaves the group as it was, and so does a half of a stereo pair: the pair
+// acts as one speaker, and a key its slow leader did not take played here.
+func (tr *ownershipTracker) leavesGroupStandby(source, origin string) bool {
+	if source == sourceMultiroom || idleSource(source) || tr.paired != nil && tr.paired() {
+		return false
+	}
+
+	return origin == originKey || origin == originWeb
+}
+
 // idleSource is a source that plays nothing: standby, or none yet.
 func idleSource(source string) bool {
 	return source == sourceStandby || source == ""
@@ -380,14 +402,27 @@ func (tr *ownershipTracker) trackIdle(ampIdle bool, now time.Time) {
 	}
 }
 
-// switchSource preempts and hands ownership over on an actual source change.
-func (tr *ownershipTracker) switchSource(source string) {
+// noteSource takes a change of source, or of what the source plays.
+func (tr *ownershipTracker) noteSource(snap *speakerstate.StatusSnapshot) {
+	picked := snap.Selection != tr.selection
+	tr.selection = snap.Selection
+
+	switch {
+	case snap.Source != tr.last:
+		tr.switchSource(snap.Source, snap.SourceOrigin)
+	case picked && tr.leavesGroupStandby(snap.Source, snap.SourceOrigin):
+		tr.leaveMultiroom() // a pick on the source an alarm or a wake had started
+	default: // the same source, playing what it played
+	}
+}
+
+// switchSource preempts and hands ownership over on an actual source change; origin is
+// what made it, as speakerstate names it.
+func (tr *ownershipTracker) switchSource(source, origin string) {
 	// A follower that picks another source stops following. Left running, its
 	// snapclient kept writing the leader's stream into the bus under the new
-	// source: the ST10 stuttered and the ST20 crackled (2026-09-29). One that picks it
-	// in the group's standby, or that a restart brought back on it, leaves as well:
-	// still following, it kept its outputs silent (2026-12-26).
-	if tr.last == sourceMultiroom || (source != sourceMultiroom && !idleSource(source)) {
+	// source: the ST10 stuttered and the ST20 crackled (2026-09-29).
+	if tr.last == sourceMultiroom || tr.leavesGroupStandby(source, origin) {
 		tr.leaveMultiroom() // reads the follow now; the leave runs on its own goroutine
 	}
 	// A follower's handoff to another source is over once its source changed.

@@ -1142,6 +1142,48 @@ func TestBarLevelIsTakenOverAfterTheWakeHold(t *testing.T) {
 	})
 }
 
+// An input picked in the app is the owner's pick on this speaker, and says so: a follower
+// in its group's standby leaves the group for it. A switch the processor reports on its own,
+// such as the TV turning the bar on, is the bar's and keeps the group.
+func TestLPMAppPickIsTheOwners(t *testing.T) {
+	t.Parallel()
+
+	for _, step := range []struct {
+		name   string
+		source uint32
+		app    bool
+		want   string
+	}{
+		{"the TV in the app", lpmSourceTV, true, "web"},
+		{"Bluetooth in the app", lpmSourceBT, true, "web"},
+		{"the TV on its own", lpmSourceTV, false, "wake"},
+		{"Bluetooth on its own", lpmSourceBT, false, "lpm"},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			t.Parallel()
+
+			spk := speakerstate.New()
+			sess := newTestSession(t, spk, func(string, []byte) {})
+
+			err := spk.EnterStandby(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			ctx := context.Background()
+			if step.app {
+				ctx = speaker.WithOrigin(ctx, "web", "")
+			}
+
+			sess.follow(ctx, step.source)
+
+			if got := spk.StatusSnapshot(); got.Standby || got.SourceOrigin != step.want {
+				t.Fatalf("on %s from %q, want from %q", got.Source, got.SourceOrigin, step.want)
+			}
+		})
+	}
+}
+
 // newTestSession is a session on spk that sends through send.
 func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, []byte)) *session {
 	t.Helper()

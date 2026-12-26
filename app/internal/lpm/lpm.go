@@ -8,6 +8,7 @@ package lpm
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"encoding/hex"
@@ -478,7 +479,8 @@ func (s *session) start(ctx context.Context) {
 	s.bar.Store(-1)
 	s.external.Store(lpmSourceTV)
 
-	pick := func(source uint32) { s.pick(ctx, source) }
+	// The app's pick of an input: one the owner made on this speaker.
+	pick := func(source uint32) { s.pick(speaker.WithOrigin(ctx, "web", ""), source) }
 	link.pick.Store(&pick)
 	// Before the reader starts, so nothing goes to the processor: it is already playing this.
 	if source, ok := link.SavedInput(); ok {
@@ -540,7 +542,7 @@ func (s *session) follow(ctx context.Context, source uint32) {
 		// The bar's own Bluetooth input is the module's: SoundTap's Bluetooth plays it,
 		// and selecting it wakes the speaker as the BLUETOOTH key does on the other models.
 		if status.Source != sourceBluetooth {
-			spk.ApplyKeyFrom("lpm", sourceBluetooth)
+			spk.ApplyKeyFrom(followOrigin(ctx), sourceBluetooth)
 		}
 	case lpmSourceModule:
 		if status.Source == SourceProduct {
@@ -549,7 +551,7 @@ func (s *session) follow(ctx context.Context, source uint32) {
 		}
 
 		if status.Standby {
-			spk.ApplyKeyFrom("lpm", "POWER")
+			spk.ApplyKeyFrom(followOrigin(ctx), "POWER")
 		}
 	default:
 		if source != lpmSourceADAPTiQ { // waking must not start a calibration again
@@ -558,6 +560,12 @@ func (s *session) follow(ctx context.Context, source uint32) {
 
 		_ = spk.Select(ctx, SourceProduct, "", "", lpmSourceName(source), "", "")
 	}
+}
+
+// followOrigin names what made the bar switch: the app's pick, or "lpm" for a switch the
+// processor reports on its own (its remote, its buttons, the TV).
+func followOrigin(ctx context.Context) string {
+	return cmp.Or(speaker.OriginOf(ctx).Name, "lpm")
 }
 
 // pick switches the bar to one of the processor's own inputs, as its remote does.
@@ -864,7 +872,9 @@ func (s *session) content(frame []byte) {
 			s.log.Error("lpm store preset", "key", key, "err", err)
 		}
 	case key != "":
-		s.spk.ApplyKeyFrom("lpm", key)
+		// A key of the bar's remote, as a key pressed on any other speaker: a preset
+		// picked there ends a group's standby.
+		s.spk.ApplyKey(key)
 	default:
 		// Nothing SoundTap acts on.
 	}

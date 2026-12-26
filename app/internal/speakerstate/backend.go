@@ -525,7 +525,11 @@ func (s *Speaker) Select(ctx context.Context, source, itemType, location, name, 
 	_ = itemType
 	_ = account
 
-	s.applySource(source, location, name, art)
+	s.lock()
+	defer s.unlock()
+
+	s.origin = speaker.OriginOf(ctx)
+	s.applySourceLocked(source, location, name, art)
 
 	return nil
 }
@@ -541,6 +545,7 @@ func (s *Speaker) SelectAt(ctx context.Context, source, location, name, art stri
 	s.lock()
 	defer s.unlock()
 
+	s.origin = speaker.OriginOf(ctx)
 	s.applySourceLocked(source, location, name, art)
 	s.startAt = offset
 
@@ -563,6 +568,8 @@ func (s *Speaker) SetSource(ctx context.Context, source string) error {
 	s.lock()
 
 	if s.source != source {
+		s.origin = speaker.OriginOf(ctx)
+
 		if source == sourceSpotify && s.spotifyItem.Source == sourceSpotify {
 			p := s.spotifyItem
 			s.applySourceLocked(source, p.Location, p.Name, p.Art)

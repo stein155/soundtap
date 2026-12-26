@@ -43,6 +43,8 @@ A speaker is half of a pair when its channel is `left` or `right`. For such a sp
 - The leader going to standby does not release its follower, whatever the owner's "keep
   groups" preference says; the follower already follows the leader's power.
 - The group volume slider moves the follower by the same step, whatever "sync volume" says.
+- A follower that wakes from the pair's standby into a source of its own stays in the pair,
+  whatever woke it: a key its leader was too slow to take plays on the speaker pressed.
 
 The UI shows a group as one card named after its speakers, so a pair is one room there.
 AirPlay, Spotify and Snapcast see the leader as the one endpoint.
@@ -71,7 +73,7 @@ forwarding every key (volume and mute are per speaker on purpose).
 - `app/internal/audio/channel.go`: `audio.Channel` and `audio.Mixer.SetChannel`.
 - `app/internal/web/channel.go`: `getChannel` and `putChannel` (`/api/channel`);
   `settings.Store.SetChannel` stores it.
-- `app/internal/web/transport_key.go`: `paired`, `keyAllowed` and `Server.ForwardKey`, the keys
+- `app/internal/web/transport_key.go`: `Paired`, `keyAllowed` and `Server.ForwardKey`, the keys
   a paired follower forwards.
 - `app/internal/web/groupprefs.go:volumeSyncWanted`: the group volume slider.
 - `app/internal/multiroom/followers.go`: `multiroom.Group.ReleaseFollowers` and

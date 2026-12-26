@@ -118,8 +118,8 @@ func noopTap() audioTap {
 // notification hook and source-ownership tracker. Sink failures are supervised so
 // the daemon keeps serving the API and can recover audio later.
 func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after the other
-	ctx context.Context, speaker *speakerstate.Speaker, amp *ampControl, leaveMultiroom func(), router *sourceRouter,
-	log *slog.Logger,
+	ctx context.Context, speaker *speakerstate.Speaker, amp *ampControl, leaveMultiroom func(), paired func() bool,
+	router *sourceRouter, log *slog.Logger,
 ) audioTap {
 	bus := busPath()
 
@@ -196,7 +196,7 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 
 	flags := ownershipFlags{
 		shuttingDown: &shuttingDown, ampDemand: &ampDemand, notificationReady: &notificationReady,
-		auxOwnsSink: &auxOwnsSink,
+		auxOwnsSink: &auxOwnsSink, paired: paired,
 	}
 
 	go trackOwnership(ctx, speaker, arb, mix.Health, amp, flags, leaveMultiroom, log)

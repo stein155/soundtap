@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/podcasts"
+	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/upnp"
 )
 
@@ -36,6 +37,7 @@ func (s *Speaker) SelectUPnP(ctx context.Context, location, name, art string, du
 	s.lock()
 	defer s.unlock()
 
+	s.origin = speaker.OriginOf(ctx)
 	s.applySourceLocked(sourceUPnP, location, name, art)
 	s.upnp = localUPnPPlayback{active: true, duration: duration}
 

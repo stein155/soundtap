@@ -212,7 +212,7 @@ func (s *Server) standbyHappened(ctx context.Context) {
 	s.restoreSleepFadeLater()
 	s.dismissAlarm(ctx)
 
-	if s.settings != nil && !s.settings.Get().Multiroom.KeepGroups() && !s.paired() {
+	if s.settings != nil && !s.settings.Get().Multiroom.KeepGroups() && !s.Paired() {
 		//nolint:contextcheck // the followers are released in the background, past standby
 		s.group.ReleaseFollowers(s.groupEnv())
 	}

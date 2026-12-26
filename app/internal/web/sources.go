@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/speaker"
 )
 
 // What a source can be or report, as the API and the state stream name them.
@@ -160,7 +162,11 @@ func (s *Server) setSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
+	// The daemon that plays it posts this over loopback: the change is the source's, not
+	// a pick in the app.
+	origin := speaker.WithOrigin(r.Context(), strings.ToLower(body.Source), "")
+
+	ctx, cancel := context.WithTimeout(origin, backendCallTimeout)
 	defer cancel()
 
 	// The sender is back (a stream set up again, a play, a new pause): its earlier hold is spent.

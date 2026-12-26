@@ -37,9 +37,9 @@ func pairKeys() []string {
 	return []string{"POWER", "PRESET_1", "PRESET_2", "PRESET_3", "PRESET_4", "PRESET_5", "PRESET_6"}
 }
 
-// paired reports whether this speaker plays one channel of a stereo pair. The channel
+// Paired reports whether this speaker plays one channel of a stereo pair. The channel
 // setting is the pair's only per-speaker state (ADR 0107); the group is multiroom's.
-func (s *Server) paired() bool {
+func (s *Server) Paired() bool {
 	if s.settings == nil {
 		return false
 	}
@@ -51,7 +51,7 @@ func (s *Server) paired() bool {
 
 // keyAllowed reports whether key may travel between the halves of this group.
 func (s *Server) keyAllowed(key string) bool {
-	return slices.Contains(leaderKeys(), key) || slices.Contains(pairKeys(), key) && s.paired()
+	return slices.Contains(leaderKeys(), key) || slices.Contains(pairKeys(), key) && s.Paired()
 }
 
 // ForwardsKey reports whether a follower forwards key, pressed in standby or not, to its
@@ -65,7 +65,7 @@ func (s *Server) ForwardsKey(key string, standby bool) bool {
 		return s.keyAllowed(key)
 	}
 
-	return s.paired() && slices.Contains(pairKeys(), key) && s.following()
+	return s.Paired() && slices.Contains(pairKeys(), key) && s.following()
 }
 
 // postKey applies a transport key a follower forwarded. POST /api/key {"key":"NEXT_TRACK"}.

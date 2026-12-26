@@ -224,6 +224,10 @@ func (s *Server) checkAlarm(ctx context.Context, now time.Time) bool {
 // started is false when it did not get that far and may be tried again; played is false when
 // there was nothing to play and the tone wakes instead.
 func (s *Server) startAlarm(run context.Context, alarm *settings.WakeAlarm) (bool, bool) {
+	// What an alarm plays is no pick of the owner's: a follower in its group's standby
+	// stays in the group.
+	run = speaker.WithOrigin(run, "alarm", "")
+
 	ctx, cancel := context.WithTimeout(run, alarmStartTimeout)
 	defer cancel()
 

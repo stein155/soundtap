@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/spotify"
 )
 
@@ -324,6 +325,12 @@ func (s *Server) spotifyPlay(w http.ResponseWriter, r *http.Request) {
 		s.spotifyError(w, "play", err)
 
 		return
+	}
+	// Spotify takes the speaker under its own name, as from a phone; picked here, in the
+	// app, it ends a group kept through standby as any pick in the app does.
+	if host, id := s.Follow(); host != "" && !s.Paired() {
+		//nolint:contextcheck // leaving runs on past this request
+		safego.Go("spotify.leave", func() { s.LeaveFollow(host, id) })
 	}
 
 	if rememberer, ok := s.backend.(interface{ RememberSpotify(uri, name, art string) }); ok && body.Item != nil {

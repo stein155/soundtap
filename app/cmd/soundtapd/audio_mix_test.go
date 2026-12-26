@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -761,9 +762,9 @@ func TestTrackOwnershipPowersBeforeUnmuteAndMutesBeforePowerOff(t *testing.T) {
 	}
 }
 
-// A follower leaves its group when it picks a source of its own, whatever it picked it
-// from: one that kept following in the group's standby and then played the radio rested
-// its outputs, so a Cast device switched on beside it stayed silent (2026-12-26).
+// A follower leaves its group when it picks a source of its own with a key or in the app:
+// one that kept following in the group's standby and then played the radio rested its
+// outputs, so a Cast device switched on beside it stayed silent (2026-12-26).
 //
 //nolint:paralleltest // switchSource clears the process-wide followYielded, which another test sets
 func TestFollowerLeavesWhenItPicksItsOwnSource(t *testing.T) {
@@ -772,9 +773,9 @@ func TestFollowerLeavesWhenItPicksItsOwnSource(t *testing.T) {
 		steps []string
 		want  int
 	}{
-		{"radio from the group's standby", []string{sourceStandby, sourceTuneIn}, 1},
-		{"TV from the group's standby", []string{sourceStandby, sourceProduct}, 1},
-		{"radio after a restart", []string{sourceTuneIn}, 1},
+		{"radio picked from the group's standby", []string{sourceStandby, sourceTuneIn}, 1},
+		{"an input picked from the group's standby", []string{sourceStandby, sourceProduct}, 1},
+		{"radio picked after a restart", []string{sourceTuneIn}, 1},
 		{"radio while following", []string{sourceMultiroom, sourceTuneIn}, 1},
 		{"the group's standby", []string{sourceMultiroom, sourceStandby}, 1},
 		{"joins the playing leader", []string{sourceStandby, sourceMultiroom}, 0},
@@ -798,7 +799,7 @@ func TestFollowerLeavesWhenItPicksItsOwnSource(t *testing.T) {
 			}
 
 			for _, source := range step.steps {
-				tracker.switchSource(source)
+				tracker.switchSource(source, "key")
 			}
 
 			if leaves != step.want {
@@ -810,7 +811,8 @@ func TestFollowerLeavesWhenItPicksItsOwnSource(t *testing.T) {
 
 // A follower in its group's standby leaves the group only for a source somebody picked on
 // it: a key, or the app. An alarm, a wake nobody asked for, the TV or the adapter's host
-// woke it into its last source and ended a group the owner kept (2026-12-26).
+// woke it into its last source and ended a group the owner kept (2026-12-26). Half of a
+// stereo pair never leaves this way.
 //
 //nolint:paralleltest // switchSource clears the process-wide followYielded, which another test sets
 func TestFollowerKeepsItsGroupForWhatNobodyPicked(t *testing.T) {
@@ -843,6 +845,10 @@ func TestFollowerKeepsItsGroupForWhatNobodyPicked(t *testing.T) {
 		}, 1},
 		{"a preset in the app", func(spk *speakerstate.Speaker, _ func()) { _ = spk.PlayPreset(inApp, 1) }, 1},
 		{"AUX in the app", func(spk *speakerstate.Speaker, _ func()) { _ = spk.Key(inApp, "AUX_INPUT") }, 1},
+		{"a pair's power key", func(spk *speakerstate.Speaker, _ func()) { spk.ApplyKey("POWER") }, 0},
+		{"a preset in the app for a pair", func(spk *speakerstate.Speaker, _ func()) {
+			_ = spk.PlayPreset(inApp, 1)
+		}, 0},
 	}
 
 	for _, step := range cases {
@@ -850,6 +856,7 @@ func TestFollowerKeepsItsGroupForWhatNobodyPicked(t *testing.T) {
 			leaves := 0
 			spk := speakerstate.New()
 			tracker := followerTracker(t, func() { leaves++ })
+			tracker.paired = func() bool { return strings.Contains(step.name, "pair") }
 			tick := func() {
 				snap := spk.StatusSnapshot()
 				tracker.tick(&snap)
