@@ -1350,3 +1350,28 @@ func TestBridgeAnnouncesARename(t *testing.T) {
 
 	t.Fatal("the hub's device kept the old name")
 }
+
+// A model the speaker learns after the session began (the adapter's, from its host) reaches
+// the hub's device and the model topic.
+func TestBridgeAnnouncesALateModel(t *testing.T) {
+	t.Parallel()
+
+	sim := newSimSpeaker(t)
+	broker := startBridge(t, sim)
+
+	sim.SetType("SoundTouch 20")
+
+	deadline := time.Now().Add(pollInterval + 4*time.Second)
+	for time.Now().Before(deadline) {
+		model, _ := broker.published("soundtap/test/model")
+		config, _ := broker.published("homeassistant/number/000000000000/volume/config")
+
+		if model == "SoundTouch 20" && strings.Contains(config, `"SoundTouch 20"`) {
+			return
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	t.Fatal("the hub never got the model")
+}
