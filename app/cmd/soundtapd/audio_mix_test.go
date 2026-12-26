@@ -761,6 +761,53 @@ func TestTrackOwnershipPowersBeforeUnmuteAndMutesBeforePowerOff(t *testing.T) {
 	}
 }
 
+// A follower leaves its group when it picks a source of its own, whatever it picked it
+// from: one that kept following in the group's standby and then played the radio rested
+// its outputs, so a Cast device switched on beside it stayed silent (2026-12-26).
+//
+//nolint:paralleltest // switchSource clears the process-wide followYielded, which another test sets
+func TestFollowerLeavesWhenItPicksItsOwnSource(t *testing.T) {
+	cases := []struct {
+		name  string
+		steps []string
+		want  int
+	}{
+		{"radio from the group's standby", []string{sourceStandby, sourceTuneIn}, 1},
+		{"TV from the group's standby", []string{sourceStandby, sourceProduct}, 1},
+		{"radio after a restart", []string{sourceTuneIn}, 1},
+		{"radio while following", []string{sourceMultiroom, sourceTuneIn}, 1},
+		{"the group's standby", []string{sourceMultiroom, sourceStandby}, 1},
+		{"joins the playing leader", []string{sourceStandby, sourceMultiroom}, 0},
+		{"standby after a restart", []string{sourceStandby}, 0},
+	}
+
+	for _, step := range cases {
+		t.Run(step.name, func(t *testing.T) {
+			amp := newAmpControl(hw.NewAmp("", "", "test"), filepath.Join(t.TempDir(), "amp-parked"))
+			leaves := 0
+
+			var auxOwns atomic.Bool
+
+			tracker := ownershipTracker{ //nolint:exhaustruct // the rest starts at zero, as in trackOwnership
+				arb:            audio.NewArbiter(audio.NewMixer(io.Discard, false), nil),
+				lines:          amp,
+				health:         func() audio.Health { return audio.Health{} },
+				auxOwnsSink:    &auxOwns,
+				leaveMultiroom: func() { leaves++ },
+				log:            slog.New(slog.DiscardHandler),
+			}
+
+			for _, source := range step.steps {
+				tracker.switchSource(source)
+			}
+
+			if leaves != step.want {
+				t.Errorf("%v: left the group %d times, want %d", step.steps, leaves, step.want)
+			}
+		})
+	}
+}
+
 // Fd() silently turns an os.File pipe into a blocking fd. The source-bus flush
 // relies on deadlines, so sizing the pipe must leave runtime polling intact.
 func TestPipeSizingPreservesFlushDeadline(t *testing.T) {
