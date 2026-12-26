@@ -67,8 +67,8 @@ type Speaker interface {
 	PlayPodcast(ctx context.Context, track *Track, ask string) error
 	Podcast() Played
 	TakePodcasts() []Played
-	// MovePodcast puts track, while it is paused, at place; nothing once it plays again or has
-	// made way.
+	// MovePodcast puts track, while it is paused, at place; nothing once it plays again, has
+	// made way, or has a stop not taken yet.
 	MovePodcast(track *Track, place time.Duration)
 }
 
@@ -206,10 +206,11 @@ func (s *Service) Merge(theirs State) error {
 	}
 
 	s.absorb()
+	before := s.store.State()
 
 	changed, err := s.store.Merge(theirs, s.pinned())
 	if changed {
-		s.followPaused()
+		s.followPaused(&before)
 	}
 
 	return err
@@ -361,9 +362,10 @@ func (s *Service) Play(ctx context.Context, feed, episode, kind string) error {
 }
 
 // followPaused moves the episode paused here to where another speaker of the household has
-// since left it. Played from its own place, it would repeat what was heard there, and its
-// stop would set the household's place back.
-func (s *Service) followPaused() {
+// since left it, when what came in changed its place. Played from its own place, it would repeat
+// what was heard there, and its stop would set the household's place back. One heard to its end
+// elsewhere stays where it is.
+func (s *Service) followPaused(before *State) {
 	if s.speaker == nil {
 		return
 	}
@@ -374,9 +376,12 @@ func (s *Service) followPaused() {
 	}
 
 	at, known := s.heard(played.Track.Feed)[played.Track.Episode]
-	place := time.Duration(at.PositionMs) * time.Millisecond
+	if !known || at.Done || slices.Contains(before.Progress, at) {
+		return
+	}
 
-	if known && !at.Done && place != played.Position.Truncate(time.Millisecond) {
+	place := time.Duration(at.PositionMs) * time.Millisecond
+	if place != played.Position.Truncate(time.Millisecond) {
 		s.speaker.MovePodcast(played.Track, place)
 	}
 }

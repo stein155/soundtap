@@ -180,12 +180,14 @@ func (s *Speaker) playPodcastLocked(track *podcasts.Track) {
 }
 
 // MovePodcast puts track at place while it is paused, as a seek does: another speaker went on
-// with it. Once it plays again, or something else took its place, it stays as it is.
+// with it. Once it plays again, or something else took its place, it stays as it is. So does
+// one whose stop TakePodcasts has not handed over yet: what the household keeps is older.
 func (s *Speaker) MovePodcast(track *podcasts.Track, place time.Duration) {
 	s.lock()
 	defer s.unlock()
 
-	if s.source != sourceUPnP || s.upnp.podcast != track || s.playStatus != statePause || s.upnp.ended {
+	if s.source != sourceUPnP || s.upnp.podcast != track || s.playStatus != statePause || s.upnp.ended ||
+		len(s.podcastsLeft) > 0 {
 		return
 	}
 

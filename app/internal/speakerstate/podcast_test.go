@@ -189,6 +189,19 @@ func TestMovePodcastWhilePaused(t *testing.T) {
 		spk.MovePodcast(podTrack(0), 30*time.Second)
 		spk.MovePodcast(track, 19*time.Minute)
 
+		// Played on and paused again, its stop not taken yet: it stays.
+		spk.ApplyKey("PLAY")
+		spk.ConfirmPlaying(spk.BeginBuffering("UPNP"))
+		time.Sleep(time.Minute)
+		spk.ApplyKey("PAUSE")
+		spk.MovePodcast(track, 3*time.Minute)
+
+		if left := spk.TakePodcasts(); len(left) != 1 || spk.Podcast().Position != 20*time.Minute {
+			t.Fatalf("with its stop on its way: at %v, told %+v", spk.Podcast().Position, left)
+		}
+
+		spk.MovePodcast(track, 19*time.Minute)
+
 		if played := spk.Podcast(); played.Position != 19*time.Minute || played.Running {
 			t.Fatalf("paused: %+v", played)
 		}

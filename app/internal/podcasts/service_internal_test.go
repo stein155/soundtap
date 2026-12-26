@@ -516,4 +516,16 @@ func TestAPausedEpisodeGoesOnWhereAnotherSpeakerLeftIt(t *testing.T) {
 	if len(speaker.moved) != 1 {
 		t.Errorf("moved %v", speaker.moved)
 	}
+
+	// Paused here later than the place kept, which is not written yet: news of another episode
+	// leaves it where it is.
+	speaker.now = Played{Track: track, Position: 27 * time.Minute}
+
+	kitchen.Progress = append(kitchen.Progress,
+		Progress{Feed: feedA, ID: "id-9", PositionMs: 60000, Updated: kitchen.Progress[0].Updated})
+	must(t, made.Merge(kitchen))
+
+	if len(speaker.moved) != 1 || speaker.now.Position != 27*time.Minute {
+		t.Errorf("moved back: %v at %v", speaker.moved, speaker.now.Position)
+	}
 }
