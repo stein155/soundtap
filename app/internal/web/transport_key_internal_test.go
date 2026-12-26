@@ -461,3 +461,78 @@ func TestPairHalfReadsItsLeadersPresets(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// Half of a pair in standby hands a preset started through the API to its leader, as its
+// preset key does: woken first, it played the preset alone on its one side. The phone's
+// widget of that speaker starts its presets this way. The key plays the leader's preset, so
+// the leader's list says which slots are empty.
+func TestPairPresetFromTheAPIGoesToItsLeader(t *testing.T) {
+	t.Parallel()
+
+	leader, lsp, _ := radioServer(t)
+	srv := httptest.NewServer(leader.Handler())
+	t.Cleanup(srv.Close)
+
+	leaderURL, _ := url.Parse(srv.URL)
+	follower, spk, _ := radioServer(t)
+	ctx := t.Context()
+
+	err := lsp.StorePreset(ctx, 2, "TUNEIN", "stationurl", "/v1/playback/station/s2", "Two", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = spk.StorePreset(ctx, 5, "TUNEIN", "stationurl", "/v1/playback/station/s5", "Five", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = follower.setFollow(leaderURL.Host, "leader")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = follower.settings.SetChannel("right")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+	for _, ok := follower.LeaderPresets(ctx); !ok; _, ok = follower.LeaderPresets(ctx) {
+		if time.Now().After(deadline) {
+			t.Fatal("the leader's presets never came")
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	forwarded := make(chan string, 1)
+
+	spk.OnForwardKey(func(key string, standby bool) bool {
+		if !follower.ForwardsKey(key, standby) {
+			return false
+		}
+
+		forwarded <- key
+
+		return true
+	})
+
+	if rec := radioDo(t, follower.Handler(), http.MethodPost, "/api/play/5", ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("play of a slot empty on the leader = %d %s", rec.Code, rec.Body)
+	}
+
+	if rec := radioDo(t, follower.Handler(), http.MethodPost, "/api/play/2", ""); rec.Code != http.StatusOK {
+		t.Fatalf("play of the leader's preset = %d %s", rec.Code, rec.Body)
+	}
+
+	select {
+	case key := <-forwarded:
+		if key != "PRESET_2" || !spk.StatusSnapshot().Standby {
+			t.Fatalf("forwarded %s, standby %v; want PRESET_2 with this half still in standby",
+				key, spk.StatusSnapshot().Standby)
+		}
+	default:
+		t.Fatalf("not handed to the leader; this half plays %+v", spk.StatusSnapshot())
+	}
+}

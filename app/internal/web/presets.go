@@ -269,8 +269,14 @@ func (s *Server) playPreset(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), writeDeadline)
 	defer cancel()
-	// An empty slot used to answer 200 {"playing":n} while the old source played on.
+	// An empty slot used to answer 200 {"playing":n} while the old source played on. Half of
+	// a stereo pair plays its leader's preset, so the leader's list says (once read, which
+	// never waits here).
 	ps, err := s.backend.Presets(ctx)
+	if lead, ok := s.LeaderPresets(ctx); ok {
+		ps, err = lead, nil
+	}
+
 	if err == nil && !slices.ContainsFunc(ps, func(p speaker.Preset) bool { return p.Slot == slot }) {
 		apiError(w, http.StatusNotFound, "preset is empty")
 
@@ -278,8 +284,15 @@ func (s *Server) playPreset(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The station it replaces goes on the recent list by the preset key itself
-	// (speakerstate.Speaker.OnLeave), as when the key is pressed on the speaker.
-	err = s.backend.PlayPreset(ctx, slot)
+	// (speakerstate.Speaker.OnLeave), as when the key is pressed on the speaker. Half of a
+	// stereo pair presses only the key, which it hands to its leader from standby as well
+	// (ADR 0107): woken first, it played the preset alone on its one side.
+	if s.StoresOnLeader() {
+		err = s.backend.Key(ctx, "PRESET_"+strconv.Itoa(slot))
+	} else {
+		err = s.backend.PlayPreset(ctx, slot)
+	}
+
 	if err != nil {
 		s.fail(w, "play failed", err)
 

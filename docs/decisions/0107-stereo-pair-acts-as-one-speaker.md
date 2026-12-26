@@ -68,7 +68,10 @@ forwarding every key (volume and mute are per speaker on purpose).
   forwards `POWER` and the presets from standby as well (2026-12-26): woken alone, it played a
   source of its own on one side and stayed out of the pair when the leader came on. `POWER`
   from standby goes with `"wake": true`, so a leader that already plays stays on; the follower
-  joins it at the next `WatchLeaderPower` tick.
+  joins it at the next `WatchLeaderPower` tick. A preset chosen for that half over MQTT, on the
+  Home tile or through `POST /api/play/{slot}` (a phone widget of that speaker) presses its
+  key too, rather than waking the speaker first; the API reads whether that slot is empty from
+  the leader's presets, which the key plays.
 - A preset key held on the follower half while the pair plays stores what the pair plays on the
   leader's preset (2026-12-26) through `POST /api/key/store`, which stores and presses nothing; a
   route of its own, so a leader from before it answers 404 and presses nothing either. Before, the

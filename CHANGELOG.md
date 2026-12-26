@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - Home and Group pages, in the web page and the apps: while an alarm plays on a speaker that leads a group kept in standby, the other speakers of that group now show as rooms of their own, in standby. Before, the pages showed them in the group, as if they played along with the alarm, although they stay off until you pick something else to play; switching one off there took it out of the group.
+- Stereo pair: a preset chosen for the second speaker of a pair while it is off, as from the phone widget of that speaker or through the API, now switches the pair on with that preset on its leader, as the preset key on that speaker does; a preset that is empty on the leader is reported as empty. Before, that speaker woke by itself and played the preset alone, on its one side only.
 
 ## [v0.1.0-alpha.54] - 2026-12-26
 ### Removed
