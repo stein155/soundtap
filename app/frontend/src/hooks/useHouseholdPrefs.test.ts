@@ -16,7 +16,7 @@ vi.mock('../lib/api', async () => ({
 
 const rooms: Room[] = [room({ id: 'a', self: true })];
 
-describe('useHouseholdPrefs saveIntegrations', () => {
+describe('useHouseholdPrefs saveIntegration', () => {
   // An older save that fails late must not undo a newer one.
   it('lets only the newest save roll back', async () => {
     let failOld: (e: Error) => void = vi.fn();
@@ -33,18 +33,18 @@ describe('useHouseholdPrefs saveIntegrations', () => {
     let older: Promise<boolean> = Promise.resolve(true);
     let newer: Promise<boolean> = Promise.resolve(true);
     act(() => {
-      older = result.current.saveIntegrations({ spotify: false, airplay: true });
+      older = result.current.saveIntegration('airplay', true);
     });
     await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
     act(() => {
-      newer = result.current.saveIntegrations({ spotify: false, airplay: false });
+      newer = result.current.saveIntegration('airplay', false);
     });
     await act(async () => {
       failOld(new Error('offline'));
       await older;
       await newer;
     });
-    expect(result.current.integrations).toEqual({ spotify: false, airplay: false });
+    expect(result.current.integrations).toEqual({ spotify: true, airplay: false });
   });
 
   // When every overlapping save fails, the confirmed value comes back, not the
@@ -72,11 +72,11 @@ describe('useHouseholdPrefs saveIntegrations', () => {
     let first: Promise<boolean> = Promise.resolve(true);
     let second: Promise<boolean> = Promise.resolve(true);
     act(() => {
-      first = result.current.saveIntegrations({ spotify: false, airplay: true });
+      first = result.current.saveIntegration('spotify', false);
     });
     await waitFor(() => expect(api.saveSettings).toHaveBeenCalledTimes(1));
     act(() => {
-      second = result.current.saveIntegrations({ spotify: false, airplay: false });
+      second = result.current.saveIntegration('airplay', false);
     });
     await act(async () => {
       rejectFirst(new Error('offline'));
@@ -103,12 +103,10 @@ describe('useHouseholdPrefs saveIntegrations', () => {
     });
     const { result } = renderHook(() => useHouseholdPrefs(two));
     await waitFor(() => expect(result.current.integrations).not.toBeNull());
-    const a = { spotify: false, airplay: true };
-    const b = { spotify: true, airplay: true };
     await act(async () => {
-      void result.current.saveIntegrations(b);
-      void result.current.saveIntegrations(a);
-      await result.current.saveIntegrations(b);
+      void result.current.saveIntegration('spotify', true);
+      void result.current.saveIntegration('spotify', false);
+      await result.current.saveIntegration('spotify', true);
     });
     // Only the last B goes out, once to each speaker.
     expect(sent).toEqual([true, true]);
@@ -125,7 +123,7 @@ describe('useHouseholdPrefs saveIntegrations', () => {
       .mockResolvedValue(undefined);
     const { result } = renderHook(() => useHouseholdPrefs(two));
     await waitFor(() => expect(result.current.integrations).not.toBeNull());
-    await act(async () => result.current.saveIntegrations({ spotify: false, airplay: true }));
+    await act(async () => result.current.saveIntegration('spotify', false));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });

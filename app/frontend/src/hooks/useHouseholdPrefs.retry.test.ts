@@ -38,11 +38,11 @@ describe('useHouseholdPrefs', () => {
       .mockResolvedValue(undefined);
     const first = renderHook(() => useHouseholdPrefs([room, b]));
     await waitFor(() => expect(first.result.current.integrations).not.toBeNull());
-    await act(async () => first.result.current.saveIntegrations({ spotify: false, airplay: true }));
+    await act(async () => first.result.current.saveIntegration('spotify', false));
     first.unmount();
     const second = renderHook(() => useHouseholdPrefs([room, b]));
     await waitFor(() => expect(second.result.current.integrations).not.toBeNull());
-    await act(async () => second.result.current.saveIntegrations({ spotify: true, airplay: true }));
+    await act(async () => second.result.current.saveIntegration('spotify', true));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
     });

@@ -24,15 +24,14 @@ const write = async (key: string, value: unknown, targets: Room[]) =>
     )
   ).then((failed) => failed.filter((r): r is Room => r !== null));
 
-// The household preferences a save writes, by settings key.
-interface Prefs {
-  integrations: IntegrationsPrefs;
-}
+// One switch of the receivers other apps play through.
+export type IntegrationKey = keyof IntegrationsPrefs;
 
 export interface HouseholdPrefs {
   mqttOn: boolean;
   integrations: IntegrationsPrefs | null;
-  saveIntegrations: (next: IntegrationsPrefs) => Promise<boolean>;
+  // Switches one receiver; the others are left as the speakers have them.
+  saveIntegration: (key: IntegrationKey, on: boolean) => Promise<boolean>;
 }
 
 // Settings that hold for the whole household: read from one speaker, written to every speaker that is online, since any of them may lead a group. Until
@@ -48,7 +47,7 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
 
   // The last value a speaker accepted (or was read): what a failed save falls back to,
   // not the unsaved optimistic value another save may have shown meanwhile.
-  const confirmed = useRef<Partial<Prefs>>({});
+  const confirmed = useRef<Partial<IntegrationsPrefs>>({});
 
   // Read once a speaker is online to read from; with no room known yet at mount, that
   // is when discovery first finds one.
@@ -71,7 +70,7 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
         retry = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
         return;
       }
-      confirmed.current = { integrations: settings.integrations };
+      confirmed.current = { ...settings.integrations };
       setMqttOn(settings.mqtt.enabled && settings.mqtt.host !== '');
       setIntegrations(settings.integrations);
     });
@@ -81,9 +80,9 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
     };
   }, [anyOnline, loaded, attempt]);
 
-  // Bumped per save of a key, so only the newest one may roll back and an older
+  // Bumped per save of a switch, so only the newest one may roll back and an older
   // one still waiting is dropped: the newer value goes out instead.
-  const saves = useRef<Record<string, number>>({});
+  const saves = useRef<Partial<Record<IntegrationKey, number>>>({});
   const closed = useRef(false); // a closed view must not retry over a reopened one
   useEffect(() => {
     closed.current = false;
@@ -93,42 +92,41 @@ export function useHouseholdPrefs(rooms: Room[]): HouseholdPrefs {
   }, []);
   // Saves go out one after another, so on every speaker the later choice lands last.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  // Shows `next` at once and writes it to every online speaker; if not one of them took
-  // it, puts back what is really stored and resolves to false, so the screen can say so.
-  const saveEverywhere = async <K extends keyof Prefs>(
-    key: K,
-    next: Prefs[K],
-    show: (v: Prefs[K] | null) => void
-  ) => {
+  // Shows the switch at once and writes it, and only it, to every online speaker: the other
+  // switch may have been changed from another phone since this page read it, and sending
+  // what the page holds of it would undo that. If not one speaker took it, puts back what is
+  // really stored and resolves to false, so the screen can say so.
+  const saveIntegration = async (key: IntegrationKey, on: boolean) => {
     const mine = (saves.current[key] ?? 0) + 1;
     saves.current[key] = mine;
-    show(next);
+    const show = (v: boolean | undefined) =>
+      setIntegrations((cur) => (cur && v !== undefined ? { ...cur, [key]: v } : cur));
+    show(on);
+    const sent = { [key]: on };
     // A speaker that missed this save while others took it gets it again a little later,
     // as long as no newer value went out, so the household does not drift apart.
     const retry = (targets: Room[], left: number) =>
       setTimeout(() => {
         queue.current = queue.current.then(async () => {
           if (closed.current || mine !== saves.current[key]) return;
-          const failed = await write(key, next, targets);
+          const failed = await write('integrations', sent, targets);
           if (failed.length > 0 && left > 1) retry(failed, left - 1);
         });
       }, RETRY_MS);
     const turn = queue.current.then(async () => {
       if (mine !== saves.current[key]) return true;
       const online = roomsRef.current.filter((r) => r.online);
-      const failed = await write(key, next, online);
+      const failed = await write('integrations', sent, online);
       const taken = failed.length < online.length;
-      if (taken) confirmed.current[key] = next;
+      if (taken) confirmed.current[key] = on;
       if (taken && failed.length > 0) retry(failed, 3);
       const rolledBack = !taken && mine === saves.current[key];
-      if (rolledBack) show(confirmed.current[key] ?? null);
+      if (rolledBack) show(confirmed.current[key]);
       return !rolledBack;
     });
     queue.current = turn;
     return turn;
   };
-  const saveIntegrations = async (next: IntegrationsPrefs) =>
-    saveEverywhere('integrations', next, setIntegrations);
 
-  return { mqttOn, integrations, saveIntegrations };
+  return { mqttOn, integrations, saveIntegration };
 }

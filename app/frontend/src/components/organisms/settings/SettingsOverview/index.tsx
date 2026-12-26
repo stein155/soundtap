@@ -297,9 +297,7 @@ export function Integration({
             on={integrations[key]}
             onToggle={() => {
               setFailed(false);
-              void prefs
-                .saveIntegrations({ ...integrations, [key]: !integrations[key] })
-                .then((ok) => setFailed(!ok));
+              void prefs.saveIntegration(key, !integrations[key]).then((ok) => setFailed(!ok));
             }}
           />
           {failed && (
