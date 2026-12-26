@@ -53,13 +53,17 @@ describe('SpeakerSettings', () => {
     expect(screen.queryByText('Attic')).toBeNull();
   });
 
-  it('stops the name where the speaker would refuse it: 63 bytes, in whole characters', async () => {
+  it('sends a name cut to the 63 bytes the speaker takes, in whole characters', async () => {
     show();
     await userEvent.click(await screen.findByRole('button', { name: /Kitchen/u }));
     // Cyrillic letters take two bytes each: 40 of them fit the field's 63 characters, not
     // the speaker's 63 bytes.
     await act(async () => {
       fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Ж'.repeat(40) } });
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.saveSettings).toHaveBeenCalledWith({ name: 'Ж'.repeat(31) }, 'kitchen');
     });
     expect(screen.getByRole('textbox')).toHaveValue('Ж'.repeat(31));
   });

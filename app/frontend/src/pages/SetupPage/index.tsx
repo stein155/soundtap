@@ -127,11 +127,14 @@ function useSetupSpeaker() {
     setName(value);
   };
   const saveName = async () => {
-    const next = clean(name);
+    const next = fitName(clean(name));
     setNameFailed(false);
     if (!edited || !next || next === stored) return;
     await saveSettings({ name: next }, LOCAL).then(
-      () => setStored(next),
+      () => {
+        setStored(next);
+        setName(next);
+      },
       () => setNameFailed(true)
     );
   };
@@ -173,7 +176,7 @@ function NameStep({
             <TextField
               id="setup-name"
               value={speaker.name}
-              onChangeText={(text) => speaker.type(fitName(text))}
+              onChangeText={(text) => speaker.type(text)}
               placeholder={t('namePlaceholder')}
               maxLength={NAME_MAX_LENGTH}
               autoComplete="off"

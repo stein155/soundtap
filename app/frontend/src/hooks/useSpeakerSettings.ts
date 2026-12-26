@@ -13,6 +13,7 @@ import {
 import { saveSettings } from '../lib/api';
 import type { DisplayConfig, Preset, Settings, VersionInfo } from '../lib/types';
 import { browserZone } from '../lib/zone';
+import { fitName } from '../lib/limits';
 import { usePageVisible } from './usePageVisible';
 import { useSpeakerResource } from './speaker/resource';
 import { refreshHeld, refreshResource, type Held } from './speaker/store';
@@ -165,14 +166,14 @@ const withFields = (
 // What a save sends: the fields that differ from what the speaker accepted last. known is what
 // the page knew of the speaker when Save was pressed: a field the form left as it was there,
 // and that moved since, was changed by another phone and is not sent back. A blank name is
-// not sent.
+// not sent; a name longer than the speaker takes is cut to what it takes (fitName).
 function patchOf(sent: SpeakerForm, base: SpeakerForm, known: readonly SpeakerForm[]) {
   const patch: Partial<Record<(typeof FIELDS)[number], unknown>> = {};
   const movedElsewhere = (field: keyof SpeakerForm) =>
     known.length > 0 && known.every((k) => !differs(sent, k, field));
   for (const field of FIELDS)
     if (differs(sent, base, field) && !movedElsewhere(field) && sent[field] !== null)
-      patch[field] = field === 'name' ? sent.name.trim() : sent[field];
+      patch[field] = field === 'name' ? fitName(sent.name.trim()) : sent[field];
   if (patch.name === '') delete patch.name;
   // The standby clock keeps this browser's time.
   if (sent.display && patch.display !== undefined)
@@ -189,7 +190,7 @@ function acceptedForm(current: SpeakerForm, sent: SpeakerForm, patch: object): S
     sent,
     FIELDS.filter((field) => field in patch)
   );
-  return 'name' in patch ? { ...accepted, name: sent.name.trim() } : accepted;
+  return 'name' in patch ? { ...accepted, name: fitName(sent.name.trim()) } : accepted;
 }
 
 type Baseline = RefObject<{ speaker: string; form: SpeakerForm } | null>;
