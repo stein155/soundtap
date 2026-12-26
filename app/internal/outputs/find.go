@@ -298,13 +298,23 @@ func (h *Hub) scan(ctx context.Context) {
 	}
 
 	h.addCasts(found, airplay, casts)
-	h.found = found
 
-	for id, dev := range h.devices {
-		if seen, ok := found[id]; ok {
-			h.follow(dev, &seen)
+	for output, dev := range h.devices {
+		seen, ok := found[output]
+		if !ok {
+			continue
 		}
+
+		if _, before := h.found[output]; !before && dev.misses > 0 {
+			// Back on the network after it left it: called at once, not after the pause
+			// that grew while it was away.
+			dev.retry, dev.misses = time.Time{}, 0
+		}
+
+		h.follow(dev, &seen)
 	}
+
+	h.found = found
 }
 
 // put adds dev to found. Of two that announce one id, the one at the kept output's address
@@ -325,8 +335,8 @@ func (h *Hub) put(found map[string]Device, dev *Device) {
 // on there. The caller holds mu.
 func (h *Hub) follow(dev *device, seen *Device) {
 	if !dev.Addr.IsValid() || seen.Addr.Addr() == dev.Addr.Addr() && seen.Addr != dev.Addr {
-		dev.Addr, h.dirty = seen.Addr, true // never found before, or only its port moved
-		dev.retry = time.Time{}             // a dial that failed at the old port tries the new one
+		dev.Addr, h.dirty = seen.Addr, true    // never found before, or only its port moved
+		dev.retry, dev.misses = time.Time{}, 0 // a dial that failed at the old port tries the new one
 	}
 
 	if seen.Addr != dev.Addr {

@@ -57,7 +57,13 @@ const (
 	// retryAfter is the pause before an output that did not answer is tried again.
 	retryAfter     = 10 * time.Second
 	busyRetryAfter = 30 * time.Second
-	dialTimeout    = 15 * time.Second
+	// retryMost bounds the pause, which doubles at each call in a row that fails: an output
+	// left switched on that stays away (a TV asleep, headphones in a drawer) is not called
+	// every few seconds for as long as the speaker plays.
+	retryMost = 2 * time.Minute
+	// maxDoublings keeps the doubling's shift far from overflow; retryMost is reached first.
+	maxDoublings = 8
+	dialTimeout  = 15 * time.Second
 	// btDialTimeout covers pairing, bt.sh restarting the stack with the source role, and
 	// the connection: a minute at most.
 	btDialTimeout = time.Minute
@@ -417,7 +423,7 @@ func (h *Hub) sessionEnded(dev *device, now time.Time) {
 		return
 	}
 	// The network failed it, this speaker's or the receiver's: tried again.
-	dev.state, dev.retry = StateUnreachable, now.Add(dev.retryAfter())
+	dev.state, dev.retry = StateUnreachable, now.Add(dev.backoff(dev.retryAfter()))
 	h.deps.Log.Info("output dropped", "id", dev.ID)
 }
 
@@ -453,9 +459,17 @@ func (dev *device) retryAfter() time.Duration {
 	return retryAfter
 }
 
+// backoff counts one more call in a row that failed and returns the pause before the next:
+// base, doubled for each failure before it, up to retryMost.
+func (dev *device) backoff(base time.Duration) time.Duration {
+	dev.misses++
+
+	return min(base<<min(dev.misses-1, maxDoublings), retryMost)
+}
+
 // start takes in session, open now. The caller holds the hub's mu.
 func (dev *device) start(session Session) {
-	dev.session, dev.state = session, StatePlaying
+	dev.session, dev.state, dev.misses = session, StatePlaying, 0
 
 	switch dev.Kind {
 	case multiroom.KindCast:
@@ -508,7 +522,7 @@ func (h *Hub) pairBluetooth(ctx context.Context, output string) {
 
 	switch {
 	case err == nil:
-		dev.unpaired = false
+		dev.unpaired, dev.misses = false, 0
 
 		if dev.On {
 			dev.state = StateIdle
@@ -600,10 +614,21 @@ func (h *Hub) failed(dev *device, err error) {
 	case errors.Is(err, raop.ErrBusy) || errors.Is(err, cast.ErrBusy):
 		// Tried again: it is free once the other sender stops, and after a soundtapd that
 		// died it is this speaker's own last session the receiver still holds.
-		dev.state, dev.retry = StateBusy, h.deps.Now().Add(busyRetryAfter)
-		h.deps.Log.Info("output is busy", "id", dev.ID)
+		dev.state, dev.retry = StateBusy, h.deps.Now().Add(dev.backoff(busyRetryAfter))
+		h.logMiss(dev, "output is busy")
 	default:
-		dev.state, dev.retry = StateUnreachable, h.deps.Now().Add(dev.retryAfter())
-		h.deps.Log.Info("output does not answer", "id", dev.ID, "err", err)
+		dev.state, dev.retry = StateUnreachable, h.deps.Now().Add(dev.backoff(dev.retryAfter()))
+		h.logMiss(dev, "output does not answer", "err", err)
 	}
+}
+
+// logMiss logs a failed call once per outage: the first failure in a row, at info, and the
+// ones after it at debug. The caller holds mu.
+func (h *Hub) logMiss(dev *device, msg string, args ...any) {
+	log := h.deps.Log.Debug
+	if dev.misses == 1 {
+		log = h.deps.Log.Info
+	}
+
+	log(msg, append([]any{"id", dev.ID}, args...)...)
 }

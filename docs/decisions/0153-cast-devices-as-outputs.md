@@ -40,10 +40,10 @@ per session.
   costs one tap.
 - **Cast in Go, in soundtapd** (`internal/cast`). A session connects, asks the device's status
   and gives up with "in use" when anything but its idle screen runs (SoundTap does not take a
-  device from whoever uses it; tried again every 30 s). A default media receiver that plays
-  nothing is stopped instead: that is what a soundtapd that died leaves behind, and the device
-  keeps it for minutes; one that plays or is paused counts as in use. It then sets the
-  volume, launches the default media receiver
+  device from whoever uses it; tried again after 30 s, then less often, as ADR 0152 says). A
+  default media receiver that plays nothing is stopped instead: that is what a soundtapd that
+  died leaves behind, and the device keeps it for minutes; one that plays or is paused counts
+  as in use. It then sets the volume, launches the default media receiver
   (`CC1AD845`), and loads the stream as a live `audio/wav`. It answers the device's pings and
   pings it every 5 s, asking how far it has played; 15 s without a word is a dropped
   connection. The device certificate is not checked: its maker's authority is not a public

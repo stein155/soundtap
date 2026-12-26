@@ -176,6 +176,7 @@ type device struct {
 	// before anything plays (ADR 0154). One loaded from the file was paired before.
 	unpaired bool
 	retry    time.Time // no dial before this
+	misses   int       // calls in a row that failed: each doubles the pause (backoff)
 	// moved is where a search found it since, not followed: anybody on the network can
 	// announce an output's id. Switching it on again takes it.
 	moved netip.AddrPort
@@ -402,7 +403,7 @@ func (h *Hub) SetMember(output string, member bool) error {
 		}
 	}
 
-	dev.On, dev.state, dev.retry = member, "", time.Time{}
+	dev.On, dev.state, dev.retry, dev.misses = member, "", time.Time{}, 0
 
 	switch {
 	case member && dev.moved.IsValid():

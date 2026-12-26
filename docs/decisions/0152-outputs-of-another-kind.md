@@ -72,7 +72,11 @@ pairing need more, and come later.
   again when sound comes; what the ring held before is never played. A receiver that closes
   the connection itself was taken by someone else: its row switches off and says so, and
   SoundTap does not take it back. A session the network ends (no answer to the keep-alive,
-  the audio port refused) stays on and is tried again every 10 s, a busy receiver every 30 s.
+  the audio port refused) stays on and is tried again after 10 s, a busy receiver after 30 s.
+  The pause doubles with each call in a row that fails, up to 2 minutes, and the log notes
+  the first only: an output left on that stays away is not called every few seconds for as
+  long as the speaker plays. It starts short again once the output plays, is switched on
+  again, or a search finds it back.
 - **Not while the ST300 shares its TV input.** That sound does not pass the Mixer; outputs get
   nothing then.
 

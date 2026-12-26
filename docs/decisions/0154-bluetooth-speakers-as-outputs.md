@@ -74,9 +74,10 @@ which side of A2DP the host plays; one radio does have one air time, shared with
   200 ms while it reports none; the row's delay slider sets the rest, as on an AirPlay row.
 - **Gone is lost.** A device that is switched off, goes out of range or is taken by another
   source ends the PCM; the session ends as hung up and the row switches off with "stopped by
-  the device". One that does not answer a call is tried again every 30 s while the speaker
-  plays. One that will not pair, or whose PCM is not one the speaker can play, switches off as
-  refused.
+  the device". One that does not answer a call is tried again after 30 s while the speaker
+  plays, then less often, up to every 2 minutes (ADR 0152): each call pages on the radio the
+  Wi-Fi shares. One that will not pair, or whose PCM is not one the speaker can play,
+  switches off as refused.
 
 ## Consequences
 
