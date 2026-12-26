@@ -4,6 +4,7 @@
 package tunein
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -521,5 +522,35 @@ func TestStreamURLsOpensTheStationsPlaylists(t *testing.T) {
 	_, err = client.StreamURLs(t.Context(), "s2")
 	if err == nil || !strings.Contains(err.Error(), "404") {
 		t.Errorf("only a dead playlist: err = %v, want its 404", err)
+	}
+}
+
+// A playlist host that never answers costs that playlist only: the others TuneIn lists are
+// read beside it, and the wait for it ends well inside a resolve.
+func TestStreamURLsPassesOverAPlaylistThatHangs(t *testing.T) {
+	t.Parallel()
+
+	var root string
+
+	client, done := withServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/Tune.ashx":
+			_, _ = w.Write([]byte(root + "/hang.pls\n" + root + "/good.pls\n"))
+		case "/hang.pls":
+			<-r.Context().Done()
+		default:
+			_, _ = w.Write([]byte("[playlist]\nFile1=https://good.example/live\n"))
+		}
+	})
+	defer done()
+
+	root = client.root
+
+	ctx, cancel := context.WithTimeout(t.Context(), 2*playlistWait)
+	defer cancel()
+
+	urls, err := client.StreamURLs(ctx, "s1")
+	if err != nil || !reflect.DeepEqual(urls, []string{"https://good.example/live"}) {
+		t.Errorf("StreamURLs = %q, %v; want the good playlist's stream", urls, err)
 	}
 }

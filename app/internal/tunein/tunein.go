@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/icy"
@@ -32,6 +33,9 @@ const base = "https://opml.radiotime.com"
 
 // timeout bounds every TuneIn request.
 const timeout = 10 * time.Second
+
+// playlistWait bounds the read of one playlist TuneIn lists for a station.
+const playlistWait = 4 * time.Second
 
 // maxBody caps how much of a TuneIn answer is read.
 const maxBody = 256 * 1024
@@ -334,15 +338,31 @@ func (c *Client) StreamURLs(ctx context.Context, stationID string) ([]string, er
 		return nil, err
 	}
 
+	// Read beside each other, each within playlistWait: a playlist host that hangs must not
+	// use up the resolve for the ones after it.
+	lists, errs := make([][]string, len(resolved)), make([]error, len(resolved))
+
+	var wg sync.WaitGroup
+
+	for i, u := range resolved {
+		wg.Go(func() {
+			listCtx, cancel := context.WithTimeout(ctx, playlistWait)
+			defer cancel()
+
+			lists[i], errs[i] = PlaylistStreams(listCtx, c.http, u)
+		})
+	}
+
+	wg.Wait()
+
 	var (
 		urls    []string
 		listErr error
 	)
 
-	for _, u := range resolved {
-		listed, err := PlaylistStreams(ctx, c.http, u)
-		if err != nil {
-			listErr = err
+	for i, listed := range lists {
+		if errs[i] != nil {
+			listErr = errs[i]
 
 			continue
 		}

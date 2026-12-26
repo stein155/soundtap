@@ -13,6 +13,8 @@ import (
 	"net/url"
 	"path"
 	"strings"
+
+	"github.com/stein155/soundtap/app/internal/safehttp"
 )
 
 // maxPlaylist bounds a playlist read. A real one is a few lines.
@@ -41,7 +43,10 @@ func PlaylistStreams(ctx context.Context, client *http.Client, raw string) ([]st
 		return nil, fmt.Errorf("playlist: %w", err)
 	}
 
-	resp, err := client.Do(req)
+	req.Header.Set("User-Agent", "SoundTap/1.0")
+
+	// safehttp.Do waits out a clock still set back after a power cut, as for TuneIn itself.
+	resp, err := safehttp.Do(ctx, client, req)
 	if err != nil {
 		return nil, fmt.Errorf("playlist: %w", err)
 	}
