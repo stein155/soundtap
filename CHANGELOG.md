@@ -17,6 +17,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Stereo pair: with *Keep groups* off, switching the pair off now also lets go of the other speakers that played along with it, as it does for a single speaker. Before, they stayed in the pair's group and came on again with it. The pair's two speakers stay together, as before.
 - Stereo pair: with *Sync volume* off, the group volume on the pair now moves only the pair's two speakers. Before, it turned the other speakers that played along up or down too.
 - Add speaker: speakers that still run Bose's software are now listed by name, in the same order at every search. Before, with more than one of them on the Wi-Fi, their order changed each time you searched.
+- Speakers whose names hold a number are now listed in number order, such as *Bedroom 2* before *Bedroom 10*, in the speaker list, on the *Group* page, when copying presets and in the phone widgets. Before, *Bedroom 10* came before *Bedroom 2*. *Add speaker* now lists the speakers still on Bose's software in the same order.
 
 ## [v0.1.0-alpha.53] - 2026-12-26
 

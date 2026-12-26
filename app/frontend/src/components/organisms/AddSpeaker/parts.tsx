@@ -8,6 +8,7 @@ import { Spinner } from '../../atoms/Spinner';
 import { ModelArt } from '../../molecules/ModelArt';
 import { SegmentedControl } from '../../molecules/SegmentedControl';
 import { useI18n } from '../../../lib/i18n';
+import { byName } from '../../../lib/rooms';
 import type { Room } from '../../../hooks/useRooms';
 import { SetupMode } from '../../../native/install/parts';
 import type { InstallKey, InstallT } from '../../../native/install/messages';
@@ -163,7 +164,7 @@ export function FoundList({
   readonly onInstall: (p: Found) => void;
 }): ReactElement {
   const { t } = useI18n();
-  const bose = found.filter((p) => !rooms.some((r) => r.self && isRoom(r, p)));
+  const bose = found.filter((p) => !rooms.some((r) => r.self && isRoom(r, p))).sort(byName);
   const others = rooms.filter((r) => r.self || !found.some((p) => isRoom(r, p)));
   return (
     <>

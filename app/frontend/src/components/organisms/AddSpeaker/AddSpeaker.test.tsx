@@ -203,6 +203,27 @@ it('stays on the way to setup mode when the search ends after it', async () => {
   expect(result.current.step).toEqual({ kind: 'setup' });
 });
 
+// The speakers found on Bose's software go by name, as the speakers do everywhere else.
+it('lists the speakers it found by name', async () => {
+  const user = userEvent.setup();
+  const found = ['Study 10', 'attic', 'Study 2'].map((name, i) => ({
+    ...study,
+    name,
+    ip: `192.0.2.${20 + i}`,
+    deviceID: `A0F6FD00002${i}`,
+  }));
+  vi.mocked(getJSON).mockResolvedValueOnce({ id: self.id }).mockResolvedValueOnce(found);
+  const view = renderWithI18n(<AddSpeaker rooms={[self]} onOpen={vi.fn()} />);
+  await user.click(view.getByText('Scan'));
+  await view.findByText('Study 10');
+  const installs = view.getAllByRole('button', { name: /^Install · /u });
+  expect(installs.map((b) => b.getAttribute('aria-label'))).toEqual([
+    'Install · attic',
+    'Install · Study 2',
+    'Install · Study 10',
+  ]);
+});
+
 // A speaker that just went back to Bose may still be a SoundTap room at its address until
 // the household notices. Bose's software answering there is what counts: it is to install.
 it('lists a speaker on Bose software even while a room still holds its address', async () => {

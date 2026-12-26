@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect } from 'vitest';
-import { sourceOf, sourcesOf, stationOf, roomOn } from './rooms';
+import { byName, sourceOf, sourcesOf, stationOf, roomOn } from './rooms';
 
 describe('room state', () => {
   it('reads a playing station, a paused Spotify session and an input', () => {
@@ -53,5 +53,16 @@ describe('room state', () => {
     expect(sourcesOf([])).toEqual(['wifi']);
     expect(sourcesOf(['AUX', 'BLUETOOTH'])).toEqual(['wifi', 'bluetooth', 'aux']);
     expect(sourcesOf(['TV'])).toEqual(['wifi', 'tv']);
+  });
+
+  // A household names its rooms "Bedroom 2" and "Bedroom 10": they go in number order.
+  it('lists speakers by name, with numbers in their order', () => {
+    const names = ['Bedroom 10', 'kitchen', 'Bedroom 2', 'Bedroom 1', 'Attic'];
+    expect(
+      names
+        .map((name) => ({ name }))
+        .sort(byName)
+        .map((r) => r.name)
+    ).toEqual(['Attic', 'Bedroom 1', 'Bedroom 2', 'Bedroom 10', 'kitchen']);
   });
 });
