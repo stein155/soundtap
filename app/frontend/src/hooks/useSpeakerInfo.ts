@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { spotifyStatus, statusView } from '../lib/spotify';
 import { versionLabel } from '../lib/version';
 import { refused } from '../lib/failure';
 import { useSpeakerResource } from './speaker/resource';
 import { ensureResource, refreshResource } from './speaker/store';
+import { usePageVisible } from './usePageVisible';
 import type { Settings } from '../lib/types';
 
 // How long after a failed read of Spotify's status it is asked again.
@@ -34,6 +35,20 @@ export function useSpeakerInfo(speaker: string): SpeakerInfo {
     void ensureResource('settings', speaker);
     void ensureResource('version', speaker);
   }, [speaker]);
+
+  // Back on screen: Spotify's status again, picked or let go in the Spotify app meanwhile,
+  // instead of what the page read when it first opened.
+  const visible = usePageVisible();
+  const wasHidden = useRef(false);
+  useEffect(() => {
+    if (!visible) {
+      wasHidden.current = true;
+      return;
+    }
+    if (!wasHidden.current) return;
+    wasHidden.current = false;
+    setGeneration((g) => g + 1);
+  }, [visible]);
 
   useEffect(() => {
     let live = true;

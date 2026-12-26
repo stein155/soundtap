@@ -89,4 +89,27 @@ describe('useSpeakerInfo', () => {
     await act(async () => result.current.page.save());
     await waitFor(() => expect(result.current.home.settings).toBe(after));
   });
+
+  // A page left open: the speaker was picked in the Spotify app meanwhile.
+  it('reads Spotify again when the page is back on screen', async () => {
+    vi.mocked(api.getVersion).mockResolvedValue(null);
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture());
+    vi.mocked(spotifyStatus)
+      .mockReset()
+      .mockResolvedValueOnce(fixtures.spotifyStatus({ available: true, connected: false }))
+      .mockResolvedValue(fixtures.spotifyStatus({ available: true, connected: true }));
+    const { result, unmount } = renderHook(() => useSpeakerInfo('back'));
+    await waitFor(() => expect(result.current.spotifyReady).toBe(false));
+    const turn = () =>
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    turn();
+    state.mockReturnValue('visible');
+    turn();
+    await waitFor(() => expect(result.current.spotifyReady).toBe(true));
+    unmount();
+    state.mockRestore();
+  });
 });
