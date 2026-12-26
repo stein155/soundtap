@@ -8,18 +8,26 @@ import { useSyncExternalStore } from 'react';
 // follows the visual viewport instead, which an on-screen keyboard shortens: on a tablet held
 // sideways the keyboard took the height under the desktop breakpoint, so the page went to the
 // phone's layout and closed the search being typed in.
-const subscribe = (changed: () => void) => {
-  window.addEventListener('resize', changed);
-  return () => window.removeEventListener('resize', changed);
-};
-
-// One string, so a size that did not change is the same snapshot.
-const size = () => {
+const measure = () => {
   const { clientWidth, clientHeight } = document.documentElement;
   return `${clientWidth} ${clientHeight}`;
 };
 
+// One string, so a size that did not change is the same snapshot. Measured on a resize only:
+// read on every render, it could make the browser lay the page out in the middle of one.
+let size = '';
+const subscribe = (changed: () => void) => {
+  size = measure(); // a resize while nothing listened
+  const resized = () => {
+    size = measure();
+    changed();
+  };
+  window.addEventListener('resize', resized);
+  return () => window.removeEventListener('resize', resized);
+};
+const snapshot = () => (size === '' ? (size = measure()) : size);
+
 export function useViewport(): { width: number; height: number } {
-  const [width = 0, height = 0] = useSyncExternalStore(subscribe, size).split(' ').map(Number);
+  const [width = 0, height = 0] = useSyncExternalStore(subscribe, snapshot).split(' ').map(Number);
   return { width, height };
 }
