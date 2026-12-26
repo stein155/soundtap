@@ -146,6 +146,24 @@ func TestSupportBundleListsTheOutputs(t *testing.T) {
 	}
 }
 
+// An output's id holds its MAC: the bundle masks it also when the MAC has only decimal
+// digits, which the MAC pattern cannot tell from a number.
+func TestSupportBundleMasksAnOutputsMAC(t *testing.T) {
+	t.Parallel()
+
+	srv, out := outputsServer(&fakeMultiroom{})
+	out.row.ID = "bluetooth-001122334455"
+
+	var bundle strings.Builder
+
+	srv.writeDebugOutputs(&bundle)
+
+	text := srv.newRedactor(t.Context()).scrub(bundle.String())
+	if strings.Contains(text, "001122334455") {
+		t.Fatalf("support bundle outputs:\n%s", text)
+	}
+}
+
 // An output is a row of the list like any other device, and the calls on a row reach it by
 // its id without a word to snapserver.
 func TestOutputRowsAndCalls(t *testing.T) {
