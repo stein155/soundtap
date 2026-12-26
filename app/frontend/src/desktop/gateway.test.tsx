@@ -13,6 +13,7 @@ const invoke = vi.hoisted(() => vi.fn(async () => new Promise(vi.fn())));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 // The desktop's twin of the gateway's origin, as its build picks it.
 vi.mock('../lib/origin', async () => import('../lib/origin.desktop'));
+vi.mock('../pages/SetupPage', () => ({ SetupPage: () => <Text>choose Wi-Fi</Text> }));
 
 const KEPT = 'http://kitchen';
 const answering = (answer: () => Promise<Response>) => vi.stubGlobal('fetch', vi.fn(answer));
@@ -182,5 +183,39 @@ describe('the desktop app in use', () => {
     document.dispatchEvent(new Event('visibilitychange'));
     await settle();
     expect(asked()).toBe(before + 1);
+  });
+});
+
+// A speaker without Wi-Fi yet opens its own setup network (a factory reset ends there). As on
+// the phone (native/gateway.test.tsx), the app opens on choosing its Wi-Fi there, and keeps the
+// speaker used last and its rooms for when the computer is back on its own network.
+describe('a speaker on its own setup network', () => {
+  const SETUP = 'http://192.168.42.1';
+
+  it('opens on choosing its Wi-Fi', async () => {
+    answering(async () => new Response('{"api":1}'));
+    invoke.mockResolvedValueOnce([{ ip: '192.168.42.1', port: 80 }]);
+    start();
+    expect(await screen.findByText('choose Wi-Fi')).toBeInTheDocument();
+    expect(screen.queryByText('home')).not.toBeInTheDocument();
+    expect(localStorage.getItem('soundtap.gateway')).not.toBe(SETUP);
+  });
+
+  it('keeps the speaker used last and its rooms', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        Promise.resolve(
+          url.startsWith(KEPT) ? new Response('', { status: 503 }) : new Response('{"api":1}')
+        )
+      )
+    );
+    invoke.mockResolvedValueOnce([{ ip: '192.168.42.1', port: 80 }]);
+    localStorage.setItem('soundtap.gateway', KEPT);
+    localStorage.setItem('soundtap.rooms', '[]');
+    start();
+    expect(await screen.findByText('choose Wi-Fi')).toBeInTheDocument();
+    expect(localStorage.getItem('soundtap.gateway')).toBe(KEPT);
+    expect(localStorage.getItem('soundtap.rooms')).toBe('[]');
   });
 });
