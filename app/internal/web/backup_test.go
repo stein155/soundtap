@@ -448,6 +448,55 @@ func TestRestoreBringsBackChannelAndAuxName(t *testing.T) {
 	}
 }
 
+// A backup from before the maximum volume (alpha.50 and earlier) has no maxVolume: restoring
+// it leaves the speaker's own, as with every setting a file predates. One that names it sets
+// it, 0 included.
+func TestRestoreOfAnOlderBackupKeepsTheMaximumVolume(t *testing.T) {
+	t.Parallel()
+
+	handler, _ := newServer(t)
+	maxVolume := func() int {
+		var got struct {
+			MaxVolume int `json:"maxVolume"`
+		}
+		decodeBody(t, do(t, handler, "GET", "/api/settings", ""), &got)
+
+		return got.MaxVolume
+	}
+
+	do(t, handler, "PUT", "/api/settings", `{"maxVolume":40}`)
+	saved := do(t, handler, "GET", "/api/backup", "").Body.String()
+	older := strings.Replace(saved, `,"maxVolume":40`, "", 1)
+	none := strings.Replace(saved, `"maxVolume":40`, `"maxVolume":0`, 1)
+
+	if older == saved || none == saved {
+		t.Fatalf("backup carries no maxVolume 40: %s", saved)
+	}
+
+	do(t, handler, "PUT", "/api/settings", `{"maxVolume":30}`)
+
+	if rec := do(t, handler, "POST", "/api/restore", older); rec.Code != 200 {
+		t.Fatalf("restore older: %d %s", rec.Code, rec.Body)
+	}
+
+	if got := maxVolume(); got != 30 {
+		t.Fatalf("maxVolume after an older backup = %d, want the speaker's own 30", got)
+	}
+
+	rec := do(t, handler, "POST", "/api/volume", `{"volume":90}`)
+	if !strings.Contains(rec.Body.String(), `"volume":30`) {
+		t.Fatalf("volume 90 after an older backup: %d %s, want held to 30", rec.Code, rec.Body)
+	}
+
+	if rec := do(t, handler, "POST", "/api/restore", saved); rec.Code != 200 || maxVolume() != 40 {
+		t.Fatalf("restore: %d %s, maxVolume %d, want 40", rec.Code, rec.Body, maxVolume())
+	}
+
+	if rec := do(t, handler, "POST", "/api/restore", none); rec.Code != 200 || maxVolume() != 0 {
+		t.Fatalf("restore of none: %d %s, maxVolume %d, want 0", rec.Code, rec.Body, maxVolume())
+	}
+}
+
 // Spotify's slider was shown 0 while muted: a raise from there unmutes, also to a level
 // below the one stored for the unmute. The UI's own slider, shown the stored level, does not.
 func TestSpotifyRaiseFromTheHeardZeroUnmutes(t *testing.T) {
