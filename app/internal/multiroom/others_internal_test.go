@@ -176,6 +176,51 @@ func TestAMutedMemberStillListens(t *testing.T) {
 	}
 }
 
+// A Snapcast device the owner added keeps the speaker findable and reachable after it stopped
+// (Stop in the app, a TV switched off, a phone asleep), for as long as the list shows it: else
+// the app could neither find the speaker nor show its play button, and the device could not
+// come back without a second speaker grouped first. It no longer delays the speaker's sound.
+// A speaker that followed and went does not keep it findable: it is invited back.
+func TestAnAddedDeviceThatStoppedKeepsTheSpeakerFindable(t *testing.T) {
+	t.Parallel()
+
+	nowSec := time.Now().Unix()
+	stopped := othersClient("phone-uuid", false, false)
+	stopped.LastSeen.Sec = nowSec - int64((forgetAfter - time.Minute).Seconds())
+	asleep := othersClient("tv-uuid", true, false)
+	asleep.LastSeen.Sec = nowSec - int64((staleAfter + 20*time.Second).Seconds())
+	gone := othersClient("old-phone", false, false)
+	gone.LastSeen.Sec = nowSec - int64((forgetAfter + time.Minute).Seconds())
+	follower := othersClient("soundtap-keuken", false, false)
+	follower.LastSeen.Sec = nowSec - 60
+
+	for _, row := range []struct {
+		name     string
+		member   snapcast.ClientInfo
+		findable bool
+	}{
+		{"stopped", stopped, true},
+		{"asleep", asleep, true},
+		{"gone for longer than the list shows it", gone, false},
+		{"a speaker", follower, false},
+	} {
+		fake := &othersFake{status: snapcast.Status{Groups: []snapcast.Group{
+			{ID: "g-local", Clients: []snapcast.ClientInfo{othersClient("soundtap-local", true, true), row.member}},
+		}}}
+
+		var (
+			active, serve []bool
+			asked         []string
+		)
+
+		SyncListeners(context.Background(), othersEnv(fake, &active, &serve, &asked))
+
+		if !slices.Equal(active, []bool{false}) || !slices.Equal(serve, []bool{row.findable}) {
+			t.Errorf("%s: active %v serve %v, want no listener and findable %v", row.name, active, serve, row.findable)
+		}
+	}
+}
+
 // When snapserver does not answer nobody can listen: the announcement and the control port
 // go rather than stay up for a server that is not there.
 var errRefused = errors.New("connection refused")
