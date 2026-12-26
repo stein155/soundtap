@@ -28,9 +28,6 @@ const (
 	// creditShare the largest part of a short one.
 	endCredits  = time.Minute
 	creditShare = 10
-	// cutShort: a file that ended before this many tenths of its length was cut off by its
-	// server, and goes on from there the next time.
-	cutShort = 8
 )
 
 // progress is what is remembered of an episode played this far.
@@ -44,14 +41,12 @@ func (p *Played) progress() Progress {
 	}
 }
 
+// done: the file ran to its own end, whatever length its feed gave, or it was left in its
+// end credits.
 func (p *Played) done() bool {
 	length := p.Track.Duration
-	if length <= 0 {
+	if p.Ended || length <= 0 {
 		return p.Ended
-	}
-
-	if p.Ended {
-		return p.Position*creditShare >= length*cutShort
 	}
 
 	return length-p.Position <= min(endCredits, length/creditShare)
