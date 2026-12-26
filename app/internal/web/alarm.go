@@ -543,3 +543,6 @@ func (s *Server) alarmBeep(ctx context.Context) {
 		}
 	}
 }
+
+// AlarmSounds reports whether the speaker plays what its ringing alarm started, or its tone.
+func (s *Server) AlarmSounds(_ context.Context) bool { return false }

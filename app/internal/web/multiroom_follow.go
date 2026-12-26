@@ -77,7 +77,7 @@ func (s *Server) groupEnv() multiroom.Env {
 		Snapcast:    s.multiroom, LocalID: s.snapclientID,
 		Active: s.multiroomActive, ActivePath: s.multiroomActivePath(),
 		Downstream: s.fetchDownstream, LeaderTrim: s.leaderTrim, WantAnchor: s.wantAnchor,
-		Serve: s.serveOthers,
+		Serve: s.serveOthers, Paired: s.Paired,
 		// Absent until set below, each only with a backend, an event hub or a snapclient id.
 		NowPlaying:      nil,
 		Nudge:           nil,

@@ -56,6 +56,10 @@ type NowPlaying struct {
 	FailReason string `json:"failReason,omitempty"`
 	// Podcast is the episode that plays, on the UPNP source; empty for anything else.
 	Podcast Podcast `json:"podcast,omitzero"`
+	// Alarm: what plays is what this speaker's ringing alarm started, or its tone. An alarm
+	// wakes its own room only: a follower parked in a kept group does not join it by
+	// itself. Set by GET /api/now only.
+	Alarm bool `json:"alarm,omitempty"`
 	// Unheard: this selection has not played a sample yet, paused or not.
 	Unheard bool `json:"-"`
 }

@@ -512,6 +512,61 @@ func TestAlarmOnASceneWakesThisSpeakerOnly(t *testing.T) {
 	}
 }
 
+// An alarm wakes its own room only (owner, 2026-12-26). While the speaker plays what its
+// alarm started, GET /api/now says so, which keeps followers parked in a kept group from
+// coming on, and the outputs it plays along to hold. Another source, or standby, ends that.
+func TestAlarmSaysItRingsWhileItsSourcePlays(t *testing.T) {
+	t.Parallel()
+
+	alarm := wake("a", 1)
+	alarm.Slot, alarm.Item = 0, &speaker.Item{Source: "TUNEIN", Name: "Radio 5", Location: "s5", Art: ""}
+	srv, spk := wakeServer(t, alarm)
+	handler := srv.Handler()
+	ctx := context.Background()
+
+	says := func() bool {
+		t.Helper()
+
+		var playing speaker.NowPlaying
+
+		rec := radioDo(t, handler, http.MethodGet, "/api/now", "")
+
+		err := json.Unmarshal(rec.Body.Bytes(), &playing)
+		if err != nil {
+			t.Fatalf("%v: %s", err, rec.Body)
+		}
+
+		if playing.Alarm != srv.AlarmSounds(ctx) {
+			t.Fatalf("now playing says alarm %v, AlarmSounds %v", playing.Alarm, srv.AlarmSounds(ctx))
+		}
+
+		return playing.Alarm
+	}
+
+	if says() {
+		t.Fatal("an alarm sounds before any went off")
+	}
+
+	if !srv.checkAlarm(ctx, december(21)) || !says() {
+		t.Fatal("the speaker plays its alarm and does not say so")
+	}
+
+	err := spk.Select(ctx, "AIRPLAY", "", "", "", "", "")
+	if err != nil || says() {
+		t.Fatalf("the owner went on to AirPlay, still the alarm (%v)", err)
+	}
+
+	srv2, _ := wakeServer(t, alarm)
+	if !srv2.checkAlarm(ctx, december(21)) || !srv2.AlarmSounds(ctx) {
+		t.Fatal("the second speaker's alarm does not say it sounds")
+	}
+
+	err = srv2.enterStandby(ctx)
+	if err != nil || srv2.AlarmSounds(ctx) {
+		t.Fatalf("standby ended the alarm, which still sounds (%v)", err)
+	}
+}
+
 // An alarm whose day went by keeps being looked at every tick. On a network where NTP never
 // answers that must not write a line each time: the log in RAM and its copy on flash are
 // small, and the lines pushed everything else out of them.

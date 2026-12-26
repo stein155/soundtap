@@ -83,6 +83,9 @@ type Env struct {
 	// other Snapcast devices on the LAN (its _snapcast._tcp announcement and the stream
 	// port). nil when not wired.
 	Serve func(ctx context.Context, leads bool)
+	// Paired says this speaker is half of a stereo pair, the same speaker as its leader:
+	// it comes on with the leader's alarm too. nil counts as false.
+	Paired func() bool
 }
 
 // Group is this speaker's place in a multiroom group: whom it follows, and the one lock

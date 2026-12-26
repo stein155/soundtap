@@ -133,6 +133,54 @@ func TestStandbyFollowerDoesNotJoinALeaderThatFollows(t *testing.T) {
 	}
 }
 
+// An alarm wakes its own room only (owner, 2026-12-26). A follower parked in standby with
+// its kept group does not come on for a leader that plays what its alarm started; once
+// the leader plays something else, it joins as before. Half of a stereo pair is the same
+// speaker as its leader and comes on with the alarm.
+func TestStandbyFollowerLetsTheLeadersAlarmRingAlone(t *testing.T) {
+	t.Parallel()
+
+	for _, paired := range []bool{false, true} {
+		path := t.TempDir() + "/multiroom-server"
+
+		err := WriteFollow(path, "192.168.1.20", "lead")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var selected []string
+
+		leader := *nowPlaying("TUNEIN")
+		leader.Alarm = true
+
+		env := testEnv()
+		env.Path = path
+		env.NowPlaying = func(context.Context) (*speaker.NowPlaying, error) { return nowPlaying(SourceStandby), nil }
+		env.SelectSource = func(_ context.Context, to string) error {
+			selected = append(selected, to)
+
+			return nil
+		}
+		env.PeerNow = func(context.Context, string) (speaker.NowPlaying, bool) { return leader, true }
+		env.Paired = func() bool { return paired }
+
+		var group Group
+		group.SyncLeaderPower(t.Context(), env)
+
+		if joined := len(selected) > 0; joined != paired {
+			t.Fatalf("paired %v: joined the leader's alarm = %v (%v)", paired, joined, selected)
+		}
+
+		leader.Alarm = false
+
+		group.SyncLeaderPower(t.Context(), env)
+
+		if len(selected) == 0 || selected[len(selected)-1] != SourceMultiroom {
+			t.Fatalf("paired %v: did not join the leader once its alarm was over: %v", paired, selected)
+		}
+	}
+}
+
 // A speaker that moved on while its join of the first leader's group was still retrying
 // must not be put into that group afterwards: the next follow, and a leave, end the
 // retries of the one before.
