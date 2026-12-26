@@ -168,6 +168,22 @@ func (s *Server) storeLoadErrs() []storeLoad {
 	return out
 }
 
+// storeWarnings are the stores that did not read at start-up, for /api/health and "What's
+// wrong?": the speaker runs on the defaults of one that was moved aside, and refuses writes
+// to one it could not read or that a newer build wrote. Without them the owner saw only
+// that a name, an alarm or a preset was gone.
+func (s *Server) storeWarnings() []string {
+	var out []string
+
+	for _, store := range s.storeLoadErrs() {
+		if store.err != nil {
+			out = append(out, store.name+" not read at start-up: "+store.err.Error())
+		}
+	}
+
+	return out
+}
+
 func (s *Server) writeDebugHeader(out *strings.Builder, r *http.Request) {
 	fmt.Fprint(out, "SoundTap debug bundle\n")
 	fmt.Fprintf(out, "version    : %s\n", s.version)

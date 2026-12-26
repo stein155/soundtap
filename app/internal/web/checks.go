@@ -67,7 +67,7 @@ type checkFacts struct {
 	battery      *battery.Status
 	restarts     uint64   // soundtapd restarts this boot
 	resting      []string // media daemons crash-looped and put to rest now
-	problems     int      // faults soundtapd found in itself
+	problems     int      // faults soundtapd found in itself, a store that did not read among them
 }
 
 // daemonCheck is the check a resting media daemon shows as: what the owner knows it by.
@@ -170,6 +170,8 @@ func (s *Server) checkFacts(ctx context.Context) checkFacts {
 	if s.daemonProblems != nil {
 		facts.problems = len(s.daemonProblems())
 	}
+
+	facts.problems += len(s.storeWarnings())
 
 	net, err := s.backend.NetworkInfo(ctx)
 	if err == nil && net != nil && net.Type == "wifi" {

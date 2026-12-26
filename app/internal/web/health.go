@@ -458,6 +458,8 @@ func (s *Server) collectHealth(ctx context.Context) health {
 		report.Warnings = append(report.Warnings, s.daemonProblems()...)
 	}
 
+	report.Warnings = append(report.Warnings, s.storeWarnings()...)
+
 	report.Firewall, report.firewallReason = s.firewallStatus(ctx)
 	if report.Firewall == FirewallLoaded && s.firewall != nil {
 		var nets []string
