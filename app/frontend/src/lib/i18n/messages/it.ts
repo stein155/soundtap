@@ -52,7 +52,7 @@ const it: Messages = {
   check_wifi: 'Il segnale Wi-Fi è debole, quindi la musica può fermarsi ogni tanto.',
   checkDo_wifi: 'Avvicina il diffusore al router o scegli una rete più forte.',
   check_clock:
-    'Il diffusore non ha ancora l’ora da internet. Le sveglie la aspettano e gli aggiornamenti non possono essere trovati.',
+    'Il diffusore non ha ancora l’ora da internet. Le sveglie non suoneranno finché non l’avrà e gli aggiornamenti non possono essere trovati.',
   checkDo_clock: 'Controlla che la rete Wi-Fi abbia internet.',
   check_update: 'È pronto un SoundTap più recente.',
   checkDo_update: 'Installalo nella pagina Aggiornamenti.',

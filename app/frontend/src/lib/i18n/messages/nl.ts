@@ -50,7 +50,7 @@ const nl: Messages = {
   check_wifi: 'Het wifi-signaal is zwak, waardoor de muziek af en toe kan stoppen.',
   checkDo_wifi: 'Zet de speaker dichter bij de router, of kies een sterker netwerk.',
   check_clock:
-    'De speaker heeft nog geen tijd van internet. Wekkers wachten daarop, en updates kunnen niet worden gevonden.',
+    'De speaker heeft nog geen tijd van internet. Wekkers gaan niet af zolang dat zo is, en updates kunnen niet worden gevonden.',
   checkDo_clock: 'Controleer of het wifi-netwerk internet heeft.',
   check_update: 'Er staat een nieuwere SoundTap klaar.',
   checkDo_update: 'Installeer hem op de pagina Updates.',

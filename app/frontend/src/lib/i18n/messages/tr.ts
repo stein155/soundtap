@@ -50,7 +50,7 @@ const tr: Messages = {
   check_wifi: 'Wi-Fi sinyali zayıf, bu yüzden müzik ara sıra durabilir.',
   checkDo_wifi: 'Hoparlörü yönlendiriciye yaklaştırın veya daha güçlü bir ağ seçin.',
   check_clock:
-    'Hoparlör henüz internetten saati almadı. Alarmlar bunu bekler ve güncellemeler bulunamaz.',
+    'Hoparlör henüz internetten saati almadı. Saati alana kadar alarmlar çalmaz ve güncellemeler bulunamaz.',
   checkDo_clock: 'Wi-Fi ağında internet olup olmadığını kontrol edin.',
   check_update: 'Daha yeni bir SoundTap hazır.',
   checkDo_update: 'Güncellemeler sayfasından yükleyin.',

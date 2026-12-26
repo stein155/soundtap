@@ -52,7 +52,7 @@ const hu: Messages = {
   check_wifi: 'A Wi-Fi-jel gyenge, ezért a zene időnként leállhat.',
   checkDo_wifi: 'Vigye közelebb a hangszórót a routerhez, vagy válasszon erősebb hálózatot.',
   check_clock:
-    'A hangszóró még nem kapta meg az időt az internetről. Az ébresztők erre várnak, és frissítések sem kereshetők.',
+    'A hangszóró még nem kapta meg az időt az internetről. Amíg nem kapja meg, az ébresztők nem szólalnak meg, és frissítések sem kereshetők.',
   checkDo_clock: 'Ellenőrizze, hogy a Wi-Fi-hálózaton van-e internet.',
   check_update: 'Egy újabb SoundTap áll készen.',
   checkDo_update: 'Telepítse a Frissítések oldalon.',

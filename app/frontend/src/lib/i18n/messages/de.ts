@@ -54,7 +54,7 @@ const de: Messages = {
   checkDo_wifi:
     'Stellen Sie den Lautsprecher näher an den Router oder wählen Sie ein stärkeres Netzwerk.',
   check_clock:
-    'Der Lautsprecher hat noch keine Uhrzeit aus dem Internet. Wecker warten darauf, und Updates können nicht gefunden werden.',
+    'Der Lautsprecher hat noch keine Uhrzeit aus dem Internet. Wecker klingeln erst, wenn er sie hat, und Updates können nicht gefunden werden.',
   checkDo_clock: 'Prüfen Sie, ob das WLAN Internet hat.',
   check_update: 'Ein neueres SoundTap ist bereit.',
   checkDo_update: 'Installieren Sie es auf der Seite Updates.',

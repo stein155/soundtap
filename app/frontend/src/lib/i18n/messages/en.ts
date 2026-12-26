@@ -53,7 +53,7 @@ const en = {
   check_wifi: 'The Wi-Fi signal is weak, so music can stop now and then.',
   checkDo_wifi: 'Move the speaker closer to the router, or pick a stronger network.',
   check_clock:
-    'The speaker has no time from the internet yet. Alarms wait for it, and updates cannot be found.',
+    'The speaker has no time from the internet yet. Alarms will not ring until it has, and updates cannot be found.',
   checkDo_clock: 'Check that the Wi-Fi network has internet.',
   check_update: 'A newer SoundTap is ready.',
   checkDo_update: 'Install it on the Updates page.',

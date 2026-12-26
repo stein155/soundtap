@@ -52,7 +52,7 @@ const af: Messages = {
   check_wifi: 'Die Wi-Fi-sein is swak, so die musiek kan af en toe stop.',
   checkDo_wifi: 'Skuif die luidspreker nader aan die roeteerder, of kies ’n sterker netwerk.',
   check_clock:
-    'Die luidspreker het nog nie die tyd van die internet nie. Wekkers wag daarvoor, en opdaterings kan nie gevind word nie.',
+    'Die luidspreker het nog nie die tyd van die internet nie. Wekkers gaan nie af voordat dit die tyd het nie, en opdaterings kan nie gevind word nie.',
   checkDo_clock: 'Maak seker dat die Wi-Fi-netwerk internet het.',
   check_update: '’n Nuwer SoundTap is gereed.',
   checkDo_update: 'Installeer dit op die Opdaterings-bladsy.',

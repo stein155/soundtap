@@ -50,7 +50,7 @@ const fi: Messages = {
   check_wifi: 'Wi-Fi-signaali on heikko, joten musiikki voi välillä katketa.',
   checkDo_wifi: 'Siirrä kaiutin lähemmäs reititintä tai valitse vahvempi verkko.',
   check_clock:
-    'Kaiutin ei ole vielä saanut aikaa internetistä. Herätykset odottavat sitä, eikä päivityksiä voida etsiä.',
+    'Kaiutin ei ole vielä saanut aikaa internetistä. Herätykset eivät soi ennen kuin se on saanut sen, eikä päivityksiä voida etsiä.',
   checkDo_clock: 'Tarkista, että Wi-Fi-verkossa on internetyhteys.',
   check_update: 'Uudempi SoundTap on valmiina.',
   checkDo_update: 'Asenna se Päivitykset-sivulla.',

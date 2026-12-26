@@ -52,7 +52,7 @@ const es: Messages = {
   check_wifi: 'La señal Wi-Fi es débil, así que la música puede cortarse de vez en cuando.',
   checkDo_wifi: 'Acerca el altavoz al router o elige una red más fuerte.',
   check_clock:
-    'El altavoz aún no tiene la hora de internet. Las alarmas la esperan y no se pueden buscar actualizaciones.',
+    'El altavoz aún no tiene la hora de internet. Las alarmas no sonarán hasta que la tenga y no se pueden buscar actualizaciones.',
   checkDo_clock: 'Comprueba que la red Wi-Fi tiene internet.',
   check_update: 'Hay un SoundTap más reciente listo.',
   checkDo_update: 'Instálalo en la página Actualizaciones.',

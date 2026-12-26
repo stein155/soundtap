@@ -48,7 +48,7 @@ const zhHans: Messages = {
   checkRestartFailed: '扬声器未重启。',
   check_wifi: 'Wi-Fi 信号较弱，音乐可能时不时中断。',
   checkDo_wifi: '请将扬声器移近路由器，或选择信号更强的网络。',
-  check_clock: '扬声器尚未从互联网获取时间。闹钟会等待它，也无法查找更新。',
+  check_clock: '扬声器尚未从互联网获取时间。在获取时间之前，闹钟不会响，也无法查找更新。',
   checkDo_clock: '请检查 Wi-Fi 网络是否能连接互联网。',
   check_update: '更新的 SoundTap 已就绪。',
   checkDo_update: '请在“更新”页面安装。',

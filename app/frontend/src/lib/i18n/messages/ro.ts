@@ -50,7 +50,7 @@ const ro: Messages = {
   check_wifi: 'Semnalul Wi-Fi este slab, așa că muzica se poate opri din când în când.',
   checkDo_wifi: 'Mutați difuzorul mai aproape de router sau alegeți o rețea mai puternică.',
   check_clock:
-    'Difuzorul nu a primit încă ora de pe internet. Alarmele o așteaptă, iar actualizările nu pot fi găsite.',
+    'Difuzorul nu a primit încă ora de pe internet. Alarmele nu vor suna până când nu o are, iar actualizările nu pot fi găsite.',
   checkDo_clock: 'Verificați dacă rețeaua Wi-Fi are internet.',
   check_update: 'Un SoundTap mai nou este pregătit.',
   checkDo_update: 'Instalați-l pe pagina Actualizări.',

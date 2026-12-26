@@ -50,7 +50,7 @@ const cs: Messages = {
   check_wifi: 'Signál Wi-Fi je slabý, takže se hudba může občas zastavit.',
   checkDo_wifi: 'Přesuňte reproduktor blíž k routeru, nebo zvolte silnější síť.',
   check_clock:
-    'Reproduktor zatím nemá čas z internetu. Budíky na něj čekají a aktualizace nelze najít.',
+    'Reproduktor zatím nemá čas z internetu. Dokud ho nezíská, budíky se nespustí a aktualizace nelze najít.',
   checkDo_clock: 'Zkontrolujte, že síť Wi-Fi má internet.',
   check_update: 'Je připraven novější SoundTap.',
   checkDo_update: 'Nainstalujte ho na stránce Aktualizace.',

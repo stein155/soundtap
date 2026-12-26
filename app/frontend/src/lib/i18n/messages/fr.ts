@@ -51,7 +51,7 @@ const fr: Messages = {
   check_wifi: 'Le signal Wi-Fi est faible, la musique peut donc s’arrêter de temps en temps.',
   checkDo_wifi: 'Rapprochez l’enceinte du routeur, ou choisissez un réseau plus fort.',
   check_clock:
-    'L’enceinte n’a pas encore reçu l’heure d’internet. Les alarmes l’attendent, et les mises à jour ne peuvent pas être trouvées.',
+    'L’enceinte n’a pas encore reçu l’heure d’internet. Les alarmes ne sonneront pas tant qu’elle ne l’aura pas, et les mises à jour ne peuvent pas être trouvées.',
   checkDo_clock: 'Vérifiez que le réseau Wi-Fi a accès à internet.',
   check_update: 'Un SoundTap plus récent est prêt.',
   checkDo_update: 'Installez-le sur la page Mises à jour.',

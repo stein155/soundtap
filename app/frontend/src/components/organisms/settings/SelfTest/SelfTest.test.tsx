@@ -58,7 +58,7 @@ describe('SelfTestNotice', () => {
     expect(await findByText('Update to 0.1.0-alpha.46: not everything works.')).toBeTruthy();
     expect(container.textContent).toContain('not on its Wi-Fi network');
     // Shared with what is wrong (ADR 0157): its words, and what to do.
-    expect(container.textContent).toContain('Alarms wait for it');
+    expect(container.textContent).toContain('Alarms will not ring until it has');
     expect(container.textContent).toContain('Spotify Connect keeps stopping. SoundTap tries again');
     expect(container.textContent).not.toContain('The sound did not start');
   });

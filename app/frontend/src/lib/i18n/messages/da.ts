@@ -50,7 +50,7 @@ const da: Messages = {
   check_wifi: 'Wi-Fi-signalet er svagt, så musikken kan stoppe en gang imellem.',
   checkDo_wifi: 'Flyt højttaleren tættere på routeren, eller vælg et stærkere netværk.',
   check_clock:
-    'Højttaleren har endnu ikke fået tiden fra internettet. Alarmer venter på den, og opdateringer kan ikke findes.',
+    'Højttaleren har endnu ikke fået tiden fra internettet. Alarmer går ikke i gang, før den har den, og opdateringer kan ikke findes.',
   checkDo_clock: 'Tjek, at Wi-Fi-netværket har internet.',
   check_update: 'En nyere SoundTap er klar.',
   checkDo_update: 'Installer den på siden Opdateringer.',

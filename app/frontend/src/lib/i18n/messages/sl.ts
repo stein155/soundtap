@@ -51,7 +51,7 @@ const sl: Messages = {
   check_wifi: 'Signal Wi-Fi je šibek, zato se glasba lahko občasno ustavi.',
   checkDo_wifi: 'Premaknite zvočnik bližje usmerjevalniku ali izberite močnejše omrežje.',
   check_clock:
-    'Zvočnik še ni dobil časa iz interneta. Budilke čakajo nanj, posodobitev pa ni mogoče najti.',
+    'Zvočnik še ni dobil časa iz interneta. Dokler ga ne dobi, se budilke ne bodo sprožile, posodobitev pa ni mogoče najti.',
   checkDo_clock: 'Preverite, ali ima omrežje Wi-Fi internet.',
   check_update: 'Pripravljen je novejši SoundTap.',
   checkDo_update: 'Namestite ga na strani Posodobitve.',

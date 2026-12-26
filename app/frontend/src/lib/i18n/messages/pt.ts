@@ -52,7 +52,7 @@ const pt: Messages = {
   check_wifi: 'O sinal Wi-Fi está fraco, por isso a música pode parar de vez em quando.',
   checkDo_wifi: 'Aproxime o alto-falante do roteador ou escolha uma rede mais forte.',
   check_clock:
-    'O alto-falante ainda não tem a hora da internet. Os alarmes esperam por ela e as atualizações não podem ser encontradas.',
+    'O alto-falante ainda não tem a hora da internet. Os alarmes não tocam enquanto ele não a tiver, e as atualizações não podem ser encontradas.',
   checkDo_clock: 'Verifique se a rede Wi-Fi tem internet.',
   check_update: 'Um SoundTap mais recente está pronto.',
   checkDo_update: 'Instale-o na página Atualizações.',

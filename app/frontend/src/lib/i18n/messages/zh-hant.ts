@@ -48,7 +48,7 @@ const zhHant: Messages = {
   checkRestartFailed: '揚聲器未重新啟動。',
   check_wifi: 'Wi-Fi 訊號較弱，音樂可能不時中斷。',
   checkDo_wifi: '請將揚聲器移近路由器，或選擇訊號更強的網路。',
-  check_clock: '揚聲器尚未從網際網路取得時間。鬧鐘會等待它，也無法尋找更新。',
+  check_clock: '揚聲器尚未從網際網路取得時間。在取得時間之前，鬧鐘不會響，也無法尋找更新。',
   checkDo_clock: '請檢查 Wi-Fi 網路是否能連上網際網路。',
   check_update: '較新的 SoundTap 已就緒。',
   checkDo_update: '請在「更新」頁面安裝。',
