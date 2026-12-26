@@ -155,6 +155,9 @@ type Speaker struct {
 	onLeave func(left *speaker.NowPlaying)
 	// btPaired says whether any phone is paired; it runs under the lock. nil = none.
 	btPaired func() bool
+	// btPresent says whether the speaker has a Bluetooth radio; it runs under the lock.
+	// nil = it has one.
+	btPresent func() bool
 	// auxName is what the person called the AUX input; nil or "" keeps "AUX".
 	auxName func() string
 	// wakeVolumeMax is stock's volume thresholdHigh: a wake never comes back louder

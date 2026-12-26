@@ -232,6 +232,25 @@ func TestBluetoothSelectHook(t *testing.T) {
 	}
 }
 
+// On a speaker without a Bluetooth radio (the SoundTouch 20 Series I and II) the source
+// key only picks AUX: a tap while AUX plays stays on AUX, and a hold, which sends the
+// Bluetooth key, picks AUX too, also from standby.
+func TestSourceKeysWithoutBluetoothPickAux(t *testing.T) {
+	t.Parallel()
+
+	spk := speakerstate.New()
+	spk.BluetoothPresent(func() bool { return false })
+
+	keys := []string{"BLUETOOTH", "SOURCE_TOGGLE", "SOURCE_TOGGLE", "AUX_INPUT", "BLUETOOTH", "SOURCE_TOGGLE"}
+	for _, key := range keys {
+		spk.ApplyKey(key)
+
+		if got := spk.StatusSnapshot().Source; got != "AUX" {
+			t.Fatalf("after %s a speaker without Bluetooth plays %s, want AUX", key, got)
+		}
+	}
+}
+
 // The AUX input plays under the name the person gave it, and as "AUX" without one.
 func TestAuxName(t *testing.T) {
 	t.Parallel()

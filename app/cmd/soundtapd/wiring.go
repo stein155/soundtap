@@ -374,6 +374,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 	}
 	applyChannel(set.Get().Channel)
 	speaker.AuxName(func() string { return set.Get().AuxName })
+	wireBluetoothPresent(speaker)
 	webSrv.AttachAudio(web.AudioHooks{
 		// Two distinct hooks. A source *change* must stop the daemon that owned the
 		// amp; a *flush* only drops queued audio. Routing flush through the source

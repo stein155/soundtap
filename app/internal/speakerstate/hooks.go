@@ -63,6 +63,15 @@ func (s *Speaker) OnBluetoothPaired(fn func() bool) {
 	s.unlock()
 }
 
+// BluetoothPresent registers the check the source keys make for a Bluetooth radio: without
+// one they pick only AUX. It runs under the speaker lock, so it must be quick and must not
+// call back into the speaker.
+func (s *Speaker) BluetoothPresent(fn func() bool) {
+	s.lock()
+	s.btPresent = fn
+	s.unlock()
+}
+
 // OnWakeStation registers the lookup POWER uses for a station to wake into when
 // standby left nothing to replay. It runs under the speaker lock, so it must not
 // call back into the speaker.

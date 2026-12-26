@@ -73,7 +73,7 @@ func bluetoothBus(ctx context.Context) (*sysbus.Conn, error) {
 	// No controller, no answer: the BlueZ call then waits for bluetoothd until
 	// the context runs out, which held every settings page on the ST20 (gen 1,
 	// no radio) for ten seconds. Checked per call, because hci_uart loads late.
-	if hci, _ := os.ReadDir("/sys/class/bluetooth"); len(hci) == 0 {
+	if !bluetoothRadio() {
 		return nil, errNoBluetoothController
 	}
 
@@ -83,6 +83,28 @@ func bluetoothBus(ctx context.Context) (*sysbus.Conn, error) {
 	}
 
 	return conn, nil
+}
+
+// bluetoothRadio says whether a Bluetooth controller is up: never on a SoundTouch 20 Series
+// I or II, late on the others, where hci_uart loads late.
+func bluetoothRadio() bool {
+	hci, _ := os.ReadDir("/sys/class/bluetooth")
+
+	return len(hci) > 0
+}
+
+// wireBluetoothPresent lets the source keys pick Bluetooth only on a speaker that has it:
+// the SoundTouch 20 Series I and II share the ST10's source list but have no radio, and
+// their AUX key toggled to a Bluetooth that could not play. Without one, a tap or a hold
+// of the source key picks AUX.
+func wireBluetoothPresent(speaker *speakerstate.Speaker) {
+	if !onFirmware() {
+		return
+	}
+
+	speaker.BluetoothPresent(func() bool {
+		return slices.Contains(board.UserSources, sourceBluetooth) && bluetoothRadio()
+	})
 }
 
 // wireBluetoothYield registers how Bluetooth gives up the amp when another source takes it

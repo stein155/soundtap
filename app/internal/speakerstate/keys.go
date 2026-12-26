@@ -197,7 +197,7 @@ func (s *Speaker) keyLocked(key string) func() {
 		return s.transportKeyLocked(key)
 	case "POWER":
 		return s.powerKeyLocked()
-	case "AUX_INPUT", sourceBT, "SOURCE_TOGGLE":
+	case keyAux, sourceBT, "SOURCE_TOGGLE":
 		s.sourceKeyLocked(key)
 
 		return nil
@@ -326,8 +326,12 @@ func (s *Speaker) powerKeyLocked() func() {
 
 // sourceKeyLocked handles the AUX/Bluetooth source keys; the caller holds the lock.
 func (s *Speaker) sourceKeyLocked(key string) {
+	if s.btPresent != nil && !s.btPresent() {
+		key = keyAux // no radio: a tap or a hold of the source key picks AUX
+	}
+
 	switch {
-	case key == "AUX_INPUT":
+	case key == keyAux:
 		s.applySourceLocked(sourceAUX, "", sourceAUX, "")
 	case key == sourceBT:
 		s.applySourceLocked(sourceBT, "", sourceBT, "")

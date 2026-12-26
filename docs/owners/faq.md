@@ -464,7 +464,7 @@ published releases cannot do it yet ([runbook](../../RUNBOOK.md#teaching-the-st1
 
 - **AUX** (the source key): a tap switches between AUX and Bluetooth. Holding it picks
   Bluetooth, as on stock. A paired phone is forgotten on the speaker's Bluetooth page, one at
-  a time.
+  a time. On a SoundTouch 20 Series I or II, which has no Bluetooth, it only picks AUX.
 - **Bluetooth** (Wireless Link): a tap picks Bluetooth; holding it opens pairing.
 - **POWER**: acts on the press. Holding it does nothing more: stock's low-power standby,
   which turns the network off, is not supported, because the speaker could then no longer be
