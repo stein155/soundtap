@@ -197,14 +197,14 @@ func (s *Speaker) setPaused(source string, paused, disconnected bool) {
 	}
 }
 
-// FailSource shows src, still waiting to play location, as failed, with why in a few words:
-// a Spotify preset that cannot start. Unlike ReleaseSource it keeps the speaker on, as a
-// station or a podcast that does not start does: standby says nothing, and it dismisses a
-// ringing alarm before its fallback tone. Another selection since is left alone.
+// FailSource shows src at location as failed, with why in a few words: a Spotify preset that
+// cannot start, paused while it loaded or not. Unlike ReleaseSource it keeps the speaker on,
+// as a station or a podcast that does not start does: standby says nothing, and it dismisses
+// a ringing alarm before its fallback tone. Another selection since is left alone.
 func (s *Speaker) FailSource(src, location, reason string) {
 	s.lock()
 
-	if s.source != src || s.location != location || s.playStatus != stateBuffering {
+	if s.source != src || s.location != location {
 		s.unlock()
 
 		return

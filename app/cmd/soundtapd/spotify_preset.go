@@ -80,19 +80,14 @@ func (p *presetLoad) stoppedEarly() bool {
 	return true
 }
 
-// stoppedAgain reports, once, whether librespot's stop came while the preset was still
-// loading after its one retry: it is not going to start.
+// stoppedAgain reports whether librespot's stop came while the preset was still loading
+// after its one retry: it is not going to start. The load stays pending, so a late start
+// of it after the user moved on is still refused (claim).
 func (p *presetLoad) stoppedAgain() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if !p.pendingLocked() || p.abandoned || !p.retried {
-		return false
-	}
-
-	p.at = time.Time{}
-
-	return true
+	return p.pendingLocked() && !p.abandoned && p.retried
 }
 
 // unclaimed settles the load stamped at when librespot never claimed it: it accepted

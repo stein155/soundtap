@@ -220,7 +220,7 @@ func (s *Speaker) transportKeyLocked(key string) func() {
 		return nil
 	}
 
-	if again := s.podcastAgainLocked(key); again != nil {
+	if again := s.failedAgainLocked(key); again != nil {
 		return again
 	}
 
@@ -373,6 +373,34 @@ func (s *Speaker) playLocked(preset *Preset, slot int) func() {
 
 		safego.Go("speakerstate.spotifyPreset", func() { callback(uri) })
 	}
+}
+
+// failedAgainLocked is a transport key on a podcast or a Spotify preset that stopped
+// before it played; nil for anything else. The caller holds the lock.
+func (s *Speaker) failedAgainLocked(key string) func() {
+	if again := s.podcastAgainLocked(key); again != nil {
+		return again
+	}
+
+	return s.spotifyAgainLocked(key)
+}
+
+// spotifyAgainLocked is a transport key on a Spotify preset that could not start: play loads
+// it again, as a new selection; pause and stop leave it failed. Nothing plays, so a pause
+// would only turn into Spotify playing in silence on the next play. Nil for anything else.
+// The caller holds the lock.
+func (s *Speaker) spotifyAgainLocked(key string) func() {
+	if s.source != sourceSpotify || s.playStatus != stateStop || s.failedGen != s.playGen {
+		return nil
+	}
+
+	if key == keyPause || key == keyStop {
+		return func() {}
+	}
+
+	preset := Preset{Source: sourceSpotify, Location: s.location, Name: s.station, Art: s.art}
+
+	return s.playLocked(&preset, s.selectedSlot)
 }
 
 // sceneLocked hands a scene to its hook, and has the lamp acknowledge the key: it takes the
