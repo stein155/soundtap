@@ -120,6 +120,7 @@ func TestLogPrivateURLDropsATokenInThePath(t *testing.T) {
 			"https://api.example/feed/podcast/123456/private/<redacted>.rss",
 		},
 		{`Get "https://show.example/feeds/x7Kp2mQ9vR4tL8wN": EOF`, `Get "https://show.example/feeds/<redacted>": EOF`},
+		{"https://show.example/feeds/Xk3_pQ9-aB7cD2eF4gH6.rss", "https://show.example/feeds/<redacted>.rss"},
 		{"https://cdn.example/e/x7Kp2mQ9vR4tL8wN/42.mp3?s=1", "https://cdn.example/e/<redacted>/42.mp3?<redacted>"},
 		{
 			"https://f.example/episodes/the-big-interview-20241226.mp3",

@@ -282,11 +282,56 @@ func LogURL(text string) string {
 // backslash (an escaped quote) or the fragment.
 var urlQuery = regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://[^\s"'\\?#]*)\?[^\s"'\\#]*`)
 
-// LogPrivateURL is LogURL without the query of any URL in text. A private podcast feed, and
-// each of its episodes, carries its subscriber's token in a parameter of any name; the path
-// still tells which feed or file it was.
+// urlPath is the path of a URL in text: from the slash after its host up to its query,
+// fragment or end.
+var urlPath = regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://[^\s"'\\?#/]*)(/[^\s"'\\?#]*)`)
+
+// pathSegment is a part of a path between slashes and dots that may be a key: twelve or more
+// letters, digits, - and _ (pathKey tells whether it is one).
+var pathSegment = regexp.MustCompile(`[0-9A-Za-z_-]{12,}`)
+
+// pathUUID and pathRun are what makes a pathSegment a key: a UUID, or a run of twelve or more
+// letters and digits with both in it. A name (the-big-interview-20241226) has neither.
+var (
+	pathUUID = regexp.MustCompile(`(?i)[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}`)
+	pathRun  = regexp.MustCompile(`[0-9A-Za-z]{12,}`)
+)
+
+// pathKey says whether a pathSegment reads as a key rather than a name or a number. It goes
+// whole: a token with - or _ in it keeps nothing. A name that joins letters and digits
+// (TheDaily20241226.mp3) goes too; a token of letters alone stays.
+func pathKey(segment string) bool {
+	if pathUUID.MatchString(segment) {
+		return true
+	}
+
+	for _, run := range pathRun.FindAllString(segment, -1) {
+		if strings.ContainsAny(run, "0123456789") && strings.Trim(run, "0123456789") != "" {
+			return true
+		}
+	}
+
+	return false
+}
+
+// LogPrivateURL is LogURL without the query of any URL in text, and without a part of its
+// path that reads as a key. A private podcast feed, and each of its episodes, carries its
+// subscriber's token in a parameter of any name, or with some hosts in the path; the rest of
+// the path still tells which feed or file it was.
 func LogPrivateURL(text string) string {
-	return urlQuery.ReplaceAllString(LogURL(text), "${1}?<redacted>")
+	text = urlQuery.ReplaceAllString(LogURL(text), "${1}?<redacted>")
+
+	return urlPath.ReplaceAllStringFunc(text, func(address string) string {
+		sub := urlPath.FindStringSubmatch(address)
+
+		return sub[1] + pathSegment.ReplaceAllStringFunc(sub[2], func(segment string) string {
+			if pathKey(segment) {
+				return "<redacted>"
+			}
+
+			return segment
+		})
+	})
 }
 
 // HidePrivateURL is err with every URL in its text as LogPrivateURL gives it. Go's client
