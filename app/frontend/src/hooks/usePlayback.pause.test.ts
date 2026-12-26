@@ -12,11 +12,11 @@ vi.mock('../lib/api', () => ({ setPaused: vi.fn() }));
 
 const now = nowPlaying({ source: 'SPOTIFY', stationName: 'Mix', playStatus: 'PLAY_STATE' });
 
-function selected(patch: () => void): SelectedRoom {
+function selected(patch: () => void, flipPlayStatus = vi.fn(() => vi.fn())): SelectedRoom {
   return selectedRoom({
     speaker: 'kitchen',
     lead: room({ id: 'kitchen', name: 'Kitchen', now }),
-    live: { player: { status: 'playing', station: null } },
+    live: { player: { status: 'playing', station: null }, flipPlayStatus },
     roomsState: { patch },
   });
 }
@@ -33,7 +33,10 @@ describe('usePlayback Spotify pause', () => {
         })
     );
     const patch = vi.fn();
-    const { result } = renderHook(() => usePlayback(selected(patch), () => vi.fn()));
+    // The selected room shows the live speaker: that flips too, and flips back.
+    const undo = vi.fn();
+    const flip = vi.fn(() => undo);
+    const { result } = renderHook(() => usePlayback(selected(patch, flip), () => vi.fn()));
 
     act(() => {
       void result.current.transport();
@@ -45,8 +48,11 @@ describe('usePlayback Spotify pause', () => {
     expect(patch).toHaveBeenCalledWith('kitchen', {
       now: { ...now, playStatus: 'PAUSE_STATE' },
     });
+    expect(flip).toHaveBeenCalledExactlyOnceWith('PAUSE_STATE');
+    expect(undo).not.toHaveBeenCalled();
 
     await act(async () => fail(new Error('down')));
     expect(patch).toHaveBeenLastCalledWith('kitchen', { now });
+    expect(undo).toHaveBeenCalledOnce();
   });
 });

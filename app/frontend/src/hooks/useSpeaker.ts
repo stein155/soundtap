@@ -42,6 +42,8 @@ export interface SpeakerLive {
   playOptimistic: (station: PlayTarget | null) => Pending | null;
   stopOptimistic: () => void;
   releaseStopHold: () => void;
+  // A pause or resume on screen at once; what it returns undoes it.
+  flipPlayStatus: (playStatus: string) => () => void;
   cancelPending: (which?: Pending | null) => void;
   gaveUp: Pending | null;
   nudge: () => void;
@@ -139,6 +141,7 @@ export function useSpeaker(speaker = ''): SpeakerLive {
     playOptimistic: play.playOptimistic,
     stopOptimistic: play.stopOptimistic,
     releaseStopHold,
+    flipPlayStatus: play.flipPlayStatus,
     cancelPending: play.cancelPending,
     gaveUp: play.gaveUp,
     nudge: reads.nudge,

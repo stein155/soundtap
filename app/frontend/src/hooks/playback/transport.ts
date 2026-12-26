@@ -48,15 +48,17 @@ export function transports(c: PlaybackContext): Transports {
       return;
     }
     // The glyph follows the room's state, so flip it at once (the stop below does the
-    // same) and ignore a repeat tap until the request settles.
+    // same) and ignore a repeat tap until the request settles. The selected room shows
+    // the live speaker once it has answered, the polled rooms before: both flip.
     const key = `${speaker}|transport`;
     const was = lead?.now;
     if (!lead || !was || !c.begin(key)) return;
     const paused = was.playStatus === 'PAUSE_STATE';
-    roomsState.patch(lead.id, {
-      now: { ...was, playStatus: paused ? 'PLAY_STATE' : 'PAUSE_STATE' },
-    });
+    const playStatus = paused ? 'PLAY_STATE' : 'PAUSE_STATE';
+    const undo = live.flipPlayStatus(playStatus);
+    roomsState.patch(lead.id, { now: { ...was, playStatus } });
     await (keys ? pauseKey : setPaused)(!paused, speaker).catch((err: unknown) => {
+      undo();
       roomsState.patch(lead.id, { now: was });
       leadFailed(err);
     });

@@ -171,3 +171,20 @@ test('the smallest window with the menu beside the page still holds the whole pl
   const sheet = await openPlayer(page);
   await fitsOneScreen(page, sheet);
 });
+
+// The speaker can take a moment to pause Spotify: the button says so at once, not when it
+// answers.
+test('pause shows at once while the speaker is still answering', async ({ page, request }) => {
+  await request.post('/api/devices/woonkamer/spotify/play', {
+    data: { uri: 'spotify:track:slowtide' },
+  });
+  const sheet = await openPlayer(page);
+  await page.route(/\/spotify\/pause(?:\?|$)/u, async (r) => {
+    await new Promise((done) => {
+      setTimeout(done, 5000);
+    });
+    await r.continue();
+  });
+  await sheet.getByRole('button', { name: /^Pause/u }).click();
+  await expect(sheet.getByRole('button', { name: /^Resume/u })).toBeVisible({ timeout: 2000 });
+});

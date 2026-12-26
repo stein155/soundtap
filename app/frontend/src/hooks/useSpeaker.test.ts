@@ -202,6 +202,36 @@ describe('useSpeaker buffering feedback', () => {
     await waitFor(() => expect(result.current.player.status).toBe('paused'));
   });
 
+  it('shows a pause at once, and takes it back only while the speaker has said nothing new', async () => {
+    const playing = {
+      standby: false,
+      source: 'SPOTIFY',
+      playStatus: 'PLAY_STATE',
+      stationName: 'Mix',
+    };
+    vi.mocked(api.getNowPlaying).mockResolvedValue(playing);
+    const { result } = renderHook(() => useSpeaker());
+    await waitFor(() => expect(result.current.player.status).toBe('playing'));
+
+    let undo: () => void = vi.fn();
+    act(() => {
+      undo = result.current.flipPlayStatus('PAUSE_STATE');
+    });
+    expect(result.current.player.status).toBe('paused');
+    act(() => undo());
+    expect(result.current.player.status).toBe('playing');
+
+    act(() => {
+      undo = result.current.flipPlayStatus('PAUSE_STATE');
+    });
+    vi.mocked(api.getNowPlaying).mockResolvedValue({ ...playing, playStatus: 'PAUSE_STATE' });
+    await act(async () => {
+      await result.current.refreshNowPlaying();
+    });
+    act(() => undo());
+    expect(result.current.player.status).toBe('paused');
+  });
+
   // A stream the box gave up on must collapse to idle rather than spin for the full
   // optimistic window, and say so; before 4 s STOP_STATE is only a retry.
   it('gives up on a stream the box still reports as stopped after 4 s', async () => {

@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useState, useEffect, useCallback, useRef, type RefObject } from 'react';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import type { NowPlaying, PlayTarget } from '../../lib/types';
 import {
   PENDING_MAX_MS,
@@ -29,6 +37,7 @@ export interface OptimisticPlay {
   cancelPending: (which?: Pending | null) => void;
   reset: () => void;
   releaseStopHold: () => void;
+  flipPlayStatus: (playStatus: string) => () => void;
 }
 
 // The target a tap sets, with what it switches away from.
@@ -45,6 +54,31 @@ const pendingFor = (station: PlayTarget, shown: Shown): Pending => ({
   source: station.source,
 });
 
+// A pause or resume shows at once, before the speaker says it has done it (Spotify can take
+// a moment). The function flipPlayStatus returns puts back what the speaker said before, for
+// a request that failed, unless the speaker has said something since.
+function useFlip(
+  nowPlaying: NowPlaying | null,
+  setNowPlaying: Dispatch<SetStateAction<NowPlaying | null>>
+): OptimisticPlay['flipPlayStatus'] {
+  // Read by a tap, between renders.
+  const nowRef = useRef(nowPlaying);
+  useEffect(() => {
+    nowRef.current = nowPlaying;
+  }, [nowPlaying]);
+  return useCallback(
+    (playStatus: string) => {
+      const was = nowRef.current;
+      if (!was || was.standby) return () => undefined;
+      const shown = { ...was, playStatus };
+      nowRef.current = shown;
+      setNowPlaying(shown);
+      return () => setNowPlaying((p) => (p === shown ? was : p));
+    },
+    [setNowPlaying]
+  );
+}
+
 // The playback side of useSpeaker: the raw now-playing, and the optimistic target a tap
 // holds on screen until the box actually plays it (see useSpeaker for why).
 export function useOptimisticPlay(): OptimisticPlay {
@@ -57,6 +91,7 @@ export function useOptimisticPlay(): OptimisticPlay {
   // fallback until TuneIn enrichment warms up. We keep what we already knew and
   // backfill it for the same station so the logo never regresses.
   const [lastPicked, setLastPicked] = useState<Picked | null>(null);
+  const flipPlayStatus = useFlip(nowPlaying, setNowPlaying);
 
   // Read by applyNowPlaying, which runs from timers and the SSE stream.
   const pendingRef = useRef<Pending | null>(null);
@@ -153,5 +188,6 @@ export function useOptimisticPlay(): OptimisticPlay {
     cancelPending,
     reset,
     releaseStopHold,
+    flipPlayStatus,
   };
 }

@@ -172,6 +172,7 @@ export const live = (over: Partial<Live> = {}): Live => ({
   playOptimistic: vi.fn(),
   stopOptimistic: vi.fn(),
   releaseStopHold: vi.fn(),
+  flipPlayStatus: vi.fn(() => vi.fn()),
   cancelPending: vi.fn(),
   gaveUp: null,
   nudge: vi.fn(),
