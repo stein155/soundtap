@@ -1645,6 +1645,14 @@ func TestCastIsNotCalledWhereADeviceOfBothKindsIs(t *testing.T) {
 	hub.TapMix(block(1))
 	hub.keep(t.Context())
 	_ = env.session(t, 0)
+	// The call returns on its own goroutine: the stall below only ends a session the hub
+	// holds.
+	eventually(t, func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+
+		return hub.devices[den].session != nil
+	})
 
 	env.advance(stallAfter + time.Second)
 	hub.keep(t.Context())
