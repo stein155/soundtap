@@ -61,7 +61,8 @@ pairing need more, and come later.
   Only private and link-local IPv4 addresses are dialled. Nothing is kept until a row is
   switched on.
 - **Rows like any other.** `GET /api/multiroom` gives each output as a row of kind `airplay`
-  with `state` (idle, connecting, playing, unreachable, refused, busy, lost) and `delayMs`.
+  with `state` (idle, connecting, playing, unreachable, refused, busy, lost, and moved from
+  ADR 0153 on) and `delayMs`.
   Switch, volume and forget are the calls ADR 0151 has; `PUT /api/multiroom/clients/{id}/delay`
   sets the delay. The volume is the receiver's own (RAOP volume, 0 mutes), and a session starts
   at the row's volume, 20 % for a new one. Forgetting an output needs no press on the speaker,
@@ -85,5 +86,6 @@ second after play. Announcements and the leader's own mute reach outputs as they
 not at all, and as silence. While only outputs play along, snapserver still encodes the tap for
 nobody. CI proves the sender against a stand-in receiver and against an unpatched classic
 shairport-sync (`make raop-check`), sample for sample; receivers of other makers are proven by
-hand. Cast devices and Bluetooth speakers are later kinds of output in the same list; pairing for
-receivers that refuse classic RAOP is a later step of this sender.
+hand. Cast devices ([ADR 0153](0153-cast-devices-as-outputs.md)) and Bluetooth speakers
+([ADR 0154](0154-bluetooth-speakers-as-outputs.md)) are outputs in the same list; receivers that
+refuse classic RAOP are the subject of [ADR 0159](0159-airplay-2-receivers-as-outputs.md).

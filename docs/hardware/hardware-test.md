@@ -227,7 +227,7 @@ line pointing at the bus config.
    what the meter cannot see (the Mixer's block in hand while aplay's pipe is full); record
    it here with the build, not as a constant.
 8. Other devices: a real Android phone with the Snapcast app, and a real Android TV device
-   (a Google TV) with the same app, at volume 0 or with the speaker muted unless permission
+   with the same app, at volume 0 or with the speaker muted unless permission
    for sound was given. With two speakers grouped: `avahi-browse -rt _snapcast._tcp` on the
    LAN shows `Snapcast <leader name>` on port 1704, IPv4 only; with the group ended it is gone
    within a minute. The app on each device finds the leader by that name, shows its play
@@ -249,10 +249,25 @@ line pointing at the bus config.
    when it connects. The role restart: with a phone paired but idle, keeping the first output
    and forgetting the last each restart bluez-alsa once, and the phone reconnects and plays
    after; with a phone streaming, nothing restarts until the phone stops. With an output
-   playing, a phone that starts to play takes over and the row says it is paused, and the
-   output plays again when the phone is done. *Forget* on a row that is off removes the
-   pairing (`/api/bluetooth` never lists the output). Kill bluez-alsa once on the speaker: it
-   comes back and phones can still play.
+   playing, a phone that starts to play is refused, as it is while any other source plays.
+   With the output on and the speaker idle, a phone that starts to play takes Bluetooth: the
+   row says it is paused, and the output plays again once another source plays. *Forget* on a
+   row that is off removes the pairing (`/api/bluetooth` never lists the output). Kill
+   bluez-alsa once on the speaker: it comes back and phones can still play.
+10. AirPlay speakers and Cast devices as outputs
+    ([ADR 0152](../decisions/0152-outputs-of-another-kind.md),
+    [ADR 0153](../decisions/0153-cast-devices-as-outputs.md),
+    [ADR 0159](../decisions/0159-airplay-2-receivers-as-outputs.md)), the leader at volume 3 at
+    most and each device at its lowest. With *Other devices* open on the Group page, a classic
+    AirPlay receiver, a receiver that plays only AirPlay 2 and a Cast device are each listed
+    within about 10 s and never a SoundTap speaker. Switching one on plays the group's sound on
+    it at the row's volume (20 for a new row); its volume, mute and delay act on it; the AirPlay
+    rows say `playing` and sound with the speakers by ear, the Cast row says *Plays later than
+    the speakers* when it does. A fifth output is refused with *At most 4 AirPlay, Cast and
+    Bluetooth devices play along at once*. Playing something else on the device from its own
+    app switches its row off with *Stopped by the device*; standby releases each device within
+    a few seconds and play takes it again. Record each device by its kind, not its maker, with
+    the offset by ear and whether an hour plays without a break.
 
 ### Multiroom measurements
 

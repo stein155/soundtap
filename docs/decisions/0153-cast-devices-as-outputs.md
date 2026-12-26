@@ -65,8 +65,8 @@ per session.
   it says it has played, each measure moving the last an eighth of the way so the network's
   jitter does not move the hold. The delay line of ADR 0152 holds a block back here for whatever is
   left of the leader's delay and the row's own delay after that buffer, nothing when the
-  buffer is longer, which it is on most devices (the owner's Cast speaker keeps 1.2 to 1.4 s,
-  other models up to 8 s, against the leader's 1 s). The row
+  buffer is longer, which it is on most devices (they keep from about a second to several, against the
+  leader's 1 s). The row
   then says `late` ("Plays later than the speakers"); it says `playing` only when the device
   has said it keeps little enough to sound with the group. Until it says, it is taken to keep
   2 s. The delay slider works as on an AirPlay row, within what the buffer leaves.

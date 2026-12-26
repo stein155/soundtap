@@ -160,7 +160,9 @@ flowchart TB
   Paho's client, [ADR 0110](../decisions/0110-mqtt-bridge.md)), `mqttbridge`, `display`, `bluez`
   (the pairing agent) and `btctl` over `sysbus` (D-Bus through godbus,
   [ADR 0114](../decisions/0114-bluetooth-agent-in-soundtapd.md)), `podcasts` (feeds, shows followed
-  and places, [ADR 0148](../decisions/0148-podcasts-by-feed-on-every-speaker.md)), `tunein`, `radiobrowser` (the
+  and places, [ADR 0148](../decisions/0148-podcasts-by-feed-on-every-speaker.md)), `outputs` (other devices that play
+  along: AirPlay through `raop`, Cast through `cast`, Bluetooth through `btout`,
+  [ADR 0152](../decisions/0152-outputs-of-another-kind.md)), `tunein`, `radiobrowser` (the
   station lookup by uuid and by name for stock's Radio Browser presets, [ADR 0129](../decisions/0129-first-install-keeps-settings.md)), `hw` (keypad, remote, lamps,
   amplifier lines and the hardware watchdog behind small interfaces) with `hw/model` (the
   hardware profile per model), `modeltable` (the model table, generated from `os/models.json`), `player` (radio and UPnP through ffmpeg), `panel` (the ST20 panel), `lpm` (the ST300's
@@ -473,7 +475,10 @@ goes through a delay line in `internal/outputs` tied to the leader's sound delay
 to 44100 Hz and sent `raop.Latency` ahead, so the receiver sounds it with the speakers. An
 output that is on keeps the tap and the leader's delay on, as a listener does. They are found
 over mDNS only while the Group page looks, kept in `outputs.json`, and listed as rows of kind
-`airplay` with a state and a delay.
+`airplay` with a state and a delay. A receiver whose features ask for AirPlay 2 with transient
+pairing gets that protocol instead: a pair-setup, an encrypted control connection, sealed
+realtime audio and a PTP clock this speaker is master of
+([ADR 0159](../decisions/0159-airplay-2-receivers-as-outputs.md)).
 
 Cast devices are outputs of the same kind of row, `cast`
 ([ADR 0153](../decisions/0153-cast-devices-as-outputs.md)). soundtapd launches the device's

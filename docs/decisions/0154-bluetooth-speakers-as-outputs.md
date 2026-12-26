@@ -29,8 +29,7 @@ which side of A2DP the host plays; one radio does have one air time, shared with
   says `phone` ("Paused while a phone plays over Bluetooth"), and it plays again when the source
   changes. Sending the phone's music back out over the same radio would halve both links, and
   the speaker that plays the phone is the one the owner chose. An output plays only while the
-  speaker plays something else, so a phone that starts to stream then is refused as before
-  (owner decision of 2026-12-01).
+  speaker plays something else, so a phone that starts to stream then is refused as before.
 - **The source role only when it is needed.** soundtapd writes the kept Bluetooth outputs to
   `/mnt/nv/soundtap/bt-outputs`, one address a line, and removes the file when there are none.
   bt.sh starts bluez-alsa with `-p a2dp-sink -p a2dp-source` while the file names a device,
@@ -55,8 +54,8 @@ which side of A2DP the host plays; one radio does have one air time, shared with
   unpaired again when the pairing ends. The owner already picked the device on the Group page,
   which only the home network reaches; a phone still pairs only in the window.
 - **An output is no phone.** The agent, bt.sh and bt-ctl.sh leave a kept output out of what
-  they do for phones: it takes nothing over and is never taken over (owner rule of 2026-12-20:
-  a newer phone takes over), its link does not select Bluetooth or count as the phone that
+  they do for phones: it takes nothing over and is never taken over (a newer phone
+  takes over an older one), its link does not select Bluetooth or count as the phone that
   plays, *Forget all* and the eight-pairing limit leave it, selecting Bluetooth does not call
   it, leaving Bluetooth does not drop it, standby after a phone left and auto-off do not take
   it for a connected phone, and `/api/bluetooth` does not list it.

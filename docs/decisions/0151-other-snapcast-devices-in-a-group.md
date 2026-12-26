@@ -38,7 +38,7 @@ next to the speakers, and later other kinds of device too.
   snapserver starts a client it has not seen before at volume 0 (`initial_volume`), and
   soundtapd mutes it as soon as snapserver's control connection reports the connect, with the
   watch tick as the fallback: at snapserver's default of 100 a newcomer played the group at its
-  own volume until the next tick (seen on the Zolder, 2026-12-25). Once added it plays at 0
+  own volume until the next tick. Once added it plays at 0
   until somebody raises its volume.
 - **The page lists every row by kind.** `GET /api/multiroom` gives each row a `kind`: `soundtap`
   for a speaker, `snapcast` for another Snapcast device. The Group page shows every row whose kind

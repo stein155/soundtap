@@ -53,8 +53,8 @@ AirPlay, Bluetooth, keys, LPM) would need a check in a dozen places and miss the
 - A raise on a muted speaker is measured by the level asked, so asking past the maximum
   unmutes at the maximum, as a raise below it does.
 - The Home tile is sent the level heard after its slider asked for more.
-- The volume of other Snapcast devices (ADR 0151) and of AirPlay and Cast outputs (ADR 0152,
-  ADR 0153) is theirs: the leader's maximum does not hold them.
+- The volume of other Snapcast devices (ADR 0151) and of AirPlay, Cast and Bluetooth outputs
+  (ADR 0152, ADR 0153, ADR 0154) is theirs: the leader's maximum does not hold them.
 
 ## Code
 

@@ -1,6 +1,6 @@
 # 0150. The Build's provenance is signed in a job of its own
 
-Status: proposed — 2026-12-25
+Status: accepted — 2026-12-26 (proposed 2026-12-25)
 
 ## Context
 

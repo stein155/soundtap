@@ -1,6 +1,6 @@
 # 0155. The sleep timer fades out the whole group over its last half minute
 
-Status: proposed — 2026-12-25
+Status: accepted — 2026-12-26 (proposed 2026-12-25)
 
 ## Context
 
@@ -12,7 +12,7 @@ firmware had no sleep timer to compare with: neither its BoseApp nor its web res
 In a group the UI already sets the timer on the leader, and the leader's standby already takes the
 group with it: followers are released, or with *keep groups* follow it into standby
 (`WatchLeaderPower`). The leader's volume does not reach its followers' sound, though: on every
-model the snapserver tap, like the mix for AirPlay and Cast outputs, carries the music before the
+model the snapserver tap, like the mix for AirPlay, Cast and Bluetooth outputs, carries the music before the
 leader's volume.
 
 ## Decision
@@ -23,7 +23,7 @@ The sleep timer fades out over the last 30 seconds before it turns the speaker o
   still shows the end itself, so the countdown on the page does not change.
 - The leader turns its own volume down in a straight line to 0, a step a second, and each follower
   it streams to the same way from that follower's own level (`POST /api/volume` with the
-  forwarded-volume header, as the group slider sends). AirPlay and Cast outputs that are on and
+  forwarded-volume header, as the group slider sends). AirPlay, Cast and Bluetooth outputs that are on and
   other Snapcast devices in the group go down the same way by their own volume, as the Group page
   sets it (`PUT /api/multiroom/clients/{id}/volume`), and get it back under the same rules as a
   follower. A muted speaker or device, one at 0 and a follower that does not answer are left
@@ -69,7 +69,7 @@ seek; left for the owner to ask for).
 - After standby an output or device gets its level back 10 s later, not at once: it plays the
   mix a second or more late and would otherwise play the last of the music at its old level.
 - Only a level or mute set through SoundTap takes an output out of the fade: SoundTap does not
-  read an AirPlay or Cast device's own volume back, so one turned down with its own buttons or
+  read an output's own volume back, so one turned down with its own buttons or
   app is set again by the next step and given its level back after standby.
 - The leader's maximum volume does not hold outputs and other devices
   ([ADR 0156](0156-maximum-volume-per-speaker.md)); the fade only turns them down.

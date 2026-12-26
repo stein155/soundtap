@@ -121,12 +121,12 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0147](0147-several-alarms-each-with-its-own-sound.md) | A speaker keeps a list of alarms, each with its own days, sound and volume | accepted |
 | [0148](0148-podcasts-by-feed-on-every-speaker.md) | Podcasts come from their own feeds, and every speaker keeps the household's | accepted |
 | [0149](0149-scenes-on-every-speaker.md) | Every speaker keeps the household's scenes and can start one by itself | accepted |
-| [0150](0150-build-provenance-in-its-own-job.md) | The Build's provenance is signed in a job of its own | proposed |
+| [0150](0150-build-provenance-in-its-own-job.md) | The Build's provenance is signed in a job of its own | accepted |
 | [0151](0151-other-snapcast-devices-in-a-group.md) | Other Snapcast devices play along with a group the speaker leads | accepted |
 | [0152](0152-outputs-of-another-kind.md) | AirPlay speakers of other makers play along as outputs of the speaker that leads | accepted |
 | [0153](0153-cast-devices-as-outputs.md) | Cast devices play along as outputs, late by their own buffer | accepted |
 | [0154](0154-bluetooth-speakers-as-outputs.md) | Bluetooth speakers and headphones play along as outputs, one role at a time | accepted |
-| [0155](0155-sleep-timer-fades-out-the-whole-group.md) | The sleep timer fades out the whole group over its last half minute | proposed |
+| [0155](0155-sleep-timer-fades-out-the-whole-group.md) | The sleep timer fades out the whole group over its last half minute | accepted |
 | [0156](0156-maximum-volume-per-speaker.md) | A maximum volume per speaker holds for every source, key and controller | accepted |
 | [0157](0157-what-is-wrong-in-plain-words.md) | The speaker says what is wrong as checks the app words in plain language | accepted |
 | [0158](0158-self-test-after-an-update.md) | A speaker checks itself once after an update, read-only, and tells the owner plainly | accepted |
