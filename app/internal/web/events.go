@@ -210,9 +210,19 @@ func (h *hub) subCount() int {
 // that connect later. A slow client never stalls the loop: when its queue is full the
 // oldest queued snapshot makes room for this one. Skipping the newest instead left a
 // client on stale state for as long as the state then stayed the same.
+//
+// With nobody listening nothing is remembered: the loop stops polling then, so the state
+// would grow old, and a browser that comes back hours later was shown it as what plays
+// now until the first fresh poll. A poll that was out when the last one left lands here.
 func (h *hub) broadcast(frame []byte) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
+	if len(h.subs) == 0 {
+		h.last = nil
+
+		return
+	}
 
 	if bytes.Equal(frame, h.last) {
 		return // nothing changed; don't wake idle clients
@@ -236,8 +246,9 @@ func (h *hub) broadcast(frame []byte) {
 	}
 }
 
-// subscribe registers a client. It replays the last known state immediately and
-// nudges the loop to fetch a fresh reading, then returns an unsubscribe func.
+// subscribe registers a client. It replays the last known state immediately, if
+// anyone has been listening to keep it fresh, and nudges the loop to fetch a fresh
+// reading, then returns an unsubscribe func.
 // The third result is false when maxSubscribers streams are already open.
 func (h *hub) subscribe() (<-chan []byte, func(), bool) {
 	frames := make(chan []byte, subscriberBuffer)
@@ -263,6 +274,10 @@ func (h *hub) subscribe() (<-chan []byte, func(), bool) {
 		if _, ok := h.subs[frames]; ok {
 			delete(h.subs, frames)
 			close(frames)
+		}
+
+		if len(h.subs) == 0 {
+			h.last = nil // see broadcast
 		}
 		h.mu.Unlock()
 	}, true
