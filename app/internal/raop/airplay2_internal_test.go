@@ -6,6 +6,7 @@ package raop
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -15,8 +16,9 @@ import (
 // session and the stream up in property lists over the encrypted connection, and what it
 // decrypts of the audio is what was written. The session asks for NTP timing, as the open
 // senders do: a receiver with Apple's own PTP renders nothing from a sender that is master of
-// the clock (2026-12-26). One that refuses NTP, as shairport-sync does, is asked again for
-// PTP.
+// the clock (2026-12-26). Under NTP it is given each frame 1.5 s ahead and a FLUSH that
+// names the first packet, as those senders do. One that refuses NTP, as shairport-sync does,
+// is asked again for PTP and keeps Latency, without the FLUSH.
 func TestAirPlay2SessionPlays(t *testing.T) {
 	t.Parallel()
 
@@ -24,10 +26,14 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 		name      string
 		refuseNTP int
 		timing    string
+		latency   time.Duration
 		requests  []string
 	}{
-		{"NTP", 0, "NTP", []string{"SETUP", "SETUP", "RECORD", "SET_PARAMETER"}},
-		{"PTP where NTP is refused", 501, "PTP", []string{"SETUP", "SETUP", "SETUP", "RECORD", "SET_PARAMETER"}},
+		{"NTP", 0, "NTP", latencyNTP, []string{"SETUP", "SETUP", "RECORD", "FLUSH", "SET_PARAMETER"}},
+		{
+			"PTP where NTP is refused", 501, "PTP", Latency,
+			[]string{"SETUP", "SETUP", "SETUP", "RECORD", "SET_PARAMETER"},
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -110,7 +116,16 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 				nonces[nonce] = true
 			}
 
+			if sender.Latency() != test.latency {
+				t.Errorf("latency %v, want %v", sender.Latency(), test.latency)
+			}
+
 			if test.timing == "NTP" {
+				if got := speaker.headers["FLUSH"]; got.Get("Range") != "npt=0-" ||
+					got.Get("RTP-Info") != fmt.Sprintf("seq=%d;rtptime=%d", first.seq, first.stamp) {
+					t.Errorf("flush %v, first packet seq %d stamp %d", got, first.seq, first.stamp)
+				}
+
 				checkSyncNTP(t, sender, speaker.syncs[0], first.stamp)
 			} else {
 				checkSyncPTP(t, sender, speaker.syncs[0], first.stamp)
@@ -124,8 +139,69 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 	}
 }
 
+// TestAirPlay2NTPLead: under NTP the frame being written sounds the lead from now when that
+// is 1.5 s or more, and 1.5 s from now when the lead is shorter: the receiver then plays
+// late, but each frame still reaches it 1.5 s before it sounds.
+func TestAirPlay2NTPLead(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		lead, sounds time.Duration
+	}{
+		{2 * time.Second, 2 * time.Second},
+		{time.Second, latencyNTP},
+	} {
+		t.Run(test.lead.String(), func(t *testing.T) {
+			t.Parallel()
+
+			speaker := newStandIn(t, true)
+
+			sender, err := speaker.dial(t, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			now := time.Now()
+
+			sender.mu.Lock()
+			sender.now = func() time.Time { return now }
+			sender.mu.Unlock()
+
+			sender.Write(ramp(packetFrames), test.lead)
+			speaker.wait("the sync", func() bool { return len(speaker.syncs) == 1 })
+
+			speaker.mu.Lock()
+			defer speaker.mu.Unlock()
+
+			// The sync names the frame latencyNTP before the first packet, which sounds then:
+			// within a millisecond, as the sender takes the wall clock through its epoch.
+			want := ntp(now.Add(test.sounds - latencyNTP))
+			if at := binary.BigEndian.Uint64(speaker.syncs[0][8:]); max(at, want)-min(at, want) > 1<<32/1000 {
+				t.Errorf("sync time %x, want %x", at, want)
+			}
+		})
+	}
+}
+
+// TestAirPlay2FlushRefused: a receiver timed by NTP that answers the FLUSH with an error
+// still gets the music.
+func TestAirPlay2FlushRefused(t *testing.T) {
+	t.Parallel()
+
+	speaker := newStandIn(t, true)
+	speaker.refuse["FLUSH"] = 501
+
+	sender, err := speaker.dial(t, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sender.Write(ramp(2*packetFrames), latencyNTP)
+	speaker.wait("the audio", func() bool { return len(speaker.packets) == 2 })
+}
+
 // checkSyncNTP: the classic sync, 20 bytes, the first of the stream, with the time in NTP
-// from the session's clock and the frame sounding then, Latency before the first packet.
+// from the session's clock and the frame sounding then, latencyNTP before the first packet.
 func checkSyncNTP(t *testing.T, sender *Sender, sync []byte, stamp uint32) {
 	t.Helper()
 
@@ -133,7 +209,7 @@ func checkSyncNTP(t *testing.T, sender *Sender, sync []byte, stamp uint32) {
 		t.Fatalf("sync packet % x", sync)
 	}
 
-	if named := binary.BigEndian.Uint32(sync[4:]); named != stamp-uint32(frames(Latency)) ||
+	if named := binary.BigEndian.Uint32(sync[4:]); named != stamp-uint32(frames(latencyNTP)) ||
 		binary.BigEndian.Uint32(sync[16:]) != stamp {
 		t.Errorf("sync names %d, first packet %d", named, stamp)
 	}

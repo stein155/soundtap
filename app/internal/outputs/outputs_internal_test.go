@@ -55,12 +55,23 @@ type fakeSession struct {
 	keeps atomic.Int64
 	// muted and mutedNews are what a Cast device says of its mute (Muted).
 	muted, mutedNews atomic.Bool
+	// latency is how long before it sounds an AirPlay receiver wants a block; 0 is
+	// raop.Latency.
+	latency atomic.Int64
 }
 
 func (f *fakeSession) Muted() (bool, bool) {
 	news := f.mutedNews.Swap(false)
 
 	return f.muted.Load(), news
+}
+
+func (f *fakeSession) Latency() time.Duration {
+	if latency := time.Duration(f.latency.Load()); latency > 0 {
+		return latency
+	}
+
+	return raop.Latency
 }
 
 func (f *fakeSession) Buffered() (time.Duration, bool) {
@@ -1347,6 +1358,42 @@ func TestDelayLine(t *testing.T) {
 
 	if got = values(t, session.taken(), minLead); len(got) != 1 || got[0] != 155 {
 		t.Fatalf("at 100 ms: %v", got)
+	}
+}
+
+// TestDelayLineLongerLatency: an AirPlay receiver that wants its blocks longer ahead, as
+// one timed by NTP does (1.5 s), is held that much less, and a leader too quick for it
+// leaves it no hold at all.
+func TestDelayLineLongerLatency(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	session := playing(t, hub, env, 0)
+	session.latency.Store(int64(1500 * time.Millisecond))
+
+	next := int16(100)
+	feed := func(count int) {
+		for range count {
+			hub.TapMix(block(next))
+			hub.pump()
+
+			next++
+		}
+	}
+	// The leader sounds a block 2000 ms after the Mixer: held 25 blocks (500 ms), and the
+	// receiver is told the rest, 1500 ms.
+	env.sound.Store(int64(2 * time.Second))
+	feed(40)
+
+	if got := values(t, session.taken(), 1500*time.Millisecond); len(got) == 0 || got[len(got)-1] != 114 {
+		t.Fatalf("at 2000 ms: %v", got)
+	}
+	// At 1000 ms nothing is held: the receiver is told the 1000 ms there are.
+	env.sound.Store(int64(time.Second))
+	feed(2)
+
+	if got := values(t, session.taken(), time.Second); len(got) == 0 || got[len(got)-1] != 141 {
+		t.Fatalf("at 1000 ms: %v", got)
 	}
 }
 
