@@ -449,19 +449,6 @@ func (s *Server) dismissAlarmID(ctx context.Context, id string) {
 	}
 }
 
-// dismissAlarmGone dismisses the ringing alarm unless it is still one that is on.
-func (s *Server) dismissAlarmGone(ctx context.Context) {
-	s.alarmMu.Lock()
-	ringing := s.alarmRinging
-	s.alarmMu.Unlock()
-
-	if !slices.ContainsFunc(s.settings.Get().WakeAlarms(), func(alarm settings.WakeAlarm) bool {
-		return alarm.ID == ringing && alarm.Enabled
-	}) {
-		s.dismissAlarm(ctx)
-	}
-}
-
 // silentAfter reports whether, after wait, the speaker is still not playing and the alarm
 // still runs.
 func (s *Server) silentAfter(ctx context.Context, wait time.Duration) bool {

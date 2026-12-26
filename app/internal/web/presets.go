@@ -103,7 +103,7 @@ func (s *Server) lookUpPresetLogo(ctx context.Context, setter presetArtSetter, p
 	}
 }
 
-// presetList is the speaker's presets in the backup and preset-move shape.
+// presetList is the speaker's presets in the preset-move shape.
 func (s *Server) presetList(ctx context.Context) ([]store.Preset, error) {
 	presets, err := s.backend.Presets(ctx)
 	if err != nil {
@@ -300,4 +300,59 @@ func slotOf(w http.ResponseWriter, r *http.Request) (int, bool) {
 	}
 
 	return slot, true
+}
+
+// movePreset swaps two preset slots, which is all "reorder" needs on a six-slot
+// grid: the front panel's buttons are physical and fixed, so ordering is only ever
+// "put this one where that one is". The swap goes through the backend, as a normal
+// store does, so the front panel, the API and the persisted file cannot disagree about
+// what is on a button.
+func (s *Server) movePreset(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		From int `json:"from"`
+		To   int `json:"to"`
+	}
+
+	err := decodeJSON(w, r, maxRequestBody, &body)
+	if err != nil {
+		s.badRequest(w, "bad body", err)
+
+		return
+	}
+
+	if body.From < 1 || body.From > speaker.PresetSlots || body.To < 1 || body.To > speaker.PresetSlots {
+		s.badRequest(w, fmt.Sprintf("slots must be 1..%d", speaker.PresetSlots), nil)
+
+		return
+	}
+
+	if body.From == body.To {
+		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
+
+		return
+	}
+
+	presets, err := s.presetList(r.Context())
+	if err != nil {
+		s.fail(w, "read presets", err)
+
+		return
+	}
+
+	occupied := func(p store.Preset) bool { return p.Slot == body.From || p.Slot == body.To }
+	if !slices.ContainsFunc(presets, occupied) {
+		s.badRequest(w, "both slots are empty", nil)
+
+		return
+	}
+	// One backend call: both slots change under one lock and in one write.
+	err = s.backend.SwapPresets(r.Context(), body.From, body.To)
+	if err != nil {
+		s.fail(w, "move failed", err)
+
+		return
+	}
+
+	s.hub.nudge()
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 }

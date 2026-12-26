@@ -35,7 +35,6 @@ func TestNeedsPress(t *testing.T) {
 		{"POST", "/api/trial", false},
 		{"POST", "/api/trial/sound", false},
 		{"POST", "/api/bluetooth/pair", false},
-		{"POST", "/api/restore", true},
 		{"POST", "/api/setup", true},
 		{"POST", "/api/firmware?install=1", true},
 		{"POST", "/api/core-update", false}, // a fetched, signed release: no press (ADR 0048)

@@ -75,7 +75,7 @@ func TestDeadlinesEndBeforeTheWebUIGivesUp(t *testing.T) {
 		"bluetoothClearDeadline": bluetoothClearDeadline,
 		"wifiScanDeadline":       wifiScanDeadline,
 		"wifiJoinDeadline":       wifiJoinDeadline,
-		"restoreDeadline":        restoreDeadline,
+		"resetDeadline":          resetDeadline,
 	}
 	uiFiles := map[string]string{
 		"SLOW_READ_TIMEOUT_MS":       "lib/api/http.ts",
@@ -85,7 +85,7 @@ func TestDeadlinesEndBeforeTheWebUIGivesUp(t *testing.T) {
 		"BLUETOOTH_CLEAR_TIMEOUT_MS": "lib/api/settings.ts",
 		"WIFI_SCAN_TIMEOUT_MS":       "lib/api/settings.ts",
 		"WIFI_JOIN_TIMEOUT_MS":       "lib/api/settings.ts",
-		"RESTORE_TIMEOUT_MS":         "lib/api/settings.ts",
+		"RESET_TIMEOUT_MS":           "lib/api/settings.ts",
 	}
 
 	astFile, err := parser.ParseFile(token.NewFileSet(), "deadlines.go", nil, parser.ParseComments)
@@ -140,8 +140,7 @@ func TestDeadlinesEndBeforeTheWebUIGivesUp(t *testing.T) {
 	// for the work after it, and has to outlast a speaker proxying it to another.
 	for route, uiConstName := range map[string]string{
 		"/api/wifi":             "WIFI_JOIN_TIMEOUT_MS",
-		restorePath:             "RESTORE_TIMEOUT_MS",
-		"/api/factory-reset":    "RESTORE_TIMEOUT_MS",
+		"/api/factory-reset":    "RESET_TIMEOUT_MS",
 		"/api/bluetooth/clear":  "BLUETOOTH_CLEAR_TIMEOUT_MS",
 		"/api/bluetooth/forget": "BLUETOOTH_CLEAR_TIMEOUT_MS",
 	} {

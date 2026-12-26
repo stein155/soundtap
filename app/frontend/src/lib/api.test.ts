@@ -49,7 +49,7 @@ describe('press routes', () => {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     await setWifi({ ssid: 'home', security: 'none', password: '' });
     await factoryReset();
-    // wifiJoinDeadline and restoreDeadline on the speaker.
+    // wifiJoinDeadline and resetDeadline on the speaker.
     expect(timeout.mock.calls[0]?.[0]).toBeGreaterThan(PRESS_WINDOW_MS + 60000);
     expect(timeout.mock.calls[1]?.[0]).toBeGreaterThan(PRESS_WINDOW_MS + 20000);
   });

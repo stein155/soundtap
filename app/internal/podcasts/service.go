@@ -186,8 +186,8 @@ func (s *Service) State() State {
 
 		return true
 	})
-	// On top of a full list the oldest goes, as the store would drop it: a backup carries this
-	// state, and a restore refuses a list longer than a speaker keeps.
+	// On top of a full list the oldest goes, as the store would drop it: the other speakers
+	// get this state, and a merge refuses a list longer than a speaker keeps.
 	state.Progress = slices.Insert(state.Progress, 0, now)
 	state.Progress = state.Progress[:min(len(state.Progress), MaxProgress)]
 
@@ -214,17 +214,6 @@ func (s *Service) Merge(theirs State) error {
 	}
 
 	return err
-}
-
-// Restore takes in the podcasts of a backup, and tells the other speakers. It returns the
-// shows it did not follow, the list being full.
-func (s *Service) Restore(state State) ([]Show, error) {
-	full, err := s.store.Restore(state, s.kept())
-	if err == nil {
-		s.changed()
-	}
-
-	return full, err
 }
 
 // Follow follows a show for the household.

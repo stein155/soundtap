@@ -35,8 +35,7 @@ func TestMissingFileStartsEmptyAndWritable(t *testing.T) {
 	}
 }
 
-// favorites.json as a directory (EISDIR): nothing may be written over it, a restored
-// backup included.
+// favorites.json as a directory (EISDIR): nothing may be written over it.
 func TestUnreadableDirectoryRefusesWrites(t *testing.T) {
 	t.Parallel()
 

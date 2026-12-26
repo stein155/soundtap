@@ -34,6 +34,6 @@ const (
 	// polls up to 45 s for the association; a shorter deadline expires mid-join and
 	// reports a correct password as a failure. The UI allows WIFI_JOIN_TIMEOUT_MS.
 	wifiJoinDeadline = 60 * time.Second
-	// The steps of a restore or a factory reset. The UI allows RESTORE_TIMEOUT_MS.
-	restoreDeadline = 20 * time.Second
+	// The steps of a factory reset. The UI allows RESET_TIMEOUT_MS.
+	resetDeadline = 20 * time.Second
 )

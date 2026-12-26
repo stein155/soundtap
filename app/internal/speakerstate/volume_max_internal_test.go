@@ -37,7 +37,7 @@ func TestVolumeMaxHoldsEveryWrite(t *testing.T) {
 	t.Parallel()
 
 	paths := map[string]func(*Speaker) error{
-		// The web app, the AirPlay sender's slider, UPnP, MQTT, scenes, alarms, a restore.
+		// The web app, the AirPlay sender's slider, UPnP, MQTT, scenes, alarms.
 		"SetVolume": func(spk *Speaker) error { return spk.SetVolume(bg(), 90) },
 		// The Home tile and Spotify Connect.
 		"SetHeardVolume": func(spk *Speaker) error { return spk.SetHeardVolume(bg(), 90) },

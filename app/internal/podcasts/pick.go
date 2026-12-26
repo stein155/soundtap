@@ -31,7 +31,7 @@ var ErrLocation = errors.New("podcast location must be new:, resume: or latest: 
 // Pick is what to start: a kind of episode of the show at Feed.
 type Pick struct{ Kind, Feed string }
 
-// Location is the pick as a preset, an alarm or a backup keeps it.
+// Location is the pick as a preset or an alarm keeps it.
 func (p Pick) Location() string { return p.Kind + ":" + p.Feed }
 
 // ParsePick reads a Location.

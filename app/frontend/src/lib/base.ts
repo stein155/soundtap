@@ -56,7 +56,7 @@ function requestID(): string {
 const PRESS_ROUTES = [
   // Updates the speaker fetches are signed and need no press, an older release included;
   // every install upload needs one, signed or not (ADR 0048).
-  /^POST \/api\/(?:factory-reset|restore|reboot|wifi|setup|pair|bco\/firmware|bluetooth\/(?:clear|forget)|crash-report\/enable|trial\/back)$/u,
+  /^POST \/api\/(?:factory-reset|reboot|wifi|setup|pair|bco\/firmware|bluetooth\/(?:clear|forget)|crash-report\/enable|trial\/back)$/u,
   /^POST \/api\/firmware\?(?:.*&)?install=1(?:&|$)/u,
   /^DELETE \/api\/pair\/[^/?]+$/u,
   /^GET \/api\/debug(?:\/|\?|$)/u,

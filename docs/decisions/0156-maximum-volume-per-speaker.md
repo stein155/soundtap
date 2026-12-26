@@ -32,7 +32,7 @@ it was dragged.
 
 The maximum is the `maxVolume` setting, 1 to 100, and 0 (the default) is none. `PUT
 /api/settings` sets it live and a lower maximum brings a louder level down at once; boot applies
-it before the saved volume; backups carry it. `POST /api/volume` answers the level it set. The
+it before the saved volume. `POST /api/volume` answers the level it set. The
 speaker's settings page has a *Maximum volume* row with a switch, off by default, and a slider
 while it is on; switching it on starts at 60.
 
@@ -63,8 +63,8 @@ AirPlay, Bluetooth, keys, LPM) would need a check in a dozen places and miss the
   who asked more.
 - `app/internal/speakerstate/keys.go`, `backend_meta.go`: the volume keys and notifications.
 - `app/internal/settings/settings.go`: `Audio.MaxVolume`.
-- `app/internal/web/settings.go`, `volume.go`, `backup.go`: the setting, the answer of `POST
-  /api/volume`, the restore.
+- `app/internal/web/settings.go`, `volume.go`: the setting and the answer of `POST
+  /api/volume`.
 - `app/internal/multiroom/followers.go`: `LeaderLevel`.
 - `app/cmd/soundtapd/prefs.go`: `restoreAudioPrefs` applies it at boot.
 - `app/frontend/src/components/organisms/settings/SpeakerSettings/groups.tsx`: `MaxVolumeRow`.

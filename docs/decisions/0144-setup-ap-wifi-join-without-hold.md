@@ -50,9 +50,9 @@ run together: opening the AP stops the station and clears its addresses.
   (`/sys/class/net/eth0/carrier`). A speaker on the LAN by cable keeps the hold beside its AP,
   before its lease and while its router restarts too.
 
-Every other route that waits for the hold still waits for it from the AP too: reset, backup
-restore, reboot, `POST /api/setup`, forgetting Bluetooth devices, pairing apps, crash reports,
-install uploads and debug data. A Wi-Fi change from the home network still waits as well. When
+Every other route that waits for the hold still waits for it from the AP too: reset, reboot,
+`POST /api/setup`, forgetting Bluetooth devices, pairing apps, crash reports, install uploads
+and debug data. A Wi-Fi change from the home network still waits as well. When
 the AP goes down, the Wi-Fi manager removes its marker and its address, and the exemption ends
 with them. The next pass removes the marker before it stops hostapd.
 

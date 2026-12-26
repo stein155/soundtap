@@ -325,7 +325,7 @@ func (s *Speaker) StoreCurrentAsPreset(key string) (bool, error) {
 	}
 	// Spotify picked on a phone has no list name here: the track names it. Without either,
 	// the station or the address does. The preset must load again at the next start, which
-	// refuses a name or a logo CheckPreset refuses, as a restored backup does.
+	// refuses a name or a logo CheckPreset refuses.
 	name, art := speaker.FitPreset(s.art, s.station, s.track, stationIDFromLocation(s.location), s.location)
 	preset := Preset{Source: s.source, Type: itemType, Location: s.location, Name: name, Art: art}
 

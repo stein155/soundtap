@@ -22,7 +22,7 @@ know which API they are talking to. One bad payload must not blank the whole UI.
 The install lane is `internal/web/firmware`: `/api/firmware`, `/api/reboot`, boot confirmation
 and signature checks. It has a `Handler` with its own fields, a constructor and
 `Register(mux)`. The server holds one pointer to it and hands it the hooks soundtapd gives in
-`web.Options.Firmware`. A backup restore takes the install lock through `TryLock`/`Unlock` instead
+`web.Options.Firmware`. A factory reset takes the install lock through `TryLock`/`Unlock` instead
 of reaching into the lane's state.
 
 soundtapd builds the server with `web.New(web.Options)`: the required stores and clients, then one

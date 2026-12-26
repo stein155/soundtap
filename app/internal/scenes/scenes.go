@@ -285,28 +285,6 @@ func (s *Store) Merge(theirs []Record) ([]Record, error) {
 	return changed, s.saveLocked(next)
 }
 
-// Restore puts a backup's scenes back: one that is gone or was deleted returns as of now, one
-// that is still here stays as it is, since it can only be newer.
-func (s *Store) Restore(list []Scene) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	kept, rev, back := s.keptLocked(), s.nextRevLocked(), []Record{}
-
-	for i := range list {
-		if index(kept, list[i].ID) < 0 {
-			back = append(back, Record{ID: list[i].ID, Rev: rev, Scene: &list[i]})
-		}
-	}
-
-	next, changed := merged(kept, back)
-	if len(changed) == 0 {
-		return nil
-	}
-
-	return s.saveLocked(next)
-}
-
 // index is where the scene with this id is in records, -1 when there is none or it was
 // deleted.
 func index(records []Record, id string) int {

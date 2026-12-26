@@ -21,8 +21,7 @@ const (
 	podcastSettle = time.Second
 	// podcastLook is how often the speakers in the house are looked at for a new one.
 	podcastLook = 30 * time.Second
-	// podcastAll is how often every speaker is asked again, for one that was updated since,
-	// or restored from a backup.
+	// podcastAll is how often every speaker is asked again, for one that was updated since.
 	podcastAll = time.Hour
 )
 

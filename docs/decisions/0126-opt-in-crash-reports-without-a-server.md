@@ -22,7 +22,7 @@ Connection and maintenance → For developers*, and the speaker waits for the pr
 redacted traces, which are diagnostics like the support bundle. The switch sends
 `POST /api/crash-report/enable`; `PUT /api/settings` turns reports off without a press and refuses
 to turn them on (400). It is stored in the settings file (`crashReports.enabled`; an older file
-without it reads as off) and carried by a backup, whose restore waits for the press too.
+without it reads as off).
 
 **The speaker finds the crash, the owner sends it.** With reports on, `GET /api/crash-report`
 answers the first crash not yet reported or dismissed, in this order:

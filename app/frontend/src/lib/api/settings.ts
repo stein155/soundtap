@@ -147,9 +147,8 @@ export async function getSupportBundle(speaker?: string): Promise<{ blob: Blob; 
   return { blob: await r.blob(), name };
 }
 
-// After the key press the speaker gives a factory reset up to 20 s (restoreDeadline, which
-// also bounds POST /api/restore; the UI no longer offers a restore).
-const RESTORE_TIMEOUT_MS = 35000;
+// After the key press the speaker gives a factory reset up to 20 s (resetDeadline).
+const RESET_TIMEOUT_MS = 35000;
 
 // factoryReset clears presets, settings, the speaker's name, paired devices and
 // Wi-Fi, then restarts into setup mode. The firmware is not touched.
@@ -157,7 +156,7 @@ export async function factoryReset(speaker?: string): Promise<unknown> {
   return sendWithin('/api/factory-reset', 'POST', {
     body: { confirm: true },
     speaker,
-    timeoutMs: RESTORE_TIMEOUT_MS,
+    timeoutMs: RESET_TIMEOUT_MS,
   });
 }
 

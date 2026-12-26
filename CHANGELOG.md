@@ -8,6 +8,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ## [Unreleased]
 
 ## [v0.1.0-alpha.54] - 2026-12-26
+### Removed
+
+- The settings backup and restore (`GET /api/devices/{device}/backup` and `POST /api/devices/{device}/restore`), which no app used any more. A ST10 or ST20 that loses its codec script now gets it back only by a reinstall from stock.
 
 ### Fixed
 

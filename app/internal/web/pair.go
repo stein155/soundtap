@@ -249,7 +249,7 @@ func (pc *pairedClients) remove(clientID string) (bool, error) {
 	return true, nil
 }
 
-// clear unpairs every client: a factory reset and a restore hand the speaker on.
+// clear unpairs every client: a factory reset hands the speaker on.
 func (pc *pairedClients) clear() error {
 	if pc == nil {
 		return nil

@@ -710,7 +710,6 @@ func TestConfirmPrompt(t *testing.T) {
 
 	for what, want := range map[string]string{
 		"POST /api/factory-reset":       "Reset?",
-		"POST /api/restore":             "Restore?",
 		"POST /api/reboot":              "Restart?",
 		"POST /api/trial/back":          "Restart?",
 		"POST /api/wifi":                "Change Wi-Fi?",

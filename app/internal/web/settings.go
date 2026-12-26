@@ -133,6 +133,13 @@ const settingsMaxBody = 16 << 10
 // errCrashReportsNeedPress refuses crash reports turned on through PUT /api/settings.
 var errCrashReportsNeedPress = errors.New("crash reports turn on behind the press")
 
+// Why a setting is refused. Each is wrapped with the field and value it is about.
+var (
+	errNotLanguage    = errors.New("is not a language code")
+	errAutoOffTooLong = errors.New("minutes is longer than")
+	errVolumeRange    = errors.New("is outside 0..100")
+)
+
 // settingsPatch is the body of PUT /api/settings. Every field is optional: what is
 // absent keeps its stored value.
 type settingsPatch struct {
@@ -563,7 +570,6 @@ func (s *Server) applyMaxVolume(ctx context.Context, level int) error {
 
 // applyName puts a stored name live: the speaker, its .local name, the receivers and the
 // UPnP renderer.
-// The settings route and a restore both go through here.
 func (s *Server) applyName(ctx context.Context, name string) error {
 	err := s.backend.SetName(ctx, name)
 	if err != nil {

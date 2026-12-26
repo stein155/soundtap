@@ -38,8 +38,7 @@ trial (`flash.OnTrial`) is confirmed only when ADR 0010's checks pass and its ow
 app or the web UI, that sound and network work.
 
 - The approval is kept on the speaker and holds for later updates, which confirm as on any other
-  model: it is about the speaker, not about the version. A factory reset keeps it and no settings
-  backup carries it.
+  model: it is about the speaker, not about the version. A factory reset keeps it.
 - Approving needs no key held on the speaker ([ADR 0055](0055-household-token-and-windows.md)):
   nobody has tested the keys of these boards, and on every other model the same confirmation
   comes by itself after a minute.

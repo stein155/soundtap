@@ -33,7 +33,7 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
   out passive listeners only); mDNS, SSDP and PTP, the last two not from `wlan1`; the kernel's
   ephemeral range 32768–60999; and on the setup hotspot only, DHCP and DNS.
 - **What they can do.** Everything an owner does from the app: play, change volume, presets,
-  settings and multiroom, open the Bluetooth pairing window, read the backup. That is the local
+  settings and multiroom, open the Bluetooth pairing window. That is the local
   speaker model of [ADR 0055](0055-household-token-and-windows.md). Every route has a class in
   `app/internal/web/route_access_test.go`, which fails for a route without one.
 - **That includes the linked Spotify account.** The `/api/spotify/*` routes are open: anyone on
@@ -50,7 +50,7 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
   passwords an owner sends in: a new Wi-Fi password and the MQTT broker password. SoundTap accepts this:
   such a host can already ask the speaker for everything else, there is no certificate a browser
   would trust for a `.local` name, and no route sends a password back out.
-- **What stops the rest.** Reboot, factory reset, restore, Wi-Fi changes, setup mode, every
+- **What stops the rest.** Reboot, factory reset, Wi-Fi changes, setup mode, every
   upload (`POST /api/firmware?install=1`, signed or not) and the debug
   bundle wait for a key held on the speaker. Only a release the speaker fetches itself from the
   project's releases installs **without a press**, and only when its `.sig` verifies against a
@@ -65,8 +65,8 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
   ([RELEASING.md](../../RELEASING.md#release-keys)). An upload, even with a release's valid
   `.sig`, waits for the press: the `.sig` can be replayed with another body, and the STU route
   would write that body into the fallback slot before the digest is compared. The player,
-  receiver and Bluetooth hooks answer only 127.0.0.1. No route returns a password: the backup
-  leaves them out, and saved Wi-Fi lists names only.
+  receiver and Bluetooth hooks answer only 127.0.0.1. No route returns a password: saved Wi-Fi
+  lists names only.
 
 ### A web page in the owner's browser
 

@@ -4,9 +4,8 @@ Status: accepted — 2026-10-21
 
 ## Context
 
-Several things rewrite a running speaker, among them a firmware install, a backup restore and a
-factory reset. Two of them overlapping would put a second
-writer on the same NAND. The mtd-utils children of an install can outlive a soundtapd that is
+Several things rewrite a running speaker, among them a firmware install and a factory reset. Two
+of them overlapping would put a second writer on the same NAND. The mtd-utils children of an install can outlive a soundtapd that is
 stopped or restarted. A process that leaves without its shutdown skips the fade, the amp-off and
 the HTTP shutdown, and loses the volume and bass changes the prefs saver has not written yet. A
 panic in any of about thirty goroutines kills the daemon, and its trace goes to a console nobody

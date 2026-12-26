@@ -247,7 +247,7 @@ describe('useCoreUpdate', () => {
 
   // The speaker installs already: a page that lost its first request (its gateway restarted
   // into an update of its own), or another phone. Its busy answer is no failure: the page
-  // follows that install. Busy with nothing installing (a backup restore) stays a refusal.
+  // follows that install. Busy with nothing installing (a factory reset) stays a refusal.
   it('follows the install a busy speaker already has under way', async () => {
     vi.useFakeTimers();
     const busy = Object.assign(new Error('another firmware operation is in progress'), {

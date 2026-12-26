@@ -16,14 +16,9 @@ import (
 )
 
 // Limit is how many favorites the list offers: one, beside the six presets. A new one takes
-// its place.
+// its place. A list saved before the list offered one can hold more; it loads whole, the first
+// entry being the favorite, and the next Add or Remove of the favorite leaves it at Limit or less.
 const Limit = 1
-
-// MaxStored is the most a list may hold: stock's 100 stored items less the six presets, which
-// a list saved before the list offered one, or its backup, can still hold. Such a list loads
-// and restores whole, the first entry being the favorite; the next Add or Remove of the
-// favorite leaves it at Limit or less.
-const MaxStored = 94
 
 // fileMode matches the recent list's: what the user listens to is theirs.
 const fileMode = 0o600
@@ -118,7 +113,7 @@ func (s *Store) Remove(source, location string) error {
 	return s.save(next)
 }
 
-// Replace makes list the whole list, as a restored backup does. A hand-edited file can name
+// Replace makes list the whole list. A hand-edited file can name
 // one favorite twice; the first stays.
 func (s *Store) Replace(list []Entry) error {
 	s.mu.Lock()

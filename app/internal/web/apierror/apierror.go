@@ -38,7 +38,7 @@ const (
 	// ConfirmSuperseded is a request that waited for a key held on the speaker until a
 	// newer one took its place.
 	ConfirmSuperseded Code = "confirm_superseded"
-	// Busy is a request refused because another operation (an install, a restore, an
+	// Busy is a request refused because another operation (an install, a reset, an
 	// upload) is still running.
 	Busy Code = "busy"
 	// Conflict is a request the speaker's current state does not allow.

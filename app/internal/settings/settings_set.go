@@ -21,7 +21,7 @@ var (
 var languageRe = regexp.MustCompile(`^[a-z]{2}(-[A-Za-z]{2,4})?$`)
 
 // ValidLanguage reports whether code is a UI language code ("en", "nl", "pt-BR").
-// Every writer checks it, so a stored language is one a backup restore accepts.
+// Every writer checks it, so a stored language is one the UI knows.
 func ValidLanguage(code string) bool { return languageRe.MatchString(code) }
 
 // SetLanguage updates the UI language and persists.

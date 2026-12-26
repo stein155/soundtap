@@ -7,8 +7,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -266,39 +264,5 @@ func TestTrialActions(t *testing.T) {
 				t.Errorf("%d presses and %v done, want %d and %v", presses, trial.done, test.presses, test.done)
 			}
 		})
-	}
-}
-
-// The approval is about one speaker: a backup of a speaker that has it does not carry it, and
-// restoring that backup neither takes it from a speaker nor gives it to another.
-func TestTheTrialsApprovalStaysOutOfBackups(t *testing.T) {
-	t.Parallel()
-
-	const name = "trial-approved"
-
-	approved, fresh := t.TempDir(), t.TempDir()
-
-	err := os.WriteFile(filepath.Join(approved, name), []byte("approved\n"), 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	srv, _, _ := newServerAt(t, approved)
-	other, _, _ := newServerAt(t, fresh)
-
-	saved := do(t, srv.Handler(), "GET", "/api/backup", "").Body.String()
-	if strings.Contains(saved, "trial") {
-		t.Errorf("the backup mentions the trial: %s", saved)
-	}
-
-	for home, server := range map[string]*web.Server{approved: srv, fresh: other} {
-		if rec := do(t, server.Handler(), "POST", "/api/restore", saved); rec.Code != http.StatusOK {
-			t.Fatalf("restore = %d %s", rec.Code, rec.Body)
-		}
-
-		_, err := os.Stat(filepath.Join(home, name))
-		if there := err == nil; there != (home == approved) {
-			t.Errorf("after a restore the approval is there: %v, want %v", there, home == approved)
-		}
 	}
 }

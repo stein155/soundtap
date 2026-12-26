@@ -28,8 +28,7 @@ func routeAccess() map[string]string {
 	return map[string]string{
 		"GET /": open, "GET /manifest.webmanifest": open, "GET /docs": open, "GET /api/docs/scalar.js": open,
 
-		// Reading state. Nothing here returns a password: /api/backup leaves them out, and
-		// /api/wifi/saved lists names only.
+		// Reading state. Nothing here returns a password: /api/wifi/saved lists names only.
 		"GET /api/info": open, "GET /api/docs": open, "GET /api/openapi.json": open,
 		"GET /api/stock": open, "GET /api/stock/{id}": open, "POST /api/stock/{id}": open,
 		"GET /api/devices": open, "GET /api/presets": open, "GET /api/recent": open,
@@ -41,7 +40,7 @@ func routeAccess() map[string]string {
 		"GET /api/multiroom/downstream": open, "GET /api/multiroom/leader": open,
 		"GET /api/settings": open, "GET /api/mqtt/status": open, "GET /api/bluetooth": open,
 		"GET /api/wifi/saved": open, "GET /api/version": open, "GET /api/releases": open,
-		"GET /api/health": open, "GET /api/checks": open, "GET /api/backup": open,
+		"GET /api/health": open, "GET /api/checks": open,
 		// A crash report, only once the owner turned them on, redacted as the support bundle is
 		// and without its logs; recording one as reported or dismissed only ends the offer
 		// (ADR 0126).
@@ -114,7 +113,7 @@ func routeAccess() map[string]string {
 
 		// What runs on the speaker, wiping it, taking it off the network, reading its memory.
 		"POST /api/wifi": press, "POST /api/setup": press, "POST /api/reboot": press,
-		"POST /api/restore": press, "POST /api/factory-reset": press,
+		"POST /api/factory-reset": press,
 		// The Update button installs the latest signed release.
 		// A fetched release is signed: no press (ADR 0048). Every upload waits for one, signed
 		// or not.

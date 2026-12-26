@@ -56,7 +56,7 @@ func needsPress(r *http.Request) bool {
 		// could otherwise unpair the owner's phone again and again, and pairing again needs
 		// the speaker. Turning crash reports on opens a view of the logs and traces to the
 		// home network, which the support bundle keeps behind the press.
-		case "/api/factory-reset", "/api/restore", "/api/reboot", wifiPath, "/api/setup",
+		case "/api/factory-reset", "/api/reboot", wifiPath, "/api/setup",
 			"/api/bluetooth/clear", bluetoothForgetPath, crashReportsOnPath, pairPath, trialBackPath:
 			return true
 		case firmwareUploadPath:

@@ -2002,34 +2002,6 @@ func TestSpotifyPauseIsReportedByNow(t *testing.T) {
 	}
 }
 
-// A backup restored with the alarm off cancels an alarm already counting down to its
-// fallback, as turning it off in the settings does.
-func TestRestoreDisabledAlarmDismissesPendingFallback(t *testing.T) {
-	t.Parallel()
-
-	srv, _, _ := radioServer(t)
-
-	err := srv.settings.SetAlarm(settings.Alarm{Enabled: true, Time: "07:00", Slot: 1, Timezone: ""})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	run := srv.newAlarmRun(context.Background(), "1")
-	defer srv.dismissAlarm(context.Background())
-
-	const backup = `{"kind":"soundtap-backup","version":1,` +
-		`"settings":{"alarm":{"enabled":false,"time":"07:00","slot":1}},"presets":[]}`
-
-	r := radioDo(t, srv.Handler(), http.MethodPost, "/api/restore", backup)
-	if r.Code != http.StatusOK {
-		t.Fatalf("restore: %d %s", r.Code, r.Body)
-	}
-
-	if run.Err() == nil {
-		t.Fatal("alarm restored as off, but its pending fallback is still live")
-	}
-}
-
 // The alarm's raise lasts only as long as the alarm: standby puts the owner's level
 // back, unless they changed the volume while it rang.
 func TestAlarmGivesBackTheVolumeItRaised(t *testing.T) {

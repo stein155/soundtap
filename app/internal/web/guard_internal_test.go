@@ -306,8 +306,8 @@ func TestGuardProtectsDestructiveEndpoints(t *testing.T) {
 	handler := srv.Guard(ok)
 
 	paths := []string{
-		"/api/update", "/api/core-update", "/api/firmware", "/api/reboot", "/api/restore",
-		"/api/factory-reset", "/api/wifi", "/api/setup", "/api/backup",
+		"/api/update", "/api/core-update", "/api/firmware", "/api/reboot",
+		"/api/factory-reset", "/api/wifi", "/api/setup",
 		"/api/debug", "/api/settings", "/api/presets/1", "/api/presets/move",
 	}
 	for _, path := range paths {
@@ -352,7 +352,7 @@ func TestGuardProtectsDestructiveEndpoints(t *testing.T) {
 
 // A request held for a key press reads its body after the press. Past the server's
 // buffer the rest comes off the socket then, so the read deadline has to cover the
-// press window: a restore pressed after 30 s was refused as unreadable.
+// press window: a backup restore pressed after 30 s was refused as unreadable.
 func TestBodyStaysReadableThroughThePressWindow(t *testing.T) {
 	t.Parallel()
 
@@ -391,7 +391,7 @@ func TestBodyStaysReadableThroughThePressWindow(t *testing.T) {
 
 		return string(got)
 	}
-	if got, want := post("/api/restore"), fmt.Sprintf("%d <nil>", len(body)); got != want {
+	if got, want := post("/api/factory-reset"), fmt.Sprintf("%d <nil>", len(body)); got != want {
 		t.Errorf("press route read %q, want %q", got, want)
 	}
 	// Every other route keeps the short bound on a slow client.

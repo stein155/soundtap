@@ -95,18 +95,6 @@ func (s *Server) followScenePresets(ctx context.Context, changed []scenes.Record
 	}
 }
 
-// restoreScenes puts a backup's scenes back, for the household.
-func (s *Server) restoreScenes(ctx context.Context, list []scenes.Scene) error {
-	err := s.scenes.Restore(list)
-	if err != nil {
-		return err //nolint:wrapcheck // the store says what failed
-	}
-
-	s.followScenes(ctx, nil)
-
-	return nil
-}
-
 // presetScene is the scene a preset in presets holds on slot; false when that slot holds
 // something else.
 func (s *Server) presetScene(slot int, presets []speaker.Preset) (scenes.Scene, bool) {

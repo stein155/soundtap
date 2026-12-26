@@ -230,8 +230,8 @@ func TestStampedFarAheadIsDroppedOnceTheClockIsSet(t *testing.T) {
 }
 
 // A scene taken with such a stamp is out of the list once the clock is set, as it is out of
-// what the other speakers are sent. A backup that has it brings it back to stay.
-func TestASceneStampedFarAheadIsGoneUntilABackupRestoresIt(t *testing.T) {
+// what the other speakers are sent.
+func TestASceneStampedFarAheadIsGone(t *testing.T) {
 	t.Parallel()
 
 	ahead := scene("Ahead")
@@ -263,21 +263,6 @@ func TestASceneStampedFarAheadIsGoneUntilABackupRestoresIt(t *testing.T) {
 	err = store.Put(&ahead)
 	if !errors.Is(err, ErrNoScene) {
 		t.Fatalf("changing it: %v, want ErrNoScene", err)
-	}
-
-	err = store.Restore([]Scene{ahead})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	added(t, store, "Morning")
-
-	if got := names(Open(store.path)); !slices.Equal(got, []string{"Morning", "Ahead"}) {
-		t.Fatalf("after the restore and a write scenes = %v, want both", got)
-	}
-
-	if records := store.Records(); len(records) != 2 {
-		t.Fatalf("records %+v, want the restored scene and the new one", records)
 	}
 }
 
@@ -349,32 +334,6 @@ func TestTheListIsBounded(t *testing.T) {
 
 	if got := len(store.Records()); got != Limit+maxDeleted {
 		t.Fatalf("%d records", got)
-	}
-}
-
-func TestRestoreBringsBackWhatIsGoneAndKeepsWhatIsHere(t *testing.T) {
-	t.Parallel()
-
-	store := opened(t, 0)
-	stays, goes := added(t, store, "stays"), added(t, store, "goes")
-	backup := store.All()
-
-	stays.Name = "changed since"
-
-	err := errors.Join(store.Put(&stays), store.Remove(goes.ID))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	added(t, store, "made since")
-
-	err = store.Restore(backup)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if got := names(store); !slices.Equal(got, []string{"changed since", "goes", "made since"}) {
-		t.Fatalf("got %v", got)
 	}
 }
 

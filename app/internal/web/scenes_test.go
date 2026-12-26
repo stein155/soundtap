@@ -574,32 +574,6 @@ func TestAnOlderSpeakerIsNotAskedAgain(t *testing.T) {
 	}
 }
 
-func TestABackupBringsScenesBack(t *testing.T) {
-	t.Parallel()
-
-	handler, spk := newServer(t)
-	sceneID := made(t, handler, sceneOn("Radio", "A"))
-	do(t, handler, "PUT", "/api/presets/3", `{"source":"SCENE","location":"`+sceneID+`","name":"x"}`)
-
-	backup := do(t, handler, "GET", "/api/backup", "").Body.String()
-
-	do(t, handler, "DELETE", "/api/scenes/"+sceneID, "")
-	made(t, handler, sceneOn("Newer", "A"))
-
-	if rec := do(t, handler, "POST", "/api/restore", backup); rec.Code != http.StatusOK {
-		t.Fatalf("restore: %d %s", rec.Code, rec.Body)
-	}
-
-	if got := sceneNames(t, handler); !slices.Equal(got, []string{"Radio", "Newer"}) {
-		t.Fatalf("got %v", got)
-	}
-
-	presets, _ := spk.Presets(t.Context())
-	if len(presets) != 1 || presets[0].Location != sceneID || presets[0].Source != "SCENE" {
-		t.Fatalf("presets %+v", presets)
-	}
-}
-
 // Of two speakers linked to two Spotify accounts, the one whose account opens the scene's
 // playlist plays it, such as a private one only that account keeps.
 func TestASpotifySceneGoesToTheAccountWithThePlaylist(t *testing.T) {

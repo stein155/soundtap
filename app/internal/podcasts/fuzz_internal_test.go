@@ -132,7 +132,7 @@ func FuzzParseFeed(f *testing.F) {
 	})
 }
 
-// FuzzParsePick is the location a preset, an alarm or a backup names a podcast by: one that
+// FuzzParsePick is the location a preset or an alarm names a podcast by: one that
 // is taken says the same thing when written down again, and names a feed a speaker fetches.
 func FuzzParsePick(f *testing.F) {
 	for _, seed := range []string{
@@ -161,7 +161,7 @@ func FuzzParsePick(f *testing.F) {
 	})
 }
 
-// FuzzMergeState is what another speaker of the household, or a backup, says about the
+// FuzzMergeState is what another speaker of the household says about the
 // podcasts. A state that passes Check merges into a store within its limits, stays one that
 // passes Check, and merging it a second time changes nothing.
 func FuzzMergeState(f *testing.F) {

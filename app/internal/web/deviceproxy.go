@@ -68,8 +68,8 @@ func proxyTimeout(route string) time.Duration {
 		return ConfirmWindow + wifiJoinDeadline + pressSlack
 	case route == "/api/bluetooth/clear", route == bluetoothForgetPath:
 		return ConfirmWindow + bluetoothClearDeadline + pressSlack
-	case route == restorePath, route == "/api/factory-reset":
-		return ConfirmWindow + restoreDeadline + pressSlack
+	case route == "/api/factory-reset":
+		return ConfirmWindow + resetDeadline + pressSlack
 	case needsPress(&http.Request{Method: http.MethodPost, URL: &url.URL{Path: route}}):
 		// Never an upload, whose press depends on ?install=1, which route does not carry, nor a
 		// fetched update, which needs none: both get their own time below.

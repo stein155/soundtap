@@ -43,8 +43,8 @@ const (
 	ownerApprovalWait = 5 * time.Second
 )
 
-// trialApprovedName is the owner's approval in soundtapd's home. It is about this speaker: no
-// settings backup carries it, and a factory reset and a return to Bose leave it.
+// trialApprovedName is the owner's approval in soundtapd's home. It is about this speaker: a
+// factory reset and a return to Bose leave it.
 const trialApprovedName = "trial-approved"
 
 // trialAddressPath says that this boot had a network address, for a restarted soundtapd.

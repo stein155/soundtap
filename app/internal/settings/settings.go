@@ -103,7 +103,7 @@ func (i Integrations) AirPlay() bool { return !i.AirPlayOff }
 
 // SourceName is a user-visible name for one input, identified by stock's source and
 // sourceAccount pair. Nothing sets it any more since the stock XML /nameSource route
-// went; it stays in the stored settings and in backups so files from 0.1.0 still load.
+// went; it stays in the stored settings so files from 0.1.0 still load.
 type SourceName struct {
 	Source  string `json:"source"`
 	Account string `json:"account"`

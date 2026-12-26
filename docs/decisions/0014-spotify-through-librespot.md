@@ -7,8 +7,7 @@ Status: accepted — 2026-11-15
 Spotify Connect runs through librespot. Browsing, search and presets in the SoundTap app need
 Spotify metadata and a way to start playback. The public Web API refuses librespot's shared
 client identity (HTTP 429), and a developer app would make every owner create a client id and
-log in with OAuth. Spotify credentials must never reach the browser, logs, backups or debug
-output.
+log in with OAuth. Spotify credentials must never reach the browser, logs or debug output.
 
 ## Decision
 
@@ -108,7 +107,7 @@ Alternatives that lost:
   last period when closing. Audio already handed to the DAC or Snapcast keeps its bounded
   downstream latency, so a skip is not instant silence. A failed acknowledgement is logged;
   upstream does not pass hook exit codes to playback.
-- Presets, backups and restore stay credential-free: a URI is public. A preset press while
+- Presets stay credential-free: a URI is public. A preset press while
   Spotify is not connected logs a warning and leaves the speaker as it was.
 - Spotify's "radio" (`spotify:station:…`) is not a URI its clients still expose; the UI offers
   the artist context instead.

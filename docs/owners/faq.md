@@ -574,7 +574,7 @@ your build too, renamed `Update.stu` ([USB stick](install.md#usb-stick)).
 
 ### Why does the speaker ask me to hold a button?
 
-Resetting, restoring a backup, rebooting, changing Wi-Fi, forgetting a paired Bluetooth
+Resetting, rebooting, changing Wi-Fi, forgetting a paired Bluetooth
 device or clearing all Bluetooth pairings, pairing or removing an app, turning crash reports on,
 installing an uploaded file and reading debug data only go ahead after someone holds a
 button on the speaker for two seconds within a minute. Any button on the speaker itself counts

@@ -35,7 +35,7 @@ That check prevents misrouting; it is not authentication. Signed updates are
 
 ### Dangerous actions need a key held on the speaker
 
-- **Which requests.** `needsPress` names them: `POST /api/factory-reset`, `/api/restore`,
+- **Which requests.** `needsPress` names them: `POST /api/factory-reset`,
   `/api/reboot`, `/api/trial/back` ([ADR 0146](0146-untested-models-in-the-ordinary-package.md)), `/api/wifi`, `/api/setup`, `/api/bluetooth/clear`, `/api/bluetooth/forget`,
   `POST /api/firmware?install=1`, `POST /api/crash-report/enable` (once on, the home network reads crash traces;
   [ADR 0126](0126-opt-in-crash-reports-without-a-server.md)), `POST /api/pair` and
@@ -112,7 +112,7 @@ keeps the press, and the page has no pairing button.
 - **List and remove.** `GET /api/pair` lists the id, name, creation time and `lastUsed`,
   never a token or its hash. `DELETE /api/pair/{id}` needs the hold or a paired client's
   token, so a client can unpair itself. Settings, For developers, Paired apps lists the
-  clients with a Remove that leads to the hold. A factory reset and a restore unpair every
+  clients with a Remove that leads to the hold. A factory reset unpairs every
   client. The support bundle lists their names and ids.
 - **Risk.** The token goes over plain HTTP on the home network, like every other request, and
   anyone who can sniff the LAN can take it. Two things limit the risk: only a client the owner
@@ -164,7 +164,7 @@ leaving the close to BlueZ's `DiscoverableTimeout` (the controller keeps answeri
 ## Consequences
 
 - Anyone on the home network or the setup hotspot can play and change settings, with curl or the
-  UI. Reset, restore, Wi-Fi changes, unsigned installs and diagnostics need a hold; a signed
+  UI. Reset, Wi-Fi changes, unsigned installs and diagnostics need a hold; a signed
   release installs without one, older ones included ([ADR 0048](0048-signed-updates.md)).
 - A speaker must not be exposed beyond the LAN (no port forward); there is no second line.
 - Someone on the LAN can replace the owner's waiting request with their own. The ST20 panel names

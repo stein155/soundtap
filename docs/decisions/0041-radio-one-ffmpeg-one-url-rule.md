@@ -119,7 +119,7 @@ A stream URL plays as source `TUNEIN`, with the URL as both its location and its
 `speaker.OwnStream` tells it from a TuneIn guide id, and the player opens the URL instead of
 asking TuneIn. A `.pls` or plain `.m3u` is read for the streams it lists, because ffmpeg opens
 neither. Everything that takes a station id takes such a URL (`POST /api/play`,
-`PUT /api/presets/{slot}`, a backup), held to `upnp.MediaURL` at the API and again before it
+`PUT /api/presets/{slot}`), held to `upnp.MediaURL` at the API and again before it
 reaches ffmpeg, and to 512 bytes at most.
 
 Alternatives that lost:
@@ -134,7 +134,7 @@ Alternatives that lost:
   drop the repeated burst.
 - **Skipping the burst by timing or Range requests.** Live streams do not honour Range.
 - **A new source for the owner's own stream.** It touches the player, display, lamps, recents,
-  presets, backup and the frontend for no behaviour of its own.
+  presets and the frontend for no behaviour of its own.
 - **The UPnP path for the owner's stream.** Telling a controller's file from a stream there
   adds the same branches.
 

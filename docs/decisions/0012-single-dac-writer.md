@@ -64,8 +64,7 @@ flowchart LR
 On the ST10 and ST20 the init script copies the speaker's own script from the other slot into
 `/mnt/nv/soundtap/codec/` when it is not there yet: it attaches that slot read-only, copies
 `/lib/firmware/<name>` and detaches. `aic3256-loader` and `aic3256-bitbang` read the script from
-there, so the codec gets exactly stock's register writes. The backup file carries the script
-and a restore writes it back when the speaker has none (only the one this board loads,
+there, so the codec gets exactly stock's register writes (the one this board loads,
 `<variant>_<module_type>_normal.cfg`). While the script is only in the other slot, init writes
 `/run/soundtap/codec-only-in-other-slot` and soundtapd refuses a SoundTap package over that slot;
 Bose's package carries the script and stays allowed.
@@ -114,13 +113,12 @@ Alternatives that lost:
 - The ST300 processor owns its local TV path and its volume protocol; the Mixer does not duck
   TV audio inside that processor.
 - No Bose program or tuning is in the repository or in any image the project builds or publishes. The
-  persistent volume and the owner's backup file hold the speaker's own copy; factory reset
-  keeps it, because the reset removes only named files.
+  persistent volume holds the speaker's own copy; factory reset keeps it, because the reset
+  removes only named files.
 - A speaker whose persistent volume lost the script, and whose other slot has none, stays muted
-  with a logged error. The way back is a backup file exported while it still had the script
-  (`GET /api/backup`, restored with `POST /api/restore`; the web UI has no backup button),
-  or a reinstall from stock (a production image has no shell to copy it by hand). The USB-stick
-  recovery does not check the other-slot marker.
+  with a logged error. The only way back is a reinstall from stock, which puts the script in a
+  slot again (a production image has no shell to copy it by hand). The USB-stick recovery does
+  not check the other-slot marker.
 - A volume step costs one codec write, about 34 register writes plus the buffer flip. Over the
   ST20's GPIO bit-bang that takes tens of milliseconds; because the newest value wins, a held key
   never queues writes.
@@ -141,4 +139,4 @@ Alternatives that lost:
   codec load.
 - `os/drivers/aic3256-loader.c`, `os/drivers/aic3256-bitbang.c`: the codec tools.
 - `app/internal/web/firmware/firmware_install.go:codecOnlyInOtherSlot`: the refusal while the
-  script is only in the other slot; `app/internal/web/backup_codec.go`: the script in the backup.
+  script is only in the other slot.

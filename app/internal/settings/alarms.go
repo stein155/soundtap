@@ -6,7 +6,6 @@ package settings
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -139,30 +138,6 @@ func validateAlarmSound(alarm *WakeAlarm) error {
 // notIDRune reports a rune an alarm id does not hold.
 func notIDRune(r rune) bool {
 	return (r < '0' || r > '9') && (r < 'a' || r > 'z')
-}
-
-// ValidateAlarms checks a whole list, as a backup carries it.
-func ValidateAlarms(alarms []WakeAlarm) error {
-	if len(alarms) > MaxAlarms {
-		return fmt.Errorf("%w: at most %d", ErrTooManyAlarms, MaxAlarms)
-	}
-
-	seen := map[string]bool{}
-
-	for index := range alarms {
-		err := alarms[index].Validate()
-		if err != nil {
-			return err
-		}
-
-		if seen[alarms[index].ID] {
-			return errAlarmID
-		}
-
-		seen[alarms[index].ID] = true
-	}
-
-	return nil
 }
 
 // AlarmDay is day as WakeAlarm.Days counts it: Monday is 1 and Sunday 7.

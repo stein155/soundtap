@@ -326,7 +326,7 @@ func fitShowName(name string) string {
 	return fit
 }
 
-// podcastEntry checks a podcast on a preset, an alarm or a backup's preset.
+// podcastEntry checks a podcast on a preset or an alarm.
 func podcastEntry(name, art, location string) error {
 	err := speaker.CheckPreset(name, art)
 	if err != nil {

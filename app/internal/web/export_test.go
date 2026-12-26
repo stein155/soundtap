@@ -91,14 +91,6 @@ func NeedsPressForTest(method, target string) bool {
 	return needsPress(httptest.NewRequestWithContext(context.Background(), method, target, nil))
 }
 
-// The restore route and its body limits, for the backup size test.
-const (
-	RestorePath    = restorePath
-	MaxRequestBody = maxRequestBody
-	BackupMaxBytes = backupMaxBytes
-	CodecMaxBytes  = codecMaxBytes
-)
-
 // setFollow writes the follow file the way the multiroom Group does, for tests that
 // start from a speaker already in a group.
 func (s *Server) setFollow(host, id string) error {

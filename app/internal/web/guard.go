@@ -154,8 +154,6 @@ func bodyLimit(path string) int64 {
 	switch path {
 	case firmwareUploadPath:
 		return stu.MaxSize // a firmware package, streamed and never stored; stu.ScanBoard caps it too
-	case restorePath:
-		return backupMaxBytes
 	case podcastMergePath:
 		return podcastStateMax
 	case scenesSyncPath:

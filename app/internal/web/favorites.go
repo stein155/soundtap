@@ -43,7 +43,7 @@ func checkFavorite(entry favorites.Entry) error {
 	return fmt.Errorf("favorite %q %w", entry.Name, errNotPlayable)
 }
 
-// favoriteMaxBytes is the most one add request may carry; a backup sizes itself by it.
+// favoriteMaxBytes is the most one add request may carry.
 const favoriteMaxBytes = 8192
 
 func (s *Server) getFavorites(w http.ResponseWriter, _ *http.Request) {

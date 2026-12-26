@@ -53,9 +53,6 @@ that writes it, so it carries a schema version, which binds already before 0.1.0
   corruption and is not moved aside.
 - A corrupt file is kept (`.corrupt`, `.corrupt.1`: the last two copies) before defaults are
   used, so a second corruption does not overwrite the only copy.
-- A backup is accepted from version 1 up to the current one through `backupMigrations`, and its
-  settings are written in one `settings.Store.Update`, so a failure cannot leave half a restore.
-  Live side effects (name, volume, MQTT) are applied only after that store succeeded.
 - `PUT /api/settings` rejects unknown fields with 400, so a typo is an error, not a silent
   no-op.
 
@@ -78,13 +75,11 @@ that reads a file is the one that can upgrade it).
   from an older build; the other loaders ignore what they do not know. A rollback is not
   promised to keep a value only the newer build knows. The tests play the older build on newer
   files and check that opening them changes nothing on disk.
-- A user's backup download (`/api/backup`) is not on `/mnt/nv` and is not covered here.
 
 ## Code
 
 - `app/internal/settings/settings.go`: `settings.SchemaVersion`, `settings.Migrate` and the
   migrations list; `settings.ErrNewerSchema` and `settings.Store.Update`.
-- `app/internal/web/backup_validate.go`: `backupMigrations`, the backup's own versions.
 - `app/internal/web/settings.go`: `PUT /api/settings`, which rejects unknown fields.
 - `app/testdata/nv-0.1.0`: the fixture set.
 - `app/cmd/soundtapd/nvstate_test.go`: `TestNVFormatsAreTheWritersOwn`,

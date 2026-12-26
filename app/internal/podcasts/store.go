@@ -317,26 +317,6 @@ func (s *Store) Merge(other State, keep map[string]bool) (bool, error) {
 	return changed && err == nil, err
 }
 
-// Restore adds the shows of a backup, as if they were followed now, and what it knows of
-// episodes not heard since. It takes away only what Merge forgets: another speaker would bring
-// back the rest. It returns the shows it did not follow, the list being full (MaxShows).
-func (s *Store) Restore(state State, keep map[string]bool) ([]Show, error) {
-	var full []Show
-
-	for _, show := range followed(state.Shows) {
-		err := s.Follow(show)
-		if errors.Is(err, ErrFull) {
-			full = append(full, show)
-		} else if err != nil {
-			return full, err
-		}
-	}
-
-	_, err := s.Merge(State{Shows: nil, Progress: state.Progress}, keep)
-
-	return full, err
-}
-
 // unforgotten leaves out a followed show that one side holds and the other does not, when
 // the other has dropped gone records younger than it (see goneSince): it is one the household
 // unfollowed and has forgotten, held by a speaker that was away all that time. Without this a
@@ -503,7 +483,7 @@ func followed(shows []Show) []Show {
 func same(a, b *Progress) bool { return a.Feed == b.Feed && a.ID == b.ID }
 
 // Check says whether state is one a speaker could have made: what comes in from another
-// speaker or a backup is held to the same limits as what the page sends.
+// speaker is held to the same limits as what the page sends.
 func (s *State) Check() error {
 	if len(s.Shows) > MaxShows+maxGone || len(s.Progress) > MaxProgress {
 		return ErrFull

@@ -4,15 +4,40 @@
 package web_test
 
 import (
+	"net/http"
+	"path/filepath"
 	"testing"
 
+	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/web"
 )
+
+// afterReset is what a reset test reads back: the presets and the language.
+type afterReset struct {
+	Presets  []map[string]any
+	Settings resetSettings
+}
+
+// resetSettings is the part of GET /api/settings a reset test asserts on.
+type resetSettings struct {
+	Language string `json:"language"`
+}
+
+func readBack(t *testing.T, handler http.Handler) afterReset {
+	t.Helper()
+
+	var after afterReset
+	decodeBody(t, do(t, handler, "GET", "/api/presets", ""), &after.Presets)
+	decodeBody(t, do(t, handler, "GET", "/api/settings", ""), &after.Settings)
+
+	return after
+}
 
 func TestFactoryResetClearsPresetsAndSettings(t *testing.T) {
 	t.Parallel()
 
-	handler, _ := newServer(t)
+	srv, _, dir := newServerSrv(t)
+	handler := srv.Handler()
 	do(t, handler, "PUT", "/api/presets/1", `{"stationId":"s111","name":"One"}`)
 	do(t, handler, "PUT", "/api/settings", `{"name":"Keuken","language":"nl"}`)
 
@@ -20,8 +45,7 @@ func TestFactoryResetClearsPresetsAndSettings(t *testing.T) {
 		t.Fatalf("reset: %d %s", rec.Code, rec.Body)
 	}
 
-	var after exported
-	decodeBody(t, do(t, handler, "GET", "/api/backup", ""), &after)
+	after := readBack(t, handler)
 
 	if len(after.Presets) != 0 {
 		t.Errorf("presets survived the reset: %+v", after.Presets)
@@ -32,8 +56,8 @@ func TestFactoryResetClearsPresetsAndSettings(t *testing.T) {
 	}
 	// The name goes too. A box that still answers to "Keuken" after a factory reset
 	// has not been reset; soundtapd derives the out-of-box name again on restart.
-	if after.Settings.Name != "" {
-		t.Errorf("name = %q, want it cleared", after.Settings.Name)
+	if name := settings.Open(filepath.Join(dir, "settings.json")).Get().Name; name != "" {
+		t.Errorf("name = %q, want it cleared", name)
 	}
 }
 
@@ -58,8 +82,7 @@ func TestFactoryResetAlwaysClearsSettings(t *testing.T) {
 		t.Fatalf("reset: %d %s", rec.Code, rec.Body)
 	}
 
-	var after exported
-	decodeBody(t, do(t, handler, "GET", "/api/backup", ""), &after)
+	after := readBack(t, handler)
 
 	if len(after.Presets) != 0 {
 		t.Errorf("presets survived: %+v", after.Presets)
@@ -87,8 +110,7 @@ func TestFactoryResetNeedsConfirmation(t *testing.T) {
 		}
 	}
 
-	var after exported
-	decodeBody(t, do(t, handler, "GET", "/api/backup", ""), &after)
+	after := readBack(t, handler)
 
 	if len(after.Presets) != 1 {
 		t.Fatalf("an unconfirmed reset cleared presets: %+v", after.Presets)

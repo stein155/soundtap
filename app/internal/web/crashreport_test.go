@@ -66,7 +66,7 @@ func TestCrashReportIsOffByDefault(t *testing.T) {
 	var settings map[string]any
 	decodeBody(t, do(t, handler, "GET", "/api/settings", ""), &settings)
 
-	if !isFalse(settings["crashReports"]) {
+	if on, ok := settings["crashReports"].(bool); !ok || on {
 		t.Errorf("GET /api/settings crashReports = %v, want false", settings["crashReports"])
 	}
 }

@@ -115,7 +115,7 @@ func (l *Link) rebootBar(
 	}
 
 	// A reboot of the bar power-cycles the module: never in the middle of an install, an
-	// upload, a restore or a reset, which hold this lock while they write.
+	// upload or a reset, which hold this lock while they write.
 	var operation oplock.Lock
 	if !operation.TryLock() {
 		log.Error("lpm " + why + "; not rebooting the bar: a firmware operation is running")

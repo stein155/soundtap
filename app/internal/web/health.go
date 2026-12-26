@@ -150,6 +150,9 @@ type health struct {
 // bootIDFile is the kernel's random id of this boot: every boot has a new one.
 const bootIDFile = "/proc/sys/kernel/random/boot_id"
 
+// kernelCmdline is the kernel's command line, a system path (sysPath).
+const kernelCmdline = "/proc/cmdline"
+
 // bootState is the running boot as a bench script without a shell needs it (tools/hil/,
 // ADR 0119): which boot, which slot, whether soundtapd confirmed it to U-Boot (ADR 0010)
 // and how the boot before it ended. The bench scripts read it from /api/health.

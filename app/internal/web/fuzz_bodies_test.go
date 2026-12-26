@@ -66,7 +66,7 @@ var bodyRoutes = []bodyRoute{
 }
 
 // FuzzBodies sends a hostile body to one of bodyRoutes. The speaker answers it, never with
-// 500, and whatever it took leaves it in a state its own backup restores again.
+// 500, and whatever it took leaves its settings, alarms, scenes, presets and sleep timer readable.
 // A body may name a host (a station's own stream): looking it up fails here, as without
 // network (TestMain).
 func FuzzBodies(f *testing.F) {
@@ -88,17 +88,6 @@ func FuzzBodies(f *testing.F) {
 				t.Fatalf("after %s %s %q, GET %s answered %d: %s",
 					route.method, route.path, body, path, got.Code, got.Body)
 			}
-		}
-
-		saved := do(t, handler, http.MethodGet, "/api/backup", "")
-		if saved.Code != http.StatusOK {
-			t.Fatalf("after %s %s %q, backup answered %d: %s", route.method, route.path, body, saved.Code, saved.Body)
-		}
-
-		again, _ := newServer(t)
-		if got := do(t, again, http.MethodPost, "/api/restore", saved.Body.String()); got.Code != http.StatusOK {
-			t.Fatalf("after %s %s %q, the backup was refused with %d %s:\n%s",
-				route.method, route.path, body, got.Code, got.Body, saved.Body)
 		}
 	})
 }

@@ -203,7 +203,7 @@ func (s *Handler) Progress() (int, bool) {
 func (s *Handler) SetProgressFn(fn func(int)) { s.firmwareProgressFn = fn }
 
 // TryLock takes the install lock without waiting. Anything that rewrites what an
-// install reads or writes (a backup restore, a factory reset) holds it.
+// install reads or writes (a factory reset) holds it.
 func (s *Handler) TryLock() bool { return s.firmware.mu.TryLock() }
 
 // Unlock releases what TryLock took.

@@ -372,8 +372,8 @@ func TestStateShowsThePlaceOfThisMoment(t *testing.T) {
 	}
 }
 
-// A backup takes State: an episode that plays and is not kept yet comes on top of a full list,
-// and the list must still be one a restore takes (Check).
+// The other speakers take State: an episode that plays and is not kept yet comes on top of a
+// full list, and the list must still be one a merge takes (Check).
 func TestStateOfAFullListWhileANewEpisodePlaysPassesTheCheck(t *testing.T) {
 	t.Parallel()
 

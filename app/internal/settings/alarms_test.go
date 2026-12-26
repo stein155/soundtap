@@ -4,10 +4,8 @@
 package settings_test
 
 import (
-	"errors"
 	"path/filepath"
 	"reflect"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -137,29 +135,6 @@ func TestWakeAlarmValidate(t *testing.T) {
 		if bad.Validate() == nil {
 			t.Errorf("%s: %+v was accepted", name, bad)
 		}
-	}
-}
-
-func TestValidateAlarmsRefusesTooManyAndTwins(t *testing.T) {
-	t.Parallel()
-
-	alarms := make([]settings.WakeAlarm, 0, settings.MaxAlarms+1)
-	for i := range settings.MaxAlarms + 1 {
-		alarms = append(alarms, settings.WakeAlarm{ID: strconv.Itoa(i), Time: "07:00", Slot: 1})
-	}
-
-	err := settings.ValidateAlarms(alarms[:settings.MaxAlarms])
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !errors.Is(settings.ValidateAlarms(alarms), settings.ErrTooManyAlarms) {
-		t.Fatal("too many alarms were accepted")
-	}
-
-	alarms[1].ID = alarms[0].ID
-	if settings.ValidateAlarms(alarms[:2]) == nil {
-		t.Fatal("two alarms with one id were accepted")
 	}
 }
 
