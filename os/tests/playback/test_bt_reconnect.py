@@ -137,8 +137,11 @@ class LeavesNamesOut(unittest.TestCase):
     The log is the support bundle's, which owners paste into public issues.
     """
 
-    def run_ctl(self, verb: str, devices: int = 0) -> str:
-        """Run `bt-ctl.sh verb` against a bluetoothctl that says names; return the log it wrote."""
+    def run_ctl(self, verb: str, devices: int = 0, *, connected: bool = False) -> str:
+        """Run `bt-ctl.sh verb` against a bluetoothctl that says names; return the log it wrote.
+
+        With connected, a phone is connected throughout.
+        """
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             for n in range(1, devices + 1):
@@ -148,11 +151,18 @@ class LeavesNamesOut(unittest.TestCase):
                 os.utime(info, (n, n))
             bin_dir = root / "bin"
             bin_dir.mkdir()
-            # As BlueZ 5's bluetoothctl answers: remove names the device it drops, and the
-            # piped player menu prompts with the connected phone's name.
-            stub = """#!/bin/sh
+            ran = root / "ran"
+            # As BlueZ 5's bluetoothctl answers, colours included: remove names the device it
+            # drops, connect and disconnect may report a new name, and the piped player menu
+            # prompts with the connected phone's name.
+            stub = f"""#!/bin/sh
+touch {ran}
+esc=$(printf '\\033')
 case "$*" in
-remove*) echo "[DEL] Device $2 iPhone van Jan"; echo "Device has been removed" ;;
+remove*) echo "[${{esc}}[0;91mDEL${{esc}}[0m] Device $2 iPhone van Jan"; echo "Device has been removed" ;;
+connect*) echo "Attempting to connect to $2"; echo "[${{esc}}[0;93mCHG${{esc}}[0m] Device $2 Name: iPhone van Jan" ;;
+disconnect*) echo "[${{esc}}[0;93mCHG${{esc}}[0m] Device $2 Alias: iPhone van Jan"; echo "Disconnection successful" ;;
+"devices Connected") {"echo 'Device AA:BB:CC:DD:EE:42 iPhone van Jan'" if connected else ":"} ;;
 "") while read -r line; do echo "[iPhone van Jan]> $line"; done; echo "No default player available" ;;
 esac
 """
@@ -166,7 +176,8 @@ esac
                 "BT_OUTPUTS": str(root / "bt-outputs"),
                 "BT_LOG": str(log),
             }
-            subprocess.run(["sh", str(CTL), verb], check=True, env=env, capture_output=True, timeout=30)
+            subprocess.run(["sh", str(CTL), verb], check=False, env=env, capture_output=True, timeout=30)
+            self.assertTrue(ran.exists(), "bluetoothctl was not run")
             return log.read_text() if log.exists() else ""
 
     def test_a_player_key_logs_no_name(self) -> None:
@@ -180,6 +191,18 @@ esac
         log = self.run_ctl("trim", devices=9)
         self.assertNotIn("Jan", log)
         self.assertIn(f"forgetting {MAC % 1}", log)
+
+    def test_reconnect_logs_the_address_and_no_name(self) -> None:
+        """Calling a phone logs its address and what bluetoothctl said, without the phone's name."""
+        log = self.run_ctl("reconnect", devices=1)
+        self.assertNotIn("Jan", log)
+        self.assertIn(f"Device {MAC % 1} Name:", log)
+
+    def test_disconnect_logs_no_name(self) -> None:
+        """Dropping the idle phone logs no name either."""
+        log = self.run_ctl("disconnect", connected=True)
+        self.assertNotIn("Jan", log)
+        self.assertIn("Disconnection successful", log)
 
 
 if __name__ == "__main__":
