@@ -788,3 +788,46 @@ func TestFrameRoundTrip(t *testing.T) {
 		t.Fatalf("a field past the frame: %v", err)
 	}
 }
+
+// A device paused from a phone or its maker's app is stopped by its owner: the live stream
+// never resumes where it was, so the session ends as the device's doing, and the media
+// receiver is stopped rather than left paused to hold the device.
+func TestPausedByTheOwnerHangsUp(t *testing.T) {
+	t.Parallel()
+
+	device := newStandIn(t)
+	session := dialStandIn(t, device)
+
+	eventually(t, func() bool { return session.streams.Load() == 1 })
+
+	paused := map[string]any{"type": "MEDIA_STATUS", "requestId": 0, "status": []any{
+		map[string]any{"mediaSessionId": 1, "playerState": "PAUSED", "currentTime": 3},
+	}}
+	device.say(nsMedia, senderID, paused)
+
+	// One status that says paused may be a voice assistant's question; the next one too is
+	// the owner's pause.
+	select {
+	case <-session.Done():
+		t.Fatal("one paused status ended the session")
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	device.say(nsMedia, senderID, paused)
+
+	select {
+	case <-session.Done():
+	case <-time.After(3 * time.Second):
+		t.Fatal("a paused device still counts as playing")
+	}
+
+	if !session.HungUp() || !strings.Contains(session.Err().Error(), "PAUSED") {
+		t.Fatalf("hung up %v, err %v", session.HungUp(), session.Err())
+	}
+
+	eventually(t, func() bool { return device.last("STOP") != nil })
+
+	if stop := device.last("STOP"); stop["sessionId"] != "session-1" {
+		t.Fatalf("stopped %v", stop)
+	}
+}
