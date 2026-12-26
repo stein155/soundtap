@@ -365,6 +365,32 @@ func TestScrubBluetoothctlDeviceNames(t *testing.T) {
 	}
 }
 
+// A Cast device's id is its own for good, as a serial is: an output's log lines name it.
+func TestScrubNumbersCastDeviceIDs(t *testing.T) {
+	t.Parallel()
+
+	red := newRedactorFrom(nil)
+
+	got := red.scrub(strings.Join([]string{
+		`msg="output plays along" comp=outputs id=cast-0f66a93428255ab5b94b19ef157648b5`,
+		`msg="output does not answer" comp=outputs id=cast-0F66A93428255AB5B94B19EF157648B5 err="connect: refused"`,
+		`msg="sleep timer: device volume not given back" device=cast-5b76230d4f8546c1ba93fb470055978b`,
+		`msg="cast-receiver ready"`,
+	}, "\n"))
+
+	for _, leak := range []string{"0f66a934", "0F66A934", "5b76230d"} {
+		if strings.Contains(got, leak) {
+			t.Errorf("scrub left %q in:\n%s", leak, got)
+		}
+	}
+
+	for label, want := range map[string]int{"cast-<serial-1>": 2, "cast-<serial-2>": 1, "cast-receiver": 1} {
+		if n := strings.Count(got, label); n != want {
+			t.Errorf("%s %d times, want %d:\n%s", label, n, want, got)
+		}
+	}
+}
+
 // A learned id is replaced wherever it stands alone, also after an underscore and also
 // when the factory serial has punctuation in it; a longer run that holds it stays.
 func TestScrubLearnedIDBoundaries(t *testing.T) {
