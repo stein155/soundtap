@@ -483,25 +483,28 @@ func (b *Bridge) publishUntilEnd(ctx context.Context, client *mqtt.Client, sess 
 	}
 }
 
-// discovered is what of the discovery configs can change while connected: the preset names
-// and the speaker's name.
+// discovered is what of the discovery configs can change while connected: the preset names,
+// the speaker's name and its model.
 func (b *Bridge) discovered(ctx context.Context, info *speaker.Info) string {
-	return strings.Join(append(b.presetOptions(ctx), b.named(ctx, info).Name), "\x00")
+	named := b.named(ctx, info)
+
+	return strings.Join(append(b.presetOptions(ctx), named.Name, named.Type), "\x00")
 }
 
-// named is info with the speaker's name as it is now, which a rename changes while the
-// session's info stays as it began.
+// named is info with the speaker's name and model as they are now: a rename changes the name
+// while the session's info stays as it began, and the adapter learns its model from its host,
+// which may answer after the session began.
 func (b *Bridge) named(ctx context.Context, info *speaker.Info) *speaker.Info {
 	readCtx, cancel := context.WithTimeout(ctx, speakerReadTimeout)
 	defer cancel()
 
 	now, err := b.sp.Info(readCtx)
-	if err != nil || now.Name == "" || now.Name == info.Name {
+	if err != nil {
 		return info
 	}
 
 	named := *info
-	named.Name = now.Name
+	named.Name, named.Type = cmp.Or(now.Name, info.Name), cmp.Or(now.Type, info.Type)
 
 	return &named
 }
