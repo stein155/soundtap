@@ -159,36 +159,15 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 		s.spotify.NoteVolume(volume)
 	}
 
-	syncing := s.volumeSyncWanted(r, body.Group, body.Source)
-	// The read of the old level and the write of the new one are one step: two requests
-	// of the same drag interleaving between them would both measure their step from the
-	// same old level, and the followers would move by the wrong total.
-	s.volumeMu.Lock()
-	before := 0
-
-	if syncing {
-		v, levelErr := s.backend.Volume(ctx)
-		before, syncing = s.group.LeaderLevel(v, s.volumeTop()), levelErr == nil
-	}
-
-	// Spotify's slider was shown the level heard, 0 while muted, so its raise is measured
-	// from that and unmutes.
-	if l, ok := s.backend.(MuteLifter); ok && body.Source == sourceSpotify {
-		err = l.SetHeardVolume(ctx, volume)
-	} else {
-		err = s.backend.SetVolume(ctx, volume)
-	}
-
-	if err == nil && syncing {
-		s.group.NoteAsked(asked)
-
-		if asked != before {
-			//nolint:contextcheck // the followers are stepped in the background, past this request
-			s.group.SyncFollowerVolume(s.syncEnv(), asked-before)
+	err = s.stepVolume(ctx, asked, s.volumeSyncWanted(r, body.Group, body.Source), func() error {
+		// Spotify's slider was shown the level heard, 0 while muted, so its raise is
+		// measured from that and unmutes.
+		if l, ok := s.backend.(MuteLifter); ok && body.Source == sourceSpotify {
+			return l.SetHeardVolume(ctx, volume)
 		}
-	}
-	s.volumeMu.Unlock()
 
+		return s.backend.SetVolume(ctx, volume)
+	})
 	if err != nil {
 		s.fail(w, "set volume failed", err)
 
@@ -210,6 +189,46 @@ func (s *Server) volumeSet(ctx context.Context, asked int) int {
 	}
 
 	return set
+}
+
+// stepVolume sets this speaker's level with set and, syncing, moves the followers by the
+// step from the old level to asked. The read of the old level and the write of the new one
+// are one step: two requests of the same drag interleaving between them would both measure
+// their step from the same old level, and the followers would move by the wrong total.
+//
+//nolint:revive // flag-parameter: syncing is the caller's volumeSyncWanted
+func (s *Server) stepVolume(ctx context.Context, asked int, syncing bool, set func() error) error {
+	s.volumeMu.Lock()
+	defer s.volumeMu.Unlock()
+
+	before := 0
+
+	if syncing {
+		v, err := s.backend.Volume(ctx)
+		before, syncing = s.group.LeaderLevel(v, s.volumeTop()), err == nil
+	}
+
+	err := set()
+	if err == nil && syncing {
+		s.group.NoteAsked(asked)
+
+		if asked != before {
+			//nolint:contextcheck // the followers are stepped in the background, past this request
+			s.group.SyncFollowerVolume(s.syncEnv(), asked-before)
+		}
+	}
+
+	return err
+}
+
+// SenderVolume sets the level an AirPlay sender asked for, with set, the speaker's own
+// setter for that sender. The sender sees a stereo pair's leader as the one speaker, as
+// Spotify does, so on the pair's leader the partner moves by the same step (ADR 0107). A
+// level past the owner's maximum moves the partner no further than the leader goes.
+func (s *Server) SenderVolume(ctx context.Context, level int, set func(context.Context, int) error) error {
+	syncing := s.Paired() && s.multiroom != nil
+
+	return s.stepVolume(ctx, min(level, s.volumeTop()), syncing, func() error { return set(ctx, level) })
 }
 
 // volumeTop is the loudest level this speaker is set to: 100, or the owner's maximum

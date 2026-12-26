@@ -567,6 +567,43 @@ func TestHomeTileVolumeSlider(t *testing.T) {
 	}
 }
 
+// Both AirPlay sliders, the sender's (pvol) and the Home tile's, set the volume through the
+// web server's sender volume, which moves a stereo pair's partner along (ADR 0107).
+func TestAirplaySlidersGoThroughSenderVolume(t *testing.T) {
+	t.Parallel()
+
+	var asked []int
+
+	volume := senderVolume(func(ctx context.Context, level int, set func(context.Context, int) error) error {
+		asked = append(asked, level)
+
+		return set(ctx, level)
+	})
+
+	spk := &fakeTileSpeaker{snap: tileSnapshot(sourceAirPlay, false), presets: nil, played: 0, keys: nil, volume: 0}
+	bridge := tileBridge(spk, tileNowPlaying(sourceAirPlay, "", "Song"), new(time.Duration))
+	bridge.volume = volume
+	ctx := context.Background()
+
+	bridge.handle(ctx, mrpRun("ID-1", mediaremote.TypeSetVolume, 55, []byte{0x0d, 0, 0, 0x80, 0x3e})) // 0.25
+
+	state := speakerstate.New()
+
+	err := state.SetSource(ctx, sourceAirPlay)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !airplayVolumeItem(ctx, state, volume, "-15.00,0,0,0", slog.New(slog.DiscardHandler)) {
+		t.Fatal("pvol refused")
+	}
+
+	if !slices.Equal(asked, []int{25, 50}) || spk.volume != 25 || state.StatusSnapshot().Volume != 50 {
+		t.Fatalf("sender volume asked %v, tile %d, speaker %d; want [25 50], 25, 50",
+			asked, spk.volume, state.StatusSnapshot().Volume)
+	}
+}
+
 // Skipping from station to station passes over a scene, which would start on other speakers.
 func TestPlayablePresetsAreNoScenes(t *testing.T) {
 	t.Parallel()

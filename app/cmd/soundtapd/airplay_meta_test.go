@@ -130,13 +130,13 @@ func TestAirplayStartupVolume(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 
 	for _, db := range []string{string(match[1]), "-144.00"} {
-		if !airplayVolumeItem(ctx, spk, db+",0,0,0", log) || !spk.Muted() || spk.StatusSnapshot().Volume != 0 {
+		if !airplayVolumeItem(ctx, spk, nil, db+",0,0,0", log) || !spk.Muted() || spk.StatusSnapshot().Volume != 0 {
 			t.Fatalf("startup pvol %s did not preserve muted zero", db)
 		}
 	}
 
 	// A genuine sender setting of 20 must still work.
-	if !airplayVolumeItem(ctx, spk, "-24.00,0,0,0", log) || spk.StatusSnapshot().Output() != 20 {
+	if !airplayVolumeItem(ctx, spk, nil, "-24.00,0,0,0", log) || spk.StatusSnapshot().Output() != 20 {
 		t.Fatal("sender volume 20 ignored")
 	}
 }
@@ -158,7 +158,7 @@ func TestAirplayVolumeHoldsTheMaximum(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !airplayVolumeItem(ctx, spk, "0.00,0,0,0", slog.New(slog.DiscardHandler)) {
+	if !airplayVolumeItem(ctx, spk, nil, "0.00,0,0,0", slog.New(slog.DiscardHandler)) {
 		t.Fatal("pvol refused")
 	}
 

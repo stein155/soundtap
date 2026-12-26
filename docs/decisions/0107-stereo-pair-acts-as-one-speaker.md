@@ -45,6 +45,8 @@ A speaker is half of a pair when its channel is `left` or `right`. For such a sp
 - The group volume slider moves the follower by the same step, whatever "sync volume" says.
 - So does the Spotify app's slider (`POST /api/volume` with `"source":"SPOTIFY"` from
   librespot's hook): Spotify sees the leader as the pair (2026-12-26).
+- So do an AirPlay sender's slider and the Home tile's (`Server.SenderVolume`), no further
+  than the leader's maximum volume lets it go (2026-12-26).
 - A follower that wakes from the pair's standby into a source of its own stays in the pair,
   whatever woke it: a key its leader was too slow to take plays on the speaker pressed.
 

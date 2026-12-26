@@ -616,6 +616,8 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 
 	// The Home tile's bridge first: the metadata reader hands it what iOS sends.
 	tile := newMRPBridge(speaker, wiring.enr, wiring.spot, seekUPnP, log.With("comp", "home-tile"))
+	// A sender's slider on a stereo pair's leader moves the pair (ADR 0107).
+	tile.volume, wiring.airplay.volume = webSrv.SenderVolume, webSrv.SenderVolume
 	airplayMRP.Store(tile)
 	goSafe("homeTile", func() { tile.Run(ctx) })
 	goSafe("airplayMeta", func() { runAirplayMeta(ctx, speaker, wiring.airplay, log.With("comp", "airplay-meta")) })

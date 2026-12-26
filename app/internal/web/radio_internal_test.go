@@ -1285,6 +1285,55 @@ func TestSpotifySliderMovesTheWholePair(t *testing.T) {
 	}
 }
 
+// An AirPlay sender sees a pair's leader as the one speaker too: its slider moves the
+// partner by the same step, no further than the leader's maximum volume lets it go.
+func TestAirplaySliderMovesTheWholePair(t *testing.T) {
+	t.Parallel()
+
+	for _, step := range []struct {
+		paired    bool
+		top, want int
+	}{{paired: false, top: 0, want: 50}, {paired: true, top: 0, want: 60}, {paired: true, top: 35, want: 55}} {
+		t.Run(fmt.Sprintf("paired %v top %d", step.paired, step.top), func(t *testing.T) {
+			t.Parallel()
+
+			fixture := groupServer(t, settings.Multiroom{DissolveGroups: false, SyncVolume: false})
+			srv, partner := fixture.srv, fixture.followerA
+
+			if step.paired {
+				partner.channel = channelRight
+
+				err := srv.settings.SetChannel(channelLeft)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if step.top > 0 {
+				body := fmt.Sprintf(`{"maxVolume":%d}`, step.top)
+				if rec := radioDo(t, srv.Handler(), http.MethodPut, "/api/settings", body); rec.Code != http.StatusOK {
+					t.Fatalf("PUT maxVolume = %d %s", rec.Code, rec.Body)
+				}
+			}
+
+			err := srv.SenderVolume(t.Context(), 40, fixture.spk.SetVolume)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			srv.group.WaitPeers()
+
+			if va, _, _ := partner.snapshot(); va != step.want {
+				t.Fatalf("partner at %d, want %d", va, step.want)
+			}
+
+			if vb, _, _ := fixture.followerB.snapshot(); vb != 95 {
+				t.Fatalf("plain follower at %d, want 95: syncVolume is off", vb)
+			}
+		})
+	}
+}
+
 // The partner's group volume does not hang on its answer about its channel: one that does
 // not answer moves all the same, and a follower that said which side it plays is not asked
 // again at every step of the slider.

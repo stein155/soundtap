@@ -42,6 +42,22 @@ type airplaySinks struct {
 	covers *airplayart.Store
 	// remote is the sender's remote control, for the speaker's keys.
 	remote *dacpRemote
+	// volume sets the sender's slider: the web server's, which steps a stereo pair's
+	// partner too. Nil sets this speaker alone.
+	volume senderVolume
+}
+
+// senderVolume sets the level a sender asked for with set, the speaker's own setter for
+// that sender (web.Server.SenderVolume).
+type senderVolume func(ctx context.Context, level int, set func(context.Context, int) error) error
+
+// apply sets level with set, through v once it is wired.
+func (v senderVolume) apply(ctx context.Context, level int, set func(context.Context, int) error) error {
+	if v == nil {
+		return set(ctx, level)
+	}
+
+	return v(ctx, level, set)
 }
 
 // newAirplaySinks is the one cover store and remote of the daemon.
@@ -413,7 +429,7 @@ func airplaySessionItem(
 			speaker.SetPosition(sourceAirPlay, pos, dur)
 		}
 	case "pvol": // the sender moved its volume slider
-		return airplayVolumeItem(ctx, speaker, itemPayload(item), log)
+		return airplayVolumeItem(ctx, speaker, bundle.volume, itemPayload(item), log)
 	default: // other session items are not used
 	}
 
@@ -442,7 +458,9 @@ func airplayPauseItem(speaker *speakerstate.Speaker, code string, bundle *airpla
 }
 
 // airplayVolumeItem applies the sender's volume slider; false when the speaker refused it.
-func airplayVolumeItem(ctx context.Context, spk *speakerstate.Speaker, payload string, log *slog.Logger) bool {
+func airplayVolumeItem(
+	ctx context.Context, spk *speakerstate.Speaker, volume senderVolume, payload string, log *slog.Logger,
+) bool {
 	// A pvol read after another source took over is stale; it must not
 	// move that source's volume. Standby stays open: a session's first
 	// pvol can land before the source flips to AIRPLAY.
@@ -456,7 +474,7 @@ func airplayVolumeItem(ctx context.Context, spk *speakerstate.Speaker, payload s
 		return true
 	}
 
-	err := spk.SetVolume(speakerstate.WithOrigin(ctx, "airplay", ""), pct)
+	err := volume.apply(speakerstate.WithOrigin(ctx, "airplay", ""), pct, spk.SetVolume)
 	if err != nil {
 		return false
 	}

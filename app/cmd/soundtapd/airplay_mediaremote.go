@@ -89,6 +89,8 @@ type mrpBridge struct {
 	seek map[string]seekFunc
 	art  func(ctx context.Context, url string) []byte
 	log  *slog.Logger
+	// volume sets the tile's slider, as the metadata reader's does (airplaySinks.volume).
+	volume senderVolume
 
 	relay       atomic.Bool   // the flag shairport should advertise
 	flagChanged chan struct{} // wakes the pipe writer to send the flag
@@ -565,7 +567,7 @@ func (b *mrpBridge) setVolume(ctx context.Context, msg mediaremote.Message) {
 
 	level := int(math.Round(float64(min(max(msg.Volume, 0), 1)) * percent))
 
-	err := b.spk.SetHeardVolume(ctx, level)
+	err := b.volume.apply(ctx, level, b.spk.SetHeardVolume)
 	if err != nil {
 		b.log.Info("home tile volume failed", "level", level, "err", err)
 	} else {
