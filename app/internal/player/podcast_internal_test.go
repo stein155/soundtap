@@ -5,6 +5,7 @@ package player
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -139,6 +140,30 @@ func TestPodcastFileErrorLeavesTheTokenOut(t *testing.T) {
 		if err == nil || strings.Contains(err.Error(), "s3cr3t") || !strings.Contains(err.Error(), "/episode.mp3") {
 			t.Errorf("podcastFile error %v", err)
 		}
+	}
+}
+
+// While an episode plays, the player's lines and ffmpeg's leave its query out: a private
+// feed's episode carries the subscriber's token there. A radio stream keeps what is no
+// credential, which tells which stream it was.
+func TestAnEpisodesQueryStaysOutOfTheLog(t *testing.T) {
+	t.Parallel()
+
+	const episode, radio = "https://cdn.example/e.mp3?subscriber=s3cr3t", "https://radio.example/live?type=aac"
+
+	var logged strings.Builder
+
+	podcast := &loop{private: true}
+	out := podcast.decoderLog(&logged)
+	_, err := io.WriteString(out, "[https @ 0x1] HTTP error 403 Forbidden\nError opening input file "+episode+".\n")
+
+	if err != nil || strings.Contains(podcast.logURL(episode)+logged.String(), "s3cr3t") ||
+		!strings.Contains(logged.String(), "https://cdn.example/e.mp3?<redacted>") {
+		t.Errorf("logged %q and %q, %v", podcast.logURL(episode), logged.String(), err)
+	}
+
+	if got := (&loop{}).logURL(radio); got != radio {
+		t.Errorf("radio logged as %q", got)
 	}
 }
 

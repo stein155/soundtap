@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -666,7 +667,7 @@ func TestResumeGoesOnWithAPodcast(t *testing.T) {
 	before.l.ResumeAfterReboot = true
 
 	err := played.PlayPodcast(t.Context(), &podcasts.Track{
-		Feed: feed, Episode: "1", URL: "https://media.example.org/1.mp3", Title: "One", Show: "Broncode",
+		Feed: feed, Episode: "1", URL: "https://media.example.org/1.mp3?subscriber=s3cr3t", Title: "One", Show: "Broncode",
 		Start: startedAt, Duration: time.Hour,
 	}, "resume:"+feed)
 	if err == nil {
@@ -686,6 +687,12 @@ func TestResumeGoesOnWithAPodcast(t *testing.T) {
 	}
 
 	sess, spk, _ := resumeSession(t, 0)
+
+	// A private feed's episode carries the subscriber's token; the log line of the resume
+	// leaves it out.
+	var logged bytes.Buffer
+
+	sess.log = slog.New(slog.NewTextHandler(&logged, nil))
 
 	type lookup struct {
 		feed, episode string
@@ -726,6 +733,10 @@ func TestResumeGoesOnWithAPodcast(t *testing.T) {
 	playing, err := spk.NowPlaying(t.Context())
 	if err != nil || playing.Source != "UPNP" || playing.Location != "" || playing.Podcast.Feed != feed {
 		t.Errorf("plays %+v, %v; want the show, waiting for its episode", playing, err)
+	}
+
+	if !strings.Contains(logged.String(), "lpm resuming") || strings.Contains(logged.String(), "s3cr3t") {
+		t.Errorf("log:\n%s", logged.String())
 	}
 }
 
