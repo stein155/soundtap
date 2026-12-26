@@ -54,10 +54,10 @@ which side of A2DP the host plays; one radio does have one air time, shared with
   connect back by itself, and the A2DP sink profile is connected once there is music. A row
   forgotten while it pairs is unpaired again when the pairing ends. A kept device that a new
   search lists is not paired, for instance one that had left pairing mode when it was switched
-  on: it is paired at once again, while BlueZ knows it, whatever pause its failed calls had
-  grown to. The owner already picked
-  the device on the Group page, which only the home network reaches; a phone still pairs only
-  in the window.
+  on: while it is on, it is paired again at once, while BlueZ knows it, whatever pause its
+  failed calls had grown to; a Bluetooth session marks it paired, as its dial pairs it. The
+  owner already picked the device on the Group page, which only the home network reaches; a
+  phone still pairs only in the window.
 - **An output is no phone.** The agent, bt.sh and bt-ctl.sh leave a kept output out of what
   they do for phones: it takes nothing over and is never taken over (a newer phone
   takes over an older one), its link does not select Bluetooth or count as the phone that

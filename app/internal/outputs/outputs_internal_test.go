@@ -2279,6 +2279,19 @@ func TestBluetoothSearchPairsAKeptDevice(t *testing.T) {
 	eventually(t, func() bool { return pairs(env) == 1 })
 }
 
+// A Bluetooth session is paired: a search that listed the device while its dial paired it
+// must not leave it marked unpaired, or it would play on while a phone plays.
+func TestSessionMeansPaired(t *testing.T) {
+	t.Parallel()
+
+	dev := &device{Device: Device{ID: btSpeaker, Kind: multiroom.KindBluetooth}, unpaired: true}
+	dev.start(nil)
+
+	if dev.unpaired {
+		t.Fatal("a device with a Bluetooth session is still marked unpaired")
+	}
+}
+
 // A device forgotten while it pairs is unpaired again when the pairing ends: else it would
 // be left paired and trusted, and taken for a phone.
 func TestForgetWhilePairing(t *testing.T) {

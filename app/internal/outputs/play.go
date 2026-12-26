@@ -538,7 +538,10 @@ func (dev *device) backoff(base time.Duration) time.Duration {
 
 // start takes in session, open now. The caller holds the hub's mu.
 func (dev *device) start(session Session) {
-	dev.session, dev.state, dev.misses, dev.away = session, StatePlaying, 0, false
+	// A Bluetooth dial pairs the device as it connects, so a session means paired, also when a
+	// search found it not paired while the dial ran (scanBluetooth): else it would not rest
+	// for a phone.
+	dev.session, dev.state, dev.misses, dev.away, dev.unpaired = session, StatePlaying, 0, false, false
 
 	switch dev.Kind {
 	case multiroom.KindCast:
