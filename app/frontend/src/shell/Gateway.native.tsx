@@ -36,7 +36,10 @@ const noMdns = process.env['EXPO_PUBLIC_SOUNDTAP_NO_MDNS'] === '1';
 // type unchanged, and a speaker can go back to Bose without a network change at all. Not while
 // an install wizard holds the gateway (gatewayHeld).
 function useNetwork(active: string | null, restart: () => void): void {
-  const lost = useEffectEvent(restart);
+  // A check that began before the wizard opened ends here too.
+  const lost = useEffectEvent(() => {
+    if (!gatewayHeld()) restart();
+  });
   useEffect(() => {
     if (pinned) return undefined;
     const watch = stillThere(active, lost, getIpAddressAsync);

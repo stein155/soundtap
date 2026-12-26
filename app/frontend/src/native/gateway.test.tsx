@@ -201,7 +201,12 @@ describe('an install wizard open in the app', () => {
       </Gateway>
     );
     expect(await screen.findByText('wizard')).toBeInTheDocument();
-    await act(async () => Promise.resolve());
+    // The first check on the kept speaker is done, so the next one is not skipped as running.
+    await act(async () => {
+      await new Promise<void>((r) => {
+        setTimeout(r, 50);
+      });
+    });
     phoneIp = '192.0.2.5';
     answering(async () => Promise.reject(new TypeError('unreachable')));
     await act(async () => {
