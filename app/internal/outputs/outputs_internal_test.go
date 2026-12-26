@@ -1760,6 +1760,46 @@ func TestBluetoothPairsAtOnce(t *testing.T) {
 	}
 }
 
+// A found device switched on while a phone plays to the speaker is paired at once too, and
+// rests once paired: BlueZ forgets it 30 s after the search, and the phone may play for hours.
+func TestBluetoothPairsWhileAPhonePlays(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+	env.phone.Store(true)
+
+	err := hub.SetMember(btSpeaker, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hub.keep(t.Context())
+	eventually(t, func() bool {
+		env.mu.Lock()
+		defer env.mu.Unlock()
+
+		return len(env.btPairs) == 1
+	})
+	eventually(t, func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+
+		return !hub.devices[btSpeaker].dialing
+	})
+
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	env.mu.Lock()
+	dials := len(env.btDials)
+	env.mu.Unlock()
+
+	if row := rowOf(t, hub, btSpeaker); row.State != StatePhone || dials != 0 {
+		t.Fatalf("paired while a phone plays: %+v, dialled %d times", row, dials)
+	}
+}
+
 // A device forgotten while it pairs is unpaired again when the pairing ends: else it would
 // be left paired and trusted, and taken for a phone.
 func TestForgetWhilePairing(t *testing.T) {
