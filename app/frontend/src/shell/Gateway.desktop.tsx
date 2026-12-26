@@ -12,7 +12,8 @@ import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
 import { appT } from '../native/appMessages';
 import { appFrame, color, inheritFont, weight } from '../ui/tokens';
-import { AddressPage, answers, HomeSkeleton, stillThere } from './gatewayParts';
+import { SetupPage } from '../pages/SetupPage';
+import { AddressPage, answers, HomeSkeleton, onSetupNetwork, stillThere } from './gatewayParts';
 import { TitleStrip } from './TitleStrip';
 
 // The desktop app's way in, as the phone app's (Gateway.native.tsx): the speaker it used
@@ -121,10 +122,14 @@ function useGateway(searching: boolean) {
     removePref(PREF.rooms);
     setStale(null);
   };
+  // As on the phone, a speaker's setup network is not kept: the speaker used last and its
+  // rooms stay for when the computer is back on its own network.
   const connect = (origin: string) => {
-    if (origin !== readPref(GATEWAY_PREF)) forget();
+    if (!onSetupNetwork(origin)) {
+      if (origin !== readPref(GATEWAY_PREF)) forget();
+      writePref(GATEWAY_PREF, origin);
+    }
     setGateway(origin);
-    writePref(GATEWAY_PREF, origin);
     setActive(origin);
   };
   const found = useEffectEvent(connect);
@@ -180,7 +185,11 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
   const at = appT(lang);
   const [typing, setTyping] = useState(false);
   const { active, failed, stale, connect, forget, again, first } = useGateway(!typing);
-  if (active) return <View style={{ flex: 1 }}>{children}</View>;
+  if (active) {
+    // There the app opens on choosing the speaker's Wi-Fi, as the speaker's own page does.
+    if (onSetupNetwork(active)) return <SetupPage />;
+    return <View style={{ flex: 1 }}>{children}</View>;
+  }
   // Set up before: at start, the home page's skeleton while the speaker used last is asked. A
   // search started again (Search again, the speaker lost) shows itself.
   if (first && readPref(GATEWAY_PREF) && !stale && !failed) return <HomeSkeleton />;

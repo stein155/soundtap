@@ -10,6 +10,7 @@ import { o } from '../components/organisms/OfflinePage/look';
 import { TopBar } from '../components/organisms/TopBar';
 import { AppShell } from '../components/templates/AppShell';
 import { useI18n } from '../lib/i18n';
+import { SOUNDTAP_AP } from '../lib/install/stock';
 import { appT } from '../native/appMessages';
 import { Tap } from '../ui/Tap';
 import { addressKeys } from '../ui/addressKeys';
@@ -37,6 +38,10 @@ const s = StyleSheet.create({
 
 // How long a speaker has to answer.
 const PROBE_MS = 4000;
+
+// A speaker on its own setup network: it has no Wi-Fi yet (a factory reset and the phone's
+// install wizard end there). Its address there is not where the app finds it next time.
+export const onSetupNetwork = (origin: string): boolean => new URL(origin).hostname === SOUNDTAP_AP;
 
 // Whether a SoundTap speaker answers at origin.
 export async function answers(origin: string, ms = PROBE_MS): Promise<boolean> {

@@ -7,7 +7,7 @@ import { o } from '../components/organisms/OfflinePage/look';
 import { addNetworkStateListener, getIpAddressAsync } from 'expo-network';
 import { setGateway } from '../lib/origin';
 import { PREF, readPref, removePref, writePref } from '../lib/storage';
-import { installable, SOUNDTAP_AP, stockInfo } from '../lib/install/stock';
+import { installable, stockInfo } from '../lib/install/stock';
 import { expectTrial } from '../hooks/trials';
 import { browse, browseStock, scanNetwork, type Access } from '../native/discovery';
 import { Denied, Permission, Welcome } from '../native/FirstStart';
@@ -15,7 +15,7 @@ import { InstallWizard, type InstallTarget } from '../native/install';
 import { SetupPage } from '../pages/SetupPage';
 import { SpeakerList, type Stock } from '../native/gatewayList';
 import { GATEWAY_PREF, gatewayHeld, pinned } from '../native/gatewayPref';
-import { AddressPage, answers, HomeSkeleton, stillThere } from './gatewayParts';
+import { AddressPage, answers, HomeSkeleton, onSetupNetwork, stillThere } from './gatewayParts';
 
 // The app's way in. The web page is served by a speaker and reaches every other one through
 // it. Here the last gateway is just one candidate alongside the current network's speakers.
@@ -60,9 +60,6 @@ function useNetwork(active: string | null, restart: () => void): void {
     };
   }, [active]);
 }
-
-// A speaker on its own setup network: it has no Wi-Fi yet (the install wizard ends there).
-const onSetupNetwork = (origin: string): boolean => new URL(origin).hostname === SOUNDTAP_AP;
 
 // A speaker joins the list once: by its address, or by its ID at another address.
 function withStock(list: Stock[], item: Stock): Stock[] {
