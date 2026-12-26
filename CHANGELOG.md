@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- First setup: the setup page now sends you to `soundtap.local` once the speaker is on your Wi-Fi, and if that does not open, tells you to look for the speaker's name in your router's list of devices. Before, it named the speaker's own address, `soundtap-` followed by its serial number, and told you to look for that in the router, which lists the speaker under its name.
 - Podcasts: a show whose name is longer than 64 characters can now be put on a preset, an alarm or a scene, under its name cut short. Before, saving it failed.
 - Group: a Cast speaker group playing along under *Other devices* no longer switches itself off with *At a new address* after the speaker that leads the group restarts, while its address shown stayed the same. Such a group takes a new port each time; the speaker now plays to it there. A group whose leading passes to another of its speakers still asks to be switched on once at its new address.
 - Group: switching on a fifth AirPlay or Cast device under *Other devices* now says that at most 4 play along at once, instead of the switch going back off without a word. A device you forget no longer shows up again for a few seconds, and opening the Group page no longer lists devices found the last time it was open, and never switched on, that may have left since: they show up again as soon as the speaker finds them.

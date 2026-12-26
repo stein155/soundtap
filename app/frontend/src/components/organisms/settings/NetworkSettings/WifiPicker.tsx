@@ -214,9 +214,9 @@ interface PickerProps {
   // The setup AP answers with the survey taken before it came up; asking again returns
   // the same list, so the first-run page offers no Refresh.
   readonly fixedSurvey?: boolean | undefined;
-  // The speaker's own .local name, for the first-run page's next steps; many Android and
-  // Windows devices cannot open it, so the router's device list is named too.
-  readonly host?: string | undefined;
+  // The speaker's name, for the first-run page's next steps: many Android and Windows
+  // devices cannot open soundtap.local, and the router lists the speaker under its name.
+  readonly device?: string | undefined;
   // What to know before Connect, above it.
   readonly notice?: ReactNode;
   // The first-run page's layout: Connect at the bottom of the screen with how the join
@@ -231,7 +231,7 @@ export function WifiPicker({
   speaker,
   beforeConnect,
   fixedSurvey = false,
-  host = 'soundtap.local',
+  device,
   notice,
   docked = false,
 }: PickerProps): ReactElement {
@@ -243,7 +243,7 @@ export function WifiPicker({
     setManual((m) => !m);
     join.reset();
   };
-  const status = <JoinStatus join={join} fixedSurvey={fixedSurvey} host={host} />;
+  const status = <JoinStatus join={join} fixedSurvey={fixedSurvey} device={device} />;
   // Docked, the status goes above Connect, inside the form.
   const inForm = docked ? status : undefined;
   return (

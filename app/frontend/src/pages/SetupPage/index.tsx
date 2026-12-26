@@ -25,6 +25,10 @@ import { st } from './look';
 // The speaker that served the page (an empty target addresses it, see lib/base.ts).
 const LOCAL = '';
 
+// Where people find the speakers once they are on the home network: the household's name,
+// never a speaker's own .local name (ADR 0043).
+const HOST = 'soundtap.local';
+
 // The Wi-Fi manager's reasons for a failed join, and what to tell the person about each.
 const JOIN_FAILED: Record<string, I18nKey> = {
   not_found: 'wifiFailNotFound',
@@ -72,7 +76,7 @@ function StepBar({ step }: { readonly step: number }): ReactElement {
 }
 
 // What to know before Connect: the phone loses the speaker, and where to find it after.
-function PhoneNotice({ host }: { readonly host: string }): ReactElement {
+function PhoneNotice(): ReactElement {
   const { t } = useI18n();
   const [before, after] = t('setupPhoneLoses').split('{host}');
   return (
@@ -85,7 +89,7 @@ function PhoneNotice({ host }: { readonly host: string }): ReactElement {
       />
       <Text {...paragraph} style={st.noticeText}>
         {before}
-        <Text style={st.bold}>{host}</Text>
+        <Text style={st.bold}>{HOST}</Text>
         {after}
       </Text>
     </View>
@@ -93,7 +97,8 @@ function PhoneNotice({ host }: { readonly host: string }): ReactElement {
 }
 
 // The speaker's name, read once from the speaker; the stored name fills the field unless
-// the person already started typing. Only a name the person changed is saved, and a
+// the person already started typing. stored follows a save: it is the name the router lists
+// the speaker under. Only a name the person changed is saved, and a
 // refusal does not stop the Wi-Fi hand-over: a speaker that is already paired accepts only
 // the Wi-Fi from a phone on its hotspot, and an unchanged pre-filled name used to block it.
 // Setup always talks to the speaker serving this page, never a room picked earlier in the
@@ -103,7 +108,6 @@ function useSetupSpeaker() {
   const [edited, setEdited] = useState(false);
   const [stored, setStored] = useState('');
   const [model, setModel] = useState<string>();
-  const [host, setHost] = useState<string>();
   const [nameFailed, setNameFailed] = useState(false);
   const [joinFailed, setJoinFailed] = useState<I18nKey>();
   const typing = useRef(false);
@@ -111,7 +115,6 @@ function useSetupSpeaker() {
     void getWifiJoinFailed(LOCAL).then((reason) => setJoinFailed(JOIN_FAILED[reason]));
     void getSettings(LOCAL).then((settings) => {
       setModel(settings?.model);
-      setHost(settings?.host);
       if (!settings?.name) return;
       setStored(settings.name);
       if (!typing.current) setName(settings.name);
@@ -126,9 +129,12 @@ function useSetupSpeaker() {
     const next = clean(name);
     setNameFailed(false);
     if (!edited || !next || next === stored) return;
-    await saveSettings({ name: next }, LOCAL).catch(() => setNameFailed(true));
+    await saveSettings({ name: next }, LOCAL).then(
+      () => setStored(next),
+      () => setNameFailed(true)
+    );
   };
-  return { name, type, model, host, nameFailed, joinFailed, saveName };
+  return { name, stored, type, model, nameFailed, joinFailed, saveName };
 }
 
 type Speaker = ReturnType<typeof useSetupSpeaker>;
@@ -186,7 +192,6 @@ function NameStep({
 // Step 2: the home network. Nothing here may need the internet.
 function WifiStep({ speaker }: { readonly speaker: Speaker }): ReactElement {
   const { t } = useI18n();
-  const host = speaker.host || 'soundtap.local';
   return (
     <>
       <View role="banner" style={st.head}>
@@ -201,7 +206,7 @@ function WifiStep({ speaker }: { readonly speaker: Speaker }): ReactElement {
             {t('setupWifiTitle')}
           </Text>
           <Text {...paragraph} style={st.text}>
-            {t('setupWifiBody', { host })}
+            {t('setupWifiBody', { host: HOST })}
           </Text>
         </View>
       </View>
@@ -217,11 +222,11 @@ function WifiStep({ speaker }: { readonly speaker: Speaker }): ReactElement {
           beforeConnect={speaker.saveName}
           fixedSurvey
           docked
-          host={speaker.host}
+          device={speaker.stored}
           notice={
             <>
               {speaker.nameFailed && <Note>{t('setupNameNotSaved')}</Note>}
-              <PhoneNotice host={host} />
+              <PhoneNotice />
             </>
           }
         />

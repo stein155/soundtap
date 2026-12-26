@@ -58,15 +58,17 @@ export function JoinForm({
   );
 }
 
-// How the join goes, and on the first-run page where to find the speaker once it is done.
+// How the join goes, and on the first-run page where to find the speaker once it is done:
+// soundtap.local, never a speaker's own .local name (ADR 0043), or the router's list of
+// devices, which names the speaker after device, its name.
 export function JoinStatus({
   join,
   fixedSurvey = false,
-  host,
+  device,
 }: {
   readonly join: WifiJoin;
   readonly fixedSurvey?: boolean | undefined;
-  readonly host: string;
+  readonly device?: string | undefined;
 }): ReactElement {
   const { t } = useI18n();
   const { kind, text } = join.phase;
@@ -80,8 +82,8 @@ export function JoinStatus({
       {kind === 'busy' && <Hint>{t('wifiPleaseWait')}</Hint>}
       {kind === 'done' && fixedSurvey && (
         <>
-          <Note>{t('setupNextSteps', { host })}</Note>
-          <Note>{t('setupRouterHint', { device: host.replace(/\.local$/u, '') })}</Note>
+          <Note>{t('setupNextSteps', { host: 'soundtap.local' })}</Note>
+          {device !== undefined && device !== '' && <Note>{t('setupRouterHint', { device })}</Note>}
         </>
       )}
     </>
