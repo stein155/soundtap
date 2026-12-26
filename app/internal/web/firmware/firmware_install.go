@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"runtime/debug"
+	"strings"
 
 	"github.com/stein155/soundtap/app/internal/counters"
 	"github.com/stein155/soundtap/app/internal/flash"
@@ -85,12 +86,18 @@ func (s *Handler) installFirmware(w http.ResponseWriter, r *http.Request) {
 // new slot on its own; install returns true only then, once the slot is written and
 // selected and the report saved, and false on every failure.
 func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) bool {
-	if s.refuseAfterBose(w) {
+	// The page shows a refusal, the support bundle only has the log.
+	refusal := &statusRecorder{ResponseWriter: w}
+	if s.refuseAfterBose(refusal) {
+		s.logRefusal(refusal)
+
 		return false
 	}
 
-	req, admitted := s.admitInstall(w, r)
+	req, admitted := s.admitInstall(refusal, r)
 	if !admitted {
+		s.logRefusal(refusal)
+
 		return false
 	}
 	// The way back may have put the environment in Bose's format earlier in this boot.
@@ -201,6 +208,12 @@ func (s *Handler) markActive() func() {
 	s.firmwareActiveFn(true)
 
 	return func() { s.firmwareActiveFn(false) }
+}
+
+// logRefusal logs an install refused before anything was read or written.
+func (s *Handler) logRefusal(rec *statusRecorder) {
+	s.logger().Info("firmware install refused", "status", rec.code,
+		"answer", strings.TrimSpace(string(rec.answer)))
 }
 
 // countFailure counts an install that answered with an error and lets the speaker say so.

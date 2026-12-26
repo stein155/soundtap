@@ -166,17 +166,30 @@ func (s *Handler) SetActiveFn(fn func(bool)) { s.firmwareActiveFn = fn }
 // itself can say so: the error otherwise reaches only the browser that sent the package.
 func (s *Handler) SetFailedFn(fn func()) { s.firmwareFailedFn = fn }
 
-// statusRecorder remembers the status an install answered with.
+// statusRecorder remembers the status an install answered with, and the start of an
+// error answer for the log.
 type statusRecorder struct {
 	http.ResponseWriter
 
-	code int
+	code   int
+	answer []byte
 }
 
 func (r *statusRecorder) WriteHeader(code int) {
 	r.code = code
 	r.ResponseWriter.WriteHeader(code)
 }
+
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	if r.code >= http.StatusBadRequest && len(r.answer) < answerLogMax {
+		r.answer = append(r.answer, b[:min(len(b), answerLogMax-len(r.answer))]...)
+	}
+
+	return r.ResponseWriter.Write(b) //nolint:wrapcheck // a ResponseWriter wrapper is transparent
+}
+
+// answerLogMax is how much of an error answer the log keeps.
+const answerLogMax = 256
 
 // Progress is how far the install under way is, in percent (0-99), and false when none
 // runs or its size is unknown: GET /api/version shows it to the page that follows an update.
