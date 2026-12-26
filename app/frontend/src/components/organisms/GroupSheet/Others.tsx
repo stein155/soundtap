@@ -144,7 +144,8 @@ function Other({
 // a mute, and for one that is gone, forget; a Bluetooth device can be forgotten whenever it
 // is off, which unpairs it. An output the leader plays to itself (a row with a state) also
 // has its delay, for the buffer of its own it plays behind. Under the rows, a leader that
-// can send to Bluetooth offers a search for a Bluetooth speaker to add.
+// can send to Bluetooth offers a search for a Bluetooth speaker to add. In 1.0 only the
+// Snapcast devices show (OUTPUTS_SHOWN).
 export function Others({ lead }: { readonly lead: Room }): ReactElement | null {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);

@@ -126,6 +126,9 @@ type Session interface {
 type Deps struct {
 	// Path is the outputs file; "" keeps nothing.
 	Path string
+	// OffAtStart has every output start switched off, kept with its volume and delay: one
+	// switched on before plays along only once switched on again.
+	OffAtStart bool
 	// SoundDelay is how long after the Mixer hands a block over this speaker sounds it:
 	// the leader's delay and what lies behind it.
 	SoundDelay func() time.Duration
@@ -767,7 +770,7 @@ func (h *Hub) load() {
 			switchedOn++
 		}
 
-		dev.On = dev.On && switchedOn <= MaxOn
+		dev.On = dev.On && switchedOn <= MaxOn && !h.deps.OffAtStart
 		entry := &device{Device: dev}
 
 		if dev.On {

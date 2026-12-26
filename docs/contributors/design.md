@@ -501,6 +501,12 @@ bluetoothd) for a change only when no phone streams. One role at a time: while a
 rests and its row says `phone`. The agent, bt.sh and bt-ctl.sh leave outputs out of what they
 do for phones.
 
+In 1.0 these outputs are set through the API only. The Group page hides rows of kind
+`airplay`, `cast` and `bluetooth`, does not search for them and offers no Bluetooth search
+(`OUTPUTS_SHOWN` in `GroupSheet/outputsShown.ts`), and soundtapd starts with every kept
+output off (`OffAtStart`), so one switched on before is never left playing with no switch in
+sight. Setting both back brings the outputs to the app again.
+
 Snapcast lines up the clients' outputs; what comes after that differs per speaker. Each
 speaker measures its own chain (bus FIFO, Mixer queue, aplay's pipe, ALSA ring). A
 follower reports it, less the share snapclient's file player already plays early, at

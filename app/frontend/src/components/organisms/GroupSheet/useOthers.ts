@@ -16,6 +16,7 @@ import type { MultiroomClient } from '../../../lib/types';
 import { speakerArg } from '../../../hooks/rooms/household';
 import { usePageVisible } from '../../../hooks/usePageVisible';
 import type { Room } from '../../../hooks/useRooms';
+import { OUTPUT_KINDS, OUTPUTS_SHOWN } from './outputsShown';
 
 // How often the list is read again while the group is open: a phone that starts the
 // Snapcast app shows up within this.
@@ -66,8 +67,13 @@ function latest<T>(
   return send;
 }
 
-// A speaker has a deviceId, also on a leader from before kind.
-const isOther = (c: MultiroomClient) => !c.deviceId && c.kind !== 'soundtap' && !c.current;
+// A speaker has a deviceId, also on a leader from before kind. An output is left out while
+// outputs are not shown.
+const isOther = (c: MultiroomClient) =>
+  !c.deviceId &&
+  c.kind !== 'soundtap' &&
+  !c.current &&
+  (OUTPUTS_SHOWN || !OUTPUT_KINDS.includes(c.kind));
 
 // What a read brings, except on the rows changed here a moment ago.
 function merge(
@@ -141,8 +147,8 @@ export function useOthers(lead: Room): OthersCalls {
 
   const load = useCallback(async () => {
     // Each read also asks the leader to keep looking for outputs of another kind, so it
-    // only looks while this page is open.
-    void findOutputs(speaker);
+    // only looks while this page is open and shows them.
+    if (OUTPUTS_SHOWN) void findOutputs(speaker);
     const asked = Date.now();
     newest.current = asked;
     const list = await getMultiroom(speaker);

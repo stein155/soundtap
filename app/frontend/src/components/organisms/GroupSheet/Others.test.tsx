@@ -10,6 +10,13 @@ import type { MultiroomClient } from '../../../lib/types';
 import { Icon, type IconName } from '../../atoms/Icon';
 import { Others } from './Others';
 
+// These tests are of the outputs as they are shown again after 1.0: OthersHidden.test.tsx has
+// the page as it is now.
+vi.mock('./outputsShown', async (actual) => ({
+  ...(await actual<typeof import('./outputsShown')>()),
+  OUTPUTS_SHOWN: true,
+}));
+
 vi.mock('../../../lib/api/multiroom', () => ({
   getMultiroom: vi.fn(),
   setClientMember: vi.fn(async () => ({})),

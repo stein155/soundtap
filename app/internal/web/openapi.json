@@ -1894,7 +1894,7 @@
       "get": {
         "tags": ["Groups"],
         "summary": "Get the group this speaker leads",
-        "description": "The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it. Rows of kind airplay are AirPlay speakers of other makers, and rows of kind cast Cast devices, that this speaker can play on: those it keeps, and those found on the home network while POST /api/devices/{device}/multiroom/find is being called. Rows of kind bluetooth are Bluetooth speakers and headphones: those it keeps, and for 30 seconds those that POST /api/devices/{device}/multiroom/bluetooth/find found. One plays along while member is set and this speaker plays, at its own volume and delay; state says what its connection does.",
+        "description": "The clients of this speaker's own snapserver: the group it leads. A speaker that follows another names it in leader on its own row; ask that speaker for the group it plays in. Rows of kind snapcast are other Snapcast devices, such as the Snapcast app on a phone or TV or snapclient on a computer. Such a device that connects while this speaker leads starts outside the group and muted; set member to add it. Rows of kind airplay are AirPlay speakers of other makers, and rows of kind cast Cast devices, that this speaker can play on: those it keeps, and those found on the home network while POST /api/devices/{device}/multiroom/find is being called. Rows of kind bluetooth are Bluetooth speakers and headphones: those it keeps, and for 30 seconds those that POST /api/devices/{device}/multiroom/bluetooth/find found. One plays along while member is set and this speaker plays, at its own volume and delay; state says what its connection does. The SoundTap app does not show rows of kind airplay, cast or bluetooth in 1.0: they are set through this API only, and each start of this speaker has them all off until membership switches one on again.",
         "responses": {
           "200": {
             "description": "OK",
@@ -2213,7 +2213,7 @@
       "put": {
         "tags": ["Groups"],
         "summary": "Set an output's delay",
-        "description": "How much later than the group a row of kind airplay, cast or bluetooth plays, for a device that sounds early or late by itself. Kept with the row. A Cast device that keeps more of the stream than the group's delay plays later than the group whatever the delay.",
+        "description": "How much later than the group a row of kind airplay, cast or bluetooth plays, for a device that sounds early or late by itself. Kept with the row. A Cast device that keeps more of the stream than the group's delay plays later than the group whatever the delay. Not shown in the SoundTap app in 1.0: outputs of kind airplay, cast and bluetooth are set through this API only.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -2282,7 +2282,7 @@
       "post": {
         "tags": ["Groups"],
         "summary": "Look for Bluetooth speakers",
-        "description": "Has this speaker look for Bluetooth speakers and headphones in pairing mode for the next 15 seconds; what it finds are rows of kind bluetooth in GET /api/devices/{device}/multiroom for 30 seconds after. Switching such a row on (membership) pairs with it, without a key press on this speaker, and plays along. Nothing is searched otherwise, and a phone stays unable to pair from it: phones pair through the pairing window as before.",
+        "description": "Has this speaker look for Bluetooth speakers and headphones in pairing mode for the next 15 seconds; what it finds are rows of kind bluetooth in GET /api/devices/{device}/multiroom for 30 seconds after. Switching such a row on (membership) pairs with it, without a key press on this speaker, and plays along. Nothing is searched otherwise, and a phone stays unable to pair from it: phones pair through the pairing window as before. Not shown in the SoundTap app in 1.0: outputs of kind airplay, cast and bluetooth are set through this API only.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -2305,7 +2305,7 @@
       "post": {
         "tags": ["Groups"],
         "summary": "Look for AirPlay speakers and Cast devices",
-        "description": "Has this speaker search the home network for AirPlay speakers of other makers and Cast devices for the next 30 seconds; what it finds are rows of kind airplay and cast in GET /api/devices/{device}/multiroom. A page calls it again for as long as it shows that list. Nothing is searched otherwise.",
+        "description": "Has this speaker search the home network for AirPlay speakers of other makers and Cast devices for the next 30 seconds; what it finds are rows of kind airplay and cast in GET /api/devices/{device}/multiroom. A page calls it again for as long as it shows that list. Nothing is searched otherwise. Not shown in the SoundTap app in 1.0: outputs of kind airplay, cast and bluetooth are set through this API only.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"

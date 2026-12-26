@@ -65,7 +65,11 @@ func startOutputs(ctx context.Context, wiring *audioWiring, tap *audioTap) *play
 	webSrv := wiring.web
 
 	deps := outputs.Deps{
-		Path:       filepath.Join(wiring.home, "outputs.json"),
+		Path: filepath.Join(wiring.home, "outputs.json"),
+		// In 1.0 the app does not show outputs (OUTPUTS_SHOWN in the Group page): only the
+		// API switches one on. One left on from before would play along with no switch in
+		// sight, so each start has them all off until the API says otherwise.
+		OffAtStart: true,
 		SoundDelay: tap.SoundDelay,
 		// A follower plays its leader's mix, a delay behind: its outputs rest. So do they
 		// while an alarm rings here: it wakes its own room only (ADR 0147).
