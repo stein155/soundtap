@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEscape } from '../../../hooks/useEscape';
 import { SheetModal } from '.';
 import type { PanResponderGestureState } from 'react-native';
@@ -161,6 +162,50 @@ describe('SheetModal', () => {
     fireEvent.keyDown(screen.getByText('Time'), { key: 'Escape' });
     expect(inner).toHaveBeenCalledTimes(1);
     expect(outer).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  // A sheet's button can close its sheet and open another, as Group in a speaker's ··· does.
+  // That button is gone once the second one closes: the focus goes back to what opened the
+  // first sheet, not to the page's body, where a keyboard starts again from the top.
+  it('gives the focus back to what opened the sheet whose button opened this one', async () => {
+    function Pages() {
+      const [first, setFirst] = useState(false);
+      const [second, setSecond] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setFirst(true)}>
+            Speakers
+          </button>
+          <SheetModal open={first} onClose={() => setFirst(false)} label="Speakers">
+            <button
+              type="button"
+              onClick={() => {
+                setFirst(false);
+                setSecond(true);
+              }}
+            >
+              Group
+            </button>
+          </SheetModal>
+          <SheetModal open={second} onClose={() => setSecond(false)} label="Group">
+            <button type="button" onClick={() => setSecond(false)}>
+              Done
+            </button>
+          </SheetModal>
+        </>
+      );
+    }
+    const { unmount } = render(<Pages />);
+    const opener = screen.getByRole('button', { name: 'Speakers' });
+    opener.focus();
+    fireEvent.click(opener);
+    const group = await screen.findByRole('button', { name: 'Group' });
+    group.focus();
+    fireEvent.click(group);
+    fireEvent.click(await screen.findByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
     unmount();
   });
 });
