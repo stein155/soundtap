@@ -1316,3 +1316,37 @@ func TestPresetSelectShowsTheSlotPressed(t *testing.T) {
 		return v == "Radio A again"
 	})
 }
+
+// A speaker renamed while the bridge is connected gets its new name in the hub: discovery
+// names the device, and it was only sent again at the next reconnect.
+func TestBridgeAnnouncesARename(t *testing.T) {
+	t.Parallel()
+
+	sim := newSimSpeaker(t)
+	sim.Name = "Kitchen"
+	broker := startBridge(t, sim)
+
+	const topic = "homeassistant/number/000000000000/volume/config"
+
+	waitFor(t, "volume config", func() bool {
+		v, _ := broker.published(topic)
+
+		return strings.Contains(v, `"Kitchen"`)
+	})
+
+	err := sim.SetName(t.Context(), "Living room")
+	if err != nil {
+		t.Fatalf("rename: %v", err)
+	}
+
+	deadline := time.Now().Add(pollInterval + 4*time.Second)
+	for time.Now().Before(deadline) {
+		if v, _ := broker.published(topic); strings.Contains(v, `"Living room"`) {
+			return
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	t.Fatal("the hub's device kept the old name")
+}

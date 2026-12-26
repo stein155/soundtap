@@ -425,11 +425,12 @@ func (b *Bridge) connect(ctx context.Context, sess *session, queue chan<- comman
 // publishUntilEnd announces the speaker and publishes its state on the poll until the
 // connection drops, a reload is requested, or ctx is cancelled.
 func (b *Bridge) publishUntilEnd(ctx context.Context, client *mqtt.Client, sess *session) error {
-	// The preset select lists the presets by name; when they change (stored, renamed or
-	// cleared on the speaker, the web UI or a client) its discovery config is sent again, or
-	// the hub keeps offering the old list. The snapshot is taken before the announce:
-	// taken after, a preset stored in between was in it but not in what the hub got.
-	options := strings.Join(b.presetOptions(ctx), "\x00")
+	// The preset select lists the presets by name, and every entity names the device by the
+	// speaker's name; when they change (a preset stored, renamed or cleared, the speaker
+	// renamed, on the speaker, the web UI or a client) discovery is sent again, or the hub
+	// keeps the old list and the old name. The snapshot is taken before the announce: taken
+	// after, a preset stored in between was in it but not in what the hub got.
+	options := b.discovered(ctx, sess.info)
 	b.announce(ctx, client, sess.topics, sess.disc, sess.info)
 
 	// Publish state changes on a poll; cache keeps retained messages from being re-sent
@@ -467,7 +468,7 @@ func (b *Bridge) publishUntilEnd(ctx context.Context, client *mqtt.Client, sess 
 		case <-client.Done():
 			return client.Err() //nolint:wrapcheck // its text is lastError in GET /api/settings, unchanged
 		case <-ticker.C:
-			if now := strings.Join(b.presetOptions(ctx), "\x00"); now != options {
+			if now := b.discovered(ctx, sess.info); now != options {
 				options = now
 
 				b.announce(ctx, client, sess.topics, sess.disc, sess.info)
@@ -480,4 +481,27 @@ func (b *Bridge) publishUntilEnd(ctx context.Context, client *mqtt.Client, sess 
 			checkUpdate()
 		}
 	}
+}
+
+// discovered is what of the discovery configs can change while connected: the preset names
+// and the speaker's name.
+func (b *Bridge) discovered(ctx context.Context, info *speaker.Info) string {
+	return strings.Join(append(b.presetOptions(ctx), b.named(ctx, info).Name), "\x00")
+}
+
+// named is info with the speaker's name as it is now, which a rename changes while the
+// session's info stays as it began.
+func (b *Bridge) named(ctx context.Context, info *speaker.Info) *speaker.Info {
+	readCtx, cancel := context.WithTimeout(ctx, speakerReadTimeout)
+	defer cancel()
+
+	now, err := b.sp.Info(readCtx)
+	if err != nil || now.Name == "" || now.Name == info.Name {
+		return info
+	}
+
+	named := *info
+	named.Name = now.Name
+
+	return &named
 }
