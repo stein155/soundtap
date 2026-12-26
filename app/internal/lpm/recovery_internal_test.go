@@ -1168,7 +1168,7 @@ func TestCopyTailReachesIntoTheRotatedLog(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := append(old[len(old)-(lpmLogKeep-len(live)):], live...)
+	want := slices.Concat(old[len(old)-(lpmLogKeep-len(live)):], live)
 	if saved, _ := os.ReadFile(dst); !bytes.Equal(saved, want) {
 		t.Fatalf("saved %d bytes, want %d ending in the live log", len(saved), len(want))
 	}

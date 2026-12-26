@@ -9,6 +9,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- SoundTouch 300: the log the speaker saves just before it restarts a bar that stopped answering now holds its last 32 KiB also when the running log had just filled up and started over. Before, the saved log could hold only a few lines, without the silence that caused the restart.
 - Alarms: an alarm that plays Spotify, or a preset holding Spotify, now sounds its alarm tone when Spotify cannot start, for example when no Spotify account is signed in on the speaker or the network is down. Before, the speaker turned itself off at once and the alarm made no sound at all. A Spotify preset that cannot start now stays on the screen as not working, and the app says why, as for a radio station that does not start, and play tries it again, instead of the speaker going off without a word.
 - Presets: while a song from a media server plays, the app no longer offers to store it on a preset or as the favorite, or puts it in a new scene. Stored from the app, it went in as a radio station at the song's address, which then played the song over and over as if it were live radio, and could be copied to other speakers. Holding a preset key on the speaker still stores such a song as a media-server preset.
 - Phone and desktop apps: when the speaker you used last got another address from your router, the app now starts on the home page while it finds the speaker again, as at every start. Before, it showed the speaker search in between, on the desktop for about 5 seconds.

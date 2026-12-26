@@ -15,6 +15,7 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
@@ -176,8 +177,6 @@ const (
 func (l *Link) saveLog(log *slog.Logger) {
 	done := make(chan error, 1)
 
-	// ponytail: right after syslogd rotated the RAM log the tail is short; add soundtap.log.0
-	// if that ever costs a cause.
 	safego.Go("lpmSaveLog", func() {
 		time.Sleep(lpmLogDrain)
 
@@ -194,7 +193,10 @@ func (l *Link) saveLog(log *slog.Logger) {
 	}
 }
 
-// copyTail atomically replaces dst with the last keep bytes of src.
+// copyTail atomically replaces dst with the last keep bytes of src. syslogd renames a full
+// log to src.0 and starts an empty one: right after that most of the tail comes from src.0.
+// It copies src as it was when opened (a line written since waits for the next save), and
+// src must be a regular file.
 func copyTail(src, dst string, keep int64) error {
 	file, err := os.Open(src)
 	if err != nil {
@@ -202,18 +204,26 @@ func copyTail(src, dst string, keep int64) error {
 	}
 	defer file.Close()
 
-	info, err := file.Stat()
+	live, err := tailReader(file, keep)
 	if err != nil {
-		return fmt.Errorf("lpm log: %w", err)
+		return err
 	}
 
-	_, err = file.Seek(max(info.Size()-keep, 0), io.SeekStart)
-	if err != nil {
-		return fmt.Errorf("lpm log: %w", err)
+	var tail io.Reader = live
+
+	// Non-blocking, and tailReader takes only a regular file: a FIFO would wait for a writer.
+	old, oldErr := os.OpenFile(src+".0", os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if oldErr == nil {
+		defer old.Close()
+
+		oldTail, tailErr := tailReader(old, keep-live.N)
+		if tailErr == nil {
+			tail = io.MultiReader(oldTail, live)
+		}
 	}
 
 	err = atomicjson.WriteStream(dst, rebootMarkMode, func(w io.Writer) error {
-		_, copyErr := io.Copy(w, io.LimitReader(file, keep))
+		_, copyErr := io.Copy(w, tail)
 
 		return copyErr //nolint:wrapcheck // WriteStream wraps it
 	})
@@ -222,6 +232,28 @@ func copyTail(src, dst string, keep int64) error {
 	}
 
 	return nil
+}
+
+// errNotRegular is a log that is not a regular file, such as a FIFO.
+var errNotRegular = errors.New("not a regular file")
+
+// tailReader reads the last keep bytes of file, at most; N is how many there are.
+func tailReader(file *os.File, keep int64) (*io.LimitedReader, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("lpm log: %w", err)
+	}
+
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("lpm log: %s: %w", file.Name(), errNotRegular)
+	}
+
+	_, err = file.Seek(max(info.Size()-keep, 0), io.SeekStart)
+	if err != nil {
+		return nil, fmt.Errorf("lpm log: %w", err)
+	}
+
+	return &io.LimitedReader{R: file, N: min(info.Size(), keep)}, nil
 }
 
 // markAnswered notes in the mark that the processor answered after the last lpmReboot. It
