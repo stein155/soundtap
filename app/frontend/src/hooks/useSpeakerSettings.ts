@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import { saveSettings } from '../lib/api';
 import type { DisplayConfig, Preset, Settings, VersionInfo } from '../lib/types';
 import { browserZone } from '../lib/zone';
@@ -147,6 +155,69 @@ const afterEarlier = () => {
   // That refusal was already reported to the save that made it.
 };
 
+// `form` with `fields` as `from` has them.
+const withFields = (
+  form: SpeakerForm,
+  from: SpeakerForm,
+  fields: readonly (keyof SpeakerForm)[]
+): SpeakerForm => fields.reduce((out, field) => ({ ...out, [field]: from[field] }), form);
+
+// What a save leaves as saved: what was sent, over what the page counted as saved by the time
+// the speaker answered, since a read that landed meanwhile may have brought a change made
+// elsewhere to another field. A blank name was not sent, so the old one stays.
+function acceptedForm(current: SpeakerForm, sent: SpeakerForm, patch: object): SpeakerForm {
+  const accepted = withFields(
+    current,
+    sent,
+    FIELDS.filter((field) => field in patch)
+  );
+  return 'name' in patch ? { ...accepted, name: sent.name.trim() } : accepted;
+}
+
+type Baseline = RefObject<{ speaker: string; form: SpeakerForm } | null>;
+
+// Every later read of the settings: what the speaker says now, changed from another phone, on
+// the speaker itself or over MQTT, becomes what the page counts as saved, and shows wherever
+// the form was not changed here. A switch flipped here then goes against it, and an edit not
+// saved yet stays as it was typed.
+function useFollow(
+  speaker: string,
+  settings: Held<'settings'>,
+  baselineRef: Baseline,
+  {
+    fallbackRef,
+    setSaved,
+    setForm,
+  }: {
+    fallbackRef: RefObject<string>;
+    setSaved: (form: SpeakerForm) => void;
+    setForm: Dispatch<SetStateAction<SpeakerForm | null>>;
+  }
+) {
+  const follow = useEffectEvent((s: Settings) => {
+    const base = baselineRef.current;
+    if (base?.speaker !== speaker) return;
+    const now = formFrom(s, fallbackRef.current);
+    const moved = FIELDS.filter((field) => differs(now, base.form, field));
+    if (moved.length === 0) return;
+    const next = withFields(base.form, now, moved);
+    baselineRef.current = { speaker, form: next };
+    setSaved(next);
+    setForm(
+      (f) =>
+        f &&
+        withFields(
+          f,
+          now,
+          moved.filter((field) => !differs(f, base.form, field))
+        )
+    );
+  });
+  useEffect(() => {
+    if (settings) follow(settings);
+  }, [settings]);
+}
+
 export interface SpeakerSettings {
   settings: Held<'settings'>;
   presets: (Preset | null)[];
@@ -193,6 +264,7 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
   useEffect(() => {
     if (settings) startForm(settings);
   }, [settings]);
+  useFollow(speaker, settings, baseline, { fallbackRef: fallback, setSaved, setForm });
 
   const changed = (field: keyof SpeakerForm) => !!form && !!saved && differs(form, saved, field);
 
@@ -211,9 +283,7 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
       await saveSettings(patch, speaker);
       refreshHeld('settings', speaker); // the home page's copy and this page's own
     }
-    // A blank name was not sent, so the old one stays.
-    const accepted = { ...sent, name: sent.name.trim() || base.form.name };
-    // eslint-disable-next-line require-atomic-updates -- saves go out one at a time (queue below)
+    const accepted = acceptedForm(baseline.current?.form ?? base.form, sent, patch);
     baseline.current = { speaker, form: accepted };
     setSaved(accepted);
     setForm((f) => (f === sent ? accepted : f));
