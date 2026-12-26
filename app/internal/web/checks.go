@@ -6,12 +6,14 @@ package web
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/counters"
 	"github.com/stein155/soundtap/app/internal/hw/battery"
+	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/update"
 )
 
@@ -171,7 +173,13 @@ func (s *Server) checkFacts(ctx context.Context) checkFacts {
 		facts.problems = len(s.daemonProblems())
 	}
 
-	facts.problems += len(s.storeWarnings())
+	// A settings file from a newer build is the owner's own downgrade: /api/health says the
+	// settings are read-only, but it is no fault to send a support bundle for.
+	for _, store := range s.storeLoadErrs() {
+		if store.err != nil && !errors.Is(store.err, settings.ErrNewerSchema) {
+			facts.problems++
+		}
+	}
 
 	net, err := s.backend.NetworkInfo(ctx)
 	if err == nil && net != nil && net.Type == "wifi" {

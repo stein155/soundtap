@@ -536,17 +536,20 @@ type checkRow struct {
 // A store that did not read at start-up (a settings file cut off in a power cut, moved aside,
 // so the speaker runs on defaults) is something the owner must see without the support
 // bundle: /api/health warns of it and "What's wrong?" shows a fault. A speaker whose stores
-// read shows neither.
+// read shows neither, and settings a newer build wrote are a warning but no fault.
 func TestHealthWarnsOfAStoreThatDidNotRead(t *testing.T) {
 	t.Parallel()
 
 	for _, row := range []struct {
 		name     string
 		settings string // the settings file at start-up; none when empty
-		warned   bool
+		warned   bool   // /api/health warns of the settings
+		fault    bool   // "What's wrong?" shows a fault
 	}{
 		{name: "stores read"},
-		{name: "settings cut off", settings: `{"schemaVersion":1,"name":"Kitch`, warned: true},
+		{name: "settings cut off", settings: `{"schemaVersion":1,"name":"Kitch`, warned: true, fault: true},
+		// The owner went back to an older version: read-only settings, but no fault.
+		{name: "settings of a newer build", settings: `{"schemaVersion":99,"name":"Kitchen"}`, warned: true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
@@ -584,8 +587,8 @@ func TestHealthWarnsOfAStoreThatDidNotRead(t *testing.T) {
 			fault := slices.ContainsFunc(checks.Checks, func(c checkRow) bool {
 				return c.ID == "fault" && c.Status != "ok"
 			})
-			if fault != row.warned {
-				t.Errorf("checks %+v; a fault: want %v", checks.Checks, row.warned)
+			if fault != row.fault {
+				t.Errorf("checks %+v; a fault: want %v", checks.Checks, row.fault)
 			}
 		})
 	}

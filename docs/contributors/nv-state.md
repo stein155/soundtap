@@ -19,8 +19,8 @@ The six JSON stores below (settings, presets, favorites, podcasts, scenes, recen
 (EIO, EACCES, a directory in its place) leaves the store on defaults in memory and read-only,
 logged once at error level, so no save replaces a file that may still be intact; malformed
 JSON is moved aside before anything is written. The support bundle (`/api/debug`, "on-box
-stores") has a line per store, `/api/health` warns of each store that did not read, which
-*What's wrong?* shows as a fault, and a factory reset removes the `.corrupt` copies with the rest.
+stores") has a line per store, `/api/health` warns of each store that did not read at this start, which
+*What's wrong?* shows as a fault (settings from a newer build excepted), and a factory reset removes the `.corrupt` copies with the rest.
 A file soundtapd replaces atomically (`atomicjson`) is first written as a temporary
 `.<name>.tmp-<digits>` beside it and then renamed; a temporary file a power cut left behind is removed at the next start, before anything is
 written, from soundtapd's home, the volume root, `soundtap/snapserver` and `soundtap/codec`.

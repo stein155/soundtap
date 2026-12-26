@@ -53,6 +53,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Settings: when a speaker does not take a change made on a setting's own page, such as switching on *Maximum volume*, moving the bass under *Sound* or a choice under *Display*, the app now says *Couldn’t save* while you are on that page. Before, the switch or slider went back without a word, and the reason waited on the speaker's list of settings, hidden behind the page.
 - Group: when the speaker cannot read its list of AirPlay, Cast and Bluetooth devices under *Other devices* at start-up, it no longer saves over that list the next time you switch a device on. Before, the other devices in the list were then lost for good.
 - *What's wrong?* now shows a fault when the speaker could not read its settings, presets, favourites, podcasts, scenes, recently played or paired apps when it started. Before, a settings file damaged in a power cut put the speaker back on its default name, without its alarms, and nothing said why; only the support bundle told.
+- *What's wrong?* now shows a fault when the speaker could not read its settings, presets, favorites, podcasts, scenes, recently played or paired apps when it started. Before, a settings file damaged in a power cut put the speaker back on its default name, without its alarms, and nothing said why; only the support bundle said so.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 
