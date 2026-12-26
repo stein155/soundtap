@@ -8,6 +8,12 @@ import { hideOutside, keepTab } from './layer';
 import { scrolled } from './scrolled';
 import { trackpad } from './wheel';
 
+// Where the focus goes back to as each layer closes, the first still on the page: what had
+// it as the layer opened, then, when that was in another layer, where that one goes back to.
+// A sheet's button that closes its sheet and opens another (Group in a speaker's ···) is
+// gone by the time the other one closes; without the rest the focus fell to the page's body.
+const backTo = new WeakMap<Element, readonly Element[]>();
+
 // The web page's layer: an element of its own over the page (host.native.tsx is the app's
 // window). While it is there the rest of the page is hidden from screen readers, Tab stays
 // inside its dialog, and the focus moves in; it comes back to where it was once the layer
@@ -23,6 +29,9 @@ export function LayerHost({ visible, onShown, children, motion }: HostProps): Re
     if (!visible || !el) return undefined;
     const unhide = hideOutside(el);
     const before = document.activeElement;
+    const outer = before?.closest('.overlay');
+    const back = [...(before ? [before] : []), ...((outer && backTo.get(outer)) ?? [])];
+    backTo.set(el, back);
     const dialog = el.querySelector<HTMLElement>('[role="dialog"]');
     if (dialog && !dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => {
@@ -56,12 +65,12 @@ export function LayerHost({ visible, onShown, children, motion }: HostProps): Re
       leaveTrackpad();
       unhide();
       const now = document.activeElement;
+      const to = back.find((b) => b.isConnected);
       if (
-        before instanceof HTMLElement &&
-        before.isConnected &&
+        to instanceof HTMLElement &&
         (now === null || now === document.body || !now.isConnected || el.contains(now))
       )
-        before.focus({ preventScroll: true });
+        to.focus({ preventScroll: true });
     };
   }, [visible, motion]);
   const shown = useRef(onShown);
