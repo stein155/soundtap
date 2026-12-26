@@ -81,6 +81,24 @@ func TestWhoLeads(t *testing.T) {
 			on("TUNEIN", "a", "b", "c"), "a", "c",
 			[]string{"a", "b"},
 		},
+		"a stereo pair linked to Spotify": {
+			func(by map[string]*scenes.Speaker) {
+				pair(by["c"], by["b"])
+				by["a"].Spotify, by["c"].Spotify = true, true
+			},
+			on("SPOTIFY", "a", "b", "c"), "a", "c",
+			[]string{"a", "b"},
+		},
+		"the half of a pair linked to Spotify does not take the pair over": {
+			func(by map[string]*scenes.Speaker) { pair(by["c"], by["b"]); by["b"].Spotify = true },
+			on("SPOTIFY", "a", "b", "c"), "a", "c",
+			[]string{"a", "b"},
+		},
+		"a speaker linked to Spotify before a pair that is not": {
+			func(by map[string]*scenes.Speaker) { pair(by["c"], by["b"]); by["a"].Spotify = true },
+			on("SPOTIFY", "a", "b", "c"), "b", "a",
+			nil,
+		},
 	} {
 		plan := scenes.Start(test.scene, house(test.change), test.self)
 		if plan.Leader != test.want || !slices.Equal(plan.Join, test.join) {

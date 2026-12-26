@@ -291,18 +291,24 @@ func (r *sceneRun) look(ctx context.Context) {
 // states is what became of each speaker the scene names.
 func (r *sceneRun) states() []sceneStart {
 	out := make([]sceneStart, 0, len(r.scene.Rooms))
+	// A speaker linked to Spotify leads a Spotify scene (scenes.Start): one that is not
+	// means none of them is.
+	reason := ""
+	if leader := r.there[r.plan.Leader]; leader != nil && r.scene.Item.Source == sourceSpotify && !leader.Spotify {
+		reason = sceneNoSpotify
+	}
 
 	for _, room := range r.scene.Rooms {
-		one := sceneStart{ID: room.ID, Name: cmp.Or(room.Name, room.ID), State: sceneFailed}
+		one := sceneStart{ID: room.ID, Name: cmp.Or(room.Name, room.ID), State: sceneFailed, Reason: reason}
 
 		if found := r.there[room.ID]; found != nil {
 			one.Name = cmp.Or(found.name, one.Name)
 		} else {
-			one.State = sceneOffline
+			one.State, one.Reason = sceneOffline, ""
 		}
 
 		if r.playing[room.ID] {
-			one.State = statusPlaying
+			one.State, one.Reason = statusPlaying, ""
 		}
 
 		out = append(out, one)

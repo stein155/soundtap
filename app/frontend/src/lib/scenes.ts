@@ -46,15 +46,20 @@ export const sceneLine = (scene: Scene, rooms: readonly Named[], t: TranslateFn)
 export const sceneSentence = (scene: Scene, rooms: readonly Named[], t: TranslateFn): string =>
   [scene.item.name, where(scene, rooms, t), t('volumeLevel', { n: level(scene) })].join(' · ');
 
-// Which speakers a started scene goes without, and why; '' when it has them all.
+// Which speakers a started scene goes without, and why; '' when it has them all. A Spotify
+// scene none of whose speakers is linked says how to link one: pick it in the Spotify app.
 export function sceneMissing(started: readonly SceneStart[], t: TranslateFn): string {
-  const names = (state: SceneStart['state']) =>
-    started
-      .filter((room) => room.state === state)
-      .map(({ name }) => name)
-      .join(', ');
-  const [offline, failed] = [names('offline'), names('failed')];
-  return [offline && `${offline}: ${t('offline')}`, failed && `${failed}: ${t('sceneNotIn')}`]
+  const names = (keep: (room: SceneStart) => boolean) =>
+    started.filter(keep).map(({ name }) => name);
+  const unlinked = (room: SceneStart) => room.reason === 'spotifyNotLinked';
+  const offline = names((room) => room.state === 'offline').join(', ');
+  const failed = names((room) => room.state === 'failed' && !unlinked(room)).join(', ');
+  const noSpotify = names((room) => room.state === 'failed' && unlinked(room));
+  const [first] = noSpotify;
+  const link =
+    first !== undefined &&
+    `${noSpotify.join(', ')}: ${t('spUnavailableTitle')}. ${t('spConnectShort', { name: first })}`;
+  return [offline && `${offline}: ${t('offline')}`, failed && `${failed}: ${t('sceneNotIn')}`, link]
     .filter(Boolean)
     .join('. ');
 }

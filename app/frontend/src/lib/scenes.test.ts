@@ -42,4 +42,15 @@ describe('sceneMissing', () => {
     ] as const;
     expect(sceneMissing(rooms, t)).toBe('Attic, Bath: Not responding. Cellar: doesn’t play along');
   });
+
+  it('says to link Spotify when none of the speakers of a Spotify scene is', () => {
+    const rooms = [
+      { id: 'a', name: 'Attic', state: 'failed', reason: 'spotifyNotLinked' },
+      { id: 'b', name: 'Bath', state: 'failed', reason: 'spotifyNotLinked' },
+      { id: 'c', name: 'Cellar', state: 'offline' },
+    ] as const;
+    expect(sceneMissing(rooms, t)).toBe(
+      'Cellar: Not responding. Attic, Bath: Spotify isn’t available. Pick Attic once in the Spotify app'
+    );
+  });
 });

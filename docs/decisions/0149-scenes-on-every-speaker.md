@@ -26,9 +26,15 @@ bring a deleted scene back. Two speakers whose lists agree send each other nothi
 **The speaker that is asked starts it**, by its key or by the page, also when it takes no part
 itself. It asks every speaker what it does now, and then uses the requests a page would make:
 
-- One of the scene's speakers plays the music and the others join it. A stereo pair leads,
-  because it cannot join; then a speaker that is linked to Spotify, when the music comes from
-  there; then the one most of the others listen to already; then the speaker that was asked.
+- One of the scene's speakers plays the music and the others join it. When the music comes
+  from Spotify, a speaker that is linked to Spotify leads, since no other can start it. Then a
+  stereo pair leads, because it cannot join; then the one most of the others listen to already;
+  then the speaker that was asked (2026-12-26: before, a pair led a Spotify scene even when
+  another speaker was linked and the pair was not, and the scene did not play). The second
+  speaker of a pair never leads, even linked to Spotify when the first is not: the pair's
+  presets and alarms are the first speaker's, and a failed start would leave the pair split.
+- A Spotify scene none of whose speakers is linked to Spotify names each of them with the reason
+  `spotifyNotLinked`, and the app says to pick one in the Spotify app.
 - Half of a stereo pair brings the other half along, at the same volume
   ([ADR 0107](0107-stereo-pair-acts-as-one-speaker.md)).
 - A speaker of the scene that listens to another leaves that group. The group plays on.
@@ -72,6 +78,8 @@ Alternatives that lost:
     scene for as long as it stays in the group.
 - One that does not leave when asked twice may hear the scene instead, or go silent.
 - Two stereo pairs cannot play one scene; the second is named as not playing along.
+- A Spotify scene with a speaker linked to Spotify and a stereo pair that is not plays on the
+  linked speaker; the pair, which cannot join it, is named as not playing along.
 - A speaker that was off for more than a hundred deletions brings the oldest of them back.
 - Two changes to one scene at the same moment on two phones: the last one stays, whole.
 - The order of two changes made on different speakers follows their clocks. A change always

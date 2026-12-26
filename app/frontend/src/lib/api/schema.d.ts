@@ -7616,6 +7616,11 @@ export interface components {
              * @enum {string}
              */
             state: "playing" | "offline" | "failed";
+            /**
+             * @description Why one that failed does not play, when that is known. spotifyNotLinked: the scene plays from Spotify and none of its speakers is linked to Spotify.
+             * @enum {string}
+             */
+            reason?: "spotifyNotLinked";
         };
         Settings: {
             language: string;

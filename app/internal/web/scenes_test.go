@@ -208,12 +208,14 @@ func room(t *testing.T, srv *web.Server, peerID, source, follows string) *peerRo
 
 // startedRoom is what the answer to a start says of one speaker.
 type startedRoom struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	State string `json:"state"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Reason string `json:"reason"`
 }
 
-// started starts the scene and returns "id state" for each of its speakers.
+// started starts the scene and returns "id state" for each of its speakers, and the reason
+// after it when there is one.
 func started(t *testing.T, handler http.Handler, id string) []string {
 	t.Helper()
 
@@ -230,7 +232,7 @@ func started(t *testing.T, handler http.Handler, id string) []string {
 
 	out := make([]string, 0, len(body.Rooms))
 	for _, one := range body.Rooms {
-		out = append(out, one.ID+" "+one.State)
+		out = append(out, strings.TrimSpace(one.ID+" "+one.State+" "+one.Reason))
 	}
 
 	return out
@@ -425,6 +427,40 @@ func TestASceneThatCannotPlayFails(t *testing.T) {
 	got := started(t, handler, made(t, handler, sceneOn("Radio", "KITCHEN")))
 	if !slices.Equal(got, []string{"KITCHEN failed"}) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// A Spotify scene plays on the speaker linked to Spotify; when none of its speakers is, each
+// says that is why it does not play.
+func TestASpotifySceneNeedsALinkedSpeaker(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := homeServer(t)
+	kitchen, attic := room(t, srv, "KITCHEN", "STANDBY", ""), room(t, srv, "ATTIC", "STANDBY", "")
+	handler := srv.Handler()
+	jazz := func(ids ...string) string {
+		return strings.Replace(sceneOn("Jazz", ids...), `"source":"TUNEIN","name":"Radio 538","location":"s6712"`,
+			`"source":"SPOTIFY","name":"Jazz","location":"spotify:playlist:37i9dQZF1DXbITWG1ZJKYt"`, 1)
+	}
+
+	want := []string{selfID + " failed spotifyNotLinked", "KITCHEN failed spotifyNotLinked"}
+
+	got := started(t, handler, made(t, handler, jazz(selfID, "KITCHEN")))
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	attic.mu.Lock()
+	attic.answers["/api/spotify/status"] = `{"authenticated":true}`
+	attic.mu.Unlock()
+
+	got = started(t, handler, made(t, handler, jazz("KITCHEN", "ATTIC")))
+	if want = []string{"KITCHEN playing", "ATTIC playing"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	if !attic.was("spotify/play") || kitchen.was("spotify/play") {
+		t.Errorf("the attic was asked %q, the kitchen %q", attic.asked, kitchen.asked)
 	}
 }
 

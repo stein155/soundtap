@@ -29,7 +29,8 @@ type Plan struct {
 	// stereo pair the scene names one half of.
 	Volume map[string]int
 	// Missing did not answer. Apart answered but cannot join: a stereo pair is a group of
-	// its own, so a second one would have to be broken up.
+	// its own, so a second one, or one beside a leader linked to Spotify, would have to be
+	// broken up.
 	Missing, Apart []string
 	// Freed is, per speaker of the scene that has other speakers listening to it, who those
 	// are. They take no part, so they are let go before it plays something else.
@@ -170,10 +171,11 @@ func Start(scene *Scene, speakers []Speaker, self string) Plan {
 // sourceSpotify is the source of an item only a speaker linked to Spotify can start.
 const sourceSpotify = "SPOTIFY"
 
-// leader picks who plays the music, of the speakers in order. A stereo pair cannot join
-// another speaker, so it leads. Then it is one that can: linked to Spotify, when the music
-// comes from there; leading most of the others already, so they play on without a gap; the
-// speaker that was asked; or else the first the scene names.
+// leader picks who plays the music, of the speakers in order. When the music comes from
+// Spotify, one linked to it, as no other can start it. Then a stereo pair, which cannot join
+// another speaker; one leading most of the others already, so they play on without a gap;
+// the speaker that was asked; or else the first the scene names. A pair's follower never
+// leads: the pair's presets and alarms are its leader's.
 //
 //nolint:revive // flag-parameter: spotify is part of the question
 func (h *household) leader(order []string, self string, spotify bool) string {
@@ -217,6 +219,6 @@ func (h *household) leader(order []string, self string, spotify bool) string {
 const (
 	scoreSelf     = 1
 	scoreFollower = 2
-	scoreSpotify  = 1000
-	scorePair     = 10000
+	scorePair     = 1000
+	scoreSpotify  = 10000
 )

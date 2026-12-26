@@ -7707,6 +7707,13 @@
               "failed"
             ],
             "description": "offline: it did not answer. failed: it did, and does not play along."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "spotifyNotLinked"
+            ],
+            "description": "Why one that failed does not play, when that is known. spotifyNotLinked: the scene plays from Spotify and none of its speakers is linked to Spotify."
           }
         },
         "required": ["id", "name", "state"]

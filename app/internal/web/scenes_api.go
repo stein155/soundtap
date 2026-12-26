@@ -142,6 +142,8 @@ type sceneStart struct {
 	ID    string `json:"id"`
 	Name  string `json:"name"`
 	State string `json:"state"`
+	// Reason says why one that answered does not play, when that is known.
+	Reason string `json:"reason,omitempty"`
 }
 
 // The states of a sceneStart: it plays, it did not answer, or it answered and does not play
@@ -150,6 +152,10 @@ const (
 	sceneOffline = "offline"
 	sceneFailed  = "failed"
 )
+
+// sceneNoSpotify is the Reason of each speaker of a Spotify scene when none of them is
+// linked to Spotify: none can start it.
+const sceneNoSpotify = "spotifyNotLinked"
 
 // startScene starts a scene and answers what became of each of its speakers. A speaker that
 // is not there is no error: the others play.
