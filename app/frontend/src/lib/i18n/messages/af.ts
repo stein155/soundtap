@@ -67,8 +67,8 @@ const af: Messages = {
   check_batteryLow: 'Die battery is laag.',
   checkDo_batteryLow: 'Prop die laaier in.',
   check_restarts: 'SoundTap het vanself herbegin sedert die luidspreker aangeskakel is.',
-  check_spotify: 'Spotify Connect hou aan stop.',
-  check_airplay: 'AirPlay hou aan stop.',
+  check_spotify: 'Speel vanaf ’n musiekdiens hou aan stop.',
+  check_airplay: 'Speel vanaf ’n foon of rekenaar hou aan stop.',
   check_multiroom: 'Speel in ’n groep hou aan stop.',
   check_service: '’n Deel van SoundTap hou aan stop.',
   checkDo_stopped:
@@ -469,8 +469,7 @@ const af: Messages = {
   autoOff: 'Outomaties af',
   autoOffHint: 'Ná 20 minute sonder klank of ’n knoppiedruk',
   maxVolume: 'Maksimum volume',
-  maxVolumeHint:
-    'Niks gaan harder nie: nie die toepassings, Spotify, AirPlay, Bluetooth, wekkers, die knoppies of die afstandbeheer nie.',
+  maxVolumeHint: 'Geen bron, wekker, knoppie of afstandbeheer gaan harder nie.',
   mono: 'Stereo-uitset',
   monoHint: 'Skakel af vir mono',
   setupNameNotSaved:

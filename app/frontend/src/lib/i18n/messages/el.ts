@@ -67,8 +67,8 @@ const el: Messages = {
   check_batteryLow: 'Η μπαταρία είναι χαμηλή.',
   checkDo_batteryLow: 'Συνδέστε τον φορτιστή.',
   check_restarts: 'Το SoundTap επανεκκινήθηκε μόνο του από τότε που ανάψατε το ηχείο.',
-  check_spotify: 'Το Spotify Connect σταματά συνεχώς.',
-  check_airplay: 'Το AirPlay σταματά συνεχώς.',
+  check_spotify: 'Η αναπαραγωγή από υπηρεσία μουσικής σταματά συνεχώς.',
+  check_airplay: 'Η αναπαραγωγή από τηλέφωνο ή υπολογιστή σταματά συνεχώς.',
   check_multiroom: 'Η αναπαραγωγή σε ομάδα σταματά συνεχώς.',
   check_service: 'Ένα μέρος του SoundTap σταματά συνεχώς.',
   checkDo_stopped:
@@ -481,8 +481,7 @@ const el: Messages = {
   autoOff: 'Αυτόματη απενεργοποίηση',
   autoOffHint: 'Μετά από 20 λεπτά χωρίς ήχο ή πάτημα κουμπιού',
   maxVolume: 'Μέγιστη ένταση',
-  maxVolumeHint:
-    'Τίποτα δεν δυναμώνει παραπάνω: ούτε οι εφαρμογές, το Spotify, το AirPlay, το Bluetooth, τα ξυπνητήρια, τα κουμπιά ή το τηλεχειριστήριο.',
+  maxVolumeHint: 'Καμία πηγή, κανένα ξυπνητήρι, κουμπί ή τηλεχειριστήριο δεν δυναμώνει παραπάνω.',
   mono: 'Στερεοφωνική έξοδος',
   monoHint: 'Απενεργοποιήστε για μονοφωνικό ήχο',
   setupNameNotSaved:

@@ -59,7 +59,9 @@ describe('SelfTestNotice', () => {
     expect(container.textContent).toContain('not on its Wi-Fi network');
     // Shared with what is wrong (ADR 0157): its words, and what to do.
     expect(container.textContent).toContain('Alarms will not ring until it has');
-    expect(container.textContent).toContain('Spotify Connect keeps stopping. SoundTap tries again');
+    expect(container.textContent).toContain(
+      'Playing from a music service keeps stopping. SoundTap tries again'
+    );
     expect(container.textContent).not.toContain('The sound did not start');
   });
 

@@ -65,8 +65,8 @@ const da: Messages = {
   check_batteryLow: 'Batteriet er lavt.',
   checkDo_batteryLow: 'Sæt opladeren i.',
   check_restarts: 'SoundTap er genstartet af sig selv, siden højttaleren blev tændt.',
-  check_spotify: 'Spotify Connect stopper hele tiden.',
-  check_airplay: 'AirPlay stopper hele tiden.',
+  check_spotify: 'Afspilning fra en musiktjeneste stopper hele tiden.',
+  check_airplay: 'Afspilning fra en telefon eller computer stopper hele tiden.',
   check_multiroom: 'Afspilning i en gruppe stopper hele tiden.',
   check_service: 'En del af SoundTap stopper hele tiden.',
   checkDo_stopped:
@@ -467,8 +467,7 @@ const da: Messages = {
   autoOff: 'Automatisk slukning',
   autoOffHint: 'Efter 20 minutter uden lyd eller tryk på en knap',
   maxVolume: 'Maksimal lydstyrke',
-  maxVolumeHint:
-    'Intet spiller højere: hverken apps, Spotify, AirPlay, Bluetooth, vækkeure, knapperne eller fjernbetjeningen.',
+  maxVolumeHint: 'Ingen kilde, vækkeur, knap eller fjernbetjening spiller højere.',
   mono: 'Stereo-udgang',
   monoHint: 'Slå fra for at få mono',
   setupNameNotSaved: 'Navnet kunne ikke gemmes her; du kan ændre det senere under Indstillinger.',

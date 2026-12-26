@@ -68,8 +68,8 @@ const pt: Messages = {
   check_batteryLow: 'A bateria está fraca.',
   checkDo_batteryLow: 'Conecte o carregador.',
   check_restarts: 'O SoundTap reiniciou sozinho desde que o alto-falante foi ligado.',
-  check_spotify: 'O Spotify Connect para constantemente.',
-  check_airplay: 'O AirPlay para constantemente.',
+  check_spotify: 'A reprodução a partir de um serviço de música para constantemente.',
+  check_airplay: 'A reprodução a partir de um celular ou computador para constantemente.',
   check_multiroom: 'A reprodução em grupo para constantemente.',
   check_service: 'Uma parte do SoundTap para constantemente.',
   checkDo_stopped:
@@ -476,8 +476,7 @@ const pt: Messages = {
   autoOff: 'Desligamento automático',
   autoOffHint: 'Após 20 minutos sem som e sem nenhum botão pressionado',
   maxVolume: 'Volume máximo',
-  maxVolumeHint:
-    'Nada fica mais alto: nem as apps, o Spotify, o AirPlay, o Bluetooth, os alarmes, os botões ou o controle remoto.',
+  maxVolumeHint: 'Nenhuma fonte, alarme, botão ou controle remoto fica mais alto.',
   mono: 'Saída estéreo',
   monoHint: 'Desative para ouvir em mono',
   setupNameNotSaved:

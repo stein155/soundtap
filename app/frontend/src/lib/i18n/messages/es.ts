@@ -67,8 +67,8 @@ const es: Messages = {
   check_batteryLow: 'La batería está baja.',
   checkDo_batteryLow: 'Conecta el cargador.',
   check_restarts: 'SoundTap se ha reiniciado solo desde que se encendió el altavoz.',
-  check_spotify: 'Spotify Connect se detiene una y otra vez.',
-  check_airplay: 'AirPlay se detiene una y otra vez.',
+  check_spotify: 'La reproducción desde un servicio de música se detiene una y otra vez.',
+  check_airplay: 'La reproducción desde un teléfono o un ordenador se detiene una y otra vez.',
   check_multiroom: 'La reproducción en grupo se detiene una y otra vez.',
   check_service: 'Una parte de SoundTap se detiene una y otra vez.',
   checkDo_stopped:
@@ -472,8 +472,7 @@ const es: Messages = {
   autoOff: 'Apagado automático',
   autoOffHint: 'Tras 20 minutos sin sonido ni pulsaciones de botones',
   maxVolume: 'Volumen máximo',
-  maxVolumeHint:
-    'Nada sube más: ni las apps, Spotify, AirPlay, Bluetooth, las alarmas, los botones ni el mando.',
+  maxVolumeHint: 'Ninguna fuente, alarma, botón ni mando sube más.',
   mono: 'Salida estéreo',
   monoHint: 'Desactívala para escuchar en mono',
   setupNameNotSaved:

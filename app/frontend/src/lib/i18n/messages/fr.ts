@@ -66,8 +66,8 @@ const fr: Messages = {
   check_batteryLow: 'La batterie est faible.',
   checkDo_batteryLow: 'Branchez le chargeur.',
   check_restarts: 'SoundTap a redémarré de lui-même depuis que l’enceinte est allumée.',
-  check_spotify: 'Spotify Connect s’arrête sans cesse.',
-  check_airplay: 'AirPlay s’arrête sans cesse.',
+  check_spotify: 'La lecture depuis un service de musique s’arrête sans cesse.',
+  check_airplay: 'La lecture depuis un téléphone ou un ordinateur s’arrête sans cesse.',
   check_multiroom: 'La lecture en groupe s’arrête sans cesse.',
   check_service: 'Une partie de SoundTap s’arrête sans cesse.',
   checkDo_stopped:
@@ -477,7 +477,7 @@ const fr: Messages = {
   autoOffHint: 'Après 20 minutes sans son ni appui sur un bouton',
   maxVolume: 'Volume maximal',
   maxVolumeHint:
-    'Rien ne monte plus fort : ni les apps, Spotify, AirPlay, le Bluetooth, les réveils, les boutons ou la télécommande.',
+    'Aucune source, aucun réveil, aucun bouton ni aucune télécommande ne monte plus fort.',
   mono: 'Sortie stéréo',
   monoHint: 'Désactivez pour passer en mono',
   setupNameNotSaved:

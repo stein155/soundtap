@@ -65,8 +65,8 @@ const sv: Messages = {
   check_batteryLow: 'Batteriet är svagt.',
   checkDo_batteryLow: 'Anslut laddaren.',
   check_restarts: 'SoundTap har startat om av sig själv sedan högtalaren slogs på.',
-  check_spotify: 'Spotify Connect stannar hela tiden.',
-  check_airplay: 'AirPlay stannar hela tiden.',
+  check_spotify: 'Uppspelning från en musiktjänst stannar hela tiden.',
+  check_airplay: 'Uppspelning från en telefon eller dator stannar hela tiden.',
   check_multiroom: 'Uppspelning i en grupp stannar hela tiden.',
   check_service: 'En del av SoundTap stannar hela tiden.',
   checkDo_stopped:
@@ -467,8 +467,7 @@ const sv: Messages = {
   autoOff: 'Automatisk avstängning',
   autoOffHint: 'Efter 20 minuter utan ljud eller knapptryck',
   maxVolume: 'Maximal volym',
-  maxVolumeHint:
-    'Inget spelar högre: varken appar, Spotify, AirPlay, Bluetooth, alarm, knapparna eller fjärrkontrollen.',
+  maxVolumeHint: 'Ingen källa, inget alarm, ingen knapp och ingen fjärrkontroll spelar högre.',
   mono: 'Stereoutgång',
   monoHint: 'Slå av för mono',
   setupNameNotSaved: 'Namnet kunde inte sparas här; du kan ändra det senare under Inställningar.',

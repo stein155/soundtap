@@ -159,6 +159,18 @@ describe('dictionaries', () => {
       expect(Object.keys(messages(lang)).sort(), `keys for ${lang}`).toEqual(reference);
     }
   });
+
+  // The Speaker settings page names no source or app (owner, 2026-12-26): the maximum volume
+  // and what is wrong say it in general terms.
+  it('names no source or app in the maximum volume and the checks', () => {
+    const keys = ['maxVolumeHint', 'check_spotify', 'check_airplay'];
+    const named = LANGS.flatMap((l) =>
+      keys
+        .filter((key) => /Spotify|AirPlay|Bluetooth|蓝牙|藍牙/u.test(messages(l.code)[key] ?? ''))
+        .map((key) => `${l.code}.${key}`)
+    );
+    expect(named).toEqual([]);
+  });
 });
 
 // The sources that show text, tests and dictionaries left out.

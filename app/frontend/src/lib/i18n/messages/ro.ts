@@ -66,8 +66,8 @@ const ro: Messages = {
   check_batteryLow: 'Bateria este descărcată.',
   checkDo_batteryLow: 'Conectați încărcătorul.',
   check_restarts: 'SoundTap a repornit singur de când difuzorul a fost pornit.',
-  check_spotify: 'Spotify Connect se oprește mereu.',
-  check_airplay: 'AirPlay se oprește mereu.',
+  check_spotify: 'Redarea de la un serviciu de muzică se oprește mereu.',
+  check_airplay: 'Redarea de pe un telefon sau computer se oprește mereu.',
   check_multiroom: 'Redarea în grup se oprește mereu.',
   check_service: 'O parte din SoundTap se oprește mereu.',
   checkDo_stopped:
@@ -475,8 +475,7 @@ const ro: Messages = {
   autoOff: 'Oprire automată',
   autoOffHint: 'După 20 de minute fără sunet sau apăsare de buton',
   maxVolume: 'Volum maxim',
-  maxVolumeHint:
-    'Nimic nu cântă mai tare: nici aplicațiile, Spotify, AirPlay, Bluetooth, alarmele, butoanele sau telecomanda.',
+  maxVolumeHint: 'Nicio sursă, alarmă, buton sau telecomandă nu cântă mai tare.',
   mono: 'Ieșire stereo',
   monoHint: 'Dezactivați pentru sunet mono',
   setupNameNotSaved: 'Numele nu a putut fi salvat aici; îl puteți schimba mai târziu în Setări.',

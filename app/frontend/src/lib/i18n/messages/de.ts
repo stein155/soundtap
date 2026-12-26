@@ -71,8 +71,8 @@ const de: Messages = {
   checkDo_batteryLow: 'Schließen Sie das Ladegerät an.',
   check_restarts:
     'SoundTap hat sich seit dem Einschalten des Lautsprechers von selbst neu gestartet.',
-  check_spotify: 'Spotify Connect bricht immer wieder ab.',
-  check_airplay: 'AirPlay bricht immer wieder ab.',
+  check_spotify: 'Die Wiedergabe von einem Musikdienst bricht immer wieder ab.',
+  check_airplay: 'Die Wiedergabe von einem Handy oder Computer bricht immer wieder ab.',
   check_multiroom: 'Die Wiedergabe in einer Gruppe bricht immer wieder ab.',
   check_service: 'Ein Teil von SoundTap bricht immer wieder ab.',
   checkDo_stopped:
@@ -483,8 +483,7 @@ const de: Messages = {
   autoOff: 'Automatische Abschaltung',
   autoOffHint: 'Nach 20 Minuten ohne Ton oder Tastendruck',
   maxVolume: 'Maximale Lautstärke',
-  maxVolumeHint:
-    'Nichts wird lauter: weder Apps, Spotify, AirPlay, Bluetooth, Wecker noch die Tasten oder die Fernbedienung.',
+  maxVolumeHint: 'Keine Quelle, kein Wecker, keine Taste und keine Fernbedienung macht ihn lauter.',
   mono: 'Stereo-Ausgang',
   monoHint: 'Für Mono deaktivieren',
   setupNameNotSaved:

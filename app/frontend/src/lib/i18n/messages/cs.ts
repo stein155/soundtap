@@ -65,8 +65,8 @@ const cs: Messages = {
   check_batteryLow: 'Baterie je téměř vybitá.',
   checkDo_batteryLow: 'Připojte nabíječku.',
   check_restarts: 'SoundTap se od zapnutí reproduktoru sám restartoval.',
-  check_spotify: 'Spotify Connect se stále zastavuje.',
-  check_airplay: 'AirPlay se stále zastavuje.',
+  check_spotify: 'Přehrávání z hudební služby se stále zastavuje.',
+  check_airplay: 'Přehrávání z telefonu nebo počítače se stále zastavuje.',
   check_multiroom: 'Přehrávání ve skupině se stále zastavuje.',
   check_service: 'Část SoundTapu se stále zastavuje.',
   checkDo_stopped:
@@ -466,8 +466,7 @@ const cs: Messages = {
   autoOff: 'Automatické vypnutí',
   autoOffHint: 'Po 20 minutách bez zvuku nebo stisku tlačítka',
   maxVolume: 'Maximální hlasitost',
-  maxVolumeHint:
-    'Nic nehraje hlasitěji: ani aplikace, Spotify, AirPlay, Bluetooth, budíky, tlačítka, ani dálkový ovladač.',
+  maxVolumeHint: 'Žádný zdroj, budík, tlačítko ani dálkový ovladač nehraje hlasitěji.',
   mono: 'Stereofonní výstup',
   monoHint: 'Vypnutím přepnete na mono',
   setupNameNotSaved: 'Název se zde nepodařilo uložit; můžete ho později změnit v Nastavení.',

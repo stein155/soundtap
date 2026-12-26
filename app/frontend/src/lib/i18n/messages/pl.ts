@@ -65,8 +65,8 @@ const pl: Messages = {
   check_batteryLow: 'Bateria jest słaba.',
   checkDo_batteryLow: 'Podłącz ładowarkę.',
   check_restarts: 'SoundTap sam uruchomił się ponownie od włączenia głośnika.',
-  check_spotify: 'Spotify Connect ciągle się zatrzymuje.',
-  check_airplay: 'AirPlay ciągle się zatrzymuje.',
+  check_spotify: 'Odtwarzanie z serwisu muzycznego ciągle się zatrzymuje.',
+  check_airplay: 'Odtwarzanie z telefonu lub komputera ciągle się zatrzymuje.',
   check_multiroom: 'Odtwarzanie w grupie ciągle się zatrzymuje.',
   check_service: 'Część SoundTap ciągle się zatrzymuje.',
   checkDo_stopped:
@@ -470,8 +470,7 @@ const pl: Messages = {
   autoOff: 'Automatyczne wyłączanie',
   autoOffHint: 'Po 20 minutach bez dźwięku ani naciśnięcia przycisku',
   maxVolume: 'Maksymalna głośność',
-  maxVolumeHint:
-    'Nic nie zagra głośniej: ani aplikacje, Spotify, AirPlay, Bluetooth, budziki, przyciski, ani pilot.',
+  maxVolumeHint: 'Żadne źródło, budzik, przycisk ani pilot nie zagra głośniej.',
   mono: 'Wyjście stereo',
   monoHint: 'Wyłącz, aby słuchać w mono',
   setupNameNotSaved: 'Nie udało się tu zapisać nazwy; możesz ją zmienić później w Ustawieniach.',

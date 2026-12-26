@@ -68,8 +68,8 @@ const en = {
   check_batteryLow: 'The battery is low.',
   checkDo_batteryLow: 'Plug in the charger.',
   check_restarts: 'SoundTap restarted by itself since the speaker was switched on.',
-  check_spotify: 'Spotify Connect keeps stopping.',
-  check_airplay: 'AirPlay keeps stopping.',
+  check_spotify: 'Playing from a music service keeps stopping.',
+  check_airplay: 'Playing from a phone or computer keeps stopping.',
   check_multiroom: 'Playing in a group keeps stopping.',
   check_service: 'Part of SoundTap keeps stopping.',
   checkDo_stopped:
@@ -464,8 +464,7 @@ const en = {
   autoOff: 'Auto-off',
   autoOffHint: 'After 20 minutes without sound or a button press',
   maxVolume: 'Maximum volume',
-  maxVolumeHint:
-    'Nothing goes louder: not the apps, Spotify, AirPlay, Bluetooth, alarms, the buttons or the remote.',
+  maxVolumeHint: 'No source, alarm, button or remote goes louder.',
   mono: 'Stereo output',
   monoHint: 'Turn off for mono',
   setupNameNotSaved: 'The name couldn’t be saved here; you can change it later under Settings.',

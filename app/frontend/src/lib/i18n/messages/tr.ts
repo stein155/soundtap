@@ -65,8 +65,8 @@ const tr: Messages = {
   check_batteryLow: 'Pil zayıf.',
   checkDo_batteryLow: 'Şarj cihazını takın.',
   check_restarts: 'SoundTap, hoparlör açıldığından beri kendiliğinden yeniden başladı.',
-  check_spotify: 'Spotify Connect sürekli duruyor.',
-  check_airplay: 'AirPlay sürekli duruyor.',
+  check_spotify: 'Bir müzik hizmetinden çalma sürekli duruyor.',
+  check_airplay: 'Bir telefondan ya da bilgisayardan çalma sürekli duruyor.',
   check_multiroom: 'Grupta çalma sürekli duruyor.',
   check_service: 'SoundTap’in bir bölümü sürekli duruyor.',
   checkDo_stopped:
@@ -467,8 +467,7 @@ const tr: Messages = {
   autoOff: 'Otomatik kapanma',
   autoOffHint: '20 dakika ses ya da düğmeye basılmadığında',
   maxVolume: 'En yüksek ses',
-  maxVolumeHint:
-    'Hiçbir şey daha yüksek çalmaz: uygulamalar, Spotify, AirPlay, Bluetooth, alarmlar, düğmeler ya da kumanda.',
+  maxVolumeHint: 'Hiçbir kaynak, alarm, düğme ya da kumanda daha yüksek çalmaz.',
   mono: 'Stereo çıkışı',
   monoHint: 'Mono için kapatın',
   setupNameNotSaved: 'Ad burada kaydedilemedi; daha sonra Ayarlar’dan değiştirebilirsiniz.',

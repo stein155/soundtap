@@ -67,8 +67,8 @@ const hu: Messages = {
   check_batteryLow: 'Az akkumulátor töltöttsége alacsony.',
   checkDo_batteryLow: 'Csatlakoztassa a töltőt.',
   check_restarts: 'A SoundTap magától újraindult, mióta a hangszóró be van kapcsolva.',
-  check_spotify: 'A Spotify Connect folyton leáll.',
-  check_airplay: 'Az AirPlay folyton leáll.',
+  check_spotify: 'A zeneszolgáltatásból indított lejátszás folyton leáll.',
+  check_airplay: 'A telefonról vagy számítógépről indított lejátszás folyton leáll.',
   check_multiroom: 'A csoportos lejátszás folyton leáll.',
   check_service: 'A SoundTap egy része folyton leáll.',
   checkDo_stopped:
@@ -479,8 +479,7 @@ const hu: Messages = {
   autoOff: 'Automatikus kikapcsolás',
   autoOffHint: '20 perc hang vagy gombnyomás nélkül',
   maxVolume: 'Maximális hangerő',
-  maxVolumeHint:
-    'Semmi sem szól hangosabban: sem az appok, a Spotify, az AirPlay, a Bluetooth, az ébresztők, a gombok, sem a távirányító.',
+  maxVolumeHint: 'Semmilyen forrás, ébresztő, gomb vagy távirányító nem szól hangosabban.',
   mono: 'Sztereó kimenet',
   monoHint: 'Kapcsolja ki a mono hangzáshoz',
   setupNameNotSaved: 'A nevet itt nem sikerült menteni; később módosíthatja a Beállításokban.',

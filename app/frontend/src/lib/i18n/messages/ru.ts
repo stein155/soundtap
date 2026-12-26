@@ -67,8 +67,8 @@ const ru: Messages = {
   check_batteryLow: 'Аккумулятор почти разряжен.',
   checkDo_batteryLow: 'Подключите зарядное устройство.',
   check_restarts: 'SoundTap сам перезапустился с момента включения динамика.',
-  check_spotify: 'Spotify Connect постоянно останавливается.',
-  check_airplay: 'AirPlay постоянно останавливается.',
+  check_spotify: 'Воспроизведение из музыкального сервиса постоянно останавливается.',
+  check_airplay: 'Воспроизведение с телефона или компьютера постоянно останавливается.',
   check_multiroom: 'Воспроизведение в группе постоянно останавливается.',
   check_service: 'Часть SoundTap постоянно останавливается.',
   checkDo_stopped:
@@ -466,8 +466,7 @@ const ru: Messages = {
   autoOff: 'Автоотключение',
   autoOffHint: 'Через 20 минут без звука и нажатий кнопок',
   maxVolume: 'Максимальная громкость',
-  maxVolumeHint:
-    'Громче не сделают ни приложения, Spotify, AirPlay, Bluetooth, ни будильники, кнопки или пульт.',
+  maxVolumeHint: 'Громче не сделает ни один источник, ни будильник, ни кнопка, ни пульт.',
   mono: 'Стереовыход',
   monoHint: 'Выключите для режима моно',
   setupNameNotSaved:

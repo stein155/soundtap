@@ -68,8 +68,8 @@ const ja: Messages = {
   check_batteryLow: 'バッテリー残量が少なくなっています。',
   checkDo_batteryLow: '充電器を接続してください。',
   check_restarts: 'スピーカーの電源を入れてから、SoundTapが自動的に再起動しました。',
-  check_spotify: 'Spotify Connectが何度も停止します。',
-  check_airplay: 'AirPlayが何度も停止します。',
+  check_spotify: '音楽サービスからの再生が何度も停止します。',
+  check_airplay: 'スマートフォンやパソコンからの再生が何度も停止します。',
   check_multiroom: 'グループ再生が何度も停止します。',
   check_service: 'SoundTapの一部が何度も停止します。',
   checkDo_stopped:
@@ -473,8 +473,7 @@ const ja: Messages = {
   autoOff: '自動オフ',
   autoOffHint: '音もボタン操作もないまま20分たったとき',
   maxVolume: '最大音量',
-  maxVolumeHint:
-    'アプリ、Spotify、AirPlay、Bluetooth、アラーム、本体のボタン、リモコンのどれでも、これより大きくなりません。',
+  maxVolumeHint: 'どの音源、アラーム、本体のボタン、リモコンでも、これより大きくなりません。',
   mono: 'ステレオ出力',
   monoHint: 'オフにするとモノラルになります',
   setupNameNotSaved: 'ここでは名前を保存できませんでした。後から設定で変更できます。',

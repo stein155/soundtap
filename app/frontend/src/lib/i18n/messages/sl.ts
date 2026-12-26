@@ -66,8 +66,8 @@ const sl: Messages = {
   check_batteryLow: 'Baterija je skoraj prazna.',
   checkDo_batteryLow: 'Priključite polnilnik.',
   check_restarts: 'SoundTap se je sam znova zagnal, odkar je zvočnik vklopljen.',
-  check_spotify: 'Spotify Connect se nenehno ustavlja.',
-  check_airplay: 'AirPlay se nenehno ustavlja.',
+  check_spotify: 'Predvajanje iz glasbene storitve se nenehno ustavlja.',
+  check_airplay: 'Predvajanje s telefona ali računalnika se nenehno ustavlja.',
   check_multiroom: 'Predvajanje v skupini se nenehno ustavlja.',
   check_service: 'Del SoundTapa se nenehno ustavlja.',
   checkDo_stopped:
@@ -469,8 +469,7 @@ const sl: Messages = {
   autoOff: 'Samodejni izklop',
   autoOffHint: 'Po 20 minutah brez zvoka ali pritiska na gumb',
   maxVolume: 'Največja glasnost',
-  maxVolumeHint:
-    'Nič ne igra glasneje: ne aplikacije, Spotify, AirPlay, Bluetooth, budilke, gumbi ali daljinec.',
+  maxVolumeHint: 'Noben vir, budilka, gumb ali daljinec ne igra glasneje.',
   mono: 'Stereo izhod',
   monoHint: 'Izklopite za mono',
   setupNameNotSaved:

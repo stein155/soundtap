@@ -66,8 +66,8 @@ const fi: Messages = {
   checkDo_batteryLow: 'Kytke laturi.',
   check_restarts:
     'SoundTap on käynnistynyt itsestään uudelleen sen jälkeen, kun kaiutin kytkettiin päälle.',
-  check_spotify: 'Spotify Connect pysähtyy jatkuvasti.',
-  check_airplay: 'AirPlay pysähtyy jatkuvasti.',
+  check_spotify: 'Toisto musiikkipalvelusta pysähtyy jatkuvasti.',
+  check_airplay: 'Toisto puhelimesta tai tietokoneesta pysähtyy jatkuvasti.',
   check_multiroom: 'Toisto ryhmässä pysähtyy jatkuvasti.',
   check_service: 'Osa SoundTapista pysähtyy jatkuvasti.',
   checkDo_stopped:
@@ -472,8 +472,7 @@ const fi: Messages = {
   autoOff: 'Automaattinen sammutus',
   autoOffHint: '20 minuutin jälkeen ilman ääntä tai painalluksia',
   maxVolume: 'Suurin äänenvoimakkuus',
-  maxVolumeHint:
-    'Mikään ei soita kovempaa: eivät sovellukset, Spotify, AirPlay, Bluetooth, herätykset, painikkeet eikä kaukosäädin.',
+  maxVolumeHint: 'Mikään lähde, herätys, painike tai kaukosäädin ei soita kovempaa.',
   mono: 'Stereolähtö',
   monoHint: 'Poista käytöstä, jos haluat kuunnella monoääntä',
   setupNameNotSaved:
