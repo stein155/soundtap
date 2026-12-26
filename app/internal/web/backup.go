@@ -409,10 +409,17 @@ func (bs *backupSettings) applyTo(next *settings.Settings, name string) {
 	}
 
 	if bs.AuxName != nil {
-		next.AuxName = strings.TrimSpace(*bs.AuxName)
-		if next.AuxName != "" {
-			next.AuxName, _ = settings.NormalizeName(next.AuxName) // validated above
+		aux := strings.TrimSpace(*bs.AuxName)
+		if aux != "" {
+			// Validated above: only a name nobody sees comes back empty, and it keeps the
+			// speaker's own.
+			aux, _ = settings.NormalizeName(aux)
+			if aux == "" {
+				aux = next.AuxName
+			}
 		}
+
+		next.AuxName = aux
 	}
 	// Keep the configured password when the backup names the same broker: the backup
 	// never carries one, and blanking it would silently disconnect a working bridge. A

@@ -139,10 +139,11 @@ func IsBidiControl(r rune) bool {
 
 // visible reports whether char shows as something: not a space, a zero-width or format
 // character (Cf), a variation selector, the combining grapheme joiner, or one of the
-// letters that render blank (the Hangul fillers and the blank Braille pattern).
+// letters that render blank (the Hangul fillers, the Khmer inherent vowels and the blank
+// Braille pattern).
 func visible(char rune) bool {
 	switch char {
-	case '\u034f', '\u115f', '\u1160', '\u2800', '\u3164', '\uffa0':
+	case '\u034f', '\u115f', '\u1160', '\u17b4', '\u17b5', '\u2800', '\u3164', '\uffa0':
 		return false
 	}
 
@@ -180,6 +181,10 @@ func FitName(name string) string {
 	for len(name) > maxNameBytes {
 		_, size := utf8.DecodeLastRuneInString(name)
 		name = name[:len(name)-size]
+	}
+
+	if !strings.ContainsFunc(name, visible) {
+		return "" // nothing anyone would see: no name, as for an empty one
 	}
 
 	return strings.TrimSpace(name)

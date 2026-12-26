@@ -439,12 +439,17 @@ func TestNormalizeNameRefusesAnInvisibleName(t *testing.T) {
 
 	for _, name := range []string{
 		"\u200b", "\u200b\u200c\u200d", "\u2060\ufeff", "\u00ad", "\u3000\u200b\u3000",
-		"\u3164", "\u115f\u1160", "\uffa0", "\u2800", "\u034f", "\ufe0f", "\u200b \u200b",
+		"\u3164", "\u115f\u1160", "\uffa0", "\u2800", "\u034f", "\ufe0f", "\u200b \u200b", "\u17b4",
 	} {
 		_, err := settings.NormalizeName(name)
 		if !errors.Is(err, settings.ErrNameBlank) {
 			t.Errorf("NormalizeName(%+q) = %v, want ErrNameBlank", name, err)
 		}
+	}
+
+	// Bose's name for the speaker, taken at an install from stock, is no name either.
+	if got := settings.FitName("\u200b\u3164"); got != "" {
+		t.Errorf("FitName of an invisible name = %+q, want \"\"", got)
 	}
 
 	for _, name := range []string{"Keu\u200bken", "\U0001F468\u200d\U0001F469", "\u2764\ufe0f", "\u00e9"} {

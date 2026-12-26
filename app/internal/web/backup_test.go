@@ -1088,10 +1088,12 @@ func TestAnInvisibleNameIsRefusedAndARestoreKeepsTheName(t *testing.T) {
 		t.Fatalf("PUT a zero-width name: %d %s, want 400", rec.Code, rec.Body)
 	}
 
-	do(t, handler, "PUT", "/api/settings", `{"name":"Keuken"}`)
+	do(t, handler, "PUT", "/api/settings", `{"name":"Keuken","auxName":"Platenspeler"}`)
 	saved := do(t, handler, "GET", "/api/backup", "").Body.String()
 
 	blank := strings.ReplaceAll(saved, `"name":"Keuken"`, `"name":"\u200b"`)
+
+	blank = strings.Replace(blank, `"auxName":"Platenspeler"`, `"auxName":"\u200b"`, 1)
 	if blank == saved {
 		t.Fatal("backup carries no name")
 	}
@@ -1100,7 +1102,8 @@ func TestAnInvisibleNameIsRefusedAndARestoreKeepsTheName(t *testing.T) {
 		t.Fatalf("restore with a zero-width name: %d %s", rec.Code, rec.Body)
 	}
 
-	if got := do(t, handler, "GET", "/api/settings", "").Body.String(); !strings.Contains(got, `"name":"Keuken"`) {
+	if got := do(t, handler, "GET", "/api/settings", "").Body.String(); !strings.Contains(got, `"name":"Keuken"`) ||
+		!strings.Contains(got, `"auxName":"Platenspeler"`) {
 		t.Fatalf("after restore: %s", got)
 	}
 }
