@@ -225,6 +225,33 @@ describe('useCoreUpdate', () => {
     expect(api.getVersion).not.toHaveBeenCalled();
   });
 
+  it('says the update is done when a retry reaches the speaker after its restart', async () => {
+    vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({ status: 'current', version: '0.2.0' });
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => result.current.install());
+    expect(result.current).toMatchObject({
+      phase: 'updated',
+      stage: 'check',
+      text: 'updateDone 0.2.0',
+    });
+  });
+
+  it('tells a retry after the restart from a speaker that has nothing newer', async () => {
+    vi.mocked(api.startCoreUpdate)
+      .mockResolvedValueOnce({ status: 'current', version: '0.2.1' })
+      .mockResolvedValueOnce({ status: 'current', version: '0.1.0' })
+      .mockResolvedValueOnce({ status: 'current', version: '0.2.1' });
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => result.current.install());
+    expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.1' });
+    const same = renderHook(() => useCoreUpdate('Office', '0.2.0', '0.1.0'));
+    await act(async () => same.result.current.install());
+    expect(same.result.current).toMatchObject({ phase: 'done', text: 'upLatest' });
+    const unknown = renderHook(() => useCoreUpdate('Hall', '0.2.0'));
+    await act(async () => unknown.result.current.install());
+    expect(unknown.result.current).toMatchObject({ phase: 'done', text: 'upLatest' });
+  });
+
   it('says a result the speaker names by code in the language of the page', async () => {
     vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({
       ...report,
