@@ -10,8 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,23 +42,38 @@ const (
 	shkBytes       = chacha20poly1305.KeySize
 	// feedbackEvery is how often an AirPlay 2 session says it is still there.
 	feedbackEvery = 2 * time.Second
+	// eventBuffer is how much of the event connection is read at once.
+	eventBuffer = 1024
 	// latencyNTP is how long before it sounds an AirPlay 2 receiver timed by NTP is given a
 	// frame, as the open senders give it (66150 frames): one that renders nothing from a
 	// sender with 0.98 s to spare played from one with this (2026-12-26).
 	latencyNTP = 1500 * time.Millisecond
+	// agent2 and pairAgent are the User-Agent lines of an AirPlay 2 session and of its
+	// pair-setup: those of the open senders, which such a receiver plays from.
+	agent2    = "User-Agent: AirPlay/550.10\r\n"
+	pairAgent = "User-Agent: AirPlay/320.20\r\n"
 )
+
+// senderFields are what the open senders say of themselves in an AirPlay 2 session timed by
+// NTP, besides their name and model.
+//
+//nolint:gochecknoglobals // a constant table
+var senderFields = map[string]any{
+	"osBuildVersion": "20F66", "osName": "iPhone OS", "osVersion": "16.5", "senderSupportsRelay": false,
+	"sourceVersion": "690.7.1", "statsCollectionEnabled": false,
+}
 
 // clockFunc starts the PTP clock a receiver follows; the tests replace it, as they may not
 // open a raw socket.
 type clockFunc func(local, peer netip.Addr, id uint64, epoch time.Time) (io.Closer, error)
 
 // handshake2 is the AirPlay 2 dialogue up to a receiver that waits for audio, on a control
-// connection that pair-setup has encrypted.
-func (s *Sender) handshake2(ctx context.Context, clock clockFunc) error {
+// connection that pair-setup has encrypted. volume is the receiver's, as SetVolume takes it.
+func (s *Sender) handshake2(ctx context.Context, volume int, clock clockFunc) error {
 	var ids struct {
-		Clock, Connection uint64
-		Session, Group    [16]byte
-		Device            [6]byte
+		Clock          uint64
+		Session, Group [16]byte
+		Device         [6]byte
 	}
 
 	_ = binary.Read(rand.Reader, binary.BigEndian, &ids)
@@ -65,22 +82,30 @@ func (s *Sender) handshake2(ctx context.Context, clock clockFunc) error {
 		ids.Device[3], ids.Device[4], ids.Device[5])
 	local := s.local.String()
 
+	// The fields the open senders give, with this sender's own name and model, and no group:
+	// a receiver with Apple's own PTP renders nothing from a session set up otherwise
+	// (2026-12-26).
 	session := map[string]any{
-		"deviceID": device, "macAddress": device, "sessionUUID": uuid(ids.Session), "groupUUID": uuid(ids.Group),
+		"deviceID": device, "macAddress": device, "sessionUUID": uuid(ids.Session),
 		"groupContainsGroupLeader": false, "isMultiSelectAirPlay": true, "name": "SoundTap", "model": "SoundTap1,1",
 		"timingProtocol": "NTP", "timingPort": int(localPort(s.timing)),
 	}
+	maps.Copy(session, senderFields)
 
-	// NTP first, as the open senders ask: a receiver with Apple's own PTP renders nothing
-	// from a sender that is master of the clock (2026-12-26). One that refuses NTP, as
-	// shairport-sync does with 501, is asked again for PTP on the same connection.
+	// NTP first, as the open senders ask. One that refuses NTP, as shairport-sync does with
+	// 501, is asked again for PTP on the same connection, with the fields as before.
 	got, err := s.setupPlist(ctx, session)
 	ptp := errors.Is(err, errStatus)
 
 	if ptp {
 		s.log.Info("raop receiver refused NTP timing; asking for PTP", "err", err)
 
+		for key := range senderFields {
+			delete(session, key)
+		}
+
 		delete(session, "timingPort")
+		session["groupUUID"] = uuid(ids.Group)
 		session["timingProtocol"] = "PTP"
 		session["timingPeerInfo"] = map[string]any{"Addresses": []any{local}, "ID": local}
 		got, err = s.setupPlist(ctx, session)
@@ -89,6 +114,8 @@ func (s *Sender) handshake2(ctx context.Context, clock clockFunc) error {
 	if err != nil {
 		return err
 	}
+
+	s.log.Info("raop receiver set the session up", "timing", session["timingProtocol"], "answer", describe(got))
 
 	if port, ok := got["eventPort"].(int64); ok && port > 0 && port <= 0xffff {
 		s.openEvents(ctx, uint16(port))
@@ -107,19 +134,33 @@ func (s *Sender) handshake2(ctx context.Context, clock clockFunc) error {
 		s.latency = latencyNTP
 	}
 
-	err = s.setupStream(ctx, ids.Connection>>1)
+	err = s.setupStream(ctx)
 	if err != nil {
 		return err
 	}
 
-	_, err = s.ctl.call(ctx, "RECORD", s.url, "", nil)
+	if !ptp {
+		err = s.beforeRecord(ctx, volume)
+		if err != nil {
+			return err
+		}
+	}
+
+	record, err := s.ctl.call(ctx, "RECORD", s.url, "", nil)
+	s.log.Info("raop receiver answered RECORD", "status", record.status,
+		"audioLatency", record.header.Get("Audio-Latency"))
+
 	if err != nil || ptp {
 		return err
 	}
 
-	// Under NTP, as the open senders do: a FLUSH that names the first packet. A receiver
-	// that answers it with an error plays without it.
-	_, err = s.ctl.call(ctx, "FLUSH", s.url, fmt.Sprintf("Range: npt=0-\r\nRTP-Info: seq=%d;rtptime=%d\r\n",
+	return s.flush(ctx)
+}
+
+// flush is the FLUSH the open senders give a receiver timed by NTP after RECORD: it names the
+// first packet. A receiver that answers it with an error plays without it.
+func (s *Sender) flush(ctx context.Context) error {
+	_, err := s.ctl.call(ctx, "FLUSH", s.url, fmt.Sprintf("Range: npt=0-\r\nRTP-Info: seq=%d;rtptime=%d\r\n",
 		s.seq, s.stamp), nil)
 	if errors.Is(err, errStatus) {
 		s.log.Info("raop receiver refused the flush", "err", err)
@@ -130,9 +171,30 @@ func (s *Sender) handshake2(ctx context.Context, clock clockFunc) error {
 	return err
 }
 
+// beforeRecord is what the open senders give a receiver timed by NTP before RECORD: a sync
+// that has the first packet sound the latency from now, which the first Write sets right,
+// and the volume.
+func (s *Sender) beforeRecord(ctx context.Context, volume int) error {
+	s.mu.Lock()
+	pkt := packSync(syncFirst, s.stamp-uint32(frames(s.latency)), //nolint:gosec // G115: 66150
+		ntp(s.epoch.Add(s.now().Sub(s.epoch))), s.stamp)
+	s.announced = true
+	_, _ = s.control.WriteToUDPAddrPort(pkt[:], s.controlTo)
+	s.mu.Unlock()
+
+	err := s.SetVolume(ctx, volume)
+	if errors.Is(err, errStatus) {
+		s.log.Info("raop receiver refused the volume before RECORD", "err", err)
+
+		return nil
+	}
+
+	return err
+}
+
 // setupStream sets the realtime audio stream up and learns the receiver's audio and control
-// ports.
-func (s *Sender) setupStream(ctx context.Context, connection uint64) error {
+// ports. The stream is named by the session's id in its URL, as the open senders name it.
+func (s *Sender) setupStream(ctx context.Context) error {
 	shk := make([]byte, shkBytes)
 	_, _ = rand.Read(shk)
 
@@ -145,7 +207,7 @@ func (s *Sender) setupStream(ctx context.Context, connection uint64) error {
 		"type": streamRealtime, "ct": streamALAC, "audioFormat": formatALAC, "audioMode": "default",
 		"controlPort": int(localPort(s.control)), "latencyMin": latencyMin, "latencyMax": latencyMax,
 		"shk": shk, "spf": packetFrames, "sr": SampleRate, "isMedia": true, "supportsDynamicStreamID": false,
-		"streamConnectionID": connection,
+		"streamConnectionID": uint64(s.source),
 	}}})
 	if err != nil {
 		return err
@@ -157,6 +219,8 @@ func (s *Sender) setupStream(ctx context.Context, connection uint64) error {
 	if len(streams) > 0 {
 		stream, _ = streams[0].(map[string]any)
 	}
+
+	s.log.Info("raop receiver set the stream up", "answer", describe(stream))
 
 	audioPort, hasAudio := stream["dataPort"].(int64)
 	controlPort, hasControl := stream["controlPort"].(int64)
@@ -222,7 +286,38 @@ func (s *Sender) openEvents(ctx context.Context, port uint16) {
 
 	s.events = conn
 
-	safego.Go("raop events", func() { _, _ = io.Copy(io.Discard, conn) })
+	safego.Go("raop events", func() {
+		buf := make([]byte, eventBuffer)
+
+		for {
+			n, err := conn.Read(buf)
+			if n > 0 && s.eventBytes.Add(int64(n)) == int64(n) {
+				s.log.Info("raop receiver wrote on the event connection", "bytes", n)
+			}
+
+			if err != nil {
+				return
+			}
+		}
+	})
+}
+
+// describe is a property list answer for the log: its keys in order, with the value of each
+// that is a number, a string or a flag.
+func describe(answer map[string]any) string {
+	keys := slices.Sorted(maps.Keys(answer))
+	parts := make([]string, 0, len(keys))
+
+	for _, key := range keys {
+		switch value := answer[key].(type) {
+		case int64, string, bool:
+			parts = append(parts, fmt.Sprintf("%s=%v", key, value))
+		default:
+			parts = append(parts, key)
+		}
+	}
+
+	return strings.Join(parts, " ")
 }
 
 // seal encrypts the audio packet in pkt in place, with the RTP timestamp and source as its

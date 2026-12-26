@@ -27,6 +27,7 @@ import (
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/safego"
@@ -37,7 +38,8 @@ import (
 // it should sound (Write's lead).
 const Latency = 750 * time.Millisecond
 
-// userAgent is the header line every request carries first.
+// userAgent is the header line every request of a classic session carries first; an
+// AirPlay 2 session names itself as the open senders do (agent2).
 const userAgent = "User-Agent: SoundTap/1.0\r\n"
 
 const (
@@ -74,6 +76,9 @@ type Receiver struct {
 	// AirPlay2 is set for a receiver that takes transient pairing and PTP: the session goes
 	// by the AirPlay 2 dialogue (airplay2.go).
 	AirPlay2 bool
+	// Volume is the receiver's volume as SetVolume takes it, 0 to 100, 0 mutes: an AirPlay 2
+	// receiver timed by NTP is given it before RECORD, as the open senders do.
+	Volume int
 }
 
 // Sender is one session with a receiver. Dial makes one; Close ends it.
@@ -106,12 +111,18 @@ type Sender struct {
 	latency time.Duration
 	events  net.Conn
 	key     cipher.AEAD
+	// What the receiver did in the session, logged when it ends: the times it asked the
+	// time and for packets again, and the bytes it sent on the event connection.
+	timeAsks, resendAsks, eventBytes atomic.Int64
 
 	mu sync.Mutex
 	// seq and stamp are those of the next audio packet.
 	seq   uint16
 	stamp uint32
 	first bool
+	// announced is set once the receiver was told before RECORD which frame sounds when:
+	// the first sync of the audio is then no longer the stream's first.
+	announced bool
 	// taken counts the frames Write was given; synced is its value at the last sync, and
 	// anchor the smoothed time of that moment.
 	taken  int64
@@ -150,7 +161,7 @@ func open(ctx context.Context, receiver Receiver, log *slog.Logger, clock clockF
 		return nil, fmt.Errorf("connect: %w", err)
 	}
 
-	control := conn
+	control, agent := conn, userAgent
 
 	if receiver.AirPlay2 {
 		control, err = secure(ctx, conn)
@@ -159,9 +170,11 @@ func open(ctx context.Context, receiver Receiver, log *slog.Logger, clock clockF
 
 			return nil, err
 		}
+
+		agent = agent2
 	}
 
-	sender, err := newSender(control, receiver.Addr.Addr(), log)
+	sender, err := newSender(control, receiver.Addr.Addr(), agent, log)
 	if err != nil {
 		_ = conn.Close()
 
@@ -170,7 +183,7 @@ func open(ctx context.Context, receiver Receiver, log *slog.Logger, clock clockF
 
 	if receiver.AirPlay2 {
 		sender.ctl.seq = pairSteps // pair-setup's requests went first
-		err = sender.handshake2(ctx, clock)
+		err = sender.handshake2(ctx, receiver.Volume, clock)
 	} else {
 		err = sender.handshake(ctx, receiver)
 	}
@@ -188,7 +201,7 @@ func open(ctx context.Context, receiver Receiver, log *slog.Logger, clock clockF
 
 // secure runs pair-setup on conn and returns it encrypted with the key it gave.
 func secure(ctx context.Context, conn net.Conn) (net.Conn, error) {
-	secret, err := pairSetup(ctx, conn, userAgent)
+	secret, err := pairSetup(ctx, conn, pairAgent)
 	if err != nil {
 		return nil, err
 	}
@@ -197,8 +210,9 @@ func secure(ctx context.Context, conn net.Conn) (net.Conn, error) {
 }
 
 // newSender opens the UDP ports next to conn and starts answering on them: a receiver may
-// ask for the time before it answers the setup.
-func newSender(conn net.Conn, peer netip.Addr, log *slog.Logger) (*Sender, error) {
+// ask for the time before it answers the setup. agent is the User-Agent line the requests
+// carry.
+func newSender(conn net.Conn, peer netip.Addr, agent string, log *slog.Logger) (*Sender, error) {
 	local, _ := conn.LocalAddr().(*net.TCPAddr)
 	if local == nil {
 		return nil, fmt.Errorf("%w: no local address", ErrClosed)
@@ -224,7 +238,7 @@ func newSender(conn net.Conn, peer netip.Addr, log *slog.Logger) (*Sender, error
 
 	instance := binary.BigEndian.Uint64(ids[:])
 	common := fmt.Sprintf("%sClient-Instance: %016X\r\nDACP-ID: %016X\r\n"+
-		"Active-Remote: %d\r\n", userAgent, instance, instance, binary.BigEndian.Uint32(ids[8:]))
+		"Active-Remote: %d\r\n", agent, instance, instance, binary.BigEndian.Uint32(ids[8:]))
 	sender := &Sender{
 		log: log, ctl: newRTSP(conn, common), local: local.IP, peer: peer.Unmap(), epoch: time.Now(), latency: Latency,
 		now:    time.Now,
@@ -325,6 +339,9 @@ func (s *Sender) Close() {
 
 // release closes every socket of the session.
 func (s *Sender) release() {
+	s.log.Info("raop session ended", "timeAsks", s.timeAsks.Load(), "resendAsks", s.resendAsks.Load(),
+		"eventBytes", s.eventBytes.Load())
+
 	_ = s.ctl.conn.Close()
 	_ = s.timing.Close()
 	_ = s.control.Close()
@@ -462,7 +479,7 @@ func (s *Sender) sync(lead time.Duration) {
 	latency := uint32(frames(s.latency)) //nolint:gosec // G115: 33075 or 66150
 	flags := byte(0)
 
-	if s.first {
+	if s.first && !s.announced {
 		flags = syncFirst
 	}
 
@@ -538,6 +555,10 @@ func (s *Sender) serveTiming() {
 		pkt := packTiming(buf, now, now)
 
 		_, _ = s.timing.WriteToUDPAddrPort(pkt[:], from)
+
+		if s.timeAsks.Add(1) == 1 {
+			s.log.Info("raop receiver asked the time")
+		}
 	}
 }
 
@@ -554,6 +575,8 @@ func (s *Sender) serveControl() {
 		if from.Addr().Unmap() != s.peer || n < resendAsk || buf[1]&typeMask != typeResend {
 			continue
 		}
+
+		s.resendAsks.Add(1)
 
 		first := binary.BigEndian.Uint16(buf[4:])
 		for i := range min(binary.BigEndian.Uint16(buf[6:]), historySize) {

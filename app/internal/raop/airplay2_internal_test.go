@@ -16,9 +16,11 @@ import (
 // session and the stream up in property lists over the encrypted connection, and what it
 // decrypts of the audio is what was written. The session asks for NTP timing, as the open
 // senders do: a receiver with Apple's own PTP renders nothing from a sender that is master of
-// the clock (2026-12-26). Under NTP it is given each frame 1.5 s ahead and a FLUSH that
-// names the first packet, as those senders do. One that refuses NTP, as shairport-sync does,
-// is asked again for PTP and keeps Latency, without the FLUSH.
+// the clock (2026-12-26). Under NTP the session goes as those senders have it: their sender
+// fields and no group, the stream named by the session's id, a sync and the volume before
+// RECORD, each frame 1.5 s ahead and a FLUSH that names the first packet. One that refuses
+// NTP, as shairport-sync does, is asked again for PTP in a group and keeps Latency, without
+// the sync and the volume before RECORD and the FLUSH.
 func TestAirPlay2SessionPlays(t *testing.T) {
 	t.Parallel()
 
@@ -27,11 +29,15 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 		refuseNTP int
 		timing    string
 		latency   time.Duration
+		syncs     int
 		requests  []string
 	}{
-		{"NTP", 0, "NTP", latencyNTP, []string{"SETUP", "SETUP", "RECORD", "FLUSH", "SET_PARAMETER"}},
 		{
-			"PTP where NTP is refused", 501, "PTP", Latency,
+			"NTP", 0, "NTP", latencyNTP, 2,
+			[]string{"SETUP", "SETUP", "SET_PARAMETER", "RECORD", "FLUSH", "SET_PARAMETER"},
+		},
+		{
+			"PTP where NTP is refused", 501, "PTP", Latency, 1,
 			[]string{"SETUP", "SETUP", "SETUP", "RECORD", "SET_PARAMETER"},
 		},
 	} {
@@ -40,6 +46,7 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 
 			speaker := newStandIn(t, true)
 			speaker.refuseNTP = test.refuseNTP
+			speaker.volume = 30
 
 			sender, err := speaker.dial(t, false)
 			if err != nil {
@@ -49,7 +56,9 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 			pcm := ramp(8 * packetFrames)
 
 			sender.Write(pcm, Latency)
-			speaker.wait("the audio", func() bool { return len(speaker.packets) == 8 && len(speaker.syncs) == 1 })
+			speaker.wait("the audio", func() bool {
+				return len(speaker.packets) == 8 && len(speaker.syncs) == test.syncs
+			})
 
 			err = sender.SetVolume(t.Context(), 50)
 			if err != nil {
@@ -71,30 +80,12 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 				t.Errorf("requests %v, want %v", speaker.requests, test.requests)
 			}
 
-			if got := speaker.bodies["SET_PARAMETER"]; got != "volume: -15.000000\r\n" {
-				t.Errorf("volume body %q", got)
+			if got := speaker.params[len(speaker.params)-1]; got != "volume: -15.000000\r\n" ||
+				(test.timing == "NTP") != (speaker.params[0] == "volume: -21.000000\r\n") {
+				t.Errorf("volume bodies %q", speaker.params)
 			}
 
-			// The first SETUP asks for NTP with the timing port; asked again, PTP names this
-			// sender as the timing peer instead.
-			last := len(speaker.setups) - 1
-			asked, session := speaker.setups[0], speaker.setups[last-1]
-			stream := speaker.setups[last]["streams"].([]any)[0].(map[string]any)
-
-			if port, _ := asked["timingPort"].(int64); asked["timingProtocol"] != "NTP" || port == 0 {
-				t.Errorf("first session setup %v", asked)
-			}
-
-			_, hasPort := session["timingPort"]
-			if session["timingProtocol"] != test.timing || session["groupUUID"] == nil ||
-				(test.timing == "PTP") != (session["timingPeerInfo"] != nil && !hasPort) {
-				t.Errorf("session setup %v, want %s timing", session, test.timing)
-			}
-
-			if stream["type"] != int64(96) || stream["ct"] != int64(2) || stream["spf"] != int64(packetFrames) ||
-				stream["sr"] != int64(SampleRate) || len(speaker.shk) != 32 {
-				t.Errorf("stream setup %v", stream)
-			}
+			checkSetups(t, speaker, sender, test.timing)
 
 			slices.SortFunc(speaker.packets, func(a, b heard) int { return int(int16(a.seq - b.seq)) })
 
@@ -126,7 +117,9 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 					t.Errorf("flush %v, first packet seq %d stamp %d", got, first.seq, first.stamp)
 				}
 
-				checkSyncNTP(t, sender, speaker.syncs[0], first.stamp)
+				// The sync before RECORD is the stream's first; the one with the audio is not.
+				checkSyncNTP(t, sender, speaker.syncs[0], first.stamp, syncFirst)
+				checkSyncNTP(t, sender, speaker.syncs[1], first.stamp, 0)
 			} else {
 				checkSyncPTP(t, sender, speaker.syncs[0], first.stamp)
 			}
@@ -136,6 +129,42 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 				t.Errorf("sent again % x", got[:16])
 			}
 		})
+	}
+}
+
+// checkSetups: the session is set up as the open senders set it up, with User-Agent and the
+// fields they give and no group. The first SETUP asks for NTP with the timing port; asked
+// again, PTP names this sender as the timing peer instead, in a group and without those
+// fields, as before. The stream is named by
+// the session's id. The caller holds speaker.mu.
+func checkSetups(t *testing.T, speaker *receiver, sender *Sender, timing string) {
+	t.Helper()
+
+	if agent := speaker.headers["SETUP"].Get("User-Agent"); agent != "AirPlay/550.10" {
+		t.Errorf("User-Agent %q", agent)
+	}
+
+	last := len(speaker.setups) - 1
+	asked, session := speaker.setups[0], speaker.setups[last-1]
+	stream := speaker.setups[last]["streams"].([]any)[0].(map[string]any)
+
+	if port, _ := asked["timingPort"].(int64); asked["timingProtocol"] != "NTP" || port == 0 ||
+		asked["groupUUID"] != nil || asked["sourceVersion"] != "690.7.1" || asked["osName"] != "iPhone OS" ||
+		asked["name"] != "SoundTap" {
+		t.Errorf("first session setup %v", asked)
+	}
+
+	_, hasPort := session["timingPort"]
+	if session["timingProtocol"] != timing || (timing == "PTP") != (session["groupUUID"] != nil) ||
+		(timing == "PTP") != (session["sourceVersion"] == nil) ||
+		(timing == "PTP") != (session["timingPeerInfo"] != nil && !hasPort) {
+		t.Errorf("session setup %v, want %s timing", session, timing)
+	}
+
+	if stream["type"] != int64(96) || stream["ct"] != int64(2) || stream["spf"] != int64(packetFrames) ||
+		stream["sr"] != int64(SampleRate) || len(speaker.shk) != 32 ||
+		stream["streamConnectionID"] != int64(sender.source) {
+		t.Errorf("stream setup %v, session %d", stream, sender.source)
 	}
 }
 
@@ -168,15 +197,16 @@ func TestAirPlay2NTPLead(t *testing.T) {
 			sender.mu.Unlock()
 
 			sender.Write(ramp(packetFrames), test.lead)
-			speaker.wait("the sync", func() bool { return len(speaker.syncs) == 1 })
+			speaker.wait("the sync", func() bool { return len(speaker.syncs) == 2 })
 
 			speaker.mu.Lock()
 			defer speaker.mu.Unlock()
 
-			// The sync names the frame latencyNTP before the first packet, which sounds then:
-			// within a millisecond, as the sender takes the wall clock through its epoch.
+			// The sync with the audio, after the one before RECORD, names the frame latencyNTP
+			// before the first packet, which sounds then: within a millisecond, as the sender
+			// takes the wall clock through its epoch.
 			want := ntp(now.Add(test.sounds - latencyNTP))
-			if at := binary.BigEndian.Uint64(speaker.syncs[0][8:]); max(at, want)-min(at, want) > 1<<32/1000 {
+			if at := binary.BigEndian.Uint64(speaker.syncs[1][8:]); max(at, want)-min(at, want) > 1<<32/1000 {
 				t.Errorf("sync time %x, want %x", at, want)
 			}
 		})
@@ -200,12 +230,12 @@ func TestAirPlay2FlushRefused(t *testing.T) {
 	speaker.wait("the audio", func() bool { return len(speaker.packets) == 2 })
 }
 
-// checkSyncNTP: the classic sync, 20 bytes, the first of the stream, with the time in NTP
-// from the session's clock and the frame sounding then, latencyNTP before the first packet.
-func checkSyncNTP(t *testing.T, sender *Sender, sync []byte, stamp uint32) {
+// checkSyncNTP: the classic sync, 20 bytes, with flags, the time in NTP from the session's
+// clock and the frame sounding then, latencyNTP before the first packet.
+func checkSyncNTP(t *testing.T, sender *Sender, sync []byte, stamp uint32, flags byte) {
 	t.Helper()
 
-	if len(sync) != syncBytes || sync[0] != rtpVersion|syncFirst || sync[1] != typeSync|rtpMarker {
+	if len(sync) != syncBytes || sync[0] != rtpVersion|flags || sync[1] != typeSync|rtpMarker {
 		t.Fatalf("sync packet % x", sync)
 	}
 

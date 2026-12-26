@@ -142,9 +142,11 @@ func (f *fakeSession) lastVolume() int {
 
 // world is everything around a Hub under test.
 type world struct {
-	mu        sync.Mutex
-	now       time.Time
-	sessions  []*fakeSession
+	mu       sync.Mutex
+	now      time.Time
+	sessions []*fakeSession
+	// receivers are the AirPlay receivers dialled, in order.
+	receivers []raop.Receiver
 	dialErr   error
 	instances []mdns.Instance
 	casts     []mdns.Instance
@@ -239,7 +241,11 @@ func (w *world) failDials(err error) {
 	w.dialErr = err
 }
 
-func (w *world) dial(context.Context, raop.Receiver) (Session, error) { //nolint:ireturn // as Deps.Dial
+func (w *world) dial(_ context.Context, receiver raop.Receiver) (Session, error) { //nolint:ireturn // as Deps.Dial
+	w.mu.Lock()
+	w.receivers = append(w.receivers, receiver)
+	w.mu.Unlock()
+
 	return w.open()
 }
 
@@ -635,6 +641,15 @@ func TestSessionOpensWithSoundAndRests(t *testing.T) {
 	session := playing(t, hub, env, 0)
 	if session.lastVolume() != 30 {
 		t.Fatalf("volume %d before the first sound", session.lastVolume())
+	}
+
+	// The receiver has it from the start too: an AirPlay 2 one is given it before RECORD.
+	env.mu.Lock()
+	dialled := env.receivers[0].Volume
+	env.mu.Unlock()
+
+	if dialled != 30 {
+		t.Fatalf("receiver dialled at volume %d", dialled)
 	}
 
 	err = hub.SetVolume(t.Context(), kitchen, 30, true)

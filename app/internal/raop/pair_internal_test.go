@@ -161,7 +161,9 @@ func pairServer(t *testing.T, conn net.Conn, pin string) []byte {
 		body := make([]byte, mustAtoi(header.Get("Content-Length")))
 		_, _ = io.ReadFull(reader.R, body)
 
-		if line != "POST /pair-setup RTSP/1.0" || header.Get("X-Apple-Hkp") != "4" {
+		// As the open senders pair, whose sessions such a receiver plays.
+		if line != "POST /pair-setup RTSP/1.0" || header.Get("X-Apple-Hkp") != "4" ||
+			header.Get("User-Agent") != "AirPlay/320.20" {
 			t.Errorf("request %q, %v", line, header)
 		}
 
@@ -217,7 +219,7 @@ func TestPairTransient(t *testing.T) {
 
 		go func() { keys <- pairServer(t, far, pin) }()
 
-		got, err := pairSetup(t.Context(), near, "")
+		got, err := pairSetup(t.Context(), near, pairAgent)
 
 		_ = near.Close()
 		want := <-keys

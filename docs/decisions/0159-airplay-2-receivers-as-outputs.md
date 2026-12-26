@@ -40,12 +40,19 @@ when a message comes from the port it goes to, 319 or 320.
   control connection, whose frames from then on are a 2-byte length (at most 1024) and
   ChaCha20-Poly1305 (RFC 8439) with the length as additional data and a counting nonce.
 - **The session.** `SETUP` with a binary property list asks for the timing: NTP with the timing
-  port, or PTP with this speaker's address as the timing peer. The event connection it offers
-  is opened and drained. A second
-  `SETUP` asks for one realtime stream (type 96): ALAC 44100 Hz 16-bit stereo, 352 frames a
-  packet, a random 32-byte key. Then `RECORD`, under NTP the `FLUSH`, the volume as `SET_PARAMETER`, and
-  `POST /feedback` every 2 s as the keep-alive. The rest is ADR 0152's: the ring, the lead,
-  the release when idle, the states of the row.
+  port, or PTP with this speaker's address as the timing peer. Every AirPlay 2 session carries
+  the open senders' `User-Agent`: `AirPlay/550.10`, and `AirPlay/320.20` on pair-setup. Under
+  NTP it goes as they have it: their sender fields (OS, source version, no relay, no
+  statistics) with this speaker's own name and model, and no `groupUUID`; the PTP retry has
+  the group and not those fields, as before. The event connection
+  it offers is opened and read, and what it brings is counted. A second `SETUP` asks for one
+  realtime stream (type 96): ALAC 44100 Hz 16-bit stereo, 352 frames a packet, a random 32-byte
+  key, named by the session id of the URL. Under NTP a first sync and the volume as
+  `SET_PARAMETER` follow before `RECORD`, then the `FLUSH`. Then the volume as `SET_PARAMETER`
+  and `POST /feedback` every 2 s as the keep-alive. The answers to the `SETUP`s and `RECORD`,
+  the receiver's first time question and, at the end, the count of its time questions, resend
+  asks and event bytes are logged. The rest is ADR 0152's: the ring, the lead, the release when
+  idle, the states of the row.
 - **Audio.** Each RTP packet is sealed with ChaCha20-Poly1305 under the stream key, with the
   RTP timestamp and SSRC as additional data and the last 8 bytes of the nonce at the end. Lost
   packets are sent again as the sealed packet behind a type `0xd6` header. Under PTP the sync

@@ -41,12 +41,16 @@ type receiver struct {
 	// refuseNTP is the status a first AirPlay 2 SETUP that asks for NTP timing is answered
 	// with, as shairport-sync answers it with 501; 0 takes NTP.
 	refuseNTP int
+	// volume is the receiver's volume the session is opened with.
+	volume int
 
 	mu       sync.Mutex
 	conn     net.Conn
 	requests []string
 	bodies   map[string]string
 	headers  map[string]textproto.MIMEHeader
+	// params are the SET_PARAMETER bodies, in order.
+	params []string
 	// senderControl is the sender's control port, from its setup.
 	senderControl netip.AddrPort
 	packets       []heard
@@ -119,7 +123,7 @@ func (r *receiver) dial(t *testing.T, authSetup bool) (*Sender, error) {
 
 	addr := netip.MustParseAddrPort(r.listen.Addr().String())
 
-	sender, err := open(t.Context(), Receiver{Addr: addr, AuthSetup: authSetup, AirPlay2: r.airplay2},
+	sender, err := open(t.Context(), Receiver{Addr: addr, AuthSetup: authSetup, AirPlay2: r.airplay2, Volume: r.volume},
 		slog.New(slog.DiscardHandler), r.clock)
 	if err == nil {
 		t.Cleanup(sender.Close)
@@ -173,6 +177,10 @@ func (r *receiver) serve() {
 		r.mu.Lock()
 		r.requests = append(r.requests, method)
 		r.bodies[method], r.headers[method] = string(body), header
+
+		if method == "SET_PARAMETER" {
+			r.params = append(r.params, string(body))
+		}
 		r.mu.Unlock()
 
 		extra, out := "", ""
