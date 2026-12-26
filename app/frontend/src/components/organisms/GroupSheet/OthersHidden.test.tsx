@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../test/render';
 import { multiroomClient, room } from '../../../hooks/testFixtures';
 import * as multiroom from '../../../lib/api/multiroom';
@@ -46,6 +46,8 @@ describe('Others in 1.0', () => {
     vi.mocked(multiroom.getMultiroom).mockResolvedValue([output('airplay', 'Keukenradio')]);
     const view = renderWithI18n(<Others lead={lead} />);
     await waitFor(() => expect(multiroom.getMultiroom).toHaveBeenCalledWith('zolder'));
+    // Let the list come in before looking.
+    await act(async () => {});
     expect(view.container.textContent).toBe('');
   });
 });
