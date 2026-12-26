@@ -589,3 +589,35 @@ func TestATapOnAPlayedEpisodeLeavesItPlayed(t *testing.T) {
 		t.Errorf("after a tap on the played one: %+v, kept %+v", speaker.started, made.heard(feedA)["id-2"])
 	}
 }
+
+// A feed that gives no episode lengths: how far one was heard is not its length. The page
+// showed such an episode as nearly done, and gone on with after the feed dropped it, it
+// counted as heard once it was left again.
+func TestAnEpisodeWithoutALengthKeepsNone(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + strings.Replace(item(1), "<itunes:duration>22:05</itunes:duration>", "", 1)
+	made, speaker, _ := service(t, &feed)
+
+	speaker.hooks.Ask(1, "new:"+feedA)
+	speaker.left = []Played{{Track: speaker.started, Position: 7 * time.Minute}}
+
+	made.absorb()
+
+	if kept := made.heard(feedA)["id-1"]; kept.DurationMs != 0 || kept.PositionMs != (7*time.Minute).Milliseconds() {
+		t.Errorf("kept %+v", kept)
+	}
+
+	// The feed dropped it: it goes on as kept.
+	feed = feedHead + item(2)
+	made.feeds = map[string]cachedFeed{}
+
+	speaker.hooks.Resume(2, feedA, "id-1", 7*time.Minute)
+	speaker.left = []Played{{Track: speaker.started, Position: 9 * time.Minute}}
+
+	made.absorb()
+
+	if kept := made.heard(feedA)["id-1"]; kept.Done || kept.PositionMs != (9*time.Minute).Milliseconds() {
+		t.Errorf("after going on: %+v", kept)
+	}
+}
