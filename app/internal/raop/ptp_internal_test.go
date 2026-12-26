@@ -5,6 +5,10 @@ package raop
 
 import (
 	"encoding/hex"
+	"errors"
+	"net"
+	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -43,5 +47,38 @@ func TestPTPMessages(t *testing.T) {
 		if got := hex.EncodeToString(msg.got); got != msg.want {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, msg.want)
 		}
+	}
+}
+
+// TestDropAll: a socket with the filter takes no packet, so the raw PTP socket is not
+// handed a copy of every UDP packet the speaker gets.
+func TestDropAll(t *testing.T) {
+	t.Parallel()
+
+	if runtime.GOOS != "linux" {
+		t.Skip("the filter is Linux only")
+	}
+
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	err = dropAll(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = conn.WriteTo([]byte("ptp"), conn.LocalAddr())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = conn.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+
+	size, _, err := conn.ReadFrom(make([]byte, 16))
+	if !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("read %d bytes, %v: the filter let a packet through", size, err)
 	}
 }

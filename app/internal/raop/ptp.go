@@ -92,6 +92,11 @@ func startPTP(local, peer netip.Addr, clockID uint64, epoch time.Time) (io.Close
 	}
 
 	raw, _ := conn.(*net.IPConn)
+
+	// The filter spares the copies; the drain empties what came before it, or everything
+	// where it cannot be set.
+	_ = dropAll(raw)
+
 	master := &ptpMaster{
 		conn: raw, peer: &net.IPAddr{IP: peer.AsSlice()}, id: clockID, epoch: epoch, stop: make(chan struct{}),
 	}
@@ -112,10 +117,7 @@ func (m *ptpMaster) Close() error {
 	return nil
 }
 
-// drain throws away what the raw socket is given: a copy of every UDP packet this host
-// gets, which nobody here reads.
-// ponytail: a socket filter that drops it all in the kernel spares the copies, if the CPU
-// they take ever shows.
+// drain throws away what the raw socket is given past its filter, which nobody here reads.
 func (m *ptpMaster) drain() {
 	buf := make([]byte, ptpDrainBytes)
 
