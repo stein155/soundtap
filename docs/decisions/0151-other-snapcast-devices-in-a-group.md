@@ -46,7 +46,9 @@ next to the speakers, and later other kinds of device too.
   *Forget* (`DELETE /api/multiroom/clients/{id}`) for one that is no longer connected. Later
   kinds of output add a kind and their own source of rows; the page and the calls stay.
 - **No latency control.** The leader sets latency only for SoundTap speakers, whose audio chain
-  it measures; another device sets its own in its app.
+  it measures. Another device keeps the latency it has: the read-only control port takes no
+  `Client.SetLatency`, so the Snapcast app's own latency setting does nothing here, and
+  snapclient on a computer takes its own with `--latency`.
 
 ## Consequences
 
