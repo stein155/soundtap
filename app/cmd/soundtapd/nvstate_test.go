@@ -94,6 +94,12 @@ func nvFileReasons() map[string]string {
 			"read by bt.sh and bt-ctl.sh: os/tests/playback/test_bt_output_role.py",
 		"soundtap/lpm-reboot": "machine state: written only after the ST300's processor gave the module up",
 		"soundtap/lpm-resume": "machine state: written only just before the ST300's refusal path reboots the bar",
+		"soundtap/bar-lip-sync": "machine state: the ST300's processor keeps the delay; " +
+			"the file only shows the last one until the processor reports it",
+		"soundtap/selftest.json": "machine state: written a few minutes into a confirmed boot (ADR 0158); " +
+			"lost, the self-test reads as not run",
+		"soundtap/stock-wifi-key": "machine state written by the installer from stock; " +
+			"read once and removed at the first start",
 		"soundtap/st20-eth0": "machine state written by hand from stock's address; " +
 			"read by the init script and app/internal/bco",
 		"soundtap/codec/": "the speaker's own codec script: " +
