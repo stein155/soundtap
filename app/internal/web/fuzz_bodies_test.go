@@ -4,8 +4,6 @@
 package web_test
 
 import (
-	"context"
-	"net"
 	"net/http"
 	"testing"
 )
@@ -69,15 +67,9 @@ var bodyRoutes = []bodyRoute{
 
 // FuzzBodies sends a hostile body to one of bodyRoutes. The speaker answers it, never with
 // 500, and whatever it took leaves it in a state its own backup restores again.
-// A body may name a host (a station's own stream): looking it up fails here, as without network.
+// A body may name a host (a station's own stream): looking it up fails here, as without
+// network (TestMain).
 func FuzzBodies(f *testing.F) {
-	resolver := net.DefaultResolver
-	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
-		return nil, net.UnknownNetworkError("none in this test")
-	}}
-
-	f.Cleanup(func() { net.DefaultResolver = resolver })
-
 	for i, route := range bodyRoutes {
 		f.Add(uint8(i), []byte(route.seed))
 	}

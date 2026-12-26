@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"testing"
 )
@@ -14,6 +15,12 @@ func TestMain(m *testing.M) {
 	// the tests here share through http.DefaultClient: one test's Close broke another's request
 	// in flight. Behind a type without CloseIdleConnections, a Close leaves them alone.
 	http.DefaultTransport = struct{ http.RoundTripper }{http.DefaultTransport}
+	// No test here looks a name up on the network: one a body names (FuzzBodies) fails as it
+	// would without network. Set once, before any test runs: set in a test, it raced with the
+	// dials that earlier tests left running.
+	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
+		return nil, net.UnknownNetworkError("none in this test")
+	}}
 
 	m.Run()
 }

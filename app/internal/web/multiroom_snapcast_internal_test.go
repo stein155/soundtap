@@ -2730,7 +2730,8 @@ func TestPeerDialRefusesLoopbackAliases(t *testing.T) {
 func TestPeerLoopbackResolverSmoke(t *testing.T) {
 	t.Parallel()
 
-	addrs, err := net.DefaultResolver.LookupIPAddr(t.Context(), "localhost.")
+	// The host's own resolver: TestMain puts one without network in net.DefaultResolver.
+	addrs, err := new(net.Resolver).LookupIPAddr(t.Context(), "localhost.")
 	if err != nil {
 		t.Skipf("localhost resolver unavailable: %v", err)
 	}
