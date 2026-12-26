@@ -253,3 +253,38 @@ func TestHouseholdStreamFreesTheSlotOfAClientThatStopsReading(t *testing.T) {
 		return ok
 	})
 }
+
+// The hub stops polling when the last browser leaves, so what it last broadcast grows old.
+// A phone that opens the page hours later must not be shown that as what plays now (a
+// station long stopped, yesterday's volume) until the first fresh poll: with nobody else
+// listening it gets nothing replayed, and the poll it nudges tells it. With someone still
+// listening the last state is fresh, and a newcomer gets it at once.
+func TestHubReplaysNoStateFromWhileNobodyListened(t *testing.T) {
+	t.Parallel()
+
+	hub := newHub(func(context.Context) (snapshot, bool) {
+		return noSnapshot(), false
+	}, slog.New(slog.DiscardHandler))
+
+	frames, stop, _ := hub.subscribe()
+	hub.broadcast([]byte("playing"))
+	<-frames
+	stop()
+	hub.broadcast([]byte("late")) // a poll that was out when the last browser left
+
+	frames, stop, _ = hub.subscribe()
+	if len(frames) > 0 {
+		t.Fatalf("a browser that came back got %q, kept from while nobody listened", <-frames)
+	}
+
+	hub.broadcast([]byte("now"))
+
+	other, stopOther, _ := hub.subscribe()
+	defer stopOther()
+
+	stop()
+
+	if got := string(<-other); got != "now" {
+		t.Fatalf("a browser joining a listened hub got %q, want the latest state", got)
+	}
+}
