@@ -50,6 +50,7 @@ type fakeSession struct {
 	done    chan struct{}
 	closed  atomic.Bool
 	hungUp  atomic.Bool
+	err     error // why it ended, set before done is closed
 	// keeps is what a Cast device says it keeps before it sounds a block; 0 is not said.
 	keeps atomic.Int64
 }
@@ -81,6 +82,8 @@ func (f *fakeSession) SetVolume(_ context.Context, percent int) error {
 func (f *fakeSession) Done() <-chan struct{} { return f.done }
 
 func (f *fakeSession) HungUp() bool { return f.hungUp.Load() }
+
+func (f *fakeSession) Err() error { return f.err }
 
 func (f *fakeSession) Close() { f.closed.Store(true) }
 
@@ -614,6 +617,28 @@ func TestSessionThatEndsSwitchesTheOutputOff(t *testing.T) {
 	row := rowOf(t, hub, kitchen)
 	if row.Member || row.State != StateLost || hub.Active() || env.changes.Load() != 2 {
 		t.Fatalf("row %+v, active %v, changes %d", row, hub.Active(), env.changes.Load())
+	}
+}
+
+// The log says why a session ended, the receiver's doing or the network's: "output lost"
+// alone left an owner's report of an output that switched itself off unexplained.
+func TestTheLogSaysWhyASessionEnded(t *testing.T) {
+	t.Parallel()
+
+	for _, hungUp := range []bool{true, false} {
+		hub, env := newHub(t, "")
+		logged := &lockedLog{}
+		hub.deps.Log = slog.New(slog.NewTextHandler(logged, nil))
+		session := playing(t, hub, env, 0)
+
+		session.hungUp.Store(hungUp)
+		session.err = errors.New("LOAD_FAILED")
+		close(session.done)
+		hub.keep(t.Context())
+
+		if logged.count("err=LOAD_FAILED") != 1 {
+			t.Fatalf("hung up %v: %s", hungUp, logged.out.String())
+		}
 	}
 }
 
