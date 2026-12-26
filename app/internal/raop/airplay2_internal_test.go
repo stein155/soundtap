@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -17,10 +18,11 @@ import (
 // decrypts of the audio is what was written. The session asks for NTP timing, as the open
 // senders do: a receiver with Apple's own PTP renders nothing from a sender that is master of
 // the clock (2026-12-26). Under NTP the session goes as those senders have it: their sender
-// fields and no group, the stream named by the session's id, a sync and the volume before
-// RECORD, each frame 1.5 s ahead and a FLUSH that names the first packet. One that refuses
-// NTP, as shairport-sync does, is asked again for PTP in a group and keeps Latency, without
-// the sync and the volume before RECORD and the FLUSH.
+// fields and no group, the stream named by the session's id, the volume, a sync, the progress
+// and empty metadata before RECORD, a feedback and a FLUSH that names the first packet after,
+// the first packet at timestamp 66150 and each frame 1.5 s ahead. One that refuses NTP, as
+// shairport-sync does, is asked again for PTP in a group and keeps Latency, without any of
+// that.
 func TestAirPlay2SessionPlays(t *testing.T) {
 	t.Parallel()
 
@@ -34,7 +36,10 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 	}{
 		{
 			"NTP", 0, "NTP", latencyNTP, 2,
-			[]string{"SETUP", "SETUP", "SET_PARAMETER", "RECORD", "FLUSH", "SET_PARAMETER"},
+			[]string{
+				"SETUP", "SETUP", "SET_PARAMETER", "SET_PARAMETER", "SET_PARAMETER", "RECORD", "POST", "FLUSH",
+				"SET_PARAMETER",
+			},
 		},
 		{
 			"PTP where NTP is refused", 501, "PTP", Latency, 1,
@@ -112,9 +117,17 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 			}
 
 			if test.timing == "NTP" {
-				if got := speaker.headers["FLUSH"]; got.Get("Range") != "npt=0-" ||
-					got.Get("RTP-Info") != fmt.Sprintf("seq=%d;rtptime=%d", first.seq, first.stamp) {
+				info := fmt.Sprintf("seq=%d;rtptime=%d", first.seq, first.stamp)
+				if got := speaker.headers["FLUSH"]; got.Get("Range") != "npt=0-" || got.Get("RTP-Info") != info ||
+					got.Get("Session") != "0" || first.stamp != 66150 {
 					t.Errorf("flush %v, first packet seq %d stamp %d", got, first.seq, first.stamp)
+				}
+
+				progress := fmt.Sprintf("progress: 66150/66150/%d", 66150+12*60*60*44100)
+				if len(speaker.params) < 3 || speaker.params[1] != progress ||
+					speaker.params[2] != "mlit\x00\x00\x00\x00" || speaker.paramHeaders[2].Get("RTP-Info") != info ||
+					speaker.paramHeaders[2].Get("Session") != "0" {
+					t.Errorf("parameters before RECORD %q, %v", speaker.params, speaker.paramHeaders[2])
 				}
 
 				// The sync before RECORD is the stream's first; the one with the audio is not.
@@ -147,6 +160,10 @@ func checkSetups(t *testing.T, speaker *receiver, sender *Sender, timing string)
 	last := len(speaker.setups) - 1
 	asked, session := speaker.setups[0], speaker.setups[last-1]
 	stream := speaker.setups[last]["streams"].([]any)[0].(map[string]any)
+
+	if device, _ := asked["deviceID"].(string); len(device) != 17 || !strings.ContainsAny(device[1:2], "26AE") {
+		t.Errorf("device id %q is not a local unicast address", device)
+	}
 
 	if port, _ := asked["timingPort"].(int64); asked["timingProtocol"] != "NTP" || port == 0 ||
 		asked["groupUUID"] != nil || asked["sourceVersion"] != "690.7.1" || asked["osName"] != "iPhone OS" ||
@@ -211,6 +228,22 @@ func TestAirPlay2NTPLead(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestAirPlay2NTPTeardown: a session timed by NTP with a receiver that named no session ends
+// with a TEARDOWN of session 0, as the open senders end it.
+func TestAirPlay2NTPTeardown(t *testing.T) {
+	t.Parallel()
+
+	speaker := newStandIn(t, true)
+
+	sender, err := speaker.dial(t, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sender.Close()
+	speaker.wait("the teardown", func() bool { return speaker.headers["TEARDOWN"].Get("Session") == "0" })
 }
 
 // TestAirPlay2FlushRefused: a receiver timed by NTP that answers the FLUSH with an error

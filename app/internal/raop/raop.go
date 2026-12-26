@@ -111,6 +111,9 @@ type Sender struct {
 	latency time.Duration
 	events  net.Conn
 	key     cipher.AEAD
+	// sessionZero is "Session: 0" for the requests the open senders name session 0 in, when
+	// an AirPlay 2 receiver timed by NTP named no session of its own; empty otherwise.
+	sessionZero string
 	// What the receiver did in the session, logged when it ends: the times it asked the
 	// time and for packets again, and the bytes it sent on the event connection.
 	timeAsks, resendAsks, eventBytes atomic.Int64
@@ -330,7 +333,7 @@ func (s *Sender) Close() {
 		select {
 		case <-s.ctl.done:
 		default:
-			_, _ = s.ctl.call(context.Background(), "TEARDOWN", s.url, "", nil)
+			_, _ = s.ctl.call(context.Background(), "TEARDOWN", s.url, s.sessionZero, nil)
 		}
 
 		s.release()

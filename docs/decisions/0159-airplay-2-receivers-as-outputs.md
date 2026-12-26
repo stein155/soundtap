@@ -31,7 +31,8 @@ when a message comes from the port it goes to, 319 or 320.
   (66150 frames) before it sounds, and the sync packets name the frame that far back. The
   output asks the hub for that lead, so it is held that much less; when the leader sounds a
   block sooner than 1.5 s after the Mixer, the receiver plays late by the rest. After `RECORD`
-  a `FLUSH` with `Range: npt=0-` and `RTP-Info` names the first packet. On 2026-12-26 the
+  and a first `POST /feedback`, a `FLUSH` with `Range: npt=0-` and `RTP-Info` names the first
+  packet. On 2026-12-26 the
   same receiver played nothing at all from this speaker under NTP with 0.75 s declared, 0.98 s
   sent ahead and no `FLUSH`. Under PTP, and in classic AirPlay, the latency stays ADR 0152's.
 - **Transient pair-setup.** `POST /pair-setup` with TLV8 records, SRP-6a over the 3072-bit
@@ -42,17 +43,20 @@ when a message comes from the port it goes to, 319 or 320.
 - **The session.** `SETUP` with a binary property list asks for the timing: NTP with the timing
   port, or PTP with this speaker's address as the timing peer. Every AirPlay 2 session carries
   the open senders' `User-Agent`: `AirPlay/550.10`, and `AirPlay/320.20` on pair-setup. Under
-  NTP it goes as they have it: their sender fields (OS, source version, no relay, no
-  statistics) with this speaker's own name and model, and no `groupUUID`; the PTP retry has
-  the group and not those fields, as before. The event connection
-  it offers is opened and read, and what it brings is counted. A second `SETUP` asks for one
-  realtime stream (type 96): ALAC 44100 Hz 16-bit stereo, 352 frames a packet, a random 32-byte
-  key, named by the session id of the URL. Under NTP a first sync and the volume as
-  `SET_PARAMETER` follow before `RECORD`, then the `FLUSH`. Then the volume as `SET_PARAMETER`
-  and `POST /feedback` every 2 s as the keep-alive. The answers to the `SETUP`s and `RECORD`,
-  the receiver's first time question and, at the end, the count of its time questions, resend
-  asks and event bytes are logged. The rest is ADR 0152's: the ring, the lead, the release when
-  idle, the states of the row.
+  NTP it goes as they have it: their sender fields (OS, source version, no relay, no statistics)
+  with this speaker's own name and model, and no `groupUUID`; the PTP retry has the group and
+  not those fields, as before. The event connection it offers is opened and read, and what it
+  brings is counted. A second `SETUP` asks for one realtime stream (type 96): ALAC 44100 Hz
+  16-bit stereo, 352 frames a packet, a random 32-byte key, named by the session id of the URL.
+  Under NTP, in the open senders' order, the volume, a first sync, `progress` and an empty
+  `mlit` item follow before `RECORD`, then a first `POST /feedback` and the `FLUSH`. The first
+  packet's timestamp is 66150, so the frame named as sounding first is 0, and a receiver that
+  names no session is sent `Session: 0` where they send it (metadata, `FLUSH`, `TEARDOWN`). The
+  device id is a random local unicast address. Then the volume as `SET_PARAMETER` and `POST
+  /feedback` every 2 s as the keep-alive. The answers to the `SETUP`s and `RECORD`, the
+  receiver's first time question and, at the end, the count of its time questions, resend asks
+  and event bytes are logged. The rest is ADR 0152's: the ring, the lead, the release when idle,
+  the states of the row.
 - **Audio.** Each RTP packet is sealed with ChaCha20-Poly1305 under the stream key, with the
   RTP timestamp and SSRC as additional data and the last 8 bytes of the nonce at the end. Lost
   packets are sent again as the sealed packet behind a type `0xd6` header. Under PTP the sync

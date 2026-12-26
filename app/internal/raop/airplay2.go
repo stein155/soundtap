@@ -48,6 +48,9 @@ const (
 	// frame, as the open senders give it (66150 frames): one that renders nothing from a
 	// sender with 0.98 s to spare played from one with this (2026-12-26).
 	latencyNTP = 1500 * time.Millisecond
+	// progressEnd is where the progress the open senders give before RECORD ends, in frames
+	// after the first packet: 12 hours, as a stream has no end.
+	progressEnd = 12 * 60 * 60 * SampleRate
 	// agent2 and pairAgent are the User-Agent lines of an AirPlay 2 session and of its
 	// pair-setup: those of the open senders, which such a receiver plays from.
 	agent2    = "User-Agent: AirPlay/550.10\r\n"
@@ -78,9 +81,7 @@ func (s *Sender) handshake2(ctx context.Context, volume int, clock clockFunc) er
 
 	_ = binary.Read(rand.Reader, binary.BigEndian, &ids)
 
-	device := fmt.Sprintf("%02X:%02X:%02X:%02X:%02X:%02X", ids.Device[0], ids.Device[1], ids.Device[2],
-		ids.Device[3], ids.Device[4], ids.Device[5])
-	local := s.local.String()
+	device, local := deviceID(ids.Device), s.local.String()
 
 	// The fields the open senders give, with this sender's own name and model, and no group:
 	// a receiver with Apple's own PTP renders nothing from a session set up otherwise
@@ -130,8 +131,6 @@ func (s *Sender) handshake2(ctx context.Context, volume int, clock clockFunc) er
 		if err != nil {
 			return err
 		}
-	} else {
-		s.latency = latencyNTP
 	}
 
 	err = s.setupStream(ctx)
@@ -140,6 +139,8 @@ func (s *Sender) handshake2(ctx context.Context, volume int, clock clockFunc) er
 	}
 
 	if !ptp {
+		s.ntpStart()
+
 		err = s.beforeRecord(ctx, volume)
 		if err != nil {
 			return err
@@ -154,27 +155,34 @@ func (s *Sender) handshake2(ctx context.Context, volume int, clock clockFunc) er
 		return err
 	}
 
-	return s.flush(ctx)
+	return s.afterRecord(ctx)
 }
 
-// flush is the FLUSH the open senders give a receiver timed by NTP after RECORD: it names the
-// first packet. A receiver that answers it with an error plays without it.
-func (s *Sender) flush(ctx context.Context) error {
-	_, err := s.ctl.call(ctx, "FLUSH", s.url, fmt.Sprintf("Range: npt=0-\r\nRTP-Info: seq=%d;rtptime=%d\r\n",
-		s.seq, s.stamp), nil)
-	if errors.Is(err, errStatus) {
-		s.log.Info("raop receiver refused the flush", "err", err)
+// ntpStart readies a session timed by NTP as the open senders start one: the latency is
+// latencyNTP, the first packet's timestamp is that many frames, so the frame named as
+// sounding first is 0, and a receiver that names no session is named session 0.
+func (s *Sender) ntpStart() {
+	s.mu.Lock()
+	s.latency, s.stamp = latencyNTP, uint32(frames(latencyNTP)) //nolint:gosec // G115: 66150
+	s.mu.Unlock()
 
-		return nil
+	s.ctl.mu.Lock()
+	if s.ctl.session == "" {
+		s.sessionZero = "Session: 0\r\n"
+	}
+	s.ctl.mu.Unlock()
+}
+
+// beforeRecord is what the open senders give a receiver timed by NTP before RECORD, in their
+// order: the volume, a sync that has the first packet sound the latency from now, which the
+// first Write sets right, the progress and an empty item of metadata, both naming the first
+// packet. A receiver that answers one of the parameters with an error plays without it.
+func (s *Sender) beforeRecord(ctx context.Context, volume int) error {
+	err := s.SetVolume(ctx, volume)
+	if s.refusedBeforeRecord(err) {
+		return err
 	}
 
-	return err
-}
-
-// beforeRecord is what the open senders give a receiver timed by NTP before RECORD: a sync
-// that has the first packet sound the latency from now, which the first Write sets right,
-// and the volume.
-func (s *Sender) beforeRecord(ctx context.Context, volume int) error {
 	s.mu.Lock()
 	pkt := packSync(syncFirst, s.stamp-uint32(frames(s.latency)), //nolint:gosec // G115: 66150
 		ntp(s.epoch.Add(s.now().Sub(s.epoch))), s.stamp)
@@ -182,9 +190,45 @@ func (s *Sender) beforeRecord(ctx context.Context, volume int) error {
 	_, _ = s.control.WriteToUDPAddrPort(pkt[:], s.controlTo)
 	s.mu.Unlock()
 
-	err := s.SetVolume(ctx, volume)
+	for _, param := range []struct{ header, body string }{
+		{"Content-Type: text/parameters\r\n", fmt.Sprintf("progress: %d/%d/%d", s.stamp, s.stamp, s.stamp+progressEnd)},
+		{fmt.Sprintf("Content-Type: application/x-dmap-tagged\r\n%sRTP-Info: seq=%d;rtptime=%d\r\n",
+			s.sessionZero, s.seq, s.stamp), "mlit\x00\x00\x00\x00"},
+	} {
+		_, err = s.ctl.call(ctx, "SET_PARAMETER", s.url, param.header, []byte(param.body))
+		if s.refusedBeforeRecord(err) {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// refusedBeforeRecord reports whether err, the answer to a parameter before RECORD, ends the
+// session: an error status does not, and is logged.
+func (s *Sender) refusedBeforeRecord(err error) bool {
 	if errors.Is(err, errStatus) {
-		s.log.Info("raop receiver refused the volume before RECORD", "err", err)
+		s.log.Info("raop receiver refused a parameter before RECORD", "err", err)
+
+		return false
+	}
+
+	return err != nil
+}
+
+// afterRecord is what the open senders give a receiver timed by NTP after RECORD: a first
+// feedback and a FLUSH that names the first packet. A receiver that answers the FLUSH with
+// an error plays without it.
+func (s *Sender) afterRecord(ctx context.Context) error {
+	_, err := s.ctl.call(ctx, "POST", "/feedback", "", nil)
+	if err != nil {
+		return err
+	}
+
+	_, err = s.ctl.call(ctx, "FLUSH", s.url, fmt.Sprintf("Range: npt=0-\r\n%sRTP-Info: seq=%d;rtptime=%d\r\n",
+		s.sessionZero, s.seq, s.stamp), nil)
+	if errors.Is(err, errStatus) {
+		s.log.Info("raop receiver refused the flush", "err", err)
 
 		return nil
 	}
@@ -300,6 +344,17 @@ func (s *Sender) openEvents(ctx context.Context, port uint16) {
 			}
 		}
 	})
+}
+
+// deviceID formats random bytes as the address of a single device, not of a group: locally
+// administered and unicast.
+func deviceID(random [6]byte) string {
+	const group, local = 0x01, 0x02
+
+	random[0] = random[0]&^group | local
+
+	return fmt.Sprintf("%02X:%02X:%02X:%02X:%02X:%02X", random[0], random[1], random[2], random[3], random[4],
+		random[5])
 }
 
 // describe is a property list answer for the log: its keys in order, with the value of each

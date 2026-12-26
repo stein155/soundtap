@@ -49,8 +49,9 @@ type receiver struct {
 	requests []string
 	bodies   map[string]string
 	headers  map[string]textproto.MIMEHeader
-	// params are the SET_PARAMETER bodies, in order.
-	params []string
+	// params and paramHeaders are the SET_PARAMETER bodies and headers, in order.
+	params       []string
+	paramHeaders []textproto.MIMEHeader
 	// senderControl is the sender's control port, from its setup.
 	senderControl netip.AddrPort
 	packets       []heard
@@ -180,6 +181,7 @@ func (r *receiver) serve() {
 
 		if method == "SET_PARAMETER" {
 			r.params = append(r.params, string(body))
+			r.paramHeaders = append(r.paramHeaders, header)
 		}
 		r.mu.Unlock()
 
