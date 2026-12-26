@@ -41,6 +41,8 @@ func TestScrubKeepsWhatIsNotASecret(t *testing.T) {
 		`ssid="Somebody"`:                                   "ssid=<redacted>",
 		"PSK_HEX=00ff00ff":                                  "PSK_HEX= <redacted>",
 		"Associated with SSID 'Elsewhere'":                  "Associated with SSID '<redacted>'",
+		// A custom station's listen key as its whole query.
+		`play station="http://p.ex/hi?f00dcafe1234beef5678"`: `play station="http://p.ex/hi?<redacted>"`,
 	} {
 		if got := red.scrub(line); got != want {
 			t.Errorf("scrub(%q) = %q, want %q", line, got, want)

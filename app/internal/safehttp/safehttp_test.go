@@ -121,6 +121,13 @@ func TestLogURLDropsABareQueryKey(t *testing.T) {
 		"http://p.example/x?1703601234567":                          "http://p.example/x?1703601234567",
 		"http://p.example/x?listen":                                 "http://p.example/x?listen",
 		"http://p.example/x?a1b2c3d4e5f6a7b8=1":                     "http://p.example/x?a1b2c3d4e5f6a7b8=1",
+		"http://p.example/x?QWxhZGRpbjpvcGVuIHNlc2FtZQ==":           "http://p.example/x?<redacted>",
+		"http://p.example/x?A1B2C3-D4E5F6-A7B8C9":                   "http://p.example/x?<redacted>",
+		"http://p.example/x?type=aac&a1b2c3d4e5f6a7b8":              "http://p.example/x?type=aac&<redacted>",
+		"http://p.example/x?a1b2c3d4e5f6a7b8&token=abc":             "http://p.example/x?<redacted>&token=<redacted>",
+		"(see http://p.example/x?a1b2c3d4e5f6a7b8)":                 "(see http://p.example/x?<redacted>)",
+		"http://p.example/p?http://h.ex/x123abc456def":              "http://p.example/p?http://h.ex/x123abc456def",
+		"http://p.example/x?/live/stream128kbps":                    "http://p.example/x?/live/stream128kbps",
 	} {
 		if got := safehttp.LogURL(text); got != want {
 			t.Errorf("LogURL(%q) = %q, want %q", text, got, want)

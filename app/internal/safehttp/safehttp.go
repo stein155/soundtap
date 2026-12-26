@@ -266,9 +266,11 @@ var secretQuery = regexp.MustCompile(`(?i)([?&;](?:[a-z0-9.]*[_-])?` +
 	`(?:partnertok|token|tok|key|apikey|pass|password|passwd|pwd|secret|sig|signature|auth|` +
 	`partnerid|serial)=)[^&#\s"']*`)
 
-// bareQuery is a query that starts with a value of no name, as a premium stream's listen key
-// (stream?<key>), and what follows it: an "=" makes it a name after all.
-var bareQuery = regexp.MustCompile(`\?([^=&#;\s"'\\?]+)(=?)`)
+// bareQuery is a query parameter that is a value of no name, as a premium stream's listen key
+// (stream?<key>): letters, digits, - and _, base64's "=" padding, then the end of the
+// parameter, the URL or the text. A value followed by "=" and more is a name; one with other
+// characters (a path, a URL) is not taken for a key.
+var bareQuery = regexp.MustCompile(`([?&])([0-9A-Za-z_-]{12,}={0,2})([&#;\s"'\\)]|$)`)
 
 // LogURL is text, a URL or a line that holds some, without the user:password@ part of
 // any URL in it and without the values of query parameters that name a credential. A
@@ -358,7 +360,7 @@ func (e privateURLError) Error() string { return e.text }
 func (e privateURLError) Unwrap() error { return e.err }
 
 // RedactQuery is text with the value of every query parameter that names a credential, and
-// a nameless value at the start of a query that reads as a key (pathKey), replaced by
+// every nameless query value that reads as a key (bareQuery, bareKey), replaced by
 // "<redacted>".
 func RedactQuery(text string) string {
 	if !strings.ContainsAny(text, "?&;") {
@@ -367,13 +369,21 @@ func RedactQuery(text string) string {
 
 	text = secretQuery.ReplaceAllString(text, "${1}<redacted>")
 
-	return bareQuery.ReplaceAllStringFunc(text, func(query string) string {
-		if sub := bareQuery.FindStringSubmatch(query); sub[2] == "" && pathKey(sub[1]) {
-			return "?<redacted>"
+	return bareQuery.ReplaceAllStringFunc(text, func(param string) string {
+		sub := bareQuery.FindStringSubmatch(param)
+		if bareKey(sub[2]) {
+			return sub[1] + "<redacted>" + sub[3]
 		}
 
-		return query
+		return param
 	})
+}
+
+// bareKey says whether a nameless query value reads as a key: it holds letters and digits
+// both. A number (a cache-buster) or a word stays.
+func bareKey(value string) bool {
+	return strings.ContainsAny(value, "0123456789") &&
+		strings.ContainsFunc(value, func(r rune) bool { return r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' })
 }
 
 // HTTPStatusError is returned when a fetch gets a non-200 response.
