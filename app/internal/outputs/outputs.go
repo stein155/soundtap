@@ -403,7 +403,8 @@ func (h *Hub) SetMember(output string, member bool) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	if _, kept := h.devices[output]; !kept && !member {
+	_, kept := h.devices[output]
+	if !kept && !member {
 		if _, found := h.foundLocked(output); found {
 			return nil
 		}
@@ -421,6 +422,12 @@ func (h *Hub) SetMember(output string, member bool) error {
 	if member {
 		err = h.refuseOn(dev)
 		if err != nil {
+			if !kept {
+				// It stays a found row: kept, a Bluetooth device would outlive BlueZ's
+				// memory of it unpaired, and never pair when switched on later.
+				delete(h.devices, output)
+			}
+
 			return err
 		}
 	}

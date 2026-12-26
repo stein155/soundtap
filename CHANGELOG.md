@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Group: a Bluetooth speaker or headphones found under *Other devices* that you switch on while another Bluetooth device plays along, or an AirPlay, Cast or Bluetooth device switched on while four play along already, is no longer kept in the list. Before, such a Bluetooth device stayed there after the search, and once you switched the other one off and this one on, it said *Not responding* and did not pair. It now leaves the list with the search, as the other devices found do.
 - Group: a Cast device under *Other devices* that you pause from your phone or from its maker's app now switches off and says *Stopped by the device*, as when you stop it there. Before, the speaker went on counting it as playing along: its row still said it played, no sound came from it, and the speaker kept its own sound late for it until you switched it off by hand.
 - Home and Group pages: a group whose speakers went to standby together now still shows as one group. Before, the speakers showed as separate rooms until the group played again, although they still played together then.
 - SoundTouch 300: the log the speaker saves just before it restarts a bar that stopped answering now holds its last 32 KiB also when the running log had just filled up and started over. Before, the saved log could hold only a few lines, without the silence that caused the restart.
