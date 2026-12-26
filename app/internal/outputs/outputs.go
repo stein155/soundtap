@@ -472,14 +472,13 @@ func (h *Hub) SetVolume(ctx context.Context, output string, percent int, muted b
 		return err
 	}
 
-	// A mute or unmute on the device that the row did not show yet is taken first: whoever
-	// asked did not know of it. While the device's own mute stands, a level asked here (the
-	// slider, the sleep timer's fade) does not lift it; the row's mute button, which asks for
-	// the level the row has, does (owner, 2026-12-26).
-	h.followMute(dev)
-
-	held := dev.followed && dev.Muted && percent != dev.Percent
-	dev.Muted, dev.followed = held || muted, held && !muted
+	// A mute or unmute on the device that the row did not show yet is taken first, and
+	// stands: whoever asked did not know of it, such as a step of the sleep timer's fade.
+	// Otherwise what is asked counts: the slider unmutes a device muted on its own controls
+	// and sends the level, as the row's mute button does (owner, 2026-12-26).
+	if !h.followMute(dev) {
+		dev.Muted, dev.followed = muted, false
+	}
 
 	dev.Percent = percent
 	session, level := dev.session, dev.level()
@@ -596,17 +595,21 @@ type mutes interface {
 }
 
 // followMute takes a mute or unmute the device of dev says it had as the row's own (owner,
-// 2026-12-26). The caller holds mu.
-func (h *Hub) followMute(dev *device) {
+// 2026-12-26), and reports whether the row changed. The caller holds mu.
+func (h *Hub) followMute(dev *device) bool {
 	session, ok := dev.session.(mutes)
 	if !ok {
-		return
+		return false
 	}
 
 	muted, news := session.Muted()
-	if news && muted != dev.Muted {
-		dev.Muted, dev.followed, h.dirty = muted, true, true
+	if !news || muted == dev.Muted {
+		return false
 	}
+
+	dev.Muted, dev.followed, h.dirty = muted, true, true
+
+	return true
 }
 
 // heardAtStart takes in what the session of dev, just opened, says of its device's mute. A

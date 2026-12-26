@@ -1844,27 +1844,18 @@ func TestCastFollowsTheDevicesMute(t *testing.T) {
 		t.Fatalf("row %+v, volume %d", row, session.lastVolume())
 	}
 
-	// Nor does the slider's next step, or a step of the sleep timer's fade.
+	// The slider's next step is the owner's, made with the row muted: it unmutes the device
+	// and sends the level, as the row's mute button and the device's own app do.
 	err = hub.SetVolume(t.Context(), den, 45, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if row := rowOf(t, hub, den); !row.Muted || row.Percent != 45 || session.lastVolume() != 0 {
+	if row := rowOf(t, hub, den); row.Muted || row.Percent != 45 || session.lastVolume() != 45 {
 		t.Fatalf("next step: row %+v, volume %d", row, session.lastVolume())
 	}
 
-	// The row's mute button, which asks for the level it has, unmutes it here; muting it again
-	// leaves the device's mute standing for the rest.
-	err = hub.SetVolume(t.Context(), den, 45, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if row := rowOf(t, hub, den); row.Muted || session.lastVolume() != 45 {
-		t.Fatalf("unmuted here: row %+v, volume %d", row, session.lastVolume())
-	}
-
+	// Muted on the device again, unseen: the mute stands for the rest.
 	session.mute(true)
 
 	err = hub.SetVolume(t.Context(), den, 40, false)
