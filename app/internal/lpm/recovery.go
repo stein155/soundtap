@@ -20,6 +20,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/atomicjson"
 	"github.com/stein155/soundtap/app/internal/oplock"
 	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/safehttp"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
@@ -730,7 +731,7 @@ func (s *session) replay(ctx context.Context, intent *resumeIntent, mark *reboot
 			Podcast: intent.Podcast, Position: intent.Position,
 		}, approve)
 		if played {
-			s.log.Info("lpm resuming after the bar reboot", "slot", intent.Slot, "location", intent.Location)
+			s.log.Info("lpm resuming after the bar reboot", "slot", intent.Slot, "location", intentLogURL(intent))
 
 			return true
 		}
@@ -747,4 +748,14 @@ func (s *session) replay(ctx context.Context, intent *resumeIntent, mark *reboot
 	s.log.Info("lpm not resuming after the bar reboot", "why", why)
 
 	return false
+}
+
+// intentLogURL is the location an intent names, as the log may name it: a podcast's episode
+// without its query, which may carry a private feed's token.
+func intentLogURL(intent *resumeIntent) string {
+	if intent.Podcast.Feed != "" {
+		return safehttp.LogPrivateURL(intent.Location)
+	}
+
+	return safehttp.LogURL(intent.Location)
 }

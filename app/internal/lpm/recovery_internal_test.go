@@ -667,7 +667,8 @@ func TestResumeGoesOnWithAPodcast(t *testing.T) {
 	before.l.ResumeAfterReboot = true
 
 	err := played.PlayPodcast(t.Context(), &podcasts.Track{
-		Feed: feed, Episode: "1", URL: "https://media.example.org/1.mp3?subscriber=s3cr3t", Title: "One", Show: "Broncode",
+		Feed: feed, Episode: "1", URL: "https://media.example.org/1.mp3?subscriber=s3cr3t",
+		Title: "One", Show: "Broncode",
 		Start: startedAt, Duration: time.Hour,
 	}, "resume:"+feed)
 	if err == nil {

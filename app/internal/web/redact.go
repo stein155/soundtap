@@ -308,15 +308,15 @@ func withEscapedSpellings(literals []secretLiteral) []secretLiteral {
 	return out
 }
 
-// scrub is the redaction every byte of a support bundle passes through: the known
-// secrets by value, in one pass so a placeholder is never matched again; then JWTs; then the
-// host names of personal devices, which carry their owner's name; then the query of a
-// podcast's URL, credential assignments and URL userinfo; then network names given as a key; then MAC addresses; then
-// the device names in bluetoothctl's output; then public addresses. Private, loopback and
-// link-local addresses stay: they say how the speaker sees its network, and not where the
-// owner lives. A MAC does say where: the router's BSSID is in public Wi-Fi location
-// databases, so every MAC, the speaker's own and its paired phones' too, becomes a numbered
-// placeholder, also inside an address that stays.
+// scrub is the redaction every byte of a support bundle passes through: the known secrets by
+// value, in one pass so a placeholder is never matched again; then JWTs; then the host names of
+// personal devices, which carry their owner's name; then the query of a podcast's URL, credential
+// assignments and URL userinfo; then network names given as a key; then MAC addresses; then the
+// device names in bluetoothctl's output; then public addresses. Private, loopback and link-local
+// addresses stay: they say how the speaker sees its network, and not where the owner lives. A MAC
+// does say where: the router's BSSID is in public Wi-Fi location databases, so every MAC, the
+// speaker's own and its paired phones' too, becomes a numbered placeholder, also inside an address
+// that stays.
 func (r *redactor) scrub(text string) string {
 	if r.match != nil {
 		text = r.replaceLiterals(text)

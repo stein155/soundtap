@@ -6,6 +6,7 @@ package player
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -33,11 +34,32 @@ func (l *loop) podcastOn() bool { return l.sp.Podcast().Track != nil }
 // logURL is url as the log may name it: without the query of a podcast's episode, which may
 // carry a private feed's token.
 func (l *loop) logURL(url string) string {
-	if l.podcastOn() {
+	if l.private {
 		return safehttp.LogPrivateURL(url)
 	}
 
 	return safehttp.LogURL(url)
+}
+
+// decoderLog is where the decoder's output goes in the log: for an episode, without the query
+// of the address ffmpeg names when it cannot open it.
+func (l *loop) decoderLog(log io.Writer) io.Writer {
+	if l.private {
+		return privateURLs{log}
+	}
+
+	return log
+}
+
+// privateURLs writes text with the query of every URL in it left out.
+// ponytail: per write; ffmpeg writes a line at a time, so a URL split over two writes keeps its
+// query. Buffer lines if a decoder ever writes in pieces.
+type privateURLs struct{ w io.Writer }
+
+func (p privateURLs) Write(data []byte) (int, error) {
+	_, err := io.WriteString(p.w, safehttp.LogPrivateURL(string(data)))
+
+	return len(data), err
 }
 
 // podcastFile is where the episode at address really is. Podcast hosts count downloads over

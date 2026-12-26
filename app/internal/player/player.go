@@ -191,8 +191,11 @@ type loop struct {
 	dead          chan exit
 	noAudio       chan uint64
 	activePlayGen uint64
-	playoutEnd    <-chan struct{}
-	busStart      uint64
+	// private: what plays is a podcast's episode, whose address the log names without its
+	// query. Set when play begins, so a switch on the way does not change it.
+	private    bool
+	playoutEnd <-chan struct{}
+	busStart   uint64
 	// tailAt: when the last UPnP track ran to its end; the Mixer may still be playing it.
 	// The next track of that controller continues behind it instead of flushing it.
 	tailAt time.Time
@@ -758,6 +761,7 @@ func (l *loop) play(ctx context.Context, next state, pick picker, fade time.Dura
 	}
 
 	playGen := begin(src)
+	l.private = src == sourceUPnP && l.podcastOn()
 
 	beganAt := time.Now()
 	l.activePlayGen = playGen
@@ -1042,7 +1046,7 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 
 	cmd, err := start(ctx, l.cfg.DecoderUser, decoder, args...)
 	l.cmd = cmd
-	out := supervise.ChildLog(decoder)
+	out := l.decoderLog(supervise.ChildLog(decoder))
 	diagnostics := &decoderOutput{}
 	cmd.Stdout, cmd.Stderr = out, io.MultiWriter(out, diagnostics)
 
