@@ -317,6 +317,15 @@ func (s *Server) mergePodcasts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, withLists(s.podcasts.Store().State()))
 }
 
+// fitShowName is a show's name as a preset, an alarm or a scene keeps it. It comes from the
+// show's feed or the podcast search, not from the owner, and some run past the 64 characters
+// a preset name may have: refused, the show could go on none of them.
+func fitShowName(name string) string {
+	fit, _ := speaker.FitPreset("", name)
+
+	return fit
+}
+
 // podcastEntry checks a podcast on a preset, an alarm or a backup's preset.
 func podcastEntry(name, art, location string) error {
 	err := speaker.CheckPreset(name, art)

@@ -163,6 +163,10 @@ func (s *Server) setPreset(w http.ResponseWriter, r *http.Request) {
 
 	preset.Slot = slot
 
+	if preset.Source == podcasts.Source {
+		preset.Name = fitShowName(preset.Name)
+	}
+
 	err = speaker.CheckPreset(preset.Name, preset.Logo)
 	if err != nil {
 		s.badRequest(w, err.Error(), nil)

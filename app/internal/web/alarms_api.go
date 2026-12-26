@@ -207,9 +207,12 @@ func checkWakeAlarm(alarm *settings.WakeAlarm) error {
 	return checkItem(alarm.Item)
 }
 
-// checkItem checks what an alarm or a scene plays: what a favorite holds, or a podcast.
+// checkItem checks what an alarm or a scene plays: what a favorite holds, or a podcast. A
+// show's name is cut to what a preset name holds (fitShowName).
 func checkItem(item *speaker.Item) error {
 	if item.Source == podcasts.Source {
+		item.Name = fitShowName(item.Name)
+
 		return podcastEntry(item.Name, item.Art, item.Location)
 	}
 

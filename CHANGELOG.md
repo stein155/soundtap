@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Podcasts: a show whose name is longer than 64 characters can now be put on a preset, an alarm or a scene, under its name cut short. Before, saving it failed.
 - Group: a Cast speaker group playing along under *Other devices* no longer switches itself off with *At a new address* after the speaker that leads the group restarts, while its address shown stayed the same. Such a group takes a new port each time; the speaker now plays to it there. A group whose leading passes to another of its speakers still asks to be switched on once at its new address.
 - Group: switching on a fifth AirPlay or Cast device under *Other devices* now says that at most 4 play along at once, instead of the switch going back off without a word. A device you forget no longer shows up again for a few seconds, and opening the Group page no longer lists devices found the last time it was open, and never switched on, that may have left since: they show up again as soon as the speaker finds them.
 - Settings rows no longer cut their names off on a phone in longer languages, such as *Maximale Lautstärke* in German or *Πληροφορίες για το SoundTap* in Greek: a name that does not fit runs onto a second line.
