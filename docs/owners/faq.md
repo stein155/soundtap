@@ -34,6 +34,7 @@
 [Home Assistant](#i-used-home-assistants-soundtouch-integration) ·
 [Multiroom](#multiroom) ·
 [Phones and computers in a group](#can-a-phone-a-tv-or-a-computer-play-along) ·
+[Other speakers in a group](#can-other-speakers-play-along) ·
 [Remote](#does-my-remote-work) ·
 [Buttons](#what-do-the-buttons-do) ·
 [Bluetooth and AUX](#bluetooth-and-aux) ·
@@ -335,6 +336,8 @@ it needs SoundTap's own BCO app (ADR 0031), which the install puts on it.
 ### Why no Google Cast or Google Home?
 
 Because it cannot be done honestly.
+This is about casting to a SoundTap speaker; the other way round, a SoundTap speaker playing
+along to a Cast device, is in the API only ([Can other speakers play along?](#can-other-speakers-play-along)).
 Google Home only adopts speakers that hold a certificate signed by Google; there is no open
 mode, and faking one is not something SoundTap would ship. Casting itself
 also needs the service's own receiver app, a web page that needs a browser the speaker does not
@@ -428,6 +431,16 @@ can start `snapclient` with `--latency` and the milliseconds to play earlier, fo
 `snapclient --latency 100`. While the group plays, and for an hour after a device you added
 dropped off, the speaker lets every device on your home network connect to it, and lists each
 one on the *Group* page.
+
+### Can other speakers play along?
+
+Not from the app in 1.0. The speaker can play along to AirPlay speakers of other makers, Cast
+devices and Bluetooth speakers, but only through its HTTP API, for those who script it: the
+multiroom calls in the [API reference](api-stability.md). The app does not show these devices,
+and a restart of the speaker switches them off. A Bluetooth speaker or headphones added as
+such a device before 1.0 stay paired to the speaker until you forget them through the API
+(`DELETE /api/devices/{device}/multiroom/clients/{id}`). Phones, TVs and computers with Snapcast play
+along from the app as before ([Can a phone, a TV or a computer play along?](#can-a-phone-a-tv-or-a-computer-play-along)).
 
 ### Does my remote work?
 

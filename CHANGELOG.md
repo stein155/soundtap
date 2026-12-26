@@ -17,7 +17,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Stereo pair: a preset chosen for the second speaker of a pair while it is off, as from the phone widget of that speaker or through the API, now switches the pair on with that preset on its leader, as the preset key on that speaker does; a preset that is empty on the leader is reported as empty. Before, that speaker woke by itself and played the preset alone, on its one side only.
 ### Changed
 
-- Owner pages, website and Google Play listing: what SoundTap promises about multiroom is now worded exactly, on one page, [what works on which model](docs/owners/features.md). Your SoundTap speakers play in sync, each at its own volume, and Snapcast players can play along. A group has no set number of speakers, and a follower that is on the network but cannot reach its leader for five minutes leaves the group. "Multiroom with anything" and "every speaker in sync" are no longer in these texts: SoundTap does not group with speakers that still run Bose's software.
+- Owner pages, website and Google Play listing: what SoundTap promises about multiroom is now worded exactly, on one page, [what works on which model](docs/owners/features.md). Your SoundTap speakers play in sync, each at its own volume, and Snapcast players can play along. A group has no set number of speakers, and a follower that is on the network but cannot reach its leader for five minutes leaves the group. The website's text and the listing no longer say "multiroom with anything" or "every speaker in sync": SoundTap does not group with speakers that still run Bose's software.
 
 ## [v0.1.0-alpha.54] - 2026-12-26
 

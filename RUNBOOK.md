@@ -104,13 +104,11 @@ listed there but need a separate host audio bridge to play through macOS CoreAud
 
 ## AirPlay, Cast and Bluetooth devices
 
-SoundTap 1.0's web page and apps do not offer these; they come back after 1.0. The code and
-the API below keep them. Through the API, the speaker that leads plays to AirPlay speakers of
-other makers, Cast devices and Bluetooth speakers as outputs
-([ADR 0152](docs/decisions/0152-outputs-of-another-kind.md),
+The speaker that leads plays to AirPlay speakers of other makers, Cast devices and Bluetooth
+speakers as outputs ([ADR 0152](docs/decisions/0152-outputs-of-another-kind.md),
 [ADR 0153](docs/decisions/0153-cast-devices-as-outputs.md),
-[ADR 0154](docs/decisions/0154-bluetooth-speakers-as-outputs.md)). It searches while a
-client calls `POST /api/multiroom/find` (AirPlay and Cast, 30 s each call) or
+[ADR 0154](docs/decisions/0154-bluetooth-speakers-as-outputs.md)). It searches while the
+Group page calls `POST /api/multiroom/find` (AirPlay and Cast, 30 s each call) or
 `POST /api/multiroom/bluetooth/find` (Bluetooth, 15 s; what it finds is listed for 30 s). While
 the speaker plays it also searches for an AirPlay or Cast output that is on and away, 10 s
 apart and then less and less often, up to once a minute, and before it calls an output

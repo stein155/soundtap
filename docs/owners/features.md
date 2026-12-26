@@ -18,7 +18,7 @@ model's hardware, and on which build, is in the
 | Apple Home | Yes | Yes | Yes | Yes | As an AirPlay speaker, with volume |
 | Bluetooth | Yes | No | Yes | Yes | ST300: picked over the processor link. One phone at a time: a second paired phone that connects takes over and the first is disconnected |
 | Multiroom (Snapcast) | Yes | Yes | Yes | Yes | SoundTap speakers of any of these models in one group, any of them leading ([multiroom](#multiroom)). ST300: the TV input can be shared with a group |
-| Snapcast players in a group | Yes | Yes | Yes | Yes | The Snapcast app on a phone or TV, or snapclient on a computer, plays along with the group ([multiroom](#multiroom)) |
+| Other devices in a group | Yes | Yes | Yes | Yes | Under *Other devices* on the Group page: the Snapcast app or snapclient. AirPlay speakers of other makers, Cast devices and Bluetooth speakers play along through the API only, not from the app in 1.0 |
 | Stereo pair | Yes | Yes | Yes | Yes | Any two SoundTap speakers, also of different models |
 | UPnP/DLNA renderer and media-server browsing | Yes | Yes | Yes | Yes | |
 | Presets | Yes | Yes | Yes | Yes | Radio, podcasts, Spotify and media-server items, and scenes. All but media-server presets can be copied to your other speakers |
@@ -61,10 +61,9 @@ no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and 
 - **In sync.** Each follower plays in step with the leader: SoundTap measures every speaker's
   audio chain and corrects for it ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md#sync-from-each-speakers-measured-audio-chain)).
   It promises no figure in milliseconds.
-- **Snapcast players.** The Snapcast app on a phone or TV, or `snapclient` on a computer, plays
+- **Snapcast players.** The Snapcast app on an Android phone or TV, or `snapclient` on a computer, plays
   along with the group, at the volume and mute you set on the Group page. The app cannot be
-  shifted; `snapclient` can, with `--latency`. Other devices join only as Snapcast players,
-  never as the leader.
+  shifted; `snapclient` can, with `--latency`. Speakers of other makers never lead a group.
 - **When the network drops.** A follower that loses the leader goes silent within about a second and
   plays again when the stream comes back. After five minutes in which the follower is on the
   network but cannot reach the leader at all, it leaves the group and goes to standby; an outage
