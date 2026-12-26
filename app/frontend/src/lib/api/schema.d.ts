@@ -2007,7 +2007,14 @@ export interface paths {
                         "application/json": Record<string, never>;
                     };
                 };
-                /** @description Group audio unavailable. */
+                /** @description The speaker at ip did not take the invitation, for example because it leads a group of its own; the message names its answer. */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description This speaker does not know its own address to give the other one. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -2069,7 +2076,7 @@ export interface paths {
                         "application/json": Record<string, never>;
                     };
                 };
-                /** @description This speaker leads a group; ungroup first. */
+                /** @description This speaker leads a group (ungroup it first), the speaker at host follows another one (group with its leader), or a later follow or leave replaced this one. */
                 409: {
                     headers: {
                         [name: string]: unknown;
