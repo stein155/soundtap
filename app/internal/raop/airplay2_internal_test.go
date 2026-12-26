@@ -66,11 +66,21 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 	slices.SortFunc(speaker.packets, func(a, b heard) int { return int(int16(a.seq - b.seq)) })
 
 	first := speaker.packets[0]
-	for i, pkt := range speaker.packets {
-		at := i * packetPCM
-		if pkt.stamp != first.stamp+uint32(i*packetFrames) || !bytes.Equal(pkt.pcm, pcm[at:at+packetPCM]) {
-			t.Fatalf("packet %d: stamp %d, or its audio is not what was written", i, pkt.stamp)
+	nonces := map[string]bool{}
+
+	for index, pkt := range speaker.packets {
+		at := index * packetPCM
+		if pkt.stamp != first.stamp+uint32(index*packetFrames) || !bytes.Equal(pkt.pcm, pcm[at:at+packetPCM]) {
+			t.Fatalf("packet %d: stamp %d, or its audio is not what was written", index, pkt.stamp)
 		}
+
+		// One key seals the whole stream, so no two packets may share a nonce.
+		nonce := string(pkt.raw[len(pkt.raw)-audioNonce:])
+		if nonces[nonce] {
+			t.Fatalf("packet %d reuses nonce % x", index, nonce)
+		}
+
+		nonces[nonce] = true
 	}
 
 	// The sync: 28 bytes, the first of the stream, the time in PTP nanoseconds from the clock
@@ -98,4 +108,21 @@ func TestAirPlay2SessionPlays(t *testing.T) {
 		!bytes.Equal(got[resentHeader:], lost.raw) {
 		t.Errorf("sent again % x", got[:16])
 	}
+}
+
+// TestAirPlay2CloseReleases: closing the session closes its PTP clock and its event
+// connection too, so neither outlives it.
+func TestAirPlay2CloseReleases(t *testing.T) {
+	t.Parallel()
+
+	speaker := newStandIn(t, true)
+
+	sender, err := speaker.dial(t, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	speaker.wait("the event connection", func() bool { return speaker.events })
+	sender.Close()
+	speaker.wait("the clock and the events closed", func() bool { return speaker.clockClosed && speaker.eventsClosed })
 }

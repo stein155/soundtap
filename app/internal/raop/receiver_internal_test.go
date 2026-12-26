@@ -49,11 +49,13 @@ type receiver struct {
 	packets       []heard
 	syncs         [][]byte
 	resent        [][]byte
-	// What an AirPlay 2 session sets up: both SETUP bodies, the audio key and whether the
-	// sender connected to the event port.
-	setups []map[string]any
-	shk    []byte
-	events bool
+	// What an AirPlay 2 session sets up: both SETUP bodies, the audio key, whether the
+	// sender connected to the event port, and whether it closed that and its clock again.
+	setups       []map[string]any
+	shk          []byte
+	events       bool
+	eventsClosed bool
+	clockClosed  bool
 }
 
 // heard is one audio packet as it arrived.
@@ -264,6 +266,10 @@ func (r *receiver) setUp2(body []byte) string {
 				r.mu.Unlock()
 
 				_, _ = io.Copy(io.Discard, conn)
+
+				r.mu.Lock()
+				r.eventsClosed = true
+				r.mu.Unlock()
 			}
 		}()
 
@@ -293,10 +299,22 @@ func mustPlist(t *testing.T, value any) string {
 	return string(data)
 }
 
-// clock stands in for PTP, which the tests cannot send without CAP_NET_RAW.
-func (*receiver) clock(netip.Addr, netip.Addr, uint64, time.Time) (io.Closer, error) {
-	return io.NopCloser(nil), nil
+// clock stands in for PTP, which the tests cannot send without CAP_NET_RAW, and records
+// that the session closes it.
+func (r *receiver) clock(netip.Addr, netip.Addr, uint64, time.Time) (io.Closer, error) {
+	return closer(func() error {
+		r.mu.Lock()
+		r.clockClosed = true
+		r.mu.Unlock()
+
+		return nil
+	}), nil
 }
+
+// closer is a Close that runs a function.
+type closer func() error
+
+func (c closer) Close() error { return c() }
 
 // open decrypts an AirPlay 2 audio packet in place and returns it as a classic one.
 func (r *receiver) open(pkt []byte) ([]byte, bool) {
