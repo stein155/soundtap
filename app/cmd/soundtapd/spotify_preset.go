@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -65,7 +66,7 @@ func (p *presetLoad) start() time.Time {
 // stoppedEarly reports whether librespot's stop came while the preset was still loading
 // and not yet retried. librespot can accept a load and then stop it at once ("failed
 // filling up next_track during stopping"); the same press a moment later plays.
-// The first such stop asks for one more load; a second stop releases the source.
+// The first such stop asks for one more load; a second one shows it failed (stoppedAgain).
 func (p *presetLoad) stoppedEarly() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -75,6 +76,21 @@ func (p *presetLoad) stoppedEarly() bool {
 	}
 
 	p.retried = true
+
+	return true
+}
+
+// stoppedAgain reports, once, whether librespot's stop came while the preset was still
+// loading after its one retry: it is not going to start.
+func (p *presetLoad) stoppedAgain() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	if !p.pendingLocked() || p.abandoned || !p.retried {
+		return false
+	}
+
+	p.at = time.Time{}
 
 	return true
 }
@@ -140,20 +156,12 @@ func wireSpotify(ctx context.Context, a *audioWiring, tap *audioTap) {
 	speaker.OnVolume(func(int) { wakeBluetooth(btWakeFIFO) })
 
 	presets := newPresetLoad(nil)
-	retry := wireSpotifyPresets(ctx, speaker, spot, presets, log)
+	retry, fail := wireSpotifyPresets(ctx, speaker, spot, presets, log)
 	webSrv.AttachSpotify(web.SpotifyHooks{
 		Client:  spot,
 		Account: account,
 		Claim:   spotifyClaim(ctx, speaker, spot, presets, log),
-		Stop: func(source string) bool {
-			if source != sourceSpotify || !presets.stoppedEarly() {
-				return true
-			}
-
-			go retry()
-
-			return false
-		},
+		Stop:    spotifyStop(presets, retry, fail),
 	})
 	// Pause librespot rather than kill it when another source takes over: a killed
 	// librespot has to log in again, which made every Spotify preset a cold start.
@@ -174,6 +182,48 @@ func wireSpotify(ctx context.Context, a *audioWiring, tap *audioTap) {
 	})
 }
 
+// spotifyStop decides about librespot's stop: a preset it stopped before it started is
+// loaded once more, and shown as failed when it stops again; any other stop releases the
+// source. It reports whether to release.
+func spotifyStop(presets *presetLoad, retry, fail func()) func(source string) bool {
+	return func(source string) bool {
+		if source != sourceSpotify {
+			return true
+		}
+
+		switch {
+		case presets.stoppedEarly():
+			go retry()
+		case presets.stoppedAgain():
+			go fail()
+		default:
+			return true
+		}
+
+		return false
+	}
+}
+
+// What a Spotify preset that cannot start shows, in the speaker's few words (now playing's
+// failReason, which the app words).
+const (
+	spotifyNotSignedIn = "not signed in"
+	spotifyNoSession   = "cannot connect"
+	spotifyDidNotStart = "did not start"
+)
+
+// spotifyFailure is why a preset's load failed, in those words.
+func spotifyFailure(err error) string {
+	switch {
+	case errors.Is(err, spotify.ErrNotAuthenticated):
+		return spotifyNotSignedIn
+	case errors.Is(err, spotify.ErrNotConnected):
+		return spotifyNoSession
+	default:
+		return spotifyDidNotStart
+	}
+}
+
 // spotifyPauseTimeout bounds the pause sent to librespot when another source takes over.
 const spotifyPauseTimeout = 2 * time.Second
 
@@ -182,12 +232,12 @@ const spotifyPauseTimeout = 2 * time.Second
 // again, or is restarted, before it takes the load.
 const spotifyLoadTimeout = 30 * time.Second
 
-// wireSpotifyPresets loads a Spotify preset on request and drops it again if it never
-// starts or was left before it did. It returns the retry for a load librespot stopped
-// before it started.
+// wireSpotifyPresets loads a Spotify preset on request and shows it as failed if it never
+// starts. It returns the retry for a load librespot stopped before it started, and what
+// shows that load as failed when librespot stops it again.
 func wireSpotifyPresets(
 	ctx context.Context, speaker *speakerstate.Speaker, spot *spotify.Client, presets *presetLoad, log *slog.Logger,
-) func() {
+) (func(), func()) {
 	var mu sync.Mutex
 
 	var last [2]string // track, context of the newest load
@@ -208,8 +258,16 @@ func wireSpotifyPresets(
 			presets.clear()
 			log.Warn("spotify preset retry", "err", err)
 
-			_ = speaker.ReleaseSource(ctx, sourceSpotify)
+			speaker.FailSource(sourceSpotify, cmp.Or(track, contextURI), spotifyFailure(err))
 		}
+	}
+
+	fail := func() {
+		mu.Lock()
+		uri := cmp.Or(last[0], last[1])
+		mu.Unlock()
+		log.Warn("spotify preset stopped again before it started", "uri", uri)
+		speaker.FailSource(sourceSpotify, uri, spotifyDidNotStart)
 	}
 
 	speaker.OnSpotifyPreset(func(uri string) {
@@ -237,7 +295,7 @@ func wireSpotifyPresets(
 			presets.clear()
 			log.Warn("spotify preset", "uri", uri, "err", err)
 
-			_ = speaker.ReleaseSource(ctx, sourceSpotify) // don't show a preset that never starts
+			speaker.FailSource(sourceSpotify, uri, spotifyFailure(err))
 
 			return
 		}
@@ -254,12 +312,12 @@ func wireSpotifyPresets(
 			if presets.unclaimed(loadStamp) {
 				log.Warn("spotify preset never started", "uri", uri)
 
-				_ = speaker.ReleaseSource(ctx, sourceSpotify)
+				speaker.FailSource(sourceSpotify, uri, spotifyDidNotStart)
 			}
 		}()
 	})
 
-	return retry
+	return retry, fail
 }
 
 // spotifyClaim keeps a preset the user already left from starting late and taking the amp back.

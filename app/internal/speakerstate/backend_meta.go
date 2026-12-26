@@ -197,6 +197,28 @@ func (s *Speaker) setPaused(source string, paused, disconnected bool) {
 	}
 }
 
+// FailSource shows src, still waiting to play location, as failed, with why in a few words:
+// a Spotify preset that cannot start. Unlike ReleaseSource it keeps the speaker on, as a
+// station or a podcast that does not start does: standby says nothing, and it dismisses a
+// ringing alarm before its fallback tone. Another selection since is left alone.
+func (s *Speaker) FailSource(src, location, reason string) {
+	s.lock()
+
+	if s.source != src || s.location != location || s.playStatus != stateBuffering {
+		s.unlock()
+
+		return
+	}
+
+	s.playStatus, s.failedGen, s.failReason = stateStop, s.playGen, reason
+	notify := s.onPlayChange
+	s.unlock()
+
+	if notify != nil {
+		notify()
+	}
+}
+
 // ReleaseSource is called when an external source stops (AirPlay/BT/Spotify session
 // ends). It only acts if src still owns the amp; a late stop cannot clobber a newer source.
 //

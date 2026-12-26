@@ -7234,7 +7234,7 @@ export interface components {
             };
             /** @description This selection ended without ever playing. */
             failed?: boolean;
-            /** @description A few words on why a failed selection failed (DNS lookup failed, cannot connect, TLS failed, no stream address); the speaker may still be retrying it in the background. */
+            /** @description A few words on why a failed selection failed (DNS lookup failed, cannot connect, TLS failed, no stream address; for a Spotify preset not signed in, cannot connect or did not start); the speaker may still be retrying a station in the background. */
             failReason?: string;
         };
         StoredPreset: {

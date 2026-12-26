@@ -16,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Alarms: an alarm that plays Spotify, or a preset holding Spotify, now sounds its alarm tone when Spotify cannot start, for example when no Spotify account is signed in on the speaker or the network is down. Before, the speaker turned itself off at once and the alarm made no sound at all. A Spotify preset that cannot start now stays on the screen as not working, and the app says why, as for a radio station that does not start, instead of the speaker going off without a word.
 - SoundTouch 300: a sleep timer now keeps running when the bar restarts itself and plays on what it played. Before, the timer was lost in the restart and the music played on all night. A timer that ran out during the restart leaves the speaker off.
 - SoundTouch 20 and 30: the display stays dim while the sleep timer fades the music out, also on a speaker that follows the one with the timer. Before, each step of the fade lit the display up with the volume, for the whole last half minute and half a minute after.
 - A settings backup downloaded while a podcast episode played now restores (`POST /api/restore`). Once the speaker remembered 200 episodes, a backup taken during an episode it had not kept yet carried one too many, and the whole restore was refused with *too many podcasts followed*. The backup now leaves out the oldest episode, and backups made that way before restore without it.
