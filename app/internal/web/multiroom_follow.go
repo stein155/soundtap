@@ -103,7 +103,7 @@ func (s *Server) groupEnv() multiroom.Env {
 func (s *Server) offline(ctx context.Context) bool {
 	info, err := s.backend.Info(ctx)
 
-	return err == nil && info.IP == ""
+	return err == nil && info != nil && info.IP == ""
 }
 
 // joinLeaderTries bounds joinLeaderGroup: a client the leader has never seen is only
