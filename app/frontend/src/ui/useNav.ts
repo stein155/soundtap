@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { useWindowDimensions } from 'react-native';
+import { useViewport } from './viewport';
 import { isTV } from './tv';
 
 // Where the menu is (choice 33): a drawer behind the menu button on a phone, a rail of icons
@@ -25,6 +25,6 @@ export function navMode(width: number, height: number): NavMode {
 }
 
 export function useNav(): NavMode {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useViewport();
   return navMode(width, height);
 }
