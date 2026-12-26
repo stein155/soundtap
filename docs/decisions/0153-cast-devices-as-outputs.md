@@ -83,6 +83,21 @@ per session.
 - **The volume is the device's own** (`SET_VOLUME` level; 0 mutes), as an AirPlay receiver's
   is, set at the start of each session to the row's volume, 20 % for a new one, before the
   stream is loaded, so the device never sounds at the volume it had.
+- **A mute on the device is followed** (owner, 2026-12-26). The device's own controls (its
+  maker's app, a phone's cast notification, a voice) may mute or unmute it, and its
+  `RECEIVER_STATUS` says so (`volume.muted`). A session that starts on a muted device sets the
+  level and leaves the mute. While a session runs, each change the device reports of itself
+  (`requestId` 0; the answer to a volume the session set is not taken for one) becomes the
+  row's mute, which the Group page shows within a second and the outputs file keeps. While
+  the device's own mute stands, a level asked here, by the slider or the sleep timer's fade,
+  is kept for the row and does not unmute it: only the row's mute button does, and the
+  level reaches the device with that unmute or at the next session. A mute or unmute asked
+  on the row while a session connects is the owner's and comes after what the device said
+  at its start. A row whose mute last came from the device leaves the device's mute as it
+  is at the next session, so an unmute there while nothing played is followed then; after
+  a restart of soundtapd a muted row mutes the device again, the side that makes no sound.
+  A mute or unmute on the device while no session runs shows only at the next session. The
+  level is not read back.
 
 ## Consequences
 

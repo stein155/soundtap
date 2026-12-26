@@ -321,6 +321,7 @@ func (h *Hub) keep(ctx context.Context) {
 		}
 
 		h.step(ctx, dev, flowing, now)
+		h.followMute(dev)
 
 		if dev.session != nil && dev.Kind == multiroom.KindCast {
 			dev.state = dev.castState(sound)
@@ -425,7 +426,14 @@ func (h *Hub) due(ctx context.Context, dev *device, flowing bool, now time.Time)
 		}
 	case flowing && !now.Before(dev.retry):
 		dev.dialing, dev.state = true, StateConnecting
+
 		output, level := dev.ID, dev.level()
+		dev.dialMuted = dev.Muted
+
+		if dev.followed {
+			level = dev.Percent // the device's own mute stands, whichever it is now
+		}
+
 		open := h.opener(&dev.Device, level)
 
 		timeout := dialTimeout
@@ -635,7 +643,7 @@ func (h *Hub) dial(
 
 	session, err := open(ctx)
 	if err == nil {
-		err = session.SetVolume(ctx, level)
+		err = volumeAtOpen(ctx, output, session, level)
 		if err != nil {
 			session.Close()
 		}
@@ -664,6 +672,7 @@ func (h *Hub) dial(
 		}
 	case err == nil:
 		dev.start(session)
+		h.heardAtStart(dev)
 
 		if now := dev.level(); now != level {
 			// The volume moved while the session opened.
@@ -676,6 +685,16 @@ func (h *Hub) dial(
 	}
 
 	h.look()
+}
+
+// volumeAtOpen sets the volume of output's session, just opened, before any sound. A Cast
+// session set it at its start, leaving a mute the device had (followMute).
+func volumeAtOpen(ctx context.Context, output string, session Session, level int) error {
+	if kindOf(output) == multiroom.KindCast {
+		return nil
+	}
+
+	return session.SetVolume(ctx, level) //nolint:wrapcheck // dial tells the errors apart
 }
 
 // failed takes in a call or a pairing with dev that did not succeed. The caller holds mu.

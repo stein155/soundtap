@@ -190,6 +190,14 @@ type device struct {
 	moved netip.AddrPort
 	// takenScans is the searches in a row that found another device at its address.
 	takenScans int
+	// followed is set while its mute is what the device said of itself (followMute), not
+	// what was asked here: a Cast device's own controls muted or unmuted it. The next
+	// session then leaves the device's mute as it is. A restart forgets it: the row's mute
+	// then counts, the side that makes no sound.
+	followed bool
+	// dialMuted is the row's mute when the last call started: one asked while it connects is
+	// the owner's, and comes before what the device said at the start.
+	dialMuted bool
 	// The delay line: the session is fed the block next, which is hold blocks behind the
 	// newest; fed is false until the first one.
 	hold int
@@ -464,7 +472,16 @@ func (h *Hub) SetVolume(ctx context.Context, output string, percent int, muted b
 		return err
 	}
 
-	dev.Percent, dev.Muted = percent, muted
+	// A mute or unmute on the device that the row did not show yet is taken first: whoever
+	// asked did not know of it. While the device's own mute stands, a level asked here (the
+	// slider, the sleep timer's fade) does not lift it; the row's mute button, which asks for
+	// the level the row has, does (owner, 2026-12-26).
+	h.followMute(dev)
+
+	held := dev.followed && dev.Muted && percent != dev.Percent
+	dev.Muted, dev.followed = held || muted, held && !muted
+
+	dev.Percent = percent
 	session, level := dev.session, dev.level()
 	h.dirty = true // written at the next look: a drag of the slider is one write a second
 	h.mu.Unlock()
@@ -571,6 +588,36 @@ func (h *Hub) IsBluetooth(addr string) bool {
 	_, kept := h.devices[btIDPrefix+strings.ToLower(strings.ReplaceAll(addr, ":", ""))]
 
 	return kept
+}
+
+// mutes is a session whose device says when it is muted or unmuted (cast.Session).
+type mutes interface {
+	Muted() (bool, bool)
+}
+
+// followMute takes a mute or unmute the device of dev says it had as the row's own (owner,
+// 2026-12-26). The caller holds mu.
+func (h *Hub) followMute(dev *device) {
+	session, ok := dev.session.(mutes)
+	if !ok {
+		return
+	}
+
+	muted, news := session.Muted()
+	if news && muted != dev.Muted {
+		dev.Muted, dev.followed, h.dirty = muted, true, true
+	}
+}
+
+// heardAtStart takes in what the session of dev, just opened, says of its device's mute. A
+// mute or unmute asked while it connected is the owner's, and comes after it. The caller
+// holds mu.
+func (h *Hub) heardAtStart(dev *device) {
+	if heard, ok := dev.session.(mutes); ok && dev.Muted != dev.dialMuted {
+		_, _ = heard.Muted()
+	}
+
+	h.followMute(dev)
 }
 
 // refuseOn tells why dev may not be switched on now: the limit is reached, or it is a

@@ -123,6 +123,10 @@ type Session struct {
 	// status said it was paused. Only readLoop touches paused.
 	played atomic.Bool
 	paused bool
+	// muted is whether the device is muted, as it last said; mutedNews is set when that
+	// changed since Muted was last asked.
+	muted     atomic.Bool
+	mutedNews atomic.Bool
 
 	done   chan struct{}
 	ending sync.Once
@@ -163,7 +167,7 @@ func Dial(ctx context.Context, addr netip.AddrPort, percent int) (*Session, erro
 	// A cancelled dial stops waiting for the device: a deadline in the past ends any read.
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Unix(1, 0)) })
 
-	err = session.start(ctx, percent)
+	err = session.start(percent)
 	if !stop() && err == nil {
 		err = fmt.Errorf("start: %w", context.Cause(ctx))
 	}
@@ -263,21 +267,18 @@ func (s *Session) Buffered() (time.Duration, bool) {
 	return buffered, buffered > 0
 }
 
-// SetVolume sets the device's own volume; 0 mutes it.
+// SetVolume sets the device's own volume; 0 mutes it, and any other unmutes it.
 func (s *Session) SetVolume(_ context.Context, percent int) error {
-	muted := percent <= 0
-	if muted {
-		return s.changeVolume(&volume{Level: nil, Muted: &muted})
-	}
+	return s.applyVolume(percent, percent <= 0)
+}
 
-	level := float64(min(percent, percentMax)) / percentMax
+// Muted is whether the device is muted, as it last said, and whether that changed since the
+// last call; the first call after Dial counts as a change. Its own controls may mute or
+// unmute it: its maker's app, a phone's cast notification, a voice.
+func (s *Session) Muted() (bool, bool) {
+	news := s.mutedNews.Swap(false)
 
-	err := s.changeVolume(&volume{Level: &level, Muted: nil})
-	if err != nil {
-		return err
-	}
-
-	return s.changeVolume(&volume{Level: nil, Muted: &muted})
+	return s.muted.Load(), news
 }
 
 // Done is closed when the session has ended: by Close, by the device, or by the network.
@@ -350,6 +351,20 @@ func (s *Session) next(ctx context.Context, stream int64, newer <-chan struct{})
 	return nil, false
 }
 
+// applyVolume sets the device's level, from 1 percent on, and then its mute.
+func (s *Session) applyVolume(percent int, muted bool) error {
+	if percent > 0 {
+		level := float64(min(percent, percentMax)) / percentMax
+
+		err := s.changeVolume(&volume{Level: &level, Muted: nil})
+		if err != nil {
+			return err
+		}
+	}
+
+	return s.changeVolume(&volume{Level: nil, Muted: &muted})
+}
+
 // changeVolume sends one change of the device's volume: a level or a mute, never both.
 func (s *Session) changeVolume(change *volume) error {
 	return s.send(nsReceiver, platformID, &message{Type: setVolume, RequestID: s.requests.Add(1), Volume: change})
@@ -357,7 +372,7 @@ func (s *Session) changeVolume(change *volume) error {
 
 // start is the dialogue up to a media receiver that fetches the stream, within the
 // connection's deadline.
-func (s *Session) start(ctx context.Context, percent int) error {
+func (s *Session) start(percent int) error {
 	err := s.send(nsConnection, platformID, &message{Type: connect})
 	if err != nil {
 		return err
@@ -374,7 +389,10 @@ func (s *Session) start(ctx context.Context, percent int) error {
 	}
 
 	// The volume before anything plays: the device keeps its own from whatever played last.
-	err = s.SetVolume(ctx, percent)
+	// A device muted on its own controls stays muted (owner, 2026-12-26).
+	muted := percent <= 0 || status.Volume.mutedOr(false)
+
+	err = s.applyVolume(percent, muted)
 	if err != nil {
 		return err
 	}
@@ -383,6 +401,9 @@ func (s *Session) start(ctx context.Context, percent int) error {
 	if err != nil {
 		return err
 	}
+
+	s.muted.Store(status.Volume.mutedOr(muted)) // its own controls may have moved since
+	s.mutedNews.Store(true)
 
 	for _, app := range status.Applications {
 		if app.AppID == mediaReceiver {
@@ -629,7 +650,14 @@ func (s *Session) over(got frame, said *incoming) (bool, bool, string) {
 	case got.namespace == nsReceiver && said.Type == "RECEIVER_STATUS":
 		var status receiverStatus
 
-		gone := json.Unmarshal(said.Status, &status) == nil &&
+		read := json.Unmarshal(said.Status, &status) == nil
+		// News only when the device says it of itself: the answer to a volume this session
+		// set may come after it set a newer one.
+		if muted := status.Volume.Muted; read && muted != nil && s.muted.Swap(*muted) != *muted && said.RequestID == 0 {
+			s.mutedNews.Store(true)
+		}
+
+		gone := read &&
 			!slices.ContainsFunc(status.Applications, func(app application) bool { return app.SessionID == s.app })
 
 		return gone, true, "RECEIVER_STATUS without this session's app"
@@ -804,6 +832,15 @@ type volume struct {
 	Muted *bool    `json:"muted,omitempty"`
 }
 
+// mutedOr is whether a device's volume is muted, or otherwise when it does not say.
+func (v volume) mutedOr(otherwise bool) bool {
+	if v.Muted == nil {
+		return otherwise
+	}
+
+	return *v.Muted
+}
+
 type media struct {
 	ContentID   string    `json:"contentId"`
 	ContentURL  string    `json:"contentUrl"`
@@ -828,6 +865,7 @@ type incoming struct {
 
 type receiverStatus struct {
 	Applications []application `json:"applications"`
+	Volume       volume        `json:"volume"`
 }
 
 type application struct {
