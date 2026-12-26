@@ -657,7 +657,9 @@ func (b *mrpBridge) wake(ctx context.Context, cmd mediaremote.Command) error {
 
 	b.idle.Store(int64(slot))
 
-	return b.spk.PlayPreset(ctx, slot) //nolint:wrapcheck // logged as is
+	// The preset's key, as on the speaker: in standby half of a stereo pair hands it to its
+	// pair's leader (ADR 0107), where waking the speaker first played it alone on its one side.
+	return b.spk.Key(ctx, "PRESET_"+strconv.Itoa(slot)) //nolint:wrapcheck // logged as is
 }
 
 // stepPresets plays the next or previous preset when radio or a preset plays and reports the

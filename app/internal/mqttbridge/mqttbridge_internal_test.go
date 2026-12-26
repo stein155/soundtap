@@ -1415,3 +1415,43 @@ func TestVolumeStateIsTheLevelSet(t *testing.T) {
 		t.Fatalf("volume state %q, want 60", v)
 	}
 }
+
+// In standby half of a stereo pair hands a preset to its pair's leader, as its own preset key
+// does (ADR 0107). Chosen in the hub, the preset woke this half first, which then played it
+// alone on its one side.
+func TestPresetInStandbyGoesToThePairsLeader(t *testing.T) {
+	t.Parallel()
+
+	sim := newSimSpeaker(t)
+
+	err := sim.StorePreset(t.Context(), 1, "TUNEIN", "stationurl", "/v1/playback/station/s1", "Radio A", "")
+	if err != nil {
+		t.Fatalf("store preset: %v", err)
+	}
+
+	forwarded := make(chan string, 1)
+
+	sim.OnForwardKey(func(key string, standby bool) bool {
+		if standby {
+			forwarded <- key
+		}
+
+		return standby
+	})
+
+	broker := startBridge(t, sim)
+	broker.send(t, "soundtap/test/preset/set", "Radio A")
+
+	select {
+	case key := <-forwarded:
+		if key != "PRESET_1" {
+			t.Fatalf("forwarded %q, want PRESET_1", key)
+		}
+	case <-time.After(4 * time.Second):
+		t.Fatalf("preset not handed to the leader; speaker %+v", sim.StatusSnapshot())
+	}
+
+	if !sim.StatusSnapshot().Standby {
+		t.Fatal("this half woke by itself")
+	}
+}

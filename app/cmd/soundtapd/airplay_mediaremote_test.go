@@ -9,6 +9,8 @@ import (
 	"encoding/binary"
 	"log/slog"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -43,7 +45,14 @@ func (f *fakeTileSpeaker) PlayPreset(_ context.Context, slot int) error {
 	return nil
 }
 
+// Key records a preset key as the preset played, any other in keys.
 func (f *fakeTileSpeaker) Key(_ context.Context, key string) error {
+	if slot, ok := strings.CutPrefix(key, "PRESET_"); ok {
+		f.played, _ = strconv.Atoi(slot)
+
+		return nil
+	}
+
 	f.keys = append(f.keys, key)
 
 	return nil
@@ -569,5 +578,39 @@ func TestPlayablePresetsAreNoScenes(t *testing.T) {
 	})
 	if !slices.Equal(got, []int{1, 3}) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// Play on the tile in standby starts the preset as its key does: half of a stereo pair hands
+// it to its pair's leader (ADR 0107) and stays in standby until the pair plays, where it woke
+// first and played the preset alone on its one side.
+func TestHomeTileStandbyPresetGoesToThePairsLeader(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	spk := speakerstate.New()
+
+	err := spk.StorePreset(ctx, 1, sourceTuneIn, "station", "s87683", "Qmusic", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var forwarded []string
+
+	spk.OnForwardKey(func(key string, standby bool) bool {
+		if standby {
+			forwarded = append(forwarded, key)
+		}
+
+		return standby
+	})
+
+	bridge := newBridge(spk, spk.NowPlaying, nil, nil, slog.New(slog.DiscardHandler))
+	bridge.handle(ctx, mrpRun("play", mediaremote.TypeSendCommand, 6, mrpCommand(mediaremote.Play)))
+	drainTile(t, bridge)
+
+	if !slices.Equal(forwarded, []string{"PRESET_1"}) || !spk.StatusSnapshot().Standby {
+		t.Fatalf("forwarded %v, standby %v; want PRESET_1 handed to the leader, this half in standby",
+			forwarded, spk.StatusSnapshot().Standby)
 	}
 }

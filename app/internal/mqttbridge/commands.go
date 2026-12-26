@@ -302,7 +302,9 @@ func (b *Bridge) setPower(ctx context.Context, client *mqtt.Client, cache *state
 	cache.publishAlways(client, topics.powerState(), want)
 }
 
-// selectPreset plays the native preset whose name matches the chosen option.
+// selectPreset plays the native preset whose name matches the chosen option, by its key: in
+// standby half of a stereo pair hands it to its pair's leader (ADR 0107), where waking the
+// speaker first played it alone on its one side.
 func (b *Bridge) selectPreset(
 	ctx context.Context, client *mqtt.Client, cache *stateCache, topics topicTree, name string,
 ) {
@@ -319,7 +321,7 @@ func (b *Bridge) selectPreset(
 
 	for _, p := range presets {
 		if p.Name == name {
-			err := b.sp.PlayPreset(ctx, p.Slot)
+			err := b.sp.Key(ctx, "PRESET_"+strconv.Itoa(p.Slot))
 			if err != nil {
 				b.log.Warn("mqtt preset play", "slot", p.Slot, "err", err)
 

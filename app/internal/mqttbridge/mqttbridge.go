@@ -109,7 +109,6 @@ type Speaker interface {
 	Volume(ctx context.Context) (int, error)
 	SetVolume(ctx context.Context, level int) error
 	Key(ctx context.Context, key string) error
-	PlayPreset(ctx context.Context, slot int) error
 }
 
 // muter is a Speaker that knows whether it is muted; only such a speaker gets a mute switch.
