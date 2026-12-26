@@ -16,6 +16,19 @@ export async function getVersion(speaker?: string): Promise<VersionInfo | null> 
   }
 }
 
+// getInstallFailures is how many installs failed on the speaker since soundtapd started
+// (GET /api/health's counters), or null when it does not say (an older speaker) or cannot be
+// reached.
+export async function getInstallFailures(speaker?: string): Promise<number | null> {
+  try {
+    const h = await getJSON<{ counters?: { installFailures?: unknown } }>('/api/health', speaker);
+    const n = h.counters?.installFailures;
+    return typeof n === 'number' ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 // getReleases returns the releases the speaker can update to:
 // { current, updatable, core: {latest, ...} }, with unavailable when the release list could
 // not be reached. Returns null if the speaker is unreachable.

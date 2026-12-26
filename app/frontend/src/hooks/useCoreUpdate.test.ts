@@ -10,6 +10,7 @@ import { version } from './testFixtures';
 import type { VersionInfo } from '../lib/types';
 
 vi.mock('../lib/api', () => ({
+  getInstallFailures: vi.fn(),
   getTrial: vi.fn(),
   getVersion: vi.fn(),
   startCoreUpdate: vi.fn(),
@@ -201,6 +202,105 @@ describe('useCoreUpdate', () => {
     await act(async () => late(version({ version: '0.1.0', os: '0.1.0', updateProgress: 90 })));
     await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_POLL_MS));
     expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+  });
+
+  // The speaker went on without the answer but its install failed: it stays on the release it
+  // ran and counts one more failed install than before the update.
+  it('says a followed install failed once the speaker counts one more failure', async () => {
+    vi.useFakeTimers();
+    let lose: (err: unknown) => void = vi.fn();
+    vi.mocked(api.startCoreUpdate).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        lose = reject;
+      })
+    );
+    vi.mocked(api.getInstallFailures).mockResolvedValueOnce(2).mockResolvedValue(3);
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
+      .mockResolvedValue(core('0.1.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => {
+      void result.current.install();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS / 2));
+    await act(async () => lose(new TypeError('Load failed')));
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    expect(result.current).toMatchObject({ phase: 'error', text: 'coreInstallFailed' });
+  });
+
+  // An older speaker does not count failed installs: the page follows it as before.
+  it('goes on following a speaker that does not count failed installs', async () => {
+    vi.useFakeTimers();
+    let lose: (err: unknown) => void = vi.fn();
+    vi.mocked(api.startCoreUpdate).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        lose = reject;
+      })
+    );
+    vi.mocked(api.getInstallFailures).mockResolvedValue(null);
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
+      .mockResolvedValue(core('0.1.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => {
+      void result.current.install();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS / 2));
+    await act(async () => lose(new TypeError('Load failed')));
+    await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'busy', stage: 'restart' });
+  });
+
+  // The retry of a lost answer reached the speaker after its restart, before it could fetch
+  // the release list (its clock not set yet): it runs the new release all the same.
+  it('follows a speaker that took the update on when the retry finds it not ready', async () => {
+    vi.useFakeTimers();
+    let lose: (err: unknown) => void = vi.fn();
+    vi.mocked(api.startCoreUpdate).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        lose = reject;
+      })
+    );
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
+      .mockResolvedValue(core('0.2.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => {
+      void result.current.install();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS / 2));
+    await act(async () =>
+      lose(Object.assign(new Error('clock not set'), { status: 503, code: 'clock_not_set' }))
+    );
+    expect(result.current.phase).toBe('busy');
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+  });
+
+  // A download that broke off with the speaker still on the release it ran failed there and
+  // then: the page says so at once.
+  it('says a gateway failure at once when the speaker still runs the release it ran', async () => {
+    vi.useFakeTimers();
+    let lose: (err: unknown) => void = vi.fn();
+    vi.mocked(api.startCoreUpdate).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        lose = reject;
+      })
+    );
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
+      .mockResolvedValue(core('0.1.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => {
+      void result.current.install();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS / 2));
+    await act(async () =>
+      lose(
+        Object.assign(new Error('the SoundTap release could not be downloaded'), { status: 502 })
+      )
+    );
+    expect(result.current.phase).toBe('error');
   });
 
   // One that never said so may never have had the request: that is a failure to say.
