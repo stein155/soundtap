@@ -35,6 +35,15 @@ const dock = (update: UpdateRun | null = null) =>
   );
 
 describe('Dock', () => {
+  // A screen reader read only the station's name: not the line under it.
+  it('names the bar that opens the player with both its lines', () => {
+    const bar = dock().getByRole('button', { name: /^Open player/u });
+    const [title, line] = [...bar.querySelectorAll('[dir="auto"]')].map((t) => t.textContent);
+    expect(title).toBe('Radio Foo');
+    expect(line).toBeTruthy();
+    expect(bar).toHaveAccessibleName(`Open player: Radio Foo, ${String(line)}`);
+  });
+
   it('lets the speaker be played and turned up while it does not update', () => {
     const { getByRole, getByText } = dock();
     expect(getByRole('button', { name: 'Volume Kitchen' })).toBeEnabled();
@@ -53,7 +62,7 @@ describe('Dock', () => {
     });
     expect(getByRole('button', { name: 'Volume Kitchen' })).toBeDisabled();
     expect(getByRole('button', { name: /· Kitchen$/u })).toBeDisabled();
-    expect(getByRole('button', { name: 'Speaker: Kitchen' })).toBeEnabled();
+    expect(getByRole('button', { name: /^Speaker: Kitchen/u })).toBeEnabled();
     expect(getAllByText('Updating… 42% done')).toHaveLength(2);
   });
 

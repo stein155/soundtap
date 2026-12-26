@@ -68,6 +68,12 @@ beforeEach(() => {
   });
 });
 
+// The text of an element, its parts together: a line of a show's name and what is left.
+const line =
+  (text: string) =>
+  (_: string, el: Element | null): boolean =>
+    el?.textContent === text && [...el.children].every((c) => c.textContent !== text);
+
 const open = (over: Partial<Parameters<typeof Podcasts>[0]> = {}, lang = 'en') => {
   const on = { back: vi.fn(), play: vi.fn(), playing: vi.fn() };
   renderWithI18n(
@@ -87,10 +93,20 @@ const open = (over: Partial<Parameters<typeof Podcasts>[0]> = {}, lang = 'en') =
 describe('Podcasts', () => {
   it('goes on with an episode, and lists what is new', async () => {
     const on = open();
-    expect(await screen.findByText('Broncode · 18 min left')).toBeInTheDocument();
-    expect(await screen.findByText('De Ochtend · today · 22 min')).toBeInTheDocument();
+    expect(await screen.findByText(line('Broncode · 18 min left'))).toBeInTheDocument();
+    expect(await screen.findByText(line('De Ochtend · today · 22 min'))).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Play Aflevering 12' }));
     expect(on.play).toHaveBeenCalledWith(code, { id: 'b1', title: 'Aflevering 12' });
+  });
+
+  // One line cut short at its end: a long show name, or a long language's words, cut off
+  // the time left. Only the name gives way now.
+  it('keeps what is left of an episode whole after a long show name', async () => {
+    open();
+    const left = await screen.findByText('· 18 min left');
+    expect(left.textContent).not.toContain('Broncode');
+    expect(getComputedStyle(left).flexShrink).toBe('0');
+    expect(getComputedStyle(screen.getByText('Broncode')).textOverflow).toBe('ellipsis');
   });
 
   it('opens a show, plays an episode of it, and goes back', async () => {
@@ -98,6 +114,8 @@ describe('Podcasts', () => {
     const rail = await screen.findByRole('list', { name: 'Your podcasts' });
     await userEvent.click(within(rail).getByRole('button', { name: /De Ochtend/u }));
     expect(await screen.findByText('Usually about 22 minutes')).toBeInTheDocument();
+    // Under the page's title, as its Episodes are: a third level skipped one.
+    expect(screen.getByRole('heading', { name: 'De Ochtend', level: 2 })).toBeInTheDocument();
     expect(screen.getByText('Played')).toBeInTheDocument();
     await userEvent.click(screen.getByText('Kerst komt eraan'));
     expect(on.play).toHaveBeenCalledWith(show, today);

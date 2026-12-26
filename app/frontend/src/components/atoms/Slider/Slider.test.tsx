@@ -50,6 +50,20 @@ describe('Slider', () => {
     expect(onChange).toHaveBeenLastCalledWith(100);
   });
 
+  // A long range such as the delay (-1000 to 1000 ms in steps of 10) took two hundred presses
+  // from end to end; PageUp and PageDown move a tenth of it, as a slider's do.
+  it('moves a tenth of its range with PageUp and PageDown', () => {
+    const onChange = vi.fn();
+    const { getByRole } = render(
+      <Slider value={0} onChange={onChange} label="Delay" min={-1000} max={1000} step={10} />
+    );
+    const el = getByRole('slider');
+    fireEvent.keyDown(el, { key: 'PageUp' });
+    expect(onChange).toHaveBeenLastCalledWith(200);
+    fireEvent.keyDown(el, { key: 'PageDown' });
+    expect(onChange).toHaveBeenLastCalledWith(-200);
+  });
+
   it('works on a negative range such as bass', () => {
     const onChange = vi.fn();
     const { getByRole } = render(

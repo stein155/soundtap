@@ -105,7 +105,9 @@ describe('HomePage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Jazz' }));
     await waitFor(() => expect(api.selectStation).toHaveBeenCalledWith('s9', 'Jazz', ''));
     // The bar names it, over the page it was picked on.
-    expect(await screen.findByRole('button', { name: 'Open player: Jazz' })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: /^Open player: Jazz(?:, |$)/u })
+    ).toBeVisible();
     expect(screen.getByRole('heading', { level: 1, name: 'TuneIn' })).toBeInTheDocument();
   }, 30000);
 
@@ -123,7 +125,9 @@ describe('HomePage', () => {
     api.storePodcastPreset.mockResolvedValue(null);
     render(<App />);
     // The bar names the episode.
-    expect(await screen.findByRole('button', { name: 'Open player: Kerst' })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: /^Open player: Kerst(?:, |$)/u })
+    ).toBeVisible();
     await userEvent.click(await screen.findByRole('button', { name: 'Presets' }));
     const presets = await screen.findByRole('dialog', { name: 'Presets & favorites' });
     // What a held pointer does, from the keyboard.
@@ -141,7 +145,9 @@ describe('HomePage', () => {
   it('stops what plays from the mini bar', async () => {
     api.getNowPlaying.mockResolvedValue(PLAYING);
     render(<App />);
-    expect(await screen.findByRole('button', { name: 'Open player: Radio Foo' })).toBeVisible();
+    expect(
+      await screen.findByRole('button', { name: /^Open player: Radio Foo(?:, |$)/u })
+    ).toBeVisible();
     await userEvent.click(await screen.findByRole('button', { name: /^Stop · /u }));
     await waitFor(() => expect(api.stopPlayback).toHaveBeenCalled());
   }, 30000);

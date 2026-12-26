@@ -707,7 +707,7 @@ describe('App integration', () => {
       'true'
     );
     await userEvent.click(within(speakers).getByRole('radio', { name: /Office/u }));
-    expect(await screen.findByRole('button', { name: 'Speaker: Office' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Speaker: Office/u })).toBeInTheDocument();
   }, 30000);
 
   it('takes a station off the recent list from its sheet', async () => {
@@ -774,13 +774,14 @@ describe('App integration', () => {
       art: '',
     });
     render(<App />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Open player: Radio Foo' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Sleep timer' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Open player: Radio Foo/u }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sleep timer off' }));
     await userEvent.click(await screen.findByRole('menuitemradio', { name: '30 min' }));
     await waitFor(() => expect(api.setSleep).toHaveBeenCalledWith(30, ''));
-    expect(await screen.findByRole('button', { name: 'Sleep timer' })).toHaveTextContent(
-      /\d+ min/u
-    );
+    // Its name is what it shows, the time left too, not only "Sleep timer".
+    expect(
+      await screen.findByRole('button', { name: /^Sleep timer \d+ min$/u })
+    ).toBeInTheDocument();
   }, 30000);
 
   it('says which version each speaker runs, under About in settings', async () => {

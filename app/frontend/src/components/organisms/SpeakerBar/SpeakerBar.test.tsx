@@ -10,10 +10,17 @@ import { SpeakerBar } from '.';
 const line = (now: ReturnType<typeof nowPlaying>) =>
   renderWithI18n(<SpeakerBar lead={room({ now })} members={[]} onPress={vi.fn()} />).getByRole(
     'button',
-    { name: 'Speaker: Kitchen' }
+    { name: /^Speaker: Kitchen/u }
   );
 
 describe('SpeakerBar', () => {
+  // A screen reader read only "Speaker: Kitchen": not what it plays, nor that it was offline
+  // or updating. Its name now holds all the bar shows.
+  it('names its button with its line too', () => {
+    const now = nowPlaying({ source: 'TUNEIN', stationName: 'Jazz24', playStatus: 'PLAY_STATE' });
+    expect(line(now)).toHaveAccessibleName('Speaker: Kitchen, Playing Jazz24');
+  });
+
   it('says what plays', () => {
     const now = nowPlaying({ source: 'TUNEIN', stationName: 'Jazz24', playStatus: 'PLAY_STATE' });
     expect(line(now)).toHaveTextContent('Playing Jazz24');
