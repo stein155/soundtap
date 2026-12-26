@@ -232,6 +232,7 @@ func (s *Server) restoreLists(ctx context.Context, parsed *backup, try func(step
 func (s *Server) importBackup(w http.ResponseWriter, r *http.Request) {
 	// A restore or reset rewrites what an install or update is reading (ADR 0052).
 	if !s.fw.TryLock() {
+		s.log.Info("backup restore refused", "err", "another speaker operation is in progress")
 		apiErrorCode(w, http.StatusConflict, apierror.Busy, "another speaker operation is in progress")
 
 		return
@@ -506,6 +507,7 @@ func (s *Server) restorePresets(ctx context.Context, presets []store.Preset, try
 func (s *Server) factoryReset(w http.ResponseWriter, r *http.Request) {
 	// A restore or reset rewrites what an install or update is reading (ADR 0052).
 	if !s.fw.TryLock() {
+		s.log.Info("factory reset refused", "err", "another speaker operation is in progress")
 		apiErrorCode(w, http.StatusConflict, apierror.Busy, "another speaker operation is in progress")
 
 		return

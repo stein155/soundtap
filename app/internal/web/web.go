@@ -607,12 +607,15 @@ func (s *Server) updateCore(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 	case errors.Is(err, firmware.ErrInstallBusy):
+		s.log.Info("core update refused", "err", err)
 		apiErrorCode(w, http.StatusConflict, apierror.Busy, err.Error())
 	case errors.Is(err, update.ErrNotUpdatable):
+		s.log.Info("core update refused", "err", err)
 		apiError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, update.ErrCoreCurrent):
 		writeJSON(w, http.StatusOK, map[string]string{"status": "current", keyVersion: running})
 	case errors.Is(err, update.ErrClockNotSet):
+		s.log.Info("core update refused", "err", err)
 		apiErrorCode(w, http.StatusServiceUnavailable, apierror.ClockNotSet, update.ErrClockNotSet.Error())
 	case errors.Is(err, release.ErrSignatureInvalid):
 		s.log.Warn("release signature rejected", "err", err)

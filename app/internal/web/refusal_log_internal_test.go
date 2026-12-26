@@ -14,7 +14,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/web/firmware"
 )
 
-// An update or a restore refused because another speaker operation runs answers 409, and
+// An update, a restore or a factory reset refused because another speaker operation runs answers 409, and
 // the support bundle's log says so: the page's message is gone once it is closed.
 func TestABusyUpdateOrRestoreSaysSoInTheLog(t *testing.T) {
 	t.Parallel()
@@ -38,6 +38,7 @@ func TestABusyUpdateOrRestoreSaysSoInTheLog(t *testing.T) {
 	}{
 		{srv.updateCore, "/api/core-update", "core update refused"},
 		{srv.importBackup, "/api/backup", "backup restore refused"},
+		{srv.factoryReset, "/api/factory-reset", "factory reset refused"},
 	} {
 		rec := httptest.NewRecorder()
 		body := strings.NewReader(`{"confirm":true}`)
