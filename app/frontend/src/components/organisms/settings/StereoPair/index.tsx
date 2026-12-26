@@ -20,7 +20,7 @@ import {
   setChannel,
   type Channel,
 } from '../../../../lib/api';
-import { pairCandidates, pairPartner } from '../../../../hooks/stereoPair';
+import { pairCandidates, pairKnown, pairPartner, usePairSides } from '../../../../hooks/stereoPair';
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
 import { StyleSheet, Text, View } from 'react-native';
 import { ChosenEdge } from '../../../../ui/ChosenEdge';
@@ -124,7 +124,11 @@ function useStereoPair(room: Room, rooms: Room[], side: Side, onChanged: () => v
     };
   }, [speaker]);
 
-  const partner = pairPartner(room, rooms);
+  // The first speaker of a pair can lead other speakers too: the partner is the one that
+  // plays one channel.
+  const sides = usePairSides(rooms, channel);
+  const partner = pairPartner(room, rooms, sides);
+  const known = pairKnown(room, rooms, sides);
   const run = async (steps: () => Promise<unknown>) => {
     setBusy(true);
     setError('');
@@ -166,7 +170,7 @@ function useStereoPair(room: Room, rooms: Room[], side: Side, onChanged: () => v
       }
       await setChannel('stereo', speaker);
     });
-  return { channel, partner, busy, error, pair, unpair };
+  return { channel, partner, known, busy, error, pair, unpair };
 }
 
 // Which side this speaker plays, as two halves with the side's letter, and what that leaves
@@ -233,7 +237,7 @@ export function StereoPair({ room, rooms, onChanged }: Props): ReactElement | nu
   const [side, setSide] = useState<Side>('left');
   const candidates = pairCandidates(room, rooms);
   const [pick, setPick] = useState(candidates[0]?.id ?? '');
-  const { channel, partner, busy, error, pair, unpair } = useStereoPair(
+  const { channel, partner, known, busy, error, pair, unpair } = useStereoPair(
     room,
     rooms,
     side,
@@ -241,10 +245,13 @@ export function StereoPair({ room, rooms, onChanged }: Props): ReactElement | nu
   );
   const sideLabel: Record<Side, string> = { left: t('stereo_left'), right: t('stereo_right') };
   const paired = channel === 'left' || channel === 'right';
+  const followers = rooms.filter((r) => r.linkedTo === room.id).length;
 
   // The page was blank until the speaker answered, then filled at once.
   if (channel === undefined) return <SettingsLoading groups={[Math.max(candidates.length, 1)]} />;
   if (channel === null) return null;
+  // Of several speakers grouped with this one, the partner is known once they have answered.
+  if (paired && !known && followers > 1) return <SettingsLoading groups={[1]} />;
   if (paired)
     return (
       <>

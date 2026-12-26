@@ -7,6 +7,7 @@ import { SetMenu } from '../../molecules/SetMenu';
 import { VolumeSlider } from '../../molecules/VolumeSlider';
 import { useI18n } from '../../../lib/i18n';
 import type { Room } from '../../../hooks/useRooms';
+import { pairPartner, usePairSides } from '../../../hooks/stereoPair';
 import type { useGrouping } from '../../../hooks/useGrouping';
 import type { useRoomVolume } from '../../../hooks/useRoomVolume';
 import { Tap } from '../../../ui/Tap';
@@ -68,9 +69,19 @@ function GroupActions({
 // once it plays along, and one button for all of them or to end the group.
 export function Group({ rooms, lead, grouping, volume }: GroupProps): ReactElement {
   const { t } = useI18n();
+  // A stereo pair is one speaker. Its second speaker plays along with the first for good: it
+  // has its own volume here, but is neither switched off nor let go with the others. Half of
+  // another pair cannot join: its first speaker would let its partner go first. A grouped
+  // speaker that has not said which channel it plays counts as half of a pair until it has.
+  const sides = usePairSides(rooms);
+  const partner = pairPartner(lead, rooms, sides);
   // Who can join: online, and not following another leader.
   const free = rooms.filter(
-    (r) => r.id !== lead.id && r.online && (!r.linkedTo || r.linkedTo === lead.id)
+    (r) =>
+      r.id !== lead.id &&
+      r.online &&
+      (!r.linkedTo || r.linkedTo === lead.id) &&
+      (r.id === partner?.id || !pairPartner(r, rooms, sides))
   );
   const joined = free.filter((r) => r.linkedTo === lead.id);
   const joinable = free.filter((r) => r.linkedTo !== lead.id);
@@ -96,17 +107,26 @@ export function Group({ rooms, lead, grouping, volume }: GroupProps): ReactEleme
             first={i === 0}
             picture={<Disc model={r.model} small />}
             name={r.name}
+            note={r.id === partner?.id ? t('stereoPair') : undefined}
             volume={r.volume}
             member={r.linkedTo === lead.id}
-            onToggle={() => {
-              void (r.linkedTo === lead.id ? grouping.unlink(r) : grouping.link(r));
-            }}
+            onToggle={
+              r.id === partner?.id
+                ? undefined
+                : () => {
+                    void (r.linkedTo === lead.id ? grouping.unlink(r) : grouping.link(r));
+                  }
+            }
             onVolume={(v) => volume.setRoomVolume(r, v)}
           />
         ))}
       </SetMenu>
       <Others lead={lead} />
-      <GroupActions grouping={grouping} joinable={joinable} joined={joined} />
+      <GroupActions
+        grouping={grouping}
+        joinable={joinable}
+        joined={joined.filter((r) => r.id !== partner?.id)}
+      />
     </SheetBody>
   );
 }

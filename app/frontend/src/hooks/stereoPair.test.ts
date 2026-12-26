@@ -26,6 +26,25 @@ describe('pairPartner', () => {
     expect(pairPartner(hall, rooms)?.id).toBe('kitchen');
     expect(pairPartner(attic, rooms)).toBeNull();
   });
+
+  it('takes the speaker that plays one channel when the pair leads others too', () => {
+    const [kitchen, study, hall] = [
+      room('kitchen'),
+      room('study', 'kitchen'),
+      room('hall', 'kitchen'),
+    ];
+    const rooms = [kitchen, study, hall];
+    const sides = new Map([
+      ['kitchen', true],
+      ['study', false],
+      ['hall', true],
+    ]);
+    expect(pairPartner(kitchen, rooms, sides)?.id).toBe('hall');
+    expect(pairPartner(study, rooms, sides)).toBeNull();
+    // Hall has not answered, or is away: it may still be the partner, Study is not.
+    expect(pairPartner(kitchen, rooms, new Map([['study', false]]))?.id).toBe('hall');
+    expect(pairPartner(kitchen, rooms, new Map([['kitchen', false]]))).toBeNull();
+  });
 });
 
 describe('pairCandidates', () => {

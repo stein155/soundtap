@@ -8,7 +8,7 @@ import { Icon } from '../../atoms/Icon';
 import { SetMenu } from '../../molecules/SetMenu';
 import { useI18n } from '../../../lib/i18n';
 import { describePlayback } from '../../../lib/playback';
-import { pairPartner } from '../../../hooks/stereoPair';
+import { pairPartner, usePairSides } from '../../../hooks/stereoPair';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import type { SelectedRoom } from '../../../hooks/useSelectedRoom';
 import type { Playback } from '../../../hooks/usePlayback';
@@ -113,6 +113,8 @@ export function Speakers({
   const { t } = useI18n();
   const { rooms, lead } = selected;
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // Half of a pair that leads other speakers too may have lost its partner all the same.
+  const sides = usePairSides(rooms);
   // Read from the rooms each time, so the sheet shows what the speaker does now.
   const menuRoom = rooms.find((r) => r.id === menuFor) ?? null;
   return (
@@ -124,7 +126,7 @@ export function Speakers({
               <SpeakerRow
                 key={room.id}
                 room={room}
-                paired={pairPartner(room, rooms) !== null}
+                paired={pairPartner(room, rooms, sides) !== null}
                 first={i === 0}
                 on={room.id === lead?.id}
                 onSelect={() => {

@@ -15,7 +15,8 @@ const s = StyleSheet.create({ note: wrapNormal });
 
 // One device that can play along, a speaker or another device: its picture, its name with
 // a line on its state under it, and a switch; once it plays along, its own volume under it
-// (with a mute button when onMute is given). What else it offers goes under that.
+// (with a mute button when onMute is given). What else it offers goes under that. Without
+// onToggle there is no switch: the second speaker of a stereo pair plays along for good.
 export function Member({
   picture,
   name,
@@ -34,7 +35,7 @@ export function Member({
   readonly note?: string | undefined;
   readonly member: boolean;
   readonly first: boolean;
-  readonly onToggle: () => void;
+  readonly onToggle?: (() => void) | undefined;
   // Without onVolume, no volume: a device that is not there has none to set.
   readonly volume: number;
   readonly onVolume?: ((v: number) => void) | undefined;
@@ -43,22 +44,31 @@ export function Member({
   readonly children?: ReactNode;
 }): ReactElement {
   const { t } = useI18n();
+  const label = (
+    <>
+      {picture}
+      {note === undefined ? (
+        <Text style={sp.memberName}>{name}</Text>
+      ) : (
+        <View style={sp.text}>
+          <Text style={sp.name}>{name}</Text>
+          <Text style={[sp.nowText, s.note]}>{note}</Text>
+        </View>
+      )}
+    </>
+  );
   return (
     <View style={[sp.member, !first && sp.between]}>
-      <Tap role="switch" checked={member} onPress={onToggle} style={[sp.row, sp.memberRow]}>
-        {picture}
-        {note === undefined ? (
-          <Text style={sp.memberName}>{name}</Text>
-        ) : (
-          <View style={sp.text}>
-            <Text style={sp.name}>{name}</Text>
-            <Text style={[sp.nowText, s.note]}>{note}</Text>
+      {onToggle ? (
+        <Tap role="switch" checked={member} onPress={onToggle} style={[sp.row, sp.memberRow]}>
+          {label}
+          <View aria-hidden style={[sp.switch, member && sp.switchOn]}>
+            <View style={[sp.knob, member && sp.knobOn]} />
           </View>
-        )}
-        <View aria-hidden style={[sp.switch, member && sp.switchOn]}>
-          <View style={[sp.knob, member && sp.knobOn]} />
-        </View>
-      </Tap>
+        </Tap>
+      ) : (
+        <View style={[sp.row, sp.memberRow, sp.offPick]}>{label}</View>
+      )}
       {member && onVolume && (
         <View style={sp.vol}>
           <VolumeSlider
