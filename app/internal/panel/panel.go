@@ -518,10 +518,16 @@ type seenStatus struct {
 	muted, empty, standby bool
 }
 
+// sleepFadeOrigin is the origin of the sleep timer's fade steps (speaker.WithOrigin).
+const sleepFadeOrigin = "sleep"
+
 func (s *seenStatus) overlays(front *Panel, status *speakerstate.StatusSnapshot) {
 	// A level that differs from the one seen in standby is the wake floor's doing, or a
-	// restore: no key pressed it, and stock shows no volume screen for it either.
-	if !status.Standby && !s.standby && s.volume >= 0 && (status.Volume != s.volume || status.Muted != s.muted) {
+	// restore: no key pressed it, and stock shows no volume screen for it either. Nor for
+	// the sleep timer's fade, which steps the level each second while somebody falls
+	// asleep: a screen for each would light the panel up for its whole half minute.
+	changed := status.Volume != s.volume || status.Muted != s.muted
+	if !status.Standby && !s.standby && s.volume >= 0 && changed && status.VolumeOrigin != sleepFadeOrigin {
 		if status.Muted {
 			front.Show(overlayFor, func() *screen.Frame { return notice(screen.IconMute, Text("Muted"), "") })
 		} else {

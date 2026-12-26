@@ -209,7 +209,9 @@ type Speaker struct {
 	// origin is what the change made under the lock came from; unlock logs it with a
 	// volume or mute change and clears it.
 	origin speaker.Origin
-	log    *slog.Logger // nil logs to slog.Default
+	// volumeOrigin is what the last volume or mute change came from (StatusSnapshot).
+	volumeOrigin string
+	log          *slog.Logger // nil logs to slog.Default
 }
 
 // Notification is an audio-notification request the speaker received.
@@ -307,6 +309,9 @@ type StatusSnapshot struct {
 	// IP is the primary LAN address, empty until the network comes up. The LED
 	// loop uses it to tell "connected" from "still associating".
 	IP string
+	// VolumeOrigin is what the last volume or mute change came from, as speaker.WithOrigin
+	// named it ("" for none), so the ST20's panel can leave out the changes nobody made.
+	VolumeOrigin string
 }
 
 // Output is the volume actually heard: 0 while muted.
@@ -390,6 +395,7 @@ func (s *Speaker) statusLocked() StatusSnapshot {
 		EmptySlot:    s.emptySlot,
 		TransportAck: time.Now().Before(s.transportAckUntil),
 		IP:           s.IP,
+		VolumeOrigin: s.volumeOrigin,
 	}
 }
 

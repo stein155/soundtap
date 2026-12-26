@@ -103,10 +103,19 @@ func TestSleepFadeFollowerSavesItsLevelFromBefore(t *testing.T) {
 		t.Fatalf("faded to 12 by the leader: save %d, want the 40 from before", got)
 	}
 
+	// The step is the fade's, which the ST20's panel shows no volume screen for.
+	if got := spk.StatusSnapshot().VolumeOrigin; got != "sleep" {
+		t.Fatalf("the fade step's origin is %q", got)
+	}
+
 	radioDo(t, handler, http.MethodPost, "/api/volume", `{"volume":20}`)
 
 	if got := srv.VolumeToSave(12); got != 12 {
 		t.Fatalf("after a volume set by hand: save %d for 12, want 12", got)
+	}
+
+	if got := spk.StatusSnapshot().VolumeOrigin; got != "web" {
+		t.Fatalf("a volume set by hand comes from %q", got)
 	}
 }
 
@@ -142,5 +151,38 @@ func TestSleepFadeStepSendsTheFollowersLevelFromBefore(t *testing.T) {
 
 	if from != "50" {
 		t.Fatalf("%s = %q, want 50", sleepFromHeader, from)
+	}
+}
+
+// Giving a follower its level back is a step of the fade too: the follower's ST20 panel shows
+// no volume screen for it.
+func TestSleepFadeGivesTheFollowerItsLevelBackAsAFadeStep(t *testing.T) {
+	t.Parallel()
+
+	srv := groupServer(t, settings.Multiroom{DissolveGroups: false, SyncVolume: false}).srv
+
+	var (
+		mu   sync.Mutex
+		from string
+	)
+
+	follower := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			mu.Lock()
+			from = r.Header.Get(sleepFromHeader)
+			mu.Unlock()
+		}
+
+		writeJSON(w, http.StatusOK, map[string]int{"volume": 12})
+	}))
+	t.Cleanup(follower.Close)
+
+	srv.restorePeer(context.Background(), follower.URL, &fadedLevel{from: 50, at: 12, tried: 12})
+
+	mu.Lock()
+	defer mu.Unlock()
+
+	if from != "50" {
+		t.Fatalf("given back with %s = %q, want 50", sleepFromHeader, from)
 	}
 }

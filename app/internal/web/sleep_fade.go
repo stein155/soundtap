@@ -372,7 +372,8 @@ func (s *Server) giveSleepFade(taken *takenFade) {
 	s.restoreDevices(ctx, taken.devices)
 }
 
-// restorePeer gives one follower its level back, within its own timeout.
+// restorePeer gives one follower its level back, within its own timeout. It goes as a fade
+// step (sleepFadeVolume), so the follower's ST20 panel shows no volume screen for it.
 func (s *Server) restorePeer(ctx context.Context, base string, peer *fadedLevel) {
 	ctx, cancel := context.WithTimeout(ctx, sleepPeerTimeout)
 	defer cancel()
@@ -382,7 +383,7 @@ func (s *Server) restorePeer(ctx context.Context, base string, peer *fadedLevel)
 		return
 	}
 
-	err = s.peerNet.post(ctx, base, "/api/volume", map[string]int{"volume": peer.from}, forwardedVolume())
+	err = s.peerNet.post(ctx, base, "/api/volume", map[string]int{"volume": peer.from}, sleepFadeVolume(peer.from))
 	if err != nil {
 		s.log.Info("sleep timer: follower volume not given back", "peer", base, "err", err)
 	}
@@ -404,9 +405,19 @@ func (s *Server) VolumeToSave(level int) int {
 	return level
 }
 
+// sleepStepOrigin is ctx with the fade as its origin when r is a step of the leader's
+// fade (sleepFadeVolume): the ST20's panel shows no volume screen for one.
+func sleepStepOrigin(ctx context.Context, r *http.Request) context.Context {
+	if r.Header.Get(sleepFromHeader) == "" || r.Header.Get(volumeSyncHeader) == "" {
+		return ctx
+	}
+
+	return speaker.WithOrigin(ctx, "sleep", "")
+}
+
 // noteSleepFrom records, for VolumeToSave, the level a leader's fade step set on this speaker
-// and the level from before the fade it sent along. Any other volume request from the API,
-// the leader's giving back included, ends it.
+// and the level from before the fade it sent along. Any other volume request from the API
+// ends it; the leader's giving back leaves the level from before, which saves as itself.
 func (s *Server) noteSleepFrom(r *http.Request, set int) {
 	from, err := strconv.Atoi(r.Header.Get(sleepFromHeader))
 	if err != nil || r.Header.Get(volumeSyncHeader) == "" || from < 0 || from > maxVolume {

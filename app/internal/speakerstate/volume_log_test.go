@@ -101,3 +101,36 @@ func TestSwapVolumeKeepsOthersLevelsAndMutes(t *testing.T) {
 		t.Fatalf("volume %d, muted %v; want 30 and still muted", v, spk.Muted())
 	}
 }
+
+// The status says what the last volume or mute change came from, so the ST20's panel can
+// leave out the sleep timer's fade; a change that moves nothing keeps the one before.
+func TestStatusNamesTheVolumeOrigin(t *testing.T) {
+	t.Parallel()
+
+	spk, _ := newLoggedSpeaker() // 30
+	ctx := t.Context()
+
+	swapped, err := spk.SwapVolume(speaker.WithOrigin(ctx, "sleep", ""), 30, 29)
+	if err != nil || !swapped {
+		t.Fatalf("swap: %v, %v", swapped, err)
+	}
+
+	if got := spk.StatusSnapshot().VolumeOrigin; got != "sleep" {
+		t.Fatalf("after a fade step: origin %q", got)
+	}
+
+	err = spk.SetVolume(speaker.WithOrigin(ctx, "web", "192.0.2.9"), 29) // no change
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := spk.StatusSnapshot().VolumeOrigin; got != "sleep" {
+		t.Fatalf("after no change: origin %q", got)
+	}
+
+	spk.ApplyKey("VOLUME_UP")
+
+	if got := spk.StatusSnapshot().VolumeOrigin; got != "key" {
+		t.Fatalf("after a key: origin %q", got)
+	}
+}

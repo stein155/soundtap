@@ -1179,6 +1179,44 @@ func TestWakeFloorShowsNoVolumeOverlay(t *testing.T) {
 	}
 }
 
+// The sleep timer's fade steps the level each second for half a minute while somebody falls
+// asleep: no volume screen lights the panel for them. A change made by hand still shows.
+func TestSleepFadeShowsNoVolumeOverlay(t *testing.T) {
+	t.Parallel()
+
+	var seen seenStatus
+
+	front := New(time.Second)
+	seen.volume = -1
+
+	shown := func() bool {
+		f, _ := front.Current(time.Now())
+
+		return f != nil
+	}
+
+	var status speakerstate.StatusSnapshot
+
+	status.Volume = 20
+	seen.overlays(front, &status)
+
+	for level := 19; level > 15; level-- {
+		status.Volume, status.VolumeOrigin = level, "sleep"
+		seen.overlays(front, &status)
+	}
+
+	if shown() {
+		t.Fatal("volume overlay shown for the sleep timer's fade")
+	}
+
+	status.Volume, status.VolumeOrigin = 25, "web"
+	seen.overlays(front, &status)
+
+	if !shown() {
+		t.Fatal("no volume overlay for a change made by hand")
+	}
+}
+
 // Message is MessageScreen as pixels, to compare with what Say draws.
 func Message(text string) []byte { return MessageScreen(text).Pix(fullLevel) }
 

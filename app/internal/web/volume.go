@@ -142,6 +142,8 @@ func (s *Server) setVolume(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
 	defer cancel()
 
+	ctx = sleepStepOrigin(ctx, r)
+
 	if body.Source == sourceSpotify && s.spotify != nil {
 		ctx = speaker.WithOrigin(ctx, "spotify", "") // librespot's hook, over loopback
 

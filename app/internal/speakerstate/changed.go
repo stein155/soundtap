@@ -43,6 +43,12 @@ func (s *Speaker) unlock() {
 
 	was, now, origin, log := s.lockedKey, s.stateKey(), s.origin, s.log
 	s.origin = speaker.Origin{}
+	volumeMoved := now.volume != was.volume || now.muted != was.muted
+
+	if volumeMoved {
+		s.volumeOrigin = origin.Name
+	}
+
 	moved := now != was
 	podcastLeft := s.leftPodcastLocked(&s.lockedPodcast)
 	s.mu.Unlock()
@@ -61,7 +67,7 @@ func (s *Speaker) unlock() {
 	}
 
 	// Last: a log write that stalls must not hold up the loops waiting on Changed.
-	if now.volume != was.volume || now.muted != was.muted {
+	if volumeMoved {
 		logVolumeChange(log, &was, &now, origin)
 	}
 }
