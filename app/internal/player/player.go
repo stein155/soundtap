@@ -606,13 +606,11 @@ func decoderReason(output string) string {
 
 // brokeOff: ffmpeg exited 0 because its input broke off, not at the file's end. ffmpeg 9.1
 // with playbackInput's options exits 0 when a connection closes or times out mid-file and
-// -reconnect gets nowhere; it then logs both lines. A file sent without a length logs them at
-// its real end too, which is no proof either way.
+// -reconnect gets nowhere, and then says "Error during demuxing: I/O error". A reconnect
+// that gets the rest says "Stream ends prematurely" but not that. A file sent without a
+// length says it at its real end too, which is no proof either way.
 func brokeOff(output string) bool {
-	diagnostic := strings.ToLower(output)
-
-	return strings.Contains(diagnostic, "stream ends prematurely") ||
-		strings.Contains(diagnostic, "error during demuxing")
+	return strings.Contains(strings.ToLower(output), "error during demuxing")
 }
 
 // decoderOutput retains a bounded tail of diagnostics for classification.

@@ -221,12 +221,16 @@ func TestRunPlayerUPnPTrackEndIsNotADrop(t *testing.T) {
 
 // An episode whose decoder exits 0 is told as ended either way; as broken off when ffmpeg's
 // last words were those of ffmpeg 9.1 on a connection closed mid-file (a stand-in server
-// that cut it at a third, playbackInput's options), not when the file itself ran out.
+// that cut it at a third, playbackInput's options), not when the file itself ran out, also
+// after a reconnect that got the rest.
 func TestRunPlayerTellsAnEpisodeThatBrokeOff(t *testing.T) {
 	t.Parallel()
 
 	for script, brokeOff := range map[string]bool{
 		"exit 0": false,
+		`echo '[http @ 0x1] Stream ends prematurely at 640328, should be 1920984' >&2
+		 echo '[http @ 0x1] Will reconnect at 640328 in 0 second(s), error=I/O error.' >&2
+		 exit 0`: false,
 		`echo '[http @ 0x1] Stream ends prematurely at 640328, should be 1920984' >&2
 		 echo '[in#0/mp3 @ 0x2] Error during demuxing: I/O error' >&2
 		 exit 0`: true,
