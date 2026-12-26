@@ -205,7 +205,8 @@ func maintainIPWith(
 
 			log.Info("ip", "addr", addr)
 			// UPnP controllers still hold the old LOCATION: give them the new one now, not
-			// at the next alive up to 30 s on. A development run has no renderer to announce.
+			// at the next alive up to 30 s on, and move the Snapcast control stand-in off
+			// the old address. A development run has no renderer to announce.
 			watch.moved()
 
 			if watch.silent {
