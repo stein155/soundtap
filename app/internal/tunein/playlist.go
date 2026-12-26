@@ -21,7 +21,7 @@ const maxPlaylist = 64 << 10
 // errPlaylistStatus is a playlist URL answering with a status other than 200.
 var errPlaylistStatus = errors.New("HTTP")
 
-// PlaylistStreams returns the streams behind a URL the user gave: the URL itself, or what
+// PlaylistStreams returns the streams behind a URL the user gave or TuneIn listed: the URL itself, or what
 // a .pls or plain .m3u file lists, because that is what a station's site tends to offer and
 // ffmpeg opens neither. An .m3u that lists nothing absolute is left to ffmpeg, which reads
 // an HLS playlist under that name.

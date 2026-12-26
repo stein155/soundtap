@@ -392,7 +392,9 @@ func (e *Enricher) streamURL(ctx context.Context, stationID string) string {
 	}
 	e.mu.Unlock()
 
-	urls, err := e.tunein.Resolve(ctx, stationID)
+	// StreamURLs, not Resolve: a station TuneIn lists only by a .pls or .m3u (KINK) gives
+	// the streams it names, as the player plays them.
+	urls, err := e.tunein.StreamURLs(ctx, stationID)
 	if err != nil {
 		return ""
 	}

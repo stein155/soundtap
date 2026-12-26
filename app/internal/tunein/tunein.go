@@ -18,6 +18,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -323,10 +324,38 @@ func PlayableURLs(urls []string) []string {
 }
 
 // StreamURLs resolves a TuneIn station ID to its playable stream URLs, best first.
+//
+// Some stations list only a .pls or .m3u (KINK, Cream): ffmpeg opens neither, so the
+// streams such a playlist names take its place. A playlist that cannot be read is passed
+// over like a dead stream; when nothing is left, its error says why.
 func (c *Client) StreamURLs(ctx context.Context, stationID string) ([]string, error) {
-	urls, err := c.Resolve(ctx, stationID)
+	resolved, err := c.Resolve(ctx, stationID)
 	if err != nil {
 		return nil, err
+	}
+
+	var (
+		urls    []string
+		listErr error
+	)
+
+	for _, u := range resolved {
+		listed, err := PlaylistStreams(ctx, c.http, u)
+		if err != nil {
+			listErr = err
+
+			continue
+		}
+
+		for _, l := range listed {
+			if !slices.Contains(urls, l) {
+				urls = append(urls, l)
+			}
+		}
+	}
+
+	if len(urls) == 0 && listErr != nil {
+		return nil, fmt.Errorf("tunein: streams for %s: %w", stationID, listErr)
 	}
 
 	out := PlayableURLs(urls)

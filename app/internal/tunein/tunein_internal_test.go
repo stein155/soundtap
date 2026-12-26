@@ -472,3 +472,54 @@ func TestResolveSaysWhenAStationHasNoStream(t *testing.T) {
 		t.Fatalf("err = %v, want ErrNoStreams", err)
 	}
 }
+
+// Some stations list only a .pls or .m3u on TuneIn (KINK, Cream, Eemland1): ffmpeg opens
+// neither, so StreamURLs gives the streams those name in their place, once each. A
+// playlist that does not answer is passed over; when none answers, the error says why.
+func TestStreamURLsOpensTheStationsPlaylists(t *testing.T) {
+	t.Parallel()
+
+	var root string
+
+	client, done := withServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/Tune.ashx":
+			if r.URL.Query().Get("id") == "s2" {
+				_, _ = w.Write([]byte(root + "/gone.pls\n"))
+
+				return
+			}
+
+			_, _ = w.Write([]byte(root + "/pls/KINKAAC2.pls?DIST=TuneIn\n" + root + "/gone.pls\n" +
+				root + "/radio.m3u\n" + "https://direct.example/live.aac\n"))
+		case "/pls/KINKAAC2.pls":
+			_, _ = w.Write([]byte("[playlist]\nFile1=https://one.example/KINKAAC2_SC\n" +
+				"File2=https://two.example/KINKAAC2_SC\nNumberOfEntries=2\n"))
+		case "/radio.m3u":
+			_, _ = w.Write([]byte("http://eem.example/radio.mp3\nhttps://one.example/KINKAAC2_SC\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	defer done()
+
+	root = client.root
+
+	urls, err := client.StreamURLs(t.Context(), "s1")
+	if err != nil {
+		t.Fatalf("StreamURLs: %v", err)
+	}
+
+	want := []string{
+		"http://eem.example/radio.mp3",
+		"https://one.example/KINKAAC2_SC", "https://two.example/KINKAAC2_SC", "https://direct.example/live.aac",
+	}
+	if !reflect.DeepEqual(urls, want) {
+		t.Errorf("StreamURLs = %q, want %q", urls, want)
+	}
+
+	_, err = client.StreamURLs(t.Context(), "s2")
+	if err == nil || !strings.Contains(err.Error(), "404") {
+		t.Errorf("only a dead playlist: err = %v, want its 404", err)
+	}
+}
