@@ -19,6 +19,8 @@ export interface AlarmsProps {
   readonly onBack: () => void;
 }
 
+const LIST = { page: 'list' } as const;
+
 // How often a speaker without the time is asked whether it has it by now.
 const CLOCK_ASK_MS = 30_000;
 
@@ -27,10 +29,8 @@ const CLOCK_ASK_MS = 30_000;
 export function Alarms({ speaker, name, settings, presets, onBack }: AlarmsProps): ReactElement {
   const alarms = useAlarms(speaker, settings);
   // The list, a new alarm, or the one with this id.
-  const [at, setAt] = useState<{ page: 'list' | 'add' } | { page: 'alarm'; id: string }>({
-    page: 'list',
-  });
-  const toList = () => setAt({ page: 'list' });
+  const [at, setAt] = useState<{ page: 'list' | 'add' } | { page: 'alarm'; id: string }>(LIST);
+  const toList = () => setAt(LIST);
   // The speaker gets the time a while after it starts: asked again so the warning goes.
   const waits = noTime(settings);
   useEffect(() => {
@@ -52,7 +52,8 @@ export function Alarms({ speaker, name, settings, presets, onBack }: AlarmsProps
         noTime={waits}
         onChange={alarms.change}
         onDelete={async () => alarms.remove(alarm)}
-        onBack={toList}
+        // A delete that ends after Back, with another page open by then, leaves that page be.
+        onBack={() => setAt((was) => (was.page === 'alarm' && was.id === alarm.id ? LIST : was))}
       />
     );
   return (

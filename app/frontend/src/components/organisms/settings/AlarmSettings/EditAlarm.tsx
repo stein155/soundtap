@@ -71,7 +71,7 @@ function ChangePart({
 // One alarm: its time and name, the three things to change about it, and the way to delete it.
 export function EditAlarm({ onDelete, onBack, noTime, ...props }: Props): ReactElement {
   const { t, lang } = useI18n();
-  const { error, run } = useRun();
+  const { busy, error, run } = useRun();
   const [part, setPart] = useState<Part | null>(null);
   const { alarm, presets, name } = props;
   if (part) return <ChangePart {...props} part={part} onBack={() => setPart(null)} />;
@@ -122,6 +122,7 @@ export function EditAlarm({ onDelete, onBack, noTime, ...props }: Props): ReactE
           label={t('alarmDelete')}
           warning={t('alarmDeleteBody', { time, name })}
           confirmLabel={t('remove')}
+          disabled={busy}
           onConfirm={() => run(onDelete, onBack)}
         />
       </Frame>

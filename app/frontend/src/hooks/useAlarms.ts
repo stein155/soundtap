@@ -56,10 +56,12 @@ export function useAlarms(speaker: string, settings: AlarmHolder): Alarms {
       return saveSettings({ alarm: zoned({ enabled, time, slot }) }, speaker);
     });
   };
+  // One being deleted stays until the speaker answers: its page goes with it, and a refusal
+  // would have no page left to be said on.
   const remove = async ({ id }: WakeAlarm) =>
-    write(
-      current.filter((alarm) => alarm.id !== id),
-      async () => deleteAlarm(id, speaker)
-    );
+    write(current, async () => {
+      await deleteAlarm(id, speaker);
+      setShown((was) => was?.filter((alarm) => alarm.id !== id) ?? null);
+    });
   return { list: current, many, add, change, remove };
 }
