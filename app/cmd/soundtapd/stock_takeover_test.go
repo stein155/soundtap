@@ -72,6 +72,31 @@ func TestStockDeviceName(t *testing.T) {
 	}
 }
 
+// A name longer than SoundTap holds (63 bytes, one DNS-SD label) is kept cut short, at a
+// whole character: byte 63 falls inside the 2-byte "д". Refused whole, it left the speaker on
+// its default name.
+func TestStockDeviceNameTooLongIsCut(t *testing.T) {
+	t.Parallel()
+
+	stockConfigPath := filepath.Join(t.TempDir(), "SystemConfigurationDB.xml")
+	long := "Колонка в спальне на втором этаже"
+
+	err := os.WriteFile(stockConfigPath, []byte("<SystemConfiguration><DeviceName>"+long+" дома</DeviceName></SystemConfiguration>"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	name, err := readStockDeviceName(stockConfigPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = settings.NormalizeName(name)
+	if err != nil || name != long {
+		t.Fatalf("readStockDeviceName = %q (%v), want %q", name, err, long)
+	}
+}
+
 func TestStockPresets(t *testing.T) {
 	t.Parallel()
 

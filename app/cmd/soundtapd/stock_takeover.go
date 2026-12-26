@@ -33,8 +33,9 @@ const (
 	stockTakenMode     = 0o600
 )
 
-// readStockDeviceName reads the name from stock's SystemConfigurationDB.xml: "" with the
-// reason when there is none (fs.ErrNotExist for no file), "" and nil for an empty name.
+// readStockDeviceName reads the name from stock's SystemConfigurationDB.xml, cut to what a
+// SoundTap name holds: "" with the reason when there is none (fs.ErrNotExist for no file), ""
+// and nil for an empty name.
 func readStockDeviceName(path string) (string, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -51,7 +52,7 @@ func readStockDeviceName(path string) (string, error) {
 		return "", fmt.Errorf("parse stock configuration: %w", err)
 	}
 
-	return strings.TrimSpace(config.DeviceName), nil
+	return settings.FitName(config.DeviceName), nil
 }
 
 // stockTakenName marks a home whose first start after an install from stock is behind it.
