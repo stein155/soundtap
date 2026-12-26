@@ -14,24 +14,26 @@ next to the speakers, and later other kinds of device too.
 ## Decision
 
 - **Only a speaker that leads is findable.** While it has a listener, soundtapd publishes
-  `_snapcast._tcp` itself as `Snapcast <name>` on port 1704 (IPv4), through the Avahi entry group
-  it already holds, and withdraws it when the group ends. snapserver's own mDNS stays off.
+  `_snapcast._tcp` itself as `Snapcast <name>` on port 1704 (IPv4), through the Avahi entry
+  group it already holds, and withdraws it when the group ends. snapserver's own mDNS stays off.
   A speaker whose group holds a device the owner added (not a SoundTap speaker) that was seen
   within the hour *Other devices* lists it (`forgetAfter`) stays findable and reachable, with
   the firewall entry and the control port below, though it leads nobody: a TV that dozed or a
-  phone whose app was closed finds it again when it comes back. Before, the group ended with
+  phone whose app was closed finds it again when it comes back. A speaker that follows another
+  is not kept findable this way: it is found through its leader. Before, the group ended with
   that device's last connection, and the speaker was gone from the app until an owner grouped
   two speakers again. Such a device does not count as a listener, so the speaker's own sound
   does not wait for it.
 - **Only a speaker that leads lets the home network in.** The same tick puts 1704 into the
   firewall's `snap_open` set, from the home network's addresses only and never from the setup
-  network; the entry runs out 10 minutes after the speaker stops leading. The control port and
+  network; the entry runs out 10 minutes after the speaker stops leading, or stops being kept
+  findable for an added device. The control port and
   Snapweb stay closed.
 - **A read-only control port while it leads.** The Snapcast app on Android shows its play
   button only while it holds a connection to the control port, the stream port + 1, and asks
   `Server.GetStatus` there. snapserver's control port stays on 127.0.0.1, because it takes writes
   from anyone who reaches it. soundtapd listens on the speaker's own IPv4 address, port 1705,
-  while it leads (also in `snap_open`), parses each line itself and answers only
+  while it leads or is kept findable (also in `snap_open`), parses each line itself and answers only
   `Server.GetStatus` and `Server.GetRPCVersion`; every other method, batches and anything that
   is not JSON get an error, and nothing reaches snapserver. The status is built from the rows of
   `GET /api/multiroom`, with MAC, OS and architecture left empty, so it shows nothing the API
@@ -65,7 +67,9 @@ Any device on the home network can connect to a leading speaker and appear in it
 device there can already open its web page. It stays silent and outside the group until someone
 adds it. That silence is snapserver's: it sends no audio to a muted client (`send_to_muted` is
 off), and before the mute a new client gets the stream at volume 0, which only a player that
-obeys the volume keeps silent. So while the speaker leads, any host on the LAN can receive the
+obeys the volume keeps silent. So while the speaker leads, or is kept findable for an added
+device (for an hour after that device dropped off, also on a speaker playing alone), any host
+on the LAN can receive the
 group's audio on 1704 from its connect until soundtapd mutes it (on snapserver's connect notice,
 at the latest on the next 3 s tick), and again whenever the owner adds it. Naming itself
 `soundtap-<id>` does not make a host a speaker: soundtapd takes a client for a SoundTap speaker

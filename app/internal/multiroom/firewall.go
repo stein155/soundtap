@@ -188,8 +188,8 @@ var streamPorts = []string{"1704", "1705"} //nolint:gochecknoglobals // the filt
 
 // OpenStream lets every host on the speaker's own subnets reach the stream port for 10
 // minutes: the production filter accepts it from lan_nets and lan_nets6 while the port is in
-// snap_open. soundtapd calls it on every watch tick while the speaker leads (Env.Serve), so
-// other Snapcast devices that found it can connect, and stops calling when it no longer leads:
+// snap_open. soundtapd calls it on every watch tick while the speaker is findable (Env.Serve),
+// so other Snapcast devices that found it can connect, and stops calling when it no longer is:
 // the entry then runs out, and a connection already made stays. Without nft or the set (dev
 // images) it does nothing.
 func OpenStream(ctx context.Context) {

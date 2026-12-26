@@ -51,7 +51,10 @@ func SyncListeners(ctx context.Context, env Env) {
 	env.Active(listening)
 
 	if env.Serve != nil {
-		env.Serve(ctx, listening || KeepsFindable(status, env.LocalID))
+		// A speaker that follows another is found through its leader; its own server only
+		// still holds the group it led.
+		following, _ := ReadFollow(env.Path)
+		env.Serve(ctx, listening || following == "" && KeepsFindable(status, env.LocalID))
 	}
 	// A leader keeps its anchor while it has listeners, and for AnchorHold after the last.
 	if listening && env.WantAnchor != nil {
@@ -92,7 +95,7 @@ func MuteAnchor(ctx context.Context, env *Env, status snapcast.Status) {
 
 // MuteOutsiders mutes every connected client that is neither a SoundTap speaker nor in this
 // speaker's group. Such a client is a Snapcast app or snapclient that found this speaker while
-// it leads (Env.Serve); snapserver puts a newcomer in a group of its own, unmuted at volume 0
+// it is findable (Env.Serve); snapserver puts a newcomer in a group of its own, unmuted at volume 0
 // (snapserver.conf initial_volume), playing the one stream. It stays out, and hears nothing,
 // until somebody turns it on in the Group page (Group.SetMember), which also unmutes it. The
 // watch tick calls it, and MuteNewcomers as soon as a client connects. status is updated to

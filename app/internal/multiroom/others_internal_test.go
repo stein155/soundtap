@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -180,7 +181,8 @@ func TestAMutedMemberStillListens(t *testing.T) {
 // (Stop in the app, a TV switched off, a phone asleep), for as long as the list shows it: else
 // the app could neither find the speaker nor show its play button, and the device could not
 // come back without a second speaker grouped first. It no longer delays the speaker's sound.
-// A speaker that followed and went does not keep it findable: it is invited back.
+// A speaker that followed and went does not keep it findable: it is invited back. Nor does
+// a device added while this speaker led, once it follows another: it is found through that.
 func TestAnAddedDeviceThatStoppedKeepsTheSpeakerFindable(t *testing.T) {
 	t.Parallel()
 
@@ -194,15 +196,20 @@ func TestAnAddedDeviceThatStoppedKeepsTheSpeakerFindable(t *testing.T) {
 	follower := othersClient("soundtap-keuken", false, false)
 	follower.LastSeen.Sec = nowSec - 60
 
+	never := othersClient("never-seen", false, false)
+
 	for _, row := range []struct {
 		name     string
 		member   snapcast.ClientInfo
+		follows  bool
 		findable bool
 	}{
-		{"stopped", stopped, true},
-		{"asleep", asleep, true},
-		{"gone for longer than the list shows it", gone, false},
-		{"a speaker", follower, false},
+		{"stopped", stopped, false, true},
+		{"asleep", asleep, false, true},
+		{"gone for longer than the list shows it", gone, false, false},
+		{"never seen", never, false, false},
+		{"a speaker", follower, false, false},
+		{"stopped while this speaker follows", stopped, true, false},
 	} {
 		fake := &othersFake{status: snapcast.Status{Groups: []snapcast.Group{
 			{ID: "g-local", Clients: []snapcast.ClientInfo{othersClient("soundtap-local", true, true), row.member}},
@@ -213,7 +220,17 @@ func TestAnAddedDeviceThatStoppedKeepsTheSpeakerFindable(t *testing.T) {
 			asked         []string
 		)
 
-		SyncListeners(context.Background(), othersEnv(fake, &active, &serve, &asked))
+		env := othersEnv(fake, &active, &serve, &asked)
+		if row.follows {
+			env.Path = filepath.Join(t.TempDir(), "follow")
+
+			err := WriteFollow(env.Path, "192.168.1.20", "lead")
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		SyncListeners(context.Background(), env)
 
 		if !slices.Equal(active, []bool{false}) || !slices.Equal(serve, []bool{row.findable}) {
 			t.Errorf("%s: active %v serve %v, want no listener and findable %v", row.name, active, serve, row.findable)

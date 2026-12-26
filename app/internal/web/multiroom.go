@@ -198,10 +198,10 @@ func (s *Server) deleteMultiroomClient(w http.ResponseWriter, r *http.Request) {
 }
 
 // serveOthers makes this speaker findable and reachable for other Snapcast devices while it
-// plays along with any other device, a listener or an output of another kind
-// (multiroom.Env.Serve, every watch tick): its _snapcast._tcp announcement, and
-// the stream port opened to the LAN. When it stops leading the announcement goes at once and
-// the port closes when its firewall entry runs out.
+// plays along with any other device, a listener or an output of another kind, or keeps a
+// device the owner added (multiroom.Env.Serve, every watch tick): its _snapcast._tcp
+// announcement, and the stream port opened to the LAN. When that ends the announcement goes
+// at once and the port closes when its firewall entry runs out.
 //
 //nolint:revive // flag-parameter: leads is the group's state, passed through as data
 func (s *Server) serveOthers(ctx context.Context, leads bool) {
