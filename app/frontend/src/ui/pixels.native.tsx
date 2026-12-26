@@ -69,19 +69,30 @@ async function bitmapPixels(uri: string): Promise<Pixels | null> {
   }
 }
 
+// The pictures read last, by address, oldest first. Only the last few: an app left open for
+// days reads a cover for every track, and kept them all.
 const read = new Map<string, Promise<Pixels | null>>();
+const KEEP = 24;
 
 // The picture at `uri` as pixels, READ_WIDTH wide; null when it cannot be read. Read once
-// per address.
+// per address while it is among the last read; one that could not be read (the speaker
+// restarting, the phone off its Wi-Fi) is read again the next time it is asked for.
 export async function readPixels(uri: string): Promise<Pixels | null> {
   let pixels = read.get(uri);
+  read.delete(uri);
   if (!pixels) {
     const svg = /\.svg(?:[?#]|$)/iu.test(uri);
-    pixels = (svg ? svgPixels(uri) : bitmapPixels(uri).catch(async () => svgPixels(uri))).catch(
-      () => null
-    );
-    read.set(uri, pixels);
+    const reading = (
+      svg ? svgPixels(uri) : bitmapPixels(uri).catch(async () => svgPixels(uri))
+    ).catch(() => null);
+    void reading.then((got) => {
+      if (got === null && read.get(uri) === reading) read.delete(uri);
+    });
+    pixels = reading;
   }
+  read.set(uri, pixels);
+  const oldest = read.keys().next();
+  if (read.size > KEEP && oldest.done !== true) read.delete(oldest.value);
   return pixels;
 }
 
