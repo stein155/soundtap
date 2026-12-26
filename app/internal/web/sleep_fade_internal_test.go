@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +25,20 @@ func setVolume(t *testing.T, spk *countingBackend, v int) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// standbyHandled reports, once true, that the speaker went to standby and the server did what
+// standby implies (standbyEntered), which can start a job for the followers. The speaker reports
+// standby before it runs its standby hooks, so a test that saw IsStandby and then called
+// WaitPeers could be waiting before that job was added, which the race detector reports. Hooks
+// run in the order they were added: call it after the server watches spk, so this one runs after
+// the server's.
+func standbyHandled(spk *countingBackend) func() bool {
+	var done atomic.Bool
+
+	spk.OnStandby(func() { done.Store(true) })
+
+	return done.Load
 }
 
 // The last half minute turns the volume down while the music still plays; after standby
@@ -124,6 +139,7 @@ func TestSleepTimerFadesTheWholeGroup(t *testing.T) {
 		fixture := groupServer(t, settings.Multiroom{DissolveGroups: dissolve, SyncVolume: false})
 		srv, spk := fixture.srv, fixture.spk
 		srv.sleepUnit = fadeUnit
+		handled := standbyHandled(spk)
 
 		playStation(t, spk)
 		radioDo(t, srv.Handler(), http.MethodPost, "/api/sleep", `{"minutes":1}`)
@@ -133,7 +149,7 @@ func TestSleepTimerFadesTheWholeGroup(t *testing.T) {
 
 			return v < 50
 		})
-		eventually(t, "standby", spk.IsStandby)
+		eventually(t, "standby", handled)
 		eventually(t, "followers given their levels back", func() bool {
 			a, _, _ := fixture.followerA.snapshot()
 			b, _, _ := fixture.followerB.snapshot()
