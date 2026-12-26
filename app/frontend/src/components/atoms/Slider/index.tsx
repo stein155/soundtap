@@ -35,10 +35,13 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     height: 24,
+    // flexBasis 0% shares a row; in a column it would fold the track to nothing, with the knob
+    // over the label above.
+    minHeight: 24,
     cursor: 'pointer',
     ...panY,
   },
-  tall: { height: 22 },
+  tall: { height: 22, minHeight: 22 },
   withKeys: { ...asDiv, flexDirection: 'row', alignItems: 'center', gap: 8, flexGrow: 1 },
   bar: {
     position: 'absolute',
