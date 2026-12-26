@@ -10,6 +10,7 @@ import type { Room } from '../../../hooks/useRooms';
 import { installT } from '../../../native/install/messages';
 import { follow, ProgressStalled } from '../../../lib/install/network';
 import { ContactLost, install, useAddSpeaker, whyFailed } from './useAddSpeaker';
+import { isRoom } from './isRoom';
 import { AddSpeaker } from '.';
 
 vi.mock('../../../lib/api/http', () => ({ getJSON: vi.fn(), sendWithin: vi.fn() }));
@@ -79,7 +80,7 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
     .mockResolvedValueOnce({ xml: '<state>IDLE</state>' })
     .mockResolvedValueOnce({ xml: `<clockTime utcTime="${Math.floor(Date.now() / 1000)}"/>` })
     .mockResolvedValueOnce({ xml: '<state>COMPLETED</state>' })
-    .mockResolvedValueOnce({ done: true, name: 'Zolder' });
+    .mockResolvedValueOnce({ done: true, name: 'Zolder', id: 'SN0001' });
   const view = renderWithI18n(<AddSpeaker rooms={[self]} onOpen={onOpen} />);
   await user.click(view.getByText('Scan'));
   expect(await view.findByText('Still with Bose software')).toBeVisible();
@@ -113,7 +114,17 @@ it('installs only after the owner agrees, and then goes to the speaker', async (
   // Named as SoundTap kept it, not by Bose's default name.
   expect(view.queryByText(/Study/u)).toBeNull();
   await user.click(view.getByText('Go to Zolder'));
-  expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ deviceID: 'A0F6FD000001' }));
+  expect(onOpen).toHaveBeenCalledWith(
+    expect.objectContaining({ deviceID: 'A0F6FD000001', id: 'SN0001' })
+  );
+});
+
+// SoundTap lists a speaker by its serial, where Bose's software told its MAC, and a SoundTouch
+// 20 often comes back at another address: the id SoundTap answered with finds it.
+it('finds the speaker it installed among the rooms by the id SoundTap goes by', () => {
+  const zolder: Room = { ...self, id: 'SN0001', name: 'Zolder', ip: '192.0.2.40', self: false };
+  expect(isRoom(zolder, { ...study, id: 'SN0001' })).toBe(true);
+  expect(isRoom(zolder, study)).toBe(false);
 });
 
 // A model SoundTap has not run on yet (ADR 0146): the list says so, and one more question comes

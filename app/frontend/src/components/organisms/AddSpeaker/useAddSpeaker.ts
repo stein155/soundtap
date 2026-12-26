@@ -16,9 +16,12 @@ import {
 import { parseClock, parseUpdate, type StockSpeaker } from '../../../lib/install/stock';
 import { installT, type InstallKey, type InstallT } from '../../../native/install/messages';
 
-// A SoundTouch that still runs Bose's software, as this speaker's search found it.
+// A SoundTouch that still runs Bose's software, as this speaker's search found it. id: once
+// SoundTap runs on it, the id it goes by among the speakers (its serial, where Bose's software
+// told its MAC).
 export interface Found extends StockSpeaker {
   ip: string;
+  id?: string | undefined;
 }
 
 // Where the page is (design: Speaker toevoegen): its start, searching, what it found,
@@ -131,22 +134,24 @@ async function readStatus<T>(path: string, cancelled: () => boolean, via = ''): 
   throw new ContactLost();
 }
 
-// Waits for SoundTap to answer on the speaker; done, it gives the name SoundTap kept for it.
+// Waits for SoundTap to answer on the speaker; done, it gives the name SoundTap kept for it
+// and the id it goes by.
 async function restart(
   path: string,
   gone: () => boolean,
-  named: (name: string) => void,
+  named: (name: string, id?: string) => void,
   via: string
 ): Promise<'done' | 'failed'> {
   const last = { answered: false };
   const back = await until({ cancelled: gone }, RESTART_WAIT_MS, async () => {
-    const reply = await readStatus<{ done: boolean; answered?: boolean; name?: string }>(
-      `${path}?restart=true`,
-      gone,
-      via
-    );
+    const reply = await readStatus<{
+      done: boolean;
+      answered?: boolean;
+      name?: string;
+      id?: string;
+    }>(`${path}?restart=true`, gone, via);
     last.answered = reply.answered ?? true;
-    if (reply.done && reply.name) named(reply.name);
+    if (reply.done && reply.name) named(reply.name, reply.id);
     return reply.done;
   });
   if (!back && !last.answered) throw new ContactLost();
@@ -181,8 +186,9 @@ export async function install(
   options: {
     show: (percent: number, status: InstallKey) => void;
     recheck: boolean;
-    // The name SoundTap answers with once it runs: the one it kept, not Bose's default.
-    named?: (name: string) => void;
+    // The name SoundTap answers with once it runs: the one it kept, not Bose's default; and
+    // the id it goes by among the speakers.
+    named?: (name: string, id?: string) => void;
     // The speaker every request goes through ('' the one that serves the page).
     via?: string;
   }
@@ -294,9 +300,10 @@ export function useAddSpeaker(): AddSpeakerState {
     const show = (percent: number, status: InstallKey) => {
       set({ kind: 'run', speaker, percent, status });
     };
-    const kept = { name: speaker.name };
-    const named = (name: string) => {
+    const kept: { name: string; id?: string | undefined } = { name: speaker.name };
+    const named = (name: string, id?: string) => {
       kept.name = name;
+      kept.id = id;
     };
     const pinned = via.current ?? Promise.resolve('');
     pinned
@@ -305,7 +312,7 @@ export function useAddSpeaker(): AddSpeakerState {
       )
       .then(
         (end) => {
-          if (end === 'done') set({ kind: 'done', speaker: { ...speaker, name: kept.name } });
+          if (end === 'done') set({ kind: 'done', speaker: { ...speaker, ...kept } });
           else set({ kind: 'failed', speaker, clock: end === 'clock' });
         },
         (err: unknown) => {

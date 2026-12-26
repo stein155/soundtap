@@ -339,6 +339,41 @@ func (s *Server) stockList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+// stockRestarted asks whether SoundTap answers on the speaker after the install: done once it
+// does with the speaker's Bose id, which verifies target when the install was retained. Then
+// the reply has the name SoundTap kept for the speaker, which the page shows from now on rather
+// than Bose's default, and the id it goes by among the speakers: its serial where it reads
+// one, not the MAC Bose's software told.
+func (s *Server) stockRestarted(ctx context.Context, peer *stockSpeaker, target *installTarget) map[string]any {
+	var info struct {
+		ID        string `json:"deviceId"`
+		Household string `json:"id"`
+		Name      string `json:"name"`
+	}
+
+	addr := peer.IP
+	if ip := s.deviceIP(peer.ID); ip != "" {
+		addr = ip
+	}
+
+	data := stockCall(ctx, addr, "/api/info", "")
+	done := json.Unmarshal([]byte(data), &info) == nil && strings.EqualFold(info.ID, peer.ID)
+
+	if done && target != nil {
+		s.stock.verified(target)
+	}
+
+	reply := map[string]any{"done": done, "answered": data != ""}
+	if done {
+		reply["name"] = info.Name
+		if info.Household != "" {
+			reply["id"] = info.Household
+		}
+	}
+
+	return reply
+}
+
 func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.PathValue("id")
 
@@ -372,31 +407,12 @@ func (s *Server) stockStatus(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if r.URL.Query().Has("restart") {
-		var info struct {
-			ID   string `json:"deviceId"`
-			Name string `json:"name"`
+		var kept *installTarget
+		if retained {
+			kept = &target
 		}
 
-		addr := peer.IP
-		if ip := s.deviceIP(peer.ID); ip != "" {
-			addr = ip
-		}
-
-		data := stockCall(ctx, addr, "/api/info", "")
-		done := json.Unmarshal([]byte(data), &info) == nil && strings.EqualFold(info.ID, peer.ID)
-
-		if done && retained {
-			s.stock.verified(&target)
-		}
-
-		// The name SoundTap kept for the speaker, which the page shows from now on rather
-		// than Bose's default.
-		reply := map[string]any{"done": done, "answered": data != ""}
-		if done {
-			reply["name"] = info.Name
-		}
-
-		writeJSON(w, http.StatusOK, reply)
+		writeJSON(w, http.StatusOK, s.stockRestarted(ctx, &peer, kept))
 
 		return
 	}

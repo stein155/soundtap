@@ -13,6 +13,7 @@ import { SetupMode } from '../../../native/install/parts';
 import type { InstallKey, InstallT } from '../../../native/install/messages';
 import { InlineLink } from '../../../ui/InlineLink';
 import { Tap } from '../../../ui/Tap';
+import { isRoom } from './isRoom';
 import { a } from './look';
 import type { Found } from './useAddSpeaker';
 
@@ -24,10 +25,6 @@ type Model = 'st10' | 'st300' | 'wla';
 
 // The speaker's name and model, as Bose's software gave them.
 export const named = (p: Found): string => (p.type ? `${p.name} · ${p.type}` : p.name);
-
-// Whether a room is the speaker the search found: by its id, or else by its address.
-const isRoom = (room: Room, p: Found): boolean =>
-  room.id.toUpperCase() === p.deviceID.toUpperCase() || room.ip === p.ip;
 
 export function Head({
   eyebrow,

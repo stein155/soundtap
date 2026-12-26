@@ -185,6 +185,8 @@ export interface paths {
                             answered?: boolean;
                             /** @description Once done: the speaker's name as SoundTap answers it, the one it kept rather than Bose's default. */
                             name?: string;
+                            /** @description Once done: the id the speaker goes by in `GET /api/devices`, its serial number where it reads one, not the MAC address Bose's software gave as `{id}`. */
+                            id?: string;
                         };
                     };
                 };

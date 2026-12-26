@@ -23,6 +23,7 @@ import type { RecentItem } from '../../lib/recent';
 import type { Player } from '../../lib/types';
 import { holdRecent } from './holdRecent';
 import { AddSpeaker } from './loadAddSpeaker';
+import { isRoom } from '../../components/organisms/AddSpeaker/isRoom';
 import { PageLoading } from './PageLoading';
 import type { Layers } from './useLayers';
 
@@ -146,10 +147,9 @@ function AddSpeakerPage({
           rooms={selected.rooms}
           onDeeper={onDeeper}
           onOpen={(p) => {
-            const id = p.deviceID.toUpperCase();
-            const room = selected.rooms.find((r) => r.id.toUpperCase() === id || r.ip === p.ip);
+            const room = selected.rooms.find((r) => isRoom(r, p));
             if (room) selected.select(room.id);
-            if (p.untested === true) expectTrial(p);
+            if (p.untested === true) expectTrial({ ip: p.ip, deviceID: p.id ?? p.deviceID });
             back();
           }}
         />
