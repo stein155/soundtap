@@ -245,13 +245,13 @@ export function StereoPair({ room, rooms, onChanged }: Props): ReactElement | nu
   );
   const sideLabel: Record<Side, string> = { left: t('stereo_left'), right: t('stereo_right') };
   const paired = channel === 'left' || channel === 'right';
-  const followers = rooms.filter((r) => r.linkedTo === room.id).length;
 
   // The page was blank until the speaker answered, then filled at once.
   if (channel === undefined) return <SettingsLoading groups={[Math.max(candidates.length, 1)]} />;
   if (channel === null) return null;
-  // Of several speakers grouped with this one, the partner is known once they have answered.
-  if (paired && !known && followers > 1) return <SettingsLoading groups={[1]} />;
+  // Of the speakers grouped with this one, the partner is known once they have answered: a
+  // half whose partner is gone may still lead another speaker.
+  if (paired && !known) return <SettingsLoading groups={[1]} />;
   if (paired)
     return (
       <>

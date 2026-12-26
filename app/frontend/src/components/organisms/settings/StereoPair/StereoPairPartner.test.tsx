@@ -57,4 +57,19 @@ describe('StereoPair of a pair that leads another speaker too', () => {
     expect(screen.queryByText(/Paired with/u)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Unpair' })).toBeNull();
   });
+
+  // A half whose partner is gone and that leads one other speaker: that speaker was taken for
+  // the partner until it answered.
+  it('does not take the one speaker left for the partner before it answered', async () => {
+    vi.mocked(getChannel).mockImplementation(async (speaker) =>
+      speaker === 'woonkamer'
+        ? 'left'
+        : new Promise<Channel>(() => {
+            // never answers
+          })
+    );
+    render(<StereoPair room={woonkamer} rooms={[woonkamer, keuken]} onChanged={vi.fn()} />);
+    await waitFor(() => expect(getChannel).toHaveBeenCalledTimes(3));
+    expect(screen.queryByText(/Paired with/u)).toBeNull();
+  });
 });

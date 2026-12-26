@@ -107,7 +107,7 @@ export function Group({ rooms, lead, grouping, volume }: GroupProps): ReactEleme
             first={i === 0}
             picture={<Disc model={r.model} small />}
             name={r.name}
-            note={r.id === partner?.id ? t('stereoPair') : undefined}
+            note={r.id === partner?.id && sides.get(r.id) === true ? t('stereoPair') : undefined}
             volume={r.volume}
             member={r.linkedTo === lead.id}
             onToggle={
