@@ -33,8 +33,9 @@ per session.
   announcements of one id the one at its address counts, and one found only at another
   address is switched off and says `moved` ("At a new address: switch on to play there").
   Switching it on again takes the new address. A new port at its own address is followed:
-  a speaker group takes one whenever the device that leads it changes or restarts, and the sound
-  still goes to no other address. This replaces ADR 0152's "a search corrects
+  a speaker group takes one when the device that leads it restarts or hosts the group again, and
+  the sound still goes to no other address. A group whose leading passes to another of its
+  speakers announces another address, and is switched on there once more. This replaces ADR 0152's "a search corrects
   the address" for AirPlay rows too; a device that only got a new address from the router
   costs one tap.
 - **Cast in Go, in soundtapd** (`internal/cast`). A session connects, asks the device's status

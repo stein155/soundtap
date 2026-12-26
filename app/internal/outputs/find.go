@@ -319,13 +319,14 @@ func (h *Hub) put(found map[string]Device, dev *Device) {
 
 // follow takes in where a search found the kept output dev. At its address it takes the
 // port, the name and the encryption it announces: a Cast speaker group takes a new port
-// whenever the device that leads it changes or restarts. At another address it is not
-// followed: anybody on the network can announce its id, and that must not take the sound
-// elsewhere unseen. It is switched off and marked moved, until the user switches it on
-// there. The caller holds mu.
+// when the device that leads it restarts or hosts the group again. At another address it
+// is not followed: anybody on the network can announce its id, and that must not take the
+// sound elsewhere unseen. It is switched off and marked moved, until the user switches it
+// on there. The caller holds mu.
 func (h *Hub) follow(dev *device, seen *Device) {
 	if !dev.Addr.IsValid() || seen.Addr.Addr() == dev.Addr.Addr() && seen.Addr != dev.Addr {
 		dev.Addr, h.dirty = seen.Addr, true // never found before, or only its port moved
+		dev.retry = time.Time{}             // a dial that failed at the old port tries the new one
 	}
 
 	if seen.Addr != dev.Addr {
