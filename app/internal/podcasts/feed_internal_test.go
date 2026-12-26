@@ -287,3 +287,54 @@ func TestDurationAndDate(t *testing.T) {
 		}
 	}
 }
+
+// RFC 822 also names the zones of North America, and a feed may leave the zone out. Read where
+// no zone of that name is known, as on the speaker, a name went for UTC: an episode out at
+// 20:00 on New Year's Eve in Los Angeles came out on the 31st, not on New Year's Day. A date
+// without a zone was no date at all.
+func TestDatesWithAZoneNameOrNone(t *testing.T) {
+	t.Parallel()
+
+	newYear := time.Date(2027, 1, 1, 4, 0, 0, 0, time.UTC)
+
+	for text, want := range map[string]time.Time{
+		"Thu, 31 Dec 2026 20:00:00 PST": newYear, "Thu, 31 Dec 2026 21:00:00 PDT": newYear,
+		"Thu, 31 Dec 2026 21:00:00 MST": newYear, "Thu, 31 Dec 2026 22:00:00 MDT": newYear,
+		"Thu, 31 Dec 2026 22:00:00 CST": newYear, "Thu, 31 Dec 2026 23:00:00 CDT": newYear,
+		"Thu, 31 Dec 2026 23:00:00 EST": newYear, "Fri, 1 Jan 2027 00:00:00 EDT": newYear,
+		"Thu, 31 Dec 26 23:00 est": newYear, "Fri, 01 Jan 2027 04:00:00 Z": newYear,
+		"Fri, 01 Jan 2027 04:00:00": newYear, "Fri, 01 Jan 2027 04:00": newYear,
+		"2027-01-01T04:00:00": newYear,
+		// What was read before stays as it was.
+		"Fri, 01 Jan 2027 05:00:00 +0100": newYear, "Fri, 01 Jan 2027 04:00:00 GMT": newYear,
+		"Fri, 01 Jan 2027 04:00:00 UT": newYear, "Thu, 31 Dec 26 23:00:00 -0500": newYear,
+		"2027-01-01T05:00:00+01:00": newYear, "2027-01-01T04:00:00.000Z": newYear,
+	} {
+		if got := published(text); got != want.UnixMilli() {
+			t.Errorf("date %q read as %v, want %v", text, time.UnixMilli(got).UTC(), want)
+		}
+	}
+}
+
+// One episode without a date leaves a feed in its own order; one dated without a zone is
+// dated.
+func TestAFeedDatedWithoutZonesComesNewestFirst(t *testing.T) {
+	t.Parallel()
+
+	var feed strings.Builder
+
+	feed.WriteString(feedHead)
+
+	for n := range 3 {
+		fmt.Fprintf(&feed, `<item><title>Episode %d</title><guid>id-%d</guid><pubDate>%s</pubDate>
+<enclosure url="https://media.example.org/%d.mp3" type="audio/mpeg"/></item>`,
+			n, n, day(n).Format("Mon, 02 Jan 2006 15:04:05"), n)
+	}
+
+	feed.WriteString(`</channel></rss>`)
+
+	got := parse(t, feed.String())
+	if len(got.Episodes) != 3 || got.Episodes[0].ID != "id-2" || got.Episodes[2].ID != "id-0" {
+		t.Fatalf("episodes = %+v, want id-2 first and id-0 last", got.Episodes)
+	}
+}
