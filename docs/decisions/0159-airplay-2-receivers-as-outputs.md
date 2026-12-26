@@ -26,7 +26,14 @@ when a message comes from the port it goes to, 319 or 320.
   (type `0xd4`) with NTP times, as the open senders send them. A receiver that refuses that
   setup, as shairport-sync does with 501, is asked again for PTP on the same connection.
   On 2026-12-26 an AirPlay 2-only receiver of another maker played only a hiss with this
-  speaker as its PTP master, and the music with NTP.
+  speaker as its PTP master, and the music with NTP from an open sender.
+- **Under NTP as the open senders do it.** A receiver timed by NTP is given each frame 1.5 s
+  (66150 frames) before it sounds, and the sync packets name the frame that far back. The
+  output asks the hub for that lead, so it is held that much less; when the leader sounds a
+  block sooner than 1.5 s after the Mixer, the receiver plays late by the rest. After `RECORD`
+  a `FLUSH` with `Range: npt=0-` and `RTP-Info` names the first packet. On 2026-12-26 the
+  same receiver played nothing at all from this speaker under NTP with 0.75 s declared, 0.98 s
+  sent ahead and no `FLUSH`. Under PTP, and in classic AirPlay, the latency stays ADR 0152's.
 - **Transient pair-setup.** `POST /pair-setup` with TLV8 records, SRP-6a over the 3072-bit
   group of RFC 5054 with SHA-512, user `Pair-Setup` and the fixed code `3939`. The server's
   proof is checked. The SRP session key gives, by HKDF-SHA512 (`Control-Salt`), the keys of the
@@ -36,7 +43,7 @@ when a message comes from the port it goes to, 319 or 320.
   port, or PTP with this speaker's address as the timing peer. The event connection it offers
   is opened and drained. A second
   `SETUP` asks for one realtime stream (type 96): ALAC 44100 Hz 16-bit stereo, 352 frames a
-  packet, a random 32-byte key. Then `RECORD`, the volume as `SET_PARAMETER`, and
+  packet, a random 32-byte key. Then `RECORD`, under NTP the `FLUSH`, the volume as `SET_PARAMETER`, and
   `POST /feedback` every 2 s as the keep-alive. The rest is ADR 0152's: the ring, the lead,
   the release when idle, the states of the row.
 - **Audio.** Each RTP packet is sealed with ChaCha20-Poly1305 under the stream key, with the

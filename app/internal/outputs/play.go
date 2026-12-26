@@ -235,6 +235,10 @@ type buffered interface {
 // and not a guess. The caller holds mu.
 func (dev *device) latency() (time.Duration, bool) {
 	if dev.Kind == multiroom.KindAirPlay {
+		if session, ok := dev.session.(interface{ Latency() time.Duration }); ok {
+			return session.Latency(), true // longer for an AirPlay 2 receiver timed by NTP
+		}
+
 		return raop.Latency, true
 	}
 

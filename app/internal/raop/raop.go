@@ -101,6 +101,9 @@ type Sender struct {
 	// all nil in a classic session.
 	clockID uint64
 	clock   io.Closer
+	// latency is how long before it sounds the receiver is given a frame: Latency, or
+	// latencyNTP for an AirPlay 2 receiver timed by NTP.
+	latency time.Duration
 	events  net.Conn
 	key     cipher.AEAD
 
@@ -223,7 +226,7 @@ func newSender(conn net.Conn, peer netip.Addr, log *slog.Logger) (*Sender, error
 	common := fmt.Sprintf("%sClient-Instance: %016X\r\nDACP-ID: %016X\r\n"+
 		"Active-Remote: %d\r\n", userAgent, instance, instance, binary.BigEndian.Uint32(ids[8:]))
 	sender := &Sender{
-		log: log, ctl: newRTSP(conn, common), local: local.IP, peer: peer.Unmap(), epoch: time.Now(),
+		log: log, ctl: newRTSP(conn, common), local: local.IP, peer: peer.Unmap(), epoch: time.Now(), latency: Latency,
 		now:    time.Now,
 		url:    fmt.Sprintf("rtsp://%s/%d", local.IP, binary.BigEndian.Uint32(ids[12:])),
 		source: binary.BigEndian.Uint32(ids[12:]), timing: timing, control: control,
@@ -238,7 +241,8 @@ func newSender(conn net.Conn, peer netip.Addr, log *slog.Logger) (*Sender, error
 
 // Write takes PCM, whole frames at SampleRate, whose first frame is to sound lead from now,
 // and sends what fills packets. It does not wait for the network. lead has to stay near
-// Latency: the receiver is told Latency, and the difference goes into the time it is given.
+// s.Latency(): the receiver is told that, and the difference goes into the time it is
+// given. Under latencyNTP a shorter lead has the receiver play late by the rest.
 func (s *Sender) Write(pcm []byte, lead time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -263,6 +267,10 @@ func (s *Sender) Write(pcm []byte, lead time.Duration) {
 		}
 	}
 }
+
+// Latency is how long before it sounds the receiver wants a frame: Latency, or longer for
+// an AirPlay 2 receiver timed by NTP. Write's lead should be at least that.
+func (s *Sender) Latency() time.Duration { return s.latency }
 
 // SetVolume sets the receiver's own volume, 1 to 100; 0 mutes it.
 func (s *Sender) SetVolume(ctx context.Context, percent int) error {
@@ -442,9 +450,16 @@ func (s *Sender) sync(lead time.Duration) {
 
 	s.anchor, s.synced = when, s.taken
 	// The frame Write is about to take sounds lead after when; the next packet starts
-	// fill frames before it, and the frame Latency before that packet is the one named.
-	playing := when.Add(lead - Latency - span(int64(s.fill/FrameBytes)))
-	latency := uint32(frames(Latency)) //nolint:gosec // G115: 33075
+	// fill frames before it, and the frame the latency before that packet is the one
+	// named. A receiver that wants more than Latency gets it, and sounds late when lead is
+	// shorter.
+	ahead := lead
+	if s.latency > Latency {
+		ahead = max(lead, s.latency)
+	}
+
+	playing := when.Add(ahead - s.latency - span(int64(s.fill/FrameBytes)))
+	latency := uint32(frames(s.latency)) //nolint:gosec // G115: 33075 or 66150
 	flags := byte(0)
 
 	if s.first {

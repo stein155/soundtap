@@ -40,6 +40,10 @@ const (
 	shkBytes       = chacha20poly1305.KeySize
 	// feedbackEvery is how often an AirPlay 2 session says it is still there.
 	feedbackEvery = 2 * time.Second
+	// latencyNTP is how long before it sounds an AirPlay 2 receiver timed by NTP is given a
+	// frame, as the open senders give it (66150 frames): one that renders nothing from a
+	// sender with 0.98 s to spare played from one with this (2026-12-26).
+	latencyNTP = 1500 * time.Millisecond
 )
 
 // clockFunc starts the PTP clock a receiver follows; the tests replace it, as they may not
@@ -99,6 +103,8 @@ func (s *Sender) handshake2(ctx context.Context, clock clockFunc) error {
 		if err != nil {
 			return err
 		}
+	} else {
+		s.latency = latencyNTP
 	}
 
 	err = s.setupStream(ctx, ids.Connection>>1)
@@ -107,6 +113,19 @@ func (s *Sender) handshake2(ctx context.Context, clock clockFunc) error {
 	}
 
 	_, err = s.ctl.call(ctx, "RECORD", s.url, "", nil)
+	if err != nil || ptp {
+		return err
+	}
+
+	// Under NTP, as the open senders do: a FLUSH that names the first packet. A receiver
+	// that answers it with an error plays without it.
+	_, err = s.ctl.call(ctx, "FLUSH", s.url, fmt.Sprintf("Range: npt=0-\r\nRTP-Info: seq=%d;rtptime=%d\r\n",
+		s.seq, s.stamp), nil)
+	if errors.Is(err, errStatus) {
+		s.log.Info("raop receiver refused the flush", "err", err)
+
+		return nil
+	}
 
 	return err
 }
