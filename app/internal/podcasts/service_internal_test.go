@@ -157,6 +157,25 @@ func TestAPresetGoesOnWhereItWasLeft(t *testing.T) {
 	}
 }
 
+// A stream that ends long before its feed's length was heard to its end: the show's next new
+// episode starts after it, not the same one again at the place where it stopped.
+func TestAnEpisodeThatEndsEarlyCountsAsHeard(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(3) + item(2) + item(1)
+	_, speaker, _ := service(t, &feed)
+
+	speaker.hooks.Ask(1, "new:"+feedA)
+
+	// The feed says 22:05; the file's own end came at five minutes.
+	speaker.left = []Played{{Track: speaker.started, Position: 5 * time.Minute, Ended: true, Running: false}}
+	speaker.hooks.Ask(2, "new:"+feedA)
+
+	if speaker.started.Episode != "id-2" || speaker.started.Start != 0 {
+		t.Errorf("after the stream ended: %+v", speaker.started)
+	}
+}
+
 // The episode that plays, asked for again, goes on from this moment and not from where it was
 // left the time before.
 func TestWhatPlaysGoesOnFromWhereItIs(t *testing.T) {

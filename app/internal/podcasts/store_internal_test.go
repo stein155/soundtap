@@ -380,8 +380,8 @@ func TestDone(t *testing.T) {
 		{time.Hour, 59*time.Minute + 30*time.Second, false, true}, // the credits
 		{time.Hour, 58 * time.Minute, false, false},
 		{5 * time.Minute, 4 * time.Minute, false, false},
-		{time.Hour, 55 * time.Minute, true, true},  // shorter than its feed says
-		{time.Hour, 10 * time.Minute, true, false}, // cut off by its server
+		{time.Hour, 55 * time.Minute, true, true}, // shorter than its feed says
+		{time.Hour, 10 * time.Minute, true, true}, // its stream ended far before its feed says
 		{0, 10 * time.Minute, true, true},
 		{0, 10 * time.Minute, false, false},
 	} {
