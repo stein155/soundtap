@@ -60,6 +60,7 @@ func FuzzParseFeed(f *testing.F) {
 			strings.Repeat("g", maxID+1) + `</guid></item>`,
 		feedHead + "<!DOCTYPE x [<!ENTITY a 'b'>]><item><title>&a;&nbsp;&#x41;</title>",
 		feedHead + strings.Repeat("<a>", maxDepth+1),
+		feedHead + strings.Replace(item(1), "id-1", "id-2", 1) + item(2) + item(2),
 		"<html><body>no feed</body></html>",
 		"\xff\xfe<rss>",
 		"",
@@ -99,9 +100,17 @@ func FuzzParseFeed(f *testing.F) {
 			t.Fatalf("show picture %q", feed.Art)
 		}
 
+		ids := map[string]bool{}
+
 		for index := range feed.Episodes {
 			episode := &feed.Episodes[index]
 			checkFeedText(t, "title", episode.Title)
+
+			if ids[episode.ID] {
+				t.Fatalf("two episodes with id %q", episode.ID)
+			}
+
+			ids[episode.ID] = true
 
 			if episode.ID == "" || len(episode.ID) > maxID || !utf8.ValidString(episode.ID) {
 				t.Fatalf("episode id %q", episode.ID)

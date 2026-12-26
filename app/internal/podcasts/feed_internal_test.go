@@ -6,6 +6,7 @@ package podcasts
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -207,6 +208,52 @@ func TestParseFeedLeavesOutWhatCannotPlay(t *testing.T) {
 	got := parse(t, feed.String())
 	if len(got.Episodes) != 1 || got.Episodes[0].ID != "https://media.example.org/a.mp3" {
 		t.Errorf("episodes %+v", got.Episodes)
+	}
+}
+
+// TestParseFeedGivesEachEpisodeItsOwnID: feeds that give several episodes one guid exist. The
+// page plays and remembers an episode by its id, so a second one under the same id played the
+// first and shared its place. They go by their address instead, and keep it when a new one comes
+// out; the same episode twice is listed once.
+func TestParseFeedGivesEachEpisodeItsOwnID(t *testing.T) {
+	t.Parallel()
+
+	const episode = `<item><title>%s</title><guid>https://show.example.org/</guid>` +
+		`<enclosure url="https://media.example.org/%s.mp3" type="audio/mpeg"/></item>`
+
+	ids := func(items ...string) []string {
+		got := parse(t, feedHead+strings.Join(items, "")+"</channel></rss>")
+
+		ids := make([]string, 0, len(got.Episodes))
+		for _, e := range got.Episodes {
+			ids = append(ids, e.Title+" "+e.ID)
+		}
+
+		return ids
+	}
+
+	first := fmt.Sprintf(episode, "A", "a")
+	second, third := fmt.Sprintf(episode, "B", "b"), fmt.Sprintf(episode, "C", "c")
+
+	for _, feed := range []struct {
+		items []string
+		want  []string
+	}{
+		{
+			[]string{first, third, first},
+			[]string{"A https://media.example.org/a.mp3", "C https://media.example.org/c.mp3"},
+		},
+		{
+			[]string{second, first, third},
+			[]string{
+				"B https://media.example.org/b.mp3", "A https://media.example.org/a.mp3",
+				"C https://media.example.org/c.mp3",
+			},
+		},
+	} {
+		if got := ids(feed.items...); !slices.Equal(got, feed.want) {
+			t.Errorf("episodes %q, want %q", got, feed.want)
+		}
 	}
 }
 
