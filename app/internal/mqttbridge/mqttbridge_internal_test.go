@@ -1288,3 +1288,31 @@ func TestPresetSelectClearsWhenNoPresetPlays(t *testing.T) {
 
 	await("None")
 }
+
+// Of two presets that hold the same station under other names, the select shows the one
+// whose key started it.
+func TestPresetSelectShowsTheSlotPressed(t *testing.T) {
+	t.Parallel()
+
+	sim := newSimSpeaker(t)
+
+	for slot, name := range []string{"Radio A", "Radio A again"} {
+		err := sim.StorePreset(t.Context(), slot+1, "TUNEIN", "stationurl", "/v1/playback/station/s1", name, "")
+		if err != nil {
+			t.Fatalf("store preset: %v", err)
+		}
+	}
+
+	err := sim.PlayPreset(t.Context(), 2)
+	if err != nil {
+		t.Fatalf("play preset: %v", err)
+	}
+
+	broker := startBridge(t, sim)
+
+	waitFor(t, "preset state", func() bool {
+		v, _ := broker.published("soundtap/test/preset/state")
+
+		return v == "Radio A again"
+	})
+}

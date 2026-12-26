@@ -121,13 +121,32 @@ func (b *Bridge) playingPreset(ctx context.Context, playing *speaker.NowPlaying)
 		return presetNone
 	}
 
-	for _, p := range presets {
-		if p.Name != "" && (p.Name == playing.Station || (playing.Location != "" && p.Location == playing.Location)) {
-			return p.Name
+	// Of two presets that hold the station, the one whose key started it.
+	selected := 0
+	if slots, ok := b.sp.(slotter); ok {
+		selected = slots.SelectedSlot()
+	}
+
+	match := presetNone
+
+	for _, preset := range presets {
+		if preset.Name != "" && (preset.Name == playing.Station || (playing.Location != "" && preset.Location == playing.Location)) {
+			if preset.Slot == selected {
+				return preset.Name
+			}
+
+			if match == presetNone {
+				match = preset.Name
+			}
 		}
 	}
 
-	return presetNone
+	return match
+}
+
+// slotter is a Speaker that knows which preset key started what plays.
+type slotter interface {
+	SelectedSlot() int
 }
 
 // readNowPlaying prefers the enriched now-playing (live track/artist) and falls
