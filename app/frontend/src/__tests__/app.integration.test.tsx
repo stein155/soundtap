@@ -561,6 +561,17 @@ describe('App integration', () => {
     expect(screen.queryByRole('button', { name: 'Install firmware' })).not.toBeInTheDocument();
   }, 30000);
 
+  // A switch on a row's own page that the speaker refuses goes back, and says why there: the
+  // list with the speaker's other rows is hidden behind that page.
+  it('says on the maximum volume page that the speaker refused it', async () => {
+    api.saveSettings.mockRejectedValue(Object.assign(new Error('offline'), { status: 503 }));
+    await openSpeakerSection(/^Maximum volume/u);
+    await userEvent.click(await screen.findByRole('switch', { name: 'Maximum volume' }));
+    const said = await screen.findByText('Couldn’t save', undefined, { timeout: 5000 });
+    expect(said).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Maximum volume' })).not.toBeChecked();
+  }, 30000);
+
   // Stock's Wireless Link has no bass control; it reports the range 0..0.
   it('shows only the standby switch on a speaker without bass', async () => {
     api.getSettings.mockResolvedValue(
