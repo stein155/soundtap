@@ -530,8 +530,9 @@ var (
 	bareID = regexp.MustCompile(`(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|` +
 		`\b(?:[0-9a-f]{12}|[0-9a-z]{17})\b`)
 	// hostID is a host name or instance made of the product and an id: soundtap-<id> (avahi,
-	// mDNS, the local id) and SoundTouch-<serial>. The id runs to the end of the label.
-	hostID = regexp.MustCompile(`(?i)\b(soundtap|soundtouch)-([0-9a-z]{6,})\b`)
+	// mDNS, the local id) and SoundTouch-<serial>; and an output's cast-<id>, a Cast device's
+	// 32 hex digits. The id runs to the end of the label.
+	hostID = regexp.MustCompile(`(?i)\b(soundtap|soundtouch|cast)-([0-9a-z]{6,})\b`)
 	// defaultName is a speaker's default name: SoundTap, the model and the last six hex
 	// digits of its MAC. init.d writes "SoundTap-ST300-a1b2c3", soundtapd's fallback and the
 	// app's Add speaker "SoundTap ST10 C3D411", the host name "soundtap-st300-a1b2c3", and
@@ -544,7 +545,8 @@ var (
 )
 
 // scrubBareIDs replaces every bare MAC and serial, and the id inside a soundtap-<id> or
-// SoundTouch-<serial> host name, by a numbered placeholder: the same id the same number.
+// SoundTouch-<serial> host name or a cast-<id> output, by a numbered placeholder: the same
+// id the same number.
 func (r *redactor) scrubBareIDs(text string) string {
 	text = defaultName.ReplaceAllStringFunc(text, func(m string) string {
 		sub := defaultName.FindStringSubmatch(m)
