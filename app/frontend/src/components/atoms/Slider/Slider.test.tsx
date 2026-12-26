@@ -3,6 +3,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
+import { must } from '../../../test/must';
 import { Slider } from '.';
 
 // jsdom reports a zero-size box, so the geometry is stubbed.
@@ -35,8 +36,8 @@ describe('Slider', () => {
       </div>
     );
     const [plain, tall] = getAllByRole('slider');
-    expect(getComputedStyle(plain).minHeight).toBe('24px');
-    expect(getComputedStyle(tall).minHeight).toBe('22px');
+    expect(getComputedStyle(must(plain, 'plain slider')).minHeight).toBe('24px');
+    expect(getComputedStyle(must(tall, 'tall slider')).minHeight).toBe('22px');
   });
 
   it('steps with the keyboard and jumps with Home/End', () => {
