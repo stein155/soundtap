@@ -27,6 +27,7 @@ import { packageOnce, type Phase } from './flow';
 import { installT, type InstallT } from './messages';
 import { firstSpeaker, screenOf, stoppable, type InstallTarget } from './phase';
 import { StayAwake } from './StayAwake';
+import { useGatewayHold } from '../gatewayPref';
 import { Confirm } from './Confirm';
 import { Heading, PhaseView } from './screens';
 import { useSubject } from './Untested';
@@ -231,6 +232,7 @@ export function InstallWizard({
 }): ReactElement {
   const { lang } = useI18n();
   const t = installT(lang);
+  useGatewayHold();
   const unseen = target === 'unseen';
   const a = useAddress(target);
   const [stuOf] = useState(packageOnce);

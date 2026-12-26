@@ -13,7 +13,7 @@ import { browse, browseStock, scanNetwork, type Access } from '../native/discove
 import { Denied, Permission, Welcome } from '../native/FirstStart';
 import { InstallWizard, type InstallTarget } from '../native/install';
 import { SpeakerList, type Stock } from '../native/gatewayList';
-import { GATEWAY_PREF, pinned } from '../native/gatewayPref';
+import { GATEWAY_PREF, gatewayHeld, pinned } from '../native/gatewayPref';
 import { AddressPage, answers, HomeSkeleton, stillThere } from './gatewayParts';
 
 // The app's way in. The web page is served by a speaker and reaches every other one through
@@ -33,14 +33,16 @@ const SETTLE_MS = 2000;
 const noMdns = process.env['EXPO_PUBLIC_SOUNDTAP_NO_MDNS'] === '1';
 
 // Recheck on resume and while visible. A Wi-Fi to Wi-Fi move can leave the connection
-// type unchanged, and a speaker can go back to Bose without a network change at all.
+// type unchanged, and a speaker can go back to Bose without a network change at all. Not while
+// an install wizard holds the gateway (gatewayHeld).
 function useNetwork(active: string | null, restart: () => void): void {
   const lost = useEffectEvent(restart);
   useEffect(() => {
     if (pinned) return undefined;
     const watch = stillThere(active, lost, getIpAddressAsync);
     const check = () => {
-      if (AppState.currentState === 'active') void watch.check().catch(() => undefined);
+      if (AppState.currentState === 'active' && !gatewayHeld())
+        void watch.check().catch(() => undefined);
     };
     check();
     const timer = setInterval(check, CHECK_MS);

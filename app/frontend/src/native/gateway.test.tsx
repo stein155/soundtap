@@ -6,12 +6,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, renderWithI18n, screen } from '../test/render';
 import { Gateway } from '../shell/Gateway.native';
 import type { browse, browseStock } from './discovery';
+import { useGatewayHold } from './gatewayPref';
 
 // The phone app's start (shell/Gateway.native.tsx). The searches find nothing; only the
 // speaker used last is asked, through fetch. The desktop app's: desktop/gateway.test.tsx.
+// phoneIp is the phone's own address; networkChanged tells the app the network changed.
+let phoneIp = '';
+let networkChanged: (() => void) | undefined;
 vi.mock('expo-network', () => ({
-  addNetworkStateListener: () => ({ remove: () => undefined }),
-  getIpAddressAsync: async () => Promise.resolve(''),
+  addNetworkStateListener: (listener: () => void) => {
+    networkChanged = listener;
+    return { remove: () => undefined };
+  },
+  getIpAddressAsync: async () => Promise.resolve(phoneIp),
 }));
 type Handlers = Parameters<typeof browse>[0];
 let handlers: Handlers | undefined;
@@ -54,6 +61,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  phoneIp = '';
 });
 
 describe('the phone app starts', () => {
@@ -172,5 +180,37 @@ describe('a speaker with Bose software', () => {
     expect(await screen.findByLabelText('Install SoundTouch 10')).toBeInTheDocument();
     expect(screen.queryByText('SoundTouch Portable')).toBeNull();
     expect(screen.getAllByText('Not tested on this model yet')).toHaveLength(1);
+  });
+});
+
+// Add speaker's install wizard sends the phone to the speaker's own network on its way: the
+// app must not go back to the search then, which would close the wizard and the install.
+describe('an install wizard open in the app', () => {
+  function Wizard() {
+    useGatewayHold();
+    return <Text>wizard</Text>;
+  }
+
+  it('stays open when the phone joins the speaker’s network', async () => {
+    answering(async () => new Response('{"api":1}'));
+    localStorage.setItem('soundtap.gateway', KEPT);
+    phoneIp = '192.168.1.20';
+    renderWithI18n(
+      <Gateway>
+        <Wizard />
+      </Gateway>
+    );
+    expect(await screen.findByText('wizard')).toBeInTheDocument();
+    await act(async () => Promise.resolve());
+    phoneIp = '192.0.2.5';
+    answering(async () => Promise.reject(new TypeError('unreachable')));
+    await act(async () => {
+      networkChanged?.();
+      await new Promise<void>((r) => {
+        setTimeout(r, 50);
+      });
+    });
+    expect(screen.getByText('wizard')).toBeInTheDocument();
+    expect(screen.queryByText('Your speakers')).not.toBeInTheDocument();
   });
 });
