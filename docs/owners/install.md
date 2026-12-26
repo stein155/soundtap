@@ -546,6 +546,6 @@ on the bar either. If writing its bootloader fails, the way back is ROM USB with
 
 ## Where to read next
 
-The [FAQ](faq.md) answers the everyday questions, the [features page](features.md) says what
-works on which model, and the [runbook](../../RUNBOOK.md) covers teaching a remote, Apple Home
+The [FAQ](faq.md) answers the everyday questions, [what works on which model](features.md) says
+what SoundTap does on each model, and the [runbook](../../RUNBOOK.md) covers teaching a remote, Apple Home
 and Snapcast clients.

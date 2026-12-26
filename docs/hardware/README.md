@@ -30,7 +30,7 @@ Previews: a package of their own installs on them, and nothing has been seen on 
 | Lifestyle 600/650 module | `bardeen` / sm2 | [ls650](ls650/README.md) |
 | SoundTouch adapter (SA-4, Stereo JC, Wave, CineMate, Lifestyle, VideoWave) | `lisa` / scm, `lisa2` / sm2 | [lisa](lisa/README.md) |
 
-What SoundTap does on each model is on the [features page](../owners/features.md).
+What SoundTap does on each model is on [what works on which model](../owners/features.md).
 
 ## Board facts
 

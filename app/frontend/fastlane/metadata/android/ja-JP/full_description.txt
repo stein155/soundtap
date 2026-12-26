@@ -11,7 +11,7 @@ SoundTapは、お持ちのBose SoundTouchスピーカーのためのオープン
 
 SoundTapの機能
 • AirPlay 2
-• なんでもつながるマルチルーム：すべてのスピーカーが同期して鳴り、音量はそれぞれ個別に
+• マルチルーム：SoundTap スピーカーが同期して鳴り、音量はそれぞれ個別に。AirPlay・Cast・Bluetooth スピーカーも参加できます
 • Home Assistantを内蔵（MQTT経由）
 • NASやメディアサーバーから、あなたの音楽を
 • 更新は、これからも。署名付きで、正しく動いたときだけ使い続けます

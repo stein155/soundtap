@@ -16,6 +16,10 @@ The Bose SoundTouch models SoundTap installs on. Check the series as well as the
 | SoundTouch SA-5 | Preview, not validated |
 | SoundTouch adapter for SA-4, Stereo JC, Wave, CineMate, VideoWave and Lifestyle 135, 235, 525 and 535 (on a Lifestyle, the older adapter only) | Preview, not validated |
 
+**Tested on hardware** means that SoundTap has run on the model. What has run on it, and on which
+build, is in the [hardware test](../hardware/hardware-test.md#feature-evidence-by-model).
+What SoundTap does on each of these models is under [what works on which model](features.md).
+
 <a id="not-tested-yet"></a>
 
 **Not tested yet** means that SoundTap installs on the model from the same package as on the tested
@@ -52,4 +56,3 @@ adapter: the module has no way back to Bose, and the installers cannot tell the 
 For a model not listed here, [share its device details](https://github.com/stein155/soundtap/issues/new?template=device.yml)
 before installing anything.
 
-What SoundTap does on each model is under [features](features.md).

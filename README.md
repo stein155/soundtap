@@ -30,13 +30,13 @@
 <table>
   <tr>
     <td valign="top" width="33%"><img src="docs/assets/readme/plays.svg" alt="" width="307"><br><b>It plays again</b><br>Presets, internet radio, Spotify Connect and the music on your NAS.</td>
-    <td valign="top" width="33%"><img src="docs/assets/readme/together.svg" alt="" width="307"><br><b>It plays together</b><br>Every speaker in sync, each at its own volume.</td>
+    <td valign="top" width="33%"><img src="docs/assets/readme/together.svg" alt="" width="307"><br><b>It plays together</b><br>Your SoundTap speakers in sync, each at its own volume.</td>
     <td valign="top" width="33%"><img src="docs/assets/readme/more.svg" alt="" width="307"><br><b>It does more</b><br>AirPlay 2, Apple Home and Home Assistant.</td>
   </tr>
 </table>
 
 [Try the app in your browser](https://stein155.github.io/soundtap/demo/), with a demo speaker, or see
-[what works on each model](docs/owners/features.md).
+[what works on which model](docs/owners/features.md).
 
 ## Click your speaker
 

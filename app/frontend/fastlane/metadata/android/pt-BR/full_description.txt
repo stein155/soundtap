@@ -11,7 +11,7 @@ Instale por este app
 
 O que o SoundTap oferece
 • AirPlay 2
-• Multiroom com o que você quiser: todos os alto-falantes em sincronia, cada um no seu volume
+• Multiroom: as caixas de som SoundTap em sincronia, cada uma no seu volume; caixas AirPlay, Cast e Bluetooth também podem entrar
 • Home Assistant integrado, via MQTT
 • A sua música, de um NAS ou servidor de mídia
 • Atualizações que não param, assinadas e mantidas só quando funcionam

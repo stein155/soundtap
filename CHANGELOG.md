@@ -15,6 +15,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Home and Group pages, in the web page and the apps: while an alarm plays on a speaker that leads a group kept in standby, the other speakers of that group now show as rooms of their own, in standby. Before, the pages showed them in the group, as if they played along with the alarm, although they stay off until you pick something else to play; switching one off there took it out of the group.
 - Stereo pair: a preset chosen for the second speaker of a pair while it is off, as from the phone widget of that speaker or through the API, now switches the pair on with that preset on its leader, as the preset key on that speaker does; a preset that is empty on the leader is reported as empty. Before, that speaker woke by itself and played the preset alone, on its one side only.
+### Changed
+
+- Owner pages, website and Google Play listing: what SoundTap promises about multiroom is now worded exactly, on one page, [what works on which model](docs/owners/features.md). Your SoundTap speakers play in sync, each at its own volume; AirPlay, Cast and Bluetooth speakers and Snapcast players can join, up to 4 AirPlay, Cast and Bluetooth devices at once. A group has no set number of speakers, and a follower that cannot reach its leader for five minutes leaves the group. "Multiroom with anything" and "every speaker in sync" are no longer in these texts: SoundTap does not group with speakers that still run Bose's software, and a Cast device plays later than the speakers.
 
 ## [v0.1.0-alpha.54] - 2026-12-26
 

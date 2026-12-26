@@ -108,7 +108,7 @@ what the speaker does, but not the system underneath. What replacing it changes:
 | Updates | none | signed, into a second slot, kept only once they work ([ADR 0048](../decisions/0048-signed-updates.md)) |
 | Radio formats | as Bose last shipped them | ffmpeg 9: MP3, AAC, HLS, Ogg Vorbis, Opus and FLAC streams |
 | AirPlay | AirPlay 1 on most models | AirPlay 2 through shairport-sync |
-| Multiroom | SoundTouch speakers only | Snapcast, with any Snapcast player |
+| Multiroom | SoundTouch speakers only | SoundTap speakers through Snapcast, with AirPlay, Cast, Bluetooth and Snapcast devices playing along |
 
 If you want to change as little as possible on the speaker, a project that adds to Bose's
 software is the simpler choice; see [How is it different](#how-is-it-different-from-other-soundtouch-projects).
@@ -391,14 +391,14 @@ presets and what is playing.
 
 ### Multiroom?
 
-Yes, through [Snapcast](https://github.com/badaix/snapcast): group speakers and play the same
-music everywhere, in sync, with a volume per room. As on stock, the volume buttons and the
+Yes, through [Snapcast](https://github.com/badaix/snapcast): grouped SoundTap speakers play the
+same music in sync, each at its own volume. As on stock, the volume buttons and the
 remote change only the speaker they belong to; play, pause and skip on a grouped speaker act
 on the whole group. Any SoundTap speaker can lead. A phone, a TV or a computer with Snapcast
 can play along too, and so can AirPlay, Cast and Bluetooth speakers: see the next two questions.
-The stream is lossless FLAC, which Snapcast clients play as built upstream. Keep every speaker
-on the same SoundTap version: one on an older version stays silent when it follows an updated one.
-SoundTap speakers do not group with speakers that still run Bose's software.
+The stream is lossless FLAC, which Snapcast clients play as built upstream. Who groups with whom,
+how many, how close in sync and what happens when the network drops is under
+[what works on which model](features.md#multiroom).
 
 A group whose speakers go to standby together stays a group: switching on the speaker that led
 brings the others back with it. A speaker of that group that you start on its own, with a key
@@ -443,8 +443,8 @@ because it had just left pairing mode, put it in pairing mode again and tap *Add
 speaker*: it pairs as soon as the search finds it. Bluetooth needs a speaker model with Bluetooth.
 
 Switch a device on and it plays what the speaker plays, with its own volume and mute, and a
-delay you can set when it plays a little early or late. Up to 4 such devices play along at
-once, at most one of them over Bluetooth. A Cast device keeps a few seconds of music before it
+delay you can set when it plays a little early or late. How many play along at once is under
+[what works on which model](features.md#multiroom). A Cast device keeps a few seconds of music before it
 plays, so it usually plays later than your speakers, and its row says so. A device that wants a
 password or a code does not play along: it is left off the list, or its row says *Does not
 accept this speaker*. If something else starts playing on a device, or a Cast device is paused
@@ -501,7 +501,7 @@ phone once it sends audio.
 
 ### Can I pair two speakers as left and right?
 
-Yes, any two speakers, also of different models. In a
+Yes, any two SoundTap speakers, also of different models. In a
 speaker's settings, open *Stereo pair*, pick the partner and the side this speaker plays. The
 pair is a multiroom group in which each speaker plays one channel
 ([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)). It acts as one speaker: the

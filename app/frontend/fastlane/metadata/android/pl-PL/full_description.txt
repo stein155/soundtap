@@ -11,7 +11,7 @@ Zainstaluj z tej aplikacji
 
 Co oferuje SoundTap
 • AirPlay 2
-• Multiroom z dowolnym sprzętem: wszystkie głośniki grają synchronicznie, każdy z własną głośnością
+• Multiroom: głośniki SoundTap grają synchronicznie, każdy z własną głośnością; dołączyć mogą też głośniki AirPlay, Cast i Bluetooth
 • Wbudowany Home Assistant, przez MQTT
 • Twoja własna muzyka z NAS-a lub serwera multimediów
 • Aktualizacje, które wciąż przychodzą, podpisane i zachowywane dopiero wtedy, gdy działają

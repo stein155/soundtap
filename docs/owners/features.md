@@ -1,10 +1,15 @@
-# Features
+# What works on which model
 
-What SoundTap does on each model. **No** means the model has no hardware for it.
-ST20 means the SoundTouch 20 Series I and II.
+What SoundTap does on each model it is tested on. **Yes**: SoundTap does it on that model.
+**No**: the model has no hardware for it, or SoundTap does not offer it there. ST20 means the
+SoundTouch 20 Series I and II, WLA the Wireless Link adapter. Which feature has run on which
+model's hardware, and on which build, is in the
+[hardware test](../hardware/hardware-test.md#feature-evidence-by-model).
 
-| Feature | ST10 | ST20 | WLA | ST300 | Note |
+| | ST10 | ST20 | WLA | ST300 | |
 | --- | --- | --- | --- | --- | --- |
+| [SoundTap on the model](compatibility.md) | Tested on hardware | Tested on hardware | Tested on hardware | Tested on hardware | |
+| **Feature** | | | | | **Note** |
 | Web app and JSON API | Yes | Yes | Yes | Yes | |
 | Internet radio (TuneIn, Radio Browser, your own links) | Yes | Yes | Yes | Yes | |
 | Podcasts | Yes | Yes | Yes | Yes | Any show with a public feed: follow it, go on where you were on any speaker, and hold a preset while it plays to keep the show there. Spotify's own podcasts are under Spotify |
@@ -12,9 +17,9 @@ ST20 means the SoundTouch 20 Series I and II.
 | AirPlay 2 | Yes | Yes | Yes | Yes | |
 | Apple Home | Yes | Yes | Yes | Yes | As an AirPlay speaker, with volume |
 | Bluetooth | Yes | No | Yes | Yes | ST300: picked over the processor link. One phone at a time: a second paired phone that connects takes over and the first is disconnected |
-| Multiroom (Snapcast) | Yes | Yes | Yes | Yes | ST300: the TV input can be shared with a group |
-| Other devices in a group | Yes | Yes | Yes | Yes | Under *Other devices* on the Group page: AirPlay speakers of other makers, Cast devices, Bluetooth speakers and headphones (on a model with Bluetooth, one at a time), and the Snapcast app or snapclient. Up to 4 AirPlay, Cast and Bluetooth devices at once, each with its own volume and delay |
-| Stereo pair | Yes | Yes | Yes | Yes | Any two speakers, also of different models |
+| Multiroom (Snapcast) | Yes | Yes | Yes | Yes | SoundTap speakers of any of these models in one group, any of them leading ([multiroom](#multiroom)). ST300: the TV input can be shared with a group |
+| Other devices in a group | Yes | Yes | Yes | Yes | AirPlay speakers of other makers, Cast devices, Bluetooth speakers and headphones, and the Snapcast app or snapclient play along with the group ([multiroom](#multiroom)). Bluetooth only from a model with Bluetooth |
+| Stereo pair | Yes | Yes | Yes | Yes | Any two SoundTap speakers, also of different models |
 | UPnP/DLNA renderer and media-server browsing | Yes | Yes | Yes | Yes | |
 | Presets | Yes | Yes | Yes | Yes | Radio, podcasts, Spotify and media-server items, and scenes. All but media-server presets can be copied to your other speakers |
 | Scenes | Yes | Yes | Yes | Yes | Up to 32: radio, Spotify or a podcast on the speakers you choose, each at its own volume. Started from the web page, the app or a preset key |
@@ -36,9 +41,38 @@ ST20 means the SoundTouch 20 Series I and II.
 The web page has no login: anyone on the network can control the speaker
 ([ADR 0055](../decisions/0055-household-token-and-windows.md)).
 
+The SoundTouch 20 Series III and the SoundTouch 30 (not tested yet) and the previews take the
+same software, but nothing has run on one of them, so no row of this table is promised for them
+([compatibility](compatibility.md)).
+
 The Wireless Link runs the same features as the ST10 except where it has no hardware for them:
 no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and a 3.5 mm
 [analog line out](../hardware/wla/bluetooth-and-analog-output.md). SoundTap does not use S/PDIF on that jack.
+
+## Multiroom
+
+- **Who groups.** SoundTap speakers group with each other; they do not group with speakers that
+  still run Bose's software. A group is one speaker that leads and the speakers that follow it.
+  Keep every speaker on the same SoundTap version: one on an older version stays silent when it
+  follows an updated one.
+- **How many.** SoundTap sets no limit on the speakers in a group. The leader sends its stream to
+  each follower over its own Wi-Fi or cable, so its network and processor set how many it can
+  carry.
+- **In sync.** Each follower plays in step with the leader: SoundTap measures every speaker's
+  audio chain and corrects for it ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md#sync-from-each-speakers-measured-audio-chain)).
+  It promises no figure in milliseconds.
+- **Other devices.** Up to 4 AirPlay, Cast and Bluetooth devices play along at once, at most
+  one of them over Bluetooth, each with its own volume and a delay you set. A Cast device keeps a
+  few seconds of music and usually plays later than the speakers. The Snapcast app on a phone or
+  TV cannot be shifted; `snapclient` on a computer can, with `--latency`. Speakers of other
+  makers join only as AirPlay, Cast, Bluetooth or Snapcast devices, never as the leader.
+- **When the network drops.** A follower that loses the leader goes silent within about a second and
+  plays again when the stream comes back. After five minutes in which the leader cannot be
+  reached at all, it leaves the group and goes to standby.
+- **Stereo pair.** Two speakers grouped, one playing the left channel and the other the right
+  ([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)).
+
+How to group, add other devices and make a pair is in the [FAQ](faq.md#multiroom).
 
 ## SoundTouch 300 only
 

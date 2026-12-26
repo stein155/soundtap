@@ -9,7 +9,7 @@ SoundTouch, using it, and going back to Bose.
   its micro-USB port, on a speaker that does not start too.
 - [FAQ](faq.md): the project, the speakers, installing, everyday use and security.
 - [Compatibility](compatibility.md): the models SoundTap installs on.
-- [Features](features.md): what SoundTap does on each model.
+- [What works on which model](features.md): what SoundTap does on each model, multiroom included.
 - [Privacy](privacy.md): what the app and the web UI do and do not collect (nothing).
 - [Music Assistant](music-assistant.md): using SoundTap speakers from Music Assistant.
 - [API stability](api-stability.md): what the HTTP API promises from 1.0.0 on.

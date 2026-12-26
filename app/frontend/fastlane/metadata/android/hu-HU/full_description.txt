@@ -11,7 +11,7 @@ Telepítse ebből az appból
 
 Mit kínál a SoundTap?
 • AirPlay 2
-• Multiroom bármivel: minden hangszóró együtt szól, mindegyik a saját hangerején
+• Multiroom: a SoundTap hangszórók együtt szólnak, mindegyik a saját hangerején; AirPlay-, Cast- és Bluetooth-hangszórók is csatlakozhatnak
 • Beépített Home Assistant, MQTT-n keresztül
 • A saját zenéje NAS-ról vagy médiaszerverről
 • Frissítések, amelyek továbbra is érkeznek: alá vannak írva, és csak akkor maradnak meg, ha működnek
