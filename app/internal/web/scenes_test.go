@@ -599,3 +599,36 @@ func TestABackupBringsScenesBack(t *testing.T) {
 		t.Fatalf("presets %+v", presets)
 	}
 }
+
+// Of two speakers linked to two Spotify accounts, the one whose account opens the scene's
+// playlist plays it, such as a private one only that account keeps.
+func TestASpotifySceneGoesToTheAccountWithThePlaylist(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := homeServer(t)
+	kitchen, attic := room(t, srv, "KITCHEN", "STANDBY", ""), room(t, srv, "ATTIC", "STANDBY", "")
+
+	for _, linked := range []*peerRoom{kitchen, attic} {
+		linked.mu.Lock()
+		linked.answers["/api/spotify/status"] = `{"authenticated":true}`
+		linked.mu.Unlock()
+	}
+
+	attic.mu.Lock()
+	attic.answers["/api/spotify/playlists/37i9dQZF1DXbITWG1ZJKYt"] = `{"name":"Jazz"}`
+	attic.mu.Unlock()
+
+	handler := srv.Handler()
+	scene := strings.Replace(sceneOn("Jazz", "KITCHEN", "ATTIC"),
+		`"source":"TUNEIN","name":"Radio 538","location":"s6712"`,
+		`"source":"SPOTIFY","name":"Jazz","location":"spotify:playlist:37i9dQZF1DXbITWG1ZJKYt"`, 1)
+
+	got := started(t, handler, made(t, handler, scene))
+	if want := []string{"KITCHEN playing", "ATTIC playing"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+
+	if !attic.was("spotify/play") || kitchen.was("spotify/play") {
+		t.Errorf("the attic was asked %q, the kitchen %q", attic.asked, kitchen.asked)
+	}
+}

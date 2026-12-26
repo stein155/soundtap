@@ -18,6 +18,9 @@ type Speaker struct {
 	Paired bool
 	// Spotify: it can play from Spotify by itself.
 	Spotify bool
+	// OpensItem: its Spotify account opens the scene's Spotify item. Of two accounts, only
+	// the one a private playlist is shared with may.
+	OpensItem bool
 }
 
 // Plan is who does what in a scene that starts. Every speaker is named by its id.
@@ -199,8 +202,8 @@ func (h *household) leader(order []string, self string, spotify bool) string {
 			score += scoreSelf
 		}
 
-		if spotify && one.Spotify {
-			score += scoreSpotify
+		if spotify {
+			score += spotifyScore(one)
 		}
 
 		if other != "" {
@@ -222,3 +225,21 @@ const (
 	scorePair     = 1000
 	scoreSpotify  = 10000
 )
+
+// spotifyScore is what one gets towards leading music from Spotify: linked to it, and more
+// when its account opens the scene's item.
+func spotifyScore(one *Speaker) int {
+	switch {
+	case one.Spotify && one.OpensItem:
+		return scoreSpotify + scoreOpensItem
+	case one.Spotify:
+		return scoreSpotify
+	default:
+		return 0
+	}
+}
+
+// scoreOpensItem is what a linked speaker whose account opens the scene's Spotify item gets
+// on top of scoreSpotify: with two accounts, the one that has the playlist plays it. Half of
+// scoreSpotify, it outweighs every reason that counts less than scoreSpotify, together.
+const scoreOpensItem = scoreSpotify / 2

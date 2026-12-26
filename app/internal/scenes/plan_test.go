@@ -71,6 +71,13 @@ func TestWhoLeads(t *testing.T) {
 			on("SPOTIFY", "a", "b"), "a", "b",
 			[]string{"a"},
 		},
+		"whose Spotify account opens the playlist": {
+			func(by map[string]*scenes.Speaker) {
+				by["a"].Spotify, by["b"].Spotify, by["b"].OpensItem = true, true, true
+			},
+			on("SPOTIFY", "a", "b"), "a", "b",
+			[]string{"a"},
+		},
 		"Spotify is no matter to radio": {
 			func(by map[string]*scenes.Speaker) { by["b"].Spotify = true },
 			on("TUNEIN", "a", "b"), "a", "a",

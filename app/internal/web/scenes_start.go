@@ -123,10 +123,9 @@ func (s *Server) send(req *http.Request, local bool) (int, []byte, error) {
 	return resp.StatusCode, answer, err //nolint:wrapcheck // as above
 }
 
-// sceneHousehold is every speaker that answers now, this one included, by id.
-//
-//nolint:revive // flag-parameter: what else to ask of each speaker
-func (s *Server) sceneHousehold(ctx context.Context, wantSpotify bool) map[string]*sceneSpeaker {
+// sceneHousehold is every speaker that answers now, this one included, by id. Of a scene
+// that plays item from Spotify, each is asked too whether it is linked and opens it.
+func (s *Server) sceneHousehold(ctx context.Context, item *speaker.Item) map[string]*sceneSpeaker {
 	ctx, cancel := context.WithTimeout(ctx, sceneProbeTimeout)
 	defer cancel()
 
@@ -161,7 +160,7 @@ func (s *Server) sceneHousehold(ctx context.Context, wantSpotify bool) map[strin
 
 	for _, one := range asked {
 		group.Go(func() {
-			if s.probeSceneSpeaker(ctx, one, wantSpotify) {
+			if s.probeSceneSpeaker(ctx, one, item) {
 				mu.Lock()
 				defer mu.Unlock()
 
@@ -177,9 +176,7 @@ func (s *Server) sceneHousehold(ctx context.Context, wantSpotify bool) map[strin
 
 // probeSceneSpeaker reads what a scene needs to know of one speaker; false when it does not
 // answer. What an older SoundTap has no route for stays at its zero value.
-//
-//nolint:revive // flag-parameter: as above
-func (s *Server) probeSceneSpeaker(ctx context.Context, one *sceneSpeaker, wantSpotify bool) bool {
+func (s *Server) probeSceneSpeaker(ctx context.Context, one *sceneSpeaker, item *speaker.Item) bool {
 	if one.base != "" && s.peerVerified(ctx, one.ID, one.base) != nil {
 		return false
 	}
@@ -201,14 +198,27 @@ func (s *Server) probeSceneSpeaker(ctx context.Context, one *sceneSpeaker, wantS
 	_ = s.ask(ctx, one, http.MethodGet, "/api/channel", nil, &side)
 	one.Follows, one.Paired = role.Host, side.Channel == channelLeft || side.Channel == channelRight
 
-	if wantSpotify {
+	if item.Source == sourceSpotify {
 		var account spotify.Status
 
 		_ = s.ask(ctx, one, http.MethodGet, "/api/spotify/status", nil, &account)
 		one.Spotify = account.Authenticated
+		one.OpensItem = one.Spotify && s.opensSpotifyItem(ctx, one, item.Location)
 	}
 
 	return true
+}
+
+// opensSpotifyItem reports whether one's Spotify account opens location. A playlist it may
+// not, such as a private one another account keeps; an album, a song or an artist every
+// account does.
+func (s *Server) opensSpotifyItem(ctx context.Context, one *sceneSpeaker, location string) bool {
+	kind, id, ok := spotify.ParseURI(location)
+	if !ok || kind != "playlist" {
+		return true
+	}
+
+	return s.ask(ctx, one, http.MethodGet, "/api/spotify/playlists/"+id, nil, nil) == nil
 }
 
 // runScene starts scene and reports what became of each of its speakers. A newer start ends
@@ -271,7 +281,7 @@ func (r *sceneRun) look(ctx context.Context) {
 	r.sceneRestarts = slices.DeleteFunc(r.sceneRestarts, (*sceneRestart).finished)
 
 	for {
-		r.there = r.sceneHousehold(ctx, r.scene.Item.Source == sourceSpotify)
+		r.there = r.sceneHousehold(ctx, &r.scene.Item)
 
 		speakers := make([]scenes.Speaker, 0, len(r.there))
 		for _, one := range r.there {

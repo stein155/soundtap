@@ -38,6 +38,9 @@ itself. It asks every speaker what it does now, and then uses the requests a pag
 - Half of a stereo pair brings the other half along, at the same volume
   ([ADR 0107](0107-stereo-pair-acts-as-one-speaker.md)).
 - A speaker of the scene that listens to another leaves that group. The group plays on.
+- Of the speakers linked to Spotify, one whose account opens the scene's playlist leads: with
+  two accounts, a private playlist only one of them keeps plays from that one (2026-12-26). Each
+  linked speaker is asked for the playlist as the scene starts.
 - Speakers that listen to one of the scene's and take no part are let go first, and play on
   together, at their own volume, when they heard a radio station. One that does not leave is
   asked once more. The first that can start the station does, and the others join it, each by
