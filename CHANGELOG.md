@@ -33,6 +33,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Updates: when the phone lost the speaker's answer during an update, for example because it was locked while the speaker restarted, the page said *SoundTap couldn't be installed* while the update went on. It now follows the speaker back and says *Updated to* once it is.
 - Phone app: once you close a finished update's screen, its notice no longer stays above the player until the app is closed.
 - Updates: when the phone lost the speaker's answer during an update, for example because it was locked while the speaker restarted, the page said *SoundTap couldn't be installed* while the update went on. It now follows the speaker until it is back and then says *Updated to*.
+- Updates: when the phone lost the speaker's answer and asked again only once the speaker had restarted, the page said *You’re up to date* instead of *Updated to*. It now says *Updated to* with the new version.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 

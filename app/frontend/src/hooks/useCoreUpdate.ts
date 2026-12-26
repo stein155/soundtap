@@ -49,6 +49,12 @@ function watchProgress(speaker: string, attempt: number): { update: boolean } {
   return took;
 }
 
+// Whether a speaker that answers with version os runs the new Core: the one on offer (target), or
+// another than the one it ran (from, when known), since the speaker installs the newest
+// release it finds when asked.
+const newCore = (os: string, target: string, from: string): boolean =>
+  os !== '' && (os === target || (from !== '' && os !== from));
+
 export interface CoreUpdate {
   phase: UpdatePhase;
   stage: UpdateStage | null;
@@ -81,7 +87,7 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
       polls += 1;
       const v = await getVersion(speaker);
       if (!isCurrentRun(speaker, attempt)) return;
-      if (v && (v.os === target || (away && from !== '' && v.os !== '' && v.os !== from))) {
+      if (v && (v.os === target || (away && newCore(v.os, target, from)))) {
         report('updated', `${t('updateDone')} ${v.os}`, 'check');
         return;
       }
@@ -101,6 +107,13 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
     schedule(speaker, tick, FIRST_POLL_MS);
   };
 
+  // Nothing newer than what the speaker runs. A retry of a lost answer gets that too when it
+  // reaches the speaker after its restart: the new process does not have the first answer.
+  const current = (os = '') => {
+    if (newCore(os, target, from)) report('updated', `${t('updateDone')} ${os}`, 'check');
+    else report('done', t('upLatest'));
+  };
+
   const install = async () => {
     if (['busy', 'updated'].includes(runOf(speaker).phase)) return;
     const attempt = nextRun(speaker);
@@ -112,7 +125,7 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
       const res = await startCoreUpdate(speaker);
       if (!isCurrentRun(speaker, attempt)) return;
       if ('status' in res) {
-        report('done', t('upLatest'));
+        current(res.version);
         return;
       }
       if (res.installed === true && res.restarting === true) {
