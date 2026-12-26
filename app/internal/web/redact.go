@@ -307,11 +307,12 @@ func withEscapedSpellings(literals []secretLiteral) []secretLiteral {
 // scrub is the redaction every byte of a support bundle passes through: the known
 // secrets by value, in one pass so a placeholder is never matched again; then JWTs; then the
 // host names of personal devices, which carry their owner's name; then credential
-// assignments and URL userinfo; then network names given as a key; then MAC addresses;
-// then public addresses. Private, loopback and link-local addresses stay: they say how the
-// speaker sees its network, and not where the owner lives. A MAC does say where: the
-// router's BSSID is in public Wi-Fi location databases, so every MAC, the speaker's own and
-// its paired phones' too, becomes a numbered placeholder, also inside an address that stays.
+// assignments and URL userinfo; then network names given as a key; then MAC addresses; then
+// the device names in bluetoothctl's output; then public addresses. Private, loopback and
+// link-local addresses stay: they say how the speaker sees its network, and not where the
+// owner lives. A MAC does say where: the router's BSSID is in public Wi-Fi location
+// databases, so every MAC, the speaker's own and its paired phones' too, becomes a numbered
+// placeholder, also inside an address that stays.
 func (r *redactor) scrub(text string) string {
 	if r.match != nil {
 		text = r.replaceLiterals(text)
@@ -350,6 +351,7 @@ func (r *redactor) scrub(text string) string {
 	})
 	text = ssidQuoted.ReplaceAllString(text, "${1}'<redacted>'")
 	text = r.scrubMACs(text)
+	text = scrubBluetoothctl(text)
 	text = ipv4Text.ReplaceAllStringFunc(text, publicIPText)
 
 	text = ipv6Text.ReplaceAllStringFunc(text, func(m string) string {
@@ -360,6 +362,30 @@ func (r *redactor) scrub(text string) string {
 
 	// Last: a public address is gone as a whole by now, prefix and all.
 	return r.scrubEUI64(text)
+}
+
+// bluetoothctl names a device after its owner ("iPhone van Jan"): in its prompt while one is
+// connected, and in the lines that add, drop or rename one. bt-ctl.sh of older firmware wrote
+// that into the log, and init keeps the last three boots' logs. The address in front of a name
+// is a placeholder by the time these run.
+var (
+	btctlName = regexp.MustCompile(`(\[(?:NEW|DEL)\] Device <mac-\d+> |` +
+		`\[CHG\] Device <mac-\d+> (?:Name|Alias): )[^\n]+`)
+	btctlPrompt = regexp.MustCompile(`\[([^\[\]\n]{1,248})\]([>#] )`)
+)
+
+// scrubBluetoothctl replaces the device names in bluetoothctl's output with "<bt-name>".
+func scrubBluetoothctl(text string) string {
+	text = btctlName.ReplaceAllString(text, "${1}<bt-name>")
+
+	return btctlPrompt.ReplaceAllStringFunc(text, func(m string) string {
+		sub := btctlPrompt.FindStringSubmatch(m)
+		if sub[1] == "bluetooth" || sub[1] == "bluetoothctl" { // its own prompt, no device
+			return m
+		}
+
+		return "[<bt-name>]" + sub[2]
+	})
 }
 
 // scrubEUI64 replaces an EUI-64 interface identifier with its MAC's placeholder.
