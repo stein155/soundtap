@@ -52,7 +52,10 @@ which side of A2DP the host plays; one radio does have one air time, shared with
   device is still refused outside the window, so the speaker cannot be paired from outside the
   home this way, and is never made discoverable for it. The device is trusted, so it may
   connect back by itself, and the A2DP sink profile is connected once there is music. A row
-  forgotten while it pairs is unpaired again when the pairing ends. The owner already picked
+  forgotten while it pairs is unpaired again when the pairing ends. A kept device that a new
+  search lists is not paired, for instance one that had left pairing mode when it was switched
+  on: it is paired at once again, while BlueZ knows it, whatever pause its failed calls had
+  grown to. The owner already picked
   the device on the Group page, which only the home network reaches; a phone still pairs only
   in the window.
 - **An output is no phone.** The agent, bt.sh and bt-ctl.sh leave a kept output out of what

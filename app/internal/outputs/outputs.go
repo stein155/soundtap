@@ -632,6 +632,14 @@ func (h *Hub) scanBluetooth() {
 		}
 
 		h.btFound[output] = Device{ID: output, Kind: multiroom.KindBluetooth, Name: name, Percent: defaultPercent}
+
+		if dev := h.devices[output]; dev != nil {
+			// Kept and listed, so not paired: it is paired while BlueZ knows it, at once
+			// when it is on, not after a pause that grew while it did not answer.
+			dev.unpaired, dev.retry, dev.misses = true, time.Time{}, 0
+
+			h.look()
+		}
 	}
 }
 
