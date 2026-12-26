@@ -72,7 +72,8 @@ async function failedSince(speaker: string, took: Took, v: VersionInfo): Promise
 }
 
 // A gateway's answer: the speaker could not fetch the release, or, to a retry that reached it
-// after its restart, could not yet (its clock not set, the release list out of reach).
+// after its restart, could not yet (its clock not set, the release list out of reach), or the
+// speaker that proxies a request to it lost its link to it.
 const gateway = (err: unknown): boolean => [502, 503].includes(statusOf(err) ?? 0);
 
 export interface CoreUpdate {
@@ -119,6 +120,7 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
         if (isCurrentRun(speaker, attempt)) report('error', t('coreInstallFailed'));
         return;
       }
+      if (!isCurrentRun(speaker, attempt)) return;
       if (polls >= UPDATE_MAX_POLLS) {
         report('error', t('updateError'));
         return;
@@ -135,16 +137,16 @@ export function useCoreUpdate(speaker: string, target: string, from = ''): CoreU
     else report('done', t('upLatest'));
   };
 
-  // Lost on the way (a phone asleep while the speaker restarts), not refused: a speaker that
-  // said it was installing goes on without the answer, and the page follows it. So it does
-  // after a gateway's answer, unless the speaker answers on the release it ran: that one failed.
-  // The restart stage also stops the progress reads, whose timer would replace this one's.
+  // Lost on the way (a phone asleep while the speaker restarts), not refused: a speaker that said
+  // it was installing goes on without the answer, and the page follows it. So it does after a
+  // gateway's answer, unless the speaker is on the release it ran with no install under way. The
+  // restart stage also stops the progress reads, whose timer would replace this one's.
   const follows = async (err: unknown, took: Took, attempt: number): Promise<boolean> => {
     if (!took.update || !isCurrentRun(speaker, attempt)) return false;
     if (!noConnection(err)) {
       if (!gateway(err)) return false;
       const v = await getVersion(speaker);
-      if (v && !newCore(v.os, target, from)) return false;
+      if (v && typeof v.updateProgress !== 'number' && !newCore(v.os, target, from)) return false;
     }
     if (!isCurrentRun(speaker, attempt)) return true;
     setRun(speaker, { stage: 'restart' });
