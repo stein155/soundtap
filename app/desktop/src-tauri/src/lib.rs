@@ -21,9 +21,13 @@ pub fn run() {
             // The windows tauri.conf.json describes, made here: only a builder takes the handler
             // for links (links.rs).
             for window in &app.config().app.windows {
-                WebviewWindowBuilder::from_config(app, window)?
-                    .on_new_window(|url, features| links::in_browser(&url, &features))
-                    .build()?;
+                let builder = WebviewWindowBuilder::from_config(app, window)?
+                    .on_new_window(|url, features| links::in_browser(&url, &features));
+                // macOS's web view drops a download no handler takes, such as the support
+                // bundle: it goes to the Downloads folder, as Windows and Linux do by themselves.
+                #[cfg(target_os = "macos")]
+                let builder = builder.on_download(|_, _| true);
+                builder.build()?;
             }
             Ok(())
         })
