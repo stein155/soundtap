@@ -39,6 +39,32 @@ func (s *Speaker) OnForwardKey(fn func(key string, standby bool) bool) {
 	s.forwardKey = fn
 }
 
+// OnForwardStore registers how a follower has its leader store a preset: forwards says
+// whether it does now, store asks the leader to store what plays on key and reports
+// whether it did. Half of a stereo pair does (ADR 0107): what the pair plays is its
+// leader's.
+func (s *Speaker) OnForwardStore(forwards func() bool, store func(key string) (bool, error)) {
+	s.lock()
+	defer s.unlock()
+
+	s.storesOnLeader, s.storeOnLeader = forwards, store
+}
+
+// leaderStores is the hook that stores a preset on the leader while this speaker plays
+// the group's stream and the leader stores for it, nil otherwise. The check runs outside
+// the lock: it reads the settings.
+func (s *Speaker) leaderStores() func(key string) (bool, error) {
+	s.lock()
+	forwards, store, following := s.storesOnLeader, s.storeOnLeader, s.source == sourceMultiroom
+	s.unlock()
+
+	if !following || forwards == nil || store == nil || !forwards() {
+		return nil
+	}
+
+	return store
+}
+
 // forwardsKey hands key to the leader while this speaker plays the group's stream, or sits
 // in standby, where half of a stereo pair wakes the pair through its leader (the hook
 // decides which keys go). The hook runs outside the lock: it is a network call.

@@ -88,6 +88,10 @@ type Speaker struct {
 	// whether the leader took it. Nil, or false, and the key acts locally. It is asked on
 	// MULTIROOM and in standby.
 	forwardKey func(key string, standby bool) bool
+	// storesOnLeader says whether a preset store goes to the leader, which storeOnLeader
+	// asks to store what plays: half of a stereo pair that follows (OnForwardStore).
+	storesOnLeader func() bool
+	storeOnLeader  func(key string) (bool, error)
 
 	source     string // sourceStandby when idle/off
 	lastSource string // last non-standby source, restored on wake

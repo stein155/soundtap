@@ -794,3 +794,62 @@ func TestStandbyKeysAreOfferedToTheLeader(t *testing.T) {
 		t.Fatalf("key on the speaker's own source offered to the leader: %v", sent)
 	}
 }
+
+// Half of a stereo pair that follows has its leader store a held preset: what the pair plays
+// is the leader's, and the pair is one speaker (ADR 0107). The key held there switched the
+// pair to that preset instead. A plain follower has nothing to store.
+func TestPairHalfStoresOnTheLeader(t *testing.T) {
+	t.Parallel()
+
+	spk := New()
+
+	err := spk.SetSource(bg(), "MULTIROOM")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	paired := false
+
+	var asked []string
+
+	spk.OnForwardStore(func() bool { return paired }, func(key string) (bool, error) {
+		asked = append(asked, key)
+
+		return true, nil
+	})
+
+	if spk.CanStorePreset() {
+		t.Fatal("a plain follower offers to store what its leader plays")
+	}
+
+	stored, err := spk.StoreCurrentAsPreset("PRESET_3")
+	if stored || err != nil || len(asked) != 0 {
+		t.Fatalf("plain follower: stored %v, err %v, asked the leader %v", stored, err, asked)
+	}
+
+	paired = true
+
+	if !spk.CanStorePreset() {
+		t.Fatal("half of a pair does not offer to store what the pair plays")
+	}
+
+	stored, err = spk.StoreCurrentAsPreset("PRESET_3")
+	if !stored || err != nil || len(asked) != 1 || asked[0] != "PRESET_3" {
+		t.Fatalf("half of a pair: stored %v, err %v, asked the leader %v", stored, err, asked)
+	}
+
+	if presets, _ := spk.Presets(bg()); len(presets) != 0 {
+		t.Fatalf("the half stored the preset itself: %+v", presets)
+	}
+
+	// On a station of its own the half stores it itself.
+	err = spk.Select(bg(), "TUNEIN", "stationurl", "/station/s1", "Een", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stored, err = spk.StoreCurrentAsPreset("PRESET_2")
+	if presets, _ := spk.Presets(bg()); !stored || err != nil || len(asked) != 1 || len(presets) != 1 {
+		t.Fatalf("own station: stored %v, err %v, asked the leader %v, presets %+v", stored, err, asked, presets)
+	}
+}

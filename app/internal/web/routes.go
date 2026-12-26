@@ -72,7 +72,8 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("POST /api/presets/move", s.movePreset)
 	mux.HandleFunc("POST /api/play/{slot}", s.playPreset)
 	mux.HandleFunc("POST /api/play", s.playStation)
-	mux.HandleFunc("POST /api/key", s.postKey) // transport keys a grouped follower forwards
+	mux.HandleFunc("POST /api/key", s.postKey)            // transport keys a grouped follower forwards
+	mux.HandleFunc("POST /api/key/store", s.postKeyStore) // a preset held on the other half of a pair
 	mux.HandleFunc("POST /api/stop", s.stop)
 	mux.HandleFunc("POST /api/power", s.power)
 	mux.HandleFunc("GET /api/sleep", s.getSleep)

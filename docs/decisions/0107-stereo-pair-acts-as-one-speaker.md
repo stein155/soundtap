@@ -65,6 +65,11 @@ forwarding every key (volume and mute are per speaker on purpose).
   source of its own on one side and stayed out of the pair when the leader came on. `POWER`
   from standby goes with `"wake": true`, so a leader that already plays stays on; the follower
   joins it at the next `WatchLeaderPower` tick.
+- A preset key held on the follower half while the pair plays stores what the pair plays on the
+  leader's preset (2026-12-26) through `POST /api/key/store`, which stores and presses nothing; a
+  route of its own, so a leader from before it answers 404 and presses nothing either. Before, the
+  follower had nothing of its own to store, so the hold played the preset instead. A store the
+  leader does not make plays the preset, as a held key with nothing to store does.
 - Left/right synchronisation still has to be measured on two real speakers; the
   [hardware test](../hardware/hardware-test.md) has no pair run yet.
 
@@ -74,7 +79,7 @@ forwarding every key (volume and mute are per speaker on purpose).
 - `app/internal/web/channel.go`: `getChannel` and `putChannel` (`/api/channel`);
   `settings.Store.SetChannel` stores it.
 - `app/internal/web/transport_key.go`: `Paired`, `keyAllowed` and `Server.ForwardKey`, the keys
-  a paired follower forwards.
+  a paired follower forwards; `Server.StoreOnLeader` and `postKeyStore`, a held preset.
 - `app/internal/web/groupprefs.go:volumeSyncWanted`: the group volume slider.
 - `app/internal/multiroom/followers.go`: `multiroom.Group.ReleaseFollowers` and
   `multiroom.Group.SyncFollowerVolume`.

@@ -1110,6 +1110,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/{device}/key/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store a preset held on the other half of a pair
+         * @description What the second speaker of a stereo pair sends its leader when one of its preset keys is held: the leader stores what it plays on that preset, as its own held key does, and presses nothing. Refused unless the leader is half of a stereo pair too (channel left or right).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "key": "PRESET_3"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @enum {string} */
+                        key: "PRESET_1" | "PRESET_2" | "PRESET_3" | "PRESET_4" | "PRESET_5" | "PRESET_6";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            key?: string;
+                            /** @description Whether what plays was stored: false when nothing that plays can be. */
+                            stored?: boolean;
+                        };
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{device}/presets": {
         parameters: {
             query?: never;

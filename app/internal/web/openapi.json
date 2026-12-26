@@ -1100,6 +1100,62 @@
         ]
       }
     },
+    "/api/devices/{device}/key/store": {
+      "post": {
+        "tags": ["Playback"],
+        "summary": "Store a preset held on the other half of a pair",
+        "description": "What the second speaker of a stereo pair sends its leader when one of its preset keys is held: the leader stores what it plays on that preset, as its own held key does, and presses nothing. Refused unless the leader is half of a stereo pair too (channel left or right).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["key"],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "enum": ["PRESET_1", "PRESET_2", "PRESET_3", "PRESET_4", "PRESET_5", "PRESET_6"]
+                  }
+                }
+              },
+              "example": {
+                "key": "PRESET_3"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "stored": {
+                      "type": "boolean",
+                      "description": "Whether what plays was stored: false when nothing that plays can be."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      }
+    },
     "/api/devices/{device}/presets": {
       "get": {
         "tags": ["Presets and favorites"],

@@ -193,3 +193,141 @@ func TestPairWakesThroughItsLeaderFromStandby(t *testing.T) {
 		t.Fatalf("playing leader switched off by a wake from standby: %v", err)
 	}
 }
+
+// Half of a pair that follows has its leader store what the pair plays on a held preset
+// key, as the leader's own key does; nothing to store there says so, and a leader that is
+// no half of a pair refuses.
+func TestPairHalfStoresOnItsLeader(t *testing.T) {
+	t.Parallel()
+
+	leader, lsp, _ := radioServer(t)
+	srv := httptest.NewServer(leader.Handler())
+	t.Cleanup(srv.Close)
+
+	u, _ := url.Parse(srv.URL)
+	follower, _, _ := radioServer(t)
+
+	err := follower.setFollow(u.Host, "leader")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if follower.StoresOnLeader() {
+		t.Fatal("a plain follower stores on its leader")
+	}
+
+	err = follower.settings.SetChannel("right")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !follower.StoresOnLeader() {
+		t.Fatal("half of a pair does not store on its leader")
+	}
+
+	ctx := t.Context()
+
+	_, err = follower.StoreOnLeader(ctx, "PRESET_3")
+	if err == nil {
+		t.Fatal("a leader outside a pair stored the preset")
+	}
+
+	err = leader.settings.SetChannel("left")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stored, err := follower.StoreOnLeader(ctx, "PRESET_3")
+	if stored || err != nil {
+		t.Fatalf("leader in standby: stored %v, err %v", stored, err)
+	}
+
+	err = lsp.StorePreset(ctx, 3, "TUNEIN", "stationurl", "/station/s2", "Twee", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = lsp.Select(ctx, "TUNEIN", "stationurl", "/station/s1", "Een", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stored, err = follower.StoreOnLeader(ctx, "PRESET_3")
+	if !stored || err != nil {
+		t.Fatalf("playing leader: stored %v, err %v", stored, err)
+	}
+
+	presets, _ := lsp.Presets(ctx)
+	if len(presets) != 1 || presets[0].Slot != 3 || presets[0].Location != "/station/s1" {
+		t.Fatalf("leader's presets: %+v", presets)
+	}
+
+	if np, _ := lsp.NowPlaying(ctx); np == nil || np.Location != "/station/s1" {
+		t.Fatalf("the store also pressed the key on the leader: %+v", np)
+	}
+}
+
+// The leader of a pair stores what it plays on a preset its partner's key held asks for,
+// and presses nothing: the pair goes on with what it played.
+func TestLeaderStoresAPresetItsPartnerHeld(t *testing.T) {
+	t.Parallel()
+
+	leader, lsp, _ := radioServer(t)
+	ctx := t.Context()
+
+	err := leader.settings.SetChannel("left")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = lsp.StorePreset(ctx, 3, "TUNEIN", "stationurl", "/station/s2", "Twee", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = lsp.Select(ctx, "TUNEIN", "stationurl", "/station/s1", "Een", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := radioDo(t, leader.Handler(), http.MethodPost, "/api/key/store", `{"key":"PRESET_3"}`)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"stored":true`) {
+		t.Fatalf("store: %d %s", rec.Code, rec.Body)
+	}
+
+	if np, _ := lsp.NowPlaying(ctx); np == nil || np.Location != "/station/s1" {
+		t.Fatalf("the leader switched to the preset: %+v", np)
+	}
+
+	presets, _ := lsp.Presets(ctx)
+	if len(presets) != 1 || presets[0].Location != "/station/s1" {
+		t.Fatalf("leader's presets: %+v", presets)
+	}
+}
+
+// A leader from before stores went to it has no route for them: it presses nothing, and
+// the partner hears it did not store.
+func TestOldLeaderPressesNoStore(t *testing.T) {
+	t.Parallel()
+
+	var paths []string
+
+	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(old.Close)
+
+	u, _ := url.Parse(old.URL)
+	follower, _, _ := radioServer(t)
+
+	err := follower.setFollow(u.Host, "leader")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	stored, err := follower.StoreOnLeader(t.Context(), "PRESET_3")
+	if stored || err == nil || len(paths) != 1 || paths[0] != "/api/key/store" {
+		t.Fatalf("stored %v, err %v, asked %v", stored, err, paths)
+	}
+}

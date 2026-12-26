@@ -153,4 +153,14 @@ func wireTransport(
 
 		return true
 	})
+	// A preset held on half of a stereo pair stores what the pair plays on the leader. One
+	// the leader did not store plays the preset, as a held key does with nothing to store.
+	speaker.OnForwardStore(webSrv.StoresOnLeader, func(key string) (bool, error) {
+		stored, err := webSrv.StoreOnLeader(ctx, key)
+		if err != nil {
+			log.Warn("preset not stored on the leader, playing it", "comp", "transport", "key", key, "err", err)
+		}
+
+		return stored, nil
+	})
 }

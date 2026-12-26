@@ -9,9 +9,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -30,6 +32,10 @@ var errNotFollowing = errors.New("not following a leader")
 // forwardKeyTimeout bounds a forwarded key: the button loop waits for it, and an
 // unreachable leader must fall back to the local key quickly.
 const forwardKeyTimeout = 1500 * time.Millisecond
+
+// storeKeyTimeout bounds a preset store on the leader: it writes the presets to flash
+// before it answers.
+const storeKeyTimeout = 5 * time.Second
 
 // pairKeys are forwarded as well when the speaker is half of a stereo pair: the
 // pair is one speaker, so power and presets act on both halves through the leader.
@@ -68,14 +74,33 @@ func (s *Server) ForwardsKey(key string, standby bool) bool {
 	return s.Paired() && slices.Contains(pairKeys(), key) && s.following()
 }
 
+// StoresOnLeader reports whether a preset held on this speaker stores on its leader: half
+// of a stereo pair that follows one, whose leader plays what the pair plays.
+func (s *Server) StoresOnLeader() bool { return s.Paired() && s.following() }
+
+// keyBody is the body of POST /api/key and POST /api/key/store.
+type keyBody struct {
+	Key  string `json:"key"`
+	Wake bool   `json:"wake,omitempty"`
+}
+
+// keyAnswer is the answer of POST /api/key, and of POST /api/key/store with Stored.
+type keyAnswer struct {
+	Key    string `json:"key"`
+	Stored *bool  `json:"stored,omitempty"`
+}
+
+// presetStorer is a backend that stores what plays on a preset key, as a held key does
+// (speakerstate.Speaker.StoreCurrentAsPreset).
+type presetStorer interface {
+	StoreCurrentAsPreset(key string) (bool, error)
+}
+
 // postKey applies a transport key a follower forwarded. POST /api/key {"key":"NEXT_TRACK"}.
 // With wake, POWER only switches on a speaker in standby: half of a pair pressed it in
 // standby, and a leader that already plays, which that half has not joined yet, stays on.
 func (s *Server) postKey(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Key  string `json:"key"`
-		Wake bool   `json:"wake"`
-	}
+	var body keyBody
 
 	err := decodeJSON(w, r, maxRequestBody, &body)
 	if err != nil || !s.keyAllowed(body.Key) {
@@ -98,27 +123,72 @@ func (s *Server) postKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"key": body.Key})
+	writeJSON(w, http.StatusOK, keyAnswer{Key: body.Key})
+}
+
+// postKeyStore stores what plays on a preset key held on the other half of this stereo
+// pair, and presses nothing. POST /api/key/store {"key":"PRESET_3"}. stored is false when
+// nothing that plays can be stored: the partner then plays the preset, as a held key does
+// here. A route of its own, so a leader from before it answers 404 instead of pressing.
+func (s *Server) postKeyStore(w http.ResponseWriter, r *http.Request) {
+	var body keyBody
+
+	err := decodeJSON(w, r, maxRequestBody, &body)
+	storer, ok := s.backend.(presetStorer)
+
+	if err != nil || !ok || !strings.HasPrefix(body.Key, "PRESET_") || !s.keyAllowed(body.Key) {
+		refuseBody(w, "preset key required, only in a stereo pair", err)
+
+		return
+	}
+
+	key := body.Key
+
+	stored, err := storer.StoreCurrentAsPreset(key)
+	if err != nil {
+		s.fail(w, "store failed", err)
+
+		return
+	}
+
+	writeJSON(w, http.StatusOK, keyAnswer{Key: key, Stored: &stored})
 }
 
 // ForwardKey sends a transport key to the leader this speaker follows. An error means
 // there is no leader or it did not take the key, and the caller acts locally. Power from
 // standby goes as a wake (postKey); this half joins the leader at the next WatchLeaderPower
 // tick.
-//
-//nolint:revive // flag-parameter: standby is the state the key was pressed in
 func (s *Server) ForwardKey(ctx context.Context, key string, standby bool) error {
-	host, _ := s.Follow()
-	if host == "" {
-		return errNotFollowing
-	}
-
 	ctx, cancel := context.WithTimeout(ctx, forwardKeyTimeout)
 	defer cancel()
 
-	payload := map[string]any{"key": key}
-	if key == keyPower && standby {
-		payload["wake"] = true
+	return s.leaderKey(ctx, "/api/key", &keyBody{Key: key, Wake: key == keyPower && standby}, nil)
+}
+
+// StoreOnLeader has the leader of this half of a stereo pair store what the pair plays on
+// the preset key, as a key held there does (StoresOnLeader). stored is false when nothing
+// that plays can be stored; an error when the leader did not answer it, a leader from
+// before such stores included.
+func (s *Server) StoreOnLeader(ctx context.Context, key string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, storeKeyTimeout)
+	defer cancel()
+
+	var answer keyAnswer
+
+	err := s.leaderKey(ctx, "/api/key/store", &keyBody{Key: key}, &answer)
+	if err != nil {
+		return false, err
+	}
+
+	return answer.Stored != nil && *answer.Stored, nil
+}
+
+// leaderKey posts payload to path on the leader, and decodes its answer into answer when
+// that is not nil.
+func (s *Server) leaderKey(ctx context.Context, path string, payload *keyBody, answer *keyAnswer) error {
+	host, _ := s.Follow()
+	if host == "" {
+		return errNotFollowing
 	}
 
 	body, err := json.Marshal(payload)
@@ -126,7 +196,7 @@ func (s *Server) ForwardKey(ctx context.Context, key string, standby bool) error
 		return fmt.Errorf("key body: %w", err)
 	}
 
-	u := url.URL{Scheme: "http", Host: host, Path: "/api/key"}
+	u := url.URL{Scheme: "http", Host: host, Path: path}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(body))
 	if err != nil {
@@ -140,9 +210,19 @@ func (s *Server) ForwardKey(ctx context.Context, key string, standby bool) error
 		return fmt.Errorf("forward key: %w", err)
 	}
 
-	_ = resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
+
 	if resp.StatusCode != http.StatusOK {
 		return &peerAnswerError{request: "leader " + host, status: resp.Status}
+	}
+
+	if answer == nil {
+		return nil
+	}
+
+	err = json.NewDecoder(io.LimitReader(resp.Body, tinyBody)).Decode(answer)
+	if err != nil {
+		return fmt.Errorf("key answer: %w", err)
 	}
 
 	return nil

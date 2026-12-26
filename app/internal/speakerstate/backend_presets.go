@@ -278,9 +278,10 @@ func (s *Speaker) SelectedSlot() int {
 // standby nothing plays, so a held key there only plays its preset, as a tap does.
 func (s *Speaker) CanStorePreset() bool {
 	s.lock()
-	defer s.unlock()
+	storable := s.storableLocked()
+	s.unlock()
 
-	return s.storableLocked()
+	return storable || s.leaderStores() != nil
 }
 
 // storableLocked: a station, a UPnP item or Spotify with a locator plays. Standby,
@@ -298,6 +299,11 @@ func (s *Speaker) StoreCurrentAsPreset(key string) (bool, error) {
 	slot, ok := presetSlot(key)
 	if !ok {
 		return false, nil
+	}
+
+	// Half of a stereo pair: the leader's preset, from what the pair plays (OnForwardStore).
+	if store := s.leaderStores(); store != nil {
+		return store(key)
 	}
 
 	s.lock()
