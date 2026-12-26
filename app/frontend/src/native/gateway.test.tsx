@@ -81,12 +81,54 @@ describe('the phone app starts', () => {
     expect(screen.queryByText('Recently played')).not.toBeInTheDocument();
   });
 
-  it('on the search once the speaker used last does not answer', async () => {
+  // A speaker that got another address from the router (an IP change): the skeleton stays
+  // while the search looks for it, and the search never flashes by.
+  it('on the home skeleton while the speaker used last is looked for again', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        Promise.resolve(
+          url.startsWith(KEPT) ? new Response('', { status: 503 }) : new Response('{"api":1}')
+        )
+      )
+    );
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    await act(async () => Promise.resolve());
+    expect(screen.getByText('Recently played')).toBeInTheDocument();
+    expect(screen.queryByText('Your speakers')).not.toBeInTheDocument();
+    act(() =>
+      handlers?.onFound({
+        service: 'a',
+        id: 'a',
+        name: 'a',
+        model: '',
+        ip: '192.168.1.33',
+        port: 80,
+      })
+    );
+    expect(await screen.findByText('home')).toBeInTheDocument();
+    expect(localStorage.getItem('soundtap.gateway')).toBe('http://192.168.1.33');
+  });
+
+  it('on the search once no speaker answers in time, the one used last too', async () => {
+    vi.useFakeTimers();
     answering(async () => new Response('', { status: 503 }));
     localStorage.setItem('soundtap.gateway', KEPT);
     start();
-    expect(await screen.findByText('Your speakers')).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.getByText('Recently played')).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    expect(screen.getByText('Your speakers')).toBeInTheDocument();
     expect(screen.getByText(KEPT)).toBeInTheDocument();
+  });
+
+  it('on the page that says so when the network is refused', async () => {
+    answering(async () => new Response('', { status: 503 }));
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    act(() => handlers?.onAccess?.('denied'));
+    expect(await screen.findByText('denied')).toBeInTheDocument();
   });
 
   it('on the home page once the speaker used last answers', async () => {
@@ -146,7 +188,6 @@ describe('a speaker on its own setup network', () => {
     localStorage.setItem('soundtap.gateway', KEPT);
     localStorage.setItem('soundtap.rooms', '[]');
     start();
-    expect(await screen.findByText('Your speakers')).toBeInTheDocument();
     act(() =>
       handlers?.onFound({
         service: 'a',

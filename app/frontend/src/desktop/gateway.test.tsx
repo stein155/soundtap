@@ -40,11 +40,40 @@ describe('the desktop app starts', () => {
     expect(screen.queryByText('Recently played')).not.toBeInTheDocument();
   });
 
-  it('on the search once the speaker used last does not answer', async () => {
-    answering(async () => new Response('', { status: 503 }));
+  // A speaker that got another address from the router (an IP change): the skeleton stays
+  // while the network search looks for it, and the search never flashes by.
+  it('on the home skeleton while the speaker used last is looked for again', async () => {
+    let found: (list: { ip: string; port: number }[]) => void = () => undefined;
+    invoke.mockReturnValueOnce(
+      new Promise((resolve) => {
+        found = resolve;
+      })
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        Promise.resolve(
+          url.startsWith(KEPT) ? new Response('', { status: 503 }) : new Response('{"api":1}')
+        )
+      )
+    );
     localStorage.setItem('soundtap.gateway', KEPT);
     start();
-    expect(await screen.findByText('Your speakers')).toBeInTheDocument();
+    await waitFor(() => expect(invoke).toHaveBeenCalled());
+    expect(screen.getByText('Recently played')).toBeInTheDocument();
+    expect(screen.queryByText('Your speakers')).not.toBeInTheDocument();
+    act(() => found([{ ip: '192.168.1.33', port: 80 }]));
+    expect(await screen.findByText('home')).toBeInTheDocument();
+    expect(localStorage.getItem('soundtap.gateway')).toBe('http://192.168.1.33');
+  });
+
+  it('on the search once no speaker answers, the one used last too', async () => {
+    answering(async () => new Response('', { status: 503 }));
+    invoke.mockResolvedValueOnce([]);
+    localStorage.setItem('soundtap.gateway', KEPT);
+    start();
+    expect(await screen.findByText('Search again')).toBeInTheDocument();
+    expect(screen.getByText('Your speakers')).toBeInTheDocument();
     expect(screen.getByText(KEPT)).toBeInTheDocument();
   });
 
