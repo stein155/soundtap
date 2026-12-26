@@ -858,7 +858,7 @@ export interface paths {
         put?: never;
         /**
          * Set the sleep timer
-         * @description From 1 to 240 minutes; 0 cancels it. A new value replaces the running timer. 409 while the speaker is in standby. Over the last 30 seconds the speaker and every speaker following it turn their volume down to 0; after standby, or when the timer is cancelled or replaced, each gets its level back unless it was changed meanwhile or the follower was muted.
+         * @description From 1 to 240 minutes; 0 cancels it. A new value replaces the running timer. 409 while the speaker is in standby. Over the last 30 seconds the speaker and every speaker following it turn their volume down to 0, and so do the AirPlay, Cast and Bluetooth devices and other Snapcast devices playing along; after standby, or when the timer is cancelled or replaced, each gets its level back unless it was changed meanwhile or the follower or device was muted.
          */
         post: {
             parameters: {
@@ -2362,7 +2362,14 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Not a row of kind airplay or cast. */
+                /** @description delayMs missing or outside -1000 to 1000. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not a row of kind airplay, cast or bluetooth. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -5670,7 +5677,7 @@ export interface paths {
         };
         /**
          * Get the Bluetooth status
-         * @description Whether there is Bluetooth, the name a phone sees, and the paired devices.
+         * @description Whether there is Bluetooth, the name a phone sees, and the paired devices. A Bluetooth speaker or headphones this speaker plays to is not listed: it is a row of kind bluetooth in GET /api/devices/{device}/multiroom.
          */
         get: {
             parameters: {
@@ -5760,7 +5767,7 @@ export interface paths {
         put?: never;
         /**
          * Forget a Bluetooth device
-         * @description Forgets the paired device with this address, as GET /api/devices/{device}/bluetooth lists it. The body and the pairing are checked first: a malformed body is 400 and an address no paired device has is 404 at once. Only then does it wait for a key held on the speaker. 404 too when the pairing went while it waited.
+         * @description Forgets the paired device with this address, as GET /api/devices/{device}/bluetooth lists it. The body and the pairing are checked first: a malformed body is 400, and an address no paired device has is 404 at once, as is a Bluetooth speaker this speaker plays to (forgotten from its row in GET /api/devices/{device}/multiroom, without a press). Only then does it wait for a key held on the speaker. 404 too when the pairing went while it waited.
          */
         post: {
             parameters: {
