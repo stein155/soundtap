@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
-    <img src="docs/assets/hero-light.png" alt="SoundTap. SoundTouch, the way it should have been. New software for the Bose speaker you already own. AirPlay 2, Apple Home and multiroom with anything, with no cloud, no account and no extra box. The SoundTap app on a laptop, a tablet and a phone, between two speakers.">
+    <img src="docs/assets/hero-light.png" alt="SoundTap. SoundTouch, the way it should have been. New software for the Bose speaker you already own. AirPlay 2, Apple Home and multiroom, with no cloud, no account and no extra box. The SoundTap app on a laptop, a tablet and a phone, between two speakers.">
   </picture>
 </p>
 
