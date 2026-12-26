@@ -47,7 +47,7 @@ describe('Others in 1.0', () => {
     const view = renderWithI18n(<Others lead={lead} />);
     await waitFor(() => expect(multiroom.getMultiroom).toHaveBeenCalledWith('zolder'));
     // Let the list come in before looking.
-    await act(async () => {});
+    await act(async () => Promise.resolve());
     expect(view.container.textContent).toBe('');
   });
 });
