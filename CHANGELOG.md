@@ -7,6 +7,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.54] - 2026-12-26
+
 ### Fixed
 
 - Settings and setup: when the speaker refuses a name or a time zone, the page now says why, in your language: the name has no visible character, is longer than the speaker takes, or holds a character it does not take, or the speaker does not know the time zone. Before, it said only that the speaker did not accept what was entered. The API sends this as `reason` beside `code` in its error answer to PUT /api/settings.
