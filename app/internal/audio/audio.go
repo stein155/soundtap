@@ -134,6 +134,9 @@ type Mixer struct {
 	busBytes            atomic.Uint64
 	sourceBytes         atomic.Uint64
 	sourceNonzeroBlocks atomic.Uint64
+	sourceLoudBlocks    atomic.Uint64 // source blocks whose peak reaches quietLevel
+	quietLevel          atomic.Int32  // SetQuietLevel; 0 = source peaks are not measured
+	sourcePeak          atomic.Int32  // the highest source peak since TakeSourcePeak
 	mixedBytes          atomic.Uint64
 	mixedNonzeroBlocks  atomic.Uint64
 	sinkBytes           atomic.Uint64
@@ -588,6 +591,8 @@ func (m *Mixer) shapeSource(state *mixRun, block []byte) []byte {
 		if nonzeroPCM(block) {
 			m.sourceNonzeroBlocks.Add(1)
 		}
+
+		m.measureSource(block)
 	}
 
 	if state.resuming && len(block) > 0 {

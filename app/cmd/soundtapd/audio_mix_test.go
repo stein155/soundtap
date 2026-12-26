@@ -200,15 +200,15 @@ func TestPCMFlowRequiresSourceAndSink(t *testing.T) {
 	t.Parallel()
 
 	base := blocksHealth(4, 7)
-	if pcmFlowStarted(base, blocksHealth(5, 7)) {
+	if pcmFlowStarted(&base, new(blocksHealth(5, 7))) {
 		t.Fatal("source-only flow opened mute")
 	}
 
-	if pcmFlowStarted(base, blocksHealth(4, 8)) {
+	if pcmFlowStarted(&base, new(blocksHealth(4, 8))) {
 		t.Fatal("sink-only flow opened mute")
 	}
 
-	if !pcmFlowStarted(base, blocksHealth(5, 8)) {
+	if !pcmFlowStarted(&base, new(blocksHealth(5, 8))) {
 		t.Fatal("source+sink flow did not open mute")
 	}
 }

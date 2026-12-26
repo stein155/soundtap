@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -20,11 +21,14 @@ type Health struct {
 	BusBytes            uint64
 	SourceBytes         uint64
 	SourceNonzeroBlocks uint64
-	MixedBytes          uint64
-	MixedNonzeroBlocks  uint64
-	SinkBytes           uint64
-	SinkNonzeroBlocks   uint64
-	Underruns           uint64 // times the jitter buffer ran dry and silence was emitted
+	// SourceLoudBlocks counts the source blocks whose peak reached the level SetQuietLevel
+	// set, while one is set: a line input's noise floor is never all zero.
+	SourceLoudBlocks   uint64
+	MixedBytes         uint64
+	MixedNonzeroBlocks uint64
+	SinkBytes          uint64
+	SinkNonzeroBlocks  uint64
+	Underruns          uint64 // times the jitter buffer ran dry and silence was emitted
 	// NewSourceStarts counts new sources whose first audio left the jitter buffer: the
 	// old source's queued blocks, still playing until the switch's flush, do not count.
 	NewSourceStarts uint64
@@ -36,6 +40,7 @@ func (m *Mixer) Health() Health {
 		BusBytes:            m.busBytes.Load(),
 		SourceBytes:         m.sourceBytes.Load(),
 		SourceNonzeroBlocks: m.sourceNonzeroBlocks.Load(),
+		SourceLoudBlocks:    m.sourceLoudBlocks.Load(),
 		MixedBytes:          m.mixedBytes.Load(),
 		MixedNonzeroBlocks:  m.mixedNonzeroBlocks.Load(),
 		SinkBytes:           m.sinkBytes.Load(),
@@ -232,4 +237,32 @@ func (m *Mixer) FlushWait(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// SetQuietLevel has the Mixer measure each source block's peak, as a sample of at most
+// 32767, and count the blocks that reach level in Health.SourceLoudBlocks; 0 stops it.
+// soundtapd sets it while AUX plays, whose silence is the input's noise floor, not zeros.
+func (m *Mixer) SetQuietLevel(level int) {
+	m.quietLevel.Store(int32(min(max(level, 0), math.MaxInt16)))
+	m.sourcePeak.Store(0)
+}
+
+// TakeSourcePeak is the highest source peak measured since the last call, 0 when none was.
+func (m *Mixer) TakeSourcePeak() int { return int(m.sourcePeak.Swap(0)) }
+
+// measureSource counts block in sourceLoudBlocks and sourcePeak while a quiet level is set.
+func (m *Mixer) measureSource(block []byte) {
+	level := m.quietLevel.Load()
+	if level == 0 {
+		return
+	}
+
+	peak := peakPCM(block)
+	if peak >= level {
+		m.sourceLoudBlocks.Add(1)
+	}
+
+	for old := m.sourcePeak.Load(); peak > old && !m.sourcePeak.CompareAndSwap(old, peak); {
+		old = m.sourcePeak.Load()
+	}
 }

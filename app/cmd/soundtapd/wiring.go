@@ -453,12 +453,14 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap, ro
 		wiring.web.SavePodcasts()
 	}
 	wiring.savePrefs.Store(&finalSave)
-	goSafe("autoOff", func() { runAutoOff(ctx, speaker, set, tap.Health, log.With("comp", "autooff")) })
+	goSafe("autoOff", func() {
+		runAutoOff(ctx, speaker, set, tap.Health, auxQuiet(sourceAux) > 0, log.With("comp", "autooff"))
+	})
 	goSafe("sourceRouting", func() {
 		router.run(ctx, speaker, board.ShelbySource, log.With("comp", "source-route"))
 	})
 
-	if !exists(board.ShelbySource) && exists(board.AuxCapture) {
+	if auxCaptured() {
 		goSafe("auxCapture", func() {
 			runAuxCapture(ctx, speaker, busPath(), arecordAux, receivers, log.With("comp", "aux"))
 		})

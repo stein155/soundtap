@@ -487,6 +487,10 @@ Both work on the models that have them. Bluetooth is on the SoundTouch 10, the W
 and the SoundTouch 300; AUX on the SoundTouch 10, 20 and the Wireless Link. The SoundTouch 20
 Series I and II have no Bluetooth.
 
+A speaker left on AUX with nothing playing goes to standby after 20 minutes, as on stock,
+unless auto-off is switched off under Settings → Speaker. The input's own hiss does not count
+as sound; quiet music does.
+
 To pair a phone, pick Bluetooth on the speaker: with nothing paired yet it opens pairing by
 itself, as the Bose software did. Holding the Bluetooth key, or the button on the web page,
 opens pairing for another phone.

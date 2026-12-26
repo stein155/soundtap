@@ -109,6 +109,10 @@ type Model struct {
 	// AuxCapture is the ALSA capture node of the analogue input. Under the mainline
 	// kernel AUX plays through it (aux_input.go); "" means the model has none.
 	AuxCapture string
+	// AuxQuietLevel is the peak, as a sample of at most 32767 off AuxCapture, that AUX
+	// must reach to count as sound for auto-off: below it the input is taken for its own
+	// noise floor. 0 keeps AUX on for as long as it is selected.
+	AuxQuietLevel int
 }
 
 // Stock's numbers for the ST10, which the profiles derived from it inherit.
@@ -174,8 +178,15 @@ func st10() Model {
 		WakeVolumeMin:   rhinoWakeVolumeMin,
 		WifiAttenuation: rhinoWifiAttenuation,
 		AuxAttenuation:  1,
+		AuxQuietLevel:   auxQuietLevel,
 	}
 }
+
+// auxQuietLevel is -60 dBFS. No model's AUX noise floor has been measured yet: this
+// sits well above a line input's usual floor (-80 to -90 dBFS) and below the quiet
+// passages of music, which only lose to it in true silence. A floor above it keeps the
+// speaker on, as before; a model whose floor is measured gets its own value.
+const auxQuietLevel = 33
 
 // st20 (SoundTouch 20) — same rhino/shelby *main-CPU* audio platform as the ST10,
 // plus the front-panel OLED (SPI on mainline, stock /dev/fb0 when spidev is absent).

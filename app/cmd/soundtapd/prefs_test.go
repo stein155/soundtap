@@ -60,27 +60,38 @@ func TestAutoOffTimeout(t *testing.T) {
 func TestAutoOffActivity(t *testing.T) {
 	t.Parallel()
 
+	// sink and loud are the window's new SinkNonzeroBlocks and SourceLoudBlocks.
 	for _, test := range []struct {
-		name               string
-		source, status     string
-		phone              bool
-		blocks, lastBlocks uint64
-		want               bool
+		name           string
+		source, status string
+		phone          bool
+		sink, loud     uint64
+		auxMeasured    bool
+		want           bool
 	}{
-		{"aux bypasses PCM counter", "AUX", "PLAY_STATE", false, 4, 4, true},
-		{"ST300 TV bypasses PCM counter", "PRODUCT", "PLAY_STATE", false, 4, 4, true},
-		{"digital PCM advanced", "AIRPLAY", "PLAY_STATE", false, 5, 4, true},
-		{"digital PCM quiet", "AIRPLAY", "PLAY_STATE", false, 4, 4, false},
-		{"bluetooth paused, phone connected", "BLUETOOTH", "PAUSE_STATE", true, 4, 4, true},
-		{"bluetooth paused, phone lost", "BLUETOOTH", "PAUSE_STATE", false, 4, 4, false},
-		{"bluetooth phone playing", "BLUETOOTH", "PLAY_STATE", false, 4, 4, true},
-		{"bluetooth waiting for a phone", "BLUETOOTH", "STOP_STATE", false, 4, 4, false},
+		{"aux with sound", "AUX", "PLAY_STATE", false, 4, 4, true, true},
+		// The noise floor reaches the DAC as non-zero blocks: only the level counts.
+		{"aux at its noise floor", "AUX", "PLAY_STATE", false, 4, 0, true, false},
+		{"aux silent", "AUX", "PLAY_STATE", false, 0, 0, true, false},
+		{"aux on a hardware route, not measured", "AUX", "PLAY_STATE", false, 0, 0, false, true},
+		{"ST300 TV bypasses PCM counter", "PRODUCT", "PLAY_STATE", false, 0, 0, true, true},
+		{"digital PCM advanced", "AIRPLAY", "PLAY_STATE", false, 1, 0, true, true},
+		{"digital PCM quiet", "AIRPLAY", "PLAY_STATE", false, 0, 0, true, false},
+		{"bluetooth paused, phone connected", "BLUETOOTH", "PAUSE_STATE", true, 0, 0, true, true},
+		{"bluetooth paused, phone lost", "BLUETOOTH", "PAUSE_STATE", false, 0, 0, true, false},
+		{"bluetooth phone playing", "BLUETOOTH", "PLAY_STATE", false, 0, 0, true, true},
+		{"bluetooth waiting for a phone", "BLUETOOTH", "STOP_STATE", false, 0, 0, true, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
+			last := audio.Health{SinkNonzeroBlocks: 7, SourceLoudBlocks: 3}
+			now := last
+			now.SinkNonzeroBlocks += test.sink
+			now.SourceLoudBlocks += test.loud
+
 			snap := autoOffSnapshot(test.source, test.status, 0)
-			if got := autoOffHasActivity(&snap, test.phone, test.blocks, test.lastBlocks); got != test.want {
+			if got := autoOffHasActivity(&snap, test.phone, &now, &last, test.auxMeasured); got != test.want {
 				t.Fatalf("activity = %v, want %v", got, test.want)
 			}
 		})
@@ -302,7 +313,7 @@ func TestAutoOffEntersStandbyWhenNoAudioReachesTheDAC(t *testing.T) {
 
 		return none
 	}
-	go runAutoOff(ctx, state, set, silent, quietLog())
+	go runAutoOff(ctx, state, set, silent, true, quietLog())
 	// With the default 20-minute timeout it must NOT fire promptly; that is the
 	// property worth pinning here (an over-eager auto-off is the harmful failure).
 	time.Sleep(200 * time.Millisecond)
@@ -328,7 +339,7 @@ func TestAutoOffWithoutHealthIsInert(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	runAutoOff(ctx, state, set, nil, quietLog()) // returns immediately
+	runAutoOff(ctx, state, set, nil, true, quietLog()) // returns immediately
 
 	if state.IsStandby() {
 		t.Fatal("auto-off acted with no health source")

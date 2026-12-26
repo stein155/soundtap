@@ -20,6 +20,20 @@ import (
 	"github.com/stein155/soundtap/app/internal/supervise"
 )
 
+// auxCaptured says whether AUX plays through the capture (runAuxCapture) rather than stock
+// snd-shelby2's hardware route, which the Mixer never sees.
+func auxCaptured() bool { return !exists(board.ShelbySource) && exists(board.AuxCapture) }
+
+// auxQuiet is the quiet level the Mixer measures source at: the model's AuxQuietLevel
+// while a captured AUX plays, else 0 (nothing measured).
+func auxQuiet(source string) int {
+	if source != sourceAux || !auxCaptured() {
+		return 0
+	}
+
+	return board.AuxQuietLevel
+}
+
 // arecordAux records the line input in the bus format. Under the mainline kernel
 // nothing wires the analogue input to the amplifier the way stock snd-shelby2 does, so
 // AUX is captured and played through the Mixer like every other source: volume, bass

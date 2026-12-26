@@ -319,7 +319,8 @@ type ownershipAmp struct {
 // followSound notes when the source's PCM reaches the sink after a change.
 func (tr *ownershipTracker) followSound(source string) {
 	if !idleSource(source) && !tr.audioFlowing {
-		tr.audioFlowing = pcmFlowStarted(tr.flowBase, tr.health())
+		now := tr.health()
+		tr.audioFlowing = pcmFlowStarted(&tr.flowBase, &now)
 	}
 	// Timed from the switch, before any volume or mute: a muted speaker at volume 0 says
 	// how long a preset took to start too, which the DAC line cannot.
@@ -439,6 +440,7 @@ func (tr *ownershipTracker) switchSource(source, origin string) {
 	tr.arb.SetLive(liveBuffer(source))
 	tr.arb.SetClockTrim(source == sourceMultiroom)
 	tr.auxOwnsSink.Store(source == sourceAux)
+	tr.arb.SetQuietLevel(auxQuiet(source)) // AUX's silence is its noise floor, for auto-off
 	tr.lines.setSourceTrim(tr.arb, source)
 
 	if source == sourceAux {
@@ -612,7 +614,7 @@ func (m *muteDelay) step(want, urgent bool, now time.Time) bool {
 	return m.muted
 }
 
-func pcmFlowStarted(base, current audio.Health) bool {
+func pcmFlowStarted(base, current *audio.Health) bool {
 	return current.SourceNonzeroBlocks > base.SourceNonzeroBlocks &&
 		current.SinkNonzeroBlocks > base.SinkNonzeroBlocks
 }

@@ -129,3 +129,15 @@ func AllZero(block []byte) bool {
 
 	return true
 }
+
+// peakPCM is the largest sample magnitude in a block of S16_LE samples.
+func peakPCM(block []byte) int32 {
+	var peak int32
+
+	for i := 0; i+bytesPerSamp <= len(block); i += bytesPerSamp {
+		v := int32(int16(binary.LittleEndian.Uint16(block[i:])))
+		peak = max(peak, v, -v)
+	}
+
+	return peak
+}

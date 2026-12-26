@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
+	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/btctl"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
@@ -158,10 +159,16 @@ func currentAudioPrefs(ctx context.Context, state *speakerstate.Speaker, keep fu
 // an AirPlay session whose sender went to sleep — all of those still look like a
 // selected, playing source, and all of them leave the amp powered for nothing. The
 // nonzero-block counter only advances when real audio is coming out of the speaker.
-// AUX is analog passthrough and therefore counts as active while selected, as does an
-// input the ST300's processor plays (PRODUCT): its audio never reaches our sink.
+// AUX, whose silence is the input's noise floor, counts while its peaks reach the model's
+// quiet level (auxMeasured, model.AuxQuietLevel), as stock switches off a silent AUX; where
+// the Mixer does not see it (snd-shelby2's hardware route) it counts while selected. An
+// input the ST300's processor plays (PRODUCT) counts while selected: its audio never
+// reaches our sink, and the processor switches itself off.
+//
+//nolint:revive // flag-parameter: auxMeasured is what the board can tell, set once
 func runAutoOff(
-	ctx context.Context, state *speakerstate.Speaker, set *settings.Store, health audioHealth, log *slog.Logger,
+	ctx context.Context, state *speakerstate.Speaker, set *settings.Store, health audioHealth, auxMeasured bool,
+	log *slog.Logger,
 ) {
 	if health == nil {
 		return // no arbiter: no trustworthy idleness signal
@@ -170,7 +177,7 @@ func runAutoOff(
 	ticker := time.NewTicker(autoOffPoll)
 	defer ticker.Stop()
 
-	lastBlocks := health().SinkNonzeroBlocks
+	last := health()
 	first := state.StatusSnapshot()
 	lastUser := userFacing(&first)
 	quietSince := time.Now()
@@ -183,15 +190,15 @@ func runAutoOff(
 		}
 
 		timeout := autoOffTimeout(set)
-		blocks := health().SinkNonzeroBlocks
+		now := health()
 		snap := state.StatusSnapshot()
 		// Someone at the keys or the web page re-arms the timer, as stock's user-present
 		// event does: a volume change while paused must not be followed by a power-off.
 		user := userFacing(&snap)
 		// BlueZ is asked only while Bluetooth is paused, the one case where it decides.
 		phone := snap.Source == sourceBluetooth && snap.PlayStatus == statusPaused && bluetoothPhoneConnected(ctx)
-		if autoOffHasActivity(&snap, phone, blocks, lastBlocks) || user != lastUser {
-			lastBlocks, lastUser = blocks, user
+		if autoOffHasActivity(&snap, phone, &now, &last, auxMeasured) || user != lastUser {
+			last, lastUser = now, user
 			quietSince = time.Now()
 
 			continue
@@ -219,14 +226,22 @@ func runAutoOff(
 	}
 }
 
-// autoOffHasActivity: AUX or a processor input while selected; Bluetooth while a phone plays,
+// autoOffHasActivity: AUX while its peaks reach the quiet level since last (always when
+// it is not measured); a processor input while selected; Bluetooth while a phone plays,
 // even silence, or is paused but still connected; otherwise PCM reaching the DAC.
 // A lost phone also leaves Bluetooth paused, and auto-off is what ends that wait.
-func autoOffHasActivity(snap *speakerstate.StatusSnapshot, phoneConnected bool, blocks, lastBlocks uint64) bool {
+func autoOffHasActivity(
+	snap *speakerstate.StatusSnapshot, phoneConnected bool, now, last *audio.Health, auxMeasured bool,
+) bool {
+	if snap.Source == sourceAux {
+		// Not the DAC's blocks: the input's noise floor reaches it as non-zero samples.
+		return !auxMeasured || now.SourceLoudBlocks != last.SourceLoudBlocks
+	}
+
 	bluetooth := snap.Source == sourceBluetooth &&
 		(snap.PlayStatus == playPlaying || snap.PlayStatus == statusPaused && phoneConnected)
 
-	return snap.Source == sourceAux || snap.Source == sourceProduct || bluetooth || blocks != lastBlocks
+	return snap.Source == sourceProduct || bluetooth || now.SinkNonzeroBlocks != last.SinkNonzeroBlocks
 }
 
 // bluetoothPhoneConnection reports whether a phone is connected and whether BlueZ answered. A
