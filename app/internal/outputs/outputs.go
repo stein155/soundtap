@@ -198,6 +198,9 @@ type device struct {
 	// dialMuted is the row's mute when the last call started: one asked while it connects is
 	// the owner's, and comes before what the device said at the start.
 	dialMuted bool
+	// redial is set when a search found that it takes another AirPlay while a call went
+	// out with the old one: the session that call opens is not kept.
+	redial bool
 	// The delay line: the session is fed the block next, which is hold blocks behind the
 	// newest; fed is false until the first one.
 	hold int
@@ -231,11 +234,12 @@ type Hub struct {
 	// pause before the next, up to searchMost.
 	searches int
 	// check asks for a search before an output is called after a rest (checkAfter).
-	check   bool
-	held    bool
-	dirty   bool // the file is behind
-	active  bool // what Changed was last called for
-	scratch [audio.BlockBytes]byte
+	check    bool
+	searched bool // an AirPlay search went through since the start
+	held     bool
+	dirty    bool // the file is behind
+	active   bool // what Changed was last called for
+	scratch  [audio.BlockBytes]byte
 
 	// saveMu holds a write of the file, and closed (Close) stops the next ones.
 	saveMu sync.Mutex

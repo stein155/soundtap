@@ -258,7 +258,7 @@ func (h *Hub) scanDue(now time.Time, flowing bool) bool {
 		return false
 	}
 
-	wanted, pause, away := now.Before(h.lease) || h.check, scanEvery, flowing && h.away()
+	wanted, pause, away := now.Before(h.lease) || h.check || flowing && h.unsearched(), scanEvery, flowing && h.away()
 	if !wanted {
 		if !away {
 			h.searches = 0
@@ -280,6 +280,24 @@ func (h *Hub) scanDue(now time.Time, flowing bool) bool {
 	h.scanning = true
 
 	return true
+}
+
+// unsearched reports whether an AirPlay output is on while no search went through since the
+// start. The file may say the other AirPlay than its receiver takes, and the search before
+// the first call may have failed, for example while the Wi-Fi came up after a power cut:
+// one is then made each round while the mix flows. The caller holds mu.
+func (h *Hub) unsearched() bool {
+	if h.searched {
+		return false
+	}
+
+	for _, dev := range h.devices {
+		if dev.On && dev.Kind == multiroom.KindAirPlay {
+			return true
+		}
+	}
+
+	return false
 }
 
 // away reports whether an AirPlay or Cast output that is on cannot be reached. mDNS cannot
@@ -305,6 +323,8 @@ func (h *Hub) scan(ctx context.Context) {
 	defer h.mu.Unlock()
 
 	h.scanning, h.scanned, h.check = false, h.deps.Now(), false
+	// A failed search is made again a round later while sound flows (scanDue).
+	h.searched = h.searched || err == nil
 	defer h.look() // an output that waited for this search is called now
 
 	found := make(map[string]Device, len(receivers)+len(casts))
@@ -434,8 +454,26 @@ func (h *Hub) follow(dev *device, seen *Device) {
 		h.dirty = true
 	}
 
+	if seen.AuthSetup != dev.AuthSetup || seen.AirPlay2 != dev.AirPlay2 {
+		dev.retake()
+	}
+
 	if seen.Name != dev.Name || seen.AuthSetup != dev.AuthSetup || seen.AirPlay2 != dev.AirPlay2 {
 		dev.Name, dev.AuthSetup, dev.AirPlay2 = seen.Name, seen.AuthSetup, seen.AirPlay2
 		h.dirty = true
+	}
+}
+
+// retake has dev called again, as its receiver takes another AirPlay than it was called
+// with: an AirPlay 2-only receiver takes a classic session and stays silent. The caller
+// holds the hub's mu.
+func (dev *device) retake() {
+	dev.redial = dev.dialing
+	dev.retry, dev.misses = time.Time{}, 0
+
+	if dev.session != nil {
+		release(dev)
+
+		dev.state = StateIdle
 	}
 }

@@ -657,15 +657,14 @@ func (h *Hub) dial(
 	defer h.mu.Unlock()
 
 	dev := h.devices[output]
-	if dev != nil {
-		dev.dialing = false
-	}
+	redial := dev.endDial()
 
 	switch {
-	case dev == nil || !dev.On || dev.session != nil || parent.Err() != nil || h.occupied(output, dev):
+	case dev == nil || !dev.On || dev.session != nil || parent.Err() != nil || h.occupied(output, dev) || redial:
 		// Switched off, forgotten or served by another dial meanwhile, soundtapd is going
 		// (closeAll may have gone by already), or another device turned out to be at the
-		// address.
+		// address. Or a search found it takes another AirPlay than this call: called again
+		// at once (retake).
 		if err == nil {
 			safego.Go("outputs.close", session.Close)
 		}
@@ -699,6 +698,20 @@ func volumeAtOpen(ctx context.Context, output string, session Session, level int
 	}
 
 	return session.SetVolume(ctx, level) //nolint:wrapcheck // dial tells the errors apart
+}
+
+// endDial marks the call of dev, if it is still there, as over, and reports whether a
+// search found meanwhile that it takes another AirPlay (retake): the session that call
+// opened is then not kept. The caller holds the hub's mu.
+func (dev *device) endDial() bool {
+	if dev == nil {
+		return false
+	}
+
+	redial := dev.redial
+	dev.dialing, dev.redial = false, false
+
+	return redial
 }
 
 // failed takes in a call or a pairing with dev that did not succeed. The caller holds mu.
