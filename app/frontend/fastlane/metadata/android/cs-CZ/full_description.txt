@@ -11,7 +11,7 @@ Instalace přímo z této aplikace
 
 Co nabízí SoundTap
 • AirPlay 2
-• Multiroom: reproduktory SoundTap hrají souběžně, každý s vlastní hlasitostí; přidat se mohou i reproduktory AirPlay, Cast a Bluetooth
+• Multiroom: reproduktory SoundTap hrají souběžně, každý s vlastní hlasitostí; přidat se mohou i přehrávače Snapcast
 • Vestavěná podpora Home Assistant přes MQTT
 • Vaše vlastní hudba z NAS nebo mediálního serveru
 • Aktualizace, které stále přicházejí, podepsané a ponechané, jen když fungují

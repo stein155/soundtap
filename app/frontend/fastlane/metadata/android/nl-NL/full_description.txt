@@ -11,7 +11,7 @@ Installeer het vanuit deze app
 
 Wat SoundTap biedt
 • AirPlay 2
-• Multiroom: SoundTap-luidsprekers spelen gelijk, elk op zijn eigen volume; AirPlay-, Cast- en Bluetooth-luidsprekers kunnen meedoen
+• Multiroom: SoundTap-luidsprekers spelen gelijk, elk op zijn eigen volume; Snapcast-spelers kunnen meedoen
 • Home Assistant ingebouwd, via MQTT
 • Je eigen muziek van een NAS of mediaserver
 • Updates die blijven komen, ondertekend en pas bewaard als ze goed werken

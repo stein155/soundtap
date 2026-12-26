@@ -11,7 +11,7 @@ Instalați-l din această aplicație
 
 Ce oferă SoundTap
 • AirPlay 2
-• Multiroom: difuzoarele SoundTap sincronizate, fiecare cu volumul lui; se pot alătura și difuzoare AirPlay, Cast și Bluetooth
+• Multiroom: difuzoarele SoundTap sincronizate, fiecare cu volumul lui; se pot alătura și playere Snapcast
 • Home Assistant integrat, prin MQTT
 • Muzica dumneavoastră de pe un NAS sau un server media
 • Actualizări care vin în continuare, semnate și păstrate doar după ce funcționează

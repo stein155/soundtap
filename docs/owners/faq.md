@@ -34,7 +34,6 @@
 [Home Assistant](#i-used-home-assistants-soundtouch-integration) ·
 [Multiroom](#multiroom) ·
 [Phones and computers in a group](#can-a-phone-a-tv-or-a-computer-play-along) ·
-[Other speakers in a group](#can-other-speakers-play-along) ·
 [Remote](#does-my-remote-work) ·
 [Buttons](#what-do-the-buttons-do) ·
 [Bluetooth and AUX](#bluetooth-and-aux) ·
@@ -108,7 +107,7 @@ what the speaker does, but not the system underneath. What replacing it changes:
 | Updates | none | signed, into a second slot, kept only once they work ([ADR 0048](../decisions/0048-signed-updates.md)) |
 | Radio formats | as Bose last shipped them | ffmpeg 9: MP3, AAC, HLS, Ogg Vorbis, Opus and FLAC streams |
 | AirPlay | AirPlay 1 on most models | AirPlay 2 through shairport-sync |
-| Multiroom | SoundTouch speakers only | SoundTap speakers through Snapcast, with AirPlay, Cast, Bluetooth and Snapcast devices playing along |
+| Multiroom | SoundTouch speakers only | SoundTap speakers through Snapcast, with Snapcast players playing along |
 
 If you want to change as little as possible on the speaker, a project that adds to Bose's
 software is the simpler choice; see [How is it different](#how-is-it-different-from-other-soundtouch-projects).
@@ -336,8 +335,6 @@ it needs SoundTap's own BCO app (ADR 0031), which the install puts on it.
 ### Why no Google Cast or Google Home?
 
 Because it cannot be done honestly.
-This is about casting to a SoundTap speaker; the other way round, a SoundTap speaker playing
-along to a Cast device, works ([Can other speakers play along?](#can-other-speakers-play-along)).
 Google Home only adopts speakers that hold a certificate signed by Google; there is no open
 mode, and faking one is not something SoundTap would ship. Casting itself
 also needs the service's own receiver app, a web page that needs a browser the speaker does not
@@ -395,7 +392,7 @@ Yes, through [Snapcast](https://github.com/badaix/snapcast): grouped SoundTap sp
 same music in sync, each at its own volume. As on stock, the volume buttons and the
 remote change only the speaker they belong to; play, pause and skip on a grouped speaker act
 on the whole group. Any SoundTap speaker can lead. A phone, a TV or a computer with Snapcast
-can play along too, and so can AirPlay, Cast and Bluetooth speakers: see the next two questions.
+can play along too: see the next question.
 The stream is lossless FLAC, which Snapcast clients play as built upstream. Who groups with whom,
 how many, how close in sync and what happens when the network drops is under
 [what works on which model](features.md#multiroom).
@@ -431,28 +428,6 @@ can start `snapclient` with `--latency` and the milliseconds to play earlier, fo
 `snapclient --latency 100`. While the group plays, and for an hour after a device you added
 dropped off, the speaker lets every device on your home network connect to it, and lists each
 one on the *Group* page.
-
-### Can other speakers play along?
-
-Yes: AirPlay speakers of other makers, speakers and displays with Cast built in, and Bluetooth
-speakers or headphones. Open the player, tap *Group* and open *Other devices*: the AirPlay and
-Cast devices on your network are listed there while the page is open. For a Bluetooth speaker,
-put it in pairing mode and tap *Add a Bluetooth speaker*; the speaker looks for 15 seconds, and
-switching the device on pairs it without a press on the speaker. If it did not pair, for example
-because it had just left pairing mode, put it in pairing mode again and tap *Add a Bluetooth
-speaker*: it pairs as soon as the search finds it. Bluetooth needs a speaker model with Bluetooth.
-
-Switch a device on and it plays what the speaker plays, with its own volume and mute, and a
-delay you can set when it plays a little early or late. How many play along at once is under
-[what works on which model](features.md#multiroom). A Cast device keeps a few seconds of music before it
-plays, so it usually plays later than your speakers, and its row says so. A device that wants a
-password or a code does not play along: it is left off the list, or its row says *Does not
-accept this speaker*. If something else starts playing on a device, or a Cast device is paused
-or stopped from a phone or its maker's app, it switches off and says so. A Cast device muted on
-the device itself stays muted and its row shows it; its slider or mute button on the *Group*
-page unmutes it. A Bluetooth device pauses while a phone plays to the speaker over Bluetooth.
-*Forget*
-takes an AirPlay or Cast device that is gone off the list, and unpairs a Bluetooth device.
 
 ### Does my remote work?
 

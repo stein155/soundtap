@@ -48,7 +48,7 @@
   "home_title": "Apple Homessa.",
   "home_text": "Lisää kaiutin Koti-sovellukseen AirPlay-kaiuttimena.",
   "multiroom_title": "Musiikkia joka huoneeseen.",
-  "multiroom_text": "SoundTap-kaiuttimet samassa tahdissa, kukin omalla äänenvoimakkuudellaan. Mukaan pääsevät myös AirPlay-, Cast- ja Bluetooth-kaiuttimet sekä Snapcast-soittimet.",
+  "multiroom_text": "SoundTap-kaiuttimet samassa tahdissa, kukin omalla äänenvoimakkuudellaan. Mukaan pääsevät myös Snapcast-soittimet.",
   "ha_title": "Home Assistant yhdellä integraatiolla.",
   "ha_text": "SoundTap-integraation kautta: virta, äänenvoimakkuus, esiasetukset ja mitä soi. MQTT muille keskittimille.",
   "music_title": "Omaa musiikkiasi.",

@@ -48,7 +48,7 @@
   "home_title": "Apple Home’da.",
   "home_text": "Hoparlörünüzü Ev uygulamasına AirPlay hoparlörü olarak ekleyin.",
   "multiroom_title": "Her odada müzik.",
-  "multiroom_text": "SoundTap hoparlörleri uyum içinde, her biri kendi ses düzeyinde. AirPlay, Cast ve Bluetooth hoparlörler ile Snapcast oynatıcılar da katılabilir.",
+  "multiroom_text": "SoundTap hoparlörleri uyum içinde, her biri kendi ses düzeyinde. Snapcast oynatıcılar da katılabilir.",
   "ha_title": "Home Assistant, tek bir entegrasyonla.",
   "ha_text": "SoundTap entegrasyonuyla: güç, ses düzeyi, ön ayarlar ve şu an çalan. Diğer hub’lar için MQTT.",
   "music_title": "Kendi müziğiniz.",

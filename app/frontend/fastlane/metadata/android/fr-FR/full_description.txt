@@ -11,7 +11,7 @@ Installez-le depuis cette app
 
 Ce que propose SoundTap
 • AirPlay 2
-• Le multiroom : les enceintes SoundTap en synchro, chacune à son volume ; des enceintes AirPlay, Cast et Bluetooth peuvent s’y joindre
+• Le multiroom : les enceintes SoundTap en synchro, chacune à son volume ; des lecteurs Snapcast peuvent s’y joindre
 • Home Assistant intégré, via MQTT
 • Votre propre musique depuis un NAS ou un serveur multimédia
 • Des mises à jour, encore et encore : signées et gardées seulement si elles fonctionnent

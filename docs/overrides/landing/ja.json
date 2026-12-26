@@ -48,7 +48,7 @@
   "home_title": "Apple Homeにも。",
   "home_text": "スピーカーをAirPlayスピーカーとしてホームアプリに追加できます。",
   "multiroom_title": "すべての部屋に音楽を。",
-  "multiroom_text": "SoundTap スピーカーが同期して鳴り、音量はそれぞれ個別に。AirPlay・Cast・Bluetooth スピーカーや Snapcast プレーヤーも参加できます。",
+  "multiroom_text": "SoundTap スピーカーが同期して鳴り、音量はそれぞれ個別に。Snapcast プレーヤーも参加できます。",
   "ha_title": "Home Assistantは専用インテグレーションで。",
   "ha_text": "SoundTap 統合で、電源、音量、プリセット、再生中の曲まで。ほかのハブには MQTT。",
   "music_title": "あなたの音楽を。",

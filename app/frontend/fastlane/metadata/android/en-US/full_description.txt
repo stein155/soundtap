@@ -11,7 +11,7 @@ Install it from this app
 
 What SoundTap offers
 • AirPlay 2
-• Multiroom: your SoundTap speakers in sync, each at its own volume; AirPlay, Cast and Bluetooth speakers can join
+• Multiroom: your SoundTap speakers in sync, each at its own volume; Snapcast players can play along
 • Home Assistant built in, over MQTT
 • Your own music from a NAS or media server
 • Updates that keep coming, signed and only kept once they work

@@ -11,7 +11,7 @@ SoundTap 是為您的 Bose SoundTouch 揚聲器打造的開源韌體。它直接
 
 SoundTap 的功能
 • AirPlay 2
-• 多房間播放：SoundTap 揚聲器同步播放，音量各自調整；AirPlay、Cast 和藍牙揚聲器也能加入
+• 多房間播放：SoundTap 揚聲器同步播放，音量各自調整；Snapcast 播放器也能加入
 • 內建 Home Assistant，透過 MQTT 連接
 • 播放 NAS 或媒體伺服器上您自己的音樂
 • 持續推出的更新，經過簽署，且只有在正常運作後才會保留

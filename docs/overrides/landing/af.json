@@ -48,7 +48,7 @@
   "home_title": "In Apple Home.",
   "home_text": "Voeg jou luidspreker as ’n AirPlay-luidspreker by die Home-toep.",
   "multiroom_title": "Musiek in elke kamer.",
-  "multiroom_text": "Jou SoundTap-luidsprekers speel gelyk, elkeen op sy eie volume. AirPlay-, Cast- en Bluetooth-luidsprekers en Snapcast-spelers kan aansluit.",
+  "multiroom_text": "Jou SoundTap-luidsprekers speel gelyk, elkeen op sy eie volume. Snapcast-spelers kan saamspeel.",
   "ha_title": "Home Assistant, met een integrasie.",
   "ha_text": "Deur die SoundTap-integrasie: aan en af, volume, voorinstellings en wat nou speel. MQTT vir ander hubs.",
   "music_title": "Jou eie musiek.",

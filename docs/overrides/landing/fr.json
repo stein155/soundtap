@@ -48,7 +48,7 @@
   "home_title": "Dans Apple Home.",
   "home_text": "Ajoutez votre enceinte à l’app Maison comme enceinte AirPlay.",
   "multiroom_title": "De la musique dans chaque pièce.",
-  "multiroom_text": "Les enceintes SoundTap jouent en synchro, chacune à son volume. Des enceintes AirPlay, Cast et Bluetooth et des lecteurs Snapcast peuvent s’y joindre.",
+  "multiroom_text": "Les enceintes SoundTap jouent en synchro, chacune à son volume. Des lecteurs Snapcast peuvent s’y joindre.",
   "ha_title": "Home Assistant, avec une intégration.",
   "ha_text": "Via l’intégration SoundTap : marche/arrêt, volume, présélections et ce qui est en cours de lecture. MQTT pour les autres box domotiques.",
   "music_title": "Votre propre musique.",

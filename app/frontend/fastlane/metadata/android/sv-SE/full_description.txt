@@ -11,7 +11,7 @@ Installera från den här appen
 
 Det här erbjuder SoundTap
 • AirPlay 2
-• Multiroom: SoundTap-högtalarna i takt, var och en med sin egen volym; AirPlay-, Cast- och Bluetooth-högtalare kan vara med
+• Multiroom: SoundTap-högtalarna i takt, var och en med sin egen volym; Snapcast-spelare kan vara med
 • Inbyggt Home Assistant, via MQTT
 • Din egen musik från en NAS eller mediaserver
 • Uppdateringar som fortsätter att komma, signerade och som bara behålls när de fungerar

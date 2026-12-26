@@ -11,7 +11,7 @@ Asenna se tästä sovelluksesta
 
 Mitä SoundTap tarjoaa
 • AirPlay 2
-• Multiroom: SoundTap-kaiuttimet samassa tahdissa, kukin omalla äänenvoimakkuudellaan; mukaan pääsevät myös AirPlay-, Cast- ja Bluetooth-kaiuttimet
+• Multiroom: SoundTap-kaiuttimet samassa tahdissa, kukin omalla äänenvoimakkuudellaan; mukaan pääsevät myös Snapcast-soittimet
 • Home Assistant sisäänrakennettuna, MQTT:n kautta
 • Omaa musiikkiasi NAS-laitteelta tai mediapalvelimelta
 • Päivityksiä tulee jatkossakin: ne ovat allekirjoitettuja ja jäävät käyttöön vasta, kun ne toimivat

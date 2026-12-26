@@ -48,7 +48,7 @@
   "home_title": "加入 Apple Home。",
   "home_text": "將揚聲器作為 AirPlay 揚聲器加入「家庭」App。",
   "multiroom_title": "每個房間都有音樂。",
-  "multiroom_text": "SoundTap 揚聲器同步播放，音量各自調整。AirPlay、Cast 和藍牙揚聲器以及 Snapcast 播放器也能加入。",
+  "multiroom_text": "SoundTap 揚聲器同步播放，音量各自調整。Snapcast 播放器也能加入。",
   "ha_title": "透過一個整合接入 Home Assistant。",
   "ha_text": "透過 SoundTap 整合：電源、音量、預設和正在播放的內容。其他中樞可用 MQTT。",
   "music_title": "您自己的音樂。",

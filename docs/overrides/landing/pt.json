@@ -48,7 +48,7 @@
   "home_title": "No Apple Home.",
   "home_text": "Adicione seu alto-falante ao app Casa como alto-falante AirPlay.",
   "multiroom_title": "Música em todos os cômodos.",
-  "multiroom_text": "As caixas de som SoundTap em sincronia, cada uma no seu volume. Caixas AirPlay, Cast e Bluetooth e players Snapcast também podem entrar.",
+  "multiroom_text": "As caixas de som SoundTap em sincronia, cada uma no seu volume. Players Snapcast também podem entrar.",
   "ha_title": "Home Assistant, com uma integração.",
   "ha_text": "Pela integração SoundTap: liga/desliga, volume, predefinições e o que está tocando. MQTT para outros hubs.",
   "music_title": "A sua música.",

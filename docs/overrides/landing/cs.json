@@ -48,7 +48,7 @@
   "home_title": "V Apple Home.",
   "home_text": "Přidejte reproduktor do aplikace Domácnost jako reproduktor AirPlay.",
   "multiroom_title": "Hudba v každé místnosti.",
-  "multiroom_text": "Reproduktory SoundTap hrají souběžně, každý s vlastní hlasitostí. Přidat se mohou i reproduktory AirPlay, Cast a Bluetooth a přehrávače Snapcast.",
+  "multiroom_text": "Reproduktory SoundTap hrají souběžně, každý s vlastní hlasitostí. Přidat se mohou i přehrávače Snapcast.",
   "ha_title": "Home Assistant přes vlastní integraci.",
   "ha_text": "Přes integraci SoundTap: zapnutí, hlasitost, předvolby a to, co právě hraje. MQTT pro ostatní huby.",
   "music_title": "Vaše vlastní hudba.",

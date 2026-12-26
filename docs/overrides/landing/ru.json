@@ -48,7 +48,7 @@
   "home_title": "В Apple Home.",
   "home_text": "Добавьте динамик в приложение «Дом» как динамик AirPlay.",
   "multiroom_title": "Музыка в каждой комнате.",
-  "multiroom_text": "Колонки SoundTap играют синхронно, у каждой своя громкость. Присоединиться могут и колонки AirPlay, Cast и Bluetooth, и плееры Snapcast.",
+  "multiroom_text": "Колонки SoundTap играют синхронно, у каждой своя громкость. Присоединиться могут и плееры Snapcast.",
   "ha_title": "Home Assistant через одну интеграцию.",
   "ha_text": "Через интеграцию SoundTap: питание, громкость, предустановки и что сейчас играет. MQTT — для других хабов.",
   "music_title": "Ваша музыка.",

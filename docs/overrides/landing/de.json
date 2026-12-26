@@ -48,7 +48,7 @@
   "home_title": "In Apple Home.",
   "home_text": "Fügen Sie Ihren Lautsprecher als AirPlay-Lautsprecher zur Home-App hinzu.",
   "multiroom_title": "Musik in jedem Raum.",
-  "multiroom_text": "SoundTap-Lautsprecher im Takt, jeder mit eigener Lautstärke. AirPlay-, Cast- und Bluetooth-Lautsprecher und Snapcast-Player können mitspielen.",
+  "multiroom_text": "SoundTap-Lautsprecher im Takt, jeder mit eigener Lautstärke. Snapcast-Player können mitspielen.",
   "ha_title": "Home Assistant, mit einer Integration.",
   "ha_text": "Über die SoundTap-Integration: Ein und Aus, Lautstärke, Presets und was gerade läuft. MQTT für andere Hubs.",
   "music_title": "Ihre eigene Musik.",

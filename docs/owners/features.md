@@ -18,7 +18,7 @@ model's hardware, and on which build, is in the
 | Apple Home | Yes | Yes | Yes | Yes | As an AirPlay speaker, with volume |
 | Bluetooth | Yes | No | Yes | Yes | ST300: picked over the processor link. One phone at a time: a second paired phone that connects takes over and the first is disconnected |
 | Multiroom (Snapcast) | Yes | Yes | Yes | Yes | SoundTap speakers of any of these models in one group, any of them leading ([multiroom](#multiroom)). ST300: the TV input can be shared with a group |
-| Other devices in a group | Yes | Yes | Yes | Yes | AirPlay speakers of other makers, Cast devices, Bluetooth speakers and headphones, and the Snapcast app or snapclient play along with the group ([multiroom](#multiroom)). Bluetooth only from a model with Bluetooth |
+| Snapcast players in a group | Yes | Yes | Yes | Yes | The Snapcast app on a phone or TV, or snapclient on a computer, plays along with the group ([multiroom](#multiroom)) |
 | Stereo pair | Yes | Yes | Yes | Yes | Any two SoundTap speakers, also of different models |
 | UPnP/DLNA renderer and media-server browsing | Yes | Yes | Yes | Yes | |
 | Presets | Yes | Yes | Yes | Yes | Radio, podcasts, Spotify and media-server items, and scenes. All but media-server presets can be copied to your other speakers |
@@ -61,11 +61,10 @@ no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and 
 - **In sync.** Each follower plays in step with the leader: SoundTap measures every speaker's
   audio chain and corrects for it ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md#sync-from-each-speakers-measured-audio-chain)).
   It promises no figure in milliseconds.
-- **Other devices.** Up to 4 AirPlay, Cast and Bluetooth devices play along at once, at most
-  one of them over Bluetooth, each with its own volume and a delay you set. A Cast device keeps a
-  few seconds of music and usually plays later than the speakers. The Snapcast app on a phone or
-  TV cannot be shifted; `snapclient` on a computer can, with `--latency`. Speakers of other
-  makers join only as AirPlay, Cast, Bluetooth or Snapcast devices, never as the leader.
+- **Snapcast players.** The Snapcast app on a phone or TV, or `snapclient` on a computer, plays
+  along with the group, at the volume and mute you set on the Group page. The app cannot be
+  shifted; `snapclient` can, with `--latency`. Other devices join only as Snapcast players,
+  never as the leader.
 - **When the network drops.** A follower that loses the leader goes silent within about a second and
   plays again when the stream comes back. After five minutes in which the follower is on the
   network but cannot reach the leader at all, it leaves the group and goes to standby; an outage
@@ -73,7 +72,7 @@ no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and 
 - **Stereo pair.** Two speakers grouped, one playing the left channel and the other the right
   ([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)).
 
-How to group, add other devices and make a pair is in the [FAQ](faq.md#multiroom).
+How to group, add a Snapcast player and make a pair is in the [FAQ](faq.md#multiroom).
 
 ## SoundTouch 300 only
 

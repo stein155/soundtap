@@ -48,7 +48,7 @@
   "home_title": "I Apple Home.",
   "home_text": "Lägg till högtalaren i Hem-appen som AirPlay-högtalare.",
   "multiroom_title": "Musik i varje rum.",
-  "multiroom_text": "SoundTap-högtalarna i takt, var och en med sin egen volym. AirPlay-, Cast- och Bluetooth-högtalare och Snapcast-spelare kan vara med.",
+  "multiroom_text": "SoundTap-högtalarna i takt, var och en med sin egen volym. Snapcast-spelare kan vara med.",
   "ha_title": "Home Assistant, med en integration.",
   "ha_text": "Via SoundTap-integrationen: av/på, volym, förval och vad som spelas. MQTT för andra hubbar.",
   "music_title": "Din egen musik.",

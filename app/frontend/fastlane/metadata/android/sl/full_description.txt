@@ -11,7 +11,7 @@ Namestite ga iz te aplikacije
 
 Kaj ponuja SoundTap
 • AirPlay 2
-• Predvajanje v več prostorih: zvočniki SoundTap igrajo usklajeno, vsak s svojo glasnostjo; pridružijo se lahko tudi zvočniki AirPlay, Cast in Bluetooth
+• Predvajanje v več prostorih: zvočniki SoundTap igrajo usklajeno, vsak s svojo glasnostjo; pridružijo se lahko tudi predvajalniki Snapcast
 • Vgrajen Home Assistant prek MQTT
 • Vaša lastna glasba z NAS-a ali predstavnostnega strežnika
 • Posodobitve, ki prihajajo še naprej, so podpisane in ostanejo le, če delujejo

@@ -48,7 +48,7 @@
   "home_title": "W Apple Home.",
   "home_text": "Dodaj głośnik do aplikacji Dom jako głośnik AirPlay.",
   "multiroom_title": "Muzyka w każdym pokoju.",
-  "multiroom_text": "Głośniki SoundTap grają synchronicznie, każdy z własną głośnością. Dołączyć mogą też głośniki AirPlay, Cast i Bluetooth oraz odtwarzacze Snapcast.",
+  "multiroom_text": "Głośniki SoundTap grają synchronicznie, każdy z własną głośnością. Dołączyć mogą też odtwarzacze Snapcast.",
   "ha_title": "Home Assistant przez jedną integrację.",
   "ha_text": "Przez integrację SoundTap: zasilanie, głośność, ustawienia wstępne i to, co właśnie gra. MQTT dla innych hubów.",
   "music_title": "Twoja własna muzyka.",

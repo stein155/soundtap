@@ -48,7 +48,7 @@
   "home_title": "În Apple Home.",
   "home_text": "Adăugați difuzorul în aplicația Locuință, ca difuzor AirPlay.",
   "multiroom_title": "Muzică în fiecare cameră.",
-  "multiroom_text": "Difuzoarele SoundTap sincronizate, fiecare cu volumul lui. Se pot alătura și difuzoare AirPlay, Cast și Bluetooth și playere Snapcast.",
+  "multiroom_text": "Difuzoarele SoundTap sincronizate, fiecare cu volumul lui. Se pot alătura și playere Snapcast.",
   "ha_title": "Home Assistant, cu o integrare.",
   "ha_text": "Prin integrarea SoundTap: pornire/oprire, volum, presetări și ce se redă acum. MQTT pentru alte huburi.",
   "music_title": "Muzica dvs.",

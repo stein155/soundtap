@@ -48,7 +48,7 @@
   "home_title": "Az Apple Home-ban.",
   "home_text": "Adja hozzá a hangszórót az Otthon apphoz AirPlay-hangszóróként.",
   "multiroom_title": "Zene minden szobában.",
-  "multiroom_text": "A SoundTap hangszórók együtt szólnak, mindegyik a saját hangerején. AirPlay-, Cast- és Bluetooth-hangszórók és Snapcast-lejátszók is csatlakozhatnak.",
+  "multiroom_text": "A SoundTap hangszórók együtt szólnak, mindegyik a saját hangerején. Snapcast-lejátszók is csatlakozhatnak.",
   "ha_title": "Home Assistant, egy integrációval.",
   "ha_text": "A SoundTap-integráción át: be- és kikapcsolás, hangerő, programhelyek és az, ami éppen szól. MQTT más hubokhoz.",
   "music_title": "A saját zenéje.",

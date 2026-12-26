@@ -11,7 +11,7 @@ Bu uygulamadan kurun
 
 SoundTap’in sundukları
 • AirPlay 2
-• Multiroom: SoundTap hoparlörleri uyum içinde, her biri kendi ses düzeyinde; AirPlay, Cast ve Bluetooth hoparlörler de katılabilir
+• Multiroom: SoundTap hoparlörleri uyum içinde, her biri kendi ses düzeyinde; Snapcast oynatıcılar da katılabilir
 • MQTT üzerinden yerleşik Home Assistant
 • Bir NAS’tan ya da medya sunucusundan kendi müziğiniz
 • Gelmeye devam eden güncellemeler: imzalı ve yalnızca çalıştıklarında kalıcı

@@ -35,10 +35,9 @@ cloud and no account. It is free and open source under GPL-3.0.
   updates again ([why a whole new system](owners/faq.md#why-a-whole-new-system)).
 - **It runs on the speaker.** No server, phone or computer has to stay on: each speaker serves
   its own app at `soundtap.local`.
-- **Music around the house.** AirPlay 2, Apple Home,
-  multiroom between SoundTap speakers with AirPlay, Cast, Bluetooth and Snapcast devices playing
-  along, Home Assistant through its SoundTap integration, MQTT for other hubs, and music from a
-  NAS. What works on which model is on [one page](owners/features.md).
+- **Music around the house.** AirPlay 2, Apple Home, multiroom between SoundTap speakers with
+  Snapcast players playing along, Home Assistant through its SoundTap integration, MQTT for
+  other hubs, and music from a NAS. What works on which model is on [one page](owners/features.md).
 
 ## Please get these right
 
