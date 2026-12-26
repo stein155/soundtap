@@ -343,9 +343,12 @@ func TestScrubBluetoothctlDeviceNames(t *testing.T) {
 		"[CHG] Device AA:BB:CC:DD:EE:02 Alias: Marie",
 		"[CHG] Device AA:BB:CC:DD:EE:02 Connected: yes",
 		"[bluetooth]# quit",
+		// On a speaker the tags are coloured; syslogd writes the escape as ^[.
+		"[\x1b[0;91mDEL\x1b[0m] Device AA:BB:CC:DD:EE:03 Galaxy van Ruud",
+		"[^[[0;93mCHG^[[0m] Device AA:BB:CC:DD:EE:04 Name: Pixel van Sanne",
 	}, "\n"))
 
-	for _, leak := range []string{"Jan", "Anne", "Pieter", "Kees", "Marie"} {
+	for _, leak := range []string{"Jan", "Anne", "Pieter", "Kees", "Marie", "Ruud", "Sanne"} {
 		if strings.Contains(got, leak) {
 			t.Errorf("scrub left %q in:\n%s", leak, got)
 		}
@@ -354,6 +357,7 @@ func TestScrubBluetoothctlDeviceNames(t *testing.T) {
 	for _, kept := range []string{
 		"forgetting <mac-1>", "[DEL] Device <mac-1> <bt-name>", "[bluetoothctl]> ", "[<bt-name>]> menu player",
 		"[<bt-name>]# pause", "Device <mac-2> Connected: yes", "[bluetooth]# quit",
+		"Device <mac-3> <bt-name>", "Device <mac-4> Name: <bt-name>",
 	} {
 		if !strings.Contains(got, kept) {
 			t.Errorf("scrub lost %q:\n%s", kept, got)
