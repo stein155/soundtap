@@ -48,6 +48,9 @@ type Env struct {
 	PeerLeader      func(ctx context.Context, host string) string
 	PeerNow         func(ctx context.Context, host string) (speaker.NowPlaying, bool)
 	LeaderReachable func(ctx context.Context, host string) bool
+	// Offline reports a speaker without a LAN address of its own, which reaches no other
+	// speaker; nil where that is not known.
+	Offline func(context.Context) bool
 	// FollowerPeers is the API base URL of every speaker following this one.
 	FollowerPeers func(context.Context) []string
 	// StepPeerVolume sets one follower delta further than from (read first when not
@@ -455,6 +458,12 @@ func (g *Group) CheckLeader(ctx context.Context, env Env, fails int) int {
 
 	if host == "" {
 		return 0
+	}
+
+	// Without a network of its own (a router restarting, Wi-Fi gone) this speaker reaches no
+	// one, and that says nothing of the leader: the count waits until the network is back.
+	if env.Offline != nil && env.Offline(ctx) {
+		return fails
 	}
 
 	moved := movedTo(&env, host, deviceID)

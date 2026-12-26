@@ -136,7 +136,7 @@ func testEnv() Env {
 		Log: slog.New(slog.DiscardHandler), Path: "",
 		NowPlaying: nil, SelectSource: nil, SourceChanging: nil, RestartSnapclient: nil,
 		LeaderLive: nil, LeaderNow: nil, Nudge: nil, DeviceIP: nil, AnswersAsAnother: nil,
-		PeerLeader: nil, PeerNow: nil, LeaderReachable: nil, FollowerPeers: nil,
+		PeerLeader: nil, PeerNow: nil, LeaderReachable: nil, Offline: nil, FollowerPeers: nil,
 		StepPeerVolume: nil, ReleasePeer: nil, JoinLeaderGroup: nil, LeaveLeaderGroup: nil, PeerTimeout: 0,
 		Snapcast: nil, LocalID: "", WantAnchor: nil, Active: nil, ActivePath: "", Downstream: nil,
 		LeaderTrim: nil, Serve: nil, Paired: nil,

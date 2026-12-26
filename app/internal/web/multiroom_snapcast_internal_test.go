@@ -1788,6 +1788,79 @@ func TestFollowerKeepsALeaderWhoseAPIAnswers(t *testing.T) {
 	}
 }
 
+// addressBackend is a speaker whose own LAN address is ip; "" is a speaker that lost its
+// network.
+type addressBackend struct {
+	Backend
+
+	ip *string
+}
+
+func (b addressBackend) Info(context.Context) (*speaker.Info, error) {
+	var info speaker.Info
+
+	info.IP = *b.ip
+
+	return &info, nil
+}
+
+func (addressBackend) NowPlaying(context.Context) (*speaker.NowPlaying, error) {
+	var playing speaker.NowPlaying
+
+	playing.Source = multiroom.SourceMultiroom
+
+	return &playing, nil
+}
+
+// A router that restarts, or Wi-Fi that is gone for a while, takes the follower's own
+// address: it then reaches no speaker, and its leader is not gone. Counting those minutes
+// as the leader's left the group after five, the follower in standby once the network was
+// back and the leader playing alone.
+func TestFollowerWithoutANetworkKeepsItsLeader(t *testing.T) {
+	t.Parallel()
+
+	var sources []string
+
+	address := ""
+	srv := testServer()
+	srv.homeDir = t.TempDir()
+	srv.log = quiet()
+	srv.backend = addressBackend{Backend: nil, ip: &address}
+	srv.restartSnapclient = func() {}
+	srv.selectSource = func(_ context.Context, source string) error {
+		sources = append(sources, source)
+
+		return nil
+	}
+	srv.peer.reachable = func(context.Context, string) bool { return false }
+	srv.peer.now = func(context.Context, string) (speaker.NowPlaying, bool) { return speaker.NowPlaying{}, false }
+
+	err := srv.setFollow("10.0.1.10", "leader-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fails := 0
+	for range 2 * multiroom.LeaderGiveUp {
+		fails = srv.checkLeader(context.Background(), fails)
+	}
+
+	if host, _ := srv.Follow(); host != "10.0.1.10" || len(sources) != 0 {
+		t.Fatalf("left its leader without a network of its own: following %q, sources %v", host, sources)
+	}
+
+	// Back on the network, a leader that does not answer is gone as before.
+	address = "10.0.1.11"
+
+	for range multiroom.LeaderGiveUp {
+		fails = srv.checkLeader(context.Background(), fails)
+	}
+
+	if len(sources) != 1 || sources[0] != multiroom.SourceStandby {
+		t.Fatalf("kept a leader gone while it had a network: sources %v", sources)
+	}
+}
+
 // A follower that was off longer than its leader holds its ask does not count as one, so
 // the leader may follow another speaker meanwhile. Back on, the follower kept that leader
 // for good, silent on MULTIROOM: it now leaves a leader that says it follows another.

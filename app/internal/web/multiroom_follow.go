@@ -78,12 +78,12 @@ func (s *Server) groupEnv() multiroom.Env {
 		Downstream: s.fetchDownstream, LeaderTrim: s.leaderTrim, WantAnchor: s.wantAnchor,
 		Serve: s.serveOthers, Paired: s.Paired,
 		// Absent until set below, each only with a backend, an event hub or a snapclient id.
-		NowPlaying:      nil,
-		Nudge:           nil,
+		NowPlaying: nil, Offline: nil, Nudge: nil,
 		JoinLeaderGroup: nil, LeaveLeaderGroup: nil,
 	}
 	if s.backend != nil {
 		env.NowPlaying = s.backend.NowPlaying
+		env.Offline = s.offline
 	}
 
 	if s.hub != nil {
@@ -96,6 +96,14 @@ func (s *Server) groupEnv() multiroom.Env {
 	}
 
 	return env
+}
+
+// offline reports a speaker that has no LAN address of its own (maintainIP clears it when
+// the network is gone).
+func (s *Server) offline(ctx context.Context) bool {
+	info, err := s.backend.Info(ctx)
+
+	return err == nil && info.IP == ""
 }
 
 // joinLeaderTries bounds joinLeaderGroup: a client the leader has never seen is only
