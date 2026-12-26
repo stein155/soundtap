@@ -22,6 +22,10 @@ BT_STATE=${BT_STATE:-/var/lib/bluetooth}
 # keeps and forgets them; nothing here calls, drops or trims them.
 BT_OUTPUTS=${BT_OUTPUTS:-/mnt/nv/soundtap/bt-outputs}
 is_output() { grep -qiFx -- "$1" "${BT_OUTPUTS}" 2>/dev/null; } # no file: no outputs
+# bluetoothctl names a device after its owner ("iPhone van Jan") in its [NEW] and [DEL] lines
+# and when a Name or Alias changes. The log, which goes into the support bundle, keeps what it
+# says up to the address.
+no_names() { sed -E 's/^(.*(NEW|DEL).*Device [0-9A-Fa-f:]{17}) .*/\1/; s/(Device [0-9A-Fa-f:]{17} (Name|Alias):) .*/\1/'; }
 
 case "${1:-}" in
 	next) cmd=next ;;
@@ -63,7 +67,7 @@ if [ "${cmd}" = reconnect ]; then
 		! is_output "${addr}" || continue
 		tried=$((tried + 1))
 		echo "[bt] reconnect: trying ${addr}" >>"${LOG}"
-		timeout 10 bluetoothctl connect "${addr}" </dev/null >>"${LOG}" 2>&1
+		timeout 10 bluetoothctl connect "${addr}" </dev/null 2>&1 | no_names >>"${LOG}"
 	done
 	connected && exit 0
 	echo "[bt] reconnect: nothing answered after ${tried} tries" >>"${LOG}"
@@ -76,7 +80,7 @@ fi
 if [ "${cmd}" = disconnect ]; then
 	timeout 5 bluetoothctl devices Connected </dev/null 2>/dev/null | while read -r _ addr _; do # no bluetoothd
 		! is_output "${addr}" || continue
-		timeout 5 bluetoothctl disconnect "${addr}" </dev/null >>"${LOG}" 2>&1
+		timeout 5 bluetoothctl disconnect "${addr}" </dev/null 2>&1 | no_names >>"${LOG}"
 	done
 	exit 0
 fi
