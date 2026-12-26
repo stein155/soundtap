@@ -109,8 +109,9 @@ func outputsServer(fake *fakeMultiroom) (*Server, *fakeOutputs) {
 	return srv, out
 }
 
-// An outputs file that could not be read is named among the stores in the support bundle,
-// and fails the self-test's store check, as the other stores of the owner's state do.
+// An outputs file that could not be read is named among the on-box stores, the list the
+// support bundle prints and the self-test's store check reads, as the other stores of the
+// owner's state are.
 func TestUnreadableOutputsFileIsReported(t *testing.T) {
 	t.Parallel()
 
