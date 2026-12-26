@@ -127,6 +127,25 @@ func TestUnreadableOutputsFileIsReported(t *testing.T) {
 	}
 }
 
+// The support bundle lists each output with its kind, switch and state, as the Group page
+// shows them, and without the name its owner gave it (headphones named after a person).
+func TestSupportBundleListsTheOutputs(t *testing.T) {
+	t.Parallel()
+
+	srv, out := outputsServer(&fakeMultiroom{})
+	out.row.Member, out.row.State = true, outputs.StateUnreachable
+
+	var bundle strings.Builder
+
+	srv.writeDebugOutputs(&bundle)
+
+	text := bundle.String()
+	if !strings.Contains(text, "output     : "+airplayRow+" airplay on=true state=unreachable") ||
+		strings.Contains(text, "Study") {
+		t.Fatalf("support bundle outputs:\n%s", text)
+	}
+}
+
 // An output is a row of the list like any other device, and the calls on a row reach it by
 // its id without a word to snapserver.
 func TestOutputRowsAndCalls(t *testing.T) {
