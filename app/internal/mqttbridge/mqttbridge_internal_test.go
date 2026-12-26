@@ -1375,3 +1375,43 @@ func TestBridgeAnnouncesALateModel(t *testing.T) {
 
 	t.Fatal("the hub never got the model")
 }
+
+// A volume the owner's maximum holds down is published as set, not as asked: the hub's
+// slider showed the level asked until the next poll put it back.
+func TestVolumeStateIsTheLevelSet(t *testing.T) {
+	t.Parallel()
+
+	sim := newSimSpeaker(t)
+
+	err := sim.SetVolume(t.Context(), 20)
+	if err == nil {
+		err = sim.SetVolumeMax(t.Context(), 60)
+	}
+
+	if err != nil {
+		t.Fatalf("volume: %v", err)
+	}
+
+	broker := startBridge(t, sim)
+
+	waitFor(t, "volume state", func() bool {
+		v, _ := broker.published("soundtap/test/volume/state")
+
+		return v == "20"
+	})
+
+	broker.send(t, "soundtap/test/volume/set", "90")
+
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		if v, _ := broker.published("soundtap/test/volume/state"); v == "90" {
+			t.Fatal("volume state says 90, above the maximum of 60")
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	if v, _ := broker.published("soundtap/test/volume/state"); v != "60" {
+		t.Fatalf("volume state %q, want 60", v)
+	}
+}

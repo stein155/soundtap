@@ -237,7 +237,14 @@ func (b *Bridge) setVolume(
 		return
 	}
 
-	cache.publishAlways(client, topics.volumeState(), itoa(clampVol(level)))
+	// The level set, which the owner's maximum volume may have held down (ADR 0156): the
+	// level asked left the hub's slider above it until the next poll.
+	set, err := b.sp.Volume(ctx)
+	if err != nil {
+		set = clampVol(level)
+	}
+
+	cache.publishAlways(client, topics.volumeState(), itoa(set))
 }
 
 // pressTransport presses the key of the transport button topic is the command topic of,
