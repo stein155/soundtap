@@ -117,6 +117,7 @@ type world struct {
 	sound     atomic.Int64 // the leader's sound delay
 	hold      atomic.Bool
 	changes   atomic.Int32
+	scans     atomic.Int32 // mDNS searches, one per service type
 	// The Bluetooth side: what a search finds, the addresses paired, dialled and unpaired,
 	// and what KeptBluetooth was told last. A pairing fails with pairErr, and waits for
 	// pairGate while that is set.
@@ -273,6 +274,7 @@ func newHub(t *testing.T, path string) (*Hub, *world) {
 		Hold:       env.hold.Load,
 		Changed:    func() { env.changes.Add(1) },
 		Scan: func(_ context.Context, serviceType string) ([]mdns.Instance, error) {
+			env.scans.Add(1)
 			env.mu.Lock()
 			defer env.mu.Unlock()
 
@@ -780,6 +782,61 @@ func TestDialFailures(t *testing.T) {
 
 	hub.keep(t.Context())
 	env.session(t, 0)
+}
+
+// An output that does not answer is searched for while the speaker plays, and not while it
+// is silent or in standby: nothing calls it then, and the search went on every 10 s for as
+// long as the output stayed switched on, through every night.
+func TestUnreachableSearchedOnlyWhilePlaying(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+
+	err := hub.SetMember(kitchen, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	searched := func() {
+		hub.keep(t.Context())
+		eventually(t, func() bool {
+			hub.mu.Lock()
+			defer hub.mu.Unlock()
+
+			return !hub.scanning
+		})
+	}
+
+	env.failDials(errNoRoute)
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StateUnreachable })
+
+	// The mix stops: the speaker went to standby.
+	env.advance(stallAfter)
+	searched()
+
+	before := env.scans.Load()
+
+	for range 6 {
+		env.advance(scanEvery)
+		searched()
+	}
+
+	if n := env.scans.Load() - before; n != 0 {
+		t.Fatalf("%d searches for an unreachable output while nothing plays", n)
+	}
+
+	// Sound again: it is called, and searched for once the call fails.
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StateUnreachable })
+	hub.TapMix(block(1))
+	searched()
+
+	if env.scans.Load() == before {
+		t.Fatal("an unreachable output is not searched for while the speaker plays")
+	}
 }
 
 // lockedLog is a log the dial goroutines may write to while the test reads it.
