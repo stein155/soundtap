@@ -4,10 +4,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithI18n } from '../test/render';
 import { must } from '../test/must';
+import { marks } from '../test/marks';
 import { SetSwitch } from '../components/molecules/SetItem';
 import { Member } from '../components/organisms/GroupSheet/Member';
 import { Slider } from '../components/atoms/Slider';
 import { VolumeSlider } from '../components/molecules/VolumeSlider';
+import { SegmentedControl } from '../components/molecules/SegmentedControl';
+import { NavList } from '../components/organisms/DrawerMenu/NavList';
+import { VersionCard } from '../components/organisms/settings/UpdateSettings/VersionCard';
 
 // High contrast (Windows, and forced colours in a browser) paints every box's background in
 // the page's own colour and drops shadows. A switch, a slider and the bar on the speaker this
@@ -46,5 +50,47 @@ describe('in forced colours', () => {
     ];
     expect(parts).toHaveLength(6);
     parts.forEach((part, i) => edged(part, `part ${i}`));
+  });
+
+  // The chosen one of a few, marked only by a fill or a bar (StereoPairBusy.test: the side).
+  it('the chosen segment, the page in the menu and a version on offer stand out', () => {
+    const view = renderWithI18n(
+      <>
+        <SegmentedControl
+          label="Clock"
+          value={24}
+          options={[
+            { value: 12, label: '12h' },
+            { value: 24, label: '24h' },
+          ]}
+          onChange={vi.fn()}
+        />
+        <VersionCard offer kicker="New" title="1.1" />
+        <VersionCard kicker="Now" title="1.0" />
+      </>
+    );
+    expect(marks(view.getByRole('radio', { name: '24h' })), '24h').toBe(true);
+    expect(marks(view.getByRole('radio', { name: '12h' })), '12h').toBe(false);
+    edged(view.getByRole('region', { name: '1.1' }), 'offer');
+    expect(getComputedStyle(view.getByRole('region', { name: '1.0' })).outlineStyle).toBe('none');
+    view.unmount();
+
+    const go = vi.fn();
+    const menu = renderWithI18n(
+      <NavList
+        at="spotify"
+        onRecent={go}
+        onSpotify={go}
+        onTuneIn={go}
+        onPodcasts={go}
+        onMediaServers={go}
+        onAddSpeaker={go}
+        onSettings={go}
+      />
+    );
+    const rows = menu.getAllByRole('button');
+    const page = rows.filter((r) => r.getAttribute('aria-current') === 'page');
+    expect(page).toHaveLength(1);
+    for (const r of rows) expect(marks(r), r.textContent).toBe(page.includes(r));
   });
 });

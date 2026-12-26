@@ -2,11 +2,12 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StereoPair } from './index';
 import { getChannel, inviteSpeaker, setChannel } from '../../../../lib/api';
 import type { Room } from '../../../../hooks/useRooms';
 import { room as roomFixture } from '../../../../hooks/testFixtures';
+import { marks } from '../../../../test/marks';
 
 vi.mock('../../../../lib/api', async (actual) => ({
   ...(await actual<typeof import('../../../../lib/api')>()),
@@ -38,5 +39,15 @@ describe('StereoPair', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Right' }));
     expect(screen.getByRole('radio', { name: 'Right', checked: true })).toBeTruthy();
     expect(screen.getByText('2 then plays left.')).toBeTruthy();
+  });
+
+  it('shows the side this speaker plays in high contrast too', async () => {
+    vi.mocked(getChannel).mockResolvedValue('stereo');
+    render(<StereoPair room={room('1')} rooms={[room('1'), room('2')]} onChanged={vi.fn()} />);
+    const group = await screen.findByRole('radiogroup', { name: '1 plays' });
+    const sides = within(group).getAllByRole('radio');
+    expect(sides).toHaveLength(2);
+    for (const side of sides)
+      expect(marks(side)).toBe(side.getAttribute('aria-checked') === 'true');
   });
 });
