@@ -14,7 +14,7 @@
 # boots). 32 KiB like the boot trace: one overwrite per 15 minutes is ~3 MB/day of flash
 # traffic, and the ST20 shares this flash with stock. Below 2 MiB free it writes nothing.
 run_subcommand() {
-	local free_kb now
+	local free_kb now old
 	NVLOG=${NV_DIR}/soundtap
 	if [ "${1:-}" = rotate-logs ]; then
 		[ -e "${RUN_DIR}/persistent-storage" ] && [ -s "${NVLOG}/current-boot.log" ] || exit 0
@@ -30,9 +30,14 @@ run_subcommand() {
 		# and leaves free_kb empty.
 		free_kb=$(df -kP "${NV_DIR}" 2>/dev/null | awk 'NR==2 {print $4}')
 		[ "${free_kb:-0}" -ge 2048 ] 2>/dev/null || exit 0  # not a number when df failed: skip
+		[ -f "${LOG}" ] || exit 0  # no log yet: the last snapshot stays
 		# rm first: $NVLOG is soundtapd's (ADR 0066), and root writes no file through a link in it.
 		rm -f "${NVLOG}/current-boot.log.tmp"
-		tail -c 32768 "${LOG}" >"${NVLOG}/current-boot.log.tmp" 2>/dev/null &&  # a failed copy is retried at the next save
+		# syslogd renames a full log to .0 and starts an empty one: right after that the
+		# tail comes mostly from .0. Only a regular file: soundtapd can put a FIFO in /tmp.
+		old=/dev/null
+		! nv_file "${LOG}.0" || old=${LOG}.0
+		cat "${old}" "${LOG}" 2>/dev/null | tail -c 32768 >"${NVLOG}/current-boot.log.tmp" &&  # a failed copy is retried at the next save
 			mv "${NVLOG}/current-boot.log.tmp" "${NVLOG}/current-boot.log" && sync
 		exit $?
 	fi
