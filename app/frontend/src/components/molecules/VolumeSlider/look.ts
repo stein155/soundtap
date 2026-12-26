@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { asDiv, color, easeTransform, inheritFont, weight } from '../../../ui/tokens';
+import { asDiv, color, contrastEdge, easeTransform, inheritFont, weight } from '../../../ui/tokens';
 
 // Where a volume slider sits: on a card, in the volume panel, over now playing's picture,
 // or in the group sheet (a member's, under its name, and the whole group's).
@@ -48,9 +48,10 @@ export const v = StyleSheet.create({
     marginTop: -2,
     borderRadius: 2,
   },
-  rail: { right: 0, backgroundColor: color.rail },
+  // Edged for high contrast, as the plain Slider's parts are.
+  rail: { right: 0, ...contrastEdge(1), backgroundColor: color.rail },
   darkRail: { backgroundColor: 'rgba(255, 255, 255, 0.3)' },
-  fill: { backgroundColor: color.switchOn },
+  fill: { ...contrastEdge(2), backgroundColor: color.switchOn },
   darkFill: { backgroundColor: '#fff' },
   thumb: {
     position: 'absolute',

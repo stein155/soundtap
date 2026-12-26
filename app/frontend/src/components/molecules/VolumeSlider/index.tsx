@@ -7,7 +7,7 @@ import { Icon } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
 import { useRingColour } from '../../../ui/ring';
 import { ring, Tap, usedKeyboard } from '../../../ui/Tap';
-import { color } from '../../../ui/tokens';
+import { color, contrastEdge } from '../../../ui/tokens';
 import { isTV } from '../../../ui/tv';
 import { Stepper } from '../../atoms/Stepper';
 import { partsFor, v, type VolumeLook } from './look';
@@ -30,6 +30,9 @@ interface Props {
   // The level as a number at the slider's end, as on now playing.
   readonly showValue?: boolean;
 }
+
+// The knob's edge for high contrast (tokens), as a plain style, not a class.
+const thumbEdge = contrastEdge(1);
 
 const glyph = (size: number, c: string) =>
   ({ width: size, height: size, style: { display: 'block', color: c } }) as const;
@@ -104,6 +107,9 @@ export function VolumeSlider({
           onBlur={() => setFocused(false)}
           style={[
             parts.thumb,
+            // Inline, not in look.ts: the page's rule that drops a ring after a click takes a
+            // class's outline away, and a knob held with the mouse would vanish in high contrast.
+            thumbEdge,
             pointer.dragging && v.held,
             { left: `${pct}%` },
             focused && ring,

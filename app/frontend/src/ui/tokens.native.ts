@@ -98,6 +98,7 @@ export const fadeColours = {};
 export const fadeIn = {};
 export const easeTransform = {};
 export const panY = {};
+export const contrastEdge = (_width: number): Record<string, never> => ({});
 export const noWrap = {};
 export const wrapAnywhere = {};
 export const ellipsis = {};

@@ -3,7 +3,7 @@
 
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { asDiv, color, easeTransform, panY } from '../../../ui/tokens';
+import { asDiv, color, contrastEdge, easeTransform, panY } from '../../../ui/tokens';
 import { isTV } from '../../../ui/tv';
 import { Stepper } from '../Stepper';
 import { useSliderPointer } from './useSliderPointer';
@@ -50,14 +50,17 @@ const s = StyleSheet.create({
     borderRadius: 2,
     transform: [{ translateY: '-50%' }],
   },
-  rail: { left: 0, right: 0, backgroundColor: color.rail },
-  fill: { backgroundColor: color.accentFill },
+  // Each part edged (tokens): in high contrast the rail is an outline, the level a solid line
+  // and the knob a ring.
+  rail: { left: 0, right: 0, ...contrastEdge(1), backgroundColor: color.rail },
+  fill: { ...contrastEdge(2), backgroundColor: color.accentFill },
   originMark: {
     position: 'absolute',
     top: '50%',
     width: 2,
     height: 14,
     borderRadius: 999,
+    ...contrastEdge(1),
     backgroundColor: color.borderStrong,
     transform: [{ translateX: '-50%' }, { translateY: '-50%' }],
   },
@@ -67,6 +70,7 @@ const s = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 999,
+    ...contrastEdge(1),
     backgroundColor: color.thumb,
     boxShadow: `0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1px ${color.borderStrong}`,
     transform: [{ translateX: '-50%' }, { translateY: '-50%' }],

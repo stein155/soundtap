@@ -7,6 +7,7 @@ import {
   asDiv,
   asTextBlock,
   color,
+  contrastEdge,
   easeTransform,
   ellipsis,
   fadeColours,
@@ -148,7 +149,7 @@ export const row = StyleSheet.create({
   inkBadge: { backgroundColor: color.accentFill, boxShadow: 'none', color: color.onAccentFill },
   // The row's "opens a page" sign.
   chevron: { ...asDiv, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
-  // An iOS-style switch.
+  // An iOS-style switch, its track and knob edged for high contrast.
   switch: {
     ...asDiv,
     position: 'relative',
@@ -156,6 +157,7 @@ export const row = StyleSheet.create({
     width: 51,
     height: 31,
     borderRadius: 999,
+    ...contrastEdge(1),
     backgroundColor: color.borderStrong,
     ...fadeColours,
   },
@@ -167,6 +169,7 @@ export const row = StyleSheet.create({
     width: 27,
     height: 27,
     borderRadius: '50%',
+    ...contrastEdge(1),
     backgroundColor: '#ffffff',
     boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
     transform: [{ translateX: 0 }],

@@ -60,7 +60,7 @@ function SpeakerRow({
   let status = room.online ? view.status : t('offline');
   if (update) status = updatingLine(update, t);
   return (
-    <View style={[sp.block, !first && sp.between, on && sp.chosen, !room.online && sp.off]}>
+    <View style={[sp.block, !first && sp.between, !room.online && sp.off]}>
       <View style={sp.item}>
         <Tap
           role="radio"
@@ -96,6 +96,7 @@ function SpeakerRow({
         )}
       </View>
       <PairAlone room={room} paired={paired} onOpen={onPair} />
+      {on && <View testID="chosen-speaker" style={sp.chosen} />}
     </View>
   );
 }

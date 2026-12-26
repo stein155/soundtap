@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native';
 import {
   asDiv,
   color,
+  contrastEdge,
   easeTransform,
   ellipsis,
   fade,
@@ -35,8 +36,8 @@ export const sp = StyleSheet.create({
     cursor: 'pointer',
   },
   // A speaker in the speakers sheet: the row that selects it with its ··· at the end, and
-  // under that what is wrong with it.
-  block: { ...asDiv, backgroundColor: color.surface },
+  // under that what is wrong with it; positioned, for the bar on the chosen one.
+  block: { ...asDiv, position: 'relative', backgroundColor: color.surface },
   item: { ...asDiv, flexDirection: 'row', alignItems: 'center' },
   pick: {
     ...asDiv,
@@ -69,7 +70,17 @@ export const sp = StyleSheet.create({
   // The rows of a speaker's ··· sheet, across its width.
   menu: { ...gutterOf(16), paddingHorizontal: 16 },
   between: { borderTopWidth: 1, borderStyle: 'solid', borderColor: color.border },
-  chosen: { boxShadow: `inset 3px 0 0 ${color.ink}` },
+  // The bar on the speaker this page controls: a border, which high contrast draws, where a
+  // shadow it drops would leave this speaker looking like the others.
+  chosen: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderLeftWidth: 3,
+    borderStyle: 'solid',
+    borderColor: color.ink,
+  },
   off: { opacity: 0.55, cursor: 'default' },
   disc: {
     ...asDiv,
@@ -148,12 +159,14 @@ export const sp = StyleSheet.create({
     color: color.ink,
   },
   memberRow: { minHeight: 64 },
+  // Edged as the settings' switch is (SetItem), for high contrast.
   switch: {
     position: 'relative',
     flexShrink: 0,
     width: 51,
     height: 31,
     borderRadius: 16,
+    ...contrastEdge(1),
     backgroundColor: color.borderStrong,
     ...fadeColours,
   },
@@ -165,6 +178,7 @@ export const sp = StyleSheet.create({
     width: 27,
     height: 27,
     borderRadius: 999,
+    ...contrastEdge(1),
     backgroundColor: '#fff',
     boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
     ...easeTransform,

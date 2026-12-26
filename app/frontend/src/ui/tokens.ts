@@ -138,6 +138,17 @@ export const easeTransform = {
 // Vertical swipes scroll the page; sideways ones are the element's.
 export const panY = { touchAction: 'pan-y' };
 
+// A transparent outline just inside a part drawn as a coloured box (a switch and its knob, a
+// slider's rail, level and knob): high contrast paints such boxes over in the page's colour
+// but draws outlines, so the part still shows there. Elsewhere it draws nothing.
+export const contrastEdge = (width: number) =>
+  ({
+    outlineWidth: width,
+    outlineStyle: 'solid',
+    outlineColor: 'transparent',
+    outlineOffset: -width,
+  }) as const;
+
 // Line height as a share of the font size, as CSS's unitless line-height: it follows the
 // size when a page sets another. The app's tokens work it out in points.
 export const leading = (_size: number, ratio: number): string => css(String(ratio));
