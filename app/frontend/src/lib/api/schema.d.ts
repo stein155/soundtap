@@ -2208,7 +2208,7 @@ export interface paths {
         post?: never;
         /**
          * Forget another device
-         * @description Removes a device that is not a SoundTap speaker (a row of kind snapcast, airplay, cast or bluetooth) from this speaker's list. Only a device that is no longer connected can be forgotten; a Snapcast device comes back when it connects again, an AirPlay speaker or Cast device when it is found again, with the volume and delay of a new one. A Bluetooth device can always be forgotten: it stops playing along and this speaker unpairs it, so it comes back only from a new Bluetooth search.
+         * @description Removes a device that is not a SoundTap speaker (a row of kind snapcast, airplay, cast or bluetooth) from this speaker's list. Only a device that is no longer connected can be forgotten; a Snapcast device comes back when it connects again, an AirPlay speaker or Cast device when it is found again, with the volume and delay of a new one. A Bluetooth device can always be forgotten: it stops playing along and this speaker unpairs it, so it comes back only from a new Bluetooth search. The SoundTap app forgets Snapcast devices only in 1.0: forget an airplay, cast or bluetooth row through this API.
          */
         delete: {
             parameters: {
@@ -2513,7 +2513,7 @@ export interface paths {
         put?: never;
         /**
          * Look for AirPlay speakers and Cast devices
-         * @description Has this speaker search the home network for AirPlay speakers of other makers and Cast devices for the next 30 seconds; what it finds are rows of kind airplay and cast in GET /api/devices/{device}/multiroom. A page calls it again for as long as it shows that list. Nothing is searched otherwise. Not shown in the SoundTap app in 1.0: outputs of kind airplay, cast and bluetooth are set through this API only.
+         * @description Has this speaker search the home network for AirPlay speakers of other makers and Cast devices for the next 30 seconds; what it finds are rows of kind airplay and cast in GET /api/devices/{device}/multiroom. A client calls it again for as long as it shows that list. Nothing is searched otherwise. Not shown in the SoundTap app in 1.0: outputs of kind airplay, cast and bluetooth are set through this API only.
          */
         post: {
             parameters: {
@@ -7304,7 +7304,7 @@ export interface components {
         MultiroomClient: {
             id: string;
             /**
-             * @description What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer), airplay for an AirPlay speaker of another maker, cast for a Cast device and bluetooth for a Bluetooth speaker or headphones that this speaker plays on. Later kinds of output may add values; a controller shows a kind it does not know as another device.
+             * @description What the device is: soundtap for a SoundTap speaker, snapcast for another Snapcast device (the Snapcast app on a phone or TV, snapclient on a computer), airplay for an AirPlay speaker of another maker, cast for a Cast device and bluetooth for a Bluetooth speaker or headphones that this speaker plays on. Later kinds of output may add values; a controller shows a kind it does not know as another device. The SoundTap app does not show airplay, cast and bluetooth rows in 1.0.
              * @example snapcast
              */
             kind: string;

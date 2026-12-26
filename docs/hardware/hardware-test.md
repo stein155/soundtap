@@ -242,7 +242,7 @@ line pointing at the bus config.
    with the screen off. A device that is not added must never be heard.
 9. Bluetooth speakers as outputs ([ADR 0154](../decisions/0154-bluetooth-speakers-as-outputs.md)),
    on a model with Bluetooth. In 1.0 the Group page shows no outputs and has no *Add a Bluetooth
-   speaker* (check that), so items 9 and 10 run on a build with `OUTPUTS_SHOWN` set in
+   speaker* (check that), so items 9 and 10 run through the API, or on a build with `OUTPUTS_SHOWN` set in
    `app/frontend/src/components/organisms/GroupSheet/outputsShown.ts`; a 1.0 build starts with
    every output off. Then, the leader at volume 3 at most and the Bluetooth speaker muted or
    at its lowest. Put the speaker in pairing mode and use *Add a Bluetooth speaker* under

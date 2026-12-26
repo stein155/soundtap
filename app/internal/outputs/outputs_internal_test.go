@@ -609,14 +609,15 @@ func TestOffAtStartSwitchesKeptOutputsOff(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// newHub reads the file as it is; read it again as a start with OffAtStart does.
-	hub, _ := newHub(t, path)
-	hub.deps.OffAtStart = true
-	hub.devices = map[string]*device{}
-	hub.load()
+	hub := New(Deps{
+		Path: path, OffAtStart: true, SoundDelay: func() time.Duration { return time.Second },
+		Hold: func() bool { return false }, Changed: nil, Scan: nil, Ours: nil, Dial: nil, DialCast: nil,
+		DialBluetooth: nil, PairBluetooth: nil, ScanBluetooth: nil, ForgetBluetooth: nil,
+		PhonePlays: nil, KeptBluetooth: nil, Now: nil, Log: slog.New(slog.DiscardHandler),
+	})
 
 	row := rowOf(t, hub, kitchen)
-	if row.Member || row.Percent != 35 || hub.Active() {
+	if row.Member || row.Percent != 35 || hub.Active() || hub.live.Load() {
 		t.Fatalf("kept output at start %+v", row)
 	}
 
