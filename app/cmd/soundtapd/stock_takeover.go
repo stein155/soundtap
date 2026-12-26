@@ -396,7 +396,9 @@ func readStockPresets(path string) (stockPresetSet, []stockSkip, error) {
 	)
 
 	for _, preset := range doc.Presets {
-		name, art := strings.TrimSpace(preset.Item.Name), strings.TrimSpace(preset.Item.Art)
+		// Fitted, not refused: a name too long is cut and a logo too long dropped, as stock
+		// held them.
+		name, art := speaker.FitPreset(strings.TrimSpace(preset.Item.Art), preset.Item.Name)
 
 		why := stockPresetProblem(preset.Slot, preset.Item, name, art)
 		if why != "" {

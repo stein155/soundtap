@@ -147,6 +147,38 @@ func TestStockPresets(t *testing.T) {
 	}
 }
 
+// A stock preset whose name or logo SoundTap does not hold is kept fitted: the name cut at a
+// whole character, the logo dropped. Refused whole, the preset was lost.
+func TestStockPresetsTooLongAreFitted(t *testing.T) {
+	t.Parallel()
+
+	stockPresetsPath := filepath.Join(t.TempDir(), "Presets.xml")
+	longName := strings.Repeat("Радио ", 11) // 66 characters
+	longLogo := "http://example.com/" + strings.Repeat("a", 2048)
+	doc := `<presets><preset id="1"><ContentItem source="TUNEIN" type="stationurl" ` +
+		`location="/v1/playback/station/s17523"><itemName>` + longName + `</itemName>` +
+		`<containerArt>` + longLogo + `</containerArt></ContentItem></preset>` +
+		`<preset id="2"><ContentItem source="RADIO_BROWSER" type="stationurl" ` +
+		`location="/stations/byuuid/005636e9-2142-497b-8f51-606d536fb18a"><itemName>NPO Radio 2</itemName>` +
+		`<containerArt>` + longLogo + `</containerArt></ContentItem></preset></presets>`
+
+	err := os.WriteFile(stockPresetsPath, []byte(doc), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	set := stockPresets(stockPresetsPath)
+
+	wantName := strings.TrimSpace(string([]rune(longName)[:64]))
+	if len(set.taken) != 1 || set.taken[0].Name != wantName || set.taken[0].Logo != "" {
+		t.Fatalf("taken = %+v, want one named %q without a logo", set.taken, wantName)
+	}
+
+	if len(set.pending) != 1 || set.pending[0].Name != "NPO Radio 2" || set.pending[0].Logo != "" {
+		t.Fatalf("pending = %+v, want NPO Radio 2 without a logo", set.pending)
+	}
+}
+
 // stockClockFiles is the layout of a home on a temporary /mnt/nv with the stock clock files
 // written as given: the ClockDisplay.xml text ("" for none) and the localtime link target
 // ("" for none).
