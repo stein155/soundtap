@@ -830,7 +830,8 @@ type fakeFollower struct {
 	volume    int
 	posts     []string // path + forwarded header
 	following string
-	channel   string // what GET /api/channel answers; "" for a speaker without the route
+	channel   string // what GET /api/channel answers; "" for a speaker without the route, "down" fails
+	asks      int    // GET /api/channel requests
 	active    atomic.Int32
 	overlap   atomic.Bool
 }
@@ -857,7 +858,13 @@ func (f *fakeFollower) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/api/volume":
 		writeJSON(w, 200, map[string]int{"volume": f.volume})
+	case r.Method == http.MethodGet && r.URL.Path == "/api/channel" && f.channel == "down":
+		f.asks++
+
+		http.Error(w, "busy", http.StatusServiceUnavailable)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/channel" && f.channel != "":
+		f.asks++
+
 		writeJSON(w, 200, map[string]string{"channel": f.channel})
 	case r.Method == http.MethodPost && r.URL.Path == "/api/volume":
 		var body struct {
@@ -1233,6 +1240,43 @@ func TestPairGroupVolumeMovesPlainFollowersOnlyWithSync(t *testing.T) {
 				t.Fatalf("plain follower at %d, want %d", vb, want)
 			}
 		})
+	}
+}
+
+// The partner's group volume does not hang on its answer about its channel: one that does
+// not answer moves all the same, and a follower that said which side it plays is not asked
+// again at every step of the slider.
+func TestPairGroupVolumeMovesAPartnerThatDoesNotSayItsChannel(t *testing.T) {
+	t.Parallel()
+
+	fixture := groupServer(t, settings.Multiroom{DissolveGroups: false, SyncVolume: false})
+	srv, partner, plain := fixture.srv, fixture.followerA, fixture.followerB
+	partner.channel, plain.channel = "down", "stereo"
+
+	err := srv.settings.SetChannel(channelLeft)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, v := range []string{"40", "45"} {
+		rec := radioDo(t, srv.Handler(), http.MethodPost, "/api/volume", `{"volume":`+v+`,"group":true}`)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("POST volume = %d", rec.Code)
+		}
+
+		srv.group.WaitPeers()
+	}
+
+	if va, _, _ := partner.snapshot(); va != 65 {
+		t.Fatalf("partner that did not say its channel at %d, want 65", va)
+	}
+
+	plain.mu.Lock()
+	vb, asks := plain.volume, plain.asks
+	plain.mu.Unlock()
+
+	if vb != 95 || asks != 1 {
+		t.Fatalf("plain follower at %d after %d channel asks, want 95 after 1", vb, asks)
 	}
 }
 

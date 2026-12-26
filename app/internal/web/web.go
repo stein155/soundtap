@@ -271,6 +271,9 @@ type Server struct {
 	offSlack time.Duration
 	// clock is the wall clock the alarm reads (alarm.go); nil means time.Now.
 	clock func() time.Time
+	// sides are the followers' answers about their channel (peerSides).
+	sidesMu sync.Mutex
+	sides   map[string]peerSide
 	// alarmFired is, per alarm id, the "date time" key it last went off at, so one alarm
 	// minute plays once however many ticks land inside it.
 	alarmMu    sync.Mutex

@@ -51,5 +51,7 @@ func (s *Server) putChannel(w http.ResponseWriter, r *http.Request) {
 		s.channel(body.Channel)
 	}
 
+	s.forgetSides() // a pair made or undone here: the followers' answers may be out of date
+
 	writeJSON(w, http.StatusOK, map[string]string{"channel": body.Channel})
 }

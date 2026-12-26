@@ -13,9 +13,12 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
+	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/settings"
 )
 
@@ -56,11 +59,12 @@ func (s *Server) volumeSyncWanted(r *http.Request, group bool) bool {
 }
 
 // syncEnv is the group's Env for a group volume step: every follower with volume sync on,
-// else only a stereo pair's partner (volumeSyncWanted).
+// else all but the ones known to play both channels, so a stereo pair's partner moves
+// (volumeSyncWanted).
 func (s *Server) syncEnv() multiroom.Env {
 	env := s.groupEnv()
 	if !s.settings.Get().Multiroom.SyncVolume {
-		env.FollowerPeers = s.followersOfSide(true)
+		env.FollowerPeers = s.followersOfSide(false)
 	}
 
 	return env
@@ -127,24 +131,98 @@ func (s *Server) followerPeersKnown(ctx context.Context) ([]string, bool) {
 	return peers, true
 }
 
-// followersOfSide is followerPeers narrowed to the followers that play one channel of a
-// stereo pair (paired), or to the ones that play both. A follower that does not say which is
-// in neither: it is neither let go nor moved. One too old to have channels plays both.
-//
-//nolint:revive // flag-parameter: paired picks the side
-func (s *Server) followersOfSide(paired bool) func(context.Context) []string {
+// sideFor is how long a follower's answer about its channel is kept. This speaker's own
+// channel changing, as pairing and unpairing do, forgets them all (forgetSides).
+const sideFor = 10 * time.Minute
+
+// sideAskTimeout bounds asking a follower its channel, so a dead one holds up nobody's step.
+const sideAskTimeout = time.Second
+
+// peerSide is a follower's answer: whether it plays one channel of a stereo pair, and when
+// it said so.
+type peerSide struct {
+	paired bool
+	at     time.Time
+}
+
+// followersOfSide is followerPeers narrowed to the followers known to play both channels
+// (plain), or to every other one: the stereo pair's partner, and any that does not say,
+// which so stays with the pair whatever its answer.
+func (s *Server) followersOfSide(plain bool) func(context.Context) []string {
 	return func(ctx context.Context) []string {
-		var out []string
+		peers := s.followerPeers(ctx)
+		sides := s.peerSides(ctx, peers)
 
-		for _, base := range s.followerPeers(ctx) {
-			side, err := s.peerNet.paired(ctx, base)
-			if err == nil && side == paired {
-				out = append(out, base)
-			}
-		}
+		return slices.DeleteFunc(peers, func(base string) bool {
+			paired, known := sides[base]
 
-		return out
+			return (known && !paired) != plain
+		})
 	}
+}
+
+// peerSides is what each of peers said about playing one channel of a stereo pair, asked
+// again after sideFor; one that did not answer is missing.
+func (s *Server) peerSides(ctx context.Context, peers []string) map[string]bool {
+	now := time.Now()
+
+	var (
+		ask []string
+		wg  sync.WaitGroup
+	)
+
+	s.sidesMu.Lock()
+	for _, base := range peers {
+		if side, ok := s.sides[base]; !ok || now.Sub(side.at) >= sideFor {
+			ask = append(ask, base)
+		}
+	}
+	s.sidesMu.Unlock()
+
+	for _, base := range ask {
+		wg.Add(1)
+		safego.Go("multiroom.peerSide", func() {
+			defer wg.Done()
+
+			askCtx, cancel := context.WithTimeout(ctx, sideAskTimeout)
+			defer cancel()
+
+			paired, err := s.peerNet.paired(askCtx, base)
+			if err != nil {
+				return
+			}
+
+			s.sidesMu.Lock()
+			if s.sides == nil {
+				s.sides = map[string]peerSide{}
+			}
+
+			s.sides[base] = peerSide{paired: paired, at: now}
+			s.sidesMu.Unlock()
+		})
+	}
+
+	wg.Wait()
+
+	sides := map[string]bool{}
+
+	s.sidesMu.Lock()
+	defer s.sidesMu.Unlock()
+
+	for _, base := range peers {
+		if side, ok := s.sides[base]; ok {
+			sides[base] = side.paired
+		}
+	}
+
+	return sides
+}
+
+// forgetSides drops every follower's answer about its channel: this speaker's own changed.
+func (s *Server) forgetSides() {
+	s.sidesMu.Lock()
+	clear(s.sides)
+	s.sidesMu.Unlock()
 }
 
 // paired reports whether the speaker at base plays one channel of a stereo pair.

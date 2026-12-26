@@ -217,7 +217,7 @@ func (s *Server) standbyHappened(ctx context.Context) {
 		env := s.groupEnv()
 		if s.Paired() {
 			// The partner's standby is the pair's; a plain speaker that follows the pair goes.
-			env.FollowerPeers = s.followersOfSide(false)
+			env.FollowerPeers = s.followersOfSide(true)
 		}
 		//nolint:contextcheck // the followers are released in the background, past standby
 		s.group.ReleaseFollowers(env)
