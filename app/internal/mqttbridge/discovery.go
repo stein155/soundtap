@@ -52,7 +52,7 @@ func transportButtons() []transportButton {
 // diagnostic state (software version, model). Called on connect and whenever the hub
 // signals a restart (birth message).
 func (b *Bridge) announce(ctx context.Context, client *mqtt.Client, topics topicTree, disc string, info *speaker.Info) {
-	ann := newAnnouncer(client, topics, disc, info)
+	ann := newAnnouncer(client, topics, disc, b.named(ctx, info))
 	_, ann.mute = b.sp.(muter)
 	ann.controls(b.presetOptions(ctx))
 	ann.sensors()
