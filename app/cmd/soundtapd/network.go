@@ -169,7 +169,10 @@ func maintainIP(
 ) {
 	maintainIPWith(ctx, sp, webSrv, name, svc, log, ipRefreshInterval, ipWatch{
 		lookup: outboundIP,
-		moved:  func() { reannounceUPnP(ctx, log) },
+		moved: func() {
+			reannounceUPnP(ctx, log)
+			webSrv.AddressChanged()
+		},
 		silent: devMode.Load(),
 	})
 }

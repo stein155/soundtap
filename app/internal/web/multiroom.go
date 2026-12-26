@@ -224,9 +224,8 @@ func (s *Server) serveOthers(ctx context.Context, leads bool) {
 
 // serveControl runs the read-only Snapcast control stand-in on this speaker's IPv4 address
 // while it leads, for the Snapcast app, which shows its play button only while it holds a
-// control connection (package snapcontrol).
-// ponytail: the address is read when it starts; a new address while leading takes the next
-// group.
+// control connection (package snapcontrol). The address is read when it starts; a new one
+// stops it (AddressChanged), and the next tick starts it there.
 //
 //nolint:revive // flag-parameter: leads is the group's state, passed through as data
 func (s *Server) serveControl(ctx context.Context, leads bool) {
@@ -259,6 +258,16 @@ func (s *Server) serveControl(ctx context.Context, leads bool) {
 	s.snapControlErr = ""
 	if err != nil {
 		s.snapControlErr = err.Error()
+	}
+}
+
+// AddressChanged tells the server this speaker has a new address (a new DHCP lease). The
+// Snapcast control stand-in listened on the old one, where nobody reaches it any more, while
+// the app finds the speaker at the new one: it stops, and the next watch tick starts it again
+// at the new address if the speaker still leads.
+func (s *Server) AddressChanged() {
+	if s.snapControl != nil {
+		s.snapControl.Stop()
 	}
 }
 

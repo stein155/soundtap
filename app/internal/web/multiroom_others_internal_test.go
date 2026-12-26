@@ -13,6 +13,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/multiroom"
 	"github.com/stein155/soundtap/app/internal/snapcast"
+	"github.com/stein155/soundtap/app/internal/snapcontrol"
 )
 
 // Another Snapcast device that is gone can be forgotten; one still connected, this speaker's
@@ -116,5 +117,48 @@ func TestWatchNewcomersMutesOnConnect(t *testing.T) {
 
 	if fake.volumeID != "4f2c9a1e-phone" || !fake.volume.Muted {
 		t.Fatalf("set %q to %+v, want the phone muted", fake.volumeID, fake.volume)
+	}
+}
+
+// The Snapcast control stand-in follows the speaker to a new address: the app finds the
+// speaker there (its _snapcast._tcp is published again at once), and a stand-in left on the
+// old address kept its play button away for as long as the group lasted.
+func TestSnapcastControlMovesToANewAddress(t *testing.T) {
+	t.Parallel()
+
+	var (
+		mu   sync.Mutex
+		self = "127.0.0.71"
+	)
+
+	srv := testServer()
+	srv.log = slog.New(slog.DiscardHandler)
+	srv.selfAddress = func(context.Context) string {
+		mu.Lock()
+		defer mu.Unlock()
+
+		return self
+	}
+	srv.snapControl = snapcontrol.New(func(context.Context) ([]multiroom.Client, error) {
+		return nil, nil
+	}, srv.log)
+
+	defer srv.snapControl.Stop()
+
+	srv.serveControl(t.Context(), true)
+
+	if got := srv.snapControl.Addr(); got == nil || got.String() != "127.0.0.71:"+snapcontrol.Port {
+		t.Fatalf("stand-in at %v, want 127.0.0.71:%s", got, snapcontrol.Port)
+	}
+
+	mu.Lock()
+	self = "127.0.0.72"
+	mu.Unlock()
+
+	srv.AddressChanged()
+	srv.serveControl(t.Context(), true)
+
+	if got := srv.snapControl.Addr(); got == nil || got.String() != "127.0.0.72:"+snapcontrol.Port {
+		t.Errorf("after a new lease the stand-in is at %v, want 127.0.0.72:%s", got, snapcontrol.Port)
 	}
 }
