@@ -79,6 +79,10 @@ type Feed struct {
 	Name     string    `json:"name"`
 	Art      string    `json:"art"`
 	Episodes []Episode `json:"episodes"`
+	// Moved is where the show says its feed is now (iTunes' new-feed-url), and At where this
+	// one was read: the new address once the speaker went over to it (Service.Feed).
+	Moved string `json:"-"`
+	At    string `json:"-"`
 }
 
 // CheckURL accepts an http(s) address on the public internet, by what the text says. The
@@ -230,7 +234,7 @@ func (p *feedParser) enough() bool {
 	return len(p.feed.Episodes) >= maxEpisodes || (len(p.feed.Episodes) > 0 && p.dec.InputOffset() > feedBytes)
 }
 
-// channelField takes the show's own name and picture.
+// channelField takes the show's own name and picture, and where its feed moved to.
 func (p *feedParser) channelField(start xml.StartElement) error {
 	switch {
 	case start.Name.Local == "title" && p.feed.Name == "":
@@ -244,6 +248,11 @@ func (p *feedParser) channelField(start xml.StartElement) error {
 		return p.skip()
 	case start.Name.Local == imageTag:
 		return p.rssImage()
+	case start.Name.Local == "new-feed-url":
+		text, err := p.text()
+		p.feed.Moved = text
+
+		return err
 	default:
 		return p.skip()
 	}

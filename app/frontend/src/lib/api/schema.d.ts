@@ -7329,6 +7329,8 @@ export interface components {
             art?: string;
             /** @description No longer followed; only between speakers. */
             gone?: boolean;
+            /** @description Of a show no longer followed: the address its feed moved to; only between speakers. */
+            moved?: string;
             /** @description When it was followed or unfollowed, in milliseconds since 1970. */
             updated: number;
         };

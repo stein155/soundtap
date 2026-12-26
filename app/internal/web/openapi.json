@@ -6942,6 +6942,10 @@
             "type": "boolean",
             "description": "No longer followed; only between speakers."
           },
+          "moved": {
+            "type": "string",
+            "description": "Of a show no longer followed: the address its feed moved to; only between speakers."
+          },
           "updated": {
             "type": "integer",
             "description": "When it was followed or unfollowed, in milliseconds since 1970."

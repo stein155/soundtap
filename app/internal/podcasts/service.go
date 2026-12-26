@@ -208,7 +208,7 @@ func (s *Service) Merge(theirs State) error {
 	s.absorb()
 	before := s.store.State()
 
-	changed, err := s.store.Merge(theirs, s.pinned())
+	changed, err := s.store.Merge(theirs, s.kept())
 	if changed {
 		s.followPaused(&before)
 	}
@@ -219,7 +219,7 @@ func (s *Service) Merge(theirs State) error {
 // Restore takes in the podcasts of a backup, and tells the other speakers. It returns the
 // shows it did not follow, the list being full.
 func (s *Service) Restore(state State) ([]Show, error) {
-	full, err := s.store.Restore(state, s.pinned())
+	full, err := s.store.Restore(state, s.kept())
 	if err == nil {
 		s.changed()
 	}
@@ -228,7 +228,9 @@ func (s *Service) Restore(state State) ([]Show, error) {
 }
 
 // Follow follows a show for the household.
-func (s *Service) Follow(show Show) error {
+func (s *Service) Follow(show Show) error { //nolint:gocritic // hugeParam: the store keeps its own copy
+	show.Feed = s.store.MovedTo(show.Feed)
+
 	err := s.store.Follow(show)
 	if err == nil {
 		s.changed()
@@ -239,7 +241,8 @@ func (s *Service) Follow(show Show) error {
 
 // Unfollow stops following a show for the household, and forgets its episodes.
 func (s *Service) Unfollow(feed string) error {
-	keep := s.pinned()
+	feed = s.store.MovedTo(feed)
+	keep := s.kept()
 
 	err := s.store.Unfollow(feed, keep)
 	if err != nil {
@@ -258,8 +261,11 @@ func (s *Service) Unfollow(feed string) error {
 }
 
 // Feed is a show with its newest episodes. A feed that does not answer now is given as it
-// was read last.
+// was read last. A show whose feed moved is read at its new address (Store.Move); At says
+// which address that was.
 func (s *Service) Feed(ctx context.Context, address string) (Feed, error) {
+	address = s.store.MovedTo(address)
+
 	known, found := s.cached(address)
 	if found && time.Since(known.at) < feedFresh {
 		return known.feed, nil
@@ -280,6 +286,8 @@ func (s *Service) Feed(ctx context.Context, address string) (Feed, error) {
 		return known.feed, orStale(found, fmt.Errorf("%w: %w", ErrUnread, err))
 	}
 
+	feed.At = address
+	feed = s.goOver(ctx, &feed)
 	s.remember(address, &feed)
 
 	return feed, nil
@@ -317,7 +325,7 @@ func (s *Service) News(ctx context.Context) []Fresh {
 			}
 
 			found[index] = &Fresh{
-				Feed: show.Feed, Show: show.Name, Art: cmp.Or(show.Art, feed.Art), Episode: feed.Episodes[0],
+				Feed: feed.At, Show: show.Name, Art: cmp.Or(show.Art, feed.Art), Episode: feed.Episodes[0],
 			}
 		})
 	}
@@ -359,6 +367,61 @@ func (s *Service) Play(ctx context.Context, feed, episode, kind string) error {
 	goOn := Pick{Kind: PickResume, Feed: feed}
 
 	return s.speaker.PlayPodcast(ctx, track, goOn.Location()) //nolint:wrapcheck // its own words
+}
+
+// goOver is the feed at the address feed says it moved to, once that answers with a feed, and
+// the household's podcasts go over to it there. A show nothing is kept of, a feed that names
+// itself, or a new one that fails or sends back leaves feed as it is.
+func (s *Service) goOver(ctx context.Context, feed *Feed) Feed {
+	from, there := feed.At, feed.Moved
+	if there == "" || there == from || CheckFeed(there) != nil || !s.store.Knows(from) && !s.kept()[from] {
+		return *feed
+	}
+
+	moved, err := fetchFeed(ctx, s.client, there)
+	if err != nil {
+		s.log.Info("podcast feed's new address not read", "feed", safehttp.LogPrivateURL(there), "err", err)
+
+		return *feed
+	}
+
+	if moved.Moved == from {
+		return *feed // two feeds that send to each other: stay, rather than go back and forth
+	}
+
+	changed, err := s.store.Move(from, there, feed.Name)
+	if err != nil {
+		s.log.Warn("podcast feed's move not saved", "err", err)
+
+		return *feed
+	}
+
+	if changed {
+		s.log.Info("podcast feed moved", "from", safehttp.LogPrivateURL(from), "to", safehttp.LogPrivateURL(there))
+		s.changed()
+	}
+
+	moved.At = there
+	s.remember(there, &moved)
+
+	return moved
+}
+
+// kept is the feeds that keep what was heard of them when unfollowed (pinned), at the address
+// each moved to.
+func (s *Service) kept() map[string]bool {
+	pinned := s.pinned()
+	if pinned == nil {
+		return nil
+	}
+
+	out := make(map[string]bool, len(pinned))
+	for feed := range pinned {
+		out[s.store.MovedTo(feed)] = true
+		out[feed] = true
+	}
+
+	return out
 }
 
 // followPaused moves the episode paused here to where another speaker of the household has
@@ -550,13 +613,14 @@ func (s *Service) answer(claim uint64, track *Track, err error, feed, pick strin
 
 // pick finds the episode a Pick means.
 func (s *Service) pick(ctx context.Context, pick Pick) (*Track, error) {
-	heard := s.known(pick.Feed)
-
 	feed, err := s.Feed(ctx, pick.Feed)
+	address := cmp.Or(feed.At, s.store.MovedTo(pick.Feed))
+	heard := s.known(address)
+
 	if err == nil {
 		episode := choose(pick.Kind, feed.Episodes, heard)
 
-		return s.track(pick.Feed, &feed, &episode, heard), nil
+		return s.track(address, &feed, &episode, heard), nil
 	}
 
 	if last := lastUnfinished(heard); pick.Kind == PickResume && last != nil {
@@ -569,9 +633,10 @@ func (s *Service) pick(ctx context.Context, pick Pick) (*Track, error) {
 // episode finds an episode by its id. One the feed no longer lists is still known while it
 // is unfinished.
 func (s *Service) episode(ctx context.Context, address, episodeID string) (*Track, error) {
+	feed, err := s.Feed(ctx, address)
+	address = cmp.Or(feed.At, s.store.MovedTo(address))
 	heard := s.known(address)
 
-	feed, err := s.Feed(ctx, address)
 	if err == nil {
 		at := slices.IndexFunc(feed.Episodes, func(x Episode) bool { return x.ID == episodeID })
 		if at >= 0 {

@@ -51,6 +51,12 @@ episodes left before the unfollow and every marker that one was heard, unless a 
 a scene of that speaker starts the show: a pick goes by what was heard. Once its gone record is
 dropped, after 50 later unfollows, what another speaker still keeps of it may come back.
 
+A feed that names a new address (`itunes:new-feed-url`) is followed there once that address
+answers with a podcast: the old address stays as a gone show that says where it moved, so every
+speaker goes over too, and the places and heard markers go along. Presets, alarms and scenes keep
+the old address and are read at the new one; once the gone record is dropped they read the old
+address again.
+
 Alternatives that lost:
 
 - TuneIn's podcasts: not every show, and no place in an episode to come back to.

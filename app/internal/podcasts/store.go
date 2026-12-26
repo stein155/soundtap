@@ -54,10 +54,14 @@ var ErrClosed = errors.New("podcasts store closed")
 
 // Show is a podcast the household follows, or followed until Updated.
 type Show struct {
-	Feed string `json:"feed"`
-	Name string `json:"name"`
-	Art  string `json:"art,omitempty"`
-	Gone bool   `json:"gone,omitempty"`
+	// Moved, on a show no longer followed, is the address its feed moved to (Store.Move). It
+	// comes first: a speaker from before it drops it, and of two records of one change the one
+	// that says it is the larger, which every speaker keeps (newest).
+	Moved string `json:"moved,omitempty"`
+	Feed  string `json:"feed"`
+	Name  string `json:"name"`
+	Art   string `json:"art,omitempty"`
+	Gone  bool   `json:"gone,omitempty"`
 	// Updated is when it was followed or unfollowed, in milliseconds since 1970: the newest
 	// change wins between speakers.
 	Updated int64 `json:"updated"`
@@ -151,7 +155,7 @@ func (s *Store) State() State {
 }
 
 // Follow adds a show, or renews the name and picture of one already followed.
-func (s *Store) Follow(show Show) error {
+func (s *Store) Follow(show Show) error { //nolint:gocritic // hugeParam: the state keeps its own copy
 	return s.change(func(next *State, stamp func(int64) int64) error {
 		index := slices.IndexFunc(next.Shows, func(x Show) bool { return x.Feed == show.Feed })
 		if index >= 0 && !next.Shows[index].Gone {
@@ -196,6 +200,70 @@ func (s *Store) Unfollow(feed string, keep map[string]bool) error {
 	})
 }
 
+// Move goes over from the feed at from to the one at to, which the show's feed says it moved
+// to: the show is followed there if it was here, and what was heard of its episodes goes along
+// (State.move). From stays as gone, with where it went, so every speaker goes over too. name
+// names a show that is not followed. It reports whether anything changed.
+func (s *Store) Move(from, dest, name string) (bool, error) {
+	changed := false
+
+	err := s.change(func(next *State, stamp func(int64) int64) error {
+		index := slices.IndexFunc(next.Shows, func(x Show) bool { return x.Feed == from })
+
+		var was Show
+		if index >= 0 {
+			was = next.Shows[index]
+		}
+
+		if was.Gone && was.Moved == dest {
+			return errUnchanged
+		}
+
+		gone := Show{Moved: dest, Feed: from, Name: cmp.Or(was.Name, name), Gone: true, Updated: stamp(was.Updated)}
+		if index < 0 {
+			next.Shows = append(next.Shows, gone)
+		} else {
+			next.Shows[index] = gone
+		}
+
+		there := slices.IndexFunc(next.Shows, func(x Show) bool { return x.Feed == dest })
+		if index >= 0 && !was.Gone && (there < 0 || next.Shows[there].Gone) {
+			show := Show{Feed: dest, Name: was.Name, Art: was.Art}
+			if there < 0 {
+				show.Updated = stamp(0)
+				next.Shows = append(next.Shows, show)
+			} else {
+				show.Updated = stamp(next.Shows[there].Updated)
+				next.Shows[there] = show
+			}
+		}
+
+		changed = true
+
+		return nil
+	})
+
+	return changed, err
+}
+
+// MovedTo is where the feed at address went (Move), or address itself.
+func (s *Store) MovedTo(address string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.state.movedTo()(address)
+}
+
+// Knows says whether anything is kept of the show at address: a follow, an unfollow or an
+// episode.
+func (s *Store) Knows(address string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return slices.ContainsFunc(s.state.Shows, func(x Show) bool { return x.Feed == address }) ||
+		slices.ContainsFunc(s.state.Progress, func(x Progress) bool { return x.Feed == address })
+}
+
 // Heard keeps how far an episode was played.
 func (s *Store) Heard(progress *Progress) error {
 	return s.change(func(next *State, stamp func(int64) int64) error {
@@ -232,8 +300,8 @@ func (s *Store) Merge(other State, keep map[string]bool) (bool, error) {
 		next.Shows, theirs = unforgotten(next.Shows, theirs)
 		next.Shows = newest(next.Shows, theirs, latest,
 			func(x *Show) string { return x.Feed }, func(x *Show) int64 { return x.Updated })
-		next.Progress = newest(next.Progress, other.Progress, latest,
-			func(x *Progress) string { return x.Feed + "\n" + x.ID }, func(x *Progress) int64 { return x.Updated })
+		next.Progress = newest(next.Progress, other.Progress, latest, progressKey, progressStamp)
+		next.move()
 		next.forget(keep)
 		next.trim()
 
@@ -413,6 +481,7 @@ func (s *Store) change(apply func(next *State, stamp func(int64) int64) error) e
 		return err
 	}
 
+	next.move()
 	next.trim()
 
 	err = atomicjson.Write(s.path, next, fileMode)
@@ -491,6 +560,59 @@ func (s *State) forget(keep map[string]bool) {
 	})
 }
 
+// maxMoves is how many moves after each other are followed: more is a loop.
+const maxMoves = 5
+
+// movedTo gives where a feed went, through the moves the gone shows hold.
+func (s *State) movedTo() func(string) string {
+	moves := map[string]string{}
+
+	for i := range s.Shows {
+		if s.Shows[i].Gone && s.Shows[i].Moved != "" {
+			moves[s.Shows[i].Feed] = s.Shows[i].Moved
+		}
+	}
+
+	return func(address string) string {
+		for range maxMoves {
+			to, found := moves[address]
+			if !found {
+				break
+			}
+
+			address = to
+		}
+
+		return address
+	}
+}
+
+// move takes what was heard of the episodes of a feed that moved to its new address. Where the
+// new address has the episode too, the newer of the two stays, as in a merge.
+func (s *State) move() {
+	where := s.movedTo()
+
+	var kept, moved []Progress
+
+	for i := range s.Progress {
+		at := s.Progress[i]
+		if there := where(at.Feed); there != at.Feed {
+			at.Feed = there
+			moved = append(moved, at)
+		} else {
+			kept = append(kept, at)
+		}
+	}
+
+	if len(moved) > 0 {
+		s.Progress = newest(kept, moved, maxUpdated, progressKey, progressStamp)
+	}
+}
+
+func progressKey(x *Progress) string { return x.Feed + "\n" + x.ID }
+
+func progressStamp(x *Progress) int64 { return x.Updated }
+
 func (s *State) lastChange() int64 {
 	last := int64(0)
 
@@ -542,6 +664,13 @@ func CheckShow(show *Show) error {
 
 	if show.Art != "" {
 		err := CheckURL(show.Art)
+		if err != nil {
+			return err
+		}
+	}
+
+	if show.Moved != "" {
+		err := CheckFeed(show.Moved)
 		if err != nil {
 			return err
 		}
