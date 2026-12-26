@@ -64,13 +64,18 @@ func PlaylistStreams(ctx context.Context, client *http.Client, raw string) ([]st
 }
 
 // playlistEntries reads the absolute URLs of a playlist: `File1=http://...` in a .pls, the
-// bare line in an .m3u.
+// bare line in an .m3u. An HLS playlist under an .m3u name lists none: its lines are the
+// pieces of one stream, which ffmpeg reads.
 func playlistEntries(r io.Reader) ([]string, error) {
 	var urls []string
 
 	scanner := bufio.NewScanner(r)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, "#EXT-X-") {
+			return nil, nil
+		}
+
 		if key, value, ok := strings.Cut(line, "="); ok && strings.HasPrefix(strings.ToLower(key), "file") {
 			line = strings.TrimSpace(value)
 		}

@@ -20,6 +20,9 @@ func TestPlaylistStreams(t *testing.T) {
 			"File2=https://two.example/live\n",
 		"/b.M3U": "#EXTM3U\n#EXTINF:-1,One\nhttp://one.example/live\n",
 		"/c.m3u": "#EXTM3U\n#EXT-X-TARGETDURATION:6\nsegment1.ts\n",
+		// HLS whose segments are absolute: its lines are pieces of one stream, not streams.
+		"/d.m3u": "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\nhttp://cdn.example/seg1.aac\n" +
+			"#EXTINF:6,\nhttp://cdn.example/seg2.aac\n",
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -42,6 +45,7 @@ func TestPlaylistStreams(t *testing.T) {
 		{"pls", srv.URL + "/a.pls", []string{"http://one.example/live", "https://two.example/live"}},
 		{"m3u", srv.URL + "/b.M3U", []string{"http://one.example/live"}},
 		{"hls under an m3u name", srv.URL + "/c.m3u", []string{srv.URL + "/c.m3u"}},
+		{"hls with absolute segments", srv.URL + "/d.m3u", []string{srv.URL + "/d.m3u"}},
 	} {
 		got, err := tunein.PlaylistStreams(t.Context(), srv.Client(), test.url)
 		if err != nil || !reflect.DeepEqual(got, test.want) {
