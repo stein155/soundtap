@@ -876,15 +876,25 @@ func (c *secretCollector) ssid(name string) {
 	c.add(name, fmt.Sprintf("<wifi-ssid-%d>", c.ssids), true)
 }
 
-// clients adds the paired clients' names under numbered labels: a name is whatever its
-// pairer typed, often its owner's.
+// minClientNameLen is the shortest paired client's name masked in the logs. A short
+// name such as "api" or "Bob" would take that word out of every log line; the bundle's
+// list of paired clients shows labels only, whatever the length.
+const minClientNameLen = 6
+
+// clientLabel is the label the bundle shows for the i-th paired client.
+func clientLabel(i int) string { return fmt.Sprintf("<client-name-%d>", i+1) }
+
+// clients adds the paired clients' names under the labels the bundle's list shows: a
+// name is whatever its pairer typed, often its owner's.
 func (c *secretCollector) clients(pairs *pairedClients) {
 	if pairs == nil {
 		return
 	}
 
 	for i, client := range pairs.list() {
-		c.add(client.Name, fmt.Sprintf("<client-name-%d>", i+1), true)
+		if len(client.Name) >= minClientNameLen {
+			c.add(client.Name, clientLabel(i), true)
+		}
 	}
 }
 

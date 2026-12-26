@@ -363,7 +363,8 @@ func (s *Server) unpairClient(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "removed"})
 }
 
-// writeDebugPairedClients lists the paired clients by name and id, for the support bundle.
+// writeDebugPairedClients lists the paired clients by id and label, for the support
+// bundle: a name is left out, as it often names its owner.
 func (s *Server) writeDebugPairedClients(out *strings.Builder) {
 	out.WriteString("\n== paired API clients ==\n")
 
@@ -372,13 +373,13 @@ func (s *Server) writeDebugPairedClients(out *strings.Builder) {
 		out.WriteString("none\n")
 	}
 
-	for _, client := range clients {
+	for index, client := range clients {
 		used := "never"
 		if !client.LastUsed.IsZero() {
 			used = client.LastUsed.Format(time.RFC3339)
 		}
 
-		fmt.Fprintf(out, "%s %q paired %s, last used %s\n",
-			client.ID, client.Name, client.Created.Format(time.RFC3339), used)
+		fmt.Fprintf(out, "%s %s paired %s, last used %s\n",
+			client.ID, clientLabel(index), client.Created.Format(time.RFC3339), used)
 	}
 }

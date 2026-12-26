@@ -466,3 +466,31 @@ func TestSupportBundleMasksAPairedClientsName(t *testing.T) {
 		t.Fatalf("support bundle paired clients:\n%s", text)
 	}
 }
+
+// TestSupportBundleKeepsWordsThatAShortClientNameMatches pairs clients named like
+// words the logs use: the list still hides them, and the logs keep those words.
+func TestSupportBundleKeepsWordsThatAShortClientNameMatches(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := outputsServer(&fakeMultiroom{})
+	srv.pairs = openPairedClients(filepath.Join(t.TempDir(), pairedClientsFile))
+
+	for _, name := range []string{"api", "Bob"} {
+		_, _, err := srv.pairs.add(name, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var bundle strings.Builder
+
+	srv.writeDebugPairedClients(&bundle)
+	bundle.WriteString("[api] GET /api/settings 200\n")
+
+	text := srv.newRedactor(t.Context()).scrub(bundle.String())
+	if strings.Contains(text, `api paired`) || strings.Contains(text, "Bob") ||
+		!strings.Contains(text, "[api] GET /api/settings 200") ||
+		!strings.Contains(text, "<client-name-1>") || !strings.Contains(text, "<client-name-2>") {
+		t.Fatalf("support bundle with short client names:\n%s", text)
+	}
+}
