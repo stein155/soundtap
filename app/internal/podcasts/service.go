@@ -265,7 +265,7 @@ func (s *Service) Feed(ctx context.Context, address string) (Feed, error) {
 
 	feed, err := fetchFeed(ctx, s.client, address)
 	if err != nil {
-		s.log.Info("podcast feed not read", "feed", safehttp.LogURL(address), "err", err)
+		s.log.Info("podcast feed not read", "feed", safehttp.LogPrivateURL(address), "err", err)
 
 		return known.feed, orStale(found, fmt.Errorf("%w: %w", ErrUnread, err))
 	}
@@ -496,7 +496,7 @@ func (s *Service) resume(claim uint64, feed, episode string, from time.Duration)
 // answer starts the track found for claim, or shows why there is none.
 func (s *Service) answer(claim uint64, track *Track, err error, feed, pick string) {
 	if err != nil {
-		s.log.Warn("podcast did not start", "feed", safehttp.LogURL(feed), "pick", pick, "err", err)
+		s.log.Warn("podcast did not start", "feed", safehttp.LogPrivateURL(feed), "pick", pick, "err", err)
 		s.speaker.FailPodcast(claim, reason(err))
 
 		return

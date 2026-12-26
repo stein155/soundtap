@@ -118,7 +118,7 @@ func TestLogPrivateURLDropsTheQuery(t *testing.T) {
 		"https://f.example/a.xml?private=abc&x=1":   "https://f.example/a.xml?<redacted>",
 		"https://u:p@f.example/a.xml":               "https://f.example/a.xml",
 		`Get "https://f.example/e.mp3?s=abc": away`: `Get "https://f.example/e.mp3?<redacted>": away`,
-		`Get \"https://f.example/e.mp3?s=abc#t\"`:  `Get \"https://f.example/e.mp3?<redacted>#t\"`,
+		`Get \"https://f.example/e.mp3?s=abc#t\"`:   `Get \"https://f.example/e.mp3?<redacted>#t\"`,
 		"https://f.example/a.xml":                   "https://f.example/a.xml",
 	} {
 		if got := safehttp.LogPrivateURL(text); got != want {

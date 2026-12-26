@@ -278,6 +278,36 @@ func LogURL(text string) string {
 	return RedactQuery(text)
 }
 
+// urlQuery is the query of a URL in text, up to where the URL ends: a space, a quote, a
+// backslash (an escaped quote) or the fragment.
+var urlQuery = regexp.MustCompile(`(?i)(\b[a-z][a-z0-9+.-]*://[^\s"'\\?#]*)\?[^\s"'\\#]*`)
+
+// LogPrivateURL is LogURL without the query of any URL in text. A private podcast feed, and
+// each of its episodes, carries its subscriber's token in a parameter of any name; the path
+// still tells which feed or file it was.
+func LogPrivateURL(text string) string {
+	return urlQuery.ReplaceAllString(LogURL(text), "${1}?<redacted>")
+}
+
+// HidePrivateURL is err with every URL in its text as LogPrivateURL gives it. Go's client
+// puts the whole address in its errors, and the log takes them over; errors.Is and As still
+// see err.
+func HidePrivateURL(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	return privateURLError{text: LogPrivateURL(err.Error()), err: err}
+}
+
+type privateURLError struct {
+	text string
+	err  error
+}
+
+func (e privateURLError) Error() string { return e.text }
+func (e privateURLError) Unwrap() error { return e.err }
+
 // RedactQuery is text with the value of every query parameter that names a credential
 // replaced by "<redacted>".
 func RedactQuery(text string) string {

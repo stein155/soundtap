@@ -405,14 +405,14 @@ func TestScrubPodcastQueries(t *testing.T) {
 		`msg=play src=TUNEIN decoder=ffmpeg url=https://radio.example/live?type=aac vol=10`,
 	}, "\n"))
 
-	for _, leak := range []string{"s3cr3t"} {
-		if strings.Contains(got, leak) {
-			t.Errorf("scrub left %q in:\n%s", leak, got)
-		}
+	if strings.Contains(got, "s3cr3t") {
+		t.Errorf("scrub left a token in:\n%s", got)
 	}
 
-	for _, kept := range []string{"https://f.example/a.xml?<redacted>", "https://cdn.example/e.mp3?<redacted>",
-		"https://radio.example/live?type=aac"} {
+	for _, kept := range []string{
+		"https://f.example/a.xml?<redacted>", "https://cdn.example/e.mp3?<redacted>",
+		"https://radio.example/live?type=aac",
+	} {
 		if !strings.Contains(got, kept) {
 			t.Errorf("scrub lost %q:\n%s", kept, got)
 		}

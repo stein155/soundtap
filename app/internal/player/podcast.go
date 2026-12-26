@@ -30,6 +30,16 @@ const episodeTimeout = 20 * time.Second
 // podcastOn reports whether the file to play is a podcast's episode.
 func (l *loop) podcastOn() bool { return l.sp.Podcast().Track != nil }
 
+// logURL is url as the log may name it: without the query of a podcast's episode, which may
+// carry a private feed's token.
+func (l *loop) logURL(url string) string {
+	if l.podcastOn() {
+		return safehttp.LogPrivateURL(url)
+	}
+
+	return safehttp.LogURL(url)
+}
+
 // podcastFile is where the episode at address really is. Podcast hosts count downloads over
 // several redirects, and often sign the last one for a few hours, so it is asked for at each
 // start. A refused or failed hop is an error, never a reason to let ffmpeg try by itself.
@@ -38,20 +48,20 @@ func (l *loop) podcastOn() bool { return l.sp.Podcast().Track != nil }
 func podcastFile(ctx context.Context, client *http.Client, address string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, http.NoBody)
 	if err != nil {
-		return "", fmt.Errorf("episode: %w", err)
+		return "", fmt.Errorf("episode: %w", safehttp.HidePrivateURL(err))
 	}
 
 	req.Header.Set("User-Agent", "SoundTap/1.0")
 
 	resp, err := safehttp.Do(ctx, client, req)
 	if err != nil {
-		return "", fmt.Errorf("episode: %w", err)
+		return "", fmt.Errorf("episode: %w", safehttp.HidePrivateURL(err))
 	}
 
 	_ = resp.Body.Close()
 
 	if resp.StatusCode >= http.StatusBadRequest {
-		return "", safehttp.HTTPStatusError{URL: safehttp.LogURL(address), Status: resp.StatusCode}
+		return "", safehttp.HTTPStatusError{URL: safehttp.LogPrivateURL(address), Status: resp.StatusCode}
 	}
 
 	return resp.Request.URL.String(), nil

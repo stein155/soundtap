@@ -112,7 +112,7 @@ func fetchFeed(ctx context.Context, client *http.Client, address string) (Feed, 
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, http.NoBody)
 	if err != nil {
-		return Feed{}, fmt.Errorf("feed: %w", err)
+		return Feed{}, fmt.Errorf("feed: %w", safehttp.HidePrivateURL(err))
 	}
 
 	req.Header.Set("User-Agent", userAgent)
@@ -120,13 +120,13 @@ func fetchFeed(ctx context.Context, client *http.Client, address string) (Feed, 
 
 	resp, err := safehttp.Do(ctx, client, req)
 	if err != nil {
-		return Feed{}, fmt.Errorf("feed: %w", err)
+		return Feed{}, fmt.Errorf("feed: %w", safehttp.HidePrivateURL(err))
 	}
 
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
-		return Feed{}, safehttp.HTTPStatusError{URL: safehttp.LogURL(address), Status: resp.StatusCode}
+		return Feed{}, safehttp.HTTPStatusError{URL: safehttp.LogPrivateURL(address), Status: resp.StatusCode}
 	}
 
 	return parseFeed(resp.Body)

@@ -115,6 +115,10 @@ func globalIPv6() netip.Prefix { return netip.MustParsePrefix("2000::/3") }
 // base64 of `{"`). TuneIn's partnertok is one.
 var jwtText = regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*`)
 
+// podcastLine is a log line that names a podcast's feed or episode, whose query may carry a
+// private feed's token; older firmware logged it whole. An episode plays as UPNP.
+var podcastLine = regexp.MustCompile(`(?m)^.*(?:podcast|src=UPNP).*$`)
+
 // redactSecrets rewrites credential assignments and URL userinfo to "<redacted>". It is
 // the pattern half of redactor.scrub, which every part of the bundle goes through.
 func redactSecrets(s string) string {
@@ -306,8 +310,8 @@ func withEscapedSpellings(literals []secretLiteral) []secretLiteral {
 
 // scrub is the redaction every byte of a support bundle passes through: the known
 // secrets by value, in one pass so a placeholder is never matched again; then JWTs; then the
-// host names of personal devices, which carry their owner's name; then credential
-// assignments and URL userinfo; then network names given as a key; then MAC addresses; then
+// host names of personal devices, which carry their owner's name; then the query of a
+// podcast's URL, credential assignments and URL userinfo; then network names given as a key; then MAC addresses; then
 // the device names in bluetoothctl's output; then public addresses. Private, loopback and
 // link-local addresses stay: they say how the speaker sees its network, and not where the
 // owner lives. A MAC does say where: the router's BSSID is in public Wi-Fi location
@@ -338,6 +342,7 @@ func (r *redactor) scrub(text string) string {
 	// And every MAC scrubBareIDs met, written bare elsewhere in this text.
 	text = r.replaceKnownIDs(text)
 
+	text = podcastLine.ReplaceAllStringFunc(text, safehttp.LogPrivateURL)
 	text = redactSecrets(text)
 	text = ssidField.ReplaceAllStringFunc(text, func(m string) string {
 		sub := ssidField.FindStringSubmatch(m)
