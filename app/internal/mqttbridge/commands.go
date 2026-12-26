@@ -100,9 +100,34 @@ func (b *Bridge) refresh(ctx context.Context, client *mqtt.Client, topics topicT
 	send(topics.track(), playing.Track)
 	send(topics.artist(), playing.Artist)
 	send(topics.status(), prettyStatus(playing.PlayStatus))
-	// The preset select reflects the current station, so it shows as "selected"
-	// on the hub when the speaker is playing one of the preset stations.
-	send(topics.presetState(), playing.Station)
+	send(topics.presetState(), b.playingPreset(readCtx, playing))
+}
+
+// presetNone is the preset select's state when no preset plays: the hub reads it as no
+// option selected.
+const presetNone = "None"
+
+// playingPreset is the preset select's state: the name of the preset that plays, matched by
+// its station or its name, or presetNone. The hub ignores a state that is not one of the
+// options and keeps showing the last one: the station's own name or the empty one of standby
+// left the select saying that the last preset still played.
+func (b *Bridge) playingPreset(ctx context.Context, playing *speaker.NowPlaying) string {
+	if isStandby(playing.Source) {
+		return presetNone
+	}
+
+	presets, err := b.sp.Presets(ctx)
+	if err != nil {
+		return presetNone
+	}
+
+	for _, p := range presets {
+		if p.Name != "" && (p.Name == playing.Station || (playing.Location != "" && p.Location == playing.Location)) {
+			return p.Name
+		}
+	}
+
+	return presetNone
 }
 
 // readNowPlaying prefers the enriched now-playing (live track/artist) and falls

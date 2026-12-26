@@ -366,7 +366,7 @@ through the speaker's notify API.
 | `<base>/volume/state` | state | `0`..`100` |
 | `<base>/power/state` | state | `ON` / `OFF` (`OFF` = standby) |
 | `<base>/mute/state` | state | `ON` / `OFF` |
-| `<base>/preset/state` | state | name of the current station |
+| `<base>/preset/state` | state | name of the preset that plays, `None` when none does |
 | `<base>/station`, `/track`, `/artist` | state | current station, track, artist |
 | `<base>/status` | state | `playing` / `paused` / `stopped` / ... |
 | `<base>/sw_version`, `/model` | state | SoundTap version, speaker model |

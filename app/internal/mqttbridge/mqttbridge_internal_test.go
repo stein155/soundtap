@@ -1242,3 +1242,49 @@ func TestBridgeIgnoresRetainedCommands(t *testing.T) {
 		t.Errorf("a retained power/set ON woke the speaker: %v %v", np, err)
 	}
 }
+
+// The preset select's state is the name of the preset that plays, or "None" when none does.
+// The hub ignores any other value and keeps showing the last preset: after standby, or a
+// station that is not on a preset, the select still said that preset played.
+func TestPresetSelectClearsWhenNoPresetPlays(t *testing.T) {
+	t.Parallel()
+
+	sim := newSimSpeaker(t)
+
+	err := sim.StorePreset(t.Context(), 1, "TUNEIN", "stationurl", "/v1/playback/station/s1", "Radio A", "")
+	if err != nil {
+		t.Fatalf("store preset: %v", err)
+	}
+
+	broker := startBridge(t, sim)
+
+	await := func(want string) {
+		t.Helper()
+
+		deadline := time.Now().Add(pollInterval + 4*time.Second)
+		for time.Now().Before(deadline) {
+			if v, _ := broker.published("soundtap/test/preset/state"); v == want {
+				return
+			}
+
+			time.Sleep(50 * time.Millisecond)
+		}
+
+		v, _ := broker.published("soundtap/test/preset/state")
+		t.Fatalf("preset state %q, want %q", v, want)
+	}
+
+	err = sim.PlayPreset(t.Context(), 1)
+	if err != nil {
+		t.Fatalf("play preset: %v", err)
+	}
+
+	await("Radio A")
+
+	err = sim.Key(t.Context(), "POWER")
+	if err != nil {
+		t.Fatalf("standby: %v", err)
+	}
+
+	await("None")
+}
