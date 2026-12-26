@@ -54,14 +54,20 @@ export function later<P extends object>(
       })
     );
   let Loading = fetchPart();
+  let shown = 0;
   // Says the part did not arrive; once that is closed, the next opening fetches it again.
+  // Counted, and looked at once the commit is done: a note drawn again at once (a second copy,
+  // or a development check that draws everything twice) has not been closed.
   function Failed(): ReactElement {
-    useEffect(
-      () => () => {
-        Loading = fetchPart();
-      },
-      []
-    );
+    useEffect(() => {
+      shown += 1;
+      return () => {
+        shown -= 1;
+        queueMicrotask(() => {
+          if (shown === 0) Loading = fetchPart();
+        });
+      };
+    }, []);
     return <LoadFailed />;
   }
   return function Later(props: P): ReactElement {
