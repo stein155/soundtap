@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getWifiJoinFailed } from './settings';
+import { getSupportBundle, getWifiJoinFailed } from './settings';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,5 +21,33 @@ describe('getWifiJoinFailed', () => {
     expect(await getWifiJoinFailed()).toBe('not_found');
     answer({ networks: [], joinFailed: 'wrong_password', only24GHz: true });
     expect(await getWifiJoinFailed()).toBe('wrong_password');
+  });
+});
+
+describe('getSupportBundle', () => {
+  const named = (name: string) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response('zip', {
+            headers: { 'Content-Disposition': `attachment; filename="${name}"` },
+          })
+      )
+    );
+
+  // The desktop app saves the file under this name in the Downloads folder: only a zip's plain
+  // name, never a path or another kind of file a speaker on the network might send.
+  it('keeps only a plain zip name', async () => {
+    named('soundtap-support-20261226-061500.zip');
+    expect((await getSupportBundle()).name).toBe('soundtap-support-20261226-061500.zip');
+    const kept = async (name: string) => {
+      named(name);
+      return (await getSupportBundle()).name;
+    };
+    expect(await kept('/Users/a/x.zip')).toBe('soundtap-support.zip');
+    expect(await kept('../x.zip')).toBe('soundtap-support.zip');
+    expect(await kept('x.command')).toBe('soundtap-support.zip');
+    expect(await kept('.hidden.zip')).toBe('soundtap-support.zip');
   });
 });
