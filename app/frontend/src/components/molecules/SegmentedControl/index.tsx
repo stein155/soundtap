@@ -4,6 +4,7 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRadioKeys } from '../../../hooks/useRadioKeys';
+import { ChosenEdge } from '../../../ui/ChosenEdge';
 import { Tap } from '../../../ui/Tap';
 import { asDiv, color, inheritFont, radius, weight } from '../../../ui/tokens';
 
@@ -37,6 +38,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 5,
     cursor: 'pointer',
+    // Each one positioned, for the chosen one's edge (ui/ChosenEdge) and an even paint order.
+    position: 'relative',
   },
   chosen: { backgroundColor: color.accentFill },
   label: { ...inheritFont, fontSize: 14, ...weight(600), color: color.ink2, textAlign: 'center' },
@@ -67,6 +70,7 @@ export function SegmentedControl<V>({ label, value, options, onChange }: Props<V
             onPress={() => onChange(o.value)}
             style={[s.segment, on && s.chosen]}
           >
+            {on && <ChosenEdge radius={5} />}
             <Text style={[s.label, on && s.chosenLabel]}>{o.label}</Text>
           </Tap>
         );

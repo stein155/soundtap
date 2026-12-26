@@ -23,6 +23,7 @@ import {
 import { pairCandidates, pairPartner } from '../../../../hooks/stereoPair';
 import { speakerArg, type Room } from '../../../../hooks/useRooms';
 import { StyleSheet, Text, View } from 'react-native';
+import { ChosenEdge } from '../../../../ui/ChosenEdge';
 import { Tap } from '../../../../ui/Tap';
 import { paragraph } from '../../../../ui/roles';
 import {
@@ -61,6 +62,8 @@ const st = StyleSheet.create({
     minHeight: 44,
     borderRadius: 5,
     cursor: 'pointer',
+    // Each one positioned, for the chosen one's edge (ui/ChosenEdge) and an even paint order.
+    position: 'relative',
   },
   sideOn: { backgroundColor: color.accentFill },
   sideText: { ...inheritFont, fontSize: 14, ...weight(600), color: color.ink2 },
@@ -203,6 +206,7 @@ function SidePicker({
                 onPress={() => onChange(s)}
                 style={[st.side, on && st.sideOn]}
               >
+                {on && <ChosenEdge radius={5} />}
                 <View aria-hidden style={[st.letter, on && st.letterOn]}>
                   <Text style={[st.letterText, on && st.letterTextOn]}>
                     {label[s].charAt(0).toUpperCase()}

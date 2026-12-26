@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { useI18n } from '../../../lib/i18n';
+import { ChosenEdge } from '../../../ui/ChosenEdge';
 import { Tap } from '../../../ui/Tap';
 import { color } from '../../../ui/tokens';
 import { m } from './look';
@@ -83,6 +84,7 @@ function Row({
         m.row,
         variant === 'sidebar' && m.sideRow,
         compact && m.railRow,
+        active && m.active,
         active && fixed && m.fixedOn,
         bar,
       ]}
@@ -94,6 +96,7 @@ function Row({
     >
       {({ hovered, focused }) => (
         <>
+          {active && <ChosenEdge />}
           <View style={[m.icon, !active && m.grey]}>{icon}</View>
           {compact ? (
             (hovered || focused || held) && <Tooltip>{children}</Tooltip>

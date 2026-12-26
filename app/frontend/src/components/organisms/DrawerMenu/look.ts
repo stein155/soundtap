@@ -17,6 +17,8 @@ export const m = StyleSheet.create({
     cursor: 'pointer',
   },
   pressed: { backgroundColor: color.press },
+  // Positioned, for its edge in high contrast (ui/ChosenEdge).
+  active: { position: 'relative' },
   inside: { outlineOffset: -2 },
   text: { ...inheritFont, ...weight(700), fontSize: 12.8, letterSpacing: 0.5, color: color.ink3 },
   on: { color: color.ink },

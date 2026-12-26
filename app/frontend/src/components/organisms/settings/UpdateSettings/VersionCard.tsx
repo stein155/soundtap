@@ -13,6 +13,7 @@ import { paragraph } from '../../../../ui/roles';
 import {
   asDiv,
   color,
+  contrastEdge,
   inheritFont,
   radius,
   readerOnly,
@@ -20,7 +21,7 @@ import {
   wrapAnywhere,
 } from '../../../../ui/tokens';
 
-// A version on a white card; one on offer is outlined in ink.
+// A version on a white card; one on offer is outlined in ink, and edged for high contrast.
 const s = StyleSheet.create({
   card: {
     ...asDiv,
@@ -31,7 +32,7 @@ const s = StyleSheet.create({
     backgroundColor: color.surface,
     boxShadow: `inset 0 0 0 1px ${color.border}`,
   },
-  offer: { boxShadow: `inset 0 0 0 2px ${color.ink}` },
+  offer: { boxShadow: `inset 0 0 0 2px ${color.ink}`, ...contrastEdge(2) },
   kicker: {
     ...inheritFont,
     fontSize: 12,
