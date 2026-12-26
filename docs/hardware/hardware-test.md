@@ -258,13 +258,14 @@ line pointing at the bus config.
     ([ADR 0152](../decisions/0152-outputs-of-another-kind.md),
     [ADR 0153](../decisions/0153-cast-devices-as-outputs.md),
     [ADR 0159](../decisions/0159-airplay-2-receivers-as-outputs.md)), the leader at volume 3 at
-    most and each device at its lowest. With *Other devices* open on the Group page, a classic
+    most and each row at volume 0 or muted on the Group page before it is switched on, unless
+    permission for sound was given. With *Other devices* open on the Group page, a classic
     AirPlay receiver, a receiver that plays only AirPlay 2 and a Cast device are each listed
     within about 10 s and never a SoundTap speaker. Switching one on plays the group's sound on
     it at the row's volume (20 for a new row); its volume, mute and delay act on it; the AirPlay
     rows say `playing` and sound with the speakers by ear, the Cast row says *Plays later than
-    the speakers* when it does. A fifth output is refused with *At most 4 AirPlay, Cast and
-    Bluetooth devices play along at once*. Playing something else on the device from its own
+    the speakers* when it does. With four outputs on (a Bluetooth one may be among them), a fifth
+    is refused with *At most 4 AirPlay, Cast and Bluetooth devices play along at once*. Playing something else on the device from its own
     app switches its row off with *Stopped by the device*; standby releases each device within
     a few seconds and play takes it again. Record each device by its kind, not its maker, with
     the offset by ear and whether an hour plays without a break.

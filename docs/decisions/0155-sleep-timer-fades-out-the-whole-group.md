@@ -69,8 +69,10 @@ seek; left for the owner to ask for).
 - After standby an output or device gets its level back 10 s later, not at once: it plays the
   mix a second or more late and would otherwise play the last of the music at its old level.
 - Only a level or mute set through SoundTap takes an output out of the fade: SoundTap does not
-  read an output's own volume back, so one turned down with its own buttons or
-  app is set again by the next step and given its level back after standby.
+  read an AirPlay or Cast device's own volume back, so one turned down with its own buttons or
+  app is set again by the next step and given its level back after standby. A Bluetooth
+  output's level is SoundTap's own gain on the samples: the fade never sets the device's own
+  volume, and its own buttons neither take it out of the fade nor are touched by it.
 - The leader's maximum volume does not hold outputs and other devices
   ([ADR 0156](0156-maximum-volume-per-speaker.md)); the fade only turns them down.
 
