@@ -526,3 +526,67 @@ func TestHealthWarnsOfVolatileStorage(t *testing.T) {
 		})
 	}
 }
+
+// checkRow is one row of GET /api/checks.
+type checkRow struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+}
+
+// A store that did not read at start-up (a settings file cut off in a power cut, moved aside,
+// so the speaker runs on defaults) is something the owner must see without the support
+// bundle: /api/health warns of it and "What's wrong?" shows a fault. A speaker whose stores
+// read shows neither.
+func TestHealthWarnsOfAStoreThatDidNotRead(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range []struct {
+		name     string
+		settings string // the settings file at start-up; none when empty
+		warned   bool
+	}{
+		{name: "stores read"},
+		{name: "settings cut off", settings: `{"schemaVersion":1,"name":"Kitch`, warned: true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			if row.settings != "" {
+				err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(row.settings), 0o600)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			srv, _, _ := newServerAt(t, dir)
+			srv.UncachedHealthForTest()
+
+			var health struct {
+				Warnings []string `json:"warnings"`
+			}
+
+			decodeBody(t, do(t, srv.Handler(), "GET", "/api/health", ""), &health)
+
+			warned := slices.ContainsFunc(health.Warnings, func(w string) bool {
+				return strings.Contains(w, "settings")
+			})
+			if warned != row.warned {
+				t.Errorf("warnings %q; one about the settings: want %v", health.Warnings, row.warned)
+			}
+
+			var checks struct {
+				Checks []checkRow `json:"checks"`
+			}
+
+			decodeBody(t, do(t, srv.Handler(), "GET", "/api/checks", ""), &checks)
+
+			fault := slices.ContainsFunc(checks.Checks, func(c checkRow) bool {
+				return c.ID == "fault" && c.Status != "ok"
+			})
+			if fault != row.warned {
+				t.Errorf("checks %+v; a fault: want %v", checks.Checks, row.warned)
+			}
+		})
+	}
+}
