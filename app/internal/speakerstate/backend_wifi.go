@@ -231,7 +231,7 @@ func iwNetworks(out string) []iwNetwork {
 	)
 
 	flush := func() {
-		if current != nil && current.ssid != "" {
+		if current != nil && listedSSID(current.ssid) {
 			found = append(found, *current)
 		}
 	}
@@ -339,7 +339,7 @@ func parseScanResults(out string) []speaker.WifiNetwork {
 
 	for _, bss := range wpactrl.ParseScanResults(out) {
 		ssid, dbm := bss.SSID, bss.Signal
-		if ssid == "" {
+		if !listedSSID(ssid) {
 			continue // hidden network
 		}
 
@@ -381,10 +381,20 @@ func dbmToken(dbm int) string {
 	return qualityToken(dbmScale * (dbm + dbmFloor)) // ~ -100dBm=0%, -50dBm=100%
 }
 
+// listedSSID reports whether a scanned network's name is one the setup can join (CheckWifi). A
+// hidden network sends no name, or keeps its length and sends zero bytes (hostapd's
+// ignore_broadcast_ssid=2, a mesh system's backhaul): listed, the strongest one became the setup
+// page's first choice, without a name, and Connect was refused.
+func listedSSID(ssid string) bool {
+	return ssid != "" && len(ssid) <= maxSSIDBytes && strings.IndexFunc(ssid, controlRune) < 0
+}
+
+// controlRune is a character no network name the speaker joins may hold.
+func controlRune(r rune) bool { return r < ' ' }
+
 // CheckWifi says what is wrong with join details, in words a client can show.
 func CheckWifi(ssid, security, password string) error {
-	control := func(r rune) bool { return r < ' ' }
-	if ssid == "" || len(ssid) > maxSSIDBytes || strings.IndexFunc(ssid, control) >= 0 {
+	if !listedSSID(ssid) {
 		return errSSIDRequired
 	}
 
@@ -398,7 +408,7 @@ func CheckWifi(ssid, security, password string) error {
 			return nil
 		}
 
-		if len(password) < 8 || len(password) > 63 || strings.IndexFunc(password, control) >= 0 {
+		if len(password) < 8 || len(password) > 63 || strings.IndexFunc(password, controlRune) >= 0 {
 			return errWPAPassword
 		}
 	case wifi.SecurityWEP: // ADR 0136

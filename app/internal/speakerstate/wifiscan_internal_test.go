@@ -356,6 +356,37 @@ func TestScanParsersKeepSSIDSpaces(t *testing.T) {
 	}
 }
 
+// A hidden network that keeps its name's length but sends zero bytes (hostapd's
+// ignore_broadcast_ssid=2, a mesh system's backhaul) is no row of the list: as the strongest
+// it was the one the setup page picked, nameless, and Connect was refused.
+func TestScanParsersDropZeroFilledHiddenNetworks(t *testing.T) {
+	t.Parallel()
+
+	wpa := "bssid / frequency / signal level / flags / ssid\n" +
+		"aa:aa:aa:aa:aa:01\t5180\t-30\t[WPA2-PSK-CCMP][ESS]\t\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\n" +
+		"aa:aa:aa:aa:aa:02\t2412\t-50\t[WPA2-PSK-CCMP][ESS]\tHome\n"
+
+	got := parseScanResults(wpa)
+	if len(got) != 1 || got[0].SSID != "Home" {
+		t.Fatalf("wpa_cli scan = %#v", got)
+	}
+
+	iw := "BSS aa:aa:aa:aa:aa:01(on wlan0)\n\tsignal: -30.00 dBm\n" +
+		"\tSSID: \\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\n\tRSN:\n" +
+		"BSS aa:aa:aa:aa:aa:02(on wlan0)\n\tsignal: -50.00 dBm\n\tSSID: Home\n\tRSN:\n"
+
+	got = parseIWScan(iw)
+	if len(got) != 1 || got[0].SSID != "Home" {
+		t.Fatalf("iw scan = %#v", got)
+	}
+
+	for _, ssid := range []string{"\x00\x00\x00", "Home\nNet", "Tab\there"} {
+		if CheckWifi(ssid, "none", "") == nil {
+			t.Fatalf("%q: the setup could join a name the list leaves out", ssid)
+		}
+	}
+}
+
 // The panel and the API name the network the Wi-Fi manager really hosts.
 func TestSetupSSIDIsWhatTheSetupAPHosts(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "default-name")
