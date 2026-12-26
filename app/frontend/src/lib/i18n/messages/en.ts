@@ -690,6 +690,10 @@ const en = {
   // Why the speaker refused, by the code of its answer (ADR 0091): shown after a
   // translated failure, in brackets.
   errInvalidRequest: 'the speaker did not accept what was entered',
+  errNameEmpty: 'the name has no visible character',
+  errNameTooLong: 'the name is longer than the speaker takes',
+  errNameInvalid: 'the name holds a character the speaker does not take',
+  errTimezoneUnknown: 'the speaker does not know that time zone',
   errNotFound: 'the speaker couldn’t find it',
   errForbidden: 'the speaker refused the request',
   errSignatureInvalid: 'the signature is missing or does not match',

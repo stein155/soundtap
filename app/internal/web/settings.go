@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/settings"
+	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
 
 const (
@@ -212,7 +213,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	// bad request answers 400 with nothing written.
 	msg, err := patch.normalize()
 	if err != nil {
-		s.badRequest(w, msg, err)
+		s.refuseSetting(w, msg, err)
 
 		return
 	}
@@ -244,7 +245,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		})
 		switch {
 		case invalid != nil:
-			s.badRequest(w, refusal, invalid)
+			s.refuseSetting(w, refusal, invalid)
 
 			return
 		case err != nil:
@@ -261,6 +262,20 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if s.applyLiveSettings(w, r, &patch) {
 		writeOK(w)
 	}
+}
+
+// refuseSetting is badRequest with the reason a client can say in its own language, where
+// the settings package names one for err.
+func (s *Server) refuseSetting(w http.ResponseWriter, msg string, err error) {
+	reason := settings.RefusalReason(err)
+	if reason == "" {
+		s.badRequest(w, msg, err)
+
+		return
+	}
+
+	s.log.Warn(msg, "err", err.Error())
+	apierror.RefuseWithReason(w, msg, reason)
 }
 
 // normalize checks the fields that need nothing stored and puts the name and display

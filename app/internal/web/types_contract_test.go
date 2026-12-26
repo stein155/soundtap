@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/web/apierror"
 )
 
@@ -17,9 +18,15 @@ type errorCodeSpec struct {
 	Enum []apierror.Code `json:"enum"`
 }
 
+// errorReasonSpec is the enum of the Error schema's reason property.
+type errorReasonSpec struct {
+	Enum []string `json:"enum"`
+}
+
 // errorPropsSpec is the Error schema's properties.
 type errorPropsSpec struct {
-	Code errorCodeSpec `json:"code"`
+	Code   errorCodeSpec   `json:"code"`
+	Reason errorReasonSpec `json:"reason"`
 }
 
 // errorSchemaSpec is the Error schema.
@@ -61,5 +68,9 @@ func TestOpenAPIListsEveryErrorCode(t *testing.T) {
 
 	if got := spec.Components.Schemas.Error.Properties.Code.Enum; !slices.Equal(got, apierror.Codes()) {
 		t.Errorf("openapi.json Error.code enum %v, apierror.Codes %v", got, apierror.Codes())
+	}
+
+	if got := spec.Components.Schemas.Error.Properties.Reason.Enum; !slices.Equal(got, settings.RefusalReasons()) {
+		t.Errorf("openapi.json Error.reason enum %v, settings.RefusalReasons %v", got, settings.RefusalReasons())
 	}
 }

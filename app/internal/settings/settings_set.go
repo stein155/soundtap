@@ -221,3 +221,26 @@ func (s *Store) Update(edit func(*Settings) error) error {
 
 	return s.replaceLocked(&next)
 }
+
+// RefusalReason is the stable code for why a name, the display's zone or an alarm's zone
+// was refused, for a client to say in its own language (apierror.Body.Reason); "" for any
+// other error. RefusalReasons lists every one.
+func RefusalReason(err error) string {
+	switch {
+	case errors.Is(err, errNameEmpty):
+		return "name_empty"
+	case errors.Is(err, errNameTooLong):
+		return "name_too_long"
+	case errors.Is(err, errNameControl), errors.Is(err, errNameNotUTF8):
+		return "name_invalid"
+	case errors.Is(err, errUnknownTimezone), errors.Is(err, errAlarmTimezone):
+		return "timezone_unknown"
+	default:
+		return ""
+	}
+}
+
+// RefusalReasons is every code RefusalReason returns, in the order openapi.json lists them.
+func RefusalReasons() []string {
+	return []string{"name_empty", "name_too_long", "name_invalid", "timezone_unknown"}
+}

@@ -6436,6 +6436,11 @@
               "internal"
             ],
             "description": "What went wrong, for a program: stable across releases, so a client says it in its own language. The list is open: treat a code you do not know as the generic failure the status says."
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["name_empty", "name_too_long", "name_invalid", "timezone_unknown"],
+            "description": "Only on a 400 from PUT /api/settings, when the speaker can say which part was wrong: name_empty (the name is blank or has no visible character), name_too_long (over 63 bytes), name_invalid (a control character or invalid UTF-8), timezone_unknown (the display's or the alarm's time zone is not one the speaker knows). The list is open: a client shows its generic text for a reason it does not know."
           }
         },
         "required": ["error", "code"],

@@ -6,6 +6,7 @@ import { fireEvent } from '@testing-library/react';
 import { renderWithI18n } from '../../test/render';
 import { settingsFixture } from '../../test/settings';
 import { getSettings, getWifiJoinFailed, saveSettings, scanWifi, setWifi } from '../../lib/api';
+import { httpError } from '../../lib/api/http';
 import { SetupPage } from '.';
 
 vi.mock('../../lib/api');
@@ -38,5 +39,29 @@ describe('SetupPage', () => {
     const { findByRole, findByText } = renderWithI18n(<SetupPage />);
     fireEvent.click(await findByRole('button', { name: 'Next' }));
     expect(await findByText(/finds only 2\.4 GHz networks/u)).toBeTruthy();
+  });
+
+  // A name the speaker refuses says why, in the page's language, and the Wi-Fi still goes.
+  it('says why the speaker refused the name', async () => {
+    vi.mocked(getWifiJoinFailed).mockResolvedValue('');
+    vi.mocked(getSettings).mockResolvedValue(settingsFixture({ name: 'SoundTouch 10' }));
+    vi.mocked(saveSettings).mockRejectedValue(
+      httpError(
+        400,
+        JSON.stringify({ error: 'invalid name', code: 'invalid_request', reason: 'name_empty' }),
+        'PUT'
+      )
+    );
+    vi.mocked(scanWifi).mockResolvedValue([{ ssid: 'Home', secure: false, signal: 'good' }]);
+    vi.mocked(setWifi).mockResolvedValue(undefined);
+    const { findByDisplayValue, findByRole, findByText } = renderWithI18n(<SetupPage />);
+    fireEvent.change(await findByDisplayValue('SoundTouch 10'), { target: { value: '\u200b' } });
+    fireEvent.click(await findByRole('button', { name: 'Next' }));
+    fireEvent.click(await findByRole('button', { name: 'Connect' }));
+    expect(
+      await findByText(
+        'The name couldn’t be saved here; you can change it later under Settings. (the name has no visible character)'
+      )
+    ).toBeTruthy();
   });
 });

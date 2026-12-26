@@ -30,15 +30,17 @@ export function deadline(ms = REQUEST_TIMEOUT_MS): AbortSignal | null {
   return c.signal;
 }
 
-// failure builds the ApiError of an error body: {"error": "...", "code": "..."} (ADR 0091).
+// failure builds the ApiError of an error body: {"error": "...", "code": "..."} (ADR 0091),
+// with "reason" when a refused setting names what was wrong.
 // The message stays English for logs and the console; the UI says the code.
 function failure(status: number, body: unknown, msg: string): ApiError {
-  const fields: { error?: unknown; code?: unknown } =
+  const fields: { error?: unknown; code?: unknown; reason?: unknown } =
     typeof body === 'object' && body !== null ? body : {};
-  const { error, code } = fields;
+  const { error, code, reason } = fields;
   const err: ApiError = new Error(typeof error === 'string' && error ? error : msg);
   err.status = status;
   if (typeof code === 'string' && code) err.code = code;
+  if (typeof reason === 'string' && reason) err.reason = reason;
   return err;
 }
 

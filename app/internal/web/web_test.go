@@ -918,6 +918,35 @@ func TestSettingsRejectsUnsafeName(t *testing.T) {
 	}
 }
 
+// A refused name or zone says what was wrong in reason, a code the page translates (ADR
+// 0091 keeps the English message off the page); a refusal with no reason of its own has none.
+func TestSettingsRefusalCarriesAReason(t *testing.T) {
+	t.Parallel()
+
+	handler, _ := newServer(t)
+
+	for body, want := range map[string]string{
+		`{"name":"   "}`: "name_empty",
+		`{"name":"` + strings.Repeat("Ж", 32) + `"}`:           "name_too_long",
+		`{"name":"bad\nname"}`:                                 "name_invalid",
+		`{"display":{"timezone":"Mars/Olympus"}}`:              "timezone_unknown",
+		`{"alarm":{"time":"07:00","timezone":"Mars/Olympus"}}`: "timezone_unknown",
+		`{"maxVolume":101}`:                                    "",
+	} {
+		rec := do(t, handler, "PUT", "/api/settings", body)
+
+		var got struct {
+			Code   string `json:"code"`
+			Reason string `json:"reason"`
+		}
+
+		err := json.Unmarshal(rec.Body.Bytes(), &got)
+		if err != nil || rec.Code != http.StatusBadRequest || got.Code != "invalid_request" || got.Reason != want {
+			t.Errorf("PUT %s = %d %s, want 400 invalid_request with reason %q", body, rec.Code, rec.Body, want)
+		}
+	}
+}
+
 func TestSetupMode(t *testing.T) {
 	t.Parallel()
 

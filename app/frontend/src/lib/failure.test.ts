@@ -26,6 +26,21 @@ describe('failureText', () => {
     );
   });
 
+  it('says what was wrong with a refused setting by its reason', () => {
+    const refusal = (reason: string) =>
+      answer(400, { error: 'invalid name', code: 'invalid_request', reason });
+    expect(failureText(refusal('name_too_long'), 'Couldn’t save', makeT('en'))).toBe(
+      'Couldn’t save (the name is longer than the speaker takes)'
+    );
+    expect(failureText(refusal('timezone_unknown'), 'Opslaan mislukt', makeT('nl'))).toBe(
+      'Opslaan mislukt (de speaker kent die tijdzone niet)'
+    );
+    // A reason from a newer speaker leaves the code's text.
+    expect(failureText(refusal('name_rude'), 'Couldn’t save', makeT('en'))).toBe(
+      'Couldn’t save (the speaker did not accept what was entered)'
+    );
+  });
+
   it('says busy, validation, not found and unavailable in the page language', () => {
     const t = makeT('nl');
     expect(failureText(answer(409, { error: 'x', code: 'busy' }), 'Mislukt.', t)).toBe(

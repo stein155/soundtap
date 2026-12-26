@@ -181,10 +181,15 @@ export type Releases = Schemas['Releases'];
 // build sends no code, and a newer one may send a code this page does not know yet.
 export type ApiErrorCode = Schemas['Error']['code'];
 
-// send()/getJSON() reject with an Error carrying the HTTP status and the speaker's code.
+// Which part of a refused settings change was wrong (PUT /api/settings only).
+export type ApiErrorReason = NonNullable<Schemas['Error']['reason']>;
+
+// send()/getJSON() reject with an Error carrying the HTTP status, the speaker's code and,
+// for a refused setting, its reason.
 export interface ApiError extends Error {
   status?: number;
   code?: string;
+  reason?: string;
 }
 
 // UPnP ContentDirectory discovery — /api/upnp/servers and /api/upnp/browse.

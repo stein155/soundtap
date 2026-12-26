@@ -15,6 +15,7 @@ import { WifiPicker } from '../../components/organisms/settings/NetworkSettings'
 import { AppShell } from '../../components/templates/AppShell';
 import { getSettings, getWifiJoinFailed, saveSettings } from '../../lib/api';
 import { LANGS, useI18n, type I18nKey } from '../../lib/i18n';
+import { refusalText } from '../../lib/failure';
 import { fitName, NAME_MAX_LENGTH } from '../../lib/limits';
 import { clean } from '../../lib/text';
 import { paragraph } from '../../ui/roles';
@@ -109,7 +110,8 @@ function useSetupSpeaker() {
   const [edited, setEdited] = useState(false);
   const [stored, setStored] = useState('');
   const [model, setModel] = useState<string>();
-  const [nameFailed, setNameFailed] = useState(false);
+  // The speaker's refusal of the name, kept to say why.
+  const [nameFailed, setNameFailed] = useState<false | { err: unknown }>(false);
   const [joinFailed, setJoinFailed] = useState<I18nKey>();
   const typing = useRef(false);
   useEffect(() => {
@@ -135,13 +137,21 @@ function useSetupSpeaker() {
         setStored(next);
         setName(next);
       },
-      () => setNameFailed(true)
+      (err: unknown) => setNameFailed({ err })
     );
   };
   return { name, stored, type, model, nameFailed, joinFailed, saveName };
 }
 
 type Speaker = ReturnType<typeof useSetupSpeaker>;
+
+// That the name was not saved and can be changed later, with the speaker's reason when it
+// gave one.
+function NameNotSaved({ err }: { readonly err: unknown }): ReactElement {
+  const { t } = useI18n();
+  const why = refusalText(err, t);
+  return <Note>{why ? `${t('setupNameNotSaved')} (${why})` : t('setupNameNotSaved')}</Note>;
+}
 
 // Step 1: the speaker, and its name.
 function NameStep({
@@ -229,7 +239,7 @@ function WifiStep({ speaker }: { readonly speaker: Speaker }): ReactElement {
           device={speaker.stored}
           notice={
             <>
-              {speaker.nameFailed && <Note>{t('setupNameNotSaved')}</Note>}
+              {speaker.nameFailed !== false && <NameNotSaved err={speaker.nameFailed.err} />}
               <PhoneNotice />
             </>
           }

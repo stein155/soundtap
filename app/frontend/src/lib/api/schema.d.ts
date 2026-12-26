@@ -7134,6 +7134,11 @@ export interface components {
              * @enum {string}
              */
             code: "invalid_request" | "not_found" | "method_not_allowed" | "forbidden" | "signature_invalid" | "confirm_required" | "not_confirmed" | "confirm_superseded" | "busy" | "conflict" | "timeout" | "too_large" | "package_rejected" | "precondition_failed" | "unsupported" | "unavailable" | "clock_not_set" | "boot_unconfirmed" | "upstream_failed" | "feed_failed" | "storage_full" | "low_memory" | "internal";
+            /**
+             * @description Only on a 400 from PUT /api/settings, when the speaker can say which part was wrong: name_empty (the name is blank or has no visible character), name_too_long (over 63 bytes), name_invalid (a control character or invalid UTF-8), timezone_unknown (the display's or the alarm's time zone is not one the speaker knows). The list is open: a client shows its generic text for a reason it does not know.
+             * @enum {string}
+             */
+            reason?: "name_empty" | "name_too_long" | "name_invalid" | "timezone_unknown";
         };
         Preset: {
             slot: number;

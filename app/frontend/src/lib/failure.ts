@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import type { I18nKey, TranslateFn } from './i18n';
-import type { ApiErrorCode, FirmwareReport } from './types';
+import type { ApiErrorCode, ApiErrorReason, FirmwareReport } from './types';
 
 // The reason a speaker gives for a code the user can act on, in the page's language. An
 // outage, a timeout or a failure inside the speaker has nothing to add to the fallback.
@@ -48,11 +48,31 @@ export function refused(err: unknown): boolean {
 const REASON_OF = new Map(Object.entries(REASONS));
 const reasonOf = (code: string): I18nKey | undefined => REASON_OF.get(code);
 
+// What was wrong with a refused setting, by the reason the speaker sent with it.
+const REFUSALS: Record<ApiErrorReason, I18nKey> = {
+  name_empty: 'errNameEmpty',
+  name_too_long: 'errNameTooLong',
+  name_invalid: 'errNameInvalid',
+  timezone_unknown: 'errTimezoneUnknown',
+};
+const REFUSAL_OF = new Map(Object.entries(REFUSALS));
+
+// The translated reason a refused setting carries, if this page knows it.
+export function refusalText(err: unknown, t: TranslateFn): string | undefined {
+  const reason =
+    typeof err === 'object' && err !== null && 'reason' in err ? err.reason : undefined;
+  const key = typeof reason === 'string' ? REFUSAL_OF.get(reason) : undefined;
+  return key ? t(key) : undefined;
+}
+
 // What a failed action says: always the translated `fallback`, followed by the
-// translated reason when the speaker's error code has one (ADR 0091). The speaker's own
-// English message never reaches the page: a code from a newer speaker, or none from an
+// translated reason of a refused setting or, without one, of the speaker's error code
+// (ADR 0091). The speaker's own English message never reaches the page: a reason this
+// page does not know leaves the code's, and a code from a newer speaker, or none from an
 // older one, leaves the fallback on its own.
 export function failureText(err: unknown, fallback: string, t: TranslateFn): string {
+  const refusal = refusalText(err, t);
+  if (refusal) return `${fallback} (${refusal})`;
   const code = codeOf(err);
   const key = typeof code === 'string' ? reasonOf(code) : undefined;
   return key ? `${fallback} (${t(key)})` : fallback;

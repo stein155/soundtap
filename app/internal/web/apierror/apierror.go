@@ -89,6 +89,9 @@ func Codes() []Code {
 type Body struct {
 	Error string `json:"error"`
 	Code  Code   `json:"code"`
+	// Reason says which part of a refused settings change was wrong, for a client to say
+	// in its own language; only PUT /api/settings sends it.
+	Reason string `json:"reason,omitempty"`
 }
 
 // The status ranges ForStatus tells apart.
@@ -157,6 +160,15 @@ func Write(w http.ResponseWriter, status int, code Code, msg string) {
 	w.WriteHeader(status)
 
 	body := Body{Error: msg, Code: code}
+	_ = json.NewEncoder(w).Encode(body) //nolint:errchkjson // the client may be gone; nothing left to tell it
+}
+
+// RefuseWithReason answers 400 with InvalidRequest, msg and reason (Body.Reason).
+func RefuseWithReason(w http.ResponseWriter, msg, reason string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+
+	body := Body{Error: msg, Code: InvalidRequest, Reason: reason}
 	_ = json.NewEncoder(w).Encode(body) //nolint:errchkjson // the client may be gone; nothing left to tell it
 }
 
