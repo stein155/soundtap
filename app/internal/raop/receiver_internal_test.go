@@ -36,8 +36,11 @@ type receiver struct {
 	// refuse maps a method to the status it is answered with instead of 200.
 	refuse map[string]int
 	// airplay2 makes it an AirPlay 2 receiver: transient pairing, an encrypted control
-	// connection, property-list SETUPs, encrypted audio and PTP-timed syncs.
+	// connection, property-list SETUPs and encrypted audio.
 	airplay2 bool
+	// refuseNTP is the status a first AirPlay 2 SETUP that asks for NTP timing is answered
+	// with, as shairport-sync answers it with 501; 0 takes NTP.
+	refuseNTP int
 
 	mu       sync.Mutex
 	conn     net.Conn
@@ -181,7 +184,7 @@ func (r *receiver) serve() {
 
 		switch {
 		case method == "SETUP" && status == statusOK && r.airplay2:
-			out = r.setUp2(body)
+			status, out = r.setUp2(body)
 		case method == "SETUP" && status == statusOK:
 			extra = r.setUp(header.Get("Transport"))
 		case method == "POST" && target == "/auth-setup":
@@ -201,12 +204,20 @@ func (r *receiver) serve() {
 func (r *receiver) setUp(transport string) string {
 	timingPort, _ := port(transport, "timing_port")
 	controlPort, _ := port(transport, "control_port")
-	loopback := netip.MustParseAddr("127.0.0.1")
 
 	r.mu.Lock()
-	r.senderControl = netip.AddrPortFrom(loopback, controlPort)
+	r.senderControl = netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), controlPort)
 	r.mu.Unlock()
 
+	r.askTime(timingPort)
+
+	return fmt.Sprintf("Session: 7;timeout=60\r\nTransport: RTP/AVP/UDP;unicast;mode=record;server_port=%d;"+
+		"control_port=%d;timing_port=0\r\n", localPort(r.audio), localPort(r.control))
+}
+
+// askTime asks the sender's timing port for the time, and fails the test without an answer.
+func (r *receiver) askTime(timingPort uint16) {
+	loopback := netip.MustParseAddr("127.0.0.1")
 	ask := make([]byte, timingBytes)
 	ask[0], ask[1], ask[3] = rtpVersion, typeTimingAsk|rtpMarker, timingSeq
 	binary.BigEndian.PutUint64(ask[timingSend:], 0x0102030405060708)
@@ -223,29 +234,39 @@ func (r *receiver) setUp(transport string) string {
 		binary.BigEndian.Uint64(got[timingSend:]) == 0 {
 		r.t.Errorf("timing answer inside setup: %d bytes % x, err %v", n, got[:max(n, 0)], err)
 	}
-
-	return fmt.Sprintf("Session: 7;timeout=60\r\nTransport: RTP/AVP/UDP;unicast;mode=record;server_port=%d;"+
-		"control_port=%d;timing_port=0\r\n", localPort(r.audio), localPort(r.control))
 }
 
-// setUp2 answers an AirPlay 2 SETUP: the first sets up the session and gives an event port,
-// the second the audio stream, whose key and the sender's control port it keeps.
-func (r *receiver) setUp2(body []byte) string {
+// setUp2 answers an AirPlay 2 SETUP: the first sets up the session, asks the sender's timing
+// port for the time if it is to be NTP and gives an event port, the second the audio stream,
+// whose key and the sender's control port it keeps.
+func (r *receiver) setUp2(body []byte) (int, string) {
 	decoded, err := bplist.Decode(body)
 	setup, isDict := decoded.(map[string]any)
 
 	if err != nil || !isDict {
 		r.t.Errorf("SETUP body: %v", err)
 
-		return ""
+		return statusOK, ""
+	}
+
+	streams, isStream := setup["streams"].([]any)
+	timingPort, _ := setup["timingPort"].(int64)
+
+	r.mu.Lock()
+	r.setups = append(r.setups, setup)
+	r.mu.Unlock()
+
+	if !isStream && setup["timingProtocol"] == "NTP" {
+		if r.refuseNTP != 0 {
+			return r.refuseNTP, ""
+		}
+
+		r.askTime(uint16(timingPort))
 	}
 
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	r.setups = append(r.setups, setup)
-
-	streams, isStream := setup["streams"].([]any)
 	if !isStream {
 		var config net.ListenConfig
 
@@ -253,7 +274,7 @@ func (r *receiver) setUp2(body []byte) string {
 		if err != nil {
 			r.t.Error(err)
 
-			return ""
+			return statusOK, ""
 		}
 
 		r.t.Cleanup(func() { _ = events.Close() })
@@ -275,7 +296,7 @@ func (r *receiver) setUp2(body []byte) string {
 
 		eventPort := netip.MustParseAddrPort(events.Addr().String()).Port()
 
-		return mustPlist(r.t, map[string]any{"eventPort": int(eventPort), "timingPort": 0})
+		return statusOK, mustPlist(r.t, map[string]any{"eventPort": int(eventPort), "timingPort": 0})
 	}
 
 	stream, _ := streams[0].(map[string]any)
@@ -283,7 +304,7 @@ func (r *receiver) setUp2(body []byte) string {
 	controlPort, _ := stream["controlPort"].(int64)
 	r.senderControl = netip.AddrPortFrom(netip.MustParseAddr("127.0.0.1"), uint16(controlPort))
 
-	return mustPlist(r.t, map[string]any{"streams": []any{map[string]any{
+	return statusOK, mustPlist(r.t, map[string]any{"streams": []any{map[string]any{
 		"type": 96, "dataPort": int(localPort(r.audio)), "controlPort": int(localPort(r.control)),
 	}}})
 }
