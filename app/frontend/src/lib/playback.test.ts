@@ -285,6 +285,20 @@ describe('failText', () => {
     expect(failText({ standby: false, failed: false }, t)).toBeNull();
   });
 
+  it('says why a Spotify preset did not start', () => {
+    const spotify = (reason: string): NowPlaying => ({
+      standby: false,
+      source: 'SPOTIFY',
+      failed: true,
+      failReason: reason,
+    });
+    expect(failText(spotify('not signed in'), t)).toMatch(/Spotify app/u);
+    expect(failText(spotify('cannot connect'), t)).toBe(
+      'Spotify is not running on this speaker right now.'
+    );
+    expect(failText(spotify('did not start'), t)).toBe('Spotify couldn’t play that.');
+  });
+
   it('reads the reason only from a failed selection', () => {
     const now = normalizeNowPlaying({
       source: 'TUNEIN',
