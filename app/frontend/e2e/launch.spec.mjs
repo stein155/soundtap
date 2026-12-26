@@ -48,3 +48,23 @@ test('the app opens after its script failed to load once', async ({ page }) => {
   });
   expect(failed).toBe(true);
 });
+
+test('the app opens once the speaker is back, after its script failed', async ({ page }) => {
+  let failed = false;
+  let away = false;
+  await page.route('**/assets/index-*.js', (route) => {
+    if (failed) return route.fallback();
+    failed = true;
+    away = true;
+    setTimeout(() => {
+      away = false;
+    }, 7000);
+    return route.abort('connectionreset');
+  });
+  // The page itself does not answer either while the speaker is away.
+  await page.route(/\/$/u, (route) => (away ? route.abort('connectionrefused') : route.fallback()));
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Speaker: Woonkamer' })).toBeVisible({
+    timeout: 20000,
+  });
+});
