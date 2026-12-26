@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Group: while a phone plays to the speaker over Bluetooth and the Bluetooth speaker or headphones playing along pause for it, the speaker no longer holds the phone's sound back by the group's delay of up to a second, kept for a device that was not playing along, and no longer offers itself to Snapcast devices for that reason alone. A video on the phone stays in step with its sound again.
 - Group: switching on a fifth AirPlay or Cast device under *Other devices* now says that at most 4 play along at once, instead of the switch going back off without a word. A device you forget no longer shows up again for a few seconds, and opening the Group page no longer lists devices found the last time it was open, and never switched on, that may have left since: they show up again as soon as the speaker finds them.
 - Settings rows no longer cut their names off on a phone in longer languages, such as *Maximale Lautstärke* in German or *Πληροφορίες για το SoundTap* in Greek: a name that does not fit runs onto a second line.
 - German, French, Hungarian, Romanian, Greek and Slovenian address you the same way on every screen: a few texts, such as those on scenes and on choosing an update file, spoke informally where the rest of the app speaks formally. Portuguese keeps to Brazilian words throughout (*arquivo*, *celular*, *alto-falante*).

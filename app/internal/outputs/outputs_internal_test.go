@@ -1404,10 +1404,20 @@ func TestBluetoothRestsWhileAPhonePlays(t *testing.T) {
 	if row := rowOf(t, hub, btSpeaker); row.State != StatePhone || !row.Member {
 		t.Fatalf("with a phone playing: %+v", row)
 	}
+	// Nothing plays along meanwhile: the phone's sound is not delayed for an output that rests.
+	if hub.Active() {
+		t.Fatal("active while the only output rests for a phone")
+	}
 
 	eventually(t, first.closed.Load)
 
 	env.phone.Store(false)
+	hub.keep(t.Context())
+
+	if !hub.Active() {
+		t.Fatal("not active again after the phone")
+	}
+
 	hub.TapMix(block(1))
 	hub.keep(t.Context())
 	env.session(t, 1)

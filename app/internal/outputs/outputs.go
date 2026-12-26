@@ -733,8 +733,21 @@ func (h *Hub) look() {
 	}
 }
 
-// activeLocked is Active for a caller that holds mu.
-func (h *Hub) activeLocked() bool { return !h.held && h.countOn() > 0 }
+// activeLocked is Active for a caller that holds mu. A Bluetooth output that rests while a
+// phone plays does not count: the phone's sound would be delayed for nobody.
+func (h *Hub) activeLocked() bool {
+	if h.held {
+		return false
+	}
+
+	for _, dev := range h.devices {
+		if dev.On && (!h.phone || dev.Kind != multiroom.KindBluetooth) {
+			return true
+		}
+	}
+
+	return false
+}
 
 // countOn is how many outputs are switched on. The caller holds mu.
 func (h *Hub) countOn() int {
