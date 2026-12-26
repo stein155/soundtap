@@ -331,6 +331,31 @@ func post(t *testing.T, handler *Handler, body []byte) *httptest.ResponseRecorde
 	return rec
 }
 
+var errNoSlot = errors.New("no running slot in the command line")
+
+// An install the speaker refuses before it writes anything says why in the log, not only in
+// its answer: a page that was closed, or an update started from Home Assistant, leaves the
+// support bundle as the only place to find out why the update did not happen.
+func TestARefusedInstallSaysWhyInTheLog(t *testing.T) {
+	t.Parallel()
+
+	handler := installServer(t, newFakeFlash())
+	handler.flashPlan = func() (flash.Target, error) { return flash.Target{}, errNoSlot }
+
+	var logged bytes.Buffer
+
+	handler.log = slog.New(slog.NewTextHandler(&logged, nil))
+
+	rec := post(t, handler, []byte("not read"))
+	if rec.Code != http.StatusPreconditionFailed {
+		t.Fatalf("status %d %s", rec.Code, rec.Body)
+	}
+
+	if !strings.Contains(logged.String(), "status=412") || !strings.Contains(logged.String(), "no running slot") {
+		t.Fatalf("log:\n%s", logged.String())
+	}
+}
+
 // A package that is not a package must not reach NAND at all. It never gets as
 // far as its rootfs module, and nothing before that point is destructive, so the
 // alternate slot is left exactly as it was — still a bootable fallback.
