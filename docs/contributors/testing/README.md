@@ -35,7 +35,7 @@ the OS build of a pull request and on a build host ([ADR 0011](../../decisions/0
 | Web UI | Components, hooks and pages; lint, types, production build and its size budget; Chromium end to end against the demo speaker (launch screen, Wi-Fi setup, reconnect, update screen, now playing, PWA, touch) | `app/frontend/src/` (a `*.test.ts(x)` beside each component), `app/frontend/scripts/` (budget), `app/frontend/e2e/` (e.g. [`launch.spec.mjs`](../../../app/frontend/e2e/launch.spec.mjs), [`update.spec.mjs`](../../../app/frontend/e2e/update.spec.mjs)) | `make test-web`, `make test-e2e` |
 | API | Every HTTP route of soundtapd: status codes, JSON shape, access rules, the confirm-on-speaker hold, the OpenAPI spec and the recorded stable contract | `app/internal/` (`web`, `web/firmware`, `web/apierror`, `osapi`, `safehttp`): [`openapi_test.go`](../../../app/internal/web/openapi_test.go), [`api_contract_test.go`](../../../app/internal/web/api_contract_test.go) | `make test-go` |
 | Playback | Source lifecycle, decoder and preemption, standby, volume and mute order, multiroom ownership and sync, track boundaries, display and keypad timing | `app/internal/` (`speakerstate`, `audio`, `player`, `multiroom`, `snapcast`, `upnp`, `bluez`, `icy`, `hw`, `panel`, and others), `app/cmd/`, `app/oled/`, `screen/testdata/`, `os/tests/playback/` | `make test-go`, `make test-shell` |
-| Settings and backup | Atomic persistence, restart, stock import, reset, backup and restore of settings, presets, favourites and recents | `app/internal/` (`settings`, `store`, `favorites`, `recent`, `atomicjson`, `radiobrowser`), `app/cmd/`: [`load_test.go`](../../../app/internal/settings/load_test.go) | `make test-go` |
+| Settings | Atomic persistence, restart, stock import and reset of settings, presets, favourites and recents | `app/internal/` (`settings`, `store`, `favorites`, `recent`, `atomicjson`, `radiobrowser`), `app/cmd/`: [`load_test.go`](../../../app/internal/settings/load_test.go) | `make test-go` |
 | State across updates | Every release's `/mnt/nv` fixtures load without loss and save again; after a rollback the older build leaves newer files alone ([state contract](../nv-state.md)) | `app/cmd/`: [`nvstate_test.go`](../../../app/cmd/soundtapd/nvstate_test.go); `app/internal/` (`web/nvstate_test.go`, `wifi`); `os/tests/boot/` | `make test-go`, `make test-shell` |
 | Boot and init script | Init supervision, rollback, model detection, boot confirmation and boot count, the U-Boot environment formats, bootloader and recovery checks, the init script's functions run with stub commands | `os/tests/boot/` (e.g. [`test_lock_modules.py`](../../../os/tests/boot/test_lock_modules.py)); `app/cmd/`; `app/internal/` (`ubootenv`, `release`, `web`, `flash`): [`writers_test.go`](../../../app/internal/ubootenv/writers_test.go) | `make test-shell`, `make test-go` |
 | Wi-Fi | The Wi-Fi manager against a fake wpa_supplicant socket: join, security per network type ([ADR 0136](../../decisions/0136-every-network-stock-joined-and-wpa3.md)), fallback, the setup AP, the LAN filter | `app/internal/` (`wifi`, `wpactrl`, `lanfilter`, `speakerstate`, `bco`): [`manager_internal_test.go`](../../../app/internal/wifi/manager_internal_test.go); `app/cmd/`; `os/tests/wifi/` | `make test-go`, `make test-shell` |
@@ -92,16 +92,15 @@ fails when a test file sits in a directory this table does not list.
   (`wpactrl`), the ST20 network chip's shell answers and stock log (`bco`), the kernel, root
   filesystem and bootloaders of an uploaded package (`flash`, `install`), the ST300's LPM frames
   (`lpm`) and the environment script and host name soundtap-root takes from soundtapd
-  (`rootd`). Each asserts a property (no panic,
-  a round trip, a cap, a host or scheme it must keep), not only that it returns. `go test`
-  runs the seed corpus, with any input a fuzzer once found under `testdata/fuzz/`;
-  `make fuzz FUZZ="./internal/<pkg> FuzzX"` searches further for seven minutes and runs what
-  it kept as 32-bit code too, as the speaker is. The recovery tool's `.stu` reader gets
-  packages that are wrong behind right CRCs (`recovery/tests/test_stu_fuzz.py`; a few hundred
-  in `make test-python`, `SOUNDTAP_FUZZ_SECONDS=N` for longer), and the installer's reader of
-  stock's update stream has a libFuzzer harness (`os/tests/installer/fuzz/`). The Fuzz
-  workflow (`fuzz.yml`, once a week on main at the weekend, and by hand) runs every one of
-  them side by side.
+  (`rootd`). Each asserts a property (no panic, a round trip, a cap, a host or scheme it must
+  keep), not only that it returns. `go test` runs the seed corpus, with any input a fuzzer once
+  found under `testdata/fuzz/`; `make fuzz FUZZ="./internal/<pkg> FuzzX"` searches further for
+  seven minutes and runs what it kept as 32-bit code too, as the speaker is. The recovery tool's
+  `.stu` reader gets packages that are wrong behind right CRCs (`recovery/tests/test_stu_fuzz.py`;
+  a few hundred in `make test-python`, `SOUNDTAP_FUZZ_SECONDS=N` for longer), and the installer's
+  reader of stock's update stream has a libFuzzer harness (`os/tests/installer/fuzz/`). The Fuzz
+  workflow (`fuzz.yml`, once a week on main at the weekend, and by hand) runs every one of them
+  side by side.
 - D-Bus: `app/internal/dbustest` is a message bus for tests. The fake BlueZ (`bluez`,
   `btctl`) and the fake avahi-daemon (`mdns`) are godbus connections on it, so both sides
   exchange real D-Bus messages; `sysbus` tests the handshake timeout and the signal queue.

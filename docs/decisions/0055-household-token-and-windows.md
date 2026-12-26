@@ -35,8 +35,8 @@ That check prevents misrouting; it is not authentication. Signed updates are
 
 ### Dangerous actions need a key held on the speaker
 
-- **Which requests.** `needsPress` names them: `POST /api/factory-reset`,
-  `/api/reboot`, `/api/trial/back` ([ADR 0146](0146-untested-models-in-the-ordinary-package.md)), `/api/wifi`, `/api/setup`, `/api/bluetooth/clear`, `/api/bluetooth/forget`,
+- **Which requests.** `needsPress` names them: `POST /api/factory-reset`, `/api/reboot`,
+  `/api/trial/back` ([ADR 0146](0146-untested-models-in-the-ordinary-package.md)), `/api/wifi`, `/api/setup`, `/api/bluetooth/clear`, `/api/bluetooth/forget`,
   `POST /api/firmware?install=1`, `POST /api/crash-report/enable` (once on, the home network reads crash traces;
   [ADR 0126](0126-opt-in-crash-reports-without-a-server.md)), `POST /api/pair` and
   `DELETE /api/pair/{id}` (below), and `GET /api/debug`. The install uploads wait for every package, signed or not: a release's

@@ -150,7 +150,7 @@ func (r *Renderer) SetName(ctx context.Context, name string) error {
 	r.mu.Unlock()
 
 	if same {
-		return nil // a restore re-applies the name it has: no need to make controllers drop it
+		return nil // the same name again: no need to make controllers drop it
 	}
 
 	return r.Reannounce(ctx)

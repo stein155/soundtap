@@ -132,8 +132,8 @@ func FuzzParseFeed(f *testing.F) {
 	})
 }
 
-// FuzzParsePick is the location a preset or an alarm names a podcast by: one that
-// is taken says the same thing when written down again, and names a feed a speaker fetches.
+// FuzzParsePick is the location a preset or an alarm names a podcast by: one that is taken says
+// the same thing when written down again, and names a feed a speaker fetches.
 func FuzzParsePick(f *testing.F) {
 	for _, seed := range []string{
 		"new:https://feeds.example.org/show.xml",
@@ -161,9 +161,9 @@ func FuzzParsePick(f *testing.F) {
 	})
 }
 
-// FuzzMergeState is what another speaker of the household says about the
-// podcasts. A state that passes Check merges into a store within its limits, stays one that
-// passes Check, and merging it a second time changes nothing.
+// FuzzMergeState is what another speaker of the household says about the podcasts. A state that
+// passes Check merges into a store within its limits, stays one that passes Check, and merging it
+// a second time changes nothing.
 func FuzzMergeState(f *testing.F) {
 	f.Add([]byte(`{"shows":[{"feed":"https://feeds.example.org/a","name":"A","updated":5},` +
 		`{"feed":"https://feeds.example.org/b","name":"B","gone":true,"updated":7}],` +

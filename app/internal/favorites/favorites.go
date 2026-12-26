@@ -113,8 +113,8 @@ func (s *Store) Remove(source, location string) error {
 	return s.save(next)
 }
 
-// Replace makes list the whole list. A hand-edited file can name
-// one favorite twice; the first stays.
+// Replace makes list the whole list. A hand-edited file can name one favorite twice; the first
+// stays.
 func (s *Store) Replace(list []Entry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

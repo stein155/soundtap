@@ -289,7 +289,7 @@ func TestStoreCurrentAsPreset(t *testing.T) {
 
 // A held key stores what plays under the name it plays by, which nothing checked: a file's
 // title, or a station played without a name. The preset must still be one that loads at the
-// next start and that a backup restores, which both refuse a name CheckPreset refuses.
+// next start, which refuses a name CheckPreset refuses.
 func TestHeldPresetLoadsAgain(t *testing.T) {
 	t.Parallel()
 

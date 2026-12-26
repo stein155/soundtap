@@ -34,10 +34,9 @@ The bridge subscribes to its command topics one by one and to `<prefix>/status`,
 with the RETAIN flag: the broker sets it only when it replays a stored message, and a command a
 hub published retained would otherwise run again at every reconnect and boot.
 
-The configuration lives in the speaker's settings file. The settings API refuses settings the
-bridge cannot use (`settings.MQTT.Validate`). The broker password is left out of API responses
-and diagnostics. The UI and docs say "MQTT", never the
-name of one hub.
+The configuration lives in the speaker's settings file. The settings API refuses settings the bridge
+cannot use (`settings.MQTT.Validate`). The broker password is left out of API responses and
+diagnostics. The UI and docs say "MQTT", never the name of one hub.
 
 Alternatives that lost: an MQTT 3.1.1 client of SoundTap's own (every corner of the protocol, keepalive, QoS 1
 and 2 inbound, framing, was SoundTap's to get right and keep right); Paho's MQTT 5 client

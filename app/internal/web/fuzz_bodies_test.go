@@ -66,7 +66,8 @@ var bodyRoutes = []bodyRoute{
 }
 
 // FuzzBodies sends a hostile body to one of bodyRoutes. The speaker answers it, never with
-// 500, and whatever it took leaves its settings, alarms, scenes, presets and sleep timer readable.
+// 500, and whatever it took leaves its settings, alarms, scenes, presets and sleep timer
+// readable, then and after a restart over what it stored.
 // A body may name a host (a station's own stream): looking it up fails here, as without
 // network (TestMain).
 func FuzzBodies(f *testing.F) {
@@ -76,17 +77,21 @@ func FuzzBodies(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, pick uint8, body []byte) {
 		route := bodyRoutes[int(pick)%len(bodyRoutes)]
-		handler, _ := newServer(t)
+		srv, _, dir := newServerSrv(t)
+		handler := srv.Handler()
 
 		rec := do(t, handler, route.method, route.path, string(body))
 		if rec.Code == http.StatusInternalServerError {
 			t.Fatalf("%s %s %q answered %d: %s", route.method, route.path, body, rec.Code, rec.Body)
 		}
 
-		for _, path := range []string{"/api/settings", "/api/alarms", "/api/scenes", "/api/presets", "/api/sleep"} {
-			if got := do(t, handler, http.MethodGet, path, ""); got.Code != http.StatusOK {
-				t.Fatalf("after %s %s %q, GET %s answered %d: %s",
-					route.method, route.path, body, path, got.Code, got.Body)
+		again, _, _ := newServerAt(t, dir)
+		for _, h := range []http.Handler{handler, again.Handler()} {
+			for _, path := range []string{"/api/settings", "/api/alarms", "/api/scenes", "/api/presets", "/api/sleep"} {
+				if got := do(t, h, http.MethodGet, path, ""); got.Code != http.StatusOK {
+					t.Fatalf("after %s %s %q, GET %s answered %d: %s",
+						route.method, route.path, body, path, got.Code, got.Body)
+				}
 			}
 		}
 	})

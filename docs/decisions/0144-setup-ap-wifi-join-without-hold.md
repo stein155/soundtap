@@ -51,10 +51,10 @@ run together: opening the AP stops the station and clears its addresses.
   before its lease and while its router restarts too.
 
 Every other route that waits for the hold still waits for it from the AP too: reset, reboot,
-`POST /api/setup`, forgetting Bluetooth devices, pairing apps, crash reports, install uploads
-and debug data. A Wi-Fi change from the home network still waits as well. When
-the AP goes down, the Wi-Fi manager removes its marker and its address, and the exemption ends
-with them. The next pass removes the marker before it stops hostapd.
+`POST /api/setup`, forgetting Bluetooth devices, pairing apps, crash reports, install uploads and
+debug data. A Wi-Fi change from the home network still waits as well. When the AP goes down, the
+Wi-Fi manager removes its marker and its address, and the exemption ends with them. The next pass
+removes the marker before it stops hostapd.
 
 ### Alternatives that lost
 

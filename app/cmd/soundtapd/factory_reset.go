@@ -232,7 +232,8 @@ func removeAtomicTemps(paths []string, log *slog.Logger) {
 
 // atomicStateDirs are the directories on /mnt/nv soundtapd writes with atomicjson: home, the
 // volume above it (wifi.conf and its companions), snapserver's kept state and the codec
-// script's directory, which a backup restore of an earlier build wrote.
+// script's directory, where an earlier build's settings restore wrote and may have left a temp
+// file.
 func atomicStateDirs(home string) []string {
 	return []string{home, filepath.Dir(home), layoutFor(home).snapserverKeepDir, filepath.Join(home, "codec")}
 }

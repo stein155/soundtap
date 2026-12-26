@@ -107,8 +107,8 @@ Alternatives that lost:
   last period when closing. Audio already handed to the DAC or Snapcast keeps its bounded
   downstream latency, so a skip is not instant silence. A failed acknowledgement is logged;
   upstream does not pass hook exit codes to playback.
-- Presets stay credential-free: a URI is public. A preset press while
-  Spotify is not connected logs a warning and leaves the speaker as it was.
+- Presets stay credential-free: a URI is public. A preset press while Spotify is not connected logs
+  a warning and leaves the speaker as it was.
 - Spotify's "radio" (`spotify:station:…`) is not a URI its clients still expose; the UI offers
   the artist context instead.
 - Holding a preset key stores the current Spotify URI only when `speakerstate` knows one; a

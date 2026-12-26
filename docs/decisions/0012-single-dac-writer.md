@@ -64,8 +64,8 @@ flowchart LR
 On the ST10 and ST20 the init script copies the speaker's own script from the other slot into
 `/mnt/nv/soundtap/codec/` when it is not there yet: it attaches that slot read-only, copies
 `/lib/firmware/<name>` and detaches. `aic3256-loader` and `aic3256-bitbang` read the script from
-there, so the codec gets exactly stock's register writes (the one this board loads,
-`<variant>_<module_type>_normal.cfg`). While the script is only in the other slot, init writes
+there (the one this board loads, `<variant>_<module_type>_normal.cfg`), so the codec gets exactly
+stock's register writes. While the script is only in the other slot, init writes
 `/run/soundtap/codec-only-in-other-slot` and soundtapd refuses a SoundTap package over that slot;
 Bose's package carries the script and stays allowed.
 

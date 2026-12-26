@@ -54,7 +54,7 @@ var sayings = map[string]saying{
 //
 //nolint:gochecknoglobals // a constant table
 var questions = map[string]bool{
-	"Reset?": true, "Restore?": true, "Restart?": true, "Change Wi-Fi?": true, "Setup mode?": true,
+	"Reset?": true, "Restart?": true, "Change Wi-Fi?": true, "Setup mode?": true,
 	"Unpair?": true, "Install?": true, "Share logs?": true, "Continue?": true,
 }
 

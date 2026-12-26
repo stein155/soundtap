@@ -352,7 +352,7 @@ func TestGuardProtectsDestructiveEndpoints(t *testing.T) {
 
 // A request held for a key press reads its body after the press. Past the server's
 // buffer the rest comes off the socket then, so the read deadline has to cover the
-// press window: a backup restore pressed after 30 s was refused as unreadable.
+// press window: a request pressed after 30 s was refused as unreadable.
 func TestBodyStaysReadableThroughThePressWindow(t *testing.T) {
 	t.Parallel()
 

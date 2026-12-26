@@ -562,7 +562,7 @@ func (s *Handler) settleBootGuard(settle func(*flash.Installer, flash.Reader) er
 	})
 }
 
-// ErrInstallBusy means another install, restore or reset holds the install lock.
+// ErrInstallBusy means another install or a reset holds the install lock.
 var ErrInstallBusy = errors.New("another firmware operation is in progress")
 
 // InstallStream installs a package that does not arrive as the request body: a release

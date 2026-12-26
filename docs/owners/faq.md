@@ -574,10 +574,10 @@ your build too, renamed `Update.stu` ([USB stick](install.md#usb-stick)).
 
 ### Why does the speaker ask me to hold a button?
 
-Resetting, rebooting, changing Wi-Fi, forgetting a paired Bluetooth
-device or clearing all Bluetooth pairings, pairing or removing an app, turning crash reports on,
-installing an uploaded file and reading debug data only go ahead after someone holds a
-button on the speaker for two seconds within a minute. Any button on the speaker itself counts
+Resetting, rebooting, changing Wi-Fi, forgetting a paired Bluetooth device or clearing all
+Bluetooth pairings, pairing or removing an app, turning crash reports on, installing an uploaded
+file and reading debug data only go ahead after someone holds a button on the speaker for two
+seconds within a minute. Any button on the speaker itself counts
 except volume, which keeps working while it waits; a short press and the remote do not count. A SoundTouch 300 has no buttons, so there you hold a key on
 its remote (not volume). A key you pressed just before the page asked counts too: keep holding
 it for two seconds after the request appears. An app paired with the speaker took that hold
