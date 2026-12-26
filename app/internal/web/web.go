@@ -100,6 +100,9 @@ type Server struct {
 	settings  *settings.Store
 	mdns      Hostnamer
 	mdnsMu    sync.Mutex // guards mdns (set after serving starts, once the IP is known)
+	// kernelHost is the kernel's host name, the one the speaker gives its router in DHCP;
+	// os.Hostname when nil, a test fakes it.
+	kernelHost func() (string, error)
 	// The read-only Snapcast control port for other devices while this speaker leads, and
 	// its last start error; both only touched by the multiroom watch.
 	snapControl    *snapcontrol.Server
@@ -414,7 +417,9 @@ func (s *Server) RunningOnTrial() (bool, error) {
 }
 
 // localNames returns the names that are this speaker: its own .local name and the shared
-// one, and the names a home router gives it from the hostname it sends in DHCP.
+// one, and the names a home router gives it from the host name it sends in DHCP. That host
+// name is the kernel's, the room name (identity.PublishHostname), not avahi's
+// soundtap-<id>: a speaker called Keuken is keuken and keuken.fritz.box at the router.
 // Empty until mDNS is up, so no name passes before then.
 func (s *Server) localNames() []string {
 	s.mdnsMu.Lock()
@@ -427,7 +432,27 @@ func (s *Server) localNames() []string {
 	own, shared := s.mdns.Hostname(), s.mdns.SharedName()
 	s.mdnsMu.Unlock()
 
-	return append([]string{own, shared}, routerNames(own, resolvConf)...)
+	names := append([]string{own, shared}, routerNames(own, resolvConf)...)
+	if kernel := s.hostName(); kernel != "" {
+		names = append(names, routerNames(kernel+".local", resolvConf)...)
+	}
+
+	return names
+}
+
+// hostName is the kernel's host name, "" when it cannot be read.
+func (s *Server) hostName() string {
+	read := s.kernelHost
+	if read == nil {
+		read = os.Hostname
+	}
+
+	name, err := read()
+	if err != nil {
+		return ""
+	}
+
+	return name
 }
 
 // resolvConf is where udhcpc writes the lease's domain (option 15) as search/domain.

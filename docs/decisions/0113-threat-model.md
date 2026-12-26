@@ -75,8 +75,9 @@ requests and the GETs that wait for the press (`GET /api/debug`, also through th
 an image tag on any page would otherwise put its request in the press lane and supersede the
 owner's. An HTTP origin with the same accepted speaker hostname or IP on another port is
 deliberately allowed; these checks do not authenticate LAN clients. Accepted names are the IP, the
-speaker's `.local` names, its bare name and that name in the domains of its DHCP lease, which the
-home router hands out and a rebinding page cannot pick.
+speaker's `.local` names, the host name it gives its router in DHCP (its room name, such as
+`keuken`) and that name in the domains of its DHCP lease, which the home router hands out and a
+rebinding page cannot pick.
 
 `GET /api/version` exposes build versions and update capability. It follows the same
 browser origin rules as other read-only routes, including the allowance for the speaker's

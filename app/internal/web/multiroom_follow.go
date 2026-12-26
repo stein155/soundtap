@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -373,9 +372,8 @@ func (s *Server) ownName(ctx context.Context, host string) bool {
 	host = hostOnly(host)
 	names := s.localNames()
 
-	kernel, err := os.Hostname()
-	if err == nil {
-		names = append(names, kernel)
+	if kernel := s.hostName(); kernel != "" {
+		// localNames is empty until mDNS is up; the router's names for the speaker are not.
 		names = append(names, routerNames(kernel+".local", resolvConf)...)
 	}
 

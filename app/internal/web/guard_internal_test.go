@@ -512,6 +512,42 @@ func TestRouterNames(t *testing.T) {
 	}
 }
 
+// avahi calls the speaker soundtap-<id>.local, but the host name it gives its router in DHCP
+// is its room name: the router lists it, and its DNS answers for it, as "keuken". Opened under
+// that name, the speaker answers; another name still gets the wrong-host page.
+func TestGuardTakesTheNameTheRouterKnows(t *testing.T) {
+	t.Parallel()
+
+	srv := testServer()
+	srv.SetMDNS(speakerMDNS{})
+	srv.kernelHost = func() (string, error) { return "keuken", nil }
+	handler := srv.Guard(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }),
+	)
+
+	for host, want := range map[string]int{
+		"keuken":                http.StatusOK,
+		"KEUKEN:80":             http.StatusOK,
+		"soundtap-a1b2c3.local": http.StatusOK,
+		"soundtap.local":        http.StatusOK,
+		"keukenx":               http.StatusForbidden,
+		"keuken.evil.example":   http.StatusForbidden,
+	} {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+host+"/", nil)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+
+		if w.Code != want {
+			t.Errorf("%s: %d, want %d", host, w.Code, want)
+		}
+	}
+}
+
+// speakerMDNS names the speaker as avahi does on a speaker: by its device id.
+type speakerMDNS struct{ fakeMDNS }
+
+func (speakerMDNS) Hostname() string { return "soundtap-a1b2c3.local" }
+
 // A browser under a name the speaker does not answer to gets a page with addresses that
 // work; the API keeps its JSON refusal.
 func TestWrongHostPage(t *testing.T) {

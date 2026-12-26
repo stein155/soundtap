@@ -38,6 +38,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Add speaker: speakers that still run Bose's software are now listed by name, in the same order at every search. Before, with more than one of them on the Wi-Fi, their order changed each time you searched.
 - Speakers whose names hold a number are now listed in number order, such as *Bedroom 2* before *Bedroom 10*, in the speaker list, on the *Group* page, when copying presets and in the phone widgets. Before, *Bedroom 10* came before *Bedroom 2*. *Add speaker* now lists the speakers still on Bose's software in the same order.
 - Wi-Fi setup: a hidden network that sends its name as blank bytes, as some routers and the links between the units of a mesh system do, is no longer listed among the networks nearby. Before, it showed as a row without a name, and when it was the strongest the setup page picked it to start with, so Connect was refused unless you picked your own network first.
+- Web page: a speaker opened under the name your router gives it, such as `http://keuken/` or `http://keuken.fritz.box/` for a speaker called Keuken, now opens. Before, it said *This speaker does not answer to this name*: the page took only the speaker's `soundtap-` name in the router's domain, which the router never knew it by.
 
 ## [v0.1.0-alpha.53] - 2026-12-26
 
