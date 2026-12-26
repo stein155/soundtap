@@ -61,7 +61,7 @@ export const shownProgress = (run: UpdateRun): number | null =>
   run.phase === 'busy' && run.stage === 'download' ? run.progress : null;
 
 // Forgets this speaker's update: in the app, which loads nothing anew, once its owner closed
-// the finished one.
+// the finished one, or once it finished with its screen closed.
 export function forgetRun(speaker: string): void {
   const next = new Map(runs);
   next.delete(speaker);
@@ -127,8 +127,8 @@ export function useUpdateScreen(): string | null {
   return useSyncExternalStore(subscribe, () => screen);
 }
 
-// Only an active update holds the room's controls. The notice and update screen can
-// still show success until the owner reloads the page.
+// Only an active update holds the room's controls. On the web the update screen can still
+// show success until the page loads anew.
 export function useRoomUpdate(room: { id: string } | null | undefined): UpdateRun | null {
   const run = useSyncExternalStore(subscribe, () => (room ? runOf(speakerArg(room)) : IDLE));
   return run.phase === 'busy' ? run : null;

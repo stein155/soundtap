@@ -2,11 +2,12 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import * as api from '../../../../lib/api';
 import type { VersionInfo } from '../../../../lib/types';
 import { room } from '../../../../hooks/testFixtures';
+import { forgetRun, setRun } from '../../../../hooks/updates';
 import { CoreUpdate, useCoreLatest } from './CoreUpdate';
 import { UpdateScreen } from './UpdateScreen';
 
@@ -78,6 +79,19 @@ describe('CoreUpdate', () => {
     const { container } = renderWithI18n(<Core speaker="Kitchen" />);
     await waitFor(() => expect(api.getReleases).toHaveBeenCalledWith('Kitchen'));
     expect(container.textContent).toBe('');
+  });
+
+  // The update screen says Done; the card does not say so once more.
+  it('says nothing of an update that finished while its screen was closed', async () => {
+    vi.mocked(api.getReleases).mockResolvedValue(newer);
+    setRun('Kitchen', { phase: 'updated', stage: 'check', text: 'Updated to 0.2.0' });
+    try {
+      const { findByRole } = renderWithI18n(<Core speaker="Kitchen" />);
+      const card = await findByRole('region', { name: 'SoundTap 0.2.0' });
+      expect(card.textContent).not.toContain('Updated to');
+    } finally {
+      act(() => forgetRun('Kitchen'));
+    }
   });
 
   it('shows nothing for a speaker that predates the Core lane', async () => {

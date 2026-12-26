@@ -61,7 +61,7 @@ export function DockNotice({
   onPress,
   children,
 }: {
-  readonly icon: 'info' | 'check' | 'spinner';
+  readonly icon: 'info' | 'spinner';
   readonly onPress: () => void;
   readonly children: string;
 }): ReactElement {

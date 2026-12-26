@@ -27,10 +27,9 @@ test('a room is usable after a background update without reloading', async ({ pa
   await page.route('**/api/version', (route) =>
     route.fulfill({ json: { version: '0.2.0', os: '0.2.0', api: 1, updatable: true } })
   );
-  await expect(
-    page.getByRole('button', { name: 'Update · Woonkamer · Updated to 0.2.0' })
-  ).toBeVisible();
   await expect(volume).toBeEnabled();
+  // No notice says that the update has finished.
+  await expect(page.getByRole('button', { name: /^Update · Woonkamer/u })).toHaveCount(0);
   await page.getByRole('button', { name: 'Speaker: Woonkamer' }).click();
   const row = page.getByRole('radio', { name: /Woonkamer/u });
   await expect(row).toBeVisible();

@@ -74,7 +74,8 @@ export function CoreUpdate({
           .join(' · ')}
         notes={latest.notes}
       >
-        {update.text !== '' && !waits && (
+        {/* A finished update says Done on its screen and nothing here. */}
+        {update.text !== '' && update.phase !== 'updated' && !waits && (
           <Hint
             error={update.phase === 'error'}
             role={update.phase === 'error' ? 'alert' : 'status'}

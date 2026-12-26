@@ -9,7 +9,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Removed
 
-- Speaker page: the notice after an update, such as *Update to 0.1.0-alpha.51: all OK* with its OK button, is gone, whether the speaker's check of itself passed or not. A part that does not work shows under *What's wrong?* in *Help and support*, as before. The speaker still checks itself after an update and keeps the result in the support bundle and in `GET /api/selftest`.
+- Speaker page: the notice after an update, such as *Update to 0.1.0-alpha.51: all OK* with its OK button, is gone, whether the speaker's check of itself passed or not. Some problems, such as an amplifier fault, a clock that is not set, or Spotify, AirPlay or group playback that keeps stopping, still show under *What's wrong?* in *Help and support*; the rest is only in the support bundle. The speaker still checks itself after an update and keeps the result there and in `GET /api/selftest`, now marked seen from the start, so an older app shows no notice either.
+- The small notice over the player while a speaker updates now goes as soon as the update is done. Before, it said *Updated to …* and stayed in the apps until the update screen was opened and closed, and the *Updates* page said it once more. The update screen, when open, still ends with *Done*; in the desktop app too, which offered *Reload now* there, a reload that loaded nothing new.
 
 ### Fixed
 

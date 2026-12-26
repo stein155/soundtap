@@ -24,7 +24,8 @@ import (
 // confirmed and has run a few minutes, soundtapd looks at itself once: services up, the
 // clock set, the stores read, the group kept. It reads what the speaker already knows; it
 // plays nothing, restarts nothing and changes no setting. The result is kept in the home
-// until the next version replaces it, shown once in the app and quoted in the support bundle.
+// until the next version replaces it and quoted in the support bundle. The app shows it
+// nowhere: a part that does not work shows under What's wrong? (GET /api/checks).
 
 const (
 	// selfTestFile keeps the last self-test in the speaker's home.
@@ -51,7 +52,8 @@ const (
 )
 
 // selfTest is GET /api/selftest and selftest.json: which version was tested, when, what was
-// found, and whether the owner has seen it.
+// found, and whether it counts as seen. It is kept seen from the start: an older app shows an
+// unseen one as a notice after the update.
 type selfTest struct {
 	Version string    `json:"version"`
 	At      time.Time `json:"at"`
@@ -85,9 +87,9 @@ type selfTestFacts struct {
 
 // decideSelfTest turns facts into the checks, in a fixed order, the failing ones first. A
 // check that does not apply to this speaker is left out. The ids it shares with GET
-// /api/checks (restarts, amp, clock, spotify, airplay, multiroom) mean the same there and
-// take its wording in the app. The self-test is stricter: one soundtapd restart already
-// fails it, and it carries no action (its lines are text only).
+// /api/checks (restarts, amp, clock, spotify, airplay, multiroom) name the same parts there.
+// The self-test is stricter: one soundtapd restart already fails it, and it carries no action
+// (its lines are text only).
 func decideSelfTest(facts *selfTestFacts) []check {
 	var out []check
 
@@ -301,7 +303,9 @@ func (s *Server) RunSelfTest(ctx context.Context, sink SinkFlow) {
 		return
 	}
 
-	result := selfTest{Version: version, At: s.wallClock().UTC(), Checks: decideSelfTest(&facts)}
+	result := selfTest{
+		Version: version, At: s.wallClock().UTC(), Checks: decideSelfTest(&facts), Seen: true,
+	}
 
 	s.selfTestMu.Lock()
 	defer s.selfTestMu.Unlock()
@@ -329,7 +333,8 @@ func (s *Server) getSelfTest(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"selfTest": s.readSelfTest()})
 }
 
-// selfTestSeen is POST /api/selftest/seen: the app showed it, so it is not shown again.
+// selfTestSeen is POST /api/selftest/seen: a client showed it, so it is not shown again. The
+// self-test is kept seen from the start; this stays for older apps.
 func (s *Server) selfTestSeen(w http.ResponseWriter, _ *http.Request) {
 	s.selfTestMu.Lock()
 	defer s.selfTestMu.Unlock()

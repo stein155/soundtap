@@ -142,9 +142,8 @@ func selfTestAnswer(t *testing.T, srv *Server) *selfTest {
 	return body.SelfTest
 }
 
-// The self-test runs once per version and is shown until the app says it was seen; a
-// restarted soundtapd on the same version neither runs it again nor shows it again, and
-// the next version gets a fresh one.
+// The self-test runs once per version and is kept as seen; a restarted soundtapd on the same
+// version does not run it again, and the next version gets a fresh one.
 //
 //nolint:paralleltest // reads the process-wide counters other tests move
 func TestSelfTestOncePerVersionAndShownOnce(t *testing.T) {
@@ -184,8 +183,9 @@ func TestSelfTestOncePerVersionAndShownOnce(t *testing.T) {
 
 	srv.RunSelfTest(t.Context(), nil)
 
+	// Kept as seen: an older app shows an unseen one as a notice.
 	first := selfTestAnswer(t, srv)
-	if first == nil || first.Version != "0.1.0-alpha.46" || first.Seen || len(first.Checks) == 0 {
+	if first == nil || first.Version != "0.1.0-alpha.46" || !first.Seen || len(first.Checks) == 0 {
 		t.Fatalf("after the self-test: %+v", first)
 	}
 
@@ -201,15 +201,15 @@ func TestSelfTestOncePerVersionAndShownOnce(t *testing.T) {
 	// soundtapd restarted on the same version: nothing runs, it stays seen.
 	srv.RunSelfTest(t.Context(), nil)
 
-	if got := selfTestAnswer(t, srv); !got.Seen {
-		t.Errorf("a second run on the same version showed it again: %+v", got)
+	if got := selfTestAnswer(t, srv); !got.Seen || !got.At.Equal(first.At) {
+		t.Errorf("a second run on the same version ran it again: %+v", got)
 	}
 
 	setVersion("0.1.0-alpha.47")
 	srv.RunSelfTest(t.Context(), func() (uint64, bool) { return 0, false }) // the DAC gets nothing
 
 	next := selfTestAnswer(t, srv)
-	if next.Version != "0.1.0-alpha.47" || next.Seen {
+	if next.Version != "0.1.0-alpha.47" || !next.Seen {
 		t.Fatalf("the next version: %+v", next)
 	}
 

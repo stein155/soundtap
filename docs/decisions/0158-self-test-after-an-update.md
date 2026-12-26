@@ -1,6 +1,6 @@
-# 0158. A speaker checks itself once after an update, read-only, and tells the owner plainly
+# 0158. A speaker checks itself once after an update, read-only, and keeps what it found
 
-Status: accepted — 2026-12-25; amended 2026-12-26: the app shows no notice of it
+Status: accepted — 2026-12-25 (amended 2026-12-26: the app shows no notice of it)
 
 ## Context
 
@@ -46,10 +46,12 @@ as down, so an update that lost one shows. A factory reset removes the result. T
 kept in `selftest.json` with the version, served by `GET /api/selftest` and written into the
 support bundle. `POST /api/selftest/seen` marks it seen.
 
-Amended 2026-12-26 (owner): the app shows no notice of the self-test, passed or failed. Owners
-do not need to be told that an update happened, and the speaker page's card with its OK button
+Amended 2026-12-26 (owner): the app shows no notice of the self-test, passed or failed. Owners do
+not need to be told that an update happened, and the speaker page's card with its OK button
 ("Update to X: all OK") read as odd and fell outside the design. What a failed check points at
-shows under *What's wrong?* (ADR 0157) when that check fails there too, as an ordinary line.
+shows under *What's wrong?* (ADR 0157) when that check fails there too, as an ordinary line. The
+result is kept with `seen` set from the start, so an older app, which showed an unseen one as that
+card, shows nothing either; `POST /api/selftest/seen` stays only for those apps.
 
 To know whether a daemon runs now rather than whether it crash-loops, `supervise` records each
 daemon as up when it starts and down when it exits (`counters.DaemonUp`).
@@ -57,14 +59,14 @@ daemon as up when it starts and down when it exits (`counters.DaemonUp`).
 The rollback rules and boot marking stay as they are. The self-test runs after the confirmation
 and never feeds it: a change there touches the init and update path and needs its own review.
 
-The self-test joins the checks of what is wrong (ADR 0157). Its lines are that ADR's `check`
-(id, status; no action yet), and its facts start from `checkFacts`: the amplifier, the clock,
-soundtapd's restarts and the daemons at rest come from there, and the self-test adds only what
-an update needs looked at (the audio flow, the network link, Spotify's API, which daemons run,
+The self-test joins the checks of what is wrong (ADR 0157). Its lines are that ADR's `check` (id,
+status; no action yet), and its facts start from `checkFacts`: the amplifier, the clock,
+soundtapd's restarts and the daemons at rest come from there, and the self-test adds only what an
+update needs looked at (the audio flow, the network link, Spotify's API, which daemons run,
 Bluetooth, the stores, the group). The ids the two share (`restarts`, `amp`, `clock`, `spotify`,
-`airplay`, `multiroom`) mean the same in both and the app says them in ADR 0157's words with its
-line on what to do. The self-test's own ids (`audio`, `network`, `bluetooth`, `settings`,
-`group`) have their own lines. `network` is not ADR 0157's `wifi`, which is a weak signal, not a
+`airplay`, `multiroom`) name the same parts in both. Until the amendment above the app said them in
+ADR 0157's words and gave the self-test's own ids (`audio`, `network`, `bluetooth`, `settings`,
+`group`) lines of their own. `network` is not ADR 0157's `wifi`, which is a weak signal, not a
 missing link.
 
 Lost: a self-test that plays a tone (the owner hears nothing unasked); one that rolls back on a
@@ -76,22 +78,21 @@ noise).
 
 - An update that broke a part is kept in the support bundle for a bug report. The owner sees it
   under *What's wrong?* only where ADR 0157 has a check for it (`restarts`, `amp`, `clock`,
-  `spotify`, `airplay`, `multiroom`); the self-test's own ids (`audio`, `network`,
-  `bluetooth`, `settings`, `group`) show nowhere in the app.
+  `spotify`, `airplay`, `multiroom`), and only once that check's own condition holds: two soundtapd
+  restarts, not one, and a daemon only while it rests after a crash loop, not when it is just down.
+  A store that did not read counts towards ADR 0157's `fault`, except a settings file from a newer
+  build. The other ids (`audio`, `network`, `bluetooth`, `group`) show nowhere in the app.
 - Three minutes is a guess at the time Wi-Fi, the clock and the daemons need; a slow network may
-  show a `network` or `clock` failure that clears soon after. The line says what to check, not
-  that the update failed.
+  keep a `network` or `clock` failure in the bundle that cleared soon after.
 - A follower whose leader leaves the group in those three minutes shows `group` failing.
 - A speaker that rolled back is not reported here: its running version is the old one, which
   already has a result.
-- ADR 0157's lines for `spotify`, `airplay` and `multiroom` say the part keeps stopping; after
-  an update it may also not have started at all, which the same advice covers.
 
 Later options, each a change of its own: report a rollback (the `firmware-pending.json` target
-against the slot that booted); another delay than three minutes; the self-test's own ids as
-checks of ADR 0157; telling a follower
-whose leader left on purpose from one that lost it. - Do not let the self-test change state or
-feed the boot confirmation without a separate review.
+against the slot that booted); another delay than three minutes; the self-test's own ids as checks
+of ADR 0157; telling a follower whose leader left on purpose from one that lost it.
+
+- Do not let the self-test change state or feed the boot confirmation without a separate review.
 
 ## Code
 

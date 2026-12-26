@@ -31,13 +31,12 @@ const RELOAD_MS = 2200;
 const roomOf = (rooms: readonly Room[], speaker: string) =>
   rooms.find((r) => speakerArg(r) === speaker);
 
-// The speakers the page follows through an update: those still under way first, then those
-// done, each in the household's order.
-function followed(rooms: readonly Room[], runs: ReadonlyMap<string, UpdateRun>) {
+// The speakers whose update is still under way, in the household's order. One that is done
+// has no notice: nothing says that an update has finished.
+function underWay(rooms: readonly Room[], runs: ReadonlyMap<string, UpdateRun>) {
   return rooms
     .map((room) => ({ room, run: runs.get(speakerArg(room)) }))
-    .filter((f): f is { room: Room; run: UpdateRun } => !!f.run && following(f.run))
-    .sort((a, b) => Number(a.run.phase === 'updated') - Number(b.run.phase === 'updated'));
+    .filter((f): f is { room: Room; run: UpdateRun } => f.run?.phase === 'busy');
 }
 
 // Whether the update screen is on show: open for a speaker the page follows, once that
@@ -47,7 +46,7 @@ const onShow = (screen: string | null, run: UpdateRun | undefined): run is Updat
 
 // The update screen of the speaker it is open for, over the app, while the page follows that
 // speaker's update. Close leaves it for the app; the update goes on, and the notice on the
-// dock, the speaker's row or its Updates page bring it back.
+// dock or its Updates page bring it back.
 export function UpdateScreen({
   rooms,
   onOther,
@@ -60,16 +59,28 @@ export function UpdateScreen({
   const run = useUpdateRun(speaker ?? '');
   const shown = onShow(speaker, run);
   const done = shown && run.phase === 'updated';
-  const othersBusy = [...useUpdateRuns().values()].some((r) => r.phase === 'busy');
+  const runs = useUpdateRuns();
+  const othersBusy = [...runs.values()].some((r) => r.phase === 'busy');
   useEffect(() => {
     if (!done || othersBusy || !updateBringsUi()) return undefined;
     const id = setTimeout(() => reload(), RELOAD_MS);
     return () => clearTimeout(id);
   }, [done, othersBusy]);
+  // In the app an update that finishes while its screen is closed is over at once, as Done
+  // ends one on show: it leaves nothing behind. The web keeps it, so that the speaker's
+  // Updates page shows its screen once more and loads the new UI.
+  useEffect(() => {
+    if (updateBringsUi()) return;
+    for (const [other, r] of runs) {
+      if (r.phase !== 'updated' || (other === speaker && shown)) continue;
+      forgetRun(other);
+      refreshHeld('version', other);
+    }
+  }, [runs, speaker, shown]);
   if (speaker === null || !shown || !run.stage) return null;
   const room = roomOf(rooms, speaker);
-  // In the app a finished update is over once its screen closes: nothing loads anew to take
-  // its notice off the dock. Its Updates page reads the version it runs now.
+  // In the app a finished update is over once its screen closes: nothing loads anew to clear
+  // it. Its Updates page reads the version it runs now.
   const close = () => {
     closeUpdateScreen();
     if (!done || updateBringsUi()) return;
@@ -95,36 +106,32 @@ export function UpdateScreen({
   );
 }
 
-// "Update · Kitchen · 42% done": how far a speaker's update is, or that it is done.
+// "Update · Kitchen · 42% done": how far a speaker's update is.
 function useUpdateLine(): (name: string, run: UpdateRun) => string {
   const { t } = useI18n();
   return (name, run) => {
     const progress = shownProgress(run);
-    let how = '';
-    if (run.phase === 'updated') how = run.text;
-    else if (progress !== null) how = t('updatingProgress', { percent: progress });
+    const how = progress === null ? '' : t('updatingProgress', { percent: progress });
     return [t('updatingEyebrow', { name }), how].filter(Boolean).join(' · ');
   };
 }
 
 // Whether the notice below has an update to show: it goes before any other over the dock.
 export const useUpdateNotice = (rooms: readonly Room[]): boolean =>
-  followed(rooms, useUpdateRuns()).length > 0;
+  underWay(rooms, useUpdateRuns()).length > 0;
 
 // The way back to the update screen while it is closed: a small notice over the dock with
-// the speaker and how far it is, on every page. A tap opens the screen again.
+// the speaker and how far it is, on every page, while the update is under way. A tap opens
+// the screen again.
 export function UpdateNotice({ rooms }: { readonly rooms: readonly Room[] }): ReactElement | null {
   const runs = useUpdateRuns();
   const screen = useUpdateScreen();
   const line = useUpdateLine();
-  const first = followed(rooms, runs).at(0);
+  const first = underWay(rooms, runs).at(0);
   if (!first || onShow(screen, screen === null ? undefined : runs.get(screen))) return null;
   const { room, run } = first;
   return (
-    <DockNotice
-      icon={run.phase === 'updated' ? 'check' : 'spinner'}
-      onPress={() => openUpdateScreen(speakerArg(room))}
-    >
+    <DockNotice icon="spinner" onPress={() => openUpdateScreen(speakerArg(room))}>
       {line(room.name, run)}
     </DockNotice>
   );

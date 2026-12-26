@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent } from '@testing-library/react';
 import { renderWithI18n } from '../../../../test/render';
 import { room } from '../../../../hooks/testFixtures';
-import { openUpdateScreen, setRun } from '../../../../hooks/updates';
+import { openUpdateScreen, runOf, setRun } from '../../../../hooks/updates';
 import type { VersionInfo } from '../../../../lib/types';
 import { UpdateNotice, UpdateScreen } from './UpdateScreen';
 import { UpdateSettings } from '.';
@@ -79,10 +79,12 @@ describe('UpdateScreen', () => {
     expect(getByRole('button', { name: /^Update · Kitchen/u })).toBeTruthy();
   });
 
-  it('says on the notice when the update is done', () => {
-    const { getByRole } = app();
+  // No notice says that an update has finished: the notice goes once the update is done.
+  it('takes the notice off the dock once the update is done', () => {
+    const { container } = app();
+    downloading('office');
     act(() => setRun('office', { phase: 'updated', stage: 'check', text: 'Updated to 0.2.0' }));
-    expect(getByRole('button', { name: 'Update · Office · Updated to 0.2.0' })).toBeTruthy();
+    expect(container.textContent).toBe('');
   });
 
   // Two speakers updated from one page: the one still under way is the one to follow, and
@@ -109,13 +111,15 @@ describe('UpdateScreen', () => {
     }
   });
 
-  // The web keeps a finished update until the page loads anew, which is what clears it.
-  it('keeps the notice of a finished update on the web until the page loads anew', () => {
-    const { getByRole } = app();
+  it('leaves no notice of a finished update once its screen is closed', () => {
+    const { getByRole, container } = app();
     act(() => setRun('kitchen', { phase: 'updated', stage: 'check', text: 'Updated to 0.2.0' }));
     act(() => openUpdateScreen('kitchen'));
     fireEvent.click(getByRole('button', { name: 'Close' }));
-    expect(getByRole('button', { name: 'Update · Kitchen · Updated to 0.2.0' })).toBeTruthy();
+    expect(container.textContent).toBe('');
+    // Kept on the web: the speaker's Updates page shows its screen once more and loads the
+    // new UI.
+    expect(runOf('kitchen').phase).toBe('updated');
   });
 
   it('forgets a failed update: no screen, no notice', () => {
