@@ -357,7 +357,15 @@ func playing(t *testing.T, hub *Hub, env *world, index int) *fakeSession {
 
 	hub.keep(t.Context())
 	hub.TapMix(block(1))
-	hub.keep(t.Context())
+	// After a rest a search runs first (checkAfter), then the call.
+	eventually(t, func() bool {
+		hub.keep(t.Context())
+
+		env.mu.Lock()
+		defer env.mu.Unlock()
+
+		return len(env.sessions) > index
+	})
 
 	session := env.session(t, index)
 
@@ -1337,6 +1345,92 @@ func TestKeptOutputDoesNotFollowItsID(t *testing.T) {
 
 	if row := rowOf(t, hub, kitchen); !row.Member || row.IP != "192.168.1.66" || row.State != StateIdle {
 		t.Fatalf("switched on there: %+v", row)
+	}
+}
+
+// dialled is how many sessions env has opened.
+func (w *world) dialled() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return len(w.sessions)
+}
+
+// A router that restarted can hand a kept output's address to another device. After a rest
+// the output is not called before a search, and one that finds another device at that
+// address, and not the output, has it called nowhere: the other device, a TV say, would
+// play what is meant for the output. Found at a new address, it is moved.
+func TestOutputIsNotCalledAtAnAddressAnotherDeviceTook(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	_ = playing(t, hub, env, 0)
+
+	// The sound rests, and the router restarts meanwhile: the study gets the kitchen's
+	// address, while the kitchen is still off.
+	env.advance(stallAfter + time.Second)
+	hub.keep(t.Context())
+
+	env.mu.Lock()
+	env.instances = []mdns.Instance{
+		instance("001122334455", "Study", "192.168.1.20:7000", map[string]string{"et": "0,1"}),
+	}
+	env.mu.Unlock()
+	env.advance(checkAfter)
+
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+	eventually(t, func() bool {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+
+		return !hub.devices[kitchen].dialing
+	})
+
+	if n := env.dialled(); n != 1 {
+		t.Fatalf("called before a search: %d sessions", n)
+	}
+
+	hub.scan(t.Context())
+	hub.keep(t.Context())
+	hub.keep(t.Context())
+
+	if row := rowOf(t, hub, kitchen); env.dialled() != 1 || !row.Member || row.State != StateUnreachable {
+		t.Fatalf("%d sessions, row %+v", env.dialled(), row)
+	}
+
+	env.mu.Lock()
+	env.instances = append(env.instances,
+		instance("AABBCCDDEEFF", "Kitchen", "192.168.1.30:7000", map[string]string{"et": "0,4"}))
+	env.mu.Unlock()
+	hub.scan(t.Context())
+
+	if row := rowOf(t, hub, kitchen); row.Member || row.State != StateMoved {
+		t.Fatalf("found at its new address: row %+v", row)
+	}
+}
+
+// A search that finds another device at the address of an output that plays, and not the
+// output, stops it there: it was called before the search could tell.
+func TestPlayingOutputStopsWhenAnotherDeviceHasItsAddress(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	session := playing(t, hub, env, 0)
+
+	env.mu.Lock()
+	env.instances = []mdns.Instance{
+		instance("001122334455", "Study", "192.168.1.20:5000", map[string]string{"et": "0,1"}),
+	}
+	env.mu.Unlock()
+	hub.scan(t.Context())
+
+	eventually(t, session.closed.Load)
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	if row := rowOf(t, hub, kitchen); env.dialled() != 1 || !row.Member || row.State != StateUnreachable {
+		t.Fatalf("%d sessions, row %+v", env.dialled(), row)
 	}
 }
 
