@@ -114,14 +114,16 @@ what to do:
 - `unreachable`: the device did not answer; it is tried again while the speaker plays, every
   10 s (Bluetooth every 30 s). Check that it is on and on the same network or in range.
 - `busy`: something else plays on it; tried again every 30 s.
-- `refused`: it wants a password or a code, or a Bluetooth device would not pair. Turn the
-  password off on the device, or put a Bluetooth device in pairing mode and add it again.
-- `lost`: it hung up, because something else took it or it went away; switch it on again.
+- `refused`: it wants a password or a code, a Cast device would not start its media receiver,
+  or a Bluetooth device would not pair. Turn the password off on the device, or put a
+  Bluetooth device in pairing mode and add it again.
+- `lost`: it hung up, because something else took it or, for a Bluetooth device, it was
+  switched off or went out of range; switch it on again.
 - `moved`: it was found at another address; switching it on again plays there.
 - `late`: a Cast device that keeps more of the stream than the group's delay; it plays behind
   the speakers.
 - `phone`: a Bluetooth device rests while a phone plays to the speaker over Bluetooth.
 
-At most 4 outputs play at once, one of them over Bluetooth. A follower's outputs rest until it
-leads again. In the support bundle's log, each change of an output is a line that starts with
+At most 4 outputs play at once, one of them over Bluetooth. A follower's outputs rest until it no
+longer follows another speaker. In the support bundle's log, each change of an output is a line that starts with
 `output`.

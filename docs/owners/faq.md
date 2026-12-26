@@ -431,7 +431,8 @@ Switch a device on and it plays what the speaker plays, with its own volume and 
 delay you can set when it plays a little early or late. Up to 4 such devices play along at
 once, at most one of them over Bluetooth. A Cast device keeps a few seconds of music before it
 plays, so it usually plays later than your speakers, and its row says so. A device that wants a
-password or a code is not offered. If something else starts playing on a device, it switches off and says
+password or a code does not play along: it is left off the list, or its row says *Does not
+accept this speaker*. If something else starts playing on a device, it switches off and says
 so. A Bluetooth device pauses while a phone plays to the speaker over Bluetooth. *Forget*
 takes an AirPlay or Cast device that is gone off the list, and unpairs a Bluetooth device.
 
