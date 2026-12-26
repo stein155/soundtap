@@ -33,6 +33,10 @@ var errNotFollowing = errors.New("not following a leader")
 // unreachable leader must fall back to the local key quickly.
 const forwardKeyTimeout = 1500 * time.Millisecond
 
+// leaderNowAskTimeout bounds asking the leader whether it plays before a wake: half of
+// forwardKeyTimeout, which the key itself shares.
+const leaderNowAskTimeout = forwardKeyTimeout / 2
+
 // storeKeyTimeout bounds a preset store on the leader: it writes the presets to flash
 // before it answers.
 const storeKeyTimeout = 5 * time.Second
@@ -165,14 +169,22 @@ func (s *Server) ForwardKey(ctx context.Context, key string, standby bool) error
 	wake := key == keyPower && standby
 	// A leader from before the wake (0.1.0-alpha.52 and older) presses power whatever the
 	// body says, so one that plays is left alone here as well.
-	if wake {
-		playing, ok := s.peerNow(ctx, s.followedHost())
-		if ok && playing.Source != standbySource {
-			return nil
-		}
+	if wake && s.leaderPlays(ctx) {
+		return nil
 	}
 
 	return s.leaderKey(ctx, "/api/key", &keyBody{Key: key, Wake: wake}, nil)
+}
+
+// leaderPlays reports whether the leader this speaker follows says it is not in standby,
+// within leaderNowAskTimeout, so the key itself still has the rest of its time.
+func (s *Server) leaderPlays(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, leaderNowAskTimeout)
+	defer cancel()
+
+	playing, ok := s.peerNow(ctx, s.followedHost())
+
+	return ok && playing.Source != standbySource
 }
 
 // StoreOnLeader has the leader of this half of a stereo pair store what the pair plays on

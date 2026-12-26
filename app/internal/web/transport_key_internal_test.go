@@ -235,11 +235,16 @@ func TestPairWakeLeavesAnOlderPlayingLeaderOn(t *testing.T) {
 	leaderURL, _ := url.Parse(srv.URL)
 	follower, _, _ := radioServer(t)
 
-	// The test speakers listen on a port of their own, which the follow carries.
+	// The test speakers listen on a port of their own, which the follow carries, and
+	// askPeerNow adds the speakers' port 80 to it: the leader's /api/now is read here as
+	// SyncLeaderPower reads it on a speaker.
 	follower.peer.now = func(ctx context.Context, _ string) (speaker.NowPlaying, bool) {
 		playing, nowErr := lsp.NowPlaying(ctx)
+		if nowErr != nil || playing == nil {
+			return speaker.NowPlaying{}, false
+		}
 
-		return *playing, nowErr == nil
+		return *playing, true
 	}
 
 	err := follower.setFollow(leaderURL.Host, "leader")
