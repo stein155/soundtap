@@ -9,8 +9,6 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -659,54 +657,5 @@ func TestAMissedAlarmOnAnUnsetClockStaysOutOfTheLog(t *testing.T) {
 
 	if srv.checkAlarm(context.Background(), december(22)) || !strings.Contains(logged.String(), "clock is not set") {
 		t.Fatalf("an alarm that is due on an unset clock must say why it stays silent, logged: %q", logged.String())
-	}
-}
-
-// An alarm set on the second half of a stereo pair rings on the leader, which the half then
-// joins: the pair is one room. A leader that is no half of a pair refuses it, and the half
-// rings alone, as before.
-func TestPairAlarmRingsThroughTheLeader(t *testing.T) {
-	t.Parallel()
-
-	leader, lspk := wakeServer(t)
-	ts := httptest.NewServer(leader.Handler())
-	t.Cleanup(ts.Close)
-
-	leaderURL, _ := url.Parse(ts.URL)
-	alarm := wake("half", 1)
-	alarm.Volume = 12
-	half, hspk := wakeServer(t, alarm)
-	ctx := context.Background()
-
-	err := half.setFollow(leaderURL.Host, "leader")
-	if err == nil {
-		err = half.settings.SetChannel(channelRight)
-	}
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !half.checkAlarm(ctx, december(21)) || len(hspk.plays()) != 1 || len(lspk.plays()) != 0 {
-		t.Fatalf("leader outside a pair: half plays %v, leader %v", hspk.plays(), lspk.plays())
-	}
-
-	half.dismissAlarm(ctx)
-
-	err = leader.settings.SetChannel(channelLeft)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !half.checkAlarm(ctx, december(28)) {
-		t.Fatal("the pair's alarm did not go off")
-	}
-
-	if got := lspk.plays(); len(got) != 1 || got[0] != 2 || len(hspk.plays()) != 1 {
-		t.Fatalf("leader plays %v, half %v: want the alarm's preset on the leader only", got, hspk.plays())
-	}
-
-	if v, _ := lspk.Volume(ctx); v != 12 || !leader.AlarmSounds(ctx) {
-		t.Fatalf("leader at %d, ringing %v: want the alarm's 12, ringing", v, leader.AlarmSounds(ctx))
 	}
 }

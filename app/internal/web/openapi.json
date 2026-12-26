@@ -8256,7 +8256,8 @@
     "routes": [
       "GET /api/multiroom/listen-capabilities",
       "POST /api/scenes/sync",
-    "POST /api/alarms/ring",
+      "POST /api/alarms/ring",
+      "DELETE /api/alarms/ring/{id}",
       "POST /api/source",
       "POST /api/nowplaying",
       "POST /api/position",

@@ -435,8 +435,11 @@ func (s *Server) dismissAlarm(ctx context.Context) {
 }
 
 // dismissAlarmID is dismissAlarm for when the ringing alarm is id: the owner switched it off
-// or deleted it.
+// or deleted it. On the second half of a stereo pair it ends there too what it handed the
+// leader.
 func (s *Server) dismissAlarmID(ctx context.Context, id string) {
+	s.dismissOnLeader(ctx, id)
+
 	s.alarmMu.Lock()
 	ringing := s.alarmStop != nil && s.alarmRinging == id
 	s.alarmMu.Unlock()

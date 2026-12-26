@@ -24,7 +24,8 @@ document's own `x-soundtap-internal`, where clients can read it too. The interna
 `POST /api/bluetooth/connected`, `POST /api/bluetooth/volume`, `GET /api/speaker/audio/{name}`),
 the probe a joining follower sends its leader (`GET /api/multiroom/listen-capabilities`), the
 exchange of scenes between speakers (`POST /api/scenes/sync`), the alarm the second half of
-a stereo pair hands its leader (`POST /api/alarms/ring`), the
+a stereo pair hands its leader and ends there (`POST /api/alarms/ring`,
+`DELETE /api/alarms/ring/{id}`), the
 UI and the API reference (`GET /`, `GET /manifest.webmanifest`, `GET /docs`,
 `GET /api/docs/scalar.js`), the proxy that carries every per-speaker route
 (`GET /api/devices/{id}/{rest}`, `POST /api/devices/{id}/{rest}`, `PUT /api/devices/{id}/{rest}`,
