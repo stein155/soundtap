@@ -35,6 +35,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Updates: when the phone lost the speaker's answer during an update, for example because it was locked while the speaker restarted, the page said *SoundTap couldn't be installed* while the update went on. It now follows the speaker until it is back and then says *Updated to*.
 - Updates: when the phone lost the speaker's answer and asked again only once the speaker had restarted, the page said *You’re up to date* instead of *Updated to*. It now says *Updated to* with the new version.
 - A support bundle no longer shows the Bluetooth name of a phone, which is often its owner's name, such as "iPhone van Jan". Before, the speaker's log took it over from Bluetooth's own tool when the speaker's keys played, paused or skipped music on the phone and when the speaker forgot the oldest pairing; the logs older SoundTap versions kept from earlier boots are masked too.
+- A support bundle no longer shows the Bluetooth name of a phone, which is often its owner's name, such as "iPhone van Jan". Before, the speaker's log took it over from Bluetooth's own tool when the speaker's keys played, paused or skipped music on the phone, when the speaker called a phone back or let it go after leaving Bluetooth, and when it forgot the oldest pairing; the logs older SoundTap versions kept from earlier boots are masked too.
 
 ## [v0.1.0-alpha.51] - 2026-12-25
 
