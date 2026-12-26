@@ -16,6 +16,13 @@ next to the speakers, and later other kinds of device too.
 - **Only a speaker that leads is findable.** While it has a listener, soundtapd publishes
   `_snapcast._tcp` itself as `Snapcast <name>` on port 1704 (IPv4), through the Avahi entry group
   it already holds, and withdraws it when the group ends. snapserver's own mDNS stays off.
+  A speaker whose group holds a device the owner added (not a SoundTap speaker) that was seen
+  within the hour *Other devices* lists it (`forgetAfter`) stays findable and reachable, with
+  the firewall entry and the control port below, though it leads nobody: a TV that dozed or a
+  phone whose app was closed finds it again when it comes back. Before, the group ended with
+  that device's last connection, and the speaker was gone from the app until an owner grouped
+  two speakers again. Such a device does not count as a listener, so the speaker's own sound
+  does not wait for it.
 - **Only a speaker that leads lets the home network in.** The same tick puts 1704 into the
   firewall's `snap_open` set, from the home network's addresses only and never from the setup
   network; the entry runs out 10 minutes after the speaker stops leading. The control port and
@@ -64,4 +71,5 @@ at the latest on the next 3 s tick), and again whenever the owner adds it. Namin
 `soundtap-<id>` does not make a host a speaker: soundtapd takes a client for a SoundTap speaker
 only when discovery sees speaker `<id>` at the address the client connects from, so an impostor
 is muted, listed under *Other devices* and does not keep the speaker leading. A single speaker
-that leads nothing is not findable: an owner groups two speakers first.
+that leads nothing is not findable: an owner groups two speakers first, or keeps a device added
+earlier, which holds it findable for an hour after that device was last seen.

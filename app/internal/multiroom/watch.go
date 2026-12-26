@@ -51,7 +51,7 @@ func SyncListeners(ctx context.Context, env Env) {
 	env.Active(listening)
 
 	if env.Serve != nil {
-		env.Serve(ctx, listening)
+		env.Serve(ctx, listening || KeepsFindable(status, env.LocalID))
 	}
 	// A leader keeps its anchor while it has listeners, and for AnchorHold after the last.
 	if listening && env.WantAnchor != nil {

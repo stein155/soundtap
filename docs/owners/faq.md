@@ -415,7 +415,9 @@ a speaker that leads a group lets them in, so group two speakers first.
    or mute it there.
 
 A device that is gone shows *Not connected*; *Forget* takes it off the list until it connects
-again. The speaker takes no changes from the Snapcast app itself: the app's volume, name and
+again. A device you added keeps the speaker findable while it is gone, for an hour after it was
+last seen: a TV that went to sleep, or the app closed on a phone, finds the speaker again and
+plays along when it comes back, also when it was the only device playing along. The speaker takes no changes from the Snapcast app itself: the app's volume, name and
 latency settings do nothing on the speaker, so set the volume and mute on the *Group* page. A
 phone or TV that plays ahead of or behind the speakers cannot be shifted. A computer that plays
 a little behind them can start `snapclient` with `--latency` and the milliseconds to play

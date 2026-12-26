@@ -101,6 +101,37 @@ func HasListener(status snapcast.Status, localID string, speakers Speakers) bool
 	return false
 }
 
+// KeepsFindable reports whether this speaker's group holds a device the owner added that
+// is not a SoundTap speaker (Foreign) and was seen within forgetAfter: connected, even when
+// silent, or gone at most that long. Such a speaker stays findable and reachable (Env.Serve)
+// though it leads nobody, so a TV or phone that dozed, or the Snapcast app closed, finds it
+// again and plays along when it comes back; before, it lost the speaker for good once it
+// was its only listener. It does not count as a listener (HasListener).
+func KeepsFindable(status snapcast.Status, localID string) bool {
+	localGroup, _ := FindClient(status, localID)
+	nowSec := time.Now().Unix()
+
+	for _, group := range status.Groups {
+		if localGroup == "" || group.ID != localGroup {
+			continue
+		}
+
+		for i := range group.Clients {
+			client := &group.Clients[i]
+			if client.ID == localID || !Foreign(client.ID) {
+				continue
+			}
+
+			seenSec := client.LastSeen.Sec
+			if client.Connected || seenSec > 0 && time.Duration(nowSec-seenSec)*time.Second <= forgetAfter {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
 // Foreign reports whether snapcast client id is not named as a SoundTap speaker: a Snapcast app
 // on a phone or TV, or snapclient on a computer, that connected to this speaker's server. The
 // name alone proves nothing (any snapclient can start with --hostID soundtap-x); what decides

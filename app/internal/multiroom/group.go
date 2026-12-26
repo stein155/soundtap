@@ -78,9 +78,10 @@ type Env struct {
 	// play to sound with this speaker: the part of the leader's delay its 20 ms blocks
 	// cannot hold. nil counts as zero.
 	LeaderTrim func() time.Duration
-	// Serve says, on every watch tick, whether this speaker leads (HasListener): only then
-	// is it findable and reachable for other Snapcast devices on the LAN (its _snapcast._tcp
-	// announcement and the stream port). nil when not wired.
+	// Serve says, on every watch tick, whether this speaker leads (HasListener) or keeps a
+	// device the owner added (KeepsFindable): only then is it findable and reachable for
+	// other Snapcast devices on the LAN (its _snapcast._tcp announcement and the stream
+	// port). nil when not wired.
 	Serve func(ctx context.Context, leads bool)
 }
 
