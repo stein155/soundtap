@@ -228,8 +228,9 @@ function useGateway(searching: boolean) {
     restart,
     // The first search is still within the time it has before it shows itself.
     settling: first && !settled && access !== 'denied',
-    // The speaker used last is still asked at start.
-    returning: first && !!readPref(GATEWAY_PREF) && !stale && !slow,
+    // Set up before, and the search still has its time: the speaker used last may answer, or
+    // turn up at another address (an IP change). Not once the network is refused.
+    returning: first && !!readPref(GATEWAY_PREF) && !slow && access !== 'denied',
   };
 }
 
@@ -276,8 +277,9 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
   // its time to answer.
   if (!searching || (intro === 'asked' && settling))
     return <Introduction at={intro} go={setIntro} />;
-  // Set up before: at start, the home page's skeleton while the speaker used last is asked. A
-  // search started again (Search again, the speaker lost) shows itself.
+  // Set up before: at start, the home page's skeleton while the speaker used last is looked
+  // for, also at another address. A search started again (Search again, the speaker lost)
+  // shows itself.
   if (returning) return <HomeSkeleton />;
   if (typing) return <AddressPage onBack={() => setTyping(false)} onFound={connect} />;
   if (access === 'denied') return <Denied onAddress={() => setTyping(true)} />;

@@ -114,8 +114,9 @@ const nowhere = {
 
 // The home page's first frame, before its speaker has said anything: its menu, its bar and
 // its start page with the history still loading (HomePage). A set-up app starts on it while
-// the speaker it used last is asked, so the search no longer flashes by; the search shows once
-// that speaker does not answer. Its buttons go nowhere for those few seconds.
+// the speaker it used last is looked for, also at another address, so the search no longer
+// flashes by; the search shows once no speaker answers in time. Its buttons go nowhere for
+// those few seconds.
 export function HomeSkeleton(): ReactElement {
   const mode = useNav();
   return (

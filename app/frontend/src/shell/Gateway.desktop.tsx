@@ -190,9 +190,10 @@ export function Gateway({ children }: { readonly children: ReactNode }): ReactEl
     if (onSetupNetwork(active)) return <SetupPage />;
     return <View style={{ flex: 1 }}>{children}</View>;
   }
-  // Set up before: at start, the home page's skeleton while the speaker used last is asked. A
-  // search started again (Search again, the speaker lost) shows itself.
-  if (first && readPref(GATEWAY_PREF) && !stale && !failed) return <HomeSkeleton />;
+  // Set up before: at start, the home page's skeleton while the speaker used last is looked
+  // for, also at another address (an IP change), until the search finds nothing. A search
+  // started again (Search again, the speaker lost) shows itself.
+  if (first && readPref(GATEWAY_PREF) && !failed) return <HomeSkeleton />;
   if (typing) {
     return (
       <View style={s.frame}>
