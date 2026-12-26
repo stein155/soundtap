@@ -2369,7 +2369,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description delayMs missing or outside -1000 to 1000. */
+                /** @description Malformed body, delayMs missing, or outside -1000 to 1000. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -5774,7 +5774,7 @@ export interface paths {
         put?: never;
         /**
          * Forget a Bluetooth device
-         * @description Forgets the paired device with this address, as GET /api/devices/{device}/bluetooth lists it. The body and the pairing are checked first: a malformed body is 400, and an address no paired device has is 404 at once, as is a Bluetooth speaker this speaker plays to (forgotten from its row in GET /api/devices/{device}/multiroom, without a press). Only then does it wait for a key held on the speaker. 404 too when the pairing went while it waited.
+         * @description Forgets the paired device with this address, as GET /api/devices/{device}/bluetooth lists it. The body and the pairing are checked first: a malformed body is 400, and an address no paired device has is 404 at once, as is a Bluetooth speaker this speaker plays to (forget it with DELETE /api/devices/{device}/multiroom/clients/{id}, without a press). Only then does it wait for a key held on the speaker. 404 too when the pairing went while it waited.
          */
         post: {
             parameters: {
