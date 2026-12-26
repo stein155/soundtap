@@ -61,7 +61,7 @@
   "next.open": "Depois abra <a>http://soundtap.local</a> em qualquer celular, tablet ou computador na mesma rede. As próximas atualizações são feitas pela página do próprio alto-falante.",
   "next.stuck": "Não voltou depois de dez minutos? Mantenha-o na tomada e veja <a>Quando algo dá errado</a>.",
   "s6.title": "Como voltar para a Bose",
-  "back.how": "Na página do próprio alto-falante, abra <b>Configurações → Atualizações</b>, escolha o <code>Update.stu</code> da Bose (o arquivo que você salvou) e confirme. Mantenha um botão do alto-falante pressionado por dois segundos quando ele pedir, e mantenha-o na tomada enquanto ele instala e reinicia.",
+  "back.how": "Na página do próprio alto-falante, abra <b>Configurações → Conexão e manutenção → Atualizações → Outras formas → Voltar para a Bose</b>, escolha o <code>Update.stu</code> da Bose (o arquivo que você salvou), instale-o e mantenha um botão do alto-falante pressionado por dois segundos quando ele pedir. Depois escolha <b>Reiniciar com o novo firmware</b> e mantenha um botão pressionado mais uma vez. Mantenha-o na tomada enquanto ele reinicia com o software da Bose.",
   "back.notReset": "Não é uma restauração de fábrica: o software da Bose volta, mas nem tudo o que o SoundTap gravou é removido.",
   "back.st20": "Em um SoundTouch 20, o chip de rede fica de início com o app do SoundTap; assim que o software da Bose está funcionando, ele mesmo coloca o seu de volta ali.",
   "back.rescue": "Para quando o SoundTap não inicia mais, há uma rota por pen drive embutida: ela coloca o SoundTap de volta ou leva a caixa de som de volta para a Bose. O Wireless Link não tem rota por pen drive: ele se recupera por ROM USB. O <a>guia de instalação</a> traz os detalhes.",

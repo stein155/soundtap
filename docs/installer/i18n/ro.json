@@ -61,7 +61,7 @@
   "next.open": "Apoi deschideți <a>http://soundtap.local</a> pe orice telefon, tabletă sau computer din aceeași rețea. Actualizările următoare se fac din pagina difuzorului.",
   "next.stuck": "Nu a revenit după zece minute? Lăsați-l în priză și consultați <a>Când ceva nu merge bine</a>.",
   "s6.title": "Întoarcerea la Bose",
-  "back.how": "În pagina difuzorului, deschideți <b>Setări → Actualizări</b>, alegeți fișierul <code>Update.stu</code> de la Bose (cel pe care l-ați salvat) și confirmați. Când vi se cere, țineți apăsat două secunde un buton al difuzorului și lăsați-l în priză cât timp instalează și repornește.",
+  "back.how": "În pagina difuzorului, deschideți <b>Setări → Conexiune și întreținere → Actualizări → Alte moduri → Înapoi la Bose</b>, alegeți fișierul <code>Update.stu</code> de la Bose (cel pe care l-ați salvat), instalați-l și, când vi se cere, țineți apăsat două secunde un buton al difuzorului. Apoi alegeți <b>Repornire cu noul firmware</b> și țineți apăsat încă o dată un buton. Lăsați-l în priză cât timp repornește cu software-ul Bose.",
   "back.notReset": "Nu este o resetare la setările din fabrică: software-ul Bose revine, dar nu tot ce a scris SoundTap este șters.",
   "back.st20": "La un SoundTouch 20, cipul de rețea păstrează la început aplicația SoundTap; de îndată ce software-ul Bose rulează, își pune singur înapoi acolo propria aplicație.",
   "back.rescue": "Pentru cazul în care SoundTap nu mai pornește, există o cale integrată prin stick USB: pune SoundTap înapoi sau readuce difuzorul la Bose. Wireless Link nu are cale prin stick: se recuperează prin ROM USB. <a>Ghidul de instalare</a> are detaliile.",

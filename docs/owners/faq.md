@@ -198,8 +198,9 @@ opening the speaker and holding a pad. **Alpha means: read the
 ### Can I go back to Bose's software?
 
 Yes. Download Bose's own update file for your model, choose it on the speaker's Updates page,
-confirm the return to Bose and hold a button on the speaker. No SoundTap signature is needed
-for Bose's file. On a SoundTouch 20 Bose's software then puts its own app back on the network
+confirm the return to Bose and hold a button on the speaker. Then choose *Reboot into the new
+firmware* and hold a button once more: the speaker restarts into Bose's software. No SoundTap
+signature is needed for Bose's file. On a SoundTouch 20 Bose's software then puts its own app back on the network
 processor itself, when it finds another one there; the speaker can be off the network for
 about 12 minutes meanwhile, so leave it powered and wait. Bose then comes back
 without its Wi-Fi network (Bose kept that on the network processor), so you set up Wi-Fi again

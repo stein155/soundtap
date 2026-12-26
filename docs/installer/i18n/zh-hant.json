@@ -61,7 +61,7 @@
   "next.open": "接著在同一網路中的任何手機、平板電腦或電腦上開啟 <a>http://soundtap.local</a>。之後的更新會在揚聲器自己的頁面上進行。",
   "next.stuck": "十分鐘後還沒有恢復？請保持通電，並參閱<a>發生問題時</a>。",
   "s6.title": "回到 Bose",
-  "back.how": "在揚聲器自己的頁面上開啟 <b>設定 → 更新</b>，選擇 Bose 的 <code>Update.stu</code>（您儲存的檔案）並確認。揚聲器提示時，按住它上面的一個按鈕兩秒鐘，並在它安裝和重新啟動期間保持通電。",
+  "back.how": "在揚聲器自己的頁面上開啟 <b>設定 → 連線與維護 → 更新 → 其他方式 → 回到 Bose</b>，選擇 Bose 的 <code>Update.stu</code>（您儲存的檔案）並安裝，揚聲器提示時按住它上面的一個按鈕兩秒鐘。然後選擇 <b>重新啟動進入新韌體</b>，再按住一個按鈕一次。在它重新啟動進入 Bose 軟體期間保持通電。",
   "back.notReset": "這不是恢復原廠設定：Bose 軟體會回來，但 SoundTap 寫入揚聲器的內容不會全部移除。",
   "back.st20": "在 SoundTouch 20 上，網路晶片起初會保留 SoundTap 的應用程式；Bose 軟體執行後，會自動把它自己的應用程式裝回那裡。",
   "back.rescue": "內建了 USB 隨身碟途徑，供 SoundTap 無法再啟動時使用：它可以重新裝回 SoundTap，或讓揚聲器恢復到 Bose。Wireless Link 沒有隨身碟途徑：它透過 ROM USB 恢復。詳情見<a>安裝指南</a>。",

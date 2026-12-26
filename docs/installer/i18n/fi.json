@@ -61,7 +61,7 @@
   "next.open": "Avaa sitten <a>http://soundtap.local</a> millä tahansa samassa verkossa olevalla puhelimella, tabletilla tai tietokoneella. Myöhemmät päivitykset tehdään kaiuttimen omalta sivulta.",
   "next.stuck": "Eikö kaiutin ole palannut kymmenessä minuutissa? Pidä se virrassa ja katso <a>Kun jokin menee vikaan</a>.",
   "s6.title": "Paluu Boseen",
-  "back.how": "Avaa kaiuttimen omalla sivulla <b>Asetukset → Päivitykset</b>, valitse Bosen <code>Update.stu</code> (tallentamasi tiedosto) ja vahvista. Pidä jotakin kaiuttimen painiketta painettuna kaksi sekuntia, kun kaiutin pyytää sitä, ja pidä kaiutin virrassa, kun se palauttaa ohjelmiston ja käynnistyy uudelleen.",
+  "back.how": "Avaa kaiuttimen omalla sivulla <b>Asetukset → Yhteys ja ylläpito → Päivitykset → Muut tavat → Takaisin Boseen</b>, valitse Bosen <code>Update.stu</code> (tallentamasi tiedosto), asenna se ja pidä jotakin kaiuttimen painiketta painettuna kaksi sekuntia, kun kaiutin pyytää sitä. Valitse sitten <b>Käynnistä uudella laiteohjelmistolla</b> ja pidä painiketta painettuna vielä kerran. Pidä kaiutin virrassa, kun se käynnistyy uudelleen Bosen ohjelmistoon.",
   "back.notReset": "Tämä ei ole tehdasasetusten palautus: Bosen ohjelmisto palaa, mutta aivan kaikkea SoundTapin kaiuttimeen tallentamaa ei poisteta.",
   "back.st20": "SoundTouch 20:ssä verkkopiirissä on aluksi SoundTapin sovellus; kun Bosen ohjelmisto on käynnissä, se palauttaa sinne itse oman sovelluksensa.",
   "back.rescue": "Siltä varalta, ettei SoundTap enää käynnisty, mukana on USB-tikkureitti: se palauttaa SoundTapin tai vie kaiuttimen takaisin Boseen. Wireless Linkillä ei ole tikkureittiä: se palautetaan ROM USB:n kautta. Yksityiskohdat ovat <a>asennusohjeessa</a>.",

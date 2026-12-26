@@ -61,7 +61,7 @@
   "next.open": "Open daarna <a>http://soundtap.local</a> op een telefoon, tablet of computer in hetzelfde netwerk. Latere updates krijg je via de pagina van de luidspreker zelf.",
   "next.stuck": "Na tien minuten nog niet terug? Laat de stekker erin en kijk bij <a>Als er iets misgaat</a>.",
   "s6.title": "Terug naar Bose",
-  "back.how": "Open op de pagina van de luidspreker zelf <b>Instellingen → Updates</b>, kies de <code>Update.stu</code> van Bose (het bestand dat je hebt bewaard) en bevestig. Houd een knop op de luidspreker twee seconden ingedrukt als hij daarom vraagt, en laat de stekker erin terwijl hij installeert en opnieuw opstart.",
+  "back.how": "Open op de pagina van de luidspreker zelf <b>Instellingen → Verbinding en onderhoud → Updates → Andere manieren → Terug naar Bose</b>, kies de <code>Update.stu</code> van Bose (het bestand dat je hebt bewaard), installeer hem en houd een knop op de luidspreker twee seconden ingedrukt als hij daarom vraagt. Kies daarna <b>Opnieuw opstarten met de nieuwe firmware</b> en houd nog een keer een knop ingedrukt. Laat de stekker erin terwijl hij opnieuw opstart met de software van Bose.",
   "back.notReset": "Het is geen fabrieksreset: de software van Bose komt terug, maar niet alles wat SoundTap op de luidspreker heeft gezet wordt gewist.",
   "back.st20": "Bij een SoundTouch 20 houdt de netwerkchip eerst de app van SoundTap; zodra de software van Bose draait, zet die daar zelf zijn eigen app terug.",
   "back.rescue": "Voor als SoundTap niet meer opstart, zit er een noodroute met een USB-stick in: die zet SoundTap terug of brengt de luidspreker terug naar Bose. De Wireless Link heeft geen stickroute: die herstelt via ROM-USB. In de <a>installatiehandleiding</a> staan de details.",

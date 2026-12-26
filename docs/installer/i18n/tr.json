@@ -61,7 +61,7 @@
   "next.open": "Ardından aynı ağdaki herhangi bir telefon, tablet veya bilgisayarda <a>http://soundtap.local</a> adresini açın. Sonraki güncellemeleri hoparlörün kendi sayfasından yaparsınız.",
   "next.stuck": "On dakika sonra hâlâ açılmadı mı? Prizde bırakın ve <a>Bir şeyler ters giderse</a> bölümüne bakın.",
   "s6.title": "Bose’a geri dönüş",
-  "back.how": "Hoparlörün kendi sayfasında <b>Ayarlar → Güncellemeler</b> bölümünü açın, Bose’un <code>Update.stu</code> dosyasını (kaydettiğiniz dosya) seçin ve onaylayın. Hoparlör istediğinde üzerindeki bir düğmeyi iki saniye basılı tutun; yükleme yapıp yeniden başlarken prizde bırakın.",
+  "back.how": "Hoparlörün kendi sayfasında <b>Ayarlar → Bağlantı ve bakım → Güncellemeler → Diğer yollar → Bose’a geri dön</b> bölümünü açın, Bose’un <code>Update.stu</code> dosyasını (kaydettiğiniz dosya) seçip yükleyin ve hoparlör istediğinde üzerindeki bir düğmeyi iki saniye basılı tutun. Ardından <b>Yeni yazılımla yeniden başlat</b> seçeneğini seçin ve bir düğmeyi bir kez daha basılı tutun. Bose yazılımıyla yeniden başlarken prizde bırakın.",
   "back.notReset": "Bu bir fabrika ayarlarına sıfırlama değildir: Bose yazılımı geri gelir, ancak SoundTap’in hoparlöre yazdıklarının hepsi silinmez.",
   "back.st20": "SoundTouch 20’de ağ çipinde önce SoundTap uygulaması kalır; Bose yazılımı çalışmaya başlayınca kendi uygulamasını oraya kendiliğinden geri yükler.",
   "back.rescue": "SoundTap artık başlamadığında kullanmak için yerleşik bir USB bellek yolu vardır: SoundTap’i geri koyar ya da hoparlörü Bose’a geri döndürür. Wireless Link’in USB bellek yolu yoktur: ROM USB üzerinden kurtarılır. Ayrıntılar <a>kurulum kılavuzunda</a>.",

@@ -61,7 +61,7 @@
   "next.open": "Öppna sedan <a>http://soundtap.local</a> på valfri telefon, surfplatta eller dator i samma nätverk. Senare uppdateringar gör du från högtalarens egen sida.",
   "next.stuck": "Är den inte tillbaka efter tio minuter? Låt den vara inkopplad och läs <a>När något går fel</a>.",
   "s6.title": "Vägen tillbaka till Bose",
-  "back.how": "Öppna <b>Inställningar → Uppdateringar</b> på högtalarens egen sida, välj Boses <code>Update.stu</code> (filen du sparade) och bekräfta. Håll in en knapp på högtalaren i två sekunder när den ber om det, och låt den vara inkopplad medan den installerar och startar om.",
+  "back.how": "Öppna <b>Inställningar → Anslutning och underhåll → Uppdateringar → Andra sätt → Tillbaka till Bose</b> på högtalarens egen sida, välj Boses <code>Update.stu</code> (filen du sparade), installera den och håll in en knapp på högtalaren i två sekunder när den ber om det. Välj sedan <b>Starta om med ny firmware</b> och håll in en knapp en gång till. Låt den vara inkopplad medan den startar om med Boses programvara.",
   "back.notReset": "Det är ingen fabriksåterställning: Boses programvara kommer tillbaka, men inte allt som SoundTap har lagt på högtalaren tas bort.",
   "back.st20": "På en SoundTouch 20 behåller nätverkschipet först SoundTaps app; så snart Boses programvara körs lägger den själv tillbaka sin egen där.",
   "back.rescue": "För när SoundTap inte längre startar finns en inbyggd väg med ett USB-minne: den lägger tillbaka SoundTap eller tar högtalaren tillbaka till Bose. Wireless Link har ingen USB-minnesväg: den återställs över ROM-USB. <a>Installationsguiden</a> har detaljerna.",

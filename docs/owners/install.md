@@ -365,8 +365,10 @@ You need Bose's update file for your model, the one you saved
    `.sig` file).
 3. Choose *Install firmware* and confirm with *Yes, go back to Bose firmware*, then hold a button
    on the speaker (not volume; on a SoundTouch 300 a key on its remote) for two seconds when it
-   asks.
-4. Leave it powered while it writes and restarts. It comes back with Bose's software.
+   asks. The speaker writes Bose's software and keeps running SoundTap until you restart it.
+4. Choose *Reboot into the new firmware*, confirm with *Yes, reboot* and hold a button on the
+   speaker once more.
+5. Leave it powered while it restarts. It comes back with Bose's software.
 
 What to know first:
 

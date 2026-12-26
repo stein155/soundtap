@@ -61,7 +61,7 @@
   "next.open": "Pak otevřete <a>http://soundtap.local</a> na libovolném telefonu, tabletu nebo počítači ve stejné síti. Pozdější aktualizace se instalují z vlastní stránky reproduktoru.",
   "next.stuck": "Ani po deseti minutách se neozval? Nechte ho zapojený a podívejte se na <a>Když se něco pokazí</a>.",
   "s6.title": "Cesta zpět k Bose",
-  "back.how": "Na vlastní stránce reproduktoru otevřete <b>Nastavení → Aktualizace</b>, vyberte soubor <code>Update.stu</code> od Bose (ten, který jste si uložili) a potvrďte. Až vás reproduktor vyzve, podržte na něm dvě sekundy některé tlačítko a nechte ho zapojený, dokud software Bose nenahraje zpět a nerestartuje se.",
+  "back.how": "Na vlastní stránce reproduktoru otevřete <b>Nastavení → Připojení a údržba → Aktualizace → Další způsoby → Návrat k Bose</b>, vyberte soubor <code>Update.stu</code> od Bose (ten, který jste si uložili), nainstalujte ho a až vás reproduktor vyzve, podržte na něm dvě sekundy některé tlačítko. Pak zvolte <b>Restartovat do nového firmwaru</b> a podržte tlačítko ještě jednou. Nechte reproduktor zapojený, dokud se nerestartuje do softwaru Bose.",
   "back.notReset": "Nejde o obnovení továrního nastavení: software Bose se vrátí, ale neodstraní se úplně všechno, co SoundTap do reproduktoru zapsal.",
   "back.st20": "U SoundTouch 20 zůstane v síťovém čipu nejdřív aplikace SoundTap; jakmile software Bose běží, vrátí tam sám svou vlastní.",
   "back.rescue": "Pro případ, že se SoundTap už nespustí, je vestavěná cesta přes USB flash disk: vrátí SoundTap nebo vrátí reproduktor k Bose. Wireless Link cestu přes flash disk nemá: obnovuje se přes ROM USB. Podrobnosti jsou v <a>návodu k instalaci</a>.",

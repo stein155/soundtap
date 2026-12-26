@@ -61,7 +61,7 @@
   "next.open": "Then open <a>http://soundtap.local</a> on any phone, tablet or computer on the same network. Updates later come from the speaker's own page.",
   "next.stuck": "Not back after ten minutes? Keep it powered and see <a>When something goes wrong</a>.",
   "s6.title": "The way back to Bose",
-  "back.how": "On the speaker's own page, open <b>Settings → Updates</b>, choose Bose's <code>Update.stu</code> (the file you saved) and confirm. Hold a button on the speaker for two seconds when it asks, and leave it powered while it writes and restarts.",
+  "back.how": "On the speaker's own page, open <b>Settings → Connection and maintenance → Updates → Other ways → Back to Bose</b>, choose Bose's <code>Update.stu</code> (the file you saved), install it and hold a button on the speaker for two seconds when it asks. Then choose <b>Reboot into the new firmware</b> and hold a button once more. Leave it powered while it restarts into Bose's software.",
   "back.notReset": "It is not a factory reset: Bose's software goes back, but not every byte SoundTap wrote is removed.",
   "back.st20": "On a SoundTouch 20 the network chip keeps SoundTap's app at first; Bose's software puts its own back there by itself once it runs.",
   "back.rescue": "A USB stick route is built in for when SoundTap no longer starts: it puts SoundTap back or takes the speaker back to Bose. The Wireless Link has no stick route: it recovers over ROM USB. The <a>install guide</a> has the details.",

@@ -61,7 +61,7 @@
   "next.open": "Poi apri <a>http://soundtap.local</a> su un qualsiasi telefono, tablet o computer connesso alla stessa rete. In seguito gli aggiornamenti si installano dalla pagina del diffusore.",
   "next.stuck": "Ancora niente dopo dieci minuti? Lascialo collegato alla corrente e consulta <a>Se qualcosa va storto</a>.",
   "s6.title": "Tornare a Bose",
-  "back.how": "Nella pagina del diffusore, apri <b>Impostazioni → Aggiornamenti</b>, scegli il file <code>Update.stu</code> di Bose (quello che hai salvato) e conferma. Quando te lo chiede, tieni premuto un tasto del diffusore per due secondi, e lascialo collegato alla corrente durante l’installazione e il riavvio.",
+  "back.how": "Nella pagina del diffusore, apri <b>Impostazioni → Connessione e manutenzione → Aggiornamenti → Altri modi → Torna a Bose</b>, scegli il file <code>Update.stu</code> di Bose (quello che hai salvato), installalo e, quando te lo chiede, tieni premuto un tasto del diffusore per due secondi. Poi scegli <b>Riavvia con il nuovo firmware</b> e tieni premuto un tasto ancora una volta. Lascialo collegato alla corrente mentre si riavvia con il software di Bose.",
   "back.notReset": "Non è un ripristino delle impostazioni di fabbrica: il software Bose viene rimesso, ma una parte di ciò che SoundTap ha scritto resta sul diffusore.",
   "back.st20": "Su un SoundTouch 20 il chip di rete mantiene all’inizio l’app di SoundTap; appena il software Bose è in funzione, vi rimette da solo la propria.",
   "back.rescue": "Per quando SoundTap non si avvia più c’è una via integrata con una chiavetta USB: rimette SoundTap o riporta il diffusore a Bose. Il Wireless Link non ha la via con chiavetta: si ripristina tramite ROM USB. La <a>guida all’installazione</a> riporta i dettagli.",

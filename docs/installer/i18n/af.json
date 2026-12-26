@@ -61,7 +61,7 @@
   "next.open": "Maak dan <a>http://soundtap.local</a> oop op enige foon, tablet of rekenaar op dieselfde netwerk. Latere opdaterings doen jy van die luidspreker se eie bladsy af.",
   "next.stuck": "Nie terug ná tien minute nie? Hou dit ingeprop en kyk na <a>Wanneer iets verkeerd loop</a>.",
   "s6.title": "Die pad terug na Bose",
-  "back.how": "Maak op die luidspreker se eie bladsy <b>Instellings → Opdaterings</b> oop, kies Bose se <code>Update.stu</code> (die lêer wat jy gestoor het) en bevestig. Hou ’n knoppie op die luidspreker twee sekondes lank in wanneer dit vra, en hou dit ingeprop terwyl dit die sagteware terugsit en herbegin.",
+  "back.how": "Maak op die luidspreker se eie bladsy <b>Instellings → Verbinding en onderhoud → Opdaterings → Ander maniere → Terug na Bose</b> oop, kies Bose se <code>Update.stu</code> (die lêer wat jy gestoor het), installeer dit en hou ’n knoppie op die luidspreker twee sekondes lank in wanneer dit vra. Kies dan <b>Herbegin met die nuwe fermware</b> en hou weer ’n knoppie in. Hou dit ingeprop terwyl dit in Bose se sagteware herbegin.",
   "back.notReset": "Dit is nie ’n fabrieksterugstelling nie: Bose se sagteware kom terug, maar nie alles wat SoundTap op die luidspreker gesit het, word verwyder nie.",
   "back.st20": "Op ’n SoundTouch 20 hou die netwerkskyfie eers SoundTap se app; sodra Bose se sagteware loop, sit dit self sy eie app daar terug.",
   "back.rescue": "Vir wanneer SoundTap nie meer begin nie, is ’n USB-stokkie-roete ingebou: dit sit SoundTap terug of neem die luidspreker terug na Bose. Die Wireless Link het geen stokkie-roete nie: dit herstel oor ROM-USB. Die <a>installasiegids</a> het die besonderhede.",

@@ -61,7 +61,7 @@
   "next.open": "Nato v katerem koli telefonu, tablici ali računalniku v istem omrežju odprite <a>http://soundtap.local</a>. Poznejše posodobitve namestite na strani samega zvočnika.",
   "next.stuck": "Zvočnika po desetih minutah še ni nazaj? Pustite ga priključenega na elektriko in si oglejte <a>Ko gre kaj narobe</a>.",
   "s6.title": "Vrnitev na Bose",
-  "back.how": "Na strani samega zvočnika odprite <b>Nastavitve → Posodobitve</b>, izberite datoteko <code>Update.stu</code> družbe Bose (tisto, ki ste jo shranili) in potrdite. Ko zvočnik to zahteva, dve sekundi držite gumb na njem in ga pustite priključenega na elektriko, dokler namešča in se znova zaganja.",
+  "back.how": "Na strani samega zvočnika odprite <b>Nastavitve → Povezava in vzdrževanje → Posodobitve → Drugi načini → Nazaj na Bose</b>, izberite datoteko <code>Update.stu</code> družbe Bose (tisto, ki ste jo shranili), jo namestite in ko zvočnik to zahteva, dve sekundi držite gumb na njem. Nato izberite <b>Znova zaženi z novo programsko opremo</b> in še enkrat držite gumb. Pustite ga priključenega na elektriko, dokler se znova zaganja s programsko opremo Bose.",
   "back.notReset": "To ni ponastavitev na tovarniške nastavitve: programska oprema Bose se vrne, vendar se ne odstrani vse, kar je na zvočnik zapisal SoundTap.",
   "back.st20": "Pri SoundTouch 20 omrežni čip najprej obdrži aplikacijo SoundTap; ko programska oprema Bose začne delovati, nanj sama vrne svojo.",
   "back.rescue": "Za primer, ko se SoundTap ne zažene več, je vgrajena pot z USB-ključem: vrne SoundTap ali zvočnik vrne na Bose. Wireless Link poti s ključem nima: obnovi se prek ROM USB. Podrobnosti so v <a>navodilih za namestitev</a>.",
