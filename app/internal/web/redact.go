@@ -367,10 +367,13 @@ func (r *redactor) scrub(text string) string {
 // bluetoothctl names a device after its owner ("iPhone van Jan"): in its prompt while one is
 // connected, and in the lines that add, drop or rename one. bt-ctl.sh of older firmware wrote
 // that into the log, and init keeps the last three boots' logs. The address in front of a name
-// is a placeholder by the time these run.
+// is a placeholder by the time these run. On a speaker the tags are coloured, the escape raw or
+// written by syslogd as ^[.
+const btctlColour = `(?:(?:\x1b|\^\[)\[[0-9;]*m)?`
+
 var (
-	btctlName = regexp.MustCompile(`(\[(?:NEW|DEL)\] Device <mac-\d+> |` +
-		`\[CHG\] Device <mac-\d+> (?:Name|Alias): )[^\n]+`)
+	btctlName = regexp.MustCompile(`(\[` + btctlColour + `(?:NEW|DEL)` + btctlColour + `\] Device <mac-\d+> |` +
+		`\[` + btctlColour + `CHG` + btctlColour + `\] Device <mac-\d+> (?:Name|Alias): )[^\n]+`)
 	btctlPrompt = regexp.MustCompile(`\[([^\[\]\n]{1,248})\]([>#] )`)
 )
 
