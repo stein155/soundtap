@@ -50,7 +50,7 @@ const pl: Messages = {
   check_wifi: 'Sygnał Wi-Fi jest słaby, więc muzyka może czasem się zatrzymywać.',
   checkDo_wifi: 'Przenieś głośnik bliżej routera albo wybierz silniejszą sieć.',
   check_clock:
-    'Głośnik nie pobrał jeszcze czasu z internetu. Dopóki go nie pobierze, alarmy nie zadzwonią, a aktualizacji nie da się znaleźć.',
+    'Głośnik nie pobrał jeszcze czasu z internetu. Dopóki go nie pobierze, budziki nie zadzwonią, a aktualizacji nie da się znaleźć.',
   checkDo_clock: 'Sprawdź, czy sieć Wi-Fi ma dostęp do internetu.',
   check_update: 'Nowszy SoundTap jest gotowy.',
   checkDo_update: 'Zainstaluj go na stronie Aktualizacje.',
