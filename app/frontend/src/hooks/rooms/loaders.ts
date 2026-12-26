@@ -7,6 +7,7 @@ import { byName } from '../../lib/rooms';
 import type { SpeakerDevice } from '../../lib/types';
 import {
   UNLISTED,
+  noteAlarm,
   speakerArg,
   type HouseholdRef,
   type Leaders,
@@ -91,8 +92,14 @@ async function readSpeaker(
 // Who follows whom among `list`, from each leader's snapserver and each speaker's own word
 // on whom it follows, or, where given, from what the stream said (`pushed`). A follower kept
 // in its group's standby is not connected to its leader's snapserver: only its own word keeps
-// it in the group. `unread` are the speakers whose read failed.
-async function readGroups(list: SpeakerDevice[], from: GroupsFrom, pushed: Pushed | null) {
+// it in the group, and not while that leader plays its alarm (`alarms`), which wakes its own
+// room only. `unread` are the speakers whose read failed.
+async function readGroups(
+  list: SpeakerDevice[],
+  from: GroupsFrom,
+  pushed: Pushed | null,
+  alarms: ReadonlySet<string>
+) {
   const known = new Set(list.map((d) => d.id));
   const next: Leaders = {};
   const own: Leaders = {};
@@ -111,7 +118,7 @@ async function readGroups(list: SpeakerDevice[], from: GroupsFrom, pushed: Pushe
     })
   );
   // A leader's snapserver says who plays along now; a follower's own word only fills in.
-  for (const [f, l] of Object.entries(own)) if (!(f in next)) next[f] = l;
+  for (const [f, l] of Object.entries(own)) if (!(f in next) && !alarms.has(l)) next[f] = l;
   // A speaker that follows cannot also lead; if two answers disagree (a follower that
   // just moved), the one that is itself followed keeps its own stream.
   // Decided in key order: a leader dropped earlier no longer counts as followed.
@@ -161,29 +168,6 @@ export function useRoomLoaders(householdRef: HouseholdRef, set: RoomSetters): Ro
     setLoaded(true);
   }, [householdRef, setDevices, setLoaded]);
 
-  // Each online speaker's now-playing and volume, landing per speaker as it answers.
-  const loadState = useCallback(async () => {
-    const { live, pushed, skip, stateSeq } = householdRef.current;
-    const list = householdRef.current.devices.filter(
-      (d) => d.online && d.id !== skip && !(live && pushed.has(d.id))
-    );
-    await Promise.all(
-      list.map(async (d) => {
-        const { id } = d;
-        const seq = (stateSeq[id] ?? 0) + 1;
-        stateSeq[id] = seq;
-        const speaker = speakerArg(d);
-        const [now, volume] = await Promise.all([getNowPlaying(speaker), getVolume(speaker)]);
-        if (seq !== stateSeq[id]) return;
-        // A reading that failed keeps the last known one rather than showing 0 or idle.
-        setState((prev: RoomStates) => ({
-          ...prev,
-          [id]: { now: now ?? prev[id]?.now ?? null, volume: volume ?? prev[id]?.volume ?? 0 },
-        }));
-      })
-    );
-  }, [householdRef, setState]);
-
   const loadGroups = useCallback(
     async (from: GroupsFrom = 'poll') => {
       householdRef.current.groupsSeq += 1;
@@ -194,7 +178,7 @@ export function useRoomLoaders(householdRef: HouseholdRef, set: RoomSetters): Ro
       const { live, pushedFollowers, pushedLeaders } = householdRef.current;
       const pushed =
         live && from !== 'ask' ? { followers: pushedFollowers, leaders: pushedLeaders } : null;
-      const read = await readGroups(list, from, pushed);
+      const read = await readGroups(list, from, pushed, householdRef.current.alarms);
       if (seq !== householdRef.current.groupsSeq) return;
       setLeaders((prev) => {
         const out = withUnread(prev, read);
@@ -209,6 +193,31 @@ export function useRoomLoaders(householdRef: HouseholdRef, set: RoomSetters): Ro
     },
     [householdRef, setLeaders]
   );
+
+  // Each online speaker's now-playing and volume, landing per speaker as it answers.
+  const loadState = useCallback(async () => {
+    const { live, pushed, skip, stateSeq } = householdRef.current;
+    const list = householdRef.current.devices.filter(
+      (d) => d.online && d.id !== skip && !(live && pushed.has(d.id))
+    );
+    await Promise.all(
+      list.map(async (d) => {
+        const { id } = d;
+        const seq = (stateSeq[id] ?? 0) + 1;
+        stateSeq[id] = seq;
+        const speaker = speakerArg(d);
+        const [now, volume] = await Promise.all([getNowPlaying(speaker), getVolume(speaker)]);
+        if (seq !== stateSeq[id]) return;
+        // A leader's alarm takes its parked followers out of the group, and its end back in.
+        if (noteAlarm(householdRef.current, id, now)) void loadGroups();
+        // A reading that failed keeps the last known one rather than showing 0 or idle.
+        setState((prev: RoomStates) => ({
+          ...prev,
+          [id]: { now: now ?? prev[id]?.now ?? null, volume: volume ?? prev[id]?.volume ?? 0 },
+        }));
+      })
+    );
+  }, [householdRef, setState, loadGroups]);
 
   return { loadDevices, loadState, loadGroups };
 }

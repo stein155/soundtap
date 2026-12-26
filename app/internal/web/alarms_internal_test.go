@@ -540,6 +540,12 @@ func TestAlarmSaysItRingsWhileItsSourcePlays(t *testing.T) {
 			t.Fatalf("now playing says alarm %v, AlarmSounds %v", playing.Alarm, sounds)
 		}
 
+		// The live stream says the same: the pages keep a parked follower out of the group
+		// by it.
+		if snap, ok := srv.pollState(t.Context()); !ok || snap.Now.Alarm != playing.Alarm {
+			t.Fatalf("/api/now says alarm %v, /api/events %+v", playing.Alarm, snap.Now)
+		}
+
 		return playing.Alarm
 	}
 

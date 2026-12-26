@@ -3,7 +3,13 @@
 
 import { useCallback, useEffect } from 'react';
 import { subscribeHousehold, type HouseholdState } from '../../lib/events';
-import { forgetStream, type Household, type HouseholdRef, type RoomSetters } from './household';
+import {
+  forgetStream,
+  noteAlarm,
+  type Household,
+  type HouseholdRef,
+  type RoomSetters,
+} from './household';
 import type { RoomLoaders as Loaders } from './loaders';
 
 // Room state, groups and the device list are polled only while the household stream is
@@ -66,14 +72,23 @@ export function usePolling(
   }, [householdRef, visible, refresh, loadDevices, loadState, loadGroups]);
 }
 
-// Records what a push says about groups, and whether they need working out again.
-function pushedGroup(household: Household, key: string, s: HouseholdState): boolean {
+// Records what a push of speaker `id` says about groups, and whether they need working out
+// again. Also of the room the page follows live: its alarm takes its parked followers out.
+function pushedGroup(
+  household: Household,
+  who: { id?: string | undefined; self: boolean },
+  id: string | undefined,
+  s: HouseholdState
+): boolean {
+  const rang = id !== undefined && noteAlarm(household, id, s.now);
+  if (who.id === undefined && !who.self) return rang;
+  const key = who.id ?? '';
   // From nothing known to following none is no news.
   const leader = s.leader ?? '';
   const moved = (household.pushedLeaders[key] ?? '') !== leader;
   household.pushedLeaders[key] = leader;
   if (s.followers) household.pushedFollowers[key] = s.followers;
-  return s.followers !== undefined || moved;
+  return rang || s.followers !== undefined || moved;
 }
 
 // The household stream. Open only while the page is on screen; closing it hands state back
@@ -98,9 +113,8 @@ export function useHouseholdStream(
           household.devicesWant = s.devices;
           void loadDevices().then(async () => loadGroups('push'));
         }
-        if ((who.id !== undefined || who.self) && pushedGroup(household, who.id ?? '', s))
-          void loadGroups('push');
         const id = who.id ?? (who.self ? household.devices.find((d) => d.self)?.id : undefined);
+        if (pushedGroup(household, who, id, s)) void loadGroups('push');
         if (!id || id === household.skip) return;
         household.pushed.add(id);
         // A poll in flight for this room predates this push.

@@ -45,6 +45,9 @@ export interface Household {
   pushedFollowers: Record<string, string[]>;
   // And the address of the speaker each one follows, keyed the same way; '' for none.
   pushedLeaders: Record<string, string>;
+  // The speakers, by id, that last said they play what their ringing alarm started. An alarm
+  // wakes its own room only: a follower parked in its group's standby stays out of it.
+  alarms: Set<string>;
   // `devicesWant` is the newest revision announced, `devicesRev` the one a read confirmed.
   devicesRev: string | undefined;
   devicesWant: string | undefined;
@@ -75,6 +78,7 @@ export function useHousehold(devices: SpeakerDevice[], skip: string | null): Hou
     pushed: new Set(),
     pushedFollowers: {},
     pushedLeaders: {},
+    alarms: new Set(),
     devicesRev: undefined,
     devicesWant: undefined,
     devicesRead: false,
@@ -92,6 +96,23 @@ export function forgetStream(household: Household): void {
   household.pushed.clear();
   household.pushedFollowers = {};
   household.pushedLeaders = {};
+  // The selected room's alarm is only ever pushed: kept, it would outlast the alarm's end.
+  household.alarms.clear();
   household.devicesRev = undefined;
   household.devicesWant = undefined;
+}
+
+// Records whether speaker id plays what its alarm started, from what it plays now; true when
+// that changed, so the groups are worked out again. A read that failed says nothing.
+export function noteAlarm(
+  household: Household,
+  id: string,
+  now: NowPlaying | null | undefined
+): boolean {
+  if (!now) return false;
+  const ringing = now.alarm === true;
+  if (household.alarms.has(id) === ringing) return false;
+  if (ringing) household.alarms.add(id);
+  else household.alarms.delete(id);
+  return true;
 }

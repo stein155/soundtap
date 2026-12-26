@@ -106,6 +106,13 @@ describe('normalizeNowPlaying', () => {
     });
   });
 
+  it('keeps that what plays is the alarm, which an older speaker does not say', () => {
+    expect(normalizeNowPlaying({ source: 'TUNEIN', station: 'Jazz', alarm: true })?.alarm).toBe(
+      true
+    );
+    expect(normalizeNowPlaying({ source: 'TUNEIN', station: 'Jazz' })).not.toHaveProperty('alarm');
+  });
+
   it('falls back to the track for the station name and null tuneInId', () => {
     const np = normalizeNowPlaying({ source: 'TUNEIN', track: 'Only Track' });
     expect(np).toMatchObject({ stationName: 'Only Track', tuneInId: null });

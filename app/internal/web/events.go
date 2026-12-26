@@ -305,6 +305,7 @@ func (s *Server) pollState(ctx context.Context) (snapshot, bool) {
 	}
 
 	s.enrichNow(playing) //nolint:contextcheck // the metadata refresh runs on its own, past this poll
+	playing.Alarm = s.alarmSoundsFor(playing.Source)
 
 	snap := snapshot{Now: playing}
 

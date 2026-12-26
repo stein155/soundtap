@@ -26,6 +26,7 @@ interface RawNowPlaying {
   failed?: unknown;
   failReason?: unknown;
   podcast?: unknown;
+  alarm?: unknown;
 }
 
 function podcastOf(raw: unknown): NowPlaying['podcast'] {
@@ -61,6 +62,7 @@ export function normalizeNowPlaying(np: unknown): NowPlaying | null {
     podcast,
     failed: raw.failed === true,
     ...(raw.failed === true ? { failReason: clean(raw.failReason) } : {}),
+    ...(raw.alarm === true ? { alarm: true } : {}),
   };
 }
 

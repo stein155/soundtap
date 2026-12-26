@@ -473,6 +473,145 @@ describe('useRooms state polls', () => {
     await waitFor(() => expect(result.current.leaders).toEqual({}));
   });
 
+  // An alarm wakes its own room only: a follower parked in its group's standby stays there
+  // while the leader plays what the alarm started, so it is no part of that group.
+  it('leaves a parked follower out of a leader whose alarm plays', async () => {
+    vi.mocked(api.getDevices)
+      .mockReset()
+      .mockResolvedValue([
+        { id: 'a', name: 'A', ip: '10.0.0.1', model: 'ST10', online: true, self: true },
+        { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+      ]);
+    vi.mocked(api.getMultiroom).mockReset().mockResolvedValue([]);
+    // The leader is the room the page follows live, as it is once picked.
+    const { result } = renderHook(() => useRooms('a'));
+    await waitFor(() => expect(result.current.rooms).toHaveLength(2));
+    const h = must(
+      vi.mocked(events.subscribeHousehold).mock.calls.at(-1),
+      'a household subscription'
+    )[0];
+    const radio = nowPlaying({ stationName: 'Jazz', playStatus: 'PLAY_STATE' });
+    await act(async () => {
+      h.onOpen?.();
+      h.onState({ self: true }, { followers: [], now: { standby: true } });
+      h.onState(
+        { id: 'b', self: false },
+        { followers: [], leader: '10.0.0.1', now: { standby: true } }
+      );
+    });
+    await waitFor(() => expect(result.current.leaders).toEqual({ b: 'a' }));
+    await act(async () => {
+      h.onState({ self: true }, { followers: [], now: { ...radio, alarm: true } });
+    });
+    await waitFor(() => expect(result.current.leaders).toEqual({}));
+    // Another source, or standby, ends the alarm's hold: the group stands again.
+    await act(async () => {
+      h.onState({ self: true }, { followers: [], now: { standby: true } });
+    });
+    await waitFor(() => expect(result.current.leaders).toEqual({ b: 'a' }));
+  });
+
+  it("forgets a leader's alarm when the stream that told it drops", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(api.getDevices)
+        .mockReset()
+        .mockResolvedValue([
+          { id: 'a', name: 'A', ip: '10.0.0.1', model: 'ST10', online: true, self: true },
+          { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+        ]);
+      vi.mocked(api.getMultiroom)
+        .mockReset()
+        .mockImplementation(async (speaker) =>
+          speaker === 'a'
+            ? [
+                multiroomClient({ deviceId: 'a', current: true, connected: true }),
+                multiroomClient({ deviceId: 'b', connected: false }),
+              ]
+            : [multiroomClient({ deviceId: 'b', current: true, leaderDeviceId: 'a' })]
+        );
+      // The leader is the room the page follows live: only the stream says what it plays.
+      const { result } = renderHook(() => useRooms('a'));
+      await waitFor(() => expect(result.current.leaders).toEqual({ b: 'a' }));
+      const h = must(
+        vi.mocked(events.subscribeHousehold).mock.calls.at(-1),
+        'a household subscription'
+      )[0];
+      const radio = nowPlaying({ stationName: 'Jazz', playStatus: 'PLAY_STATE', alarm: true });
+      await act(async () => {
+        h.onOpen?.();
+        h.onState({ self: true }, { followers: [], now: radio });
+      });
+      await waitFor(() => expect(result.current.leaders).toEqual({}));
+      // The alarm may end while nothing tells: the polled groups stand again.
+      act(() => h.onError?.());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30000);
+      });
+      expect(result.current.leaders).toEqual({ b: 'a' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a follower that joined by hand in a leader whose alarm plays', async () => {
+    vi.mocked(api.getDevices)
+      .mockReset()
+      .mockResolvedValue([
+        { id: 'a', name: 'A', ip: '10.0.0.1', model: 'ST10', online: true, self: true },
+        { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+      ]);
+    vi.mocked(api.getMultiroom).mockReset().mockResolvedValue([]);
+    const { result } = renderHook(() => useRooms(null));
+    await waitFor(() => expect(result.current.rooms).toHaveLength(2));
+    const h = must(
+      vi.mocked(events.subscribeHousehold).mock.calls.at(-1),
+      'a household subscription'
+    )[0];
+    const radio = nowPlaying({ stationName: 'Jazz', playStatus: 'PLAY_STATE', alarm: true });
+    await act(async () => {
+      h.onOpen?.();
+      h.onState({ self: true }, { followers: ['b'], now: radio });
+      h.onState({ id: 'b', self: false }, { followers: [], leader: '10.0.0.1' });
+    });
+    await waitFor(() => expect(result.current.leaders).toEqual({ b: 'a' }));
+  });
+
+  it('leaves a parked follower out of a polled leader whose alarm plays', async () => {
+    vi.mocked(api.getDevices)
+      .mockReset()
+      .mockResolvedValue([
+        { id: 'a', name: 'A', ip: '10.0.0.1', model: 'ST10', online: true, self: true },
+        { id: 'b', name: 'B', ip: '10.0.0.2', model: 'ST20', online: true, self: false },
+      ]);
+    vi.mocked(api.getMultiroom)
+      .mockReset()
+      .mockImplementation(async (speaker) =>
+        speaker === 'a'
+          ? [
+              multiroomClient({ deviceId: 'a', current: true, connected: true }),
+              multiroomClient({ deviceId: 'b', connected: false }),
+            ]
+          : [multiroomClient({ deviceId: 'b', current: true, leaderDeviceId: 'a' })]
+      );
+    vi.mocked(api.getNowPlaying)
+      .mockReset()
+      .mockImplementation(async (speaker) =>
+        speaker === 'a'
+          ? nowPlaying({ stationName: 'Jazz', playStatus: 'PLAY_STATE', alarm: true })
+          : { standby: true }
+      );
+    const { result } = renderHook(() => useRooms(null));
+    await waitFor(() => expect(result.current.rooms[0]?.now?.alarm).toBe(true));
+    await waitFor(() => expect(api.getMultiroom).toHaveBeenCalledWith('b'));
+    await act(async () => {
+      await new Promise((r) => {
+        setTimeout(r, 50);
+      });
+    });
+    expect(result.current.leaders).toEqual({});
+  });
+
   it('keeps a group change shown while the follower is still connecting', async () => {
     vi.mocked(api.getDevices)
       .mockReset()

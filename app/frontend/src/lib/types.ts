@@ -27,6 +27,7 @@ export interface NowPlaying {
   podcast?: { feed: string; episode: string } | undefined; // the episode that plays
   failed?: boolean; // this selection ended without ever playing
   failReason?: string; // why a failed selection failed, in a few words
+  alarm?: boolean; // what plays is what this speaker's ringing alarm started, or its tone
 }
 
 // One recently-played entry. location is empty for non-replayable sources

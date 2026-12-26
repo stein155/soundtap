@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- Home and Group pages, in the web page and the apps: while an alarm plays on a speaker that leads a group kept in standby, the other speakers of that group now show as rooms of their own, in standby. Before, the pages showed them in the group, as if they played along with the alarm, although they stay off until you pick something else to play; switching one off there took it out of the group.
+
 ## [v0.1.0-alpha.54] - 2026-12-26
 ### Removed
 
