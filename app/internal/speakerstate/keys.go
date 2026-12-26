@@ -236,8 +236,10 @@ func (s *Speaker) volumeKeyLocked(key string) func() {
 
 		return s.onPlayChange
 	case key == keyVolumeUp:
+		s.volumeKeys++
 		s.volume = clamp(s.volume+1, 0, s.topLocked())
 	default:
+		s.volumeKeys++
 		s.volume = clamp(s.volume-1, 0, s.topLocked())
 	}
 

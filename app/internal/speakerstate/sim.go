@@ -216,6 +216,9 @@ type Speaker struct {
 	origin speaker.Origin
 	// volumeOrigin is what the last volume or mute change came from (StatusSnapshot).
 	volumeOrigin string
+	// volumeKeys counts the volume key steps, those at the top or bottom included
+	// (StatusSnapshot).
+	volumeKeys uint64
 	// sourceOrigin is what the last change of source came from (StatusSnapshot).
 	sourceOrigin string
 	log          *slog.Logger // nil logs to slog.Default
@@ -319,6 +322,9 @@ type StatusSnapshot struct {
 	// VolumeOrigin is what the last volume or mute change came from, as speaker.WithOrigin
 	// named it ("" for none), so the ST20's panel can leave out the changes nobody made.
 	VolumeOrigin string
+	// VolumeKeys counts the volume key steps, a step that changes nothing at the top or the
+	// bottom of the range included: the ST20's panel shows the level for each.
+	VolumeKeys uint64
 	// SourceOrigin is what the last change of source or of what it plays came from, named
 	// the same way, and Selection counts those changes: a follower leaves its group's
 	// standby only for something picked on it.
@@ -409,6 +415,7 @@ func (s *Speaker) statusLocked() StatusSnapshot {
 		TransportAck: time.Now().Before(s.transportAckUntil),
 		IP:           s.IP,
 		VolumeOrigin: s.volumeOrigin,
+		VolumeKeys:   s.volumeKeys,
 		SourceOrigin: s.sourceOrigin,
 		Selection:    s.selectionGen,
 	}

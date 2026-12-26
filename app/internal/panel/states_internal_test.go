@@ -5,6 +5,7 @@ package panel
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/png"
 	"os"
@@ -1214,6 +1215,121 @@ func TestSleepFadeShowsNoVolumeOverlay(t *testing.T) {
 
 	if !shown() {
 		t.Fatal("no volume overlay for a change made by hand")
+	}
+}
+
+// An alarm's fade-in turns the level up a step at a time for minutes: no volume screen
+// lights the panel for each step. A change made by hand while it rings still shows.
+func TestAlarmFadeShowsNoVolumeOverlay(t *testing.T) {
+	t.Parallel()
+
+	seen := seenStatus{volume: -1}
+	front := New(time.Second)
+
+	shown := func() bool {
+		f, _ := front.Current(time.Now())
+
+		return f != nil
+	}
+
+	var status speakerstate.StatusSnapshot
+
+	status.Volume = 10
+	seen.overlays(front, &status)
+
+	for level := 11; level < 15; level++ {
+		status.Volume, status.VolumeOrigin = level, "alarm"
+		seen.overlays(front, &status)
+	}
+
+	if shown() {
+		t.Fatal("volume overlay shown for the alarm's fade-in")
+	}
+
+	status.Volume, status.VolumeOrigin = 12, "key"
+	seen.overlays(front, &status)
+
+	if !shown() {
+		t.Fatal("no volume overlay for a key pressed while the alarm rings")
+	}
+}
+
+// A volume key at the top of the range changes nothing, but it shows the level as every
+// other step does: else the owner cannot tell the key from a broken one.
+func TestVolumeKeyAtTheTopShowsTheLevel(t *testing.T) {
+	t.Parallel()
+
+	spk := speakerstate.New()
+
+	err := spk.SetVolume(t.Context(), 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	seen := seenStatus{volume: -1}
+	front := New(time.Second)
+
+	look := func() bool {
+		status := spk.StatusSnapshot()
+		status.Standby = false
+		seen.overlays(front, &status)
+
+		f, _ := front.Current(time.Now())
+
+		return f != nil
+	}
+
+	look() // the first look only learns the level
+
+	if look() {
+		t.Fatal("volume overlay with no key pressed")
+	}
+
+	spk.ApplyKey("VOLUME_UP")
+
+	if !look() {
+		t.Fatalf("VOLUME_UP at %d showed no volume overlay", spk.StatusSnapshot().Volume)
+	}
+}
+
+// A preset key on the second half of a stereo pair plays the leader's preset: the overlay
+// names that one, not the preset this half keeps of its own.
+func TestPairHalfNamesTheLeadersPreset(t *testing.T) {
+	t.Parallel()
+
+	spk := speakerstate.New()
+
+	err := spk.StorePreset(t.Context(), 3, "TUNEIN", "stationurl", "/station/s1", "Own FM", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	front := New(time.Second)
+	front.LeaderPresets = func(context.Context) ([]speaker.Preset, bool) {
+		return []speaker.Preset{{Slot: 3, Name: "Leader FM", Location: "/station/s2"}}, true
+	}
+
+	wired := -1
+	front.refresh(t.Context(), spk, &npInfo{}, &wired, false)
+	front.PresetTapped(3)
+
+	overlay, _ := front.Current(time.Now())
+	if overlay == nil {
+		t.Fatal("no preset overlay")
+	}
+
+	want := screen.Preset(Text("PRESET"), 3, "Leader FM").Pix(fullLevel)
+	if !bytes.Equal(overlay().Pix(fullLevel), want) {
+		t.Fatal("preset overlay does not name the leader's preset 3")
+	}
+
+	front.LeaderPresets = func(context.Context) ([]speaker.Preset, bool) { return nil, false }
+	front.refresh(t.Context(), spk, &npInfo{}, &wired, false)
+	front.PresetTapped(3)
+
+	overlay, _ = front.Current(time.Now())
+	if !bytes.Equal(overlay().Pix(fullLevel), screen.Preset(Text("PRESET"), 3, "Own FM").Pix(fullLevel)) {
+		t.Fatal("a speaker outside a pair does not name its own preset")
 	}
 }
 

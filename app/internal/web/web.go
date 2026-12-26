@@ -238,6 +238,7 @@ type Server struct {
 	airplayArt     http.Handler            // the cover AirPlay plays; nil = none kept
 	recentArtTried sync.Map                // recent station locations whose logo was looked up
 	presetArtTried sync.Map                // preset station ids whose logo was looked up
+	leaderPresets  leaderPresetCache       // the presets of a pair's leader (LeaderPresets)
 	favoritesStore *favorites.Store        // saved favorites
 	podcasts       *podcasts.Service       // the household's podcasts
 	podcastSync    *podcastSync            // tells the other speakers what changed of them

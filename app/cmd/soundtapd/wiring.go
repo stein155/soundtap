@@ -676,6 +676,8 @@ func startPanel(ctx context.Context, wiring *audioWiring, pack *batteryPack) {
 		}
 	}
 
+	frontPanel.LeaderPresets = webSrv.LeaderPresets // before Run, which reads it every second
+
 	goSafe("display", func() { frontPanel.Run(ctx, speaker, disp, log.With("comp", "oled")) })
 	goSafe("clockScreen", func() {
 		panel.RunClockScreen(ctx, disp, func() settings.Display { return set.Get().Display }, log.With("comp", "clock"))

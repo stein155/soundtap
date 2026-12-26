@@ -180,7 +180,12 @@ func (s *Server) StoreOnLeader(ctx context.Context, key string) (bool, error) {
 		return false, err
 	}
 
-	return answer.Stored != nil && *answer.Stored, nil
+	stored := answer.Stored != nil && *answer.Stored
+	if stored {
+		s.forgetLeaderPresets()
+	}
+
+	return stored, nil
 }
 
 // leaderKey posts payload to path on the leader, and decodes its answer into answer when

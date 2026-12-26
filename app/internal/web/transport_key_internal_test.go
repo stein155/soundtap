@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/settings"
 )
@@ -329,5 +330,57 @@ func TestOldLeaderPressesNoStore(t *testing.T) {
 	stored, err := follower.StoreOnLeader(t.Context(), "PRESET_3")
 	if stored || err == nil || len(paths) != 1 || paths[0] != "/api/key/store" {
 		t.Fatalf("stored %v, err %v, asked %v", stored, err, paths)
+	}
+}
+
+// Half of a stereo pair names its leader's presets, which its preset keys play; any other
+// speaker has none to name. The read never waits on the leader.
+func TestPairHalfReadsItsLeadersPresets(t *testing.T) {
+	t.Parallel()
+
+	leader, lsp, _ := radioServer(t)
+	srv := httptest.NewServer(leader.Handler())
+	t.Cleanup(srv.Close)
+
+	leaderURL, _ := url.Parse(srv.URL)
+	follower, _, _ := radioServer(t)
+	ctx := t.Context()
+
+	err := lsp.StorePreset(ctx, 3, "TUNEIN", "stationurl", "/station/s2", "Twee", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = follower.setFollow(leaderURL.Host, "leader")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, ok := follower.LeaderPresets(ctx); ok {
+		t.Fatal("a plain follower names its leader's presets")
+	}
+
+	err = follower.settings.SetChannel("right")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+
+	for {
+		presets, ok := follower.LeaderPresets(ctx)
+		if ok {
+			if len(presets) != 1 || presets[0].Slot != 3 || presets[0].Name != "Twee" {
+				t.Fatalf("leader's presets: %+v", presets)
+			}
+
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatal("the leader's presets never came")
+		}
+
+		time.Sleep(10 * time.Millisecond)
 	}
 }

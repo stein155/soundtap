@@ -78,6 +78,10 @@ type Panel struct {
 	// Battery, when set, is the pack's level and whether it charges, for the status bar; ok
 	// is false while there is no reading. The Portable sets it.
 	Battery func() (level int, charging, ok bool)
+	// LeaderPresets, when set, is the presets of the leader this half of a stereo pair
+	// follows; ok is false on any other speaker. A preset key on that half plays the
+	// leader's preset, so the overlay names the leader's.
+	LeaderPresets func(ctx context.Context) (presets []speaker.Preset, ok bool)
 
 	holdToStore time.Duration // how long a preset key is held to store
 	// channel is the stored channel ("left", "right", ...): half of a stereo pair puts
@@ -495,6 +499,12 @@ func (p *Panel) readNowPlaying(ctx context.Context, spk *speakerstate.Speaker, l
 		out.presets = presets
 	}
 
+	if p.LeaderPresets != nil {
+		if leader, ok := p.LeaderPresets(ctx); ok {
+			out.presets = leader
+		}
+	}
+
 	info, err := spk.Info(ctx)
 	if err == nil && info != nil {
 		out.room = info.Name
@@ -515,19 +525,29 @@ func panelTickFor(standby bool) time.Duration {
 // seenStatus is the status the last tick saw, to show an overlay when it changes.
 type seenStatus struct {
 	volume                int
+	volumeKeys            uint64
 	muted, empty, standby bool
 }
 
-// sleepFadeOrigin is the origin of the sleep timer's fade steps (speaker.WithOrigin).
-const sleepFadeOrigin = "sleep"
+// The origins (speaker.WithOrigin) of the sleep timer's fade steps and of an alarm's
+// fade-in and level.
+const (
+	sleepFadeOrigin = "sleep"
+	alarmOrigin     = "alarm"
+)
 
 func (s *seenStatus) overlays(front *Panel, status *speakerstate.StatusSnapshot) {
 	// A level that differs from the one seen in standby is the wake floor's doing, or a
 	// restore: no key pressed it, and stock shows no volume screen for it either. Nor for
 	// the sleep timer's fade, which steps the level each second while somebody falls
-	// asleep: a screen for each would light the panel up for its whole half minute.
-	changed := status.Volume != s.volume || status.Muted != s.muted
-	if !status.Standby && !s.standby && s.volume >= 0 && changed && status.VolumeOrigin != sleepFadeOrigin {
+	// asleep: a screen for each would light the panel up for its whole half minute. Nor
+	// for an alarm's fade-in, which does the same for minutes. A volume key shows the
+	// level even where it changes nothing, at the top or the bottom, as every other step.
+	changed := (status.Volume != s.volume || status.Muted != s.muted) &&
+		status.VolumeOrigin != sleepFadeOrigin && status.VolumeOrigin != alarmOrigin
+
+	keyed := status.VolumeKeys != s.volumeKeys
+	if !status.Standby && !s.standby && s.volume >= 0 && (changed || keyed) {
 		if status.Muted {
 			front.Show(overlayFor, func() *screen.Frame { return notice(screen.IconMute, Text("Muted"), "") })
 		} else {
@@ -550,6 +570,7 @@ func (s *seenStatus) overlays(front *Panel, status *speakerstate.StatusSnapshot)
 	}
 
 	s.volume, s.muted, s.empty, s.standby = status.Volume, status.Muted, status.EmptyPreset, status.Standby
+	s.volumeKeys = status.VolumeKeys
 }
 
 // playingMemo keeps the last playing screen: the ST20 takes milliseconds to draw one, so
