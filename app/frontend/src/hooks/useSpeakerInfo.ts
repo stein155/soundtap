@@ -10,8 +10,10 @@ import { ensureResource, refreshResource } from './speaker/store';
 import { usePageVisible } from './usePageVisible';
 import type { Settings } from '../lib/types';
 
-// How long after a failed read of Spotify's status it is asked again.
+// How long after a failed read of Spotify's status it is asked again: twice as long after each
+// failure in a row, up to a minute, so a speaker away for days is not asked every few seconds.
 const RETRY_MS = 5000;
+const MAX_RETRY_MS = 60000;
 
 export interface SpeakerInfo {
   settings: Settings | null;
@@ -30,6 +32,7 @@ export function useSpeakerInfo(speaker: string): SpeakerInfo {
   const version = useSpeakerResource('version', speaker);
   const [spotifyReady, setSpotifyReady] = useState<boolean | null>(null);
   const [generation, setGeneration] = useState(0);
+  const failures = useRef({ speaker, count: 0 });
 
   useEffect(() => {
     void ensureResource('settings', speaker);
@@ -55,17 +58,26 @@ export function useSpeakerInfo(speaker: string): SpeakerInfo {
     let retry: ReturnType<typeof setTimeout> | undefined;
     // Ready, not spotifyLinked: the card offers to browse, which a session coming up cannot yet.
     spotifyStatus()
-      .then((s) => live && setSpotifyReady(statusView(s) === 'ready'))
+      .then((s) => {
+        if (!live) return;
+        failures.current = { speaker, count: 0 };
+        setSpotifyReady(statusView(s) === 'ready');
+      })
       .catch((e: unknown) => {
         if (!live) return;
         if (refused(e)) {
+          failures.current = { speaker, count: 0 };
           setSpotifyReady(false);
           return;
         }
         // Not known, rather than not linked: the card asked to link a Spotify that was, and
         // went on asking once the speaker was back.
         setSpotifyReady(null);
-        retry = setTimeout(() => setGeneration((g) => g + 1), RETRY_MS);
+        // Counted per speaker: another room's misses say nothing about this one.
+        const count = failures.current.speaker === speaker ? failures.current.count : 0;
+        failures.current = { speaker, count: count + 1 };
+        const wait = Math.min(RETRY_MS * 2 ** count, MAX_RETRY_MS);
+        retry = setTimeout(() => setGeneration((g) => g + 1), wait);
       });
     return () => {
       live = false;

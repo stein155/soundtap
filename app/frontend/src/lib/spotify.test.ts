@@ -13,6 +13,7 @@ import {
   playingTrack,
 } from './spotify';
 import { must } from '../test/must';
+import { refused } from './failure';
 
 const status = (over: Partial<Parameters<typeof statusView>[0] & object>) => ({
   available: true,
@@ -68,7 +69,19 @@ describe('api', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response('{"error":"spotify_not_authenticated"}', { status: 409 })
     );
-    await expect(spotifyStatus()).rejects.toEqual(new SpotifyError('spotify_not_authenticated'));
+    await expect(spotifyStatus()).rejects.toEqual(
+      new SpotifyError('spotify_not_authenticated', 409)
+    );
+  });
+
+  // A speaker without the route says no (404): asking it again cannot help, unlike a 502 from
+  // the speaker passing the call on to one that is away. Before, both looked alike.
+  it('tells a refusal from a speaker that could not be reached', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('{"error":"not_found"}', { status: 404 }))
+      .mockResolvedValueOnce(new Response('{"error":"unreachable"}', { status: 502 }));
+    expect(refused(await spotifyStatus().catch((e: unknown) => e))).toBe(true);
+    expect(refused(await spotifyStatus().catch((e: unknown) => e))).toBe(false);
   });
 
   // Every call carries a deadline, so a hung request can't stall the status poll.

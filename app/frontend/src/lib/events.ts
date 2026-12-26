@@ -35,6 +35,9 @@ function levelOf(volume: unknown, muted: unknown): number | undefined {
 // The server pings every 5 s; three missed beats is a dead stream.
 const STALE_MS = 15000;
 const STALE_RETRY_MS = 3000;
+// A stream refused again and again (an older speaker without the household stream answers 404)
+// is asked less often each time, up to this; an open stream starts over.
+const MAX_RETRY_MS = 30000;
 
 interface StateHandlers {
   onState?: (s: {
@@ -60,13 +63,19 @@ function watched(
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   let reopen: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
+  let failures = 0;
+  const reopenLater = () => {
+    clearTimeout(watchdog);
+    clearTimeout(reopen);
+    reopen = setTimeout(open, Math.min(STALE_RETRY_MS * 2 ** failures, MAX_RETRY_MS));
+    failures += 1;
+  };
   const alive = () => {
     clearTimeout(watchdog);
     watchdog = setTimeout(() => {
       es.close();
       onError?.();
-      clearTimeout(reopen);
-      reopen = setTimeout(open, STALE_RETRY_MS);
+      reopenLater();
     }, STALE_MS);
   };
   function open() {
@@ -78,6 +87,7 @@ function watched(
     const current = () => !closed && source === es;
     es.onopen = () => {
       if (!current()) return;
+      failures = 0;
       alive();
       onOpen?.();
     };
@@ -87,9 +97,7 @@ function watched(
       // A lost connection is retried by the browser itself (readyState CONNECTING). A
       // non-200 answer leaves the stream CLOSED, and the browser never tries again.
       if (source.readyState !== EventSource.CLOSED) return;
-      clearTimeout(watchdog);
-      clearTimeout(reopen);
-      reopen = setTimeout(open, STALE_RETRY_MS);
+      reopenLater();
     };
     es.addEventListener('ping', () => {
       if (current()) alive();

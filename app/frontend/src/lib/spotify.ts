@@ -124,10 +124,13 @@ export function recentSpotifyName(uri: string | null, name: string, t: Translate
 
 export class SpotifyError extends Error {
   public code: string;
+  // The HTTP status of the speaker's answer, which refused() reads (a 4xx: the speaker said no).
+  public status: number | undefined;
 
-  public constructor(code: string) {
+  public constructor(code: string, status?: number) {
     super(code);
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -149,7 +152,7 @@ async function call<T>(path: string, init?: RequestInit, speaker?: string): Prom
     } catch {
       /* not JSON */
     }
-    throw new SpotifyError(code);
+    throw new SpotifyError(code, r.status);
   }
   return contract<T>(r.json());
 }

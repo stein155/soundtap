@@ -198,3 +198,33 @@ describe('subscribeState callbacks from a replaced stream', () => {
     stop();
   });
 });
+
+// An older speaker has no household stream: it answers 404 every time. A page left open for
+// days asked it again every 3 s.
+describe('subscribeHousehold against a speaker without the stream', () => {
+  it('waits longer after each refusal, up to half a minute, and starts over once open', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const stop = subscribeHousehold({ onState: vi.fn(), onError: vi.fn() });
+    const refuse = () => {
+      const last = stream(FakeEventSource.all.length - 1);
+      last.readyState = FakeEventSource.CLOSED;
+      last.onerror?.();
+    };
+    const opensAfter = (ms: number) => {
+      const before = FakeEventSource.all.length;
+      vi.advanceTimersByTime(ms - 1);
+      expect(FakeEventSource.all).toHaveLength(before);
+      vi.advanceTimersByTime(1);
+      expect(FakeEventSource.all).toHaveLength(before + 1);
+    };
+    for (const ms of [3000, 6000, 12000, 24000, 30000, 30000]) {
+      refuse();
+      opensAfter(ms);
+    }
+    stream(FakeEventSource.all.length - 1).onopen?.();
+    refuse();
+    opensAfter(3000);
+    stop();
+  });
+});

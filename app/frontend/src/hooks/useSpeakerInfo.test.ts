@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useSpeakerInfo } from './useSpeakerInfo';
 import { useSpeakerSettings } from './useSpeakerSettings';
@@ -24,6 +24,11 @@ vi.mock('../lib/spotify', async (original) => ({
 }));
 
 describe('useSpeakerInfo', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.mocked(spotifyStatus).mockRejectedValue(Object.assign(new Error('none'), { status: 404 }));
+  });
+
   // One failed read said "not linked" until the page was opened again.
   it('asks for Spotify again when the speaker did not answer', async () => {
     vi.useFakeTimers();
@@ -38,9 +43,31 @@ describe('useSpeakerInfo', () => {
     expect(result.current.spotifyReady).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(5000));
     expect(result.current.spotifyReady).toBeNull();
-    await act(async () => vi.advanceTimersByTimeAsync(5000));
+    await act(async () => vi.advanceTimersByTimeAsync(10000));
     expect(result.current.spotifyReady).toBe(true);
     vi.useRealTimers();
+  });
+
+  // A speaker away for days was asked every 5 s for as long as the page stayed open.
+  it('asks a speaker that does not answer less often, up to once a minute', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.getVersion).mockResolvedValue(null);
+    vi.mocked(api.getSettings).mockResolvedValue(null);
+    vi.mocked(spotifyStatus)
+      .mockReset()
+      .mockRejectedValue(Object.assign(new Error('gateway'), { status: 502 }));
+    renderHook(() => useSpeakerInfo('away'));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    const asks: number[] = [];
+    for (const ms of [5000, 10000, 20000, 40000, 60000, 60000]) {
+      // eslint-disable-next-line no-await-in-loop -- one wait after the other
+      await act(async () => vi.advanceTimersByTimeAsync(ms - 1));
+      asks.push(vi.mocked(spotifyStatus).mock.calls.length);
+      // eslint-disable-next-line no-await-in-loop -- one wait after the other
+      await act(async () => vi.advanceTimersByTimeAsync(1));
+    }
+    asks.push(vi.mocked(spotifyStatus).mock.calls.length);
+    expect(asks).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
   it('takes a refusal for an answer', async () => {
