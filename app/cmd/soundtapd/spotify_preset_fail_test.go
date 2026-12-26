@@ -86,7 +86,8 @@ func waitFailed(t *testing.T, spk *speakerstate.Speaker) *speaker.NowPlaying {
 }
 
 // A load librespot stops again after its one retry has failed: the stop shows the preset
-// as failed instead of releasing it to standby. Any other stop releases as before.
+// as failed instead of releasing it to standby, and so does a repeated stop; the load stays
+// pending, so a late start after the user moved on is refused. Any other stop releases.
 func TestSpotifyStopAfterTheRetryFailsThePreset(t *testing.T) {
 	t.Parallel()
 
@@ -112,8 +113,15 @@ func TestSpotifyStopAfterTheRetryFailsThePreset(t *testing.T) {
 
 	waitFor(t, "the retry and the failure", func() bool { return retried.Load() == 1 && failed.Load() == 1 })
 
-	if !stop(sourceSpotify) {
-		t.Fatal("a later stop, with the failed load settled, was not released")
+	if stop(sourceSpotify) {
+		t.Fatal("a repeated stop of the failed load was released")
+	}
+
+	// The user moves on: a late start of the failed load must not take the amp back.
+	loads.leave()
+
+	if ok, _ := loads.claim(); ok {
+		t.Fatal("the failed load, left, claimed the amp")
 	}
 
 	loads.start()
