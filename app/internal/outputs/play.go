@@ -413,7 +413,7 @@ func (h *Hub) step(ctx context.Context, dev *device, flowing bool, now time.Time
 func (h *Hub) due(ctx context.Context, dev *device, flowing bool, now time.Time) {
 	switch {
 	case dev.Kind != multiroom.KindBluetooth && !dev.Addr.IsValid():
-		dev.state = StateUnreachable
+		dev.state, dev.away = StateUnreachable, true
 	case dev.unpaired && h.deps.PairBluetooth != nil:
 		// Paired now, not when the music starts: BlueZ forgets a found device 30 s
 		// after the search.

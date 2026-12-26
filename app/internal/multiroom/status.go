@@ -135,8 +135,9 @@ func Speaker(client *snapcast.ClientInfo, localID string, speakers Speakers) boo
 // device switched off at the wall stays connected until TCP gives up, about 15 minutes.
 const staleAfter = 10 * time.Second
 
-// silent reports whether client, connected, has said nothing for staleAfter at nowSec: the speaker's own sound then no longer waits for it (owner, 2026-12-26). A time
-// ahead of now, after the clock stepped back, is not silence; nor is none at all.
+// silent reports whether client, connected, has said nothing for staleAfter at nowSec: the
+// speaker's own sound then no longer waits for it (owner, 2026-12-26). A time ahead of now,
+// after the clock stepped back, is not silence; nor is none at all.
 func silent(client *snapcast.ClientInfo, nowSec int64) bool {
 	seenSec := client.LastSeen.Sec
 

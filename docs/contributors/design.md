@@ -468,18 +468,17 @@ answers 1705 with `snapcontrol`, which reads only. A client that is not a SoundT
 starts muted and outside the group; the Group page lists it under Other devices, by its
 `kind` ([ADR 0151](../decisions/0151-other-snapcast-devices-in-a-group.md)).
 
-AirPlay speakers of other makers play along as outputs of the speaker that leads
-([ADR 0152](../decisions/0152-outputs-of-another-kind.md)). soundtapd sends them classic
-AirPlay itself (`internal/raop`): the Mixer's block, before the speaker's own rate conversion,
-goes through a delay line in `internal/outputs` tied to the leader's sound delay, is converted
-to 44100 Hz and sent `raop.Latency` ahead, so the receiver sounds it with the speakers. An
-output that is on keeps the tap and the leader's delay on, as a listener does, unless it did
-not answer its last call: it is then called again but adds no delay until it plays. They are found
-over mDNS only while the Group page looks, kept in `outputs.json`, and listed as rows of kind
-`airplay` with a state and a delay. A receiver whose features ask for AirPlay 2 with transient
-pairing gets that protocol instead: a pair-setup, an encrypted control connection, sealed
-realtime audio and a PTP clock this speaker is master of
-([ADR 0159](../decisions/0159-airplay-2-receivers-as-outputs.md)).
+AirPlay speakers of other makers play along as outputs of the speaker that leads ([ADR
+0152](../decisions/0152-outputs-of-another-kind.md)). soundtapd sends them classic AirPlay itself
+(`internal/raop`): the Mixer's block, before the speaker's own rate conversion, goes through a
+delay line in `internal/outputs` tied to the leader's sound delay, is converted to 44100 Hz and
+sent `raop.Latency` ahead, so the receiver sounds it with the speakers. An output that is on keeps
+the tap and the leader's delay on, as a listener does, unless it did not answer its last call: it
+is then called again but adds no delay until it plays. They are found over mDNS only while the
+Group page looks, kept in `outputs.json`, and listed as rows of kind `airplay` with a state and a
+delay. A receiver whose features ask for AirPlay 2 with transient pairing gets that protocol
+instead: a pair-setup, an encrypted control connection, sealed realtime audio and a PTP clock this
+speaker is master of ([ADR 0159](../decisions/0159-airplay-2-receivers-as-outputs.md)).
 
 Cast devices are outputs of the same kind of row, `cast`
 ([ADR 0153](../decisions/0153-cast-devices-as-outputs.md)). soundtapd launches the device's

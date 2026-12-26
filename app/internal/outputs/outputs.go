@@ -180,7 +180,8 @@ type device struct {
 	unpaired bool
 	retry    time.Time // no dial before this
 	misses   int       // calls in a row that failed: each doubles the pause (backoff)
-	// away is set by a call that failed, and cleared once one plays or it is switched on:
+	// away is set by a call that failed or an address it lacks, and cleared once one plays
+	// or it is switched on:
 	// the output counts for nothing but the tap meanwhile (timedLocked). A search that
 	// finds it again resets misses, not this.
 	away bool
@@ -780,9 +781,8 @@ func (h *Hub) timedLocked() bool {
 	}
 
 	for _, dev := range h.devices {
-		// The state covers a kept output without an address, which is never called.
-		away := dev.session == nil && (dev.away || dev.state == StateUnreachable)
-		if dev.On && !away && (!h.phone || dev.Kind != multiroom.KindBluetooth) {
+		answers := dev.session != nil || !dev.away
+		if dev.On && answers && (!h.phone || dev.Kind != multiroom.KindBluetooth) {
 			return true
 		}
 	}
