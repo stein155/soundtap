@@ -132,6 +132,35 @@ describe('a speaker on its own setup network', () => {
     expect(screen.queryByText('home')).not.toBeInTheDocument();
     expect(localStorage.getItem('soundtap.gateway')).not.toBe(SETUP);
   });
+
+  // The owner adds a speaker through setup mode while the speakers they have are away.
+  it('keeps the speaker used last and its rooms', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        Promise.resolve(
+          url.startsWith(KEPT) ? new Response('', { status: 503 }) : new Response('{"api":1}')
+        )
+      )
+    );
+    localStorage.setItem('soundtap.gateway', KEPT);
+    localStorage.setItem('soundtap.rooms', '[]');
+    start();
+    expect(await screen.findByText('Your speakers')).toBeInTheDocument();
+    act(() =>
+      handlers?.onFound({
+        service: 'a',
+        id: 'a',
+        name: 'a',
+        model: '',
+        ip: '192.168.42.1',
+        port: 80,
+      })
+    );
+    expect(await screen.findByText('choose Wi-Fi')).toBeInTheDocument();
+    expect(localStorage.getItem('soundtap.gateway')).toBe(KEPT);
+    expect(localStorage.getItem('soundtap.rooms')).toBe('[]');
+  });
 });
 
 describe('the very first start', () => {

@@ -197,11 +197,13 @@ function useGateway(searching: boolean) {
     setStale(null);
   };
   // A speaker's setup network is not where the app finds it next time: it is gone once the
-  // speaker is on the Wi-Fi.
+  // speaker is on the Wi-Fi. The speaker used last and its rooms stay kept meanwhile.
   const connect = (origin: string): void => {
-    if (origin !== readPref(GATEWAY_PREF)) forget();
+    if (!onSetupNetwork(origin)) {
+      if (origin !== readPref(GATEWAY_PREF)) forget();
+      writePref(GATEWAY_PREF, origin);
+    }
     setGateway(origin);
-    if (!onSetupNetwork(origin)) writePref(GATEWAY_PREF, origin);
     setActive(origin);
   };
   const found = useEffectEvent(connect);
