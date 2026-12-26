@@ -56,7 +56,10 @@ export function initials(name: string): string {
 // connections to the speaker. Through /api/logo every page load refetched every logo via
 // the speaker, and a preset tap queued behind them until it timed out ("not responding").
 // Our own artwork (/api/...) lives on the speaker that played it. Without an explicit
-// logo, TuneIn's CDN has one per guide id.
+// logo, TuneIn's CDN has one per guide id; anything else in its place (a Spotify item, a
+// stream address) is no TuneIn station, and is not handed to TuneIn.
+const GUIDE_ID = /^[A-Za-z0-9]{1,64}$/u; // as soundtapd's validStationID
+
 export function logoURL(
   station: { logo?: string; tuneInId?: string | null },
   speaker?: string
@@ -65,7 +68,7 @@ export function logoURL(
   const logo = /^(?:https?:\/\/|\/api\/)/u.test(station.logo || '') ? station.logo : '';
   const absolute =
     logo ||
-    (station.tuneInId && !station.tuneInId.includes('://')
+    (station.tuneInId && GUIDE_ID.test(station.tuneInId)
       ? `https://cdn-profiles.tunein.com/${station.tuneInId}/images/logoq.png`
       : '');
   if (!absolute) return null;

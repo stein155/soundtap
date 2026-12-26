@@ -17,6 +17,17 @@ describe('logoURL', () => {
     expect(logoURL({ logo: 'https://i.scdn.co/image/x' })).toBe('https://i.scdn.co/image/x');
     expect(logoURL({ logo: '/api/art/1' }, 'abc')).toBe('/api/devices/abc/api/art/1');
   });
+
+  // Spotify's and AirPlay's items name no TuneIn station: asking TuneIn for a logo by their
+  // address only fails, and hands it to TuneIn.
+  it('asks TuneIn only for a guide id', () => {
+    expect(logoURL({ tuneInId: 'spotify:playlist:37i9dQZF1DXcBWIGoYBM5M' })).toBeNull();
+    expect(logoURL({ tuneInId: 'spotify:user:anna:collection' })).toBeNull();
+    expect(logoURL({ tuneInId: 'http://stream.example/live.mp3' })).toBeNull();
+    expect(logoURL({ tuneInId: 'p1234' })).toBe(
+      'https://cdn-profiles.tunein.com/p1234/images/logoq.png'
+    );
+  });
 });
 
 describe('initials', () => {
