@@ -19,6 +19,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - The install guide, the FAQ and the installer page now say that going back to Bose ends with *Reboot into the new firmware* and one more button held on the speaker. Before, they said the speaker restarts into Bose's software by itself after the install, while it keeps running SoundTap until you restart it; the installer page also pointed at *Settings → Updates* instead of *Settings → Connection and maintenance → Updates → Other ways → Back to Bose*.
 - First install from Bose: a speaker name longer than the 63 bytes a SoundTap name holds, such as a long name in Cyrillic, Greek or Japanese, is now kept, cut short at a whole character. Before, the name was refused whole and the speaker came up under its default name.
 - First install from Bose: a preset whose name is longer than 64 characters or whose logo address is longer than 2048 bytes is now kept, with the name cut short at a whole character and the logo left out. Before, the whole preset was left out.
+- First install from Bose: a speaker name with a control character in it, such as a line break or a tab, is now kept without it. Before, the name was refused whole and the speaker came up under its default name.
 
 ## [v0.1.0-alpha.52] - 2026-12-26
 

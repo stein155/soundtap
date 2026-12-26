@@ -147,11 +147,18 @@ var (
 	errNameControl = errors.New("speaker name contains a control character")
 )
 
-// FitName cuts name to the whole characters that fit in a name (maxNameBytes), for a name
-// nobody typed into SoundTap, such as the one Bose's software kept: cut, it is still the
-// owner's name, where NormalizeName refuses it whole.
+// FitName makes name one NormalizeName takes, for a name nobody typed into SoundTap, such as
+// the one Bose's software kept: control characters and bidi controls go, and it is cut to
+// the whole characters that fit (maxNameBytes). Fitted, it is still the owner's name, where
+// NormalizeName refuses it whole.
 func FitName(name string) string {
-	name = strings.TrimSpace(name)
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || IsBidiControl(r) {
+			return -1
+		}
+
+		return r
+	}, name))
 	for len(name) > maxNameBytes {
 		_, size := utf8.DecodeLastRuneInString(name)
 		name = name[:len(name)-size]

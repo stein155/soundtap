@@ -99,6 +99,36 @@ func TestStockDeviceNameTooLongIsCut(t *testing.T) {
 	}
 }
 
+// A stock name with control characters (or bidi controls, which also count against the 63
+// bytes) is kept without them. Refused whole, it left the speaker on its default name.
+func TestStockDeviceNameControlCharactersRemoved(t *testing.T) {
+	t.Parallel()
+
+	for doc, want := range map[string]string{
+		"Woon&#x7F;kamer&#x85;&#9;":                   "Woonkamer",
+		"Keuken&#10;boven":                            "Keukenboven",
+		strings.Repeat("&#x202E;", 30) + "Slaapkamer": "Slaapkamer",
+	} {
+		stockConfigPath := filepath.Join(t.TempDir(), "SystemConfigurationDB.xml")
+		config := "<SystemConfiguration><DeviceName>" + doc + "</DeviceName></SystemConfiguration>"
+
+		err := os.WriteFile(stockConfigPath, []byte(config), 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		name, err := readStockDeviceName(stockConfigPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = settings.NormalizeName(name)
+		if err != nil || name != want {
+			t.Fatalf("readStockDeviceName(%s) = %q (%v), want %q", doc, name, err, want)
+		}
+	}
+}
+
 func TestStockPresets(t *testing.T) {
 	t.Parallel()
 
