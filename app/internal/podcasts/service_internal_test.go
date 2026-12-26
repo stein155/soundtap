@@ -562,3 +562,29 @@ func TestAVeryShortEpisodeThatEndsWasHeard(t *testing.T) {
 		t.Errorf("kept %+v", heard)
 	}
 }
+
+// A played episode tapped by mistake stays played: it does not come back as new, nor does a
+// preset for the newest new one start it again from the tap.
+func TestATapOnAPlayedEpisodeLeavesItPlayed(t *testing.T) {
+	t.Parallel()
+
+	feed := feedHead + item(2) + item(1)
+	made, speaker, _ := service(t, &feed)
+
+	speaker.hooks.Ask(1, "new:"+feedA)
+	speaker.left = []Played{{Track: speaker.started, Position: 22 * time.Minute, Ended: true}}
+	speaker.hooks.Ask(2, "new:"+feedA)
+
+	if speaker.started.Episode != "id-1" {
+		t.Fatalf("after the newest was heard: %+v", speaker.started)
+	}
+
+	must(t, made.Play(t.Context(), feedA, "id-2", PickResume))
+
+	speaker.left = []Played{{Track: speaker.started, Position: 3 * time.Second}}
+	speaker.hooks.Ask(3, "new:"+feedA)
+
+	if speaker.started.Episode != "id-1" || !made.heard(feedA)["id-2"].Done {
+		t.Errorf("after a tap on the played one: %+v, kept %+v", speaker.started, made.heard(feedA)["id-2"])
+	}
+}
