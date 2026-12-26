@@ -462,7 +462,8 @@ is lossless FLAC (level 1, 48 kHz 16-bit stereo), not PCM: the leader encodes on
 snapclient decodes, and a follower on an image without FLAC cannot follow.
 
 Other Snapcast clients, such as the Snapcast app on a phone or TV and snapclient on a
-computer, can play along with a leader. While a speaker leads, soundtapd announces its
+computer, can play along with a leader. While a speaker leads, and for an hour after a device
+the owner added was last seen (unless it follows another speaker), soundtapd announces its
 stream port as `Snapcast <name>` over mDNS, opens 1704 and 1705 to the home network, and
 answers 1705 with `snapcontrol`, which reads only. A client that is not a SoundTap speaker
 starts muted and outside the group; the Group page lists it under Other devices, by its
@@ -474,8 +475,10 @@ AirPlay speakers of other makers play along as outputs of the speaker that leads
 delay line in `internal/outputs` tied to the leader's sound delay, is converted to 44100 Hz and
 sent `raop.Latency` ahead, so the receiver sounds it with the speakers. An output that is on keeps
 the tap and the leader's delay on, as a listener does, unless it did not answer its last call: it
-is then called again but adds no delay until it plays. They are found over mDNS only while the
-Group page looks, kept in `outputs.json`, and listed as rows of kind `airplay` with a state and a
+is then called again but adds no delay until it plays. They are found over mDNS while the
+Group page looks and, while the speaker plays, when one that is on is away or is about to be
+called after 5 minutes without a search; they are kept in `outputs.json`, and listed as rows of
+kind `airplay` with a state and a
 delay. A receiver whose features ask for AirPlay 2 with transient pairing gets that protocol
 instead: a pair-setup, an encrypted control connection, sealed realtime audio and a PTP clock this
 speaker is master of ([ADR 0159](../decisions/0159-airplay-2-receivers-as-outputs.md)).
@@ -512,8 +515,11 @@ sleep timer (`/api/sleep`), the alarms (`/api/alarms`,
 preferences (`multiroom` in `/api/settings`), and the power switch (`/api/power`). A leader with `syncVolume`
 steps its followers' volume when a `POST /api/volume` carries `"group": true` (the group
 slider; a per-room slider does not forward); without `keepGroups` it releases them on
-every standby, whatever caused it. A stereo pair keeps its follower and synchronises group
-volume regardless of those preferences ([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)).
+every standby, whatever caused it. A stereo pair keeps its other half and moves it with the
+group slider regardless of those preferences, which hold for the other speakers that play
+along with it ([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)).
+An alarm wakes its own room only: a follower parked in standby does not join a leader whose
+alarm plays, and the leader's outputs hold ([ADR 0147](../decisions/0147-several-alarms-each-with-its-own-sound.md)).
 Every standby also cancels the sleep timer. The timer fades the leader and each follower out over
 its last 30 seconds and gives every level back after standby
 ([ADR 0155](../decisions/0155-sleep-timer-fades-out-the-whole-group.md)).

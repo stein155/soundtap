@@ -84,9 +84,11 @@ phone's keys reaches the speaker.
 External Snapcast clients connect to `tcp://SPEAKER_IP:1704`. On a release image the stream
 port lets in an address that asked first with `POST /api/multiroom/listen` from that
 address (refused while the speaker follows another); the entry lasts 10 minutes unless it is
-asked again. While the speaker leads a group it also announces `_snapcast._tcp` as
-`Snapcast <name>` and opens the port to the whole home network (the `snap_open` set, renewed
-every minute, gone 10 minutes after it stops leading), and answers `Server.GetStatus` read-only
+asked again. While the speaker leads a group, and for an hour after a device the owner added
+under *Other devices* was last seen (unless the speaker follows another), it also announces
+`_snapcast._tcp` as `Snapcast <name>` and opens the port to the whole home network (the
+`snap_open` set, renewed every minute, gone 10 minutes after that ends), and answers
+`Server.GetStatus` read-only
 on port 1705 of its own IPv4 address, which the Snapcast app needs before it plays
 ([ADR 0151](docs/decisions/0151-other-snapcast-devices-in-a-group.md)). Connected SoundTap speakers, laptops and
 other clients are listed by `GET /api/multiroom` with their `kind`, and
@@ -105,20 +107,25 @@ listed there but need a separate host audio bridge to play through macOS CoreAud
 The speaker that leads plays to AirPlay speakers of other makers, Cast devices and Bluetooth
 speakers as outputs ([ADR 0152](docs/decisions/0152-outputs-of-another-kind.md),
 [ADR 0153](docs/decisions/0153-cast-devices-as-outputs.md),
-[ADR 0154](docs/decisions/0154-bluetooth-speakers-as-outputs.md)). It searches only while the
+[ADR 0154](docs/decisions/0154-bluetooth-speakers-as-outputs.md)). It searches while the
 Group page calls `POST /api/multiroom/find` (AirPlay and Cast, 30 s each call) or
-`POST /api/multiroom/bluetooth/find` (Bluetooth, 15 s; what it finds is listed for 30 s). The
+`POST /api/multiroom/bluetooth/find` (Bluetooth, 15 s; what it finds is listed for 30 s). While
+the speaker plays it also searches for an AirPlay or Cast output that is on and away, 10 s
+apart and then less and less often, up to once a minute, and before it calls an output
+after 5 minutes without a search. The
 rows are in `GET /api/multiroom` with kind `airplay`, `cast` or `bluetooth`; their `state` says
 what to do:
 
-- `unreachable`: the device did not answer; it is tried again while the speaker plays, every
-  10 s (Bluetooth every 30 s). Check that it is on and on the same network or in range.
-- `busy`: something else plays on it; tried again every 30 s.
+- `unreachable`: the device did not answer; it is tried again while the speaker plays, first
+  after 10 s (Bluetooth 30 s), the pause doubling at each call in a row that fails, up to
+  2 minutes. Check that it is on and on the same network or in range.
+- `busy`: something else plays on it; tried again after 30 s, the pause doubling the same way.
 - `refused`: it wants a password or a code, a Cast device would not start its media receiver,
   or a Bluetooth device would not pair. Turn the password off on the device, or put a
   Bluetooth device in pairing mode and add it again.
-- `lost`: it hung up, because something else took it or, for a Bluetooth device, it was
-  switched off or went out of range; switch it on again.
+- `lost`: it hung up, because something else took it, a Cast device was paused or stopped
+  from a phone or its maker's app, or a Bluetooth device was switched off or went out of
+  range; switch it on again.
 - `moved`: it was found at another address; switching it on again plays there.
 - `late`: a Cast device that keeps more of the stream than the group's delay; it plays behind
   the speakers.

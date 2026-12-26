@@ -320,7 +320,8 @@ temporary setup network is open and named after the speaker, as on the SoundTouc
 does not show up or does not work, open an
 [install or recovery issue](https://github.com/stein155/soundtap/issues/new?template=install.yml).
 
-**What comes over from Bose's software.** The speaker keeps its name. Of the presets, only
+**What comes over from Bose's software.** The speaker keeps its name; one longer than the 63
+bytes a SoundTap name holds is cut short at a whole character. Of the presets, only
 radio stations (TuneIn and Radio Browser) come over. Presets for Spotify, other music services, or music from your computer or a media
 server stay empty: store them again in SoundTap.
 
@@ -423,7 +424,8 @@ When a newer SoundTap release is out, the Updates page says so and shows what is
 on the speaker, writes it into the other half and restarts into it by itself. A page over the
 app follows it until it is back. This takes several minutes; keep the speaker plugged in. You
 can close that page and go on using the app, your other speakers too; a notice above the player
-shows how far the update is, and a tap on it opens the page again. If the install fails, the
+shows how far the update is, and a tap on it opens the page again; it goes once the update is
+done. If the install fails, the
 speaker does not restart and keeps running what it had.
 
 To install a file you downloaded, or to go back to an older version, upload it instead, under

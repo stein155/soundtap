@@ -38,8 +38,10 @@ jump; on a night when the minute repeats, it goes off once.
 
 ### Group preferences
 
-`multiroom: {keepGroups, syncVolume}` is a persisted setting on every speaker. The UI writes the
-same values to each one; each speaker acts only on its own copy. A `PUT /api/settings` is one
+`multiroom: {keepGroups, syncVolume}` is a persisted setting on every speaker. A client writes the
+same values to each one (no screen of the app shows them; both keep their
+defaults, keep groups on and sync volume off, unless set through `PUT /api/settings`); each
+speaker acts only on its own copy. A `PUT /api/settings` is one
 atomic write: every stored field in the request is validated under the store lock and lands
 together or not at all.
 
@@ -50,8 +52,10 @@ together or not at all.
   Steps that arrive while earlier ones are on their way are summed, and one worker at a time
   applies the sum to each follower, so a fast drag neither loses nor reorders steps.
 - Groups: a leader without `keepGroups` tells its followers to stop following on every standby.
-- Both are best effort and asynchronous. A stereo pair overrides both: it keeps the follower on
-  standby and synchronises group volume ([ADR 0107](0107-stereo-pair-acts-as-one-speaker.md)).
+- Both are best effort and asynchronous. A stereo pair overrides both for its other half: it
+  keeps that half on standby and moves it with the group slider
+  ([ADR 0107](0107-stereo-pair-acts-as-one-speaker.md)). Other speakers that play along with a
+  pair follow the preferences as with any leader (2026-12-26).
 
 Alternatives that lost: timers in the browser (they die with the tab); a household settings store
 on one speaker (a permanent master is what the multi-device design avoids; any speaker must work

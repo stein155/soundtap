@@ -70,6 +70,16 @@ forwarding every key (volume and mute are per speaker on purpose).
   route of its own, so a leader from before it answers 404 and presses nothing either. Before, the
   follower had nothing of its own to store, so the hold played the preset instead. A store the
   leader does not make plays the preset, as a held key with nothing to store does.
+- An alarm due on the follower half rings on the leader (2026-12-26): the half hands it over
+  through the internal `POST /api/alarms/ring`, and the leader rings it as its own, so the half
+  joins as it joins the leader's own alarm. Switching it off or deleting it on the half ends it
+  on the leader through `DELETE /api/alarms/ring/{id}`. The leader takes either only from one of
+  its followers and only while it follows nobody; a leader that refuses or does not listen
+  leaves the alarm to the half, which then rings alone on its side.
+- The leader's "keep groups" and "sync volume" still hold for the other speakers that play
+  along with a pair (2026-12-26): it asks each follower for its channel, and only the other
+  half, or one that does not answer, stays on standby and moves with the group slider whatever
+  the preferences say.
 - Left/right synchronisation still has to be measured on two real speakers; the
   [hardware test](../hardware/hardware-test.md) has no pair run yet.
 

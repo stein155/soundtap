@@ -7397,6 +7397,7 @@ export interface components {
             host: string;
             ip: string;
             percent: number;
+            /** @description On a row of kind cast, also a mute or unmute done on the device itself while it plays along; the row's volume or an unmute ends it. */
             muted: boolean;
             groupId: string;
             /** @description The same speaker as /api/devices calls it; absent for a client that is not a SoundTap speaker. */
@@ -7413,7 +7414,7 @@ export interface components {
             /** @description The device id of the speaker named in leader, when known. */
             leaderDeviceId?: string;
             /**
-             * @description On a row of kind airplay, cast or bluetooth: what its connection does. idle: switched on, and nothing plays, so the speaker is left free. phone: a Bluetooth device that rests while a phone plays to this speaker over Bluetooth, because its radio does one role at a time; it plays again when the phone is done. late: a Cast device that plays, later than the group, because it keeps more of the stream before it plays than the group's delay. unreachable and busy (something else plays on it) are tried again while this speaker plays. refused (it wants a password or encryption, or a Bluetooth device would not pair) and lost (it hung up: something else took it, or it went away) switch the row off. moved: the device announced itself at another address than the one it was switched on at; the row is switched off and plays nowhere until it is switched on again, which takes the new address (anybody on the network can announce a device's id). Absent on a row that is off for no such reason.
+             * @description On a row of kind airplay, cast or bluetooth: what its connection does. idle: switched on, and nothing plays, so the speaker is left free. phone: a Bluetooth device that rests while a phone plays to this speaker over Bluetooth, because its radio does one role at a time; it plays again when the phone is done. late: a Cast device that plays, later than the group, because it keeps more of the stream before it plays than the group's delay. unreachable and busy (something else plays on it) are tried again while this speaker plays. refused (it wants a password or encryption, or a Bluetooth device would not pair) and lost (it hung up: something else took it, it went away, or a Cast device was paused or stopped from a phone or its maker's app) switch the row off. moved: the device announced itself at another address than the one it was switched on at; the row is switched off and plays nowhere until it is switched on again, which takes the new address (anybody on the network can announce a device's id). Absent on a row that is off for no such reason.
              * @enum {string}
              */
             state?: "idle" | "connecting" | "playing" | "late" | "unreachable" | "busy" | "refused" | "lost" | "moved" | "phone";

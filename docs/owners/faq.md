@@ -400,6 +400,12 @@ The stream is lossless FLAC, which Snapcast clients play as built upstream. Keep
 on the same SoundTap version: one on an older version stays silent when it follows an updated one.
 SoundTap speakers do not group with speakers that still run Bose's software.
 
+A group whose speakers go to standby together stays a group: switching on the speaker that led
+brings the others back with it. A speaker of that group that you start on its own, with a key
+on it, its remote or the app, leaves the group; a stereo pair stays together. An alarm wakes
+only its own speaker, or both of a stereo pair: the others of its group, and the devices under
+*Other devices*, stay off while it sounds, and join again once you pick another source.
+
 ### Can a phone, a TV or a computer play along?
 
 Yes, with the Snapcast app on an Android phone or TV, or with `snapclient` on a computer. Only
@@ -432,16 +438,20 @@ Yes: AirPlay speakers of other makers, speakers and displays with Cast built in,
 speakers or headphones. Open the player, tap *Group* and open *Other devices*: the AirPlay and
 Cast devices on your network are listed there while the page is open. For a Bluetooth speaker,
 put it in pairing mode and tap *Add a Bluetooth speaker*; the speaker looks for 15 seconds, and
-switching the device on pairs it without a press on the speaker. Bluetooth needs a speaker model
-with Bluetooth.
+switching the device on pairs it without a press on the speaker. If it did not pair, for example
+because it had just left pairing mode, put it in pairing mode again and tap *Add a Bluetooth
+speaker*: it pairs as soon as the search finds it. Bluetooth needs a speaker model with Bluetooth.
 
 Switch a device on and it plays what the speaker plays, with its own volume and mute, and a
 delay you can set when it plays a little early or late. Up to 4 such devices play along at
 once, at most one of them over Bluetooth. A Cast device keeps a few seconds of music before it
 plays, so it usually plays later than your speakers, and its row says so. A device that wants a
 password or a code does not play along: it is left off the list, or its row says *Does not
-accept this speaker*. If something else starts playing on a device, it switches off and says
-so. A Bluetooth device pauses while a phone plays to the speaker over Bluetooth. *Forget*
+accept this speaker*. If something else starts playing on a device, or a Cast device is paused
+or stopped from a phone or its maker's app, it switches off and says so. A Cast device muted on
+the device itself stays muted and its row shows it; its slider or mute button on the *Group*
+page unmutes it. A Bluetooth device pauses while a phone plays to the speaker over Bluetooth.
+*Forget*
 takes an AirPlay or Cast device that is gone off the list, and unpairs a Bluetooth device.
 
 ### Does my remote work?
@@ -490,7 +500,9 @@ phone once it sends audio.
 Yes, any two speakers, also of different models. In a
 speaker's settings, open *Stereo pair*, pick the partner and the side this speaker plays. The
 pair is a multiroom group in which each speaker plays one channel
-([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)).
+([ADR 0107](../decisions/0107-stereo-pair-acts-as-one-speaker.md)). It acts as one speaker: the
+power key, a preset key pressed or held, and an alarm set on either speaker act on both, also
+from standby. The volume keys change only the speaker they belong to.
 
 ### Which languages?
 
