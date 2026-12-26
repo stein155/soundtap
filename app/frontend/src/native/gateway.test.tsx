@@ -123,12 +123,14 @@ describe('the phone app starts', () => {
     expect(screen.getByText(KEPT)).toBeInTheDocument();
   });
 
-  it('on the page that says so when the network is refused', async () => {
+  it('on the page that says so at once when the network is refused', async () => {
+    vi.useFakeTimers();
     answering(async () => new Response('', { status: 503 }));
     localStorage.setItem('soundtap.gateway', KEPT);
     start();
     act(() => handlers?.onAccess?.('denied'));
-    expect(await screen.findByText('denied')).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(screen.getByText('denied')).toBeInTheDocument();
   });
 
   it('on the home page once the speaker used last answers', async () => {
