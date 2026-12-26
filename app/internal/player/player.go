@@ -162,6 +162,7 @@ func lookupWhileWanted(ctx context.Context, changed func() <-chan struct{}, want
 type exit struct {
 	gen       int
 	clean     bool // ffmpeg exited 0: it reached the end of its input
+	brokeOff  bool // that end was a connection giving out (brokeOff)
 	reason    string
 	connected bool
 }
@@ -195,7 +196,10 @@ type loop struct {
 	// query. Set when play begins, so a switch on the way does not change it.
 	private    bool
 	playoutEnd <-chan struct{}
-	busStart   uint64
+	// brokeOff: the decoder that ended last broke off (brokeOff); its end is told once its
+	// audio has played out.
+	brokeOff bool
+	busStart uint64
 	// tailAt: when the last UPnP track ran to its end; the Mixer may still be playing it.
 	// The next track of that controller continues behind it instead of flushing it.
 	tailAt time.Time
@@ -345,7 +349,7 @@ func (l *loop) finishStream() {
 	l.playoutEnd = nil
 	l.log.Info("decoded stream ended")
 	l.tailAt = time.Now()
-	l.sp.EndPlayback(l.activePlayGen)
+	l.sp.EndPlayback(l.activePlayGen, l.brokeOff)
 }
 
 // finishPlayout waits for queued audio before judging a clean custom stream.
@@ -455,6 +459,7 @@ func (l *loop) exited(ctx context.Context, ended exit) {
 
 	wasPlaying := l.sp.Played(l.activePlayGen)
 	if ended.clean && l.finishesOnCleanExit(wasPlaying) {
+		l.brokeOff = ended.brokeOff
 		// A clean UPnP file or custom URL finishes after its queued audio plays.
 		// The mixer marker follows the decoder output; a silent custom URL fails
 		// instead of being mistaken for a completed stream.
@@ -597,6 +602,17 @@ func decoderReason(output string) string {
 	}
 
 	return ""
+}
+
+// brokeOff: ffmpeg exited 0 because its input broke off, not at the file's end. ffmpeg 9.1
+// with playbackInput's options exits 0 when a connection closes or times out mid-file and
+// -reconnect gets nowhere; it then logs both lines. A file sent without a length logs them at
+// its real end too, which is no proof either way.
+func brokeOff(output string) bool {
+	diagnostic := strings.ToLower(output)
+
+	return strings.Contains(diagnostic, "stream ends prematurely") ||
+		strings.Contains(diagnostic, "error during demuxing")
 }
 
 // decoderOutput retains a bounded tail of diagnostics for classification.
@@ -1097,7 +1113,8 @@ func (l *loop) spawn(ctx context.Context, decoder string, args []string, feed *r
 
 		select {
 		case dead <- exit{
-			gen: gen, clean: err == nil, reason: decoderReason(string(diagnostics.data)), connected: feed != nil,
+			gen: gen, clean: err == nil, brokeOff: brokeOff(string(diagnostics.data)),
+			reason: decoderReason(string(diagnostics.data)), connected: feed != nil,
 		}:
 		default:
 		}

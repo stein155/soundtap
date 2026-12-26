@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stein155/soundtap/app/internal/podcasts"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 	"github.com/stein155/soundtap/app/internal/supervise"
 )
@@ -216,6 +217,40 @@ func TestRunPlayerUPnPTrackEndIsNotADrop(t *testing.T) {
 	nextSpawn(t, spawns, 2*time.Second)
 	waitStatus(t, speakerState, playStopped)
 	noSpawn(t, spawns, retryBackoffMin+time.Second)
+}
+
+// An episode whose decoder exits 0 is told as ended either way; as broken off when ffmpeg's
+// last words were those of ffmpeg 9.1 on a connection closed mid-file (a stand-in server
+// that cut it at a third, playbackInput's options), not when the file itself ran out.
+func TestRunPlayerTellsAnEpisodeThatBrokeOff(t *testing.T) {
+	t.Parallel()
+
+	for script, brokeOff := range map[string]bool{
+		"exit 0": false,
+		`echo '[http @ 0x1] Stream ends prematurely at 640328, should be 1920984' >&2
+		 echo '[in#0/mp3 @ 0x2] Error during demuxing: I/O error' >&2
+		 exit 0`: true,
+	} {
+		cfg := testConfig()
+		spawns := fakeDecoder(t, cfg, script)
+		speakerState := startPlayerWith(t, nil, cfg)
+
+		err := speakerState.PlayPodcast(t.Context(), &podcasts.Track{
+			Feed: "https://feeds.example.org/a.xml", Episode: "1", URL: trackA, Title: "One", Show: "Broncode",
+			Art: "", Start: 0, Duration: time.Hour,
+		}, "new:https://feeds.example.org/a.xml")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		nextSpawn(t, spawns, 2*time.Second)
+		waitStatus(t, speakerState, playStopped)
+
+		left := speakerState.TakePodcasts()
+		if len(left) != 1 || !left[0].Ended || left[0].BrokeOff != brokeOff {
+			t.Errorf("%q: told %+v", script, left)
+		}
+	}
 }
 
 // A UPnP file that plays to its end tells the Mixer its stream ended, so the tail running

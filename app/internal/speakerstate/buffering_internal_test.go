@@ -345,7 +345,7 @@ func TestEndPlaybackStopsAConfirmedTrack(t *testing.T) {
 
 	gen := spk.BeginBuffering("UPNP")
 	spk.ConfirmPlaying(gen)
-	spk.EndPlayback(gen)
+	spk.EndPlayback(gen, false)
 
 	if got := status(spk); got != "STOP_STATE" {
 		t.Fatalf("after the end = %q, want STOP_STATE", got)
@@ -358,7 +358,7 @@ func TestEndPlaybackStopsAConfirmedTrack(t *testing.T) {
 
 	next := spk.BeginBuffering("UPNP")
 	spk.ConfirmPlaying(next)
-	spk.EndPlayback(gen)
+	spk.EndPlayback(gen, false)
 
 	if got := status(spk); got != "PLAY_STATE" {
 		t.Fatalf("a stale end = %q, want PLAY_STATE", got)

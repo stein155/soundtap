@@ -18,6 +18,9 @@ type Played struct {
 	Track    *Track
 	Position time.Duration
 	Ended    bool // the file ran to its end
+	// BrokeOff: its connection gave out before the length its server gave, or the server gave
+	// none, so Ended may be short of the file's own end.
+	BrokeOff bool
 	Running  bool // playing, or buffering on the way to it
 }
 
@@ -28,6 +31,9 @@ const (
 	// creditShare the largest part of a short one.
 	endCredits  = time.Minute
 	creditShare = 10
+	// cutShort: a file whose connection broke off before this many tenths of its length was
+	// cut off, and goes on from there the next time.
+	cutShort = 8
 )
 
 // progress is what is remembered of an episode played this far.
@@ -42,11 +48,19 @@ func (p *Played) progress() Progress {
 }
 
 // done: the file ran to its own end, whatever length its feed gave, or it was left in its
-// end credits.
+// end credits. One whose connection broke off counts once it got near the feed's length.
 func (p *Played) done() bool {
+	if p.Ended && !p.BrokeOff {
+		return true
+	}
+
 	length := p.Track.Duration
-	if p.Ended || length <= 0 {
+	if length <= 0 {
 		return p.Ended
+	}
+
+	if p.Ended {
+		return p.Position*creditShare >= length*cutShort
 	}
 
 	return length-p.Position <= min(endCredits, length/creditShare)

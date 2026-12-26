@@ -210,7 +210,7 @@ func TestAPodcastEnds(t *testing.T) {
 			t.Errorf("at %d of %d", position, length)
 		}
 
-		spk.EndPlayback(gen)
+		spk.EndPlayback(gen, false)
 
 		left := spk.TakePodcasts()
 		if len(left) != 1 || !left[0].Ended || left[0].Position != 31*time.Minute {

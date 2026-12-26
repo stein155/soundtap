@@ -157,22 +157,30 @@ func TestAPresetGoesOnWhereItWasLeft(t *testing.T) {
 	}
 }
 
-// A stream that ends long before its feed's length was heard to its end: the show's next new
-// episode starts after it, not the same one again at the place where it stopped.
+// A file that ends long before its feed's length was heard to its end: the show's next new
+// episode starts after it, not the same one again at the place where it stopped. One whose
+// connection broke off there goes on from that place.
 func TestAnEpisodeThatEndsEarlyCountsAsHeard(t *testing.T) {
 	t.Parallel()
 
-	feed := feedHead + item(3) + item(2) + item(1)
-	_, speaker, _ := service(t, &feed)
+	for brokeOff, want := range map[bool]Track{
+		false: {Episode: "id-2", Start: 0},
+		true:  {Episode: "id-3", Start: 5 * time.Minute},
+	} {
+		feed := feedHead + item(3) + item(2) + item(1)
+		_, speaker, _ := service(t, &feed)
 
-	speaker.hooks.Ask(1, "new:"+feedA)
+		speaker.hooks.Ask(1, "new:"+feedA)
 
-	// The feed says 22:05; the file's own end came at five minutes.
-	speaker.left = []Played{{Track: speaker.started, Position: 5 * time.Minute, Ended: true, Running: false}}
-	speaker.hooks.Ask(2, "new:"+feedA)
+		// The feed says 22:05; the file ended at five minutes.
+		speaker.left = []Played{{
+			Track: speaker.started, Position: 5 * time.Minute, Ended: true, BrokeOff: brokeOff, Running: false,
+		}}
+		speaker.hooks.Ask(2, "new:"+feedA)
 
-	if speaker.started.Episode != "id-2" || speaker.started.Start != 0 {
-		t.Errorf("after the stream ended: %+v", speaker.started)
+		if speaker.started.Episode != want.Episode || speaker.started.Start != want.Start {
+			t.Errorf("broke off %v: %+v", brokeOff, speaker.started)
+		}
 	}
 }
 

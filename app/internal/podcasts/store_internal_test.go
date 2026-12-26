@@ -373,19 +373,24 @@ func TestDone(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
-		length, at time.Duration
-		ended      bool
-		want       bool
+		length, at      time.Duration
+		ended, brokeOff bool
+		want            bool
 	}{
-		{time.Hour, 59*time.Minute + 30*time.Second, false, true}, // the credits
-		{time.Hour, 58 * time.Minute, false, false},
-		{5 * time.Minute, 4 * time.Minute, false, false},
-		{time.Hour, 55 * time.Minute, true, true}, // shorter than its feed says
-		{time.Hour, 10 * time.Minute, true, true}, // its stream ended far before its feed says
-		{0, 10 * time.Minute, true, true},
-		{0, 10 * time.Minute, false, false},
+		{time.Hour, 59*time.Minute + 30*time.Second, false, false, true}, // the credits
+		{time.Hour, 58 * time.Minute, false, false, false},
+		{5 * time.Minute, 4 * time.Minute, false, false, false},
+		{time.Hour, 55 * time.Minute, true, false, true}, // shorter than its feed says
+		{time.Hour, 10 * time.Minute, true, false, true}, // far shorter than its feed says
+		{time.Hour, 55 * time.Minute, true, true, true},  // broke off near the feed's length
+		{time.Hour, 10 * time.Minute, true, true, false}, // its connection broke off
+		{0, 10 * time.Minute, true, false, true},
+		{0, 10 * time.Minute, true, true, true},
+		{0, 10 * time.Minute, false, false, false},
 	} {
-		played := Played{Track: &Track{Duration: test.length}, Position: test.at, Ended: test.ended}
+		played := Played{
+			Track: &Track{Duration: test.length}, Position: test.at, Ended: test.ended, BrokeOff: test.brokeOff,
+		}
 		if got := played.progress().Done; got != test.want {
 			t.Errorf("%+v: done %v", test, got)
 		}

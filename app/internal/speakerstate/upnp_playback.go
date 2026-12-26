@@ -16,6 +16,7 @@ import (
 type localUPnPPlayback struct {
 	active    bool
 	ended     bool
+	brokeOff  bool // ended by a connection that gave out (EndPlayback)
 	duration  time.Duration
 	startedAt time.Time
 	// podcast is the episode this file is, nil for one from a media server; ask is what was
@@ -76,7 +77,7 @@ func (s *Speaker) SeekLocalUPnP(ctx context.Context, target time.Duration) (bool
 	}
 
 	s.startAt = target
-	s.upnp.ended = false
+	s.upnp.ended, s.upnp.brokeOff = false, false
 	s.playGen++
 	s.selectionGen++
 

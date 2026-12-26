@@ -251,7 +251,7 @@ func (s *Speaker) podcastLocked() podcasts.Played {
 
 	return podcasts.Played{
 		Track: s.upnp.podcast, Position: s.localUPnPPositionLocked(), Ended: s.upnp.ended,
-		Running: s.playStatus == statePlay || s.playStatus == stateBuffering,
+		BrokeOff: s.upnp.brokeOff, Running: s.playStatus == statePlay || s.playStatus == stateBuffering,
 	}
 }
 

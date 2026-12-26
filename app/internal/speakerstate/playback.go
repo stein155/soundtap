@@ -81,7 +81,7 @@ func (s *Speaker) BeginBuffering(source string) uint64 {
 	s.holdPodcastLocked()
 	s.playGen++
 	s.playStatus = stateBuffering
-	s.upnp.ended = false
+	s.upnp.ended, s.upnp.brokeOff = false, false
 
 	return s.playGen
 }
@@ -165,8 +165,9 @@ func (s *Speaker) BeginRetry(source string) uint64 {
 
 // EndPlayback marks the current attempt finished: a UPnP track played to its end. Unlike
 // FailPlayback it also ends an attempt already confirmed as playing. Ignored unless gen
-// is still current, so a track ending after the user moved on changes nothing.
-func (s *Speaker) EndPlayback(gen uint64) {
+// is still current, so a track ending after the user moved on changes nothing. brokeOff:
+// the decoder's input ended as its connection gave out, which may be short of the file's end.
+func (s *Speaker) EndPlayback(gen uint64, brokeOff bool) {
 	s.lock()
 
 	if s.playGen != gen || s.source == sourceStandby || s.playStatus == stateStop || s.playStatus == statePause {
@@ -178,6 +179,7 @@ func (s *Speaker) EndPlayback(gen uint64) {
 	s.holdPodcastLocked()
 	s.playStatus = stateStop
 	s.upnp.ended = s.upnp.active
+	s.upnp.brokeOff = s.upnp.active && brokeOff
 
 	notify := s.onPlayChange
 	s.unlock()
