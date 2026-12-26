@@ -313,11 +313,7 @@ func (h *Hub) keep(ctx context.Context) {
 	}
 
 	for id, dev := range h.devices {
-		// One that is on may turn out to be a SoundTap speaker: kept by an older version,
-		// or found before discovery knew of it. It plays no longer, list open or not.
-		if dev.On && h.named(&dev.Device) {
-			h.forgetSpeaker(id)
-
+		if h.atSpeaker(id, dev) {
 			continue
 		}
 
@@ -345,6 +341,33 @@ func (h *Hub) keep(ctx context.Context) {
 	if scan {
 		safego.Go("outputs.scan", func() { h.scan(ctx) })
 	}
+}
+
+// atSpeaker stops an output that is on from playing on a SoundTap speaker, and reports
+// whether it did. One that turns out to be a speaker, kept by an older version or found
+// before discovery knew of it, is forgotten, list open or not. One whose address a speaker
+// took after a new lease, this one included, is kept: the mix would play through that
+// speaker's own receiver, so it is called nowhere until a search finds where it went
+// (moved). The caller holds mu.
+func (h *Hub) atSpeaker(output string, dev *device) bool {
+	switch {
+	case !dev.On:
+		return false
+	case h.named(&dev.Device):
+		h.forgetSpeaker(output)
+	case h.ours(&dev.Device):
+		if dev.state != StateUnreachable {
+			h.deps.Log.Info("a speaker is at an output's address", "id", output)
+		}
+
+		release(dev)
+
+		dev.state = StateUnreachable
+	default:
+		return false
+	}
+
+	return true
 }
 
 // anyOn reports whether an output is switched on, and whether a Bluetooth one is.

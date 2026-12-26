@@ -20,6 +20,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - First install from Bose: a speaker name longer than the 63 bytes a SoundTap name holds, such as a long name in Cyrillic, Greek or Japanese, is now kept, cut short at a whole character. Before, the name was refused whole and the speaker came up under its default name.
 - First install from Bose: a preset whose name is longer than 64 characters or whose logo address is longer than 2048 bytes is now kept, with the name cut short at a whole character and the logo left out. Before, the whole preset was left out.
 - First install from Bose: a speaker name with a control character in it, such as a line break or a tab, is now kept without it. Before, the name was refused whole and the speaker came up under its default name.
+- Group: an AirPlay or Cast device under *Other devices* whose address another SoundTap speaker, or this one, got from the router, for example after the router restarted, no longer has the music played on that speaker. Before, the speaker that took the address started playing the music meant for the other device, in its own room. The device now shows *Not responding* until it is found at its new address, where one tap switches it on again.
 
 ## [v0.1.0-alpha.52] - 2026-12-26
 

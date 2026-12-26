@@ -57,8 +57,9 @@ pairing need more, and come later.
   ST300. A speaker that said goodbye, went stale or misses its probes no longer counts. One that
   discovery learns of after a search found it, or that an older version kept, leaves the list
   and the outputs file by that MAC and is not dialled; a kept output is not forgotten for its
-  address alone, which a speaker may have taken after a new lease. Only private and link-local
-  IPv4 addresses are dialled. Nothing is kept until a row is switched on.
+  address alone, which a speaker may have taken after a new lease, nor called there: it says
+  unreachable until a search finds it elsewhere. Only private and link-local IPv4 addresses are
+  dialled. Nothing is kept until a row is switched on.
 - **Rows like any other.** `GET /api/multiroom` gives each output as a row of kind `airplay`
   with `state` (idle, connecting, playing, unreachable, refused, busy, lost, moved; ADR 0153
   adds late and ADR 0154 phone) and `delayMs`.
