@@ -29,6 +29,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Changed
 
 - Settings: *Maximum volume* and *What's wrong?* no longer name Spotify, AirPlay or Bluetooth. The maximum's note says it holds for every source, alarm, button and remote, as it did before, and *What's wrong?* says that playing from a music service, or from a phone or computer, keeps stopping.
+- Group: a device under *Other devices* (AirPlay, Cast or Bluetooth) that is switched off or out of reach no longer makes the speaker it plays along with sound late. Before, that speaker held its own sound back by about a second, as for a group, for as long as the device was gone. It keeps calling the device, and holds its sound back again once the device plays along.
 
 ## [v0.1.0-alpha.52] - 2026-12-26
 

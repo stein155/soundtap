@@ -80,8 +80,8 @@ func (s *Server) SpeakerAt(addr netip.Addr, deviceID string) bool {
 // isOutput reports whether a row id is an output's.
 func (s *Server) isOutput(id string) bool { return s.outputs != nil && s.outputs.Has(id) }
 
-// outputsActive reports whether an output is on: the speaker then plays along with another
-// device, as it does with a listener.
+// outputsActive reports whether an output is on and answers: the speaker then plays along
+// with another device, as it does with a listener.
 func (s *Server) outputsActive() bool { return s.outputs != nil && s.outputs.Active() }
 
 // outputVolume is putMultiroomVolume for an output.

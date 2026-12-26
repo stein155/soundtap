@@ -87,9 +87,11 @@ An AirPlay speaker of another maker that takes classic RAOP plays in time with t
 it honours the sender's timing, which is what the protocol is for; the delay knob covers one that
 does not. Each output costs a rate conversion to 44100 Hz and 1.4 Mbit/s of the leader's Wi-Fi.
 A speaker that plays alone with an output on behaves like a leader: its own sound starts about a
-second after play. Announcements and the leader's own mute reach outputs as they reach followers:
-not at all, and as silence. While only outputs play along, snapserver still encodes the tap for
-nobody. CI proves the sender against a stand-in receiver and against an unpatched classic
+second after play. An output that does not answer, gone from the network or switched off at the
+wall, adds no delay while it is called again, and adds it once it plays again (2026-12-26): before,
+it held the speaker's own sound about a second back for nothing. Announcements and the leader's
+own mute reach outputs as they reach followers: not at all, and as silence. While only outputs
+play along, snapserver still encodes the tap for nobody. CI proves the sender against a stand-in receiver and against an unpatched classic
 shairport-sync (`make raop-check`), sample for sample; receivers of other makers are proven by
 hand. Cast devices ([ADR 0153](0153-cast-devices-as-outputs.md)) and Bluetooth speakers
 ([ADR 0154](0154-bluetooth-speakers-as-outputs.md)) are outputs in the same list; receivers that

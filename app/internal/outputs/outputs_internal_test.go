@@ -676,17 +676,24 @@ func TestDialAfterShutdownHangsUp(t *testing.T) {
 	}
 }
 
+// An output that does not answer is tried again, and meanwhile it does not count for the
+// group's timing: the speaker's own sound is not delayed for it (owner, 2026-12-26: a
+// device that was gone held the speaker about a second back). Not while it is called
+// again either, or each call would move the speaker's sound twice. Once it answers it
+// counts again.
 func TestSessionThatDropsIsTriedAgain(t *testing.T) {
 	t.Parallel()
 
 	hub, env := newHub(t, "")
 	session := playing(t, hub, env, 0)
+	changes := env.changes.Load()
 
 	close(session.done) // the network, not the receiver
 	hub.keep(t.Context())
 
-	if row := rowOf(t, hub, kitchen); !row.Member || row.State != StateUnreachable || !hub.Active() {
-		t.Fatalf("row %+v, active %v", row, hub.Active())
+	if row := rowOf(t, hub, kitchen); !row.Member || row.State != StateUnreachable || hub.Active() ||
+		env.changes.Load() != changes+1 {
+		t.Fatalf("row %+v, active %v, %d changes", row, hub.Active(), env.changes.Load()-changes)
 	}
 
 	hub.TapMix(block(1))
@@ -695,12 +702,73 @@ func TestSessionThatDropsIsTriedAgain(t *testing.T) {
 	if row := rowOf(t, hub, kitchen); row.State != StateUnreachable {
 		t.Fatalf("dialled again at once: %q", row.State)
 	}
-
+	// Called again, and it still does not answer.
+	env.failDials(errNoRoute)
 	env.advance(retryAfter)
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	if hub.Active() {
+		t.Fatal("an output that is called again after it dropped counts for the timing")
+	}
+
+	eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StateUnreachable })
+	hub.keep(t.Context())
+
+	if hub.Active() || env.changes.Load() != changes+1 {
+		t.Fatalf("still away: active %v, %d changes", hub.Active(), env.changes.Load()-changes)
+	}
+	// It answers.
+	env.failDials(nil)
+	env.advance(retryMost)
 	hub.TapMix(block(1))
 	hub.keep(t.Context())
 	env.session(t, 1)
 	eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StatePlaying })
+	hub.keep(t.Context())
+
+	if !hub.Active() || env.changes.Load() != changes+2 {
+		t.Fatalf("back: active %v, %d changes", hub.Active(), env.changes.Load()-changes)
+	}
+}
+
+// An output that does not answer and is announced again is called at once, and still adds
+// no delay while that call goes: if it fails, the speaker's sound would have moved twice
+// for nothing.
+func TestOutputFoundAgainCountsOnlyOnceItPlays(t *testing.T) {
+	t.Parallel()
+
+	hub, env := newHub(t, "")
+	session := playing(t, hub, env, 0)
+	changes := env.changes.Load()
+
+	close(session.done)
+	hub.keep(t.Context())
+	// Gone from mDNS, then announced again while it still does not answer.
+	env.mu.Lock()
+	saved := env.instances
+	env.instances = nil
+	env.mu.Unlock()
+	hub.scan(t.Context())
+	env.mu.Lock()
+	env.instances = saved
+	env.mu.Unlock()
+	hub.scan(t.Context())
+
+	env.failDials(errNoRoute)
+	hub.TapMix(block(1))
+	hub.keep(t.Context())
+
+	if hub.Active() {
+		t.Fatal("an output found again counts for the timing before it plays")
+	}
+
+	eventually(t, func() bool { return rowOf(t, hub, kitchen).State == StateUnreachable })
+	hub.keep(t.Context())
+
+	if env.changes.Load() != changes+1 {
+		t.Fatalf("%d changes, want only the drop", env.changes.Load()-changes)
+	}
 }
 
 func TestSwitchingOnAgainKeepsTheSession(t *testing.T) {

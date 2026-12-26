@@ -327,7 +327,8 @@ func (h *Hub) keep(ctx context.Context) {
 		}
 	}
 
-	active := h.refreshLive()
+	h.refreshLive()
+	active := h.timedLocked()
 	changed := active != h.active
 	h.active = active
 	dirty, scan := h.dirty, h.scanDue(now, flowing)
@@ -530,13 +531,14 @@ func (dev *device) retryAfter() time.Duration {
 // base, doubled for each failure before it, up to retryMost.
 func (dev *device) backoff(base time.Duration) time.Duration {
 	dev.misses++
+	dev.away = true
 
 	return min(base<<min(dev.misses-1, maxDoublings), retryMost)
 }
 
 // start takes in session, open now. The caller holds the hub's mu.
 func (dev *device) start(session Session) {
-	dev.session, dev.state, dev.misses = session, StatePlaying, 0
+	dev.session, dev.state, dev.misses, dev.away = session, StatePlaying, 0, false
 
 	switch dev.Kind {
 	case multiroom.KindCast:

@@ -473,7 +473,8 @@ AirPlay speakers of other makers play along as outputs of the speaker that leads
 AirPlay itself (`internal/raop`): the Mixer's block, before the speaker's own rate conversion,
 goes through a delay line in `internal/outputs` tied to the leader's sound delay, is converted
 to 44100 Hz and sent `raop.Latency` ahead, so the receiver sounds it with the speakers. An
-output that is on keeps the tap and the leader's delay on, as a listener does. They are found
+output that is on keeps the tap and the leader's delay on, as a listener does, unless it did
+not answer its last call: it is then called again but adds no delay until it plays. They are found
 over mDNS only while the Group page looks, kept in `outputs.json`, and listed as rows of kind
 `airplay` with a state and a delay. A receiver whose features ask for AirPlay 2 with transient
 pairing gets that protocol instead: a pair-setup, an encrypted control connection, sealed

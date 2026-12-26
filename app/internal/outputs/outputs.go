@@ -180,6 +180,10 @@ type device struct {
 	unpaired bool
 	retry    time.Time // no dial before this
 	misses   int       // calls in a row that failed: each doubles the pause (backoff)
+	// away is set by a call that failed, and cleared once one plays or it is switched on:
+	// the output counts for nothing but the tap meanwhile (timedLocked). A search that
+	// finds it again resets misses, not this.
+	away bool
 	// moved is where a search found it since, not followed: anybody on the network can
 	// announce an output's id. Switching it on again takes it.
 	moved netip.AddrPort
@@ -278,13 +282,14 @@ func New(deps Deps) *Hub { //nolint:gocritic // hugeParam: one call at start
 	return hub
 }
 
-// Active reports whether an output is on and may play: the speaker then keeps its mix
-// tapped and its own sound delayed, as for a follower.
+// Active reports whether an output is on, may play and answers: the speaker then delays
+// its own sound for it, as for a follower. One that does not answer has the mix tapped
+// still, to be called again, but counts for nothing else until it plays.
 func (h *Hub) Active() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	return h.activeLocked()
+	return h.timedLocked()
 }
 
 // Has reports whether id is an output: a kept one or one the last search found.
@@ -416,7 +421,7 @@ func (h *Hub) SetMember(output string, member bool) error {
 		}
 	}
 
-	dev.On, dev.state, dev.retry, dev.misses = member, "", time.Time{}, 0
+	dev.On, dev.state, dev.retry, dev.misses, dev.away = member, "", time.Time{}, 0, false
 
 	switch {
 	case member && dev.moved.IsValid():
@@ -729,18 +734,16 @@ func (h *Hub) changed() {
 	h.look()
 }
 
-// refreshLive tells TapMix whether the mix is wanted, and returns it. When it becomes
-// wanted the ring starts afresh: what it still holds is from before, and must not play.
-// The caller holds mu, or is New.
-func (h *Hub) refreshLive() bool {
+// refreshLive tells TapMix whether the mix is wanted. When it becomes wanted the ring
+// starts afresh: what it still holds is from before, and must not play. The caller holds
+// mu, or is New.
+func (h *Hub) refreshLive() {
 	active := h.activeLocked()
 	if active && !h.live.Load() {
 		h.ring.restart()
 	}
 
 	h.live.Store(active)
-
-	return active
 }
 
 // look wakes Run for a look out of turn.
@@ -751,8 +754,9 @@ func (h *Hub) look() {
 	}
 }
 
-// activeLocked is Active for a caller that holds mu. A Bluetooth output that rests while a
-// phone plays does not count: the phone's sound would be delayed for nobody.
+// activeLocked reports whether an output is on and may play, for a caller that holds mu:
+// the mix is then tapped for it. A Bluetooth output that rests while a phone plays does not
+// count: the phone's sound would be delayed for nobody.
 func (h *Hub) activeLocked() bool {
 	if h.held {
 		return false
@@ -760,6 +764,25 @@ func (h *Hub) activeLocked() bool {
 
 	for _, dev := range h.devices {
 		if dev.On && (!h.phone || dev.Kind != multiroom.KindBluetooth) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// timedLocked is Active for a caller that holds mu. An output that did not answer the last
+// call is left out until it plays again, also while it is called again: the speaker held
+// its own sound about a second back for a device that was gone (owner, 2026-12-26).
+func (h *Hub) timedLocked() bool {
+	if h.held {
+		return false
+	}
+
+	for _, dev := range h.devices {
+		// The state covers a kept output without an address, which is never called.
+		away := dev.session == nil && (dev.away || dev.state == StateUnreachable)
+		if dev.On && !away && (!h.phone || dev.Kind != multiroom.KindBluetooth) {
 			return true
 		}
 	}
