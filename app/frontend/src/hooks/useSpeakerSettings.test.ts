@@ -183,6 +183,49 @@ describe('useSpeakerSettings save', () => {
     vi.mocked(api.saveSettings).mockResolvedValue(undefined);
   });
 
+  // A Save that waits its turn sends what was changed here, not this page's older copy of a
+  // field another phone changed meanwhile.
+  it('does not send back what another phone changed while a save waited', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useSpeakerSettings('Kitchen', 'Kitchen'));
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    vi.mocked(api.saveSettings).mockClear();
+    const done: (() => void)[] = [];
+    vi.mocked(api.saveSettings).mockImplementation(
+      async () =>
+        new Promise<undefined>((r) => {
+          done.push(() => r(undefined));
+        })
+    );
+    act(() => result.current.set('bass', -2));
+    let first: Promise<boolean> = Promise.resolve(false);
+    await act(async () => {
+      void (first = result.current.save());
+    });
+    act(() => result.current.set('name', 'Dining'));
+    let second: Promise<boolean> = Promise.resolve(false);
+    await act(async () => {
+      void (second = result.current.save());
+    });
+    vi.mocked(api.getSettings).mockResolvedValue(
+      settingsFixture({ name: 'Kitchen', bass: BASS, autoOff: -1 })
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(15000));
+    vi.useRealTimers();
+    await act(async () => {
+      must(done[0], 'the first save')();
+      await first;
+    });
+    expect(api.saveSettings).toHaveBeenLastCalledWith({ name: 'Dining' }, 'Kitchen');
+    await act(async () => {
+      must(done[1], 'the second save')();
+      await second;
+    });
+    expect(result.current.saved?.autoOff).toBe(-1);
+    vi.mocked(api.saveSettings).mockResolvedValue(undefined);
+    vi.mocked(api.getSettings).mockResolvedValue(settingsFixture({ name: 'Kitchen', bass: BASS }));
+  });
+
   it('keeps the older accepted save as baseline when a newer one is refused', async () => {
     const { result } = renderHook(() => useSpeakerSettings('Kitchen', 'Kitchen'));
     await waitFor(() => expect(result.current.form?.name).toBe('Kitchen'));

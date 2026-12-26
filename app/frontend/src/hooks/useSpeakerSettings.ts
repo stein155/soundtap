@@ -162,6 +162,24 @@ const withFields = (
   fields: readonly (keyof SpeakerForm)[]
 ): SpeakerForm => fields.reduce((out, field) => ({ ...out, [field]: from[field] }), form);
 
+// What a save sends: the fields that differ from what the speaker accepted last. known is what
+// the page knew of the speaker when Save was pressed: a field the form left as it was there,
+// and that moved since, was changed by another phone and is not sent back. A blank name is
+// not sent.
+function patchOf(sent: SpeakerForm, base: SpeakerForm, known: readonly SpeakerForm[]) {
+  const patch: Partial<Record<(typeof FIELDS)[number], unknown>> = {};
+  const movedElsewhere = (field: keyof SpeakerForm) =>
+    known.length > 0 && known.every((k) => !differs(sent, k, field));
+  for (const field of FIELDS)
+    if (differs(sent, base, field) && !movedElsewhere(field) && sent[field] !== null)
+      patch[field] = field === 'name' ? sent.name.trim() : sent[field];
+  if (patch.name === '') delete patch.name;
+  // The standby clock keeps this browser's time.
+  if (sent.display && patch.display !== undefined)
+    patch.display = { ...sent.display, timezone: browserZone() ?? '' };
+  return patch;
+}
+
 // What a save leaves as saved: what was sent, over what the page counted as saved by the time
 // the speaker answered, since a read that landed meanwhile may have brought a change made
 // elsewhere to another field. A blank name was not sent, so the old one stays.
@@ -246,6 +264,8 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
   const fallback = useRef(fallbackName);
   const baseline = useRef<{ speaker: string; form: SpeakerForm } | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  // What the last Save still waiting sends: what a newer Save expects the speaker to have.
+  const ahead = useRef<SpeakerForm | null>(null);
   useEffect(() => {
     fallback.current = fallbackName;
   });
@@ -268,17 +288,10 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
 
   const changed = (field: keyof SpeakerForm) => !!form && !!saved && differs(form, saved, field);
 
-  const send = async (sent: SpeakerForm) => {
+  const send = async (sent: SpeakerForm, known: readonly SpeakerForm[] = []) => {
     const base = baseline.current;
     if (base?.speaker !== speaker) return false; // the room changed while this waited
-    const patch: Partial<Record<(typeof FIELDS)[number], unknown>> = {};
-    for (const field of FIELDS)
-      if (differs(sent, base.form, field) && sent[field] !== null)
-        patch[field] = field === 'name' ? sent.name.trim() : sent[field];
-    if (patch.name === '') delete patch.name;
-    // The standby clock keeps this browser's time.
-    if (sent.display && patch.display !== undefined)
-      patch.display = { ...sent.display, timezone: browserZone() ?? '' };
+    const patch = patchOf(sent, base.form, known);
     if (Object.keys(patch).length > 0) {
       await saveSettings(patch, speaker);
       refreshHeld('settings', speaker); // the home page's copy and this page's own
@@ -290,6 +303,12 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
     return 'name' in patch;
   };
 
+  const enqueue = async <T>(job: () => Promise<T>) => {
+    const turn = queue.current.catch(afterEarlier).then(job);
+    queue.current = turn;
+    return turn;
+  };
+
   // Two SaveBars have their own busy state, so saves can be asked for side by side. They go
   // out one at a time, each against what the speaker accepted last: requests that overlap
   // can land in either order, and no answer says which value stuck.
@@ -297,9 +316,11 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
   const save = async () => {
     if (!form) return false;
     const sent = form;
-    const turn = queue.current.catch(afterEarlier).then(async () => send(sent));
-    queue.current = turn;
-    return turn;
+    const known = [baseline.current?.form ?? sent, ahead.current ?? sent];
+    ahead.current = sent;
+    return enqueue(async () => send(sent, known)).finally(() => {
+      if (ahead.current === sent) ahead.current = null;
+    });
   };
 
   const set = <K extends keyof SpeakerForm>(field: K, value: SpeakerForm[K]) =>
@@ -310,7 +331,7 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
   // In the same queue as save. Rejects with the speaker's reason when it refuses.
   const commit = async <K extends keyof SpeakerForm>(field: K, value: SpeakerForm[K]) => {
     set(field, value);
-    const turn = queue.current.catch(afterEarlier).then(async () => {
+    return enqueue(async () => {
       const base = baseline.current;
       if (base?.speaker !== speaker) return false;
       return send({ ...base.form, [field]: value }).catch((e: unknown) => {
@@ -320,8 +341,6 @@ export function useSpeakerSettings(speaker: string, fallbackName: string): Speak
         throw e;
       });
     });
-    queue.current = turn;
-    return turn;
   };
 
   return {
