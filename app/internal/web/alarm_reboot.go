@@ -90,11 +90,12 @@ func (s *Server) AlarmRun(ctx context.Context) json.RawMessage {
 		return nil
 	}
 
+	plays := s.alarmSoundsLocked(playing.Source)
+
 	run, err := json.Marshal(alarmRun{
 		ID: s.alarmRinging, Fired: s.alarmFired[s.alarmRinging], Started: s.alarmStarted,
 		Raised: s.alarmRaised, From: s.alarmRaisedFrom, Level: s.alarmLevel, Volume: volume,
-		Plays:  s.alarmToneOnly || (s.alarmPlaying != "" && playing.Source == s.alarmPlaying),
-		Source: s.alarmPlaying, ToneOnly: s.alarmToneOnly,
+		Plays: plays, Source: s.alarmPlaying, ToneOnly: s.alarmToneOnly,
 		To: s.alarmFading.to, Step: s.alarmFading.step,
 	})
 	if err != nil {

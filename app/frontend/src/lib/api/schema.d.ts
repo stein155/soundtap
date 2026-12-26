@@ -7238,7 +7238,7 @@ export interface components {
             failed?: boolean;
             /** @description A few words on why a failed selection failed (DNS lookup failed, cannot connect, TLS failed, no stream address; for a Spotify preset not signed in, cannot connect or did not start); the speaker may still be retrying a station in the background. */
             failReason?: string;
-            /** @description What plays is what this speaker's ringing alarm started, or its tone; absent otherwise. An alarm wakes its own room only: a follower parked in standby with its kept group does not join a leader while this is true (half of a stereo pair does), and the leader's outputs hold. It ends when the owner picks another source or the speaker goes to standby. */
+            /** @description What plays is what this speaker's ringing alarm started, or its tone over the source it woke into; absent otherwise. An alarm wakes its own room only: a follower parked in standby with its kept group does not join a leader while this is true (half of a stereo pair does), and the leader's outputs hold. It ends when the owner picks another source or the speaker goes to standby, and stays off when the alarm's source comes back. */
             alarm?: boolean;
         };
         StoredPreset: {

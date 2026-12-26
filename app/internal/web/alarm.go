@@ -516,6 +516,7 @@ func (s *Server) alarmBeep(ctx context.Context) {
 	s.log.Warn("alarm: nothing is playing; fallback tone")
 	// Out of standby first, so that standby during the beeps means somebody pressed power.
 	s.backend.Wake(ctx)
+	s.alarmWokeInto(ctx)
 
 	for i := range alarmBeeps {
 		if i > 0 {
@@ -548,10 +549,28 @@ func (s *Server) alarmBeep(ctx context.Context) {
 	}
 }
 
-// AlarmSounds reports whether the speaker plays what its ringing alarm started, or its tone:
-// an alarm wakes its own room only (ADR 0147). GET /api/now says so, which keeps followers
-// parked in a kept group from joining it, and the outputs it plays along to hold meanwhile.
-// Another source or standby ends it.
+// alarmWokeInto notes, for the tone of an alarm of ctx that started no source, the source
+// Wake put the speaker in: that is the alarm's own while the tone sounds over it
+// (AlarmSounds).
+func (s *Server) alarmWokeInto(ctx context.Context) {
+	playing, err := s.backend.NowPlaying(ctx)
+	if err != nil || playing.Source == standbySource {
+		return
+	}
+
+	s.alarmMu.Lock()
+	defer s.alarmMu.Unlock()
+
+	if ctx.Err() == nil && s.alarmToneOnly && s.alarmPlaying == "" {
+		s.alarmPlaying = playing.Source
+	}
+}
+
+// AlarmSounds reports whether the speaker plays what its ringing alarm started, or its tone
+// over the source it woke into: an alarm wakes its own room only (ADR 0147). GET /api/now
+// says so, which keeps followers parked in a kept group from joining it, and the outputs it
+// plays along to hold meanwhile. Another source or standby ends it, also when that source
+// comes back later. Another station on the alarm's own source does not.
 func (s *Server) AlarmSounds(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, backendCallTimeout)
 	defer cancel()
@@ -573,8 +592,17 @@ func (s *Server) alarmSoundsFor(source string) bool {
 	s.alarmMu.Lock()
 	defer s.alarmMu.Unlock()
 
-	return s.alarmStop != nil && (s.alarmToneOnly || s.alarmPlaying != "" && source == s.alarmPlaying)
+	return s.alarmStop != nil && s.alarmSoundsLocked(source)
 }
 
-// alarmWokeInto is empty here.
-func (s *Server) alarmWokeInto(context.Context) {}
+// alarmSoundsLocked is alarmSoundsFor with alarmMu held, for a ringing alarm. Once the
+// speaker plays another source the alarm's sound is over for good, and a bar reboot no longer
+// brings back its tone (AlarmRun). Standby is no other source: it dismisses the alarm, and
+// the speaker passes it when a bar reboot resumes the alarm.
+func (s *Server) alarmSoundsLocked(source string) bool {
+	if s.alarmPlaying != "" && source != "" && source != standbySource && source != s.alarmPlaying {
+		s.alarmPlaying, s.alarmToneOnly = "", false
+	}
+
+	return s.alarmPlaying != "" || s.alarmToneOnly
+}

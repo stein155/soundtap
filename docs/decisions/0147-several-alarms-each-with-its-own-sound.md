@@ -29,8 +29,12 @@ again as soon as it sounds; an alarm on a speaker that led a group the evening b
 whole group. While the speaker plays what its ringing alarm started, or its tone, `GET /api/now`
 says `alarm: true`: a parked follower does not join it by itself, and the outputs hold. Half of a
 stereo pair is the same room and joins. Adding a speaker by hand still works, and a follower that
-already played along when the alarm went off plays on; the outputs hold either way. Another source
-or standby ends it; a follower from before this change still joins. Other Snapcast devices (ADR
+already played along when the alarm went off plays on; the outputs hold either way. The tone of
+an alarm that started nothing sounds over the source the speaker woke into, which counts as the
+alarm's. Another source or standby ends it for good: going back to the alarm's source later does
+not bring it back. Another station on the alarm's own source does not end it: the owner said
+another source. A follower or leader from before this change joins as before, and so does a bar
+that rebooted when its run did not read (ADR 0029's replay only). Other Snapcast devices (ADR
 0151) are not held: one plays only while its own app or snapclient is connected.
 
 The rest of ADR 0029's alarm holds for each of them: the 20-second check, the time zone, the
