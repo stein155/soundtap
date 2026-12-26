@@ -568,7 +568,9 @@ func (g *Group) matchLeader(
 		if env.LeaderNow != nil {
 			env.LeaderNow(*leader)
 		}
-	case source == SourceStandby && leaderOn:
+	case source == SourceStandby && leaderOn && leader.Source != SourceMultiroom:
+		// A leader on MULTIROOM follows another speaker itself: joining it played nothing,
+		// or that group a buffer late, until CheckLeader let it go.
 		err := env.SelectSource(ctx, SourceMultiroom)
 		if err != nil {
 			env.Log.Warn("multiroom: joining the playing leader failed", "err", err)
