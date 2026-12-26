@@ -109,6 +109,33 @@ func TestLogURLDropsQueryCredentials(t *testing.T) {
 	}
 }
 
+// Some hosts put a private feed's token in the path instead: a part that reads as a key (a
+// UUID, or a long run of letters and digits) goes, the names around it stay.
+func TestLogPrivateURLDropsATokenInThePath(t *testing.T) {
+	t.Parallel()
+
+	for _, pair := range [][2]string{
+		{
+			"https://api.example/feed/podcast/123456/private/1b2c3d4e-5f60-4a1b-8c2d-3e4f5a6b7c8d.rss",
+			"https://api.example/feed/podcast/123456/private/<redacted>.rss",
+		},
+		{`Get "https://show.example/feeds/x7Kp2mQ9vR4tL8wN": EOF`, `Get "https://show.example/feeds/<redacted>": EOF`},
+		{"https://cdn.example/e/x7Kp2mQ9vR4tL8wN/42.mp3?s=1", "https://cdn.example/e/<redacted>/42.mp3?<redacted>"},
+		{
+			"https://f.example/episodes/the-big-interview-20241226.mp3",
+			"https://f.example/episodes/the-big-interview-20241226.mp3",
+		},
+		{
+			"https://f.example/feed/podcast/1234567890123/rss.xml",
+			"https://f.example/feed/podcast/1234567890123/rss.xml",
+		},
+	} {
+		if got := safehttp.LogPrivateURL(pair[0]); got != pair[1] {
+			t.Errorf("LogPrivateURL(%q) = %q, want %q", pair[0], got, pair[1])
+		}
+	}
+}
+
 // A private feed or one of its episodes may carry its subscriber's token in a parameter of any
 // name, so its whole query goes; the path stays, to tell which feed it was.
 func TestLogPrivateURLDropsTheQuery(t *testing.T) {
