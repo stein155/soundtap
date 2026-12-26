@@ -12,6 +12,7 @@ package settings
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -158,9 +159,11 @@ var (
 	errNameEmpty   = errors.New("speaker name is empty")
 	errNameTooLong = errors.New("speaker name must be at most 63 bytes")
 	errNameControl = errors.New("speaker name contains a control character")
-	// ErrNameBlank is a name of only characters nobody sees, such as zero-width spaces.
-	ErrNameBlank = errors.New("speaker name has no visible character")
 )
+
+// ErrNameBlank is a name of only characters nobody sees, such as zero-width spaces: an
+// empty name to whoever reads it.
+var ErrNameBlank = fmt.Errorf("%w: it has no visible character", errNameEmpty)
 
 // FitName makes name one NormalizeName takes, for a name nobody typed into SoundTap, such as
 // the one Bose's software kept: control characters and bidi controls go, and it is cut to
