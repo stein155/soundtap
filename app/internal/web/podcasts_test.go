@@ -108,6 +108,39 @@ func TestPodcastOnAPresetAndAnAlarm(t *testing.T) {
 	}
 }
 
+// A show's name comes from its feed or the podcast search, and some run past the 64
+// characters a preset name may have. Such a show still goes on a preset, an alarm and a
+// scene, under its name cut to fit: refused, it could not be put on any of them.
+func TestAShowWithALongNameGoesOnAPresetAnAlarmAndAScene(t *testing.T) {
+	t.Parallel()
+
+	handler, _ := newServer(t)
+	long := strings.Repeat("Slaapverhalen voor kinderen ", 4) // 112 characters
+	cut := strings.TrimSpace(string([]rune(long)[:64]))
+
+	preset := `{"source":"PODCAST","location":"new:` + podFeed + `","name":"` + long + `","logo":""}`
+	if rec := do(t, handler, "PUT", "/api/presets/4", preset); rec.Code != http.StatusOK {
+		t.Errorf("preset: %d %s", rec.Code, rec.Body)
+	}
+
+	if got := do(t, handler, "GET", "/api/presets", "").Body.String(); !strings.Contains(got, `"`+cut+`"`) {
+		t.Errorf("preset not under the cut name %q: %s", cut, got)
+	}
+
+	alarm := `{"enabled":true,"time":"07:00","volume":16,` +
+		`"item":{"source":"PODCAST","name":"` + long + `","location":"new:` + podFeed + `"}}`
+	if rec := do(t, handler, "POST", "/api/alarms", alarm); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"`+cut+`"`) {
+		t.Errorf("alarm: %d %s", rec.Code, rec.Body)
+	}
+
+	scene := strings.Replace(podcastScene("new:"+podFeed, selfID), `"Radio 538"`, `"`+long+`"`, 1)
+	if rec := do(t, handler, "POST", "/api/scenes", scene); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `"`+cut+`"`) {
+		t.Errorf("scene: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestMergePodcastsAnswersWithAllOfThem(t *testing.T) {
 	t.Parallel()
 
