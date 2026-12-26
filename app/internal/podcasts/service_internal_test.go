@@ -532,22 +532,23 @@ func TestAPausedEpisodeGoesOnWhereAnotherSpeakerLeftIt(t *testing.T) {
 
 // An episode shorter than a tap, such as a trailer, that plays to its end was heard: the next
 // press of a preset for the newest new one moves on, and it no longer shows as new. One left
-// that soon, or cut off, was not.
+// that soon, cut off, or ended before any of it played, was not.
 func TestAVeryShortEpisodeThatEndsWasHeard(t *testing.T) {
 	t.Parallel()
 
-	feed := feedHead + item(2) + item(1)
+	short := strings.Replace(item(2), ">22:05<", ">6<", 1)
+	feed := feedHead + short + item(1)
 	made, speaker, _ := service(t, &feed)
 
 	speaker.hooks.Ask(1, "new:"+feedA)
-	speaker.started.Duration = 0 // a feed that gives no length
 
-	tapped := Played{Track: speaker.started, Position: 6 * time.Second}
-	cut := Played{Track: speaker.started, Position: 6 * time.Second, Ended: true, BrokeOff: true}
-	speaker.left = []Played{tapped, cut}
+	tapped := Played{Track: speaker.started, Position: 4 * time.Second}
+	cut := Played{Track: speaker.started, Position: 2 * time.Second, Ended: true, BrokeOff: true}
+	silent := Played{Track: speaker.started, Position: 0, Ended: true}
+	speaker.left = []Played{tapped, cut, silent}
 	speaker.hooks.Ask(2, "new:"+feedA)
 
-	if speaker.started.Episode != "id-2" || speaker.started.Start != 0 {
+	if speaker.started.Episode != "id-2" || speaker.started.Start != 0 || speaker.started.Duration != 6*time.Second {
 		t.Fatalf("after a tap: %+v", speaker.started)
 	}
 
