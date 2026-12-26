@@ -808,6 +808,101 @@ func TestFollowerLeavesWhenItPicksItsOwnSource(t *testing.T) {
 	}
 }
 
+// A follower in its group's standby leaves the group only for a source somebody picked on
+// it: a key, or the app. An alarm, a wake nobody asked for, the TV or the adapter's host
+// woke it into its last source and ended a group the owner kept (2026-12-26).
+//
+//nolint:paralleltest // switchSource clears the process-wide followYielded, which another test sets
+func TestFollowerKeepsItsGroupForWhatNobodyPicked(t *testing.T) {
+	inApp := speakerstate.WithOrigin(context.Background(), "web", "192.0.2.7")
+	alarm := speakerstate.WithOrigin(context.Background(), "alarm", "")
+	host := speakerstate.WithOrigin(context.Background(), "host link", "")
+	cases := []struct {
+		name string
+		act  func(spk *speakerstate.Speaker, tick func())
+		want int
+	}{
+		{"an alarm", func(spk *speakerstate.Speaker, _ func()) { _ = spk.PlayPreset(alarm, 1) }, 0},
+		{"a wake", func(spk *speakerstate.Speaker, _ func()) { spk.Wake(context.Background()) }, 0},
+		{"the TV", func(spk *speakerstate.Speaker, _ func()) {
+			tv := speakerstate.WithOrigin(context.Background(), "lpm", "")
+			_ = spk.Select(tv, sourceProduct, "", "", "TV", "", "")
+		}, 0},
+		{"AirPlay from a phone", func(spk *speakerstate.Speaker, _ func()) {
+			_ = spk.SetSource(speakerstate.WithOrigin(context.Background(), "airplay", ""), sourceAirPlay)
+		}, 0},
+		{"the adapter host's preset key", func(spk *speakerstate.Speaker, _ func()) { _ = spk.PlayPreset(host, 1) }, 0},
+		{"the adapter host's power key", func(spk *speakerstate.Speaker, _ func()) {
+			spk.ApplyKeyFrom("host link", "POWER")
+		}, 0},
+		{"the power key", func(spk *speakerstate.Speaker, _ func()) { spk.ApplyKey("POWER") }, 1},
+		{"a preset key after an alarm", func(spk *speakerstate.Speaker, tick func()) {
+			spk.Wake(alarm)
+			tick()
+			spk.ApplyKey("PRESET_1")
+		}, 1},
+		{"a preset in the app", func(spk *speakerstate.Speaker, _ func()) { _ = spk.PlayPreset(inApp, 1) }, 1},
+		{"AUX in the app", func(spk *speakerstate.Speaker, _ func()) { _ = spk.Key(inApp, "AUX_INPUT") }, 1},
+	}
+
+	for _, step := range cases {
+		t.Run(step.name, func(t *testing.T) {
+			leaves := 0
+			spk := speakerstate.New()
+			tracker := followerTracker(t, func() { leaves++ })
+			tick := func() {
+				snap := spk.StatusSnapshot()
+				tracker.tick(&snap)
+			}
+
+			err := spk.StorePreset(context.Background(), 1, sourceTuneIn, "stationurl",
+				"http://192.0.2.9/jazz", "Jazz", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			err = spk.EnterStandby(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			tick()
+			step.act(spk, tick)
+			tick()
+
+			if snap := spk.StatusSnapshot(); snap.Standby || leaves != step.want {
+				t.Errorf("%s: on %s the follower left its group %d times, want %d",
+					step.name, snap.Source, leaves, step.want)
+			}
+		})
+	}
+}
+
+// followerTracker is a source tracker as trackOwnership starts one, which calls leave for
+// each leave of the group.
+func followerTracker(t *testing.T, leave func()) *ownershipTracker {
+	t.Helper()
+
+	dir := t.TempDir()
+	power := hw.NewAmp("", "", filepath.Join(dir, "amp-power"))
+
+	var (
+		demand         atomic.Int32
+		ready, auxOwns atomic.Bool
+	)
+
+	return &ownershipTracker{ //nolint:exhaustruct // the rest starts at zero, as in trackOwnership
+		arb:               audio.NewArbiter(audio.NewMixer(io.Discard, false), nil),
+		lines:             newAmpControl(power, filepath.Join(dir, "amp-parked")),
+		health:            func() audio.Health { return audio.Health{} },
+		ampDemand:         &demand,
+		notificationReady: &ready,
+		auxOwnsSink:       &auxOwns,
+		leaveMultiroom:    leave,
+		log:               slog.New(slog.DiscardHandler),
+	}
+}
+
 // Fd() silently turns an os.File pipe into a blocking fd. The source-bus flush
 // relies on deadlines, so sizing the pipe must leave runtime polling intact.
 func TestPipeSizingPreservesFlushDeadline(t *testing.T) {
