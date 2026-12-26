@@ -2211,6 +2211,74 @@ func TestBluetoothPairsWhileAPhonePlays(t *testing.T) {
 	}
 }
 
+// A kept device that did not pair, here one that had left pairing mode, is paired as soon as
+// a new search finds it, while BlueZ knows it: not at the end of a pause that grew while it
+// did not answer, by when BlueZ has forgotten it again. So is one kept from before a
+// restart, which a search lists only when it is not paired, with nothing playing.
+func TestBluetoothSearchPairsAKeptDevice(t *testing.T) {
+	t.Parallel()
+
+	pairs := func(env *world) int {
+		env.mu.Lock()
+		defer env.mu.Unlock()
+
+		return len(env.btPairs)
+	}
+	// search is btSearch for a hub that keeps the device already: it waits for the end.
+	search := func(hub *Hub, env *world) {
+		btSearch(t, hub, env)
+		eventually(t, func() bool {
+			hub.mu.Lock()
+			defer hub.mu.Unlock()
+
+			return !hub.btScanning
+		})
+	}
+
+	hub, env := newHub(t, "")
+	btSearch(t, hub, env)
+
+	env.mu.Lock()
+	env.pairErr = btout.ErrGone
+	env.mu.Unlock()
+
+	err := hub.SetMember(btSpeaker, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for try := 1; try <= 2; try++ {
+		hub.keep(t.Context())
+		eventually(t, func() bool {
+			hub.mu.Lock()
+			defer hub.mu.Unlock()
+
+			return pairs(env) == try && !hub.devices[btSpeaker].dialing
+		})
+		env.advance(busyRetryAfter)
+	}
+
+	env.mu.Lock()
+	env.pairErr = nil
+	env.mu.Unlock()
+
+	search(hub, env)
+	hub.keep(t.Context())
+	eventually(t, func() bool { return pairs(env) == 3 })
+
+	path := filepath.Join(t.TempDir(), "outputs.json")
+
+	err = Write(path, []Device{{ID: btSpeaker, Kind: multiroom.KindBluetooth, Name: "Kitchen", On: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	again, env := newHub(t, path)
+	search(again, env)
+	again.keep(t.Context())
+	eventually(t, func() bool { return pairs(env) == 1 })
+}
+
 // A device forgotten while it pairs is unpaired again when the pairing ends: else it would
 // be left paired and trusted, and taken for a phone.
 func TestForgetWhilePairing(t *testing.T) {
