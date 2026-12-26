@@ -122,12 +122,51 @@ describe('useCoreUpdate', () => {
       installed: true,
       restarting: true,
     });
-    vi.mocked(api.getVersion).mockResolvedValueOnce(null).mockResolvedValueOnce(core('0.1.0'));
+    vi.mocked(api.getVersion).mockResolvedValueOnce(null).mockResolvedValue(core('0.1.0'));
     const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
     await act(async () => result.current.install());
-    await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_POLL_MS));
+    await act(async () => vi.advanceTimersByTimeAsync(6000 + 2 * UPDATE_POLL_MS));
     expect(result.current.phase).toBe('error');
     expect(result.current.text).toBe('coreInstallFailed');
+  });
+
+  // Between its answer and its restart the speaker still answers on the release it ran, with
+  // no install under way, for a moment: one such read after a read without answer is no fall
+  // back.
+  it('goes on following when one read falls between the answer and the restart', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.startCoreUpdate).mockResolvedValueOnce({
+      ...report,
+      installed: true,
+      restarting: true,
+    });
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(core('0.1.0'))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(core('0.2.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => result.current.install());
+    await act(async () => vi.advanceTimersByTimeAsync(6000 + 3 * UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+  });
+
+  // The time allowed counts from the last progress the speaker reported: a slow download of
+  // several speakers at once is no failure while it gets on.
+  it('allows the full time again while the speaker reports progress', async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.startCoreUpdate).mockRejectedValueOnce(
+      Object.assign(new Error('busy'), { status: 409, code: 'busy' })
+    );
+    const installing = version({ version: '0.1.0', os: '0.1.0', updateProgress: 10 });
+    vi.mocked(api.getVersion).mockResolvedValue(installing);
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => result.current.install());
+    await act(async () => vi.advanceTimersByTimeAsync(6000 + UPDATE_MAX_POLLS * UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'busy', stage: 'download' });
+    vi.mocked(api.getVersion).mockResolvedValue(null);
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_MAX_POLLS * UPDATE_POLL_MS));
+    expect(result.current.phase).toBe('error');
   });
 
   // The speaker installs the newest release it finds when it is asked, which can be one that
@@ -173,6 +212,66 @@ describe('useCoreUpdate', () => {
     expect(result.current.stage).toBe('restart');
     await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS));
     expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+  });
+
+  // One read that gets no answer (a busy speaker writing its NAND, or the speaker that serves the
+  // page restarting into its own update) is no restart: a speaker that then still says how far
+  // its install is goes on installing, and the page follows it to the end.
+  it('goes on following a speaker that still installs after a read without answer', async () => {
+    vi.useFakeTimers();
+    let lose: (err: unknown) => void = vi.fn();
+    vi.mocked(api.startCoreUpdate).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        lose = reject;
+      })
+    );
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 40 }))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 70 }))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(core('0.2.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => {
+      void result.current.install();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS / 2));
+    await act(async () => lose(new TypeError('Load failed')));
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    expect(result.current.stage).toBe('restart');
+    await act(async () => vi.advanceTimersByTimeAsync(UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'busy', stage: 'download', progress: 70 });
+    await act(async () => vi.advanceTimersByTimeAsync(2 * UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+  });
+
+  // The speaker installs already: a page that lost its first request (its gateway restarted
+  // into an update of its own), or another phone. Its busy answer is no failure: the page
+  // follows that install. Busy with nothing installing (a backup restore) stays a refusal.
+  it('follows the install a busy speaker already has under way', async () => {
+    vi.useFakeTimers();
+    const busy = Object.assign(new Error('another firmware operation is in progress'), {
+      status: 409,
+      code: 'busy',
+    });
+    vi.mocked(api.startCoreUpdate).mockRejectedValue(busy);
+    vi.mocked(api.getVersion)
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 30 }))
+      .mockResolvedValueOnce(version({ version: '0.1.0', os: '0.1.0', updateProgress: 80 }))
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(core('0.2.0'));
+    const { result } = renderHook(() => useCoreUpdate('Kitchen', '0.2.0', '0.1.0'));
+    await act(async () => result.current.install());
+    expect(result.current).toMatchObject({ phase: 'busy', stage: 'download', progress: 30 });
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    expect(result.current).toMatchObject({ phase: 'busy', stage: 'download', progress: 80 });
+    await act(async () => vi.advanceTimersByTimeAsync(2 * UPDATE_POLL_MS));
+    expect(result.current).toMatchObject({ phase: 'updated', text: 'updateDone 0.2.0' });
+
+    vi.mocked(api.getVersion).mockResolvedValue(core('0.1.0'));
+    const other = renderHook(() => useCoreUpdate('Attic', '0.2.0', '0.1.0'));
+    await act(async () => other.result.current.install());
+    expect(other.result.current.phase).toBe('error');
   });
 
   // A read of the progress still on its way when the answer is lost must not keep the page
