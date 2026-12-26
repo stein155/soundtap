@@ -183,7 +183,10 @@ func (s *Service) State() State {
 
 		return true
 	})
+	// On top of a full list the oldest goes, as the store would drop it: a backup carries this
+	// state, and a restore refuses a list longer than a speaker keeps.
 	state.Progress = slices.Insert(state.Progress, 0, now)
+	state.Progress = state.Progress[:min(len(state.Progress), MaxProgress)]
 
 	return state
 }

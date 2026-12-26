@@ -78,6 +78,10 @@ func (b *backup) validate() error {
 	}
 
 	if b.Podcasts != nil {
+		// An export made while an episode played that was not kept yet carried it on top of a
+		// full list. The oldest, last in the file, goes: the store would drop it.
+		b.Podcasts.Progress = b.Podcasts.Progress[:min(len(b.Podcasts.Progress), podcasts.MaxProgress)]
+
 		err = b.Podcasts.Check()
 		if err != nil {
 			return fmt.Errorf("podcasts: %w", err)

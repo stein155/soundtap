@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -360,6 +361,35 @@ func TestStateShowsThePlaceOfThisMoment(t *testing.T) {
 
 	if got := made.State().Progress; len(got) != 1 || got[0].PositionMs != 120000 {
 		t.Errorf("progress %+v", got)
+	}
+}
+
+// A backup takes State: an episode that plays and is not kept yet comes on top of a full list,
+// and the list must still be one a restore takes (Check).
+func TestStateOfAFullListWhileANewEpisodePlaysPassesTheCheck(t *testing.T) {
+	t.Parallel()
+
+	feed := ""
+	made, speaker, _ := service(t, &feed)
+
+	for i := range MaxProgress {
+		must(t, made.store.Heard(&Progress{Feed: feedA, ID: fmt.Sprint("old-", i), Done: true}))
+	}
+
+	speaker.now = Played{
+		Track:    &Track{Feed: feedA, Episode: "new", Duration: time.Hour},
+		Position: 2 * time.Minute, Ended: false, Running: true,
+	}
+
+	state := made.State()
+
+	err := state.Check()
+	if err != nil {
+		t.Fatalf("state with %d episodes: %v", len(state.Progress), err)
+	}
+
+	if state.Progress[0].ID != "new" {
+		t.Errorf("first episode %q, want the one that plays", state.Progress[0].ID)
 	}
 }
 

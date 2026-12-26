@@ -28,8 +28,8 @@ const (
 	// maxGone is how many unfollowed shows are remembered, so a speaker that was off does
 	// not bring one back.
 	maxGone = 50
-	// maxProgress is how many episodes are remembered, the last listened to first.
-	maxProgress = 200
+	// MaxProgress is how many episodes are remembered, the last listened to first.
+	MaxProgress = 200
 	// aheadLimit is how far past this speaker's clock, once NTP has set it, a change from
 	// another speaker may be stamped. One further ahead came from a wrong clock and would
 	// win for as long.
@@ -436,7 +436,7 @@ func same(a, b *Progress) bool { return a.Feed == b.Feed && a.ID == b.ID }
 // Check says whether state is one a speaker could have made: what comes in from another
 // speaker or a backup is held to the same limits as what the page sends.
 func (s *State) Check() error {
-	if len(s.Shows) > MaxShows+maxGone || len(s.Progress) > maxProgress {
+	if len(s.Shows) > MaxShows+maxGone || len(s.Progress) > MaxProgress {
 		return ErrFull
 	}
 
@@ -528,7 +528,7 @@ func (s *State) trim() {
 		return live > MaxShows
 	})
 
-	s.Progress = s.Progress[:min(len(s.Progress), maxProgress)]
+	s.Progress = s.Progress[:min(len(s.Progress), MaxProgress)]
 }
 
 // errText: a name, title or id that is missing or longer than any feed's.

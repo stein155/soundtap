@@ -14,6 +14,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- A settings backup downloaded while a podcast episode played can be restored again (`POST /api/restore`). Once the speaker remembered 200 episodes, a backup taken during an episode it had not kept yet carried one too many, and the whole restore was refused with *too many podcasts followed*. The backup now leaves out the oldest episode, and backups made that way before restore without it.
 - Setup: when a SoundTouch 20 or 30 Series I or II could not find the network you picked, its setup page now says that this speaker finds only 2.4 GHz networks and asks you to check that the router has 2.4 GHz switched on. Before, it only asked you to check the name and that the router was nearby. `GET /api/wifi/saved` gives `only24GHz` for such a speaker.
 - First setup: the setup page now sends you to `soundtap.local` once the speaker is on your Wi-Fi, and if that does not open, tells you to look for the speaker's name in your router's list of devices. Before, it named the speaker's own address, `soundtap-` followed by its serial number, and told you to look for that in the router, which lists the speaker under its name.
 - Phone app: *Add speaker* through setup mode no longer closes its install screen when the phone joins the speaker's own Wi-Fi network, as that screen asks. Before, the app went back to looking for speakers then, the install screen was gone, and on the speaker's network, without internet, a new try could not download SoundTap.

@@ -276,14 +276,14 @@ func TestStoreLimits(t *testing.T) {
 		t.Errorf("one too many: %v", err)
 	}
 
-	for n := range maxProgress + 5 {
+	for n := range MaxProgress + 5 {
 		now = now.Add(time.Second)
 
 		must(t, store.Heard(&Progress{Feed: feedA, ID: strconv.Itoa(n), PositionMs: 1}))
 	}
 
 	got := store.State()
-	if len(got.Progress) != maxProgress || got.Progress[0].ID != strconv.Itoa(maxProgress+4) {
+	if len(got.Progress) != MaxProgress || got.Progress[0].ID != strconv.Itoa(MaxProgress+4) {
 		t.Errorf("%d episodes, first %s", len(got.Progress), got.Progress[0].ID)
 	}
 

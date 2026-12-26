@@ -960,6 +960,45 @@ func TestRestoreKeepsTheEpisodesOfAPresetShow(t *testing.T) {
 	}
 }
 
+// A backup taken while an episode played that the speaker had not kept yet carries it on top
+// of a full list of episodes: one more than a speaker keeps. Such a file restores; the oldest
+// episode is the one left out.
+func TestRestoreTakesAFullListOfEpisodesWithTheOneThatPlayed(t *testing.T) {
+	t.Parallel()
+
+	const feed = "https://feeds.example.org/a.xml"
+
+	handler, _ := newServer(t)
+	heardMs := time.Now().Add(-time.Hour).UnixMilli()
+
+	var saved map[string]any
+
+	decodeBody(t, do(t, handler, "GET", "/api/backup", ""), &saved)
+
+	progress := make([]any, 0, 201)
+	for i := range 201 {
+		progress = append(progress, map[string]any{
+			"feed": feed, "id": fmt.Sprint("e", i), "done": true, "updated": heardMs - int64(i),
+		})
+	}
+
+	saved["podcasts"] = map[string]any{"shows": []any{}, "progress": progress}
+	file, _ := json.Marshal(saved) //nolint:errchkjson // maps of plain values
+
+	if rec := do(t, handler, "POST", "/api/restore", string(file)); rec.Code != http.StatusOK {
+		t.Fatalf("restore: %d %s", rec.Code, rec.Body)
+	}
+
+	var after map[string][]map[string]any
+
+	decodeBody(t, do(t, handler, "GET", "/api/podcasts", ""), &after)
+
+	got := after["progress"]
+	if len(got) != 200 || got[0]["id"] != "e0" || got[199]["id"] != "e199" {
+		t.Errorf("after the restore %d episodes, want e0 to e199", len(got))
+	}
+}
+
 // A store that could not be read holds nothing in memory, though its file may be intact. An
 // export of it would carry an empty list or the defaults, and restoring that file would wipe
 // what the owner had: the export is refused instead.
