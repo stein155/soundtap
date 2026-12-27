@@ -116,6 +116,17 @@ class RootfsCheckTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 check.validate_no_env_fallback(tmp)
 
+    def test_st20_aux_is_captured_on_serializer_2(self) -> None:
+        """The ST20 captures AUX on McASP0 serializer 2, where stock snd-shelby receives.
+
+        With serializer 0 as the receiver the capture ran at full rate but held only zeros.
+        """
+        dts = (ROOT / "os/board/common/dts/ti/omap/am335x-soundtap-st20.dts").read_text()
+        mcasp = dts[dts.index("&mcasp0 {"):]
+        self.assertIn("serial-dir = <0 1 2 0>;", mcasp[:mcasp.index("\n};")])
+        group = dts[dts.index("mcasp0_pins:"):]
+        self.assertIn("AM33XX_PADCONF(0x99c, 0x20, MUX_MODE2)", group[:group.index("};")])
+
     def test_st20_rear_usb_is_routed_to_the_scm(self) -> None:
         """The ST20's rear USB is routed to the SCM.
 

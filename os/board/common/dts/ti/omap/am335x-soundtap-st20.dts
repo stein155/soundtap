@@ -220,13 +220,13 @@
 		>;
 	};
 
-	/* Stock spotty_scm.dtb: McASP0 is the playback link to the AIC3256 DSP. */
+	/* Stock spotty_scm.dtb: McASP0 links the AIC3256 DSP, playback on axr1 and AUX on axr2. */
 	mcasp0_pins: pinmux-mcasp0-pins {
 		pinctrl-single,pins = <
 			AM33XX_PADCONF(0x868, 0x20, MUX_MODE6) /* gpmc_a10       */
 			AM33XX_PADCONF(0x930, 0x08, MUX_MODE6) /* mii1_rxclk     */
 			AM33XX_PADCONF(0x990, 0x08, MUX_MODE0) /* mcasp0_aclkx   */
-			AM33XX_PADCONF(0x99c, 0x20, MUX_MODE2) /* mcasp0_ahclkr  */
+			AM33XX_PADCONF(0x99c, 0x20, MUX_MODE2) /* mcasp0_axr2 rx */
 			AM33XX_PADCONF(0x9a8, 0x20, MUX_MODE0) /* mcasp0_axr1 tx */
 			AM33XX_PADCONF(0x9ac, 0x08, MUX_MODE0) /* mcasp0_ahclkx  */
 		>;
@@ -450,7 +450,12 @@
 	status = "okay";
 	op-mode = <0>;
 	tdm-slots = <2>;
-	serial-dir = <2 1 0 0>;
+	/*
+	 * AUX comes from the codec's ADC on serializer 2 (the mcasp0_ahclkr pad, MODE2), as stock
+	 * snd-shelby sets McASP0 up (SRCTL1 transmit, SRCTL2 receive). Serializer 0 reads only
+	 * zeros here: with it as the receiver AUX played digital silence.
+	 */
+	serial-dir = <0 1 2 0>;
 	ti,tx-clock-only;
 	/*
 	 * The McASP clocks the aic3256 and its clock pins have no pull: an underrun

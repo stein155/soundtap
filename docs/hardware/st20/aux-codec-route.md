@@ -13,10 +13,16 @@ the current mainline audio design or a completed AUX capture test.
   comments naming every register (lines 21021–21073 for the AUX ADC section).
 - stock `/lib/firmware/rhino_sm2_passthrough.cfg` — same ADC setup applied
   in the ST10 passthrough (AUX) configuration.
-- stock `/lib/modules/3.14.43+/kernel/sound/bose/snd-shelby.ko` — ST20 driver
-  strings confirm: `snd_shelby_mcasp1_dma_rx_callback`,
-  `snd_shelby_mcasp1_rx_get_buffer_on_deck`, McASP1 at `0x4803C000`, named `mcasp1`,
-  dual EDMA RX ping/pong — McASP1 is the AUX capture path on the ST20.
+- stock `/lib/modules/3.14.43+/kernel/sound/bose/snd-shelby.ko` — ST20 driver. Its table
+  holds two McASPs: entry 0 at `0x48038000` (McASP0), entry 1 at `0x4803C000` (McASP1).
+  `snd_shelby_parse_mode_string` maps `aux` and `passthrough` to `snd_shelby_start_rx`
+  modes 2 and 3, which start receive on entry 0, and `airplay` to mode 5, which uses
+  entry 1. `snd_shelby_start_tx` sets McASP0's serializers to SRCTL0 off, SRCTL1
+  transmit, SRCTL2 receive, with ACLKXCTL `0xa3` (synchronous: receive runs on the
+  transmit clocks). AUX is therefore McASP0 serializer 2, on the `mcasp0_ahclkr` pad in
+  MODE2 (stock pinmux `0x19c 0x22`). An earlier reading of this note named McASP1 from
+  the `mcasp1` symbol names alone; that was wrong. The module read (from the SCM rootfs of Bose's update)
+  has sha256 `b6b4f1a57ff64056b4c3a0cd4f067300f97968f3acd178a8802a33d856292bbf`.
 - `snd-shelby2.ko` — ST10 driver; module param: `default_mode: aux, passthrough, wifi or airplay`.
   Source sysfs at `/sys/class/sound/snd_shelby/source`.
 
@@ -60,8 +66,8 @@ That suggests the passthrough boosts AUX output to match perceived volume of str
 ```
 Analog input pin (IN1L/IN1R/IN2R/IN3L)
   → AIC3256 ADC / miniDSP page 8 (configured by above registers)
-  → McASP1 receive (0x4803C000, EDMA channels)
-  → snd-shelby.ko  snd_shelby_mcasp1_dma_rx_callback
+  → McASP0 serializer 2 receive (0x48038000, EDMA channels)
+  → snd-shelby.ko  snd_shelby_mcasp0_dma_rx_callback
   → /dev/snd_shelby  (read side for AUX)
 ```
 
@@ -72,23 +78,22 @@ On ST10 the same analog path ends at McASP0 RX via snd-shelby2 (`mcasp` passthro
 Both drivers expose `/sys/class/sound/snd_shelby/source` with a `snd_shelby_source_store`
 write handler. Valid values: `aux`, `wifi`, `airplay`, `passthrough`.
 
-Writing `aux` selects the McASP1 RX EDMA chain. Writing `wifi` switches back to McASP0 TX
+Writing `aux` starts McASP0 receive on serializer 2. Writing `wifi` switches back to McASP0 TX
 (streamed PCM). This is what `initAudio()` in `app/cmd/soundtapd/player_setup.go` currently writes; `sourceRouter`
 now returns immediately on mainline because the path does not exist there.
 
 ## Current implementation and remaining evidence
 
-The old plan to add McASP1 and a new passthrough script is not the current implementation.
-`os/board/common/dts/ti/omap/am335x-soundtap-st20.dts` enables McASP0 with capture and
-playback serializers. `app/cmd/soundtapd/aux_input.go` captures ALSA into the common Mixer, and
+`os/board/common/dts/ti/omap/am335x-soundtap-st20.dts` enables McASP0 with playback on
+serializer 1 and capture on serializer 2 (`serial-dir = <0 1 2 0>`). Up to 0.1.0-alpha.54 it
+received on serializer 0, which on the ST20 carries no signal: the capture ran at full rate
+and held only zeros. `app/cmd/soundtapd/aux_input.go` captures ALSA into the common Mixer, and
 `app/internal/hw/model` selects the model's source gain. The speaker retains its own normal codec
 script under [ADR 0012](../../decisions/0012-single-dac-writer.md); this note is not an
 instruction to ship, regenerate or replace Bose's miniDSP tuning.
 
 The stock analysis still leaves these questions for model-specific evidence:
 
-- Which exact stock driver/config inputs produced the McASP1 conclusion above? Their
-  versions and hashes are missing; that conclusion cannot override the current DTS.
 - Are the ADC clock, channel routing and physical capture correct on the candidate? Register
   writes and an ALSA node are not a completed line-input test.
 - Do source gain and latency match stock on that model? A +5 dB codec output setting alone
