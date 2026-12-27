@@ -335,10 +335,16 @@ func (pn *peerNet) volume(ctx context.Context, base string) (int, bool, error) {
 	return *cur.Volume, cur.Muted, nil
 }
 
-// release tells one follower to stop following: it goes back to its own snapserver
-// and to standby (postMultiroomFollow with an empty host).
-func (pn *peerNet) release(ctx context.Context, base string) error {
-	return pn.post(ctx, base, "/api/multiroom/follow", map[string]string{"host": ""}, nil)
+// releasePeer tells one follower to stop following: it goes back to its own snapserver
+// and to standby (postMultiroomFollow with an empty host). The leave names this speaker,
+// so a follower that has gone on to follow another leader meanwhile keeps that follow.
+func (s *Server) releasePeer(ctx context.Context, base string) error {
+	body := map[string]string{"host": ""}
+	if id := s.ownID(ctx); id != "" {
+		body["id"] = id
+	}
+
+	return s.peerNet.post(ctx, base, "/api/multiroom/follow", body, nil)
 }
 
 // forwardedVolume marks a volume step the group sends on, so the follower does not send it

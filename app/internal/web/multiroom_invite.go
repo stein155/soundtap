@@ -238,7 +238,7 @@ func (s *Server) postMultiroomInvite(w http.ResponseWriter, r *http.Request) {
 		s.leadInvited(r.Context(), addrs)
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"invited": target, "following": self})
+	writeJSON(w, http.StatusOK, map[string]string{"invited": target, followingKey: self})
 }
 
 // leadInvited counts the speaker that took this leader's invite as following from now on,

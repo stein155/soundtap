@@ -377,3 +377,45 @@ func TestLeaveTimeoutOnlyForALostLeader(t *testing.T) {
 		t.Fatal("lost-leader leave did not run")
 	}
 }
+
+// A leader's late release does not supersede a follow under way: the follow begun before it
+// still commits, and the release left the old leader whether or not that follow does.
+func TestReleaseDoesNotSupersedeAFollowUnderWay(t *testing.T) {
+	t.Parallel()
+
+	var group Group
+
+	env := testEnv()
+	env.Path = t.TempDir() + "/multiroom-server"
+	env.PeerLeader = func(context.Context, string) string { return "" }
+
+	_, err := group.Join(context.Background(), env, "192.168.1.20", "OLD")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	intent := group.BeginFollow()
+
+	following, err := group.Release(context.Background(), env, func(_, id string) bool { return id != "OLD" })
+	if err != nil || following != "" {
+		t.Fatalf("release = %q, %v", following, err)
+	}
+
+	_, err = group.JoinChecked(context.Background(), env, "192.168.1.21", "NEW", intent,
+		func() bool { return false }, nil)
+	if err != nil {
+		t.Fatalf("the follow under way = %v", err)
+	}
+
+	if host, id := ReadFollow(env.Path); host != "192.168.1.21" || id != "NEW" {
+		t.Fatalf("follow = %q %q", host, id)
+	}
+
+	// Once that follow has committed, the old leader's release is not for this group.
+	following, err = group.Release(context.Background(), env, func(_, id string) bool { return id != "OLD" })
+	if err != nil || following != "192.168.1.21" {
+		t.Fatalf("a late release = %q, %v", following, err)
+	}
+
+	group.WaitPeers()
+}

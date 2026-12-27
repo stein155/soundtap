@@ -2102,7 +2102,7 @@ export interface paths {
         put?: never;
         /**
          * Play along with another speaker
-         * @description `host` is the leader's address. An empty `host` leaves the group.
+         * @description `host` is the leader's address and `id` its device id. An empty `host` leaves the group. With an `id` too, it leaves only when this speaker follows that leader, follows without knowing its leader's id, or the request comes from its leader's address; following nobody or another leader, it answers 200 with what it follows and `committed` true, and changes nothing. Such a leave does not cancel a follow still under way. A leader that lets its followers go names itself that way, so a speaker that has moved on to another leader keeps that follow.
          */
         post: {
             parameters: {
@@ -2323,7 +2323,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Add or remove a group member */
+        /**
+         * Add or remove a group member
+         * @description Puts a client in this speaker's group, or with member false takes it out. A SoundTap speaker taken out is also told to stop following: it leaves the group and goes to standby, as when it leaves by itself.
+         */
         put: {
             parameters: {
                 query?: never;

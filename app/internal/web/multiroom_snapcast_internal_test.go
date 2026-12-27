@@ -313,6 +313,107 @@ func TestMultiroomFollowerNamesItsLeader(t *testing.T) {
 	}
 }
 
+// A leave that names a leader is that leader's to give: a follower that already follows
+// another speaker keeps that follow when its old leader releases it (a take-out or its
+// standby arriving late). It left the new group (2026-12-27 review).
+func TestLeaveNamingAnotherLeaderKeepsTheFollow(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	srv := testServer()
+	srv.homeDir = dir
+	srv.restartSnapclient = func() {}
+	srv.selectSource = func(context.Context, string) error { return nil }
+	path := filepath.Join(dir, "multiroom-server")
+
+	err := multiroom.WriteFollow(path, "10.0.1.126", "SERIALB")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	post := func(body, from string) int {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/multiroom/follow",
+			strings.NewReader(body))
+		req.RemoteAddr = from
+		srv.postMultiroomFollow(rec, req)
+
+		return rec.Code
+	}
+
+	if code := post(`{"host":"","id":"SERIALA"}`, "10.0.1.200:80"); code != http.StatusOK {
+		t.Fatalf("leave naming another leader = %d", code)
+	}
+
+	if host, id := multiroom.ReadFollow(path); host != "10.0.1.126" || id != "SERIALB" {
+		t.Fatalf("follow after another leader's release = %q %q", host, id)
+	}
+
+	// Its leader's release counts from any of that leader's addresses.
+	err = multiroom.WriteFollow(path, "10.0.1.126", "SERIALB")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if code := post(`{"host":"","id":"SERIALB"}`, "10.0.2.126:80"); code != http.StatusOK {
+		t.Fatalf("leave from its leader's other address = %d", code)
+	}
+
+	if host, _ := multiroom.ReadFollow(path); host != "" {
+		t.Fatalf("its own leader's release kept the follow of %q", host)
+	}
+
+	// Following nobody, a late release leaves it where it is: nothing to stop.
+	sources := 0
+	srv.selectSource = func(context.Context, string) error {
+		sources++
+
+		return nil
+	}
+
+	if code := post(`{"host":"","id":"SERIALB"}`, "10.0.1.126:80"); code != http.StatusOK || sources != 0 {
+		t.Fatalf("late release on a speaker following nobody = %d, %d source changes", code, sources)
+	}
+
+	srv.selectSource = func(context.Context, string) error { return nil }
+
+	err = multiroom.WriteFollow(path, "10.0.1.126", "SERIALB")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// From its leader's own address the leave counts whatever id it names: a follow stored
+	// with a wrong id must not hold out against its leader's release.
+	if code := post(`{"host":"","id":"SERIALC"}`, "10.0.1.126:80"); code != http.StatusOK {
+		t.Fatalf("leave from its leader = %d", code)
+	}
+
+	if host, _ := multiroom.ReadFollow(path); host != "" {
+		t.Fatalf("its own leader's release kept the follow of %q", host)
+	}
+
+	// A leader that stopped waiting still has its release carried out: half done, the
+	// follow was gone and the speaker stayed on MULTIROOM.
+	err = multiroom.WriteFollow(path, "10.0.1.126", "SERIALB")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv.selectSource = func(ctx context.Context, _ string) error { return ctx.Err() }
+	gone, stop := context.WithCancel(t.Context())
+	stop()
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(gone, http.MethodPost, "/api/multiroom/follow",
+		strings.NewReader(`{"host":"","id":"SERIALB"}`))
+	req.RemoteAddr = "10.0.1.126:80"
+	srv.postMultiroomFollow(rec, req)
+
+	if host, _ := multiroom.ReadFollow(path); rec.Code != http.StatusOK || host != "" {
+		t.Fatalf("release from a leader that stopped waiting = %d, follow %q", rec.Code, host)
+	}
+}
+
 // Following another speaker is one setting and one restart. The wrapper the boot script
 // supervises reads that setting, so what this endpoint has to get right is the file, the
 // kick, and refusing anything that would not survive being pasted onto a command line.

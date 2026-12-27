@@ -832,6 +832,7 @@ type fakeFollower struct {
 	volume    int
 	posts     []string // path + forwarded header
 	following string
+	leaveID   string // the id the last follow named
 	channel   string // what GET /api/channel answers; "" for a speaker without the route, "down" fails
 	asks      int    // GET /api/channel requests
 	active    atomic.Int32
@@ -887,6 +888,7 @@ func (f *fakeFollower) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && r.URL.Path == "/api/multiroom/follow":
 		var body struct {
 			Host *string `json:"host"`
+			ID   string  `json:"id"`
 		}
 
 		err := json.NewDecoder(r.Body).Decode(&body)
@@ -900,6 +902,8 @@ func (f *fakeFollower) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if body.Host != nil {
 			f.following = *body.Host
 		}
+
+		f.leaveID = body.ID
 
 		f.posts = append(f.posts, r.URL.Path)
 		writeJSON(w, 200, map[string]string{"following": f.following})
@@ -1173,6 +1177,72 @@ func TestStandbyReleasesFollowersOnlyWhenGroupsAreNotKept(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A SoundTap speaker taken out of the group through the leader (membership false) is told to
+// stop following, so it goes to standby. Taken out of the Snapcast group alone it stayed on
+// MULTIROOM naming the leader until it left by itself (all models, 2026-12-27). The same
+// call made by the follower itself, its own leave, is not sent back.
+func TestTakenOutFollowerIsReleased(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range []struct {
+		name, from string
+		released   bool
+	}{
+		{"by the owner", "192.0.2.1:1234", true},
+		{"by the follower itself", "127.0.0.1:5555", false},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			fixture := groupServer(t, settings.Multiroom{DissolveGroups: false, SyncVolume: false})
+			srv, followerA := fixture.srv, fixture.followerA
+
+			client := func(id, ip string) snapcast.ClientInfo {
+				var c snapcast.ClientInfo
+
+				c.ID, c.Connected, c.Host.IP = id, true, ip
+
+				return c
+			}
+			status := snapcast.Status{Groups: []snapcast.Group{{ID: "g1", Clients: []snapcast.ClientInfo{
+				client("soundtap-SELF", ""), client("soundtap-SN-A", "127.0.0.1"),
+			}}}}
+
+			srv.ReconfigureForTest(func(o *Options) {
+				o.Multiroom.Backend = &fakeMultiroom{statuses: []snapcast.Status{status}}
+				o.Speaker.Serial = "SELFSERIAL0000001"
+			})
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPut,
+				"/api/multiroom/clients/SN-A/membership", strings.NewReader(`{"member":false}`))
+			req.Host, req.RemoteAddr = "127.0.0.1:8080", testCase.from
+			rec := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("membership = %d %s", rec.Code, rec.Body)
+			}
+
+			srv.group.WaitPeers()
+
+			_, posts, following := followerA.snapshot()
+
+			released := following == "" && len(posts) == 1 && posts[0] == "/api/multiroom/follow"
+			if released != testCase.released {
+				t.Fatalf("released = %v, want %v: following %q after %v", released, testCase.released, following, posts)
+			}
+
+			followerA.mu.Lock()
+			leaveID := followerA.leaveID
+			followerA.mu.Unlock()
+
+			if released && leaveID != "SELFSERIAL0000001" {
+				t.Fatalf("the release named %q, want this speaker", leaveID)
+			}
+		})
+	}
 }
 
 // The leader of a stereo pair that also leads plain speakers: with keep groups off its

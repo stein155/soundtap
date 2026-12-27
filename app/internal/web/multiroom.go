@@ -162,9 +162,74 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 
 	if !*body.Member {
 		s.forgetListen(r)
+		s.releaseTakenOut(r, deviceID)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]bool{memberKey: *body.Member})
+}
+
+// releaseTakenOut tells a SoundTap speaker that was just taken out of this speaker's group
+// to stop following (the call to it runs in the background): it then leaves the group and goes to standby, as
+// a follower that leaves by itself does. Taken out of the Snapcast group alone, it stayed on
+// MULTIROOM, muted in a Snapcast group of its own and naming this speaker as its leader,
+// until it left by itself (every model, 0.1.0-alpha.54, 2026-12-27). A follower's own leave
+// (leaveLeaderGroup) comes from that follower and is not sent back; the release names this
+// speaker as well (releasePeer), so a follower that already follows another leader keeps
+// that follow either way. A Snapcast device of another kind has nothing to leave. A stereo
+// pair's partner taken out this way leaves too: that take-out is explicit, unlike standby's.
+//
+// ponytail: "its own leave" is the request's address, so a take-out sent through the
+// follower's own device proxy is not passed on; a header on leaveLeaderGroup would tell them
+// apart if that route is ever used for it.
+func (s *Server) releaseTakenOut(r *http.Request, name string) {
+	from, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return
+	}
+
+	// As the take-out itself, the release does not end with a caller that stopped waiting.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), followerPeersTimeout)
+	defer cancel()
+
+	status, err := s.multiroom.GetStatus(ctx)
+	if err != nil {
+		return
+	}
+
+	clientID, _ := multiroom.ClientIDFor(status, name)
+	if base := s.takenOutPeer(status, clientID, from.Addr()); base != "" {
+		env := s.groupEnv()
+		env.FollowerPeers = func(context.Context) []string { return []string{base} }
+		//nolint:contextcheck // the release runs on past this request, as standby's does
+		s.group.ReleaseFollowers(env)
+	}
+}
+
+// takenOutPeer is where the SoundTap speaker of clientID answers, "" for a client that is not
+// one or that took itself out (its address is from's). Which clients count, and where they
+// answer, as standby's release has it (followerPeersKnown).
+func (s *Server) takenOutPeer(status snapcast.Status, clientID string, from netip.Addr) string {
+	for _, group := range status.Groups {
+		for _, client := range group.Clients {
+			if client.ID != clientID || !client.Connected || client.ID == s.snapclientID {
+				continue
+			}
+
+			ip, err := netip.ParseAddr(client.Host.IP)
+			if err == nil && ip.WithZone("").Unmap() == from.WithZone("").Unmap() {
+				return "" // its own leave
+			}
+
+			id := multiroom.DeviceIDFor(client.ID)
+			if id == "" || (s.serial != "" && id == s.serial) {
+				return ""
+			}
+
+			return s.followerAddress(id, client.Host.IP)
+		}
+	}
+
+	return ""
 }
 
 // deleteMultiroomClient forgets another device that is gone: a Snapcast device

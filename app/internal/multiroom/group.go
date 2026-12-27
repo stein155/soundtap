@@ -247,6 +247,29 @@ func (g *Group) JoinChecked(
 	return prevHost, err
 }
 
+// Release is a leader's release of this speaker: it leaves the group, as Join with an empty
+// host does, unless stays, asked under the lock with the follow as it is stored, says the
+// speaker belongs elsewhere by now. It returns whom the speaker follows after it. Unlike
+// any other leave it does not supersede a follow under way: one that commits replaces that
+// leader anyway, and one that fails leaves the speaker released.
+//
+//nolint:gocritic // exported; web passes Env by value
+func (g *Group) Release(ctx context.Context, env Env, stays func(host, deviceID string) bool) (string, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	host, deviceID := ReadFollow(env.Path)
+	if stays(host, deviceID) {
+		return host, nil
+	}
+
+	intent := g.intent
+	_, err := g.joinLocked(ctx, env, "", "")
+	g.intent = intent // joinLocked's endJoin would supersede a follow under way
+
+	return "", err
+}
+
 // Join makes this speaker follow host (deviceID is the leader's, "" if unknown), or
 // with an empty host puts it back on its own, and returns whom it followed before. The
 // caller has already checked that host may be followed.

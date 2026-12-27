@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -71,7 +72,7 @@ func (s *Server) groupEnv() multiroom.Env {
 		SelectSource: s.selectSource, SourceChanging: s.sourceChanging, RestartSnapclient: s.restartFollowing,
 		LeaderLive: s.leaderLive, LeaderNow: s.leaderNow, DeviceIP: s.deviceIP, AnswersAsAnother: s.answersAsAnother,
 		PeerLeader: s.peerLeader, PeerNow: s.peerNow, LeaderReachable: s.leaderReachable,
-		FollowerPeers: s.followerPeers, StepPeerVolume: s.peerNet.stepVolume, ReleasePeer: s.peerNet.release,
+		FollowerPeers: s.followerPeers, StepPeerVolume: s.peerNet.stepVolume, ReleasePeer: s.releasePeer,
 		PeerTimeout: peerTimeout,
 		Snapcast:    s.multiroom, LocalID: s.snapclientID,
 		Active: s.multiroomActive, ActivePath: s.multiroomActivePath(),
@@ -182,6 +183,12 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 
 	host, leaderID := strings.TrimSpace(body.Host), strings.TrimSpace(body.ID)
 
+	if host == "" && leaderID != "" && leaderIDOK.MatchString(leaderID) {
+		s.releasedBy(ctx, w, r, leaderID)
+
+		return
+	}
+
 	intent := s.group.BeginFollow()
 
 	host, code, msg := s.followRefusal(ctx, host, leaderID)
@@ -241,7 +248,46 @@ func (s *Server) postMultiroomFollow(w http.ResponseWriter, r *http.Request) {
 		s.chimeEvent("grouped.wav")
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"following": host, "committed": committed})
+	writeJSON(w, http.StatusOK, map[string]any{followingKey: host, "committed": committed})
+}
+
+// followingKey names the leader a follow answer says this speaker follows.
+const followingKey = "following"
+
+// releasedBy is a leave that names a leader, leaderID: a leader releasing this speaker (its
+// standby, or a take-out through it). It is for that leader's group only, and may come late:
+// a speaker that follows nobody, or follows another leader by then, keeps what it does. A
+// leave from its leader's own address counts whatever id it names, so a follow stored with a
+// wrong id still ends; a follow kept without an id cannot tell, and leaves. A follow still
+// under way is not superseded (multiroom.Group.Release).
+func (s *Server) releasedBy(ctx context.Context, w http.ResponseWriter, r *http.Request, leaderID string) {
+	from, _ := netip.ParseAddrPort(r.RemoteAddr)
+
+	// A leader that stopped waiting has still sent it: half done, the follow is gone and the
+	// speaker stays on MULTIROOM. The source switch has its own bound.
+	following, err := s.group.Release(context.WithoutCancel(ctx), s.groupEnv(), func(host, deviceID string) bool {
+		if host == "" {
+			return true
+		}
+
+		if deviceID == "" || deviceID == leaderID {
+			return false
+		}
+
+		leader, err := netip.ParseAddr(host)
+
+		return err != nil || !from.IsValid() || from.Addr().WithZone("").Unmap() != leader.WithZone("").Unmap()
+	})
+
+	var failed *multiroom.JoinError
+	switch {
+	case errors.As(err, &failed):
+		s.fail(w, failed.Step.Error(), failed.Err)
+	case err != nil:
+		s.fail(w, "leave failed", err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{followingKey: following, "committed": true})
+	}
 }
 
 // followResolveTimeout bounds the lookup of a follow target's name.

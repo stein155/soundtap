@@ -93,8 +93,14 @@ peer's, and the leader opens its stream port to those addresses only after the f
 answered 200 (the production filter of [ADR 0066](0066-production-hardening.md) also wants them
 on the speaker's own subnets).
 A speaker with another speaker connected to its snapserver refuses
-`POST /api/multiroom/follow` with a host (409); leaving is always allowed. A speaker that
-follows another and is asked to invite a third passes its own leader's address, so the third
+`POST /api/multiroom/follow` with a host (409); leaving is always allowed. A SoundTap speaker
+the leader takes out of its group (its membership switch) is told to leave as well, so it goes
+to standby rather than stay on MULTIROOM, muted, in a Snapcast group of its own. A leader that
+lets its followers go, by standby or by a take-out, names itself in the leave (`id`). A follower
+that follows nobody, or has meanwhile moved on to another leader it knows by id, ignores a leave
+naming another leader unless it comes from its own leader's address, and such a leave never
+cancels a follow still under way. A speaker that follows another and is asked to invite a third
+passes its own leader's address, so the third
 joins the root leader directly. A group is therefore always one leader plus followers: a chain
 would stack a snapserver buffer per hop, and a loop plays nothing.
 
