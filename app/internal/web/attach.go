@@ -85,13 +85,17 @@ type SpotifyHooks struct {
 	// events: false keeps the source, because the daemon is being asked to start again.
 	Claim func(source string) bool
 	Stop  func(source string) bool
+	// Play starts what the app picked (POST /api/spotify/play) as a Spotify preset starts:
+	// the speaker shows it loading, and as failed when librespot accepts the load and never
+	// plays it. item is what the speaker shows; nil plays straight through Client.
+	Play func(ctx context.Context, track, contextURI string, item *speaker.Item) error
 }
 
 // AttachSpotify hands Spotify over. Call before serving starts.
 func (s *Server) AttachSpotify(h SpotifyHooks) {
 	s.attached.Spotify = h
 	s.spotify, s.spotifyAccount = h.Client, h.Account
-	s.claimSource, s.stopSource = h.Claim, h.Stop
+	s.claimSource, s.stopSource, s.spotifyStart = h.Claim, h.Stop, h.Play
 }
 
 // SoundbarChoice is one of a soundbar's one-of-a-few settings: Get returns "" until the

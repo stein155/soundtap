@@ -362,6 +362,28 @@ func (s *Speaker) PlayPreset(ctx context.Context, slot int) error {
 	return s.Key(ctx, "PRESET_"+strconv.Itoa(slot))
 }
 
+// StartSpotify wakes the speaker and claims the amp for item, which the app starts on
+// Spotify itself, as a Spotify preset does: the speaker shows it loading until librespot
+// plays it, and as failed if it never does. The caller sends the load.
+func (s *Speaker) StartSpotify(ctx context.Context, item *speaker.Item) error {
+	err := live(ctx)
+	if err != nil {
+		return err
+	}
+
+	s.Wake(ctx)
+
+	preset := Preset{Source: sourceSpotify, Type: "", Location: item.Location, Name: item.Name, Art: item.Art}
+
+	s.change(speaker.OriginOf(ctx), nil, func() func() {
+		s.spotifyItem = Preset{} // what RememberSpotify kept for librespot's claim is older
+
+		return s.claimSpotifyLocked(&preset, 0)
+	})
+
+	return nil
+}
+
 // PlayItem wakes the speaker and starts item, which is on no preset, as a preset key starts
 // what it holds.
 func (s *Speaker) PlayItem(ctx context.Context, item *speaker.Item) error {

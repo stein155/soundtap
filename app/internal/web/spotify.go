@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/spotify"
 )
 
@@ -320,7 +321,24 @@ func (s *Server) spotifyPlay(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), spotifyDeadline)
 	defer cancel()
 
-	err = s.spotify.Play(ctx, body.URI, body.Context)
+	// What a held preset key stores while this plays. What no preset can hold, such as a
+	// podcast episode, is named but has no URI: a held key then stores nothing, rather than
+	// the list that played before it.
+	item := speaker.Item{Source: sourceSpotify}
+	if body.Item != nil {
+		item.Location, item.Name, item.Art = body.Item.URI, body.Item.Name, body.Item.Art
+		if !validSpotifyPreset(item.Location) {
+			item.Location = ""
+		}
+	}
+
+	if s.spotifyStart != nil {
+		// librespot's /load only queues it: the start is checked as a preset's is.
+		err = s.spotifyStart(ctx, body.URI, body.Context, &item)
+	} else {
+		err = s.spotify.Play(ctx, body.URI, body.Context)
+	}
+
 	if err != nil {
 		s.spotifyError(w, "play", err)
 
@@ -333,15 +351,9 @@ func (s *Server) spotifyPlay(w http.ResponseWriter, r *http.Request) {
 		safego.Go("spotify.leave", func() { s.LeaveFollow(host, id) })
 	}
 
-	if rememberer, ok := s.backend.(interface{ RememberSpotify(uri, name, art string) }); ok && body.Item != nil {
-		// What no preset can hold, such as a podcast episode, is named but has no URI: a
-		// held key then stores nothing, rather than the list that played before it.
-		uri := body.Item.URI
-		if !validSpotifyPreset(uri) {
-			uri = ""
-		}
-
-		rememberer.RememberSpotify(uri, body.Item.Name, body.Item.Art)
+	rememberer, ok := s.backend.(interface{ RememberSpotify(uri, name, art string) })
+	if ok && body.Item != nil && s.spotifyStart == nil {
+		rememberer.RememberSpotify(item.Location, item.Name, item.Art)
 	}
 
 	s.hub.nudge()

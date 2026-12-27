@@ -131,11 +131,13 @@ type Server struct {
 	receiversChanged func()       // optional callback: an integration was switched
 	sourceChanging   func(string) // optional callback: mute/preempt before source ownership changes
 	// one user source change at a time, so key sequences never interleave
-	sourcePick      sync.Mutex
-	flushAudioWait  func(context.Context) error // optional: acknowledge a stopped producer boundary
-	flushAudio      func()                      // optional callback: drop audio queued for the DAC (track change)
-	claimSource     func(string) bool           // optional: may a daemon's /api/source claim take the amp?
-	stopSource      func(string) bool           // optional: may a daemon's stop release the amp?
+	sourcePick     sync.Mutex
+	flushAudioWait func(context.Context) error // optional: acknowledge a stopped producer boundary
+	flushAudio     func()                      // optional callback: drop audio queued for the DAC (track change)
+	claimSource    func(string) bool           // optional: may a daemon's /api/source claim take the amp?
+	stopSource     func(string) bool           // optional: may a daemon's stop release the amp?
+	// spotifyStart starts what the app picked on Spotify (SpotifyHooks.Play); nil: Client alone.
+	spotifyStart    func(ctx context.Context, track, contextURI string, item *speaker.Item) error
 	airplayHold     airplayHold                 // the paused AirPlay session whose release is waiting
 	waits           serverWaits                 // zero but in tests
 	sysRoot         string                      // where sysPath's paths start: "" (/) but in tests

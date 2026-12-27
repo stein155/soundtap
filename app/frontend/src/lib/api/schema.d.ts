@@ -2822,7 +2822,7 @@ export interface paths {
         put?: never;
         /**
          * Play from Spotify
-         * @description `uri` is a Spotify URI: a song or a podcast episode. `context` is the album or playlist to go on with after a song; an episode plays on its own.
+         * @description `uri` is a Spotify URI: a song or a podcast episode. `context` is the album or playlist to go on with after a song; an episode plays on its own. The speaker takes the source at once and shows it loading, as a Spotify preset does: 200 says Spotify accepted the load, not that it plays. One that Spotify stops before it starts is loaded once more; one that still does not play shows in `nowPlaying` as failed with `failReason` `did not start`.
          */
         post: {
             parameters: {
@@ -7213,7 +7213,7 @@ export interface components {
             };
             /** @description This selection ended without ever playing. */
             failed?: boolean;
-            /** @description A few words on why a failed selection failed (DNS lookup failed, cannot connect, TLS failed, no stream address; for a Spotify preset not signed in, cannot connect or did not start); the speaker may still be retrying a station in the background. */
+            /** @description A few words on why a failed selection failed (DNS lookup failed, cannot connect, TLS failed, no stream address; for Spotify, a preset or what the app started, not signed in, cannot connect or did not start); the speaker may still be retrying a station in the background. */
             failReason?: string;
             /** @description What plays is what this speaker's ringing alarm started, or its tone over the source it woke into; absent otherwise. An alarm wakes its own room only: a follower parked in standby with its kept group does not join a leader while this is true (half of a stereo pair does), and the leader's outputs hold. It ends when the owner picks another source or the speaker goes to standby, and stays off when the alarm's source comes back. */
             alarm?: boolean;

@@ -395,19 +395,29 @@ func (s *Speaker) playLocked(preset *Preset, slot int) func() {
 	if callback == nil {
 		return nil
 	}
-	// Claim the amp now: the old source stops and the panel shows the
-	// preset at once, instead of after librespot's ~2 s round trip.
+
+	changed, uri := s.claimSpotifyLocked(preset, slot), preset.Location
+
+	return func() {
+		changed()
+		safego.Go("speakerstate.spotifyPreset", func() { callback(uri) })
+	}
+}
+
+// claimSpotifyLocked claims the amp for a Spotify load: the old source stops and the
+// panel shows it at once, instead of after librespot's ~2 s round trip, and a load that
+// never starts can be shown as failed (FailSource). It returns what tells of the change.
+// The caller holds the lock.
+func (s *Speaker) claimSpotifyLocked(preset *Preset, slot int) func() {
 	s.applySourceLocked(sourceSpotify, preset.Location, preset.Name, preset.Art)
 	s.selectedSlot = slot
 	s.playStatus = stateBuffering // until librespot reports the first track
-	uri, changed := preset.Location, s.onPlayChange
+	changed := s.onPlayChange
 
 	return func() {
 		if changed != nil {
 			changed()
 		}
-
-		safego.Go("speakerstate.spotifyPreset", func() { callback(uri) })
 	}
 }
 
