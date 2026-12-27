@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
+import type { Later } from './later';
+
 // An iPhone or iPad, in Safari and on the home screen alike. An iPad says it is a Mac, but a
 // Mac has no touch points.
 export function onIOS(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>): boolean {
@@ -46,12 +48,6 @@ function keep(blob: Blob): string {
   kept = URL.createObjectURL(blob);
   return kept;
 }
-
-// What the owner presses to save the file when the page could not: a link to tap, or the
-// share sheet to open. Both need a fresh press: the wait for the speaker's button outlasts
-// the one that started it, and iOS saves or shares only from a press.
-export type Later =
-  { readonly href: string; readonly name: string } | { readonly share: () => Promise<void> };
 
 // saveBlob hands a downloaded file to the browser as if a link had been clicked. On iOS it
 // returns what the owner presses instead (Later); null when the file has been handed over.

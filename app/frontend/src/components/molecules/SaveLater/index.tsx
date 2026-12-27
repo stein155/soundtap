@@ -3,7 +3,7 @@
 
 import type { ReactElement } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import type { Later } from '../../../lib/saveBlob';
+import type { Later } from '../../../lib/later';
 import { Button, ButtonLink, type ButtonVariant } from '../../atoms/Button';
 
 // Save, for a file the page could not save by itself (saveBlob's Later): on iOS a link the

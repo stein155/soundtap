@@ -52,6 +52,29 @@ describe('Crash', () => {
     expect(button).toBeEnabled();
   });
 
+  // iOS saves a file only from a tap, and the page on http has no share sheet.
+  it('offers Save as a link to the zip on an iPhone', async () => {
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X)',
+      maxTouchPoints: 5,
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response('zip', {
+          headers: { 'Content-Disposition': 'attachment; filename="soundtap-support-1.zip"' },
+        })
+      )
+    );
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:support');
+    crash();
+    fireEvent.click(screen.getByRole('button', { name: 'Diagnostics' }));
+    const save = await screen.findByRole('link', { name: 'Save' });
+    expect(save).toHaveAttribute('href', 'blob:support');
+    expect(save).toHaveAttribute('download', 'soundtap-support-1.zip');
+  });
+
   it('reloads the page when asked', () => {
     vi.spyOn(console, 'error').mockReturnValue(undefined);
     const reload = vi.fn();

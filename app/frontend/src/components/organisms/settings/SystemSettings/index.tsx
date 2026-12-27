@@ -16,7 +16,8 @@ import { StatusCard } from '../../../molecules/StatusCard';
 import { useI18n } from '../../../../lib/i18n';
 import { useNotify } from '../../../../hooks/useNotify';
 import { failureText } from '../../../../lib/failure';
-import { saveBlob, type Later } from '../../../../lib/saveBlob';
+import type { Later } from '../../../../lib/later';
+import { saveBlob } from '../../../../lib/saveBlob';
 import { factoryReset, getSupportBundle } from '../../../../lib/api';
 import { Checks, type CheckPage } from '../Checks';
 

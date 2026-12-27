@@ -15,7 +15,7 @@ import { useI18n, type I18nKey } from '../../../../lib/i18n';
 import { failureText } from '../../../../lib/failure';
 import { getChecks, reboot } from '../../../../lib/api';
 import type { Check } from '../../../../lib/types';
-import type { Later } from '../../../../lib/saveBlob';
+import type { Later } from '../../../../lib/later';
 
 // The card's inside, with room around the cards and their buttons.
 const pad = { ...asDiv, gap: 10, paddingVertical: 16, paddingHorizontal: gutter } as const;
