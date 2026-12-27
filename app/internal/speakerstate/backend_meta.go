@@ -412,7 +412,6 @@ func (s *Speaker) applyPendingSpotifyLocked() {
 	}
 
 	s.spotifyPendTrack, s.spotifyPendArtist, s.spotifyPendArt, s.spotifyPendAlbum = "", "", "", ""
-
 }
 
 // notifyWindow is how long a notification holds the speaker's state.
