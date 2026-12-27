@@ -198,6 +198,9 @@ type Speaker struct {
 	// first track. Latch it here and apply it when the source becomes AIRPLAY (F25).
 	pendTrack, pendArtist, pendArt, pendAlbum string
 
+	// Spotify may report its first track before the sink claims the source.
+	spotifyPendTrack, spotifyPendArtist, spotifyPendArt, spotifyPendAlbum string
+
 	zoneMaster  string // master deviceID; "" when ungrouped
 	zoneSenders string // master IP (senderIPAddress)
 	zoneMembers []member

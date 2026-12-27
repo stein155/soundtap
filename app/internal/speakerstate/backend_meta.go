@@ -31,6 +31,10 @@ func (s *Speaker) SetTrackMeta(ctx context.Context, source, track, artist, art s
 		s.pendTrack, s.pendArtist, s.pendArt, s.pendAlbum = track, artist, art, ""
 	}
 
+	if source == sourceSpotify && s.source != sourceSpotify {
+		s.spotifyPendTrack, s.spotifyPendArtist, s.spotifyPendArt, s.spotifyPendAlbum = track, artist, art, ""
+	}
+
 	if s.source == sourceStandby || (source != "" && s.source != source) {
 		return nil
 	}
@@ -131,6 +135,10 @@ func (s *Speaker) SetAlbum(source, album string) {
 
 	if source == "AIRPLAY" {
 		s.pendAlbum = album
+	}
+
+	if source == sourceSpotify && s.source != sourceSpotify {
+		s.spotifyPendAlbum = album
 	}
 
 	if s.source == source {
@@ -234,6 +242,10 @@ func (s *Speaker) ReleaseSource(ctx context.Context, src string) error {
 
 	s.lock()
 
+	if src == sourceSpotify {
+		s.spotifyPendTrack, s.spotifyPendArtist, s.spotifyPendArt, s.spotifyPendAlbum = "", "", "", ""
+	}
+
 	if s.source != src {
 		s.unlock()
 
@@ -260,6 +272,7 @@ func (s *Speaker) ReleaseSource(ctx context.Context, src string) error {
 	s.location, s.station, s.art = "", "", ""
 	s.track, s.artist, s.album = "", "", ""
 	s.pendTrack, s.pendArtist, s.pendArt, s.pendAlbum = "", "", "", ""
+	s.spotifyPendTrack, s.spotifyPendArtist, s.spotifyPendArt, s.spotifyPendAlbum = "", "", "", ""
 
 	return nil
 }
@@ -382,6 +395,14 @@ func (s *Speaker) applySourceLocked(source, location, name, art string) {
 	} else {
 		s.pendTrack, s.pendArtist, s.pendArt, s.pendAlbum = "", "", "", "" // drop stale latch off AirPlay
 	}
+
+	if s.source == sourceSpotify && (s.spotifyPendTrack != "" || s.spotifyPendArtist != "") {
+		s.track, s.artist, s.album = s.spotifyPendTrack, s.spotifyPendArtist, s.spotifyPendAlbum
+		if s.spotifyPendArt != "" {
+			s.art = s.spotifyPendArt
+		}
+	}
+	s.spotifyPendTrack, s.spotifyPendArtist, s.spotifyPendArt, s.spotifyPendAlbum = "", "", "", ""
 
 	s.playStatus = startStatus(s.source)
 	s.unheard = s.playStatus == stateBuffering
