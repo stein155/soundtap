@@ -9,13 +9,14 @@ import { Icon } from '../../../atoms/Icon';
 import { Button } from '../../../atoms/Button';
 import { Hint } from '../../../atoms/Hint';
 import { ConfirmAction } from '../../../molecules/ConfirmAction';
+import { SaveLater } from '../../../molecules/SaveLater';
 import { SetItem } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { StatusCard } from '../../../molecules/StatusCard';
 import { useI18n } from '../../../../lib/i18n';
 import { useNotify } from '../../../../hooks/useNotify';
 import { failureText } from '../../../../lib/failure';
-import { saveBlob } from '../../../../lib/saveBlob';
+import { saveBlob, type Later } from '../../../../lib/saveBlob';
 import { factoryReset, getSupportBundle } from '../../../../lib/api';
 import { Checks, type CheckPage } from '../Checks';
 
@@ -29,8 +30,8 @@ function useSupportDownload(speaker: string) {
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  // The zip waiting for a fresh press to reach the share sheet (saveBlob).
-  const [save, setSave] = useState<(() => Promise<void>) | null>(null);
+  // The zip waiting for the owner's press on Save (saveBlob).
+  const [later, setLater] = useState<Later | null>(null);
   // A failure is a passing message: the page's toast, as everywhere else.
   const fail = (e: unknown) => {
     const text = failureText(e, t('supportBundleFailed'), t);
@@ -40,24 +41,17 @@ function useSupportDownload(speaker: string) {
   const download = async () => {
     setBusy(true);
     setError('');
-    setSave(null);
+    setLater(null);
     try {
       const { blob, name } = await getSupportBundle(speaker);
-      const later = await saveBlob(blob, name);
-      if (later) setSave(() => later);
+      setLater(await saveBlob(blob, name));
     } catch (e) {
       fail(e);
     } finally {
       setBusy(false);
     }
   };
-  // Called straight from the press: the share sheet opens only within it.
-  const saveNow =
-    save &&
-    (() => {
-      void save().catch(fail);
-    });
-  return { busy, error, download, saveNow };
+  return { busy, error, download, later, fail };
 }
 
 // The support bundle's own card.
@@ -65,7 +59,8 @@ function SupportBundle({
   busy,
   error,
   download,
-  saveNow,
+  later,
+  fail,
 }: ReturnType<typeof useSupportDownload>): ReactElement {
   const { t } = useI18n();
   return (
@@ -84,10 +79,8 @@ function SupportBundle({
             <Icon.download width="18" height="18" />
             {t('supportDownload')}
           </Button>
-          {saveNow && (
-            <Button variant="stockholm" wide onPress={saveNow}>
-              {t('save')}
-            </Button>
+          {later && (
+            <SaveLater later={later} label={t('save')} onFail={fail} variant="stockholm" wide />
           )}
           <Hint followed>{t('supportContents')}</Hint>
           <StatusCard icon={<Icon.press width="22" height="22" />}>{t('supportPress')}</StatusCard>
@@ -121,6 +114,8 @@ export function SupportSettings({
           void support.download();
         }}
         supportBusy={support.busy}
+        supportLater={support.later}
+        onSupportFail={support.fail}
       />
       <SupportBundle {...support} />
     </>

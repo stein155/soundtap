@@ -64,6 +64,8 @@ interface Props {
   // A link instead of a button: where it goes, opened in a new tab on the web and by the
   // system in the app.
   readonly href?: string | undefined;
+  // With href, on the web: a file to save under this name instead of a page to open.
+  readonly download?: string | undefined;
   readonly testID?: string | undefined;
   // A data-* attribute for the web UI's remaining CSS (ui/mark.ts).
   readonly mark?: string | undefined;
@@ -174,6 +176,12 @@ function tapLook(
   ];
 }
 
+// A press: the app opens a link itself, where the web's <a> follows it.
+function follow(href: string | undefined, onPress: (() => void) | undefined): void {
+  if (href !== undefined && Platform.OS !== 'web') void Linking.openURL(href);
+  onPress?.();
+}
+
 export function Tap({
   label,
   onPress,
@@ -186,6 +194,7 @@ export function Tap({
   popup,
   busy,
   href,
+  download,
   testID,
   mark: marked,
   role = 'button',
@@ -228,7 +237,7 @@ export function Tap({
       // Only the web has a tab order: Android would take -1 for a button that does nothing.
       tabIndex={Platform.OS === 'web' ? tabIndex : undefined}
       {...keyProps(keys)}
-      {...(href === undefined ? {} : linkProps(href))}
+      {...(href === undefined ? {} : linkProps(href, download))}
       aria-label={label}
       aria-busy={busy}
       testID={testID}
@@ -238,10 +247,7 @@ export function Tap({
       aria-controls={controls}
       onLongPress={held}
       delayLongPress={delayLongPress}
-      onPress={() => {
-        if (href !== undefined && Platform.OS !== 'web') void Linking.openURL(href);
-        onPress?.();
-      }}
+      onPress={() => follow(href, onPress)}
       {...tv.props}
       onFocus={() => setRing(keyboard)}
       onBlur={() => setRing(false)}

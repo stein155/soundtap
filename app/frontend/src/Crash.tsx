@@ -10,7 +10,8 @@ import { failureText } from './lib/failure';
 import { dismissLaunchScreen } from './lib/launchScreen';
 import { currentLang } from './lib/i18n/langs';
 import { makeT, type TranslateFn } from './lib/i18n';
-import { saveBlob } from './lib/saveBlob';
+import { saveBlob, type Later } from './lib/saveBlob';
+import { SaveLater } from './components/molecules/SaveLater';
 import { Tap } from './ui/Tap';
 import { mono } from './ui/tokens';
 import { reload } from './ui/reload';
@@ -50,19 +51,18 @@ function CrashPage({
 }): ReactElement {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  // The zip waiting for a fresh press to reach the share sheet (saveBlob).
-  const [save, setSave] = useState<(() => Promise<void>) | null>(null);
+  // The zip waiting for the owner's press on Save (saveBlob).
+  const [later, setLater] = useState<Later | null>(null);
   const fail = (e: unknown) => {
     setProblem(failureText(e, t('supportBundleFailed'), t));
   };
   const download = async () => {
     setBusy(true);
     setProblem('');
-    setSave(null);
+    setLater(null);
     try {
       const { blob, name } = await getSupportBundle('');
-      const later = await saveBlob(blob, name);
-      if (later) setSave(() => later);
+      setLater(await saveBlob(blob, name));
     } catch (e) {
       fail(e);
     } finally {
@@ -100,16 +100,14 @@ function CrashPage({
             {t('diagnostics')}
           </Button>
         )}
-        {save && (
-          <Button
+        {later && (
+          <SaveLater
+            later={later}
+            label={t('save')}
+            onFail={fail}
             variant="ghost"
             style={o.other}
-            onPress={() => {
-              void save().catch(fail);
-            }}
-          >
-            {t('save')}
-          </Button>
+          />
         )}
         {busy && (
           <Text role="status" style={o.text}>

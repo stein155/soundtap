@@ -14,6 +14,19 @@ vi.mock('../../../../lib/api', () => ({
   reboot: vi.fn(),
 }));
 
+// jsdom has no object URLs; a subclass keeps the rest of URL as it is.
+function stubObjectURLs() {
+  const createObjectURL = vi.fn().mockReturnValue('blob:support');
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      public static override createObjectURL = createObjectURL;
+      public static override revokeObjectURL = vi.fn();
+    }
+  );
+  return createObjectURL;
+}
+
 describe('SystemSettings support bundle', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -26,15 +39,7 @@ describe('SystemSettings support bundle', () => {
       blob,
       name: 'soundtap-support-20261120-101500.zip',
     });
-    const createObjectURL = vi.fn().mockReturnValue('blob:support');
-    // jsdom has no object URLs; a subclass keeps the rest of URL as it is.
-    vi.stubGlobal(
-      'URL',
-      class extends URL {
-        public static override createObjectURL = createObjectURL;
-        public static override revokeObjectURL = vi.fn();
-      }
-    );
+    const createObjectURL = stubObjectURLs();
     const saved: { href: string; download: string }[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click(
       this: HTMLAnchorElement
@@ -83,10 +88,35 @@ describe('SystemSettings support bundle', () => {
 describe('SystemSettings support bundle on an iPhone', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  // The share sheet opens only within a press, and the wait for the speaker's button outlasts
-  // the first one: a Save button then shares the zip.
+  // The speaker's page is on http, without the share sheet, and iOS saves from a link only
+  // when the owner taps it: Save is that link.
+  it("offers Save as a link to the zip on the speaker's own page", async () => {
+    const blob = new Blob(['zip'], { type: 'application/zip' });
+    vi.mocked(api.getSupportBundle).mockResolvedValue({ blob, name: 'soundtap-support.zip' });
+    stubObjectURLs();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click');
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X)',
+      maxTouchPoints: 5,
+    });
+
+    const { getByRole, findByRole } = renderWithI18n(
+      <SupportSettings speaker="" onOpen={vi.fn()} />
+    );
+    fireEvent.click(getByRole('button', { name: 'Download support bundle' }));
+    const save = await findByRole('link', { name: 'Save' });
+
+    expect(save.getAttribute('href')).toBe('blob:support');
+    expect(save.getAttribute('download')).toBe('soundtap-support.zip');
+    expect(save.hasAttribute('target')).toBe(false);
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  // On https the page has the share sheet, which opens only within a press, and the wait for
+  // the speaker's button outlasts the first one: a Save button then shares the zip.
   it('offers Save when the press has expired by the time the zip comes', async () => {
     vi.mocked(api.getSupportBundle).mockResolvedValue({
       blob: new Blob(['zip'], { type: 'application/zip' }),

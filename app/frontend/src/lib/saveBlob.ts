@@ -1,22 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-// iOS saves no file from a download link, in Safari and on the home screen alike: there the
-// file goes to the share sheet (Save to Files among the rest). An iPad says it is a Mac, but
-// a Mac has no touch points. Every other browser, Android and the desktop app keep the
-// download, also where they could share.
+// An iPhone or iPad, in Safari and on the home screen alike. An iPad says it is a Mac, but a
+// Mac has no touch points.
+export function onIOS(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>): boolean {
+  return (
+    /iPhone|iPad|iPod/u.test(nav.userAgent) ||
+    (nav.userAgent.includes('Macintosh') && nav.maxTouchPoints > 1)
+  );
+}
+
+// iOS shares the file where it can: the share sheet has Save to Files among the rest. Only a
+// page on https has the share sheet, not the speaker's own page on http. Every other browser,
+// Android and the desktop app keep the download, also where they could share.
 export function shareable(
-  // canShare is missing before iOS 15.
+  // canShare is missing on http and before iOS 15.
   nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> & {
     canShare?: Navigator['canShare'] | undefined;
   },
   blob: Blob,
   name: string
 ): File | null {
-  const ios =
-    /iPhone|iPad|iPod/u.test(nav.userAgent) ||
-    (nav.userAgent.includes('Macintosh') && nav.maxTouchPoints > 1);
-  if (!ios || !nav.canShare) return null;
+  if (!onIOS(nav) || !nav.canShare) return null;
   const file = new File([blob], name, { type: blob.type || 'application/zip' });
   return nav.canShare({ files: [file] }) ? file : null;
 }
@@ -33,27 +38,41 @@ async function share(file: File): Promise<void> {
   }
 }
 
-// saveBlob hands a downloaded file to the browser as if a link had been clicked. The share
-// sheet only opens from a press; after the wait for the speaker's button that press has
-// expired, so saveBlob then returns what a fresh press (an Opslaan button) calls. null: done.
-export async function saveBlob(blob: Blob, name: string): Promise<(() => Promise<void>) | null> {
+// The last file's address stays until the next one: iOS reads it after the press, and may
+// read it again when the owner presses Save once more. One file in memory at most.
+let kept = '';
+function keep(blob: Blob): string {
+  if (kept) URL.revokeObjectURL(kept);
+  kept = URL.createObjectURL(blob);
+  return kept;
+}
+
+// What the owner presses to save the file when the page could not: a link to tap, or the
+// share sheet to open. Both need a fresh press: the wait for the speaker's button outlasts
+// the one that started it, and iOS saves or shares only from a press.
+export type Later =
+  { readonly href: string; readonly name: string } | { readonly share: () => Promise<void> };
+
+// saveBlob hands a downloaded file to the browser as if a link had been clicked. On iOS it
+// returns what the owner presses instead (Later); null when the file has been handed over.
+export async function saveBlob(blob: Blob, name: string): Promise<Later | null> {
   const file = shareable(navigator, blob, name);
   if (file) {
     try {
       await share(file);
       return null;
     } catch (e) {
-      if (named(e, 'NotAllowedError')) return async () => share(file);
+      if (named(e, 'NotAllowedError')) return { share: async () => share(file) };
       throw e;
     }
   }
-  const url = URL.createObjectURL(blob);
+  const href = keep(blob);
+  if (onIOS(navigator)) return { href, name };
   const a = document.createElement('a');
-  a.href = url;
+  a.href = href;
   a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
   return null;
 }

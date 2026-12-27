@@ -8,12 +8,14 @@ import { asDiv, color, gutter } from '../../../../ui/tokens';
 import { Icon } from '../../../atoms/Icon';
 import { Button } from '../../../atoms/Button';
 import { Hint } from '../../../atoms/Hint';
+import { SaveLater } from '../../../molecules/SaveLater';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { StatusCard } from '../../../molecules/StatusCard';
 import { useI18n, type I18nKey } from '../../../../lib/i18n';
 import { failureText } from '../../../../lib/failure';
 import { getChecks, reboot } from '../../../../lib/api';
 import type { Check } from '../../../../lib/types';
+import type { Later } from '../../../../lib/saveBlob';
 
 // The card's inside, with room around the cards and their buttons.
 const pad = { ...asDiv, gap: 10, paddingVertical: 16, paddingHorizontal: gutter } as const;
@@ -50,7 +52,13 @@ interface Props {
   // Downloads the support bundle, as its own button does, and whether that is under way.
   readonly onSupport: () => void;
   readonly supportBusy?: boolean;
+  // The bundle waiting for the owner's press on Save (saveBlob), here too, beside the button
+  // that started it, and what a failed save says.
+  readonly supportLater?: Later | null;
+  readonly onSupportFail?: (e: unknown) => void;
 }
+
+const ignore = (): void => undefined;
 
 // The button beside a check, for the action it suggests.
 function ActionButton({
@@ -59,6 +67,8 @@ function ActionButton({
   onOpen,
   onSupport,
   supportBusy = false,
+  supportLater = null,
+  onSupportFail = ignore,
 }: Props & {
   // A string, not the spec's list: a newer speaker can send an action this app does not know.
   readonly action: string;
@@ -93,9 +103,20 @@ function ActionButton({
     );
   if (action === 'support')
     return (
-      <Button variant="ghost" wide busy={supportBusy} disabled={supportBusy} onPress={onSupport}>
-        {t('supportDownload')}
-      </Button>
+      <>
+        <Button variant="ghost" wide busy={supportBusy} disabled={supportBusy} onPress={onSupport}>
+          {t('supportDownload')}
+        </Button>
+        {supportLater && (
+          <SaveLater
+            later={supportLater}
+            label={t('save')}
+            onFail={onSupportFail}
+            variant="ghost"
+            wide
+          />
+        )}
+      </>
     );
   // An action this app does not know yet, from a newer speaker, has no button.
   if (action !== 'restart') return null;

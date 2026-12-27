@@ -102,9 +102,10 @@ function Look({
   label,
   submit,
   href,
+  download,
   style,
   children,
-}: Props & { readonly href?: string }): ReactElement {
+}: Props & { readonly href?: string; readonly download?: string | undefined }): ReactElement {
   const look = looks[variant];
   const flush = useFlush();
   return (
@@ -115,6 +116,7 @@ function Look({
       disabled={disabled}
       busy={busy}
       href={href}
+      download={download}
       style={[
         s.box,
         look.style,
@@ -143,7 +145,10 @@ export function Button(props: Props): ReactElement {
   return <Look {...props} />;
 }
 
-// A link that looks like a button: a page elsewhere, opened in a new tab.
-export function ButtonLink(props: Props & { readonly href: string }): ReactElement {
+// A link that looks like a button: a page elsewhere, opened in a new tab, or on the web a
+// file saved under the name download gives.
+export function ButtonLink(
+  props: Props & { readonly href: string; readonly download?: string | undefined }
+): ReactElement {
   return <Look {...props} />;
 }
