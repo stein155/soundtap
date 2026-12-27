@@ -396,16 +396,23 @@ func (s *Speaker) applySourceLocked(source, location, name, art string) {
 		s.pendTrack, s.pendArtist, s.pendArt, s.pendAlbum = "", "", "", "" // drop stale latch off AirPlay
 	}
 
+	s.applyPendingSpotifyLocked()
+
+	s.playStatus = startStatus(s.source)
+	s.unheard = s.playStatus == stateBuffering
+}
+
+// applyPendingSpotifyLocked consumes the first track once the source has been selected.
+func (s *Speaker) applyPendingSpotifyLocked() {
 	if s.source == sourceSpotify && (s.spotifyPendTrack != "" || s.spotifyPendArtist != "") {
 		s.track, s.artist, s.album = s.spotifyPendTrack, s.spotifyPendArtist, s.spotifyPendAlbum
 		if s.spotifyPendArt != "" {
 			s.art = s.spotifyPendArt
 		}
 	}
+
 	s.spotifyPendTrack, s.spotifyPendArtist, s.spotifyPendArt, s.spotifyPendAlbum = "", "", "", ""
 
-	s.playStatus = startStatus(s.source)
-	s.unheard = s.playStatus == stateBuffering
 }
 
 // notifyWindow is how long a notification holds the speaker's state.

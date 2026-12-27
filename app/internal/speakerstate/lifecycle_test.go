@@ -596,26 +596,34 @@ func TestOnVolumeFiresImmediately(t *testing.T) {
 // Spotify can report its first track before the sink claims the source.
 func TestSpotifyMetaBeforeSourceFlip(t *testing.T) {
 	t.Parallel()
+
 	ctx := context.Background()
 	spk := speakerstate.New()
 	_ = spk.SetSource(ctx, "TUNEIN")
 	_ = spk.SetTrackMeta(ctx, "SPOTIFY", "First Song", "First Artist", "cover")
 	spk.SetAlbum("SPOTIFY", "First Album")
+
 	if n, _ := spk.NowPlaying(ctx); n.Track != "" {
 		t.Fatalf("Spotify metadata leaked onto TuneIn: %q", n.Track)
 	}
+
 	_ = spk.SetSource(ctx, "SPOTIFY")
-	if n, _ := spk.NowPlaying(ctx); n.Track != "First Song" || n.Artist != "First Artist" || n.Art != "cover" || n.Album != "First Album" {
+	if n, _ := spk.NowPlaying(ctx); n.Track != "First Song" || n.Artist != "First Artist" || n.Art != "cover" ||
+		n.Album != "First Album" {
 		t.Fatalf("first Spotify metadata lost: %+v", n)
 	}
+
 	_ = spk.SetSource(ctx, "TUNEIN")
+
 	_ = spk.SetSource(ctx, "SPOTIFY")
 	if n, _ := spk.NowPlaying(ctx); n.Track != "" {
 		t.Fatalf("old Spotify metadata resurfaced: %+v", n)
 	}
+
 	_ = spk.SetSource(ctx, "TUNEIN")
 	_ = spk.SetTrackMeta(ctx, "SPOTIFY", "Cancelled", "Artist", "")
 	_ = spk.ReleaseSource(ctx, "SPOTIFY")
+
 	_ = spk.SetSource(ctx, "SPOTIFY")
 	if n, _ := spk.NowPlaying(ctx); n.Track != "" {
 		t.Fatalf("cancelled Spotify metadata resurfaced: %+v", n)
