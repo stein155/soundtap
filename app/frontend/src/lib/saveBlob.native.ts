@@ -14,17 +14,19 @@ async function bytes(blob: Blob): Promise<Uint8Array> {
 const plain = (name: string): string =>
   name.replace(/[^\w.-]+/gu, '_').replace(/^\.+/u, '') || 'soundtap.zip';
 
-export async function saveBlob(blob: Blob, given: string): Promise<void> {
+// null: the app never needs a second press (saveBlob.ts).
+export async function saveBlob(blob: Blob, given: string): Promise<null> {
   const name = plain(given);
   const data = await bytes(blob);
   if (Platform.OS === 'android') {
     const folder = await Directory.pickDirectoryAsync();
     await folder.createFile(name, blob.type || 'application/zip').write(data);
-    return;
+    return null;
   }
   const file = new File(Paths.cache, name);
   if (file.exists) file.delete();
   file.create();
   await file.write(data);
   await Share.share({ url: file.uri });
+  return null;
 }

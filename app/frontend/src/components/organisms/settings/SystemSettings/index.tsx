@@ -29,22 +29,35 @@ function useSupportDownload(speaker: string) {
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // The zip waiting for a fresh press to reach the share sheet (saveBlob).
+  const [save, setSave] = useState<(() => Promise<void>) | null>(null);
+  // A failure is a passing message: the page's toast, as everywhere else.
+  const fail = (e: unknown) => {
+    const text = failureText(e, t('supportBundleFailed'), t);
+    if (notify) notify(text);
+    else setError(text);
+  };
   const download = async () => {
     setBusy(true);
     setError('');
+    setSave(null);
     try {
       const { blob, name } = await getSupportBundle(speaker);
-      await saveBlob(blob, name);
+      const later = await saveBlob(blob, name);
+      if (later) setSave(() => later);
     } catch (e) {
-      // A failure is a passing message: the page's toast, as everywhere else.
-      const text = failureText(e, t('supportBundleFailed'), t);
-      if (notify) notify(text);
-      else setError(text);
+      fail(e);
     } finally {
       setBusy(false);
     }
   };
-  return { busy, error, download };
+  // Called straight from the press: the share sheet opens only within it.
+  const saveNow =
+    save &&
+    (() => {
+      void save().catch(fail);
+    });
+  return { busy, error, download, saveNow };
 }
 
 // The support bundle's own card.
@@ -52,6 +65,7 @@ function SupportBundle({
   busy,
   error,
   download,
+  saveNow,
 }: ReturnType<typeof useSupportDownload>): ReactElement {
   const { t } = useI18n();
   return (
@@ -70,6 +84,11 @@ function SupportBundle({
             <Icon.download width="18" height="18" />
             {t('supportDownload')}
           </Button>
+          {saveNow && (
+            <Button variant="stockholm" wide onPress={saveNow}>
+              {t('save')}
+            </Button>
+          )}
           <Hint followed>{t('supportContents')}</Hint>
           <StatusCard icon={<Icon.press width="22" height="22" />}>{t('supportPress')}</StatusCard>
           {error !== '' && (

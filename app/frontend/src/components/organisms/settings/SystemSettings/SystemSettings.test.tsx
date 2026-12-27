@@ -80,6 +80,41 @@ describe('SystemSettings support bundle', () => {
   });
 });
 
+describe('SystemSettings support bundle on an iPhone', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // The share sheet opens only within a press, and the wait for the speaker's button outlasts
+  // the first one: a Save button then shares the zip.
+  it('offers Save when the press has expired by the time the zip comes', async () => {
+    vi.mocked(api.getSupportBundle).mockResolvedValue({
+      blob: new Blob(['zip'], { type: 'application/zip' }),
+      name: 'soundtap-support.zip',
+    });
+    const share = vi
+      .fn<(data: ShareData) => Promise<void>>()
+      .mockRejectedValueOnce(new DOMException('no gesture', 'NotAllowedError'))
+      .mockResolvedValue();
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X)',
+      maxTouchPoints: 5,
+      canShare: () => true,
+      share,
+    });
+
+    const { getByRole, findByRole } = renderWithI18n(
+      <SupportSettings speaker="" onOpen={vi.fn()} />
+    );
+    fireEvent.click(getByRole('button', { name: 'Download support bundle' }));
+    fireEvent.click(await findByRole('button', { name: 'Save' }));
+
+    expect(share).toHaveBeenCalledTimes(2);
+    const { files } = share.mock.calls[1]?.[0] ?? {};
+    expect(files?.[0]?.name).toBe('soundtap-support.zip');
+  });
+});
+
 describe('SystemSettings factory reset', () => {
   it('says why the speaker did not erase', async () => {
     vi.mocked(api.factoryReset).mockRejectedValue(

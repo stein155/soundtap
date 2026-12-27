@@ -50,14 +50,21 @@ function CrashPage({
 }): ReactElement {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  // The zip waiting for a fresh press to reach the share sheet (saveBlob).
+  const [save, setSave] = useState<(() => Promise<void>) | null>(null);
+  const fail = (e: unknown) => {
+    setProblem(failureText(e, t('supportBundleFailed'), t));
+  };
   const download = async () => {
     setBusy(true);
     setProblem('');
+    setSave(null);
     try {
       const { blob, name } = await getSupportBundle('');
-      await saveBlob(blob, name);
+      const later = await saveBlob(blob, name);
+      if (later) setSave(() => later);
     } catch (e) {
-      setProblem(failureText(e, t('supportBundleFailed'), t));
+      fail(e);
     } finally {
       setBusy(false);
     }
@@ -91,6 +98,17 @@ function CrashPage({
             busy={busy}
           >
             {t('diagnostics')}
+          </Button>
+        )}
+        {save && (
+          <Button
+            variant="ghost"
+            style={o.other}
+            onPress={() => {
+              void save().catch(fail);
+            }}
+          >
+            {t('save')}
           </Button>
         )}
         {busy && (
