@@ -7,11 +7,15 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.55] - 2026-12-28
+
 ### Removed
 
 - The settings backup and restore (`GET /api/devices/{device}/backup` and `POST /api/devices/{device}/restore`), which no app used any more. An ST10 or ST20 that loses its codec script now gets it back only by a reinstall from stock.
 
 ### Fixed
+
+- SoundTouch 20 and 30 displays now use the panel settings selected by the speaker’s hardware. The screen also refreshes when the standby clock is off, retries interrupted updates and dims before replacing a bright picture. We still need to confirm whether this clears the bands and dots reported on a SoundTouch 20 Series I.
 
 - AUX on the SoundTouch 20: music from the line input now plays. Before, the speaker switched to AUX and showed it, but played silence, because it listened for the input on a line of the audio chip that carries nothing; it now listens where the original Bose software did.
 - Group API: a SoundTap speaker taken out of a group through its leader (`PUT /api/devices/{device}/multiroom/clients/{id}/membership` with `member` false) now leaves the group and goes to standby. Before, it stayed silent on the group's source, still naming the leader, until it was told to leave on its own page. A speaker that has meanwhile moved on to another group, or is joining one, when a leader's release reaches it late now stays with its new group, if it knows that group's leader by id, as a speaker grouped from the app does.
