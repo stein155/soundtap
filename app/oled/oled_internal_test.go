@@ -225,6 +225,7 @@ func TestBootPanel(t *testing.T) {
 	t.Parallel()
 
 	for _, line := range []string{
+		"soundtap.oled_type=1 soundtap.oled_type=0", "soundtap.oled_type=1 soundtap.oled_type=bad",
 		"", "soundtap.oled_type=0", "soundtap.oled_type=2",
 		"x soundtap.oled_type=10", "other.soundtap.oled_type=1", "oled_type=1",
 	} {
@@ -233,7 +234,7 @@ func TestBootPanel(t *testing.T) {
 		}
 	}
 
-	kind := bootPanel("root=ubi0:rootfs soundtap.oled_type=1 soundtap.env=redundant\n")
+	kind := bootPanel("root=ubi0:rootfs soundtap.oled_type=0 soundtap.oled_type=1 soundtap.env=redundant\n")
 	if kind != panel1 || kind.contrastFor(0) != 0x9c || kind.contrastFor(0.5) != 78 || kind.contrastFor(1) != 0 {
 		t.Fatal("type 1 must fade from its own full contrast")
 	}

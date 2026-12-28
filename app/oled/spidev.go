@@ -183,11 +183,12 @@ type panelState struct {
 	latest   []byte
 	contrast int
 	on       bool
+	resend   bool
 }
 
 // Even a failed transfer may have applied the contrast and part of the window.
 func (st *panelState) invalidate() {
-	st.latest, st.contrast, st.on = nil, -1, false
+	st.latest, st.contrast, st.on, st.resend = nil, -1, false, false
 }
 
 // drawSteps are the transfers that take the panel from st to pix at contrast: the
@@ -221,7 +222,7 @@ func drawSteps(state *panelState, pix []byte, contrast int) []wireStep {
 	}
 
 	var finish []byte
-	if contrast > state.contrast {
+	if contrast > state.contrast || (state.resend && contrast == state.contrast) {
 		finish = append(finish, cmdContrast, byte(contrast)) //nolint:gosec // contrast is 0..255
 	}
 
@@ -239,7 +240,7 @@ func drawSteps(state *panelState, pix []byte, contrast int) []wireStep {
 // drawn records that drawSteps' transfers went out.
 func (st *panelState) drawn(pix []byte, contrast int) {
 	st.latest = append(st.latest[:0], pix...)
-	st.contrast, st.on = contrast, true
+	st.contrast, st.on, st.resend = contrast, true, false
 }
 
 type panelKind uint8
@@ -251,8 +252,17 @@ const (
 
 // Old bootloaders, unreadable command lines and unknown values keep the original panel.
 func bootPanel(cmdline string) panelKind {
-	if slices.Contains(strings.Fields(cmdline), "soundtap.oled_type=1") {
-		return panel1
+	// U-Boot appends its measurement after any saved boot arguments.
+	// An older marker in those arguments must not override this boot.
+	for _, field := range slices.Backward(strings.Fields(cmdline)) {
+		value, found := strings.CutPrefix(field, "soundtap.oled_type=")
+		if found {
+			if value == "1" {
+				return panel1
+			}
+
+			return panel0
+		}
 	}
 
 	return panel0

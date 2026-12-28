@@ -312,23 +312,24 @@ func (m *Manager) wanted(ctx context.Context) shownContent {
 func (m *Manager) step(ctx context.Context) {
 	now := m.wanted(ctx)
 
-	// Only the paint loop owns dirty and fullAt. A failed transfer can
-	// leave partial pixels even if the request reverts to the last success.
-	frame := now.want
-	if frame == nil {
-		if now.shown == nil && !m.dirty {
-			return
-		}
-
-		frame = make([]byte, oled.Width*oled.Height)
+	// Leave the boot frame alone until the first draw. After a failed
+	// attempt even a return to black must overwrite any partial pixels.
+	if now.want == nil && m.fullAt.IsZero() && !m.dirty {
+		return
 	}
 
+	// Repair established black on the same schedule as a visible frame.
 	// A moving clock or animation must not postpone repair indefinitely.
 	full := m.dirty || time.Since(m.fullAt) >= repaintEvery
 	if full {
 		m.fb.Resend()
 	} else if bytes.Equal(now.want, now.shown) && now.wantFade == now.shownFade {
 		return
+	}
+
+	frame := now.want
+	if frame == nil {
+		frame = make([]byte, oled.Width*oled.Height)
 	}
 
 	err := m.fb.DrawFaded(frame, now.wantFade)

@@ -241,3 +241,34 @@ func TestRetryAfterFailedOpenCannotInheritResetHigh(t *testing.T) {
 		}
 	}
 }
+
+func TestResendOrdersContrastAroundPixels(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []panelKind{panel0, panel1} {
+		buf := NewFramebuffer("spidev:/dev/null")
+		buf.spi = new(spiOLED)
+		buf.spi.kind = kind
+		frame := make([]byte, Width*Height)
+		buf.spi.drawn(frame, kind.fullContrast())
+
+		buf.Resend()
+
+		frame[0] = 255
+
+		steps := drawSteps(&buf.spi.panelState, frame, 10)
+		if len(steps) != 3 || !bytes.Equal(steps[0].buf, []byte{cmdContrast, 10, cmdColumns, 0, 63, cmdRows, 0, 99}) ||
+			!steps[1].data || len(steps[1].buf) != Width*Height/2 || !bytes.Equal(steps[2].buf, []byte{cmdOn}) {
+			t.Fatalf("panel %d: forced repaint did not dim before replacing pixels", kind)
+		}
+
+		buf.spi.drawn(frame, 10)
+		buf.Resend()
+
+		steps = drawSteps(&buf.spi.panelState, frame, kind.fullContrast())
+		if len(steps) != 3 || steps[0].buf[0] != cmdColumns || !steps[1].data ||
+			!bytes.Equal(steps[2].buf, []byte{cmdContrast, kind.oledInit()[8], cmdOn}) {
+			t.Fatalf("panel %d: forced repaint brightened stale pixels", kind)
+		}
+	}
+}

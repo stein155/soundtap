@@ -362,3 +362,41 @@ func TestMovingFrameCannotPostponeRepair(t *testing.T) {
 		}
 	}
 }
+
+func TestBlackRepaintPreservesSplashAndWaitsForExpiry(t *testing.T) {
+	t.Parallel()
+
+	mgr, path := newTestManager(t, true)
+	ctx := context.Background()
+	mgr.step(ctx)
+
+	if !mgr.fullAt.IsZero() {
+		t.Fatal("empty startup replaced the boot frame")
+	}
+
+	bright := bytes.Repeat([]byte{255}, oled.Width*oled.Height)
+	mgr.SetOverlay(Content{Frame: bright, Fade: 0})
+	mgr.step(ctx)
+	mgr.ClearOverlay()
+	mgr.step(ctx)
+
+	for range 2 {
+		err := os.WriteFile(path, bright, 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		mgr.step(ctx)
+
+		if got, _ := os.ReadFile(path); !bytes.Equal(got, bright) {
+			t.Fatal("black repainted before expiry")
+		}
+
+		mgr.fullAt = time.Now().Add(-repaintEvery)
+		mgr.step(ctx)
+
+		if got, _ := os.ReadFile(path); !bytes.Equal(got, make([]byte, len(bright))) {
+			t.Fatal("black was not restored on expiry")
+		}
+	}
+}

@@ -156,7 +156,9 @@ func (f *Framebuffer) Resend() {
 	defer f.mu.Unlock()
 
 	if f.spi != nil {
-		f.spi.invalidate()
+		// Keep the last known contrast so a dimmer frame can lower it
+		// before the transfer. Failed draws already marked it unknown.
+		f.spi.latest, f.spi.on, f.spi.resend = f.spi.latest[:0], false, true
 	}
 }
 
