@@ -79,7 +79,7 @@ const (
 
 var errControllerNotFound = errors.New("not found")
 
-func openSPIOLED(path, panel string, timing *lineTiming) (_ *spiOLED, err error) {
+func openSPIOLED(path, panel string, timing *lineTiming, retry bool) (_ *spiOLED, err error) {
 	pins, err := parseSPIPins(panel)
 	if err != nil {
 		return nil, err
@@ -88,7 +88,7 @@ func openSPIOLED(path, panel string, timing *lineTiming) (_ *spiOLED, err error)
 	cmdline, _ := os.ReadFile("/proc/cmdline")
 	kind := bootPanel(string(cmdline))
 	dev := &spiOLED{
-		panelState: panelState{kind: kind, contrast: kind.fullContrast()},
+		panelState: panelState{kind: kind},
 	}
 
 	defer func() {
@@ -144,7 +144,7 @@ func openSPIOLED(path, panel string, timing *lineTiming) (_ *spiOLED, err error)
 
 	dev.wire = newWire(sysfsBus{spi: dev.spi, ce: dev.ce, dc: dev.dc}, timing)
 
-	pulse, init := kind.panelStart(lit)
+	pulse, init := dev.panelStart(lit, retry)
 	if pulse {
 		err = dev.pulseReset()
 		if err != nil {
@@ -202,7 +202,7 @@ func (o *spiOLED) close() {
 func (o *spiOLED) draw(pix []byte, contrast int) error {
 	err := o.wire.send(drawSteps(&o.panelState, pix, contrast))
 	if err != nil {
-		o.latest = nil // the panel holds an unknown frame: the next draw sends all of it
+		o.invalidate()
 
 		return fmt.Errorf("oled: SPI transfer: %w", err)
 	}

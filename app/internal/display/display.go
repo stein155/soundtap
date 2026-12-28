@@ -42,7 +42,8 @@ type Manager struct {
 	alertUntil     time.Time
 	shown          []byte
 	shownFade      float64
-	drawnAt        time.Time
+	fullAt         time.Time
+	dirty          bool
 
 	// wake ends the slow standby tick at once when something new is set.
 	wake chan struct{}
@@ -311,37 +312,36 @@ func (m *Manager) wanted(ctx context.Context) shownContent {
 func (m *Manager) step(ctx context.Context) {
 	now := m.wanted(ctx)
 
-	if now.want == nil {
-		// Nothing to show (standby with the clock off): a dark panel. There is no
-		// screen of anyone else's under ours to put back, and the framebuffer's
-		// snapshot is a frame of our own, such as the boot screen's "Connecting…".
-		if now.shown != nil {
-			err := m.fb.Draw(make([]byte, oled.Width*oled.Height))
-			if err == nil {
-				m.setShown(nil, 0)
-			}
+	// Only the paint loop owns dirty and fullAt. A failed transfer can
+	// leave partial pixels even if the request reverts to the last success.
+	frame := now.want
+	if frame == nil {
+		if now.shown == nil && !m.dirty {
+			return
 		}
 
-		return
+		frame = make([]byte, oled.Width*oled.Height)
 	}
 
-	if bytes.Equal(now.want, now.shown) && now.wantFade == now.shownFade && time.Since(m.drawnAt) < repaintEvery {
-		return
-	}
-
-	if bytes.Equal(now.want, now.shown) && now.wantFade == now.shownFade {
-		// Nothing changed for repaintEvery: send it all again, which heals a panel that lost
-		// its frame; a partial draw of an unchanged frame would send nothing.
+	// A moving clock or animation must not postpone repair indefinitely.
+	full := m.dirty || time.Since(m.fullAt) >= repaintEvery
+	if full {
 		m.fb.Resend()
+	} else if bytes.Equal(now.want, now.shown) && now.wantFade == now.shownFade {
+		return
 	}
 
-	m.drawnAt = time.Now()
-
-	err := m.fb.DrawFaded(now.want, now.wantFade)
+	err := m.fb.DrawFaded(frame, now.wantFade)
 	if err != nil {
+		m.dirty = true
 		m.log.Warn("display draw failed", "err", err)
 
 		return
+	}
+
+	m.dirty = false
+	if full {
+		m.fullAt = time.Now()
 	}
 
 	m.setShown(now.want, now.wantFade)

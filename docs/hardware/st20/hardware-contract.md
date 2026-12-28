@@ -30,8 +30,12 @@ points here and holds the BCO rules. Nothing here follows from the ST10: the ST1
   an even pixel and ends at an odd one) and the row window (`0x75`, first and last row) in one
   command transfer, then that window's bytes row by row. The first frame after the init sends
   the whole panel and is followed by display on (`0xaf`), which then stays on.
-- A fade of the whole panel is its contrast (`0x81`, one level byte; the init sets `0x85`,
-  full brightness), not a redraw (`app/oled/spidev.go`, `drawSteps`).
+- A fade changes contrast (`0x81`, one level byte). Full brightness is `0x85` for type 0
+  and `0x9c` for type 1. When pixels also change, soundtapd dims before sending them
+  and brightens afterwards (`app/oled/spidev.go`, `drawSteps`).
+- A failed draw forces the next draw to resend all pixels, contrast and display-on, even
+  if the target has reverted to the previous frame or black. While showing content, a
+  full refresh runs every minute even when the clock or an animation keeps moving.
 - U-Boot paints the first boot frame, soundtapd's `bootFrame(0)` (the empty bar outline),
   with the same init sequence ([ADR 0131](../../decisions/0131-st20-boot-frame.md)). The
   panel's reset (gpio2_18) and chip enable (gpio2_24) sit on GPIO2, which the device tree keeps

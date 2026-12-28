@@ -44,7 +44,8 @@ func newTestManager(t *testing.T, standby bool) (*Manager, string) {
 		alertUntil:     time.Time{},
 		shown:          nil,
 		shownFade:      0,
-		drawnAt:        time.Time{},
+		fullAt:         time.Time{},
+		dirty:          false,
 		wake:           nil,
 		done:           nil,
 	}
@@ -237,14 +238,14 @@ func TestUnchangedFrameRepaintsOnlyAfterRepaintEvery(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	mgr.drawnAt = time.Now().Add(-2 * time.Second)
+	mgr.fullAt = time.Now().Add(-2 * time.Second)
 	mgr.step(context.Background())
 
 	if got, _ := os.ReadFile(path); !bytes.Equal(got, scribble) {
 		t.Fatal("unchanged frame written again after 2 s")
 	}
 
-	mgr.drawnAt = time.Now().Add(-repaintEvery)
+	mgr.fullAt = time.Now().Add(-repaintEvery)
 	mgr.step(context.Background())
 
 	if got, _ := os.ReadFile(path); !bytes.Equal(got, mgr.standbyFrame) {
@@ -290,5 +291,74 @@ func TestFadeOfTheSameFrameIsDrawn(t *testing.T) {
 	got, _ := os.ReadFile(path)
 	if len(got) != oled.Width*oled.Height || got[0] != 100 {
 		t.Fatalf("faded frame starts with %d, want 100", got[0])
+	}
+}
+
+func TestFailedWakeRetriesEvenAfterRevert(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+
+	for _, black := range []bool{false, true} {
+		mgr, path := newTestManager(t, true)
+
+		prior := bytes.Repeat([]byte{37}, oled.Width*oled.Height)
+		if black {
+			clear(prior)
+		} else {
+			mgr.SetStandby(Content{Frame: prior, Fade: 0})
+		}
+
+		mgr.step(ctx)
+
+		err := os.Remove(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		err = os.Mkdir(path, 0o700)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		mgr.SetOverlay(Content{Frame: bytes.Repeat([]byte{255}, len(prior)), Fade: 0.5})
+		mgr.step(ctx)
+
+		if !mgr.dirty {
+			t.Fatal("failed write not recorded")
+		}
+
+		err = os.Remove(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		mgr.SetOverlay(Content{Frame: nil, Fade: 0})
+		mgr.step(ctx)
+
+		got, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(got, prior) || mgr.dirty {
+			t.Fatalf("revert to black=%v failed: %v", black, err)
+		}
+	}
+}
+
+func TestMovingFrameCannotPostponeRepair(t *testing.T) {
+	t.Parallel()
+	mgr, _ := newTestManager(t, true)
+	ctx := context.Background()
+
+	for index := range 3 {
+		mgr.SetStandby(Content{Frame: bytes.Repeat([]byte{byte(index)}, oled.Width*oled.Height), Fade: 0})
+		before := mgr.fullAt
+		mgr.step(ctx)
+
+		if mgr.fullAt.Equal(before) != (index == 1) {
+			t.Fatalf("unexpected full refresh at frame %d", index)
+		}
+
+		if index == 1 {
+			mgr.fullAt = time.Now().Add(-repaintEvery)
+		}
 	}
 }

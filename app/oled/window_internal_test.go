@@ -161,7 +161,83 @@ func TestResendSendsTheWholeFrameAgain(t *testing.T) {
 	buf.Resend()
 
 	steps := drawSteps(&buf.spi.panelState, frame, FullContrast)
-	if len(steps) != 3 || len(steps[1].buf) != Width*Height/2 || !bytes.Equal(steps[2].buf, []byte{cmdOn}) {
+	if len(steps) != 3 || len(steps[1].buf) != Width*Height/2 ||
+		!bytes.Equal(steps[2].buf, []byte{cmdContrast, FullContrast, cmdOn}) {
 		t.Fatalf("after Resend: %+v", steps)
+	}
+}
+
+func TestWakeBrightensOnlyAfterReplacingPixels(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []panelKind{panel0, panel1} {
+		var state panelState
+		state.drawn(make([]byte, Width*Height), 10)
+		frame := bytes.Repeat([]byte{255}, Width*Height)
+
+		steps := drawSteps(&state, frame, kind.fullContrast())
+		if len(steps) != 3 || steps[0].buf[0] != cmdColumns || !steps[1].data ||
+			!bytes.Equal(steps[2].buf, []byte{cmdContrast, kind.oledInit()[8]}) {
+			t.Fatalf("panel %d: wake brightened stale pixels", kind)
+		}
+	}
+}
+
+func TestCheckerboardEdges(t *testing.T) {
+	t.Parallel()
+
+	frame := make([]byte, Width*Height)
+	for i := range frame {
+		if (i+i/Width)%2 == 0 {
+			frame[i] = 255
+		}
+	}
+
+	packed := packWindow(frame, fullWindow())
+	for i, b := range packed {
+		if b != []byte{0x0f, 0xf0}[(i/(Width/2))%2] {
+			t.Fatalf("checkerboard byte %d = %x", i, b)
+		}
+	}
+
+	for _, column := range []int{0, 1, 126, 127} {
+		prev := bytes.Clone(frame)
+		for y := range Height {
+			frame[y*Width+column] ^= 255
+		}
+
+		win, changed := changedWindow(prev, frame)
+		if !changed || win.col0 != column/2 || win.col1 != column/2 {
+			t.Fatalf("stripe %d: %+v", column, win)
+		}
+
+		for y, b := range packWindow(frame, win) {
+			packed[y*Width/2+column/2] = b
+		}
+
+		if !bytes.Equal(packed, packFrame(frame)) {
+			t.Fatalf("stripe at %d corrupted its neighbor", column)
+		}
+	}
+}
+
+func TestRetryAfterFailedOpenCannotInheritResetHigh(t *testing.T) {
+	t.Parallel()
+
+	for _, kind := range []panelKind{panel0, panel1} {
+		var state panelState
+
+		state.kind = kind
+		state.contrast = kind.fullContrast()
+
+		pulse, warm := state.panelStart(true, false)
+		if pulse || warm[0] == cmdOff || state.contrast != -1 {
+			t.Fatalf("type %d: warm handoff lost the frame or trusted stale contrast", kind)
+		}
+
+		pulse, cold := state.panelStart(true, true)
+		if !pulse || !bytes.Equal(cold, kind.oledInit()) {
+			t.Fatalf("type %d: failed open skipped hardware reset", kind)
+		}
 	}
 }

@@ -129,16 +129,18 @@ func TestParseSPIPins(t *testing.T) {
 
 // A dark panel is reset and gets the whole init. A panel already lit by U-Boot's boot frame
 // (its reset line left driven high) is taken over without a blank: no reset, which clears the
-// controller and switches the display off, and the init without its display-off.
+// controller and switches the display off, and no early contrast change.
 func TestPanelStartKeepsALitPanel(t *testing.T) {
 	t.Parallel()
 
-	pulse, init := panel0.panelStart(false)
+	var state panelState
+
+	pulse, init := state.panelStart(false, false)
 	if !pulse || len(init) == 0 || init[0] != cmdOff {
 		t.Fatalf("dark panel: reset %v, init starts %#x, want a reset and display-off first", pulse, init[0])
 	}
 
-	pulse, lit := panel0.panelStart(true)
+	pulse, lit := state.panelStart(true, false)
 	if pulse {
 		t.Error("lit panel: reset pulsed, which blanks it")
 	}
@@ -149,8 +151,9 @@ func TestPanelStartKeepsALitPanel(t *testing.T) {
 		}
 	}
 
-	if !bytes.Equal(lit, init[1:]) {
-		t.Errorf("lit panel: init % x, want the same settings % x", lit, init[1:])
+	want := bytes.Replace(init[1:], []byte{cmdContrast, FullContrast}, nil, 1)
+	if !bytes.Equal(lit, want) {
+		t.Errorf("lit panel: init % x, want % x", lit, want)
 	}
 }
 
@@ -250,10 +253,16 @@ func TestPanelTables(t *testing.T) {
 		panel0: "70784be2455865b3cef7dcd70a583c037f027c5528dde5d2040caf5784ece99c",
 		panel1: "c37f8078fe0d6443f053f0b2f260c406b82cef702724c451ac9d75a46bb29a8b",
 	} {
-		reset, cold := kind.panelStart(false)
+		var state panelState
 
-		pulse, warm := kind.panelStart(true)
-		if !reset || pulse || cold[0] != cmdOff || !bytes.Equal(cold[1:], warm) {
+		state.kind = kind
+		reset, cold := state.panelStart(false, false)
+
+		pulse, warm := state.panelStart(true, false)
+		expected := bytes.Replace(cold[1:], cold[7:9], nil, 1)
+
+		expected = bytes.Replace(expected, []byte{0xb9}, nil, 1)
+		if !reset || pulse || cold[0] != cmdOff || !bytes.Equal(expected, warm) {
 			t.Errorf("type %d: unexpected cold or warm initialization", kind)
 		}
 

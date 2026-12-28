@@ -185,6 +185,11 @@ type panelState struct {
 	on       bool
 }
 
+// Even a failed transfer may have applied the contrast and part of the window.
+func (st *panelState) invalidate() {
+	st.latest, st.contrast, st.on = nil, -1, false
+}
+
 // drawSteps are the transfers that take the panel from st to pix at contrast: the
 // contrast command when it changed, and the window of changed pixels with only their
 // data. A full frame is 6400 bytes, 25.6 ms at 2 MHz plus the line settling (wire.go;
@@ -194,7 +199,9 @@ type panelState struct {
 func drawSteps(state *panelState, pix []byte, contrast int) []wireStep {
 	var cmds []byte
 
-	if contrast != state.contrast {
+	// Dim before replacing the pixels. Brighten only after the new pixels
+	// are in RAM, especially when waking or inheriting a faded frame.
+	if contrast < state.contrast {
 		cmds = append(cmds, cmdContrast, byte(contrast)) //nolint:gosec // a contrast level, 0..255
 	}
 
@@ -213,8 +220,17 @@ func drawSteps(state *panelState, pix []byte, contrast int) []wireStep {
 		steps = append(steps, wireStep{data: true, buf: packWindow(pix, win)})
 	}
 
+	var finish []byte
+	if contrast > state.contrast {
+		finish = append(finish, cmdContrast, byte(contrast)) //nolint:gosec // contrast is 0..255
+	}
+
 	if !state.on {
-		steps = append(steps, wireStep{data: false, buf: []byte{cmdOn}})
+		finish = append(finish, cmdOn)
+	}
+
+	if len(finish) != 0 {
+		steps = append(steps, wireStep{data: false, buf: finish})
 	}
 
 	return steps
@@ -275,21 +291,33 @@ func (kind panelKind) oledInit() []byte {
 	}
 }
 
-// panelStart is how opening the panel starts its controller: whether it pulses the reset
-// line, and the commands it sends. A dark panel gets the reset and the whole init. A panel
-// that is lit already (lit: its reset line was left driven high, by U-Boot's boot frame or an
-// earlier soundtapd) keeps its picture: no reset, which clears the controller's memory and
-// switches the display off, and the init without its display-off, all of it the same settings
-// U-Boot sent. The first frame then replaces U-Boot's on a panel that never goes dark
-// (the ST20 blanked for a moment between U-Boot's bar and soundtapd's, 2026-11-28).
+// A failed open can leave reset driven high without a working controller.
+// Only trust a high line at the first open. A lit panel keeps its image
+// until the first frame replaces it. Replay the controller settings without
+// display-off, full contrast or the temporary default grey table. The first
+// draw applies its own contrast after the data.
 //
-//nolint:revive // flag-parameter: the one fact that decides how the panel starts
-func (kind panelKind) panelStart(lit bool) (bool, []byte) {
-	if lit {
-		return false, kind.oledInit()[1:]
+//nolint:revive // flag-parameter: reset line state and failed opening attempt
+func (st *panelState) panelStart(resetHigh, retry bool) (bool, []byte) {
+	init := st.kind.oledInit()
+	st.invalidate()
+
+	if !resetHigh || retry {
+		st.contrast = st.kind.fullContrast()
+
+		return true, init
 	}
 
-	return true, kind.oledInit()
+	// Both stock tables start with AE, a six-byte window and 81 <level>.
+	const contrastAt, afterContrast = 7, 9
+
+	warm := slices.Delete(init, contrastAt, afterContrast)[1:]
+	if st.kind == panel1 {
+		// B9 selects the default curve before B8 loads the panel's curve.
+		warm = bytes.Replace(warm, []byte{0xb9}, nil, 1)
+	}
+
+	return false, warm
 }
 
 // drivenHigh is whether the sysfs GPIO in dir is an output driven high: "out" in its

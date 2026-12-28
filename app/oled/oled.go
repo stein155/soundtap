@@ -43,7 +43,8 @@ type Framebuffer struct {
 	spi     *spiOLED
 	// timing outlives a reopen of the panel: a fallback to the slow line settling lasts for
 	// the run.
-	timing lineTiming
+	timing    lineTiming
+	retryOpen bool
 }
 
 // NewFramebuffer targets /dev/fb0 or spidev:/dev/spidev1.0. SPI is not opened
@@ -109,8 +110,10 @@ func (f *Framebuffer) DrawFaded(pix []byte, fade float64) error {
 
 	if spiPath, ok := parseSPIPath(f.path); ok {
 		if f.spi == nil {
-			spi, err := openSPIOLED(spiPath, f.path, &f.timing)
+			spi, err := openSPIOLED(spiPath, f.path, &f.timing, f.retryOpen)
 			if err != nil {
+				f.retryOpen = true
+
 				return err
 			}
 
@@ -145,7 +148,7 @@ func (f *Framebuffer) DrawFaded(pix []byte, fade float64) error {
 	return nil
 }
 
-// Resend makes the next draw send the whole frame and the display-on command again, as if
+// Resend makes the next draw send the whole frame, contrast and the display-on command again, as if
 // the panel had just been opened: a controller that lost its RAM or display-on to a glitch
 // is healed by the next draw even though the pixels did not change.
 func (f *Framebuffer) Resend() {
@@ -153,7 +156,7 @@ func (f *Framebuffer) Resend() {
 	defer f.mu.Unlock()
 
 	if f.spi != nil {
-		f.spi.latest, f.spi.on = nil, false
+		f.spi.invalidate()
 	}
 }
 

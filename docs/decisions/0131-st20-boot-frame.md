@@ -37,8 +37,10 @@ opened it, about 13 s later.
 soundtapd takes the lit panel over without a blank: when it opens the panel and finds the reset
 line already an output driven high (U-Boot's frame, or an earlier soundtapd), it skips the reset
 pulse, which clears the controller's memory and switches the display off, and sends the init
-without its display-off; its first frame then replaces U-Boot's in place. A panel whose reset line
-was not left high, a dark one, gets the reset and the whole init as before. The ST20 went dark for
+without display-off, full contrast or the temporary default grey table. The first draw replaces
+the pixels in place before setting contrast, so a restart cannot brighten an inherited dim image.
+A dark panel gets the reset and the whole init. A retry after a failed open does too, since the
+failed open can leave reset high. The ST20 went dark for
 a moment between U-Boot's bar and soundtapd's (2026-11-28).
 
 Alternatives that lost: U-Boot's video and SPI drivers with a device-tree panel node (far more code
