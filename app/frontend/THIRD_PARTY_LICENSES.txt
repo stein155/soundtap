@@ -1,5 +1,5 @@
 SoundTap frontend third-party licenses
-package-lock sha256: af90395185dd19b108f97c85d0521b7743adb1189f6cb5598620932fe6dc567c
+package-lock sha256: 4649b92e451df4adf18ccda2a77422c0fa856d6f930349d76bc8a0032d19fbc3
 Generated from the integrity-checked npm archives.
 
 Packages: 2g 1.0.1, dnssd-advertise 1.1.6, multitars 1.0.6, toqr 0.1.1
@@ -1313,7 +1313,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: @formatjs/fast-memoize 3.1.8, @formatjs/intl-getcanonicallocales 4.0.2, @formatjs/intl-locale 5.6.1, @formatjs/intl-localematcher 0.10.4, @formatjs/intl-pluralrules 7.2.1, @formatjs/intl-relativetimeformat 13.0.6
+Packages: @formatjs/fast-memoize 3.1.8, @formatjs/intl-getcanonicallocales 4.0.2, @formatjs/intl-locale 5.6.1, @formatjs/intl-localematcher 0.10.4, @formatjs/intl-pluralrules 8.0.0, @formatjs/intl-relativetimeformat 13.0.7
 
 MIT License
 
@@ -3409,7 +3409,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-Packages: ansi-escapes 4.3.2, camelcase 6.3.0, cli-spinners 2.9.2, escape-string-regexp 4.0.0, find-up 5.0.0, globals 17.15.0, index-to-position 1.2.0, is-absolute-url 4.0.1, is-docker 2.2.1, is-plain-obj 4.1.0, jest-worker/node_modules/supports-color 8.1.1, locate-path 6.0.0, mdast-util-find-and-replace/node_modules/escape-string-regexp 5.0.0, open 8.4.2, openapi-typescript/node_modules/parse-json 8.3.0, p-limit 3.1.0, p-locate 5.0.0, pretty-ms 10.0.0, supports-color 10.2.2, tagged-tag 1.0.0, wrap-ansi 7.0.0, yocto-queue 0.1.0
+Packages: ansi-escapes 4.3.2, camelcase 6.3.0, cli-spinners 2.9.2, escape-string-regexp 4.0.0, find-up 5.0.0, globals 17.15.1, index-to-position 1.2.0, is-absolute-url 4.0.1, is-docker 2.2.1, is-plain-obj 4.1.0, jest-worker/node_modules/supports-color 8.1.1, locate-path 6.0.0, mdast-util-find-and-replace/node_modules/escape-string-regexp 5.0.0, open 8.4.2, openapi-typescript/node_modules/parse-json 8.3.0, p-limit 3.1.0, p-locate 5.0.0, pretty-ms 10.0.0, supports-color 10.2.2, tagged-tag 1.0.0, wrap-ansi 7.0.0, yocto-queue 0.1.0
 
 MIT License
 
@@ -10915,7 +10915,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Packages: node-forge 1.4.5
+Packages: node-forge 1.5.0
 
 You may use the Forge project under the terms of either the BSD License or the
 GNU General Public License (GPL) Version 2.
