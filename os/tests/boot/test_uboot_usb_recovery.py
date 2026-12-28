@@ -28,6 +28,7 @@ from typing import ClassVar, TypedDict, Unpack
 
 ROOT = Path(__file__).resolve().parents[3]
 PATCH = (ROOT / "os/bootloader/uboot/uboot-2026.07-usb-recovery.patch").read_text()
+SPLASH = (ROOT / "os/bootloader/uboot/uboot-2026.07-st20-splash.patch").read_text()
 STU = (ROOT / "app/internal/stu/stu.go").read_text()
 STU_PROFILES = (ROOT / "app/internal/stu/profiles.go").read_text()
 BUTTONS = (ROOT / "app/internal/hw/keymap.go").read_text()
@@ -1004,6 +1005,103 @@ class ProbeOptions(TypedDict, total=False):
 
 
 @unittest.skipUnless(shutil.which("cc"), "needs a C compiler")
+class OledProbe(unittest.TestCase):
+    """Run the actual boot-time strap and table selection against fake registers."""
+
+    def test_oled_strap(self) -> None:
+        """Both package pinouts restore the pad and OE before SPI, even on a clock timeout."""
+        probe = r"""
+#include <assert.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+typedef unsigned int u32;
+typedef unsigned char u8;
+static bool sm2, timeout, high;
+static u32 clk, gpio, pad, bit, mode, mux, oe, reads, delay, commands;
+static u32 readl(u32 addr)
+{
+    if (addr == 0x44e107fc) return sm2 ? 0x20000 : 0x10000;
+    if (addr == clk) return mode;
+    assert(!timeout && mode == 0x40002);
+    if (addr == pad) return mux;
+    if (addr == gpio + 0x134) return oe;
+    assert(addr == gpio + 0x138 && (oe & bit) && mux == 0x27 && delay == 1);
+    reads++;
+    return high ? bit : ~bit;
+}
+static void writel(u32 value, u32 addr)
+{
+    if (!sm2 && value == 7) return; /* subsequent splash pad writes */
+    if (addr == clk) mode = value;
+    else if (addr == pad) mux = value;
+    else { assert(addr == gpio + 0x134); oe = value; }
+}
+static int rt_wait(u32 addr, u32 mask, u32 want)
+{
+    assert(addr == clk && mode == 0x40002 && mask == (3 << 16) && !want);
+    return timeout ? -1 : 0;
+}
+static void mdelay(int ms) { delay += ms; }
+static void rt_clk(u32 addr) { (void)addr; }
+static int rt_pmic_write(u8 reg, u8 val)
+{
+    assert(reg == 0x27 && val == 5 && mux == 0x34 && oe == 0x55 && mode == 0x40000);
+    return 0;
+}
+static void rt_spi_cmd(const u8 *bytes, int len)
+{
+    if (!commands++) {
+        assert(reads == !timeout);
+        assert(len == (high && !timeout ? 49 : 48));
+        assert(bytes[8] == (high && !timeout ? 0x9c : 0x85));
+    }
+}
+#define rt_out(...) ((void)0)
+#define rt_frame(...) ((void)0)
+#define clrbits_le32(...) ((void)0)
+static bool rt_panel_ready;
+FUNCTIONS
+int main(void)
+{
+    for (int i = 0; i < 8; i++) {
+        sm2 = i & 1;
+        timeout = i & 2;
+        high = i & 4;
+        clk = sm2 ? 0x44e000ac : 0x44e000b4;
+        gpio = sm2 ? 0x4804c000 : 0x481ae000;
+        pad = sm2 ? 0x44e10968 : 0x44e10994;
+        bit = sm2 ? 1u << 8 : 1u << 15;
+        mode = 0x40000; /* optional clock bit survives detection */
+        reads = delay = commands = 0;
+        oe = 0x55;
+        mux = 0x34;
+        assert(!strcmp(rt_oled_arg("rhino"), "") && !strcmp(rt_oled_arg(NULL), ""));
+        assert(!reads);
+        soundtap_st20_splash();
+        assert(commands == (sm2 ? 0 : 2));
+        const char *arg = rt_oled_arg(sm2 ? "spotty3" : "spotty");
+        assert(!strcmp(arg, high && !timeout ? " soundtap.oled_type=1" : " soundtap.oled_type=0"));
+        assert(reads == !timeout && mode == 0x40000 && oe == 0x55);
+        assert(mux == 0x34);
+    }
+}
+"""
+        functions = "\n".join([
+            *(line[1:] for line in SPLASH.splitlines() if line.startswith("+#define RT_GPIO")),
+            patch_function(SPLASH, "static bool rt_oled_type1(bool sm2)"),
+            "static bool rt_scm_type1;",
+            patch_function(SPLASH, "static const char *rt_oled_arg(const char *board)"),
+            patch_function(SPLASH, "static void soundtap_st20_splash(void)"),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "oled"
+            subprocess.run(["cc", "-Wall", "-Werror", "-x", "c", "-", "-o", str(binary)],
+                           input=probe.replace("FUNCTIONS", functions), text=True, check=True)
+            subprocess.run([str(binary)], check=True)
+
+
+@unittest.skipUnless(shutil.which("cc"), "needs a C compiler")
 class UsbRecoveryProbe(unittest.TestCase):
     """The power-on path compiled from the patches: the gesture, the install and the way back to Bose."""
 
@@ -1076,6 +1174,9 @@ static void rt_screen_show(enum rt_screen state)
             patch_function(PATCH, "static void rt_env_retire(void)"),
             "\n".join(line[1:] for line in re.findall(r"^\+static int rt_recovery_result = .*$", PATCH, re.MULTILINE)),
             patch_function(PATCH, "static void rt_mark_cmdline(int ret)"),
+            "static bool rt_scm_type1 = true;",
+            "static bool rt_oled_type1(bool sm2) { return sm2; }",
+            patch_function(SPLASH, "static const char *rt_oled_arg(const char *board)"),
             patch_function(PATCH, "const char *board_fdt_chosen_bootargs(const struct fdt_property *fdt_ba)"),
         ] + [spy_function(name) for name in last_stage_spies()])
         src = (PROBE.replace("FUNCTIONS", functions).replace("STRUCT", patch_structs())
@@ -1163,6 +1264,7 @@ static void rt_screen_show(enum rt_screen state)
             with self.subTest(board=board):
                 r = self.run_probe(board, raw, held=True, bootable=("Pong",))
                 self.assertEqual(r["rt_v"], variant)
+                self.assertEqual("soundtap.oled_type=1" in r["cmdline"].split(), board == "st20")
                 self.assertEqual(r["written"], "Ping", "the gesture was ignored, or wrote the slot that boots")
                 self.assertEqual(r["events"], ["save:Pong:ours", "rootfs:Ping", "save:Ping:ours"])
                 self.assertEqual((r["bootcmd"], r["altbootcmd"], r["upgrade_available"]),

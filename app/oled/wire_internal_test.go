@@ -204,7 +204,7 @@ func TestWireFallbackOutlivesTheWire(t *testing.T) {
 	timing := &lineTiming{slow: false}
 	first, _, _ := testWire(&fakeBus{events: nil, failWrite: 1, writes: 0, written: 0}, timing)
 
-	err := first.send([]wireStep{{data: false, buf: oledInit()}})
+	err := first.send([]wireStep{{data: false, buf: panel0.oledInit()}})
 	if err == nil {
 		t.Fatal("want the failure")
 	}
@@ -212,7 +212,7 @@ func TestWireFallbackOutlivesTheWire(t *testing.T) {
 	bus := &fakeBus{events: nil, failWrite: 0, writes: 0, written: 0}
 	second, slept, warns := testWire(bus, timing)
 
-	err = second.send([]wireStep{{data: false, buf: oledInit()}})
+	err = second.send([]wireStep{{data: false, buf: panel0.oledInit()}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -111,8 +112,9 @@ const (
 	cmdRows     = 0x75 // row window: first, last
 	cmdContrast = 0x81 // contrast: one level byte
 	cmdOn       = 0xaf // display on
-	// FullContrast is the contrast the init sequence sets: the panel at full brightness.
-	FullContrast = 0x85
+	// FullContrast is the original (type 0) panel’s full brightness.
+	FullContrast  = 0x85
+	type1Contrast = 0x9c
 )
 
 // window is a rectangle of the panel's memory: columns in units of two pixels (column c
@@ -177,6 +179,7 @@ type wireStep struct {
 // panelState is what the panel shows: the last frame, its contrast, and whether the
 // display was switched on.
 type panelState struct {
+	kind     panelKind
 	latest   []byte
 	contrast int
 	on       bool
@@ -223,9 +226,45 @@ func (st *panelState) drawn(pix []byte, contrast int) {
 	st.contrast, st.on = contrast, true
 }
 
+type panelKind uint8
+
+const (
+	panel0 panelKind = iota
+	panel1
+)
+
+// Old bootloaders, unreadable command lines and unknown values keep the original panel.
+func bootPanel(cmdline string) panelKind {
+	if slices.Contains(strings.Fields(cmdline), "soundtap.oled_type=1") {
+		return panel1
+	}
+
+	return panel0
+}
+
+func (kind panelKind) fullContrast() int {
+	if kind == panel1 {
+		return type1Contrast
+	}
+
+	return FullContrast
+}
+
 // oledInit is the panel controller's start-up command sequence. It starts with display off;
 // the first frame switches it on (drawSteps).
-func oledInit() []byte {
+func (kind panelKind) oledInit() []byte {
+	if kind == panel1 {
+		return []byte{
+			cmdOff, 0x15, 0x00, 0x3f, 0x75, 0x00, 0x63, cmdContrast,
+			type1Contrast, 0xa0, 0x53, 0xa2, 0x1c, 0xa1, 0x00, 0xa4,
+			0xa8, 0x63, 0xab, 0x01, 0xb1, 0x31, 0xb3, 0x91,
+			0xb9, 0xb6, 0x0f, 0xbc, 0x07, 0xbe, 0x07, 0xd5,
+			0x62, 0xb8, 0x03, 0x05, 0x08, 0x0a, 0x0c, 0x0f,
+			0x13, 0x16, 0x1a, 0x1f, 0x25, 0x2b, 0x33, 0x39,
+			0x3f,
+		}
+	}
+
 	return []byte{
 		cmdOff, 0x15, 0x00, 0x3f, 0x75, 0x00, 0x63, cmdContrast,
 		FullContrast, 0xa0, 0x53, 0xa2, 0x1c, 0xa1, 0x00, 0xa4,
@@ -245,12 +284,12 @@ func oledInit() []byte {
 // (the ST20 blanked for a moment between U-Boot's bar and soundtapd's, 2026-11-28).
 //
 //nolint:revive // flag-parameter: the one fact that decides how the panel starts
-func panelStart(lit bool) (bool, []byte) {
+func (kind panelKind) panelStart(lit bool) (bool, []byte) {
 	if lit {
-		return false, oledInit()[1:]
+		return false, kind.oledInit()[1:]
 	}
 
-	return true, oledInit()
+	return true, kind.oledInit()
 }
 
 // drivenHigh is whether the sysfs GPIO in dir is an output driven high: "out" in its

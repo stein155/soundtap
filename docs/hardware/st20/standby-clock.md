@@ -135,3 +135,37 @@ number, the radio's badge, a stereo pair's L or R and the Portable's battery are
 when they apply. The playing screen orbits: every minute it moves one pixel around its place
 and back (`orbitFrame`). Thirty seconds after the last key it keeps only its title, at grey 8,
 drifting a few pixels about its place (`driftAt`).
+
+## Selecting the OLED controller settings
+
+Bose 27.0.6 reads a hardware strap. A speaker's series and the presence of
+Bluetooth do not establish which controller settings it needs. In the stock
+U-Boot payload (offsets exclude the 64-byte image header), the package test
+at `0x894` checks whether bits 17:16 of `0x44e107fc` equal 2. At
+`0x1858–0x18d8` that selects GPIO1_8 on SM2 or GPIO3_15 on SCM. U-Boot
+sets the pad to GPIO input with pull-down, waits 1 ms, reads the level and
+returns the pad to the SPI function. It sets `oled_type` and sends the
+corresponding table at `0x197c–0x19a0`. The stock kernel probe at
+`0x2390b4` selects type 1 only for the string `1`. Its default is `0`.
+
+The two stock tables agree between the bootloader and kernel. The second
+starts at `0x5f2edc` in the decompressed kernel and is 49 bytes long.
+Compared with type 0 it changes contrast to `0x9c`, phase lengths to
+`0x31`, clock to `0x91`, adds `0xb9`, sets VCOMH to `0x07`, changes the
+`0xd5` parameter to `0x62` and uses a different grey table. Both address
+the same 128 by 100 pixels.
+
+SoundTap samples before the SCM splash drives MOSI. On SM2 it waits for
+board identification and samples only on spotty3 and mojo3, before Linux
+takes over the bus. SM2 still starts its display in Linux. The sampler
+restores the original pin mux and direction. The kernel command line
+carries `soundtap.oled_type=0` or `soundtap.oled_type=1` to soundtapd.
+A GPIO clock timeout, an older SoundTap bootloader without this marker or
+an unrecognized value leaves type 0 in use. Updating only the app cannot
+add strap detection to an older bootloader.
+
+The saved spotty SCM environment records type 0. No type 1 panel was
+tested on hardware. To check issue 27, compare the marker with the original
+Bose boot log if available, then compare the splash, first-boot animation,
+static text and dimming on each panel. The settings could affect banding.
+The left-edge pattern and its cause remain unverified.

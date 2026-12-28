@@ -76,8 +76,8 @@ func (f *Framebuffer) Draw(pix []byte) error { return f.DrawFaded(pix, 0) }
 
 // contrastFor is the panel contrast that shows a frame faded by fade, 0 (full brightness)
 // to 1 (dark).
-func contrastFor(fade float64) int {
-	return int(math.Round(FullContrast * (1 - math.Max(0, math.Min(1, fade)))))
+func (kind panelKind) contrastFor(fade float64) int {
+	return int(math.Round(float64(kind.fullContrast()) * (1 - math.Max(0, math.Min(1, fade)))))
 }
 
 // fadeFrame is pix as a framebuffer without a contrast command shows it faded by fade.
@@ -123,7 +123,7 @@ func (f *Framebuffer) DrawFaded(pix []byte, fade float64) error {
 
 		f.drawing = true
 
-		return f.spi.draw(pix, contrastFor(fade))
+		return f.spi.draw(pix, f.spi.kind.contrastFor(fade))
 	}
 
 	pix = fadeFrame(pix, fade)
@@ -170,7 +170,7 @@ func (f *Framebuffer) Restore() error {
 	f.backup = nil
 	if wasDrawing && len(saved) == Width*Height {
 		if f.spi != nil {
-			return f.spi.draw(saved, FullContrast)
+			return f.spi.draw(saved, f.spi.kind.fullContrast())
 		}
 
 		err := os.WriteFile(f.path, saved, framePerm)

@@ -85,8 +85,10 @@ func openSPIOLED(path, panel string, timing *lineTiming) (_ *spiOLED, err error)
 		return nil, err
 	}
 
+	cmdline, _ := os.ReadFile("/proc/cmdline")
+	kind := bootPanel(string(cmdline))
 	dev := &spiOLED{
-		panelState: panelState{contrast: FullContrast},
+		panelState: panelState{kind: kind, contrast: kind.fullContrast()},
 	}
 
 	defer func() {
@@ -142,7 +144,7 @@ func openSPIOLED(path, panel string, timing *lineTiming) (_ *spiOLED, err error)
 
 	dev.wire = newWire(sysfsBus{spi: dev.spi, ce: dev.ce, dc: dev.dc}, timing)
 
-	pulse, init := panelStart(lit)
+	pulse, init := kind.panelStart(lit)
 	if pulse {
 		err = dev.pulseReset()
 		if err != nil {

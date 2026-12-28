@@ -122,10 +122,10 @@ func TestDrawSteps(t *testing.T) {
 func TestContrastFor(t *testing.T) {
 	t.Parallel()
 
-	if contrastFor(0) != FullContrast || contrastFor(1) != 0 || contrastFor(-1) != FullContrast ||
-		contrastFor(0.5) != 67 {
+	if panel0.contrastFor(0) != FullContrast || panel0.contrastFor(1) != 0 || panel0.contrastFor(-1) != FullContrast ||
+		panel0.contrastFor(0.5) != 67 {
 		t.Fatalf("contrast 0, 1, -1, 0.5 = %d %d %d %d",
-			contrastFor(0), contrastFor(1), contrastFor(-1), contrastFor(0.5))
+			panel0.contrastFor(0), panel0.contrastFor(1), panel0.contrastFor(-1), panel0.contrastFor(0.5))
 	}
 }
 

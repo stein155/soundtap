@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1382,3 +1382,2020 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,2021 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -2008,18 +2008,19 @@ index 40f3f73ce..468db0c20 100644
 +const char *board_fdt_chosen_bootargs(const struct fdt_property *fdt_ba)
 +{
 +	const char *args = env_get("bootargs");
++	const char *oled = rt_oled_arg(env_get("rt_b"));
 +	static char *line;
 +
 +	if (!args)
 +		return NULL;
 +	free(line);
-+	line = malloc(strlen(args) + sizeof(RT_ENV_MARKER) + 32);
++	line = malloc(strlen(args) + strlen(oled) + sizeof(RT_ENV_MARKER) + 32);
 +	if (!line)
 +		return args;
 +	if (rt_recovery_result != RT_NO_RECOVERY)
-+		sprintf(line, "%s%s soundtap.recovery=%d", args, RT_ENV_MARKER, rt_recovery_result);
++		sprintf(line, "%s%s%s soundtap.recovery=%d", args, oled, RT_ENV_MARKER, rt_recovery_result);
 +	else
-+		sprintf(line, "%s%s", args, RT_ENV_MARKER);
++		sprintf(line, "%s%s%s", args, oled, RT_ENV_MARKER);
 +	return line;
 +}
 +#endif

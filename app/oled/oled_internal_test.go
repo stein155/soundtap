@@ -5,8 +5,13 @@ package oled
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -128,12 +133,12 @@ func TestParseSPIPins(t *testing.T) {
 func TestPanelStartKeepsALitPanel(t *testing.T) {
 	t.Parallel()
 
-	pulse, init := panelStart(false)
+	pulse, init := panel0.panelStart(false)
 	if !pulse || len(init) == 0 || init[0] != cmdOff {
 		t.Fatalf("dark panel: reset %v, init starts %#x, want a reset and display-off first", pulse, init[0])
 	}
 
-	pulse, lit := panelStart(true)
+	pulse, lit := panel0.panelStart(true)
 	if pulse {
 		t.Error("lit panel: reset pulsed, which blanks it")
 	}
@@ -192,12 +197,12 @@ func TestInitIsStocks(t *testing.T) {
 		0xa8, 0x63, 0xab, 0x01, 0xb1, 0x16, 0xb3, 0x90, 0xb6, 0x0f, 0xbc, 0x07, 0xbe, 0x00, 0xd5, 0x63,
 		0xb8, 0x03, 0x06, 0x08, 0x0b, 0x0e, 0x12, 0x16, 0x1b, 0x1f, 0x24, 0x29, 0x2e, 0x33, 0x39, 0x3f,
 	}
-	if got := oledInit(); !bytes.Equal(got, stock) {
+	if got := panel0.oledInit(); !bytes.Equal(got, stock) {
 		t.Errorf("init % x\nstock's % x", got, stock)
 	}
 
-	if contrastFor(0) != 0x85 {
-		t.Errorf("an unfaded frame has contrast %#x, stock's is 0x85", contrastFor(0))
+	if panel0.contrastFor(0) != 0x85 {
+		t.Errorf("an unfaded frame has contrast %#x, stock's is 0x85", panel0.contrastFor(0))
 	}
 }
 
@@ -211,4 +216,71 @@ func packFrame(pix []byte) []byte {
 	}
 
 	return wire
+}
+
+func TestBootPanel(t *testing.T) {
+	t.Parallel()
+
+	for _, line := range []string{
+		"", "soundtap.oled_type=0", "soundtap.oled_type=2",
+		"x soundtap.oled_type=10", "other.soundtap.oled_type=1", "oled_type=1",
+	} {
+		if bootPanel(line) != panel0 {
+			t.Errorf("%q should use type 0", line)
+		}
+	}
+
+	kind := bootPanel("root=ubi0:rootfs soundtap.oled_type=1 soundtap.env=redundant\n")
+	if kind != panel1 || kind.contrastFor(0) != 0x9c || kind.contrastFor(0.5) != 78 || kind.contrastFor(1) != 0 {
+		t.Fatal("type 1 must fade from its own full contrast")
+	}
+}
+
+// Both stages use the exact tables from the decompressed 27.0.6 kernel
+// at offsets 0x5f2eac and 0x5f2edc, including the extra B9 in type 1.
+func TestPanelTables(t *testing.T) {
+	t.Parallel()
+
+	patch, err := os.ReadFile("../../os/bootloader/uboot/uboot-2026.07-st20-splash.patch")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for kind, want := range map[panelKind]string{
+		panel0: "70784be2455865b3cef7dcd70a583c037f027c5528dde5d2040caf5784ece99c",
+		panel1: "c37f8078fe0d6443f053f0b2f260c406b82cef702724c451ac9d75a46bb29a8b",
+	} {
+		reset, cold := kind.panelStart(false)
+
+		pulse, warm := kind.panelStart(true)
+		if !reset || pulse || cold[0] != cmdOff || !bytes.Equal(cold[1:], warm) {
+			t.Errorf("type %d: unexpected cold or warm initialization", kind)
+		}
+
+		if fmt.Sprintf("%x", sha256.Sum256(cold)) != want {
+			t.Errorf("type %d: runtime differs from stock", kind)
+		}
+
+		_, table, found := strings.Cut(string(patch), fmt.Sprintf("static const u8 init%d[] = {", kind))
+
+		table, _, closed := strings.Cut(table, "};")
+		if !found || !closed {
+			t.Fatalf("type %d: missing splash table", kind)
+		}
+
+		splash := make([]byte, 0, len(cold))
+
+		for _, token := range regexp.MustCompile("0x[0-9a-f]{2}").FindAllString(table, -1) {
+			value, err := strconv.ParseUint(token, 0, 8)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			splash = append(splash, byte(value))
+		}
+
+		if !bytes.Equal(splash, cold) {
+			t.Errorf("type %d: splash and runtime differ", kind)
+		}
+	}
 }
