@@ -107,6 +107,29 @@ runs that script on GitHub-hosted runners
 ([ADR 0011](docs/decisions/0011-one-buildroot-pipeline.md)), so a build on your machine and
 one in CI take the same steps, and none of them needs a private machine.
 
+### Reading the build labels
+
+The ordinary STU contains one kernel. The two image names identify headers around the same
+`zImage`. Three package modules carry it, and each board selects its own boot settings.
+Gen 1–2 means Series I and II. Gen 3 means Series III.
+
+| Image | Kernel module suffix | Speakers and variant IDs |
+| --- | --- | --- |
+| `uImage-st10` | `.rhino` | SM2 · ST10 (`rhino`), ST20 Gen 3 (`spotty3`), ST30 Gen 3 (`mojo3`) |
+| `uImage-st10` | `.binky` | SM2 · WLA (Wireless Link, `binky`), ST300 (`ginger`) |
+| `uImage-st20` | `.spotty` | SCM · ST20 Gen 1–2 (`spotty`), ST30 Gen 1–2 (`mojo`) |
+
+Both families use the same root filesystem and `soundtap-uboot.binky`. The same SPL
+(`spl/MLO`) appears as `soundtap-spl.binky` for SM2 and `soundtap-spl.spotty` for SCM
+so older installers can find it. The preview STU changes only the installer.
+
+The [install gate](docs/contributors/testing/install-gate.md) simulates NAND for the four
+hardware-tested targets (ST10, ST20 Gen 1–2, WLA and ST300). The separate
+[QEMU boot test](docs/contributors/testing/boot-test.md) simulates installs and boots for
+ST20 Gen 3 and both ST30 variants. These three ship in the ordinary STU and remain
+[untested on hardware](docs/decisions/0146-untested-models-in-the-ordinary-package.md).
+The soundtapd check runs the shipped ARM binary once under QEMU user emulation.
+
 ## Checks before you open a pull request
 
 ```sh

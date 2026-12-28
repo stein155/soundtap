@@ -99,10 +99,25 @@ esac
                 inputs[f"SOUNDTAP_{name}"] = str(tmp / name)
                 (tmp / name).write_text(name)
             out = tmp / "dist/Update-soundtap-buildroot.stu"
-            env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", SOUNDTAP_STU_OUT=str(out), **inputs)
+            env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", SOUNDTAP_STU_OUT=str(out),
+                       GITHUB_ACTIONS="true", GITHUB_STEP_SUMMARY=str(tmp / "summary"), **inputs)
             done = subprocess.run(["/bin/sh", str(SCRIPT)], env=env, capture_output=True,
                                   text=True, check=False)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            summary = (tmp / "summary").read_text().strip()
+            self.assertIn(summary, done.stdout)
+            table = json.loads((ROOT / "os/models.json").read_text())
+            for variant, label in {"rhino": "ST10", "spotty": "ST20 Gen 1\N{EN DASH}2", "mojo": "ST30 Gen 1\N{EN DASH}2",
+                                   "spotty3": "ST20 Gen 3", "mojo3": "ST30 Gen 3",
+                                   "binky": "WLA (Wireless Link, binky)", "ginger": "ST300"}.items():
+                board = table["variants"][variant]
+                suffix = table["models"][board["model"]]["module_suffix"]
+                row, = (line for line in summary.splitlines() if f"soundtap-kernel.{suffix}" in line)
+                self.assertIn(board["module_type"].upper(), row)
+                self.assertIn(label if variant == "binky" else f"{label} ({variant})", row)
+            self.assertIn("identical in `soundtap-spl.binky` and `soundtap-spl.spotty`", summary)
+            self.assertIn("`soundtap-uboot.binky` for both SM2 and SCM", summary)
+            self.assertIn("ST20 Gen 3 and all ST30 generations remain untested on hardware", summary)
             preview = tmp / "dist/Update-soundtap-buildroot-preview.stu"
             self.assertEqual(out.read_text(), "soundtap-installer-full\n")
             self.assertEqual(preview.read_text(), "soundtap-installer-full-preview\n")
@@ -116,7 +131,7 @@ esac
             self.assertIn(f"python3 -B {ROOT}/os/support/installer_dryrun.py --bootloaders --preview "
                           f"--variant binky {preview}", calls)
             # ADR 0146: the main package is run on every untested board too.
-            variants = json.loads((ROOT / "os/models.json").read_text())["variants"]
+            variants = table["variants"]
             untested = [name for name, v in variants.items() if v.get("untested")]
             self.assertEqual(len(untested), 3)
             for name in ("binky", "spotty", *untested):

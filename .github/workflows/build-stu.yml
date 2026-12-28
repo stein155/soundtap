@@ -124,7 +124,8 @@ jobs:
             build=false
           fi
           echo "build=$build" >>"$GITHUB_OUTPUT"
-      - if: steps.paths.outputs.build == 'true'
+      - name: Check RAM SPL and U-Boot for the ST10 kernel installer
+        if: steps.paths.outputs.build == 'true'
         run: os/bootloader/build-uboot.sh
         env:
           ST10_UBOOT_KERNEL_INSTALL: "0"
@@ -176,4 +177,5 @@ jobs:
       - uses: ./.github/actions/buildroot-cache
         with:
           mode: restore
-      - run: tools/ci/run-build.sh os stu run
+      - name: Build and package SM2 (ST10, ST20 Gen 3, ST30 Gen 3, WLA, ST300) and SCM (ST20 Gen 1–2, ST30 Gen 1–2)
+        run: tools/ci/run-build.sh os stu run

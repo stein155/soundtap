@@ -61,7 +61,7 @@ class EntryTree:
     def run(self, script: str, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
         """Run tools/ci/script with args and the extra environment env."""
         full = {k: v for k, v in os.environ.items()
-                if k not in ("SCENARIOS", "SOUNDTAP_COMMIT", "SOUNDTAP_PROFILE")}
+                if k not in ("MODEL", "SCENARIOS", "SOUNDTAP_COMMIT", "SOUNDTAP_PROFILE")}
         full.update(MAKE=str(self.make), TREE=str(self.tree), FAIL="")
         full.update(env)
         return subprocess.run(["sh", str(self.tree / "tools/ci" / script), *args], check=False, env=full,
@@ -195,8 +195,11 @@ class RunBuildTest(unittest.TestCase):
             t = EntryTree(tmp)
             result = t.run("run-build.sh", "gate")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("SM2 · ST10, WLA (Wireless Link), ST300 | SCM · ST20 Gen 1\N{EN DASH}2", result.stdout)
+            self.assertNotRegex(result.stdout, r"\bST30\b")
             result = t.run("run-build.sh", "gate", SCENARIOS="wla/8/none")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("ST20", result.stdout)
             self.assertEqual(t.calls("scripts.calls"), [
                 "nandsim-install-test.sh dist/SoundTap-0.3.1.stu SCENARIOS=",
                 "nandsim-install-test.sh dist/SoundTap-0.3.1.stu SCENARIOS=wla/8/none"])
@@ -210,6 +213,9 @@ class RunBuildTest(unittest.TestCase):
             t = EntryTree(tmp)
             result = t.run("run-build.sh", "boot")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("ST20 Gen 3 (spotty3), ST30 Gen 3 (mojo3)", result.stdout)
+            self.assertIn("SCM · ST30 Gen 1\N{EN DASH}2 (mojo)", result.stdout)
+            self.assertNotIn("ST10", result.stdout)
             install = "nandsim-install-test.sh dist/SoundTap-0.3.1.stu"
             self.assertEqual([c.split(" SCENARIOS")[0] for c in t.calls("scripts.calls")], [
                 install, "slot-boot-test.sh dist/SoundTap-0.3.1.stu output/boot-nand",

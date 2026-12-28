@@ -24,6 +24,19 @@ LIMIT = 4_980_736  # 4.75 MiB
 WARN_BELOW = 128 * 1024  # headroom left before the build warns
 
 
+# One zImage, two header names. The slot also has hard links for binky and ginger.
+SCM = "SCM · ST20 Gen 1\N{EN DASH}2 and ST30 Gen 1\N{EN DASH}2"
+SM2 = "SM2 · ST10, ST20 Gen 3 and ST30 Gen 3"
+LABELS = {
+    "uImage-st10": "SM2 · ST10, ST20 Gen 3, ST30 Gen 3, WLA (Wireless Link) and ST300",
+    "uImage-st20": SCM,
+    "uImage-rhino": SM2,
+    "uImage-spotty": SCM,
+    "uImage-binky": "SM2 · WLA (Wireless Link)",
+    "uImage-ginger": "SM2 · ST300",
+}
+
+
 def report(path: Path) -> tuple[str, str]:
     """Return the level ("ok", "warn" or "fail") and one line about the kernel at path."""
     size = path.stat().st_size
@@ -48,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     failed = False
     for path in args.kernels:
         level, line = report(path)
+        if path.name in LABELS:
+            line += f" — {LABELS[path.name]}"
         lines.append(line)
         if level == "ok":
             sys.stdout.write(line + "\n")

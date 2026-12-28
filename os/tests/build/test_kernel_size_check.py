@@ -77,6 +77,18 @@ class KernelSizeCheckTest(unittest.TestCase):
         self.assertIn("uImage-st10: 1,000 bytes", summary)
         self.assertIn("uImage-st20:", summary)
 
+        for label, log in (("SM2 · ST10, ST20 Gen 3, ST30 Gen 3, WLA (Wireless Link) and ST300", done.stdout),
+                           ("SCM · ST20 Gen 1\N{EN DASH}2 and ST30 Gen 1\N{EN DASH}2", done.stderr)):
+            self.assertIn(label, log)
+            self.assertIn(label, summary)
+
+    def test_slot_and_unknown_names(self) -> None:
+        """The slot's spotty image gets the SCM label while arbitrary files stay unlabelled."""
+        done = self.run_check(self.kernel("uImage-spotty", 1), self.kernel("custom", 2))
+        slot, custom = done.stdout.splitlines()
+        self.assertIn("SCM · ST20 Gen 1\N{EN DASH}2 and ST30 Gen 1\N{EN DASH}2", slot)
+        self.assertNotIn("Gen", custom)
+
     def test_build_scripts_use_the_checker(self) -> None:
         """Both build scripts check the kernel through this script, and hold no limit of their own.
 

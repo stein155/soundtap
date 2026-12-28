@@ -3,8 +3,7 @@
 
 name: Build
 
-# Builds the one product: the universal STU that installs on the ST10, the Wireless Link,
-# the ST20 and the ST300, from the one Buildroot profile, os/configs/soundtap_defconfig (ADR
+# Builds the universal STU for SM2 and SCM from os/configs/soundtap_defconfig (ADR
 # 0011), and puts it through the install gate on every model. tools/ci/run-build.sh does the
 # work, as it does on a build host. The finished package is the candidate that release.yml
 # publishes as a version.
@@ -77,13 +76,13 @@ jobs:
       - name: SPDX schema for the SBOM
         run: make spdx-schema
 
-      - name: Build
+      - name: Build one kernel, rootfs, SPL and U-Boot for SM2 and SCM
         id: build
         run: tools/ci/run-build.sh os
 
       # The kernel's size against its 4.75 MiB limit, in the run's summary, and an annotation
       # once less than 128 KiB is left (the build itself already fails over the limit).
-      - name: Kernel size budget
+      - name: Kernel size budget · SM2 (ST10, ST20 Gen 3, ST30 Gen 3, WLA, ST300) and SCM (ST20 Gen 1–2, ST30 Gen 1–2)
         run: python3 os/support/kernel_size_check.py output/os/images/uImage-st10 output/os/images/uImage-st20
 
       # Where the time and the disk went, in the run's summary: minutes per package from
@@ -129,7 +128,7 @@ jobs:
       # make stu, the candidate in dist/, and install-gate layer 2: the armv7 soundtapd that
       # ships, run from the package's own rootfs under qemu-user, must answer /api/version
       # and serve the web UI (docs/contributors/testing/install-gate.md).
-      - name: Package the universal STU and run its soundtapd
+      - name: Package the SM2 and SCM STU and run its soundtapd under QEMU
         run: tools/ci/run-build.sh stu run
 
       # The GPL asks for the exact sources of what we ship; users and auditors want the
@@ -267,7 +266,7 @@ jobs:
           path: ${{ runner.temp }}/soundtap-nandsim
           key: nandsim-guest-${{ runner.arch }}-${{ hashFiles('os/tests/installer/nandsim-install-test.sh') }}
           restore-keys: nandsim-guest-${{ runner.arch }}-
-      - name: Install the STU into simulated NAND
+      - name: Simulate NAND installs · ST10, WLA, ST300 and ST20 Gen 1–2
         env:
           NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim
         run: tools/ci/run-build.sh gate
@@ -308,7 +307,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/soundtap-slot-boot
           key: slot-boot-${{ runner.arch }}-${{ hashFiles('os/tests/boot/qemu/**') }}
-      - name: Install on the untested boards and boot them
+      - name: Simulate installs and boot in QEMU · SCM (ST30 Gen 1–2) and SM2 (ST20 Gen 3, ST30 Gen 3)
         env:
           NANDSIM_IMAGE_CACHE: ${{ runner.temp }}/soundtap-nandsim
           SLOT_BOOT_IMAGE_CACHE: ${{ runner.temp }}/soundtap-slot-boot

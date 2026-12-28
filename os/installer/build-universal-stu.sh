@@ -56,12 +56,29 @@ package() {
 		--spotty-kernel "${SPOTTY_KERNEL}" \
 		--mlo "${MLO}" --u-boot "${UBOOT}" --out "$2"
 }
+# Keep module names and the checker's output intact for existing readers.
+families=$(cat <<'EOF'
+### Universal STU payloads
+
+- `soundtap-kernel.rhino` — SM2 · ST10 (rhino), ST20 Gen 3 (spotty3), ST30 Gen 3 (mojo3)
+- `soundtap-kernel.binky` — SM2 · WLA (Wireless Link, binky), ST300 (ginger)
+- `soundtap-kernel.spotty` — SCM · ST20 Gen 1–2 (spotty), ST30 Gen 1–2 (mojo)
+- Shared SPL (MLO) — identical in `soundtap-spl.binky` and `soundtap-spl.spotty`
+- Shared U-Boot — `soundtap-uboot.binky` for both SM2 and SCM
+
+Hardware tested on ST10, WLA, ST300 and ST20 Gen 1–2. ST20 Gen 3 and all ST30 generations remain untested on hardware.
+EOF
+)
+printf '%s\n' "${families}"
 package "${INSTALLER}" "${DIST}"
 package "${PREVIEW_INSTALLER}" "${PREVIEW_DIST}"
 
 python3 "${REPO}/os/support/stu_check.py" accept "${DIST}" "${TARGET}"
 python3 "${REPO}/os/support/stu_check.py" accept "${PREVIEW_DIST}" "${TARGET}"
 python3 "${REPO}/os/support/stu_check.py" same-payloads "${DIST}" "${PREVIEW_DIST}" "${TARGET}"
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+	printf '%s\n\n' "${families}" >>"${GITHUB_STEP_SUMMARY}"
+fi
 if [ "${SOUNDTAP_SKIP_DRY_RUN:-0}" != 1 ]; then
 	(cd "${REPO}/os/tests" && python3 -m unittest installer.test_installer_offline.TestTriModelDispatch)
 	echo "${TARGET} dispatch dry run: passed"

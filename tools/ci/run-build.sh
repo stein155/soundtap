@@ -72,9 +72,15 @@ for step in ${steps}; do
 		sh os/tests/installer/rootfs-run-test.sh "${stu}"
 		;;
 	gate)
+		if [ -z "${SCENARIOS:-}${MODEL:-}" ]; then
+			echo "Simulated NAND: SM2 · ST10, WLA (Wireless Link), ST300 | SCM · ST20 Gen 1–2"
+		fi
 		sh os/tests/installer/nandsim-install-test.sh "${stu}"
 		;;
 	boot)
+		if [ -z "${SCENARIOS:-}${MODEL:-}" ]; then
+			echo "Simulated NAND and QEMU boot: SM2 · ST20 Gen 3 (spotty3), ST30 Gen 3 (mojo3) | SCM · ST30 Gen 1–2 (mojo)"
+		fi
 		# The script replaces the chips of an earlier package itself.
 		NANDSIM_EXPORT=output/boot-nand sh os/tests/installer/nandsim-install-test.sh "${stu}"
 		sh os/tests/boot/slot-boot-test.sh "${stu}" output/boot-nand
