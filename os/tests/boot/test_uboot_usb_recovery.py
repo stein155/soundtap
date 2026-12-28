@@ -1008,6 +1008,59 @@ class ProbeOptions(TypedDict, total=False):
 class OledProbe(unittest.TestCase):
     """Run the actual boot-time strap and table selection against fake registers."""
 
+    def test_oled_fallback(self) -> None:
+        """Fill the Bose token even in recipes installed before strap detection."""
+        probe = r"""
+#include <assert.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+struct fdt_property;
+static const char *board, *args;
+static bool rt_scm_type1;
+static bool rt_oled_type1(bool sm2) { assert(sm2); return rt_scm_type1; }
+static const char *env_get(const char *key) { return !strcmp(key, "rt_b") ? board : args; }
+#define RT_ENV_MARKER " soundtap.env=redundant"
+#define RT_NO_RECOVERY 1
+static int rt_recovery_result = -19;
+FUNCTIONS
+int main(void)
+{
+    const char *boards[] = {"spotty", "mojo", "spotty3", "mojo3"};
+    char recipe[256], want[256];
+    for (int i = 0; i < 4; i++) {
+        board = boards[i];
+        for (int slot = 8; slot <= 9; slot++) {
+            for (int type = 0; type <= 1; type++) {
+                rt_scm_type1 = type;
+                sprintf(recipe, "ubi.mtd=%d,2048 other.oled_type=0 oled_type= country=GB", slot);
+                args = recipe;
+                sprintf(want, "ubi.mtd=%d,2048 other.oled_type=0 oled_type=%d country=GB"
+                        " soundtap.oled_type=%d" RT_ENV_MARKER " soundtap.recovery=-19", slot, type, type);
+                assert(!strcmp(board_fdt_chosen_bootargs(NULL), want));
+                assert(strstr(recipe, " oled_type= country=GB"));
+            }
+        }
+        args = "oled_type=0";
+        assert(!strcmp(board_fdt_chosen_bootargs(NULL),
+                       "oled_type=1 soundtap.oled_type=1" RT_ENV_MARKER " soundtap.recovery=-19"));
+    }
+    board = "rhino";
+    args = "oled_type= country=GB";
+    assert(!strcmp(board_fdt_chosen_bootargs(NULL), "oled_type= country=GB" RT_ENV_MARKER " soundtap.recovery=-19"));
+}
+"""
+        functions = "\n".join([
+            patch_function(SPLASH, "static const char *rt_oled_arg(const char *board)"),
+            patch_function(PATCH, "const char *board_fdt_chosen_bootargs(const struct fdt_property *fdt_ba)"),
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "fallback"
+            subprocess.run(["cc", "-Wall", "-Werror", "-x", "c", "-", "-o", str(binary)],
+                           input=probe.replace("FUNCTIONS", functions), text=True, check=True)
+            subprocess.run([str(binary)], check=True)
+
     def test_oled_strap(self) -> None:
         """Both package pinouts restore the pad and OE before SPI, even on a clock timeout."""
         probe = r"""

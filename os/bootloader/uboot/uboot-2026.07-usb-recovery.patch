@@ -2,7 +2,7 @@ diff --git a/board/ti/am335x/board.c b/board/ti/am335x/board.c
 index 40f3f73ce..468db0c20 100644
 --- a/board/ti/am335x/board.c
 +++ b/board/ti/am335x/board.c
-@@ -1382,3 +1382,2021 @@ static int rt_board_setup(void)
+@@ -1382,3 +1382,2040 @@ static int rt_board_setup(void)
  }
  EVENT_SPY_SIMPLE(EVT_LAST_STAGE_INIT, rt_board_setup);
  #endif
@@ -2010,17 +2010,36 @@ index 40f3f73ce..468db0c20 100644
 +	const char *args = env_get("bootargs");
 +	const char *oled = rt_oled_arg(env_get("rt_b"));
 +	static char *line;
++	char *token;
 +
 +	if (!args)
 +		return NULL;
 +	free(line);
-+	line = malloc(strlen(args) + strlen(oled) + sizeof(RT_ENV_MARKER) + 32);
++	line = malloc(strlen(args) + strlen(oled) + 1 + sizeof(RT_ENV_MARKER) + 32);
 +	if (!line)
 +		return args;
 +	if (rt_recovery_result != RT_NO_RECOVERY)
 +		sprintf(line, "%s%s%s soundtap.recovery=%d", args, oled, RT_ENV_MARKER, rt_recovery_result);
 +	else
 +		sprintf(line, "%s%s%s", args, oled, RT_ENV_MARKER);
++	/* Both slots can fall back to Bose using an already installed stock_args.
++	 * Its kernel reads the bare key only. Fill it in the transient copy so
++	 * neither a saved environment nor a board without a panel is changed. */
++	for (token = line; *oled && token; token = strchr(token, ' ')) {
++		if (*token == ' ')
++			token++;
++		if (!strncmp(token, "oled_type=", sizeof("oled_type=") - 1)) {
++			char *value = token + sizeof("oled_type=") - 1;
++			char *end = strchr(value, ' ');
++
++			/* The appended SoundTap marker always follows bootargs. */
++			if (end) {
++				memmove(value + 1, end, strlen(end) + 1);
++				*value = oled[strlen(oled) - 1];
++			}
++			break;
++		}
++	}
 +	return line;
 +}
 +#endif

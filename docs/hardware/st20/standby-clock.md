@@ -78,7 +78,7 @@ install from stock soundtapd takes these over once
 
 SoundTap's clock (`app/internal/panel/clock.go`) is as bright as stock's. The panel gets the
 same set-up, byte for byte (`oledInit` in `app/oled/spidev.go`), and standby is drawn unfaded,
-at contrast `0x85`. The digits are full white, level 15, in Montserrat 400 at 30 px: 21 px
+at contrast `0x85` on type 0 or `0x9c` on type 1. The digits are full white, level 15, in Montserrat 400 at 30 px: 21 px
 tall with a stem of about 2.2 px, against stock's 20 px and 2.5 px. Over a day the 24-hour clock
 lights 556 pixels on average, the light of 370 white ones against stock's 376: the same
 brightness for each pixel and no more light from the whole clock. On a 12-hour clock the
@@ -162,7 +162,11 @@ restores the original pin mux and direction. The kernel command line
 carries `soundtap.oled_type=0` or `soundtap.oled_type=1` to soundtapd.
 A GPIO clock timeout, an older SoundTap bootloader without this marker or
 an unrecognized value leaves type 0 in use. Updating only the app cannot
-add strap detection to an older bootloader.
+add strap detection to an older bootloader. Conversely, an older app ignores
+the marker and can switch a type 1 splash back to type 0. Check both versions.
+When a slot falls back to Bose under SoundTap U-Boot, the final command line
+also fills the existing bare `oled_type=` argument with the strap value.
+This works for recipes already saved on the speaker.
 
 The saved spotty SCM environment records type 0. No type 1 panel was
 tested on hardware. To check issue 27, compare the marker with the original
