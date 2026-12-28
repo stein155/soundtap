@@ -1,5 +1,5 @@
 SoundTap frontend third-party licenses
-package-lock sha256: 4649b92e451df4adf18ccda2a77422c0fa856d6f930349d76bc8a0032d19fbc3
+package-lock sha256: 80bf07814c8135d2636ce6ee69bde1d0773cf62d022732d4733528ade6a395fa
 Generated from the integrity-checked npm archives.
 
 Packages: 2g 1.0.1, dnssd-advertise 1.1.6, multitars 1.0.6, toqr 0.1.1
@@ -1641,7 +1641,7 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Packages: @expo/cli/node_modules/pretty-format 29.7.0, @jest/schemas 29.6.3, @jest/types 29.6.3, @react-navigation/core/node_modules/react-is 19.3.1, @use-voltra/core/node_modules/react-is 19.3.1, eslint-plugin-react-hooks 7.1.1, expo/node_modules/pretty-format 29.7.0, hermes-estree 0.25.1, hermes-parser 0.25.1, jest-get-type 29.6.3, jest-util 29.7.0, jest-validate 29.7.0, jest-validate/node_modules/pretty-format 29.7.0, jest-worker 29.7.0, react 19.3.1, react-dom 19.3.1, react-native 0.88.2, react-native/node_modules/pretty-format 29.7.0, scheduler 0.28.0, use-sync-external-store 1.7.0
+Packages: @expo/cli/node_modules/pretty-format 29.7.0, @jest/schemas 29.6.3, @jest/types 29.6.3, @react-navigation/core/node_modules/react-is 19.3.1, @use-voltra/core/node_modules/react-is 19.3.1, eslint-plugin-react-hooks 7.1.1, expo/node_modules/pretty-format 29.7.0, hermes-estree 0.25.1, hermes-parser 0.25.1, jest-get-type 29.6.3, jest-util 29.7.0, jest-validate 29.7.0, jest-validate/node_modules/pretty-format 29.7.0, jest-worker 29.7.0, react 19.3.1, react-dom 19.3.1, react-native 0.88.2, react-native/node_modules/pretty-format 29.7.0, scheduler 0.28.0
 
 MIT License
 
@@ -1934,7 +1934,7 @@ Packages: @react-native/debugger-frontend 0.88.2
 
 Declared package license: BSD-3-Clause
 
-Packages: @react-navigation/core 7.25.2, @react-navigation/elements 2.9.48, @react-navigation/native 7.5.4, @react-navigation/native-stack 7.21.3, @react-navigation/routers 7.6.6
+Packages: @react-navigation/core 7.25.3, @react-navigation/elements 2.9.49, @react-navigation/native 7.5.5, @react-navigation/native-stack 7.22.0, @react-navigation/routers 7.6.6
 
 MIT License
 

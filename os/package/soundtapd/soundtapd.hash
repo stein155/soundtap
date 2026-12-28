@@ -1,6 +1,6 @@
 # Locally generated license files.
 sha256  3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  LICENSE
-sha256  fc941ff8794ac4ce0ae1ef9a2b4f49b99f4629ec2dc9bf58430b83893357d6e7  frontend/THIRD_PARTY_LICENSES.txt
+sha256  a5fe01eeea1bb4b58e4c250e4ad140c3f8a6651175a1f2395c7b5af5082a08e0  frontend/THIRD_PARTY_LICENSES.txt
 # The vendored Go modules' own (app/vendor, ADR 0124).
 sha256  e2bcf9854f46a58b6e6f014d64e102a6b4e35a87d117094903e66fb68454a3fd  vendor/github.com/eclipse/paho.mqtt.golang/LICENSE
 sha256  83bbba033dc985487e321b6dfde111772affb73460be48726299fed3da684b1c  vendor/github.com/eclipse/paho.mqtt.golang/edl-v10
