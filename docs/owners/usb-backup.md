@@ -62,7 +62,16 @@ On macOS there is no ready-made bundle. Build the loader from the release's
 `tar -xf`, run `make -C SoundTap-X.Y.Z-recovery-sources/recovery/loader`, and copy the
 `rom-usb-loader` it made over the one in the `soundtap-recovery` folder from the x64 or arm64 tar.
 
-The loader has to open the speaker's USB device, so run the commands with `sudo` (or as a user that the udev rule `recovery/loader/70-soundtap-rom-usb.rules` lets open the device).
+The loader has to open the speaker's USB device, so run the commands with `sudo`. To run them
+without it, install the folder's udev rule once, which gives the members of the group
+`soundtap-usb` access, then log out and in again:
+
+```sh
+getent group soundtap-usb >/dev/null || sudo groupadd --system soundtap-usb
+sudo usermod -aG soundtap-usb "$USER"
+sudo install -m 0644 70-soundtap-rom-usb.rules /etc/udev/rules.d/70-soundtap-rom-usb.rules
+sudo udevadm control --reload-rules
+```
 
 ## Getting the speaker into ROM USB mode
 

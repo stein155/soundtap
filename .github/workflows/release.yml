@@ -150,6 +150,7 @@ jobs:
     if: contains(needs.release.outputs.tag, '-alpha.')
     permissions:
       contents: write # sign.yml uploads the draft's .sig
+      attestations: read # sign.yml verifies the rescue bundle's provenance
     uses: ./.github/workflows/sign.yml
     with:
       tag: ${{ needs.release.outputs.tag }}

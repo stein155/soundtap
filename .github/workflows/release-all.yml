@@ -203,6 +203,7 @@ jobs:
     needs: [release-os, rollout]
     permissions:
       contents: write # sign.yml uploads the .sig and the first-install feeds, and publishes the release
+      attestations: read # sign.yml verifies the rescue bundle's provenance
     uses: ./.github/workflows/sign.yml
     with:
       tag: ${{ needs.release-os.outputs.tag }}

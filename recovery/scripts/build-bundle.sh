@@ -76,6 +76,8 @@ if [[ "${STANDALONE}" = 1 ]]; then
   cp -R "${HERE}/soundtap_recovery" "${OUT}/"
   rm -rf "${OUT}/soundtap_recovery/__pycache__"
   cp "${HERE}/scripts/rom-usb-restore.py" "${OUT}/scripts/"
+  # The udev rule that lets a user without sudo open the board (docs/owners/usb-backup.md).
+  cp "${HERE}/loader/70-soundtap-rom-usb.rules" "${OUT}/"
   # What the folder holds is licensed, so it carries the texts and says where the source is.
   mkdir -p "${OUT}/LICENSES"
   for l in GPL-3.0-only GPL-2.0-or-later LicenseRef-PublicDomain; do
@@ -95,7 +97,9 @@ rom-usb-loader uses the computer's own libusb 1.0 (LGPL-2.1-or-later) and, on Li
 The complete source: the release's SoundTap-X.Y.Z-recovery-sources.tar, or the SoundTap
 repository (https://github.com/stein155/soundtap) at the commit SOURCE names (a bundle built by
 the Recovery bundle workflow has that file), with the U-Boot
-release archive that os/bootloader/build-uboot.sh names.
+release archive that os/bootloader/build-uboot.sh names. recovery/scripts/build-bundle.sh
+builds the bundle again; outside a git checkout, set SOUNDTAP_REPO_REVISION to the commit
+SOURCE names first.
 NOTICE
 fi
 echo "bundle in ${OUT}"

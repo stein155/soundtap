@@ -93,6 +93,7 @@ class RunOptions(TypedDict, total=False):
     reserve: str
     publishing: bool
     recovery: bool
+    swapped: bool
 
 
 PASSED_CHECKLIST = """## Release checklist per model
@@ -245,6 +246,7 @@ class SignReleaseTests(unittest.TestCase):
         preview_sig is its .sig, by default the asset's statement over its bytes.
         reserve is release.ReservePublicKey in the draft's commit; publishing sets SOUNDTAP_PUBLISHING.
         recovery False: the draft lacks its rescue bundle, which recovery_bundle.py then refuses.
+        swapped: the arm64 bundle tar on the draft is not the one release.yml attested.
         """
         publish = options.get("publish", False)
         sig = options.get("sig")
@@ -273,6 +275,14 @@ class SignReleaseTests(unittest.TestCase):
                 preview_sig = sig.replace(sha(ASSET), sha(data))
             if preview_sig is not None:
                 (release / (preview_name + ".sig")).write_text(preview_sig)
+        # The rescue bundle's two tars, and the digests release.yml's recovery-attest job attested.
+        attested = tmp / "attested"
+        for arch in ("x64", "arm64"):
+            data = f"{arch} bundle".encode()
+            (release / f"SoundTap-{version}-recovery-linux-{arch}.tar").write_bytes(
+                b"replaced" if arch == "arm64" and options.get("swapped") else data)
+            with attested.open("a") as f:
+                f.write(sha(data) + "\n")
         bin_ = tmp / "bin"
         bin_.mkdir()
         log = tmp / "gh.log"
@@ -283,6 +293,9 @@ case "$1 $2" in
 "api -H") printf 'package release\n\nconst ReservePublicKey = "%s"\n' '{reserve}' ;;
 "release download") cp {release}/* "$5" ;;
 "repo view") echo stein155/soundtap ;;
+"attestation verify")
+	case " $* " in *" -R stein155/soundtap --signer-workflow stein155/soundtap/.github/workflows/release.yml --source-digest c0ffee "*) ;; *) exit 1 ;; esac
+	grep -qx "$(sha256sum < "$3" | cut -d ' ' -f 1)" {attested} ;;
 "release upload") for f; do case $f in */soundtouch*) cp "$f" {tmp}/up-$(basename "$f") ;; esac; done ;;
 esac
 """)
@@ -462,6 +475,22 @@ esac
         self.assertNotEqual(done.returncode, 0)
         self.assertFalse(published)
         self.assertNotIn("release upload", self.calls)
+
+    def test_a_bundle_tar_without_the_release_workflows_provenance_is_neither_signed_nor_published(self) -> None:
+        """Each tar's attestation, signed by release.yml for the tag's commit, is verified; a replaced tar stops both."""
+        done, _ = self.run_sign("v1.0.0", self.reports())
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.calls.count("attestation verify"), 2)
+        for publish in (False, True):
+            with self.subTest(publish=publish):
+                done, published = self.run_sign("v1.0.0", None if publish else self.reports(), publish=publish,
+                                                sig=statement() if publish else None, swapped=True)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("SoundTap-1.0.0-recovery-linux-arm64.tar on v1.0.0 has no provenance from release.yml at c0ffee",
+                              done.stderr)
+                self.assertEqual(self.signed, "")
+                self.assertFalse(published)
+                self.assertNotIn("release upload", self.calls)
 
     def test_an_alpha_is_signed_without_reports_and_says_so(self) -> None:
         """ADR 0140: an alpha (X.Y.Z-alpha.N) is signed as a production release without the four hardware reports, and says so."""

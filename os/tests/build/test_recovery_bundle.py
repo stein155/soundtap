@@ -41,6 +41,9 @@ class RecoveryBundleTest(unittest.TestCase):
         shutil.copytree(ROOT / "recovery", repo / "recovery",
                         ignore=shutil.ignore_patterns("__pycache__", "tests", "bundle", "rom-usb-loader"))
         (repo / "os/bootloader").mkdir(parents=True)
+        (repo / "os/support").mkdir(parents=True)
+        for name in ("dts", "ram", "nand"):
+            shutil.copy(ROOT / f"os/support/check_uboot_{name}.py", repo / "os/support")
         (repo / "os/bootloader/build-uboot.sh").write_text(
             f"VERSION=2026.07\nSHA256={hashlib.sha256(UBOOT).hexdigest()}\n")
         shutil.copytree(ROOT / "LICENSES", repo / "LICENSES")
@@ -93,6 +96,7 @@ class RecoveryBundleTest(unittest.TestCase):
         shutil.copytree(tool / "soundtap_recovery", out / "soundtap_recovery",
                         ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy(tool / "soundtap-recovery", out)
+        shutil.copy(tool / "loader/70-soundtap-rom-usb.rules", out)
         (out / "scripts").mkdir()
         shutil.copy(tool / "scripts/rom-usb-restore.py", out / "scripts")
         (out / "rom-usb-loader").write_bytes(elf(machine or rb.ARCHES[arch]))
@@ -130,9 +134,13 @@ class RecoveryBundleTest(unittest.TestCase):
         with tarfile.open(self.out / names["sources"]) as tar:
             listed = tar.getnames()
         prefix = f"SoundTap-{VERSION}-recovery-sources/"
+        # What build-uboot.sh reads, so the U-Boot images can be built from it.
         for rel in ("u-boot-2026.07.tar.bz2", "recovery/loader/rom-usb-loader.c", "os/bootloader/build-uboot.sh",
+                    "os/support/check_uboot_dts.py", "os/support/check_uboot_ram.py", "os/support/check_uboot_nand.py",
                     "LICENSES/GPL-2.0-or-later.txt"):
             self.assertIn(prefix + rel, listed)
+        with tarfile.open(self.out / names["x64"]) as tar:
+            self.assertIn(f"{rb.FOLDER}/70-soundtap-rom-usb.rules", tar.getnames())
         sbom = json.loads((self.out / names["sbom"]).read_text())
         parts = {c["name"]: c for c in sbom["components"]}
         self.assertEqual(parts["u-boot"]["version"], "2026.07")
@@ -192,6 +200,18 @@ class RecoveryBundleTest(unittest.TestCase):
         sums = self.out / names["sums"]
         sums.write_text("".join(f"{hashlib.sha256((self.out / n).read_bytes()).hexdigest()}  {n}\n"
                                 for n in sorted(rb.read_sums(sums.read_text()))))
+
+    def test_sources_that_cannot_build_the_u_boots_are_refused(self) -> None:
+        """A sources tar without one of the U-Boot checks build-uboot.sh runs is no complete source."""
+        self.assertEqual(self.assemble().returncode, 0)
+        names = rb.names(VERSION)
+        out = io.BytesIO()
+        with tarfile.open(self.out / names["sources"]) as old, tarfile.open(fileobj=out, mode="w") as new:
+            for member in old.getmembers():
+                if not member.name.endswith("os/support/check_uboot_ram.py"):
+                    new.addfile(member, old.extractfile(member) if member.isfile() else None)
+        with self.assertRaisesRegex(rb.AssetError, "lacks os/support/check_uboot_ram.py"):
+            rb.check_sources(out.getvalue(), VERSION, names["sources"])
 
     def test_check_runs_none_of_the_bundles_code(self) -> None:
         """sign.yml checks next to the release key: a bundled tool that would run code is only read."""

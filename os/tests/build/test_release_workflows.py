@@ -1400,9 +1400,10 @@ class SignWorkflowTest(unittest.TestCase):
         self.assertEqual(head.count("      tag:\n"), 2)
         self.assertEqual(head.count("      publish:\n"), 2)
         self.assertEqual(head.count("        default: false\n"), 2)
-        # Read-only by default; the one job writes releases and nothing else.
+        # Read-only by default; the one job writes releases and nothing else, and reads the
+        # rescue bundle's attestations.
         self.assertIn("\npermissions:\n  contents: read\n", head)
-        self.assertEqual(permissions_of(job), ["      contents: write\n"])
+        self.assertEqual(permissions_of(job), ["      contents: write\n      attestations: read\n"])
         # The key lives in the release environment, whose branch rule is main.
         self.assertIn("\n    environment: release\n", job)
         self.assertEqual(job.count("runs-on: ubuntu-24.04"), 1)

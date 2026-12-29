@@ -12,7 +12,8 @@ A release carries, beside its packages:
     SoundTap-X.Y.Z-recovery-linux-x64.tar     the folder soundtap-recovery, the whole tool, for a
     SoundTap-X.Y.Z-recovery-linux-arm64.tar   Linux PC or a Raspberry Pi (its rom-usb-loader)
     SoundTap-X.Y.Z-recovery-sources.tar       the source of both: the repository's recovery/ and
-                                              os/bootloader/ at the release commit, the licences,
+                                              os/bootloader/ (and the U-Boot checks of os/support/)
+                                              at the release commit, the licences,
                                               and the U-Boot release archive its U-Boots are built from
     SoundTap-X.Y.Z-recovery.cdx.json          their CycloneDX SBOM
     SoundTap-X.Y.Z-recovery.SHA256SUMS        the SHA-256 of the four files above
@@ -42,7 +43,9 @@ ARCHES = {"x64": 62, "arm64": 183}  # ELF e_machine: EM_X86_64, EM_AARCH64
 MAX_GLIBC = (2, 36)
 FOLDER = "soundtap-recovery"
 LICENCES = ("GPL-3.0-only", "GPL-2.0-or-later", "LicenseRef-PublicDomain")
-SOURCE_PATHS = ("recovery", "os/bootloader", "LICENSE", "LICENSES", "NOTICE.md")
+# What build-uboot.sh reads of the repository: os/bootloader and the three U-Boot checks it runs.
+UBOOT_CHECKS = tuple(f"os/support/check_uboot_{name}.py" for name in ("dts", "ram", "nand"))
+SOURCE_PATHS = ("recovery", "os/bootloader", *UBOOT_CHECKS, "LICENSE", "LICENSES", "NOTICE.md")
 UBOOT = re.compile(r"^(VERSION|SHA256)=([0-9a-f.]+)$", re.MULTILINE)
 
 
@@ -156,8 +159,8 @@ def check_folder(data: bytes, arch: str, commit: str, what: str) -> dict[str, st
     if any(not name.startswith(FOLDER + "/") for name in files):
         msg = f"{what} holds files outside {FOLDER}/"
         raise AssetError(msg)
-    for rel in ("soundtap-recovery", "rom-usb-loader", "scripts/rom-usb-restore.py", "SOURCE", "NOTICE",
-                "SHA256SUMS", "bundle.json",
+    for rel in ("soundtap-recovery", "rom-usb-loader", "70-soundtap-rom-usb.rules", "scripts/rom-usb-restore.py",
+                "SOURCE", "NOTICE", "SHA256SUMS", "bundle.json",
                 *(f"LICENSES/{name}.txt" for name in LICENCES)):
         if f"{FOLDER}/{rel}" not in files:
             msg = f"{what} lacks {FOLDER}/{rel}"
@@ -194,7 +197,7 @@ def check_sources(data: bytes, version: str, what: str) -> str:
         msg = f"{what} holds files outside {prefix}"
         raise AssetError(msg)
     for rel in ("recovery/soundtap-recovery", "recovery/loader/rom-usb-loader.c", "recovery/scripts/build-bundle.sh",
-                "os/bootloader/build-uboot.sh", "LICENSES/GPL-2.0-or-later.txt", "LICENSES/GPL-3.0-only.txt"):
+                "os/bootloader/build-uboot.sh", *UBOOT_CHECKS, "LICENSES/GPL-2.0-or-later.txt", "LICENSES/GPL-3.0-only.txt"):
         if prefix + rel not in files:
             msg = f"{what} lacks {rel}"
             raise AssetError(msg)

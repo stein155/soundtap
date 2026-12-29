@@ -54,6 +54,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write # download the draft, upload its .sig and, on request, publish it
+      attestations: read # verify the rescue bundle's provenance (sign-release.sh)
     steps:
       # Before the key is touched. The environment's branch rule refuses another ref as well.
       - name: Only main, only a release tag

@@ -164,7 +164,8 @@ again. The check proves which UI the images come from, not that they look right.
 5. Sign: merge the reports PR, then run **Sign** (`sign.yml`) on `main` with the tag. In the
    [release environment](#the-release-environment) it runs `tools/release/sign-release.sh`,
    which downloads the draft, checks the digests and the rescue bundle (`recovery_bundle.py
-   check`: the five assets, built from the tag's commit), refuses to sign unless all four reports in
+   check`: the five assets, built from the tag's commit; `gh attestation verify`: each tar is
+   the one `release.yml` attested for that commit), refuses to sign unless all four reports in
    `releases/vX.Y.Z/` pass against those exact bytes and uploads `<asset>.sig`. It signs
    the preview package too, with the same statement fields over its own digest, once
    `stu_check.py same-payloads` shows its payloads are the package's, and uploads its `.sig`.
@@ -517,7 +518,10 @@ loader was built against; `recovery_bundle.py` refuses a loader that needs a gli
 Debian 12's (2.36). Their provenance is attested
 (`gh attestation verify SoundTap-X.Y.Z-recovery-linux-arm64.tar -R stein155/soundtap --signer-workflow
 stein155/soundtap/.github/workflows/release.yml`); the release key signs no statement over them,
-because no speaker installs them. `sign.yml` checks the bundle with `main`'s `recovery_bundle.py`
+because no speaker installs them. `sign-release.sh` verifies that attestation for both tars
+(signer `release.yml`, source digest the tag's commit) before it signs and before it publishes,
+so a tar replaced on the draft stops the release; `sign.yml` has `attestations: read` for it.
+`sign.yml` checks the bundle with `main`'s `recovery_bundle.py`
 and runs none of the bundle's own code next to the release key (only `assemble`, in the release
 job, lets the bundled tool check itself). A draft made before releases carried the bundle cannot
 be signed or published: make the draft again.

@@ -21,8 +21,9 @@
 # alpha are still checked.
 #
 # An OS release also carries the rescue bundle, SoundTap-X.Y.Z-recovery-*, checked by
-# recovery_bundle.py against the tag's commit before signing and again before publishing; the
-# release key signs no statement over it (a speaker never installs it).
+# recovery_bundle.py against the tag's commit before signing and again before publishing, and
+# each tar's provenance verified (gh attestation verify: signed by release.yml for that commit);
+# the release key signs no statement over it (a speaker never installs it).
 #
 # An OS release also carries the preview package (ADR 0133), <asset minus .stu>-preview.stu
 # with its own .sha256: the same payloads with the preview build of the installer as module 0,
@@ -92,8 +93,15 @@ preview=${asset%.stu}-preview.stu
 (cd "${dir}" && sha256sum -c "${asset}.sha256")
 (cd "${dir}" && sha256sum -c "${preview}.sha256")
 # The rescue bundle the owner docs promise (docs/owners/usb-backup.md), built from the tag's own
-# commit: a draft without it, or with one altered, is neither signed nor published.
+# commit: a draft without it, or with one altered, is neither signed nor published. The check
+# finds a missing or damaged bundle; the provenance release.yml's recovery-attest job signed for
+# each tar is what ties its bytes to the tag's commit, so a tar replaced on the draft fails here.
 python3 "${here}/recovery_bundle.py" check --version "${version}" --commit "${target}" "${dir}"
+for arch in x64 arm64; do
+	gh attestation verify "${dir}/SoundTap-${version}-recovery-linux-${arch}.tar" -R "${repo}" \
+		--signer-workflow "${repo}/.github/workflows/release.yml" --source-digest "${target}" >/dev/null ||
+		{ echo "sign-release.sh: SoundTap-${version}-recovery-linux-${arch}.tar on ${tag} has no provenance from release.yml at ${target}" >&2; exit 1; }
+done
 
 # How ${1}.sig starts when it states these bytes as this release: the kind, production, the
 # tag's version.
