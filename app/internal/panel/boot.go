@@ -93,9 +93,12 @@ func RunBootScreen(ctx context.Context, disp *display.Manager, status BootStatus
 		boot := clock.state(&status, now)
 		quiet(boot.quiet)
 
-		// A look that comes this late left one greeting of the network card's screen up for
-		// longer than its turn: said once, so a photo of a stuck screen has a log line to go with it.
-		if gap := now.Sub(looked); boot.netcard >= 0 && !looked.IsZero() && gap > bootStall && !stallTold {
+		frame, fade, key := bootOverlay(boot)
+
+		// A look this late, between two of the network card's frames, left one greeting up
+		// for longer than its turn: said once, so a photo of a stuck screen has a log line.
+		gap := now.Sub(looked)
+		if !stallTold && gap > bootStall && strings.HasPrefix(key, netcardKey) && strings.HasPrefix(last, netcardKey) {
 			log.Warn("oled network card screen stalled", "for", gap.Round(time.Millisecond))
 
 			stallTold = true
@@ -103,7 +106,6 @@ func RunBootScreen(ctx context.Context, disp *display.Manager, status BootStatus
 
 		looked = now
 
-		frame, fade, key := bootOverlay(boot)
 		if frame == nil {
 			if last != "" {
 				disp.ClearOverlay()
@@ -294,6 +296,8 @@ const (
 	// bootStall is how late a look at the network card's screen may come before it is logged
 	// as stalled: about a greeting's turn (screen.Netcard), well past the slowest bootSleep.
 	bootStall = 2 * time.Second
+	// netcardKey starts the network card screen's frame keys.
+	netcardKey = "netcard"
 	// frameStep is an animation's frame: a new key, and so a new frame, at most this often.
 	frameStep = 50 * time.Millisecond
 	// setupPage is how long each page of the setup screen shows, setupPages how many there are,
@@ -422,7 +426,7 @@ func bootOverlay(state *bootState) ([]byte, float64, string) {
 		fill := int(min(bootHold, float64(state.netcard)/float64(typicalNetcard)) * percent)
 
 		return screen.Netcard(float64(step)*frameStep.Seconds(), fill).Pix(fullLevel), 0,
-			"netcard" + strconv.Itoa(step) + "|" + strconv.Itoa(fill)
+			netcardKey + strconv.Itoa(step) + "|" + strconv.Itoa(fill)
 	case state.faulted:
 		// As stock says so on the panel: otherwise a muted speaker looks merely broken.
 		return SayScreen("Amp fault").Pix(fullLevel), 0, "ampfault"
