@@ -31,6 +31,17 @@ func newFrontPanel() *panel.Panel {
 	return p
 }
 
+// rebootScreen puts the reboot's frame on the front panel; nil until showRebootsOn.
+//
+//nolint:gochecknoglobals // process-wide state: every reboot goes through rebootSystemContext
+var rebootScreen atomic.Pointer[func()]
+
+// showRebootsOn has every reboot soundtapd asks for show on disp (panel.ShowReboot).
+func showRebootsOn(disp *display.Manager) {
+	show := func() { panel.ShowReboot(disp) }
+	rebootScreen.Store(&show)
+}
+
 // startBootScreen starts here rather than with the other panel drivers: its whole job is
 // the window before those exist, and it must also run with -no-audio.
 func startBootScreen(

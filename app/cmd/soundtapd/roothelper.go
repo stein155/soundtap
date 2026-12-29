@@ -185,9 +185,14 @@ func logRebootMode(log *slog.Logger, path string) {
 	log.Info("rebooting", "rebootMode", mode)
 }
 
-// rebootSystemContext is rebootSystem with BusyBox's reboot run within ctx.
+// rebootSystemContext is rebootSystem with BusyBox's reboot run within ctx. Every reboot
+// soundtapd asks for comes through here.
 func rebootSystemContext(ctx context.Context) error {
 	logRebootMode(slog.Default(), rebootModeFile)
+
+	if show := rebootScreen.Load(); show != nil {
+		(*show)()
+	}
 
 	if rootHelper != nil {
 		err := rootHelper.Reboot()

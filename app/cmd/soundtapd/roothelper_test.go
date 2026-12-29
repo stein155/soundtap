@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"log/slog"
 	"os"
@@ -12,8 +13,12 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/childproc"
+	"github.com/stein155/soundtap/app/internal/display"
+	"github.com/stein155/soundtap/app/oled"
+	"github.com/stein155/soundtap/app/oled/screen"
 )
 
 // A reboot logs the kernel's reboot mode as it stands just before it; a missing or empty
@@ -131,4 +136,51 @@ func TestDenyRootCheck(t *testing.T) {
 			t.Errorf("state %d: exit %d, want %d", step.state, got, step.want)
 		}
 	}
+}
+
+// A reboot puts U-Boot's first frame on the panel, over the network card's greetings: the
+// panel keeps its last frame while the speaker goes down.
+//
+//nolint:paralleltest // sets PATH and the process-wide rebootScreen
+func TestRebootShowsTheBootFrame(t *testing.T) {
+	t.Setenv("PATH", t.TempDir()) // no reboot command: this one must fail, not happen
+
+	path := filepath.Join(t.TempDir(), "fb0")
+
+	err := os.WriteFile(path, make([]byte, oled.Width*oled.Height), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	disp := display.New(ctx, path, nil, quietLog())
+
+	defer func() { cancel(); <-disp.Done() }()
+
+	showRebootsOn(disp)
+	defer rebootScreen.Store(nil)
+
+	shows := func(want []byte) {
+		t.Helper()
+
+		for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			if got, _ := os.ReadFile(path); bytes.Equal(got, want) {
+				return
+			}
+
+			if time.Now().After(deadline) {
+				t.Fatal("the panel never showed the frame")
+			}
+		}
+	}
+
+	greeting := screen.Netcard(27, 5).Pix(15)
+	disp.SetOverlay(display.Content{Frame: greeting, Fade: 0})
+	shows(greeting)
+
+	if rebootSystemContext(ctx) == nil {
+		t.Fatal("a reboot without a reboot command worked")
+	}
+
+	shows(screen.Boot(0).Pix(15))
 }

@@ -43,6 +43,10 @@ A dark panel gets the reset and the whole init. A retry after a failed open does
 failed open can leave reset high. The ST20 went dark for
 a moment between U-Boot's bar and soundtapd's (2026-11-28).
 
+Before every reboot it asks for, soundtapd puts the same empty bar on the panel, so the last
+greeting or song does not stand there while the speaker goes down. It hands the frame to the
+paint loop and does not wait for it.
+
 Alternatives that lost: U-Boot's video and SPI drivers with a device-tree panel node (far more code
 and configuration for one static frame, and the shared U-Boot device tree is the WLA's); starting
 the display earlier in Linux, by a kernel driver or an init-time helper (it still waits for the
