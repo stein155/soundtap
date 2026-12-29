@@ -12,6 +12,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,83 @@ class RunOptions(TypedDict, total=False):
     preview_sig: str | None
 
 
+PASSED_CHECKLIST = """## Release checklist per model
+
+| Path | WLA | ST10 | ST20 | ST300 |
+|---|---|---|---|---|
+| Install from stock | 1.0.0 sha256:1a2b3c4d 2026-12-30 | 1.0.0 sha256:1a2b3c4d 2026-12-30 | 1.0.0 sha256:1a2b3c4d 2026-12-30 | 1.0.0 sha256:1a2b3c4d 2026-12-30 |
+"""
+
+
+def checklist(st20: str) -> str:
+    """Return a release checklist with one more row, the ST20 panel's, whose ST20 cell is st20."""
+    return PASSED_CHECKLIST + f"| ST20 panel screens, measured | n/a | n/a | {st20} | n/a |\n"
+
+
+ACCEPTED = ("not tested for 1.0, accepted 2026-12-29: the frame times need a measurement the closed speaker "
+            "does not allow. Risk: animations may run slower than planned")
+
+
+class ReleaseChecklistTest(unittest.TestCase):
+    """release_approval.py and docs/hardware/hardware-test.md's release checklist."""
+
+    def approve(self, cell: str) -> subprocess.CompletedProcess[str]:
+        """Run release_approval.py on passing reports for SoundTap-1.0.0.stu, the ST20 checklist cell being cell."""
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        (tmp / "SoundTap-1.0.0.stu").write_bytes(ASSET)
+        write_reports(tmp / "reports")
+        (tmp / "hardware-test.md").write_text(checklist(cell))
+        return subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/release_approval.py"),
+                               "--asset", str(tmp / "SoundTap-1.0.0.stu"), "--reports", str(tmp / "reports"),
+                               "--checklist", str(tmp / "hardware-test.md")],
+                              check=False, capture_output=True, text=True)
+
+    def test_an_accepted_row_is_listed_apart_and_never_as_passed(self) -> None:
+        """A row not tested for 1.0 with its date, reason and risk is approved, and shown as not tested."""
+        done = self.approve(ACCEPTED)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("passed their checks on SoundTap-1.0.0.stu, except 1 checklist cells NOT TESTED for 1.0", done.stdout)
+        self.assertIn("NOT TESTED st20 'ST20 panel screens, measured', accepted 2026-12-29: the frame times", done.stdout)
+        self.assertNotIn("passed on SoundTap-1.0.0.stu\n", done.stdout)
+        cell = ra.validate_checklist(checklist(ACCEPTED), "1.0")
+        self.assertEqual([(c.model, c.date, c.risk) for c in cell],
+                         [("st20", "2026-12-29", "animations may run slower than planned")])
+
+    def test_an_open_row_is_refused(self) -> None:
+        """An open cell refuses the approval, whatever the reports say."""
+        for cell in ("open", "open: partial, on 0.1.0-alpha.54"):
+            with self.subTest(cell=cell):
+                done = self.approve(cell)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("RELEASE APPROVAL REJECT: 1 release checklist cells are open: st20 'ST20 panel screens, measured'",
+                              done.stderr)
+
+    def test_an_accepted_row_needs_its_reason_risk_date_and_release(self) -> None:
+        """A cell not tested without a reason, a risk or a date, or for another release, is refused."""
+        for cell in ("not tested for 1.0, accepted 2026-12-29: Risk: animations may run slower",
+                     "not tested for 1.0, accepted 2026-12-29: . Risk: animations may run slower",
+                     "not tested for 1.0, accepted 2026-12-29: no measurement possible",
+                     "not tested for 1.0, accepted 2026-12-29: no measurement possible. Risk:",
+                     "not tested for 1.0: no measurement possible. Risk: slower animations",
+                     "not tested for 1.0, accepted 2026-13-45: no measurement possible. Risk: slower animations",
+                     "not tested",
+                     ACCEPTED.replace("for 1.0", "for 0.9")):
+            with self.subTest(cell=cell):
+                done = self.approve(cell)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("RELEASE APPROVAL REJECT: ", done.stderr)
+                self.assertNotIn("RELEASE APPROVAL OK", done.stdout)
+
+    def test_the_hardware_tests_rows_not_tested_are_well_formed(self) -> None:
+        """Every cell of the real checklist that is not tested names 1.0, a date, a reason and a risk."""
+        text = (ROOT / "docs/hardware/hardware-test.md").read_text()
+        passed = re.sub(r"\| open[^|]*", "| 1.0.0 sha256:1a2b3c4d 2026-12-30 ", text)
+        rows = {(c.model, c.row.split(",")[0].split(":")[0]) for c in ra.validate_checklist(passed, "1.0")}
+        self.assertEqual(rows, {("st20", "ST20 boot frame (ADR 0131)"), ("st20", "ST20 panel screens"),
+                                *((m, "Newer SoundTap release from the Updates page") for m in ra.MODELS)})
+
+
 class SignReleaseTests(unittest.TestCase):
     """sign-release.sh against stubbed gh and sign.sh."""
 
@@ -147,6 +225,9 @@ esac
         shutil.copytree(ROOT / "os/support", tmp / "os/support")
         (tools / "__init__.py").touch()
         (tmp / "os/board").mkdir(parents=True)
+        # release_approval.py reads the release checklist beside the tools (ReleaseChecklistTest).
+        (tmp / "docs/hardware").mkdir(parents=True)
+        (tmp / "docs/hardware/hardware-test.md").write_text(PASSED_CHECKLIST)
         shutil.copy(ROOT / "os/board/nand-geometry.json", tmp / "os/board")
         signed = tmp / "sign.log"
         signed_files = tmp / "signed-files.log"

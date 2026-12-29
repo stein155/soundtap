@@ -753,6 +753,16 @@ the BCO checks (`bco-network`, `bco-stock-payloads`); the ST300 report the sound
 link (`soundbar-link`), the TV input (`tv-input`) and the bass module (`bass-module`). A report
 records what was tested; it never authorises a hardware action.
 
+`release_approval.py` also reads the [release checklist](docs/hardware/hardware-test.md#release-checklist-per-model)
+of the checkout it runs in, the `main` that `sign.yml` signs from, and refuses while any cell
+of it is `open`. A row can stay out of a release only by a cell in this form:
+`not tested for 1.0, accepted 2026-12-29: <reason>. Risk: <risk>`, for the release's first two
+numbers. Without the release, the date, the reason or the risk it is refused too. Such a cell is
+no pass: the approval prints the checks as passed except those cells, each listed as
+`NOT TESTED` with its reason and risk, and a report's check covers only what was run. For 1.0
+three rows are not tested: the ST20 boot frame with an injected VDD3 write fault, the ST20
+panel's frame timing, and the update from the release itself to a later one on every model.
+
 An untested model ([ADR 0146](docs/decisions/0146-untested-models-in-the-ordinary-package.md)) and a preview have no
 report, and `release_approval.py` knows no such model: a release goes out without one, and its
 notes say that these models were not tested. An owner's approval on the speaker is not a report.

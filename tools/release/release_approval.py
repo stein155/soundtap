@@ -11,17 +11,25 @@ and unchanged. The WLA report also carries its RF configuration evidence. The WL
 route (dropped 2026-12-01), so its set has no usb-recovery check: it goes back with
 soundtap-recovery over ROM USB.
 
+The release checklist in docs/hardware/hardware-test.md must agree: no cell of it may be open.
+A cell may say that its row was not tested for this release, with the date that was accepted,
+the reason and the risk (`not tested for 1.0, accepted 2026-12-29: <reason>. Risk: <risk>`).
+Such a cell is never a pass: the approval lists it apart.
+
 A report records what was tested; it never authorises a hardware action. Making the tests
 happen is the maintainer's call, and signing stays a separate, local step.
 
-    release_approval.py --asset Update-soundtap.stu --reports DIR
+    release_approval.py --asset SoundTap-X.Y.Z.stu --reports DIR [--checklist hardware-test.md]
 """
 
 import argparse
 import datetime
 import json
+import re
 import sys
+import textwrap
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hardware_evidence as hw
@@ -137,19 +145,101 @@ def validate(asset: Path, reports: Path) -> None:
                               release_gate.Evidence(hardware=True, wla_rf_config=model == "wla"))
 
 
+CHECKLIST = Path(__file__).resolve().parents[2] / "docs/hardware/hardware-test.md"
+CHECKLIST_HEADING = "## Release checklist per model"
+CHECKLIST_COLUMNS = {"WLA": "wla", "ST10": "st10", "ST20": "st20", "ST300": "st300"}
+NOT_TESTED = re.compile(r"not tested for (?P<release>\d+\.\d+), accepted (?P<date>\d{4}-\d{2}-\d{2}): "
+                        r"(?P<reason>.*?)\s*\bRisk: (?P<risk>.*)", re.DOTALL)
+OPEN_SHOWN = 5  # open cells named in the refusal
+ASSET_RELEASE = re.compile(r"SoundTap-(\d+)\.(\d+)\.\d+(?:-[0-9A-Za-z.]+)?\.stu")
+
+
+class NotTested(NamedTuple):
+    """A checklist cell whose row was not tested for this release, and accepted so."""
+
+    model: str
+    row: str
+    date: str
+    reason: str
+    risk: str
+
+
+def cells(line: str) -> list[str]:
+    """Split one markdown table line into its cells."""
+    return [cell.strip() for cell in line.strip().strip("|").split(" | ")]
+
+
+def validate_checklist(text: str, release: str | None) -> list[NotTested]:
+    """Raise ValueError if a release checklist cell is open; return the cells not tested and accepted.
+
+    release is the release's major.minor (1.0 for 1.0.0); a cell not tested must name it.
+    """
+    if CHECKLIST_HEADING not in text:
+        msg = f"the hardware test has no '{CHECKLIST_HEADING}'"
+        raise ValueError(msg)
+    section = text.split(CHECKLIST_HEADING, 1)[1].split("\n## ", 1)[0]
+    lines = [line for line in section.splitlines() if line.startswith("|")]
+    head = cells(lines[0]) if lines else []
+    if not head or any(name not in CHECKLIST_COLUMNS for name in head[1:]):
+        msg = f"the release checklist's columns are not {', '.join(CHECKLIST_COLUMNS)}: {head}"
+        raise ValueError(msg)
+    models = [CHECKLIST_COLUMNS[name] for name in head[1:]]
+    open_cells, not_tested = [], []
+    for line in lines[2:]:
+        row, *values = cells(line)
+        name = textwrap.shorten(row, 80, placeholder="...")
+        if len(values) != len(models):
+            msg = f"release checklist row '{name}' has {len(values)} model cells, not {len(models)}"
+            raise ValueError(msg)
+        for model, cell in zip(models, values, strict=True):
+            if cell.lower().startswith("open"):
+                open_cells.append(f"{model} '{name}'")
+            elif cell.lower().startswith("not tested"):
+                not_tested.append(accepted(cell, model, name, release))
+    if open_cells:
+        more = f" and {len(open_cells) - OPEN_SHOWN} more" if len(open_cells) > OPEN_SHOWN else ""
+        msg = f"{len(open_cells)} release checklist cells are open: " + "; ".join(open_cells[:OPEN_SHOWN]) + more
+        raise ValueError(msg)
+    return not_tested
+
+
+def accepted(cell: str, model: str, row: str, release: str | None) -> NotTested:
+    """Read a cell not tested; raise ValueError unless it names this release, a date, a reason and a risk."""
+    found = NOT_TESTED.fullmatch(cell)
+    if not found or not found["reason"].strip(" .") or not found["risk"].strip(" ."):
+        msg = (f"{model} '{row}': a row not tested says 'not tested for X.Y, accepted YYYY-MM-DD: "
+               f"<reason>. Risk: <risk>', not '{cell[:80]}'")
+        raise ValueError(msg)
+    if found["release"] != release:
+        msg = f"{model} '{row}' was accepted untested for {found['release']}, not for this release ({release})"
+        raise ValueError(msg)
+    datetime.date.fromisoformat(found["date"])
+    return NotTested(model, row, found["date"], found["reason"].strip(), found["risk"].strip())
+
+
 def main() -> None:
     """Check the reports given on the command line and report the approval."""
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--asset", required=True, type=Path)
     parser.add_argument("--reports", required=True, type=Path)
+    parser.add_argument("--checklist", type=Path, default=CHECKLIST)
     args = parser.parse_args()
+    found = ASSET_RELEASE.fullmatch(args.asset.name)
+    release = f"{found[1]}.{found[2]}" if found else None
     try:
         validate(args.asset, args.reports)
+        not_tested = validate_checklist(args.checklist.read_text(encoding="utf-8"), release)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         msg = f"RELEASE APPROVAL REJECT: {error}"
         raise SystemExit(msg) from error
-    print(f"RELEASE APPROVAL OK: ST10, ST20, WLA and ST300 passed on {args.asset.name}")
+    if not not_tested:
+        print(f"RELEASE APPROVAL OK: ST10, ST20, WLA and ST300 passed on {args.asset.name}")
+        return
+    print(f"RELEASE APPROVAL OK: ST10, ST20, WLA and ST300 passed their checks on {args.asset.name}, "
+          f"except {len(not_tested)} checklist cells NOT TESTED for {release} and accepted so:")
+    for cell in not_tested:
+        print(f"  NOT TESTED {cell.model} '{cell.row}', accepted {cell.date}: {cell.reason} Risk: {cell.risk}")
 
 
 if __name__ == "__main__":
