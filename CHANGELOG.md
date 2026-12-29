@@ -7,12 +7,57 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
-### Added
+## [v1.0.0] - 2026-12-31
+
+### What this release is
+
+- SoundTap 1.0.0 is the first stable release, after 57 alphas. It replaces Bose's software on
+  the speaker, so the speaker keeps working without Bose's app and cloud, with no account.
+- This exact package passed the release hardware test on the SoundTouch 10, the SoundTouch 20
+  Series I and II, the SoundTouch 300 and the Wireless Link adapter, except three rows that were
+  not tested for 1.0 (under Known limits): the four reports are in `releases/v1.0.0/` of the
+  repository. What runs on which model is on
+  [what works on which model](https://github.com/stein155/soundtap/blob/main/docs/owners/features.md).
+- A speaker on an alpha is offered 1.0.0 on its Updates page. A speaker on 1.0.0 or later is
+  never offered an alpha again; alphas stay test versions, marked *Pre-release* on GitHub.
+- From 1.0.0 the documented HTTP API (the reference at `soundtap.local/docs`) is stable: a route
+  or field is deprecated for at least one full minor release and 90 days before it goes
+  ([API stability](https://github.com/stein155/soundtap/blob/main/docs/owners/api-stability.md)).
+- From 1.0.0 the settings on the speaker survive every later update, and a release gets security
+  fixes as [SECURITY.md](https://github.com/stein155/soundtap/blob/main/SECURITY.md) says.
+
+### Known limits
+
+- The speaker's web page and API have no login: anyone on your network can control the speaker.
+  Use it on a network you trust.
+- The SoundTouch 20 Series III and the SoundTouch 30 install from this package but have not been
+  tested; SoundTap stays on them only once you say that sound and network work. The preview
+  models install only from the preview package and are not validated.
+- Playing along to AirPlay speakers of other makers, Cast devices and Bluetooth speakers is not
+  in the apps in 1.0. It works only through the HTTP API, and a restart of the speaker switches
+  those devices off. Your SoundTap speakers group with each other, and the Snapcast app or
+  snapclient can play along from the Group page.
+- Only SoundTap speakers group with each other, not speakers still on Bose's software. Keep
+  every speaker in a group on the same SoundTap version.
+- Bluetooth is not on the SoundTouch 20 Series I and II. The Wireless Link adapter has no
+  USB-stick recovery: it goes back over ROM USB with `soundtap-recovery`.
+- Wi-Fi: open, WEP, WPA and WPA2 networks. A network that allows only WPA3 does not work; a
+  mixed WPA2/WPA3 network joins over WPA2.
+- Spotify Connect needs Spotify Premium, and Spotify can refuse a search from the speaker; the
+  speaker's page then offers Spotify's own search.
+- Not tested for 1.0, with the reason and the risk in the
+  [release checklist](https://github.com/stein155/soundtap/blob/main/docs/hardware/hardware-test.md#release-checklist-per-model):
+  updating from 1.0.0 to a later release from the Updates page (no later release exists yet; a
+  speaker can always take one as a file), the SoundTouch 20's boot frame when a power regulator
+  write fails (needs a fault built into the boot loader), and the measured frame timing of the
+  SoundTouch 20's display (its screens were seen running smoothly).
+- The desktop apps are not signed yet: macOS and Windows ask once before the first start. There
+  is no iOS app.
+
+### Changed since 0.1.0-alpha.57
 
 - USB backup and rescue: every release now carries the rescue tool `soundtap-recovery`, ready to run, as `SoundTap-X.Y.Z-recovery-linux-x64.tar` for a Linux PC and `SoundTap-X.Y.Z-recovery-linux-arm64.tar` for a Raspberry Pi, with `SoundTap-X.Y.Z-recovery.SHA256SUMS` to check the download, its source and its SBOM. On a Mac, the program that talks to the speaker over USB is built from that source. See [Backing up a speaker over USB](docs/owners/usb-backup.md#getting-the-tool).
-
-### Fixed
-
+- Owner pages, website, web installer and Google Play listing: they no longer call SoundTap alpha software. The page has no login, installing replaces everything on the speaker, and some models are not tested yet; those warnings stay.
 - Apple Home: a speaker in standby keeps its tile with a station to start. Before, the tile could say the controls were not available after the speaker went to standby from AirPlay, was renamed or started up.
 - Spotify: what you start again right after turning the speaker off now plays. Before, it could stay paused without a word, because the speaker finished turning off only after Spotify had already started again.
 - Spotify: turning the speaker off, or picking another source, just as Spotify starts now sticks. Before, a Spotify preset or alarm that was still loading, or a song resumed on a phone, could now and then turn the speaker back on by itself, or take over from the radio or AirPlay, and play Spotify.
