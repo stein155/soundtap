@@ -7,6 +7,17 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.56] - 2026-12-29
+
+### Changed
+
+- Build logs now show SoundTouch model names and generations, making it easier to find the checks for your speaker.
+- Updated the libraries used for app navigation, text formatting and secure connections.
+
+### Fixed
+
+- This build includes the SoundTouch 20 and 30 display fixes described under alpha.55. We still need to confirm whether they clear the reported bands and dots on a SoundTouch 20 Series I.
+
 ## [v0.1.0-alpha.55] - 2026-12-28
 
 ### Removed
