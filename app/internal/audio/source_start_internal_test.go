@@ -340,3 +340,86 @@ func TestNewSourceStormDoesNotHang(t *testing.T) {
 		t.Fatal("Run did not stop after its context ended")
 	}
 }
+
+// realtimeHealth runs a Mixer on a source that comes in at real time, from a source switch
+// made before Run started, and reports its health after played. It runs twice on the same
+// Mixer, as the pump does after a sink error: only the first Run is the source's start.
+func realtimeHealth(t *testing.T, played time.Duration) (Health, Health) {
+	t.Helper()
+
+	var first, again Health
+
+	synctest.Test(t, func(t *testing.T) {
+		mixer := NewMixer(io.Discard, true)
+		mixer.SetPrebuffer(6 * time.Second) // the ST20's
+
+		// The switch while the pump rests in standby: no Run sees it as a flush.
+		mixer.NewSource()
+
+		run := func() Health {
+			ctx, cancel := context.WithCancel(t.Context())
+			busReader, busWriter := io.Pipe()
+			done, wrote := make(chan struct{}), make(chan struct{})
+
+			go func() { _ = mixer.Run(ctx, busReader); close(done) }()
+
+			// The writer is waited for too: one still asleep when the bubble ends is a
+			// goroutine synctest calls blocked.
+			go func() {
+				defer close(wrote)
+
+				block := pcm(blockFrames, 1000)
+
+				for ctx.Err() == nil {
+					_, err := busWriter.Write(block)
+					if err != nil {
+						return
+					}
+
+					time.Sleep(blockDuration)
+				}
+			}()
+
+			time.Sleep(played)
+
+			got := mixer.Health()
+
+			cancel()
+
+			_ = busWriter.Close()
+
+			<-done
+			<-wrote
+
+			return got
+		}
+
+		first = run()
+		again = run()
+	})
+
+	return first, again
+}
+
+// A source switch while the pump rested in standby started its source behind the full
+// prebuffer, 6 s on the ST20, and "source audio plays" was never logged: the Run that
+// woke after it had not seen its flush (WLA and ST20, 2026-12-29). It starts after half a
+// second, as a switch with the pump running does, and a Run restarted later does not
+// count the same source again.
+func TestSourceSwitchBeforeRunStartsAsANewSource(t *testing.T) {
+	t.Parallel()
+
+	first, again := realtimeHealth(t, 1500*time.Millisecond)
+
+	if first.NewSourceStarts != 1 {
+		t.Errorf("%d new-source starts after a switch before Run, want 1", first.NewSourceStarts)
+	}
+
+	if first.SourceBytes == 0 {
+		t.Error("nothing of a real-time source played 1.5 s after a switch before Run: it waits for the full prebuffer")
+	}
+
+	if again.NewSourceStarts != 1 {
+		t.Errorf("%d new-source starts after Run restarted, want still 1", again.NewSourceStarts)
+	}
+}
