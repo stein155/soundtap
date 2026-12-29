@@ -1364,3 +1364,28 @@ func TestWaitingDotsStepFitsTheSpeakersInt(t *testing.T) {
 		t.Errorf("steps %v in %d half seconds, want each dot once", seen, offlineDots)
 	}
 }
+
+// While the network card is written its screen moves on without a look at the link: the
+// write takes the BCO's netdevs away and back, and a link read that waits on that holds one
+// greeting on the panel (issue #27).
+func TestNetcardDoesNotReadTheLink(t *testing.T) {
+	t.Parallel()
+
+	start := time.Unix(1_000_000, 0)
+	past := start.Add(-time.Minute)
+	clock := bootClock{started: past, served: past, markEnd: past}
+	status := servingStatus()
+	status.NetCard = func() bool { return true }
+	status.Link = func() hw.Link {
+		t.Error("the link was read while the network card's screen shows")
+
+		return hw.LinkDown
+	}
+
+	for since := time.Duration(0); since < 3*time.Second; since += frameStep {
+		boot := clock.state(status, start.Add(since))
+		if _, _, key := bootOverlay(boot); !strings.HasPrefix(key, "netcard") {
+			t.Fatalf("key = %q at %v, want the network card's screen", key, since)
+		}
+	}
+}

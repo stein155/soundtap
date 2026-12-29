@@ -84,9 +84,24 @@ func RunBootScreen(ctx context.Context, disp *display.Manager, status BootStatus
 	quiet := quietTeller(status.Quiet)
 	defer quiet(false)
 
+	var looked time.Time
+
+	stallTold := false
+
 	for {
-		boot := clock.state(&status, time.Now())
+		now := time.Now()
+		boot := clock.state(&status, now)
 		quiet(boot.quiet)
+
+		// A look that comes this late left one greeting of the network card's screen up for
+		// longer than its turn: said once, so a photo of a stuck screen has a log line to go with it.
+		if gap := now.Sub(looked); boot.netcard >= 0 && !looked.IsZero() && gap > bootStall && !stallTold {
+			log.Warn("oled network card screen stalled", "for", gap.Round(time.Millisecond))
+
+			stallTold = true
+		}
+
+		looked = now
 
 		frame, fade, key := bootOverlay(boot)
 		if frame == nil {
@@ -166,8 +181,14 @@ func (c *bootClock) state(status *BootStatus, now time.Time) *bootState {
 	since := now.Sub(c.started)
 	booting := !status.Up() || since < bootScreenMinimum
 
+	writing := status.NetCard != nil && status.NetCard()
+
+	// The network card's screen outranks every screen the link picks, and its write takes the
+	// BCO's netdevs away and back: a look at the link then is of no use, and its netlink reads,
+	// every frame, can wait on the kernel while those netdevs change. Meanwhile the panel keeps
+	// one greeting (issue #27).
 	link := hw.LinkDown
-	if !booting {
+	if !booting && !writing {
 		link = status.Link()
 	}
 
@@ -175,7 +196,6 @@ func (c *bootClock) state(status *BootStatus, now time.Time) *bootState {
 		c.online = true
 	}
 
-	writing := status.NetCard != nil && status.NetCard()
 	if !writing {
 		c.netcard = time.Time{}
 	} else if c.netcard.IsZero() {
@@ -271,6 +291,9 @@ const (
 	bootFill = 300 * time.Millisecond
 	// bootMarkFor is the whole of the bar's last fill and the mark, faded out at the end.
 	bootMarkFor = bootFill + time.Duration(screen.BootMarkFor*float64(time.Second))
+	// bootStall is how late a look at the network card's screen may come before it is logged
+	// as stalled: about a greeting's turn (screen.Netcard), well past the slowest bootSleep.
+	bootStall = 2 * time.Second
 	// frameStep is an animation's frame: a new key, and so a new frame, at most this often.
 	frameStep = 50 * time.Millisecond
 	// setupPage is how long each page of the setup screen shows, setupPages how many there are,

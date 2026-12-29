@@ -10,6 +10,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Changed
 
 - Support bundle, SoundTouch 20 and 30: it now names the display settings the speaker's hardware selected at start-up, so a report about the display can be checked without opening the speaker.
+### Fixed
+
+- SoundTouch 20: while the speaker writes its network card after the first install, the display no longer checks the network on every frame, a check that could hold one greeting on screen instead of going through them. If that screen stops moving on anyway, the speaker's log now says so once.
 
 ## [v0.1.0-alpha.56] - 2026-12-29
 
