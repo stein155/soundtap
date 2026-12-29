@@ -487,6 +487,25 @@ class ReleaseAllTest(unittest.TestCase):
         # Then the version check still holds the tag to that commit's os/VERSION.
         self.assertLess(block.index("ref: ${{ steps.commit.outputs.sha }}"), block.index('test "$TAG" = "v$version"'))
 
+    def test_a_play_dispatch_builds_the_releases_commit(self) -> None:
+        """play.yml by dispatch: main moved on after v1.0.0, the bundle is built from v1.0.0's commit."""
+        block = job_of(play, "bundle")
+        step = block.split("- name: A dispatch builds the newest release's own commit\n", 1)[1]
+        self.assertIn("        if: inputs.version == ''\n", step.split("run: |", 1)[0])
+        self.assertLess(block.index("A dispatch builds"), block.index("Build the app bundle"))
+        script = textwrap.dedent(step.split("run: |\n", 1)[1].split("\n      - ", 1)[0])
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        git = ["git", "-C", str(tmp), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", "init", "-q", str(tmp)], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "release"], check=True)
+        subprocess.run([*git, "tag", "v1.0.0"], check=True)
+        released = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "main moves on"], check=True)
+        subprocess.run(["bash", "-e", "-c", script], cwd=tmp, check=True, capture_output=True)
+        self.assertEqual(subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout,
+                         released)
+
     def test_the_msix_version_rises_with_the_release(self) -> None:
         """msix-version.sh: four parts of at most 65535, first not 0, last 0, rising as Play's versionCode does."""
         script = root / "app/desktop/scripts/msix-version.sh"
@@ -1066,11 +1085,14 @@ class ReleaseGuardTest(unittest.TestCase):
 class DesktopUploadTest(unittest.TestCase):
     """desktop-upload.sh against a stubbed gh: what goes into a draft and into a published release."""
 
-    APPS = ("SoundTap-1.0.0-macos.dmg", "SoundTap-1.0.0-windows-x64.exe", "SoundTap-1.0.0-linux.AppImage")
+    APPS = ("SoundTap-1.0.0-macos.dmg", "SoundTap-1.0.0-windows-x64-setup.exe", "SoundTap-1.0.0-linux-x86_64.AppImage")
     SUMS = "SoundTap-1.0.0-desktop.SHA256SUMS"
 
-    def upload(self, *, draft: bool, have: dict[str, str], built: list[str]) -> tuple[subprocess.CompletedProcess[str], str]:
-        """Run it for v1.0.0 with the apps in built; have is the release's assets, name to content.
+    def upload(self, *, draft: bool, have: dict[str, str], built: list[str],
+               target: str = "c0ffee") -> tuple[subprocess.CompletedProcess[str], str]:
+        """Run it for v1.0.0 with the apps in built, of commit c0ffee; have is the release's assets, name to content.
+
+        target is the draft's commit.
 
         The stub gh refuses to upload over an asset without --clobber, as gh does. Return the run
         and the gh calls; self.release is the release's directory afterwards.
@@ -1091,6 +1113,7 @@ class DesktopUploadTest(unittest.TestCase):
             rel={self.release}
             case "$1 $2 $5" in
             "release view isDraft") echo {'true' if draft else 'false'} ;;
+            "release view targetCommitish") echo {target} ;;
             "release view assets") ls "$rel" ;;
             "release download "*) mkdir -p "$7" && cp "$rel/$5" "$7" ;;
             "release upload "*)
@@ -1104,7 +1127,7 @@ class DesktopUploadTest(unittest.TestCase):
             esac
             """))
         (bin_ / "gh").chmod(0o755)
-        env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}")
+        env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", GITHUB_SHA="c0ffee")
         done = subprocess.run(["sh", str(root / "tools/release/desktop-upload.sh"), "v1.0.0", str(out)],
                               check=False, env=env, capture_output=True, text=True)
         return done, log.read_text() if log.exists() else ""
@@ -1150,7 +1173,6 @@ class DesktopUploadTest(unittest.TestCase):
         self.assertEqual((self.release / self.APPS[1]).read_text(), "w\n")
         self.assertEqual(self.sums(), {self.APPS[1]: self.digest("w\n"), self.APPS[2]: self.digest("l\n"),
                                        self.APPS[0]: self.digest(f"{self.APPS[0]} bytes\n")})
-        self.assertEqual((self.release / self.SUMS).read_text().splitlines()[:2], sums.splitlines())
 
     def test_a_replaced_app_gets_one_line(self) -> None:
         """Published, macOS deleted by hand after a bad build: the new one replaces its stale line."""
@@ -1170,6 +1192,46 @@ class DesktopUploadTest(unittest.TestCase):
         self.assertEqual((self.release / self.APPS[0]).read_text(), "uploaded\n")
         self.assertEqual(self.sums()[self.APPS[0]], self.digest("uploaded\n"))
         self.assertEqual(set(self.sums()), set(self.APPS))
+
+    def test_a_kept_app_gets_the_digest_of_the_releases_copy(self) -> None:
+        """Published with an app whose line is stale (a run that failed before its checksum file)."""
+        sums = f"{self.digest('older')}  {self.APPS[1]}\n"
+        done, _ = self.upload(draft=False, have={self.APPS[1]: "newer", self.SUMS: sums}, built=list(self.APPS))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((self.release / self.APPS[1]).read_text(), "newer")
+        self.assertEqual(self.sums()[self.APPS[1]], self.digest("newer"))
+        done, calls = self.upload(draft=False, have={**dict.fromkeys(self.APPS, "x"), self.SUMS: sums},
+                                  built=list(self.APPS))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(self.sums(), dict.fromkeys(self.APPS, self.digest("x")))
+        self.assertEqual(calls.count("release upload"), 1)
+
+    def test_only_the_desktop_apps_go_in(self) -> None:
+        """Any other file the build left, a speaker package above all, fails the upload before it starts."""
+        for other in ("SoundTap-1.0.0.stu", "SoundTap-1.0.0.stu.sha256", self.SUMS, "SoundTap-1.0.0-macos.dmg.sig",
+                      "SoundTap-1.0.1-macos.dmg", "notes.txt", ".hidden"):
+            with self.subTest(other=other):
+                done, calls = self.upload(draft=True, have={"SoundTap-1.0.0.stu": "stu"}, built=[*self.APPS, other])
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn(f"{other} is not a desktop app of v1.0.0", done.stderr)
+                self.assertNotIn("release upload", calls)
+                self.assertEqual((self.release / "SoundTap-1.0.0.stu").read_text(), "stu")
+        names = [f"SoundTap-1.0.0-{s}" for s in ("macos.dmg", "windows-x64-setup.exe", "windows-x64.msix",
+                                                 "linux-x86_64.AppImage", "linux-amd64.deb")]
+        done, _ = self.upload(draft=True, have={}, built=names)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(set(self.sums()), set(names))
+        workflow = (root / ".github/workflows/desktop.yml").read_text()
+        for name in names:
+            self.assertIn(name.replace("1.0.0", "$VERSION"), workflow)
+
+    def test_a_draft_takes_only_apps_of_its_own_commit(self) -> None:
+        """A draft of another commit than the run's (a dispatch from main's newest) is refused."""
+        done, calls = self.upload(draft=True, have={self.APPS[0]: "old\n"}, built=list(self.APPS), target="deadbeef")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("the draft v1.0.0 is of deadbeef, these apps of c0ffee", done.stderr)
+        self.assertNotIn("release upload", calls)
+        self.assertEqual((self.release / self.APPS[0]).read_text(), "old\n")
 
     def test_a_published_release_with_every_app_is_left_alone(self) -> None:
         """Published with every app and its line already: nothing is uploaded."""
@@ -1288,7 +1350,7 @@ class SignWorkflowTest(unittest.TestCase):
         for step in sign_steps():
             self.assertNotIn("${{", step.get("run", ""), step.get("name"))
             for value in step["env"].values():
-                self.assertRegex(value, r"^\$\{\{ (inputs\.tag|github\.token|github\.repository|secrets\.\w+) \}\}$")
+                self.assertRegex(value, r"^\$\{\{ (inputs\.tag|inputs\.publish|github\.token|github\.repository|secrets\.\w+) \}\}$")
 
     def test_actions_are_pinned_by_commit(self) -> None:
         """Every action of every workflow is pinned by commit."""
@@ -1337,6 +1399,7 @@ class SignWorkflowTest(unittest.TestCase):
 		echo "file $SOUNDTAP_RELEASE_KEY_FILE"
 		echo "mode $(stat -c %a "$SOUNDTAP_RELEASE_KEY_FILE" 2>/dev/null || stat -f %Lp "$SOUNDTAP_RELEASE_KEY_FILE")"
 		echo "passin $SOUNDTAP_RELEASE_KEY_PASSIN"
+		echo "publishing $SOUNDTAP_PUBLISHING"
 		var=${{SOUNDTAP_RELEASE_KEY_PASSIN#env:}}
 		eval "[ \\"\\${{$var}}\\" = '{KEY_PHRASE}' ]" && echo "passphrase reaches openssl"
 		cmp -s "$SOUNDTAP_RELEASE_KEY_FILE" "$KEY_COPY" && echo "key intact"
@@ -1346,7 +1409,7 @@ exit {1 if fail else 0}
 """)
         stub.chmod(0o755)
         (tmp / "key-copy").write_text(key + "\n")
-        values = {"inputs.tag": tag, "github.token": "fixture-token",
+        values = {"inputs.tag": tag, "inputs.publish": "true" if publish else "false", "github.token": "fixture-token",
                   "github.repository": "fixture/soundtap",
                   "secrets.SOUNDTAP_RELEASE_KEY": key,
                   "secrets.SOUNDTAP_RELEASE_KEY_PASSPHRASE": KEY_PHRASE}
@@ -1411,6 +1474,8 @@ exit {1 if fail else 0}
         self.assertTrue(all(done.returncode == 0 for _, done in results), results)
         self.assertEqual([name for name, _ in results][-2:], ["Remove the release key", "Publish the signed draft"])
         self.assertTrue(log.endswith("args --publish v0.1.0-alpha.1\n"), log)
+        # The signing before it knows a publish follows: a .sig over other bytes is refused there.
+        self.assertIn("publishing true\n", log)
         self.assertEqual(list(temp.iterdir()), [])
 
     def test_a_failed_signature_removes_the_key_and_publishes_nothing(self) -> None:

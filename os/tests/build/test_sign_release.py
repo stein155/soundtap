@@ -53,7 +53,7 @@ def sha(data: bytes) -> str:
 
 
 def write_reports(d: Path, asset_sha: str | None = None, fail: tuple[str, str] | None = None,
-                  skip: str | None = None) -> None:
+                  skip: str | None = None, asset: str = "SoundTap-1.0.0.stu") -> None:
     """Write a passing report per model into d, except skip, with fail's check failed."""
     asset_sha = asset_sha or sha(ASSET)
     d.mkdir(parents=True, exist_ok=True)
@@ -70,7 +70,7 @@ def write_reports(d: Path, asset_sha: str | None = None, fail: tuple[str, str] |
             checks[fail[1]] = "fail"
         report = {
             "schema_version": 2, "target": model, "completed_at": "2026-10-24T12:00:00Z",
-            "artifact": {"name": "SoundTap-1.0.0.stu", "sha256": asset_sha},
+            "artifact": {"name": asset, "sha256": asset_sha},
             "device": spec["device"], "checks": checks, "evidence": evidence,
         }
         (d / f"hardware-{model}.json").write_text(json.dumps(report))
@@ -90,6 +90,8 @@ class RunOptions(TypedDict, total=False):
     draft: bool
     preview: str
     preview_sig: str | None
+    reserve: str
+    publishing: bool
 
 
 PASSED_CHECKLIST = """## Release checklist per model
@@ -112,15 +114,16 @@ ACCEPTED = ("not tested for 1.0, accepted 2026-12-29: the frame times need a mea
 class ReleaseChecklistTest(unittest.TestCase):
     """release_approval.py and docs/hardware/hardware-test.md's release checklist."""
 
-    def approve(self, cell: str) -> subprocess.CompletedProcess[str]:
-        """Run release_approval.py on passing reports for SoundTap-1.0.0.stu, the ST20 checklist cell being cell."""
+    def approve(self, cell: str, asset: str = "SoundTap-1.0.0.stu", text: str | None = None,
+                ) -> subprocess.CompletedProcess[str]:
+        """Run release_approval.py on passing reports for asset, the ST20 checklist cell being cell (or text)."""
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
-        (tmp / "SoundTap-1.0.0.stu").write_bytes(ASSET)
-        write_reports(tmp / "reports")
-        (tmp / "hardware-test.md").write_text(checklist(cell))
+        (tmp / asset).write_bytes(ASSET)
+        write_reports(tmp / "reports", asset=asset)
+        (tmp / "hardware-test.md").write_text(checklist(cell) if text is None else text)
         return subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/release_approval.py"),
-                               "--asset", str(tmp / "SoundTap-1.0.0.stu"), "--reports", str(tmp / "reports"),
+                               "--asset", str(tmp / asset), "--reports", str(tmp / "reports"),
                                "--checklist", str(tmp / "hardware-test.md")],
                               check=False, capture_output=True, text=True)
 
@@ -128,21 +131,73 @@ class ReleaseChecklistTest(unittest.TestCase):
         """A row not tested for 1.0 with its date, reason and risk is approved, and shown as not tested."""
         done = self.approve(ACCEPTED)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertIn("passed their checks on SoundTap-1.0.0.stu, except 1 checklist cells NOT TESTED for 1.0", done.stdout)
+        self.assertIn("passed their checks on SoundTap-1.0.0.stu, except 1 checklist cells NOT TESTED for 1.0.0", done.stdout)
         self.assertIn("NOT TESTED st20 'ST20 panel screens, measured', accepted 2026-12-29: the frame times", done.stdout)
         self.assertNotIn("passed on SoundTap-1.0.0.stu\n", done.stdout)
-        cell = ra.validate_checklist(checklist(ACCEPTED), "1.0")
+        cell = ra.validate_checklist(checklist(ACCEPTED), "1.0.0")
         self.assertEqual([(c.model, c.date, c.risk) for c in cell],
                          [("st20", "2026-12-29", "animations may run slower than planned")])
 
-    def test_an_open_row_is_refused(self) -> None:
-        """An open cell refuses the approval, whatever the reports say."""
-        for cell in ("open", "open: partial, on 0.1.0-alpha.54"):
+    def test_only_a_pass_n_a_or_an_accepted_row_passes(self) -> None:
+        """Every cell that is not n/a, a pass naming its build, or accepted in the exact form counts as open."""
+        for cell in ("open", "open: partial, on 0.1.0-alpha.54", "`open`", "**open**", "(open)", "still open", "",
+                     "?", "TODO", "pending", "2026-12-23", "pass", "fail 1.0.0 sha256:1a2b3c4d 2026-12-30", "FAILED",
+                     "untested", "skipped for 1.0: no time", "not-tested", "not\u00a0tested for 1.0",
+                     "*not tested for 1.0*", "accepted untested for 1.0", "never tested", "n/a!",
+                     "1.0.0 sha256:1a2b3c4 2026-12-30", "1.0.0 2026-12-30",
+                     "candidate build of ced8d54c (alpha.54 plus the ST20 AUX fix) 2026-12-27"):
             with self.subTest(cell=cell):
                 done = self.approve(cell)
                 self.assertNotEqual(done.returncode, 0)
-                self.assertIn("RELEASE APPROVAL REJECT: 1 release checklist cells are open: st20 'ST20 panel screens, measured'",
-                              done.stderr)
+                self.assertIn("RELEASE APPROVAL REJECT: 1 release checklist cells are open", done.stderr)
+                self.assertIn("st20 'ST20 panel screens, measured'", done.stderr)
+        for cell in ("n/a", "n/a (no AUX)", "0.1.0-alpha.54 sha256:35107293 2026-12-27 (a hand test)",
+                     "1.0.0 sha256:1a2b3c4d 2026-12-30"):
+            with self.subTest(cell=cell):
+                done = self.approve(cell)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertIn("passed on SoundTap-1.0.0.stu\n", done.stdout)
+
+    def test_the_checklist_table_is_read_whole_or_refused(self) -> None:
+        """The heading once as a line, the exact header, a row, and no table-like line it skips."""
+        row = "| ST20 panel screens, measured | n/a | n/a | open | n/a |\n"
+        refused = {
+            "row indented": PASSED_CHECKLIST + " " + row,
+            "row without its leading pipe": PASSED_CHECKLIST + row.removeprefix("| "),
+            "no rows": PASSED_CHECKLIST.rsplit("| Install", 1)[0],
+            "header alone": PASSED_CHECKLIST.split("|---")[0],
+            "models missing": PASSED_CHECKLIST.replace("| ST10 | ST20 | ST300 |", "|").replace(
+                " | 1.0.0 sha256:1a2b3c4d 2026-12-30 |\n", " |\n"),
+            "a model twice": PASSED_CHECKLIST.replace("| ST10 |", "| WLA |"),
+            "an earlier ### section": "### Release checklist per model (old)\n\n" + PASSED_CHECKLIST.split("\n", 1)[1]
+                                      + "\n" + checklist("open"),
+            "the heading twice": PASSED_CHECKLIST + "\n" + checklist("open"),
+            "a second table": PASSED_CHECKLIST + "\nText.\n\n| Path | WLA |\n|---|---|\n| x | open |\n",
+            "no heading line": checklist("1.0.0 sha256:1a2b3c4d 2026-12-30").replace("## Release", "Release"),
+        }
+        for name, text in refused.items():
+            with self.subTest(name):
+                done = self.approve("", text=text)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("RELEASE APPROVAL REJECT: ", done.stderr)
+        done = self.approve("", text=PASSED_CHECKLIST + "\nText after the table.\n\n## Next\n\n" + row)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_an_alpha_is_signed_without_the_checklist(self) -> None:
+        """The checklist is for a release: an alpha's reports are checked, its open cells are not."""
+        done = self.approve("open", asset="SoundTap-1.0.0-alpha.1.stu")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("passed on SoundTap-1.0.0-alpha.1.stu", done.stdout)
+
+    def test_an_acceptance_names_its_release_or_its_line(self) -> None:
+        """A cell for 1.0 holds for 1.0.1; a cell for 1.0.0 holds for 1.0.0 only."""
+        line = checklist(ACCEPTED)
+        exact = checklist(ACCEPTED.replace("for 1.0,", "for 1.0.0,"))
+        self.assertEqual(len(ra.validate_checklist(line, "1.0.1")), 1)
+        self.assertEqual(len(ra.validate_checklist(exact, "1.0.0")), 1)
+        for text, version in ((exact, "1.0.1"), (line, "1.1.0"), (exact, "1.1.0")):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "accepted untested for"):
+                ra.validate_checklist(text, version)
 
     def test_an_accepted_row_needs_its_reason_risk_date_and_release(self) -> None:
         """A cell not tested without a reason, a risk or a date, or for another release, is refused."""
@@ -153,7 +208,8 @@ class ReleaseChecklistTest(unittest.TestCase):
                      "not tested for 1.0: no measurement possible. Risk: slower animations",
                      "not tested for 1.0, accepted 2026-13-45: no measurement possible. Risk: slower animations",
                      "not tested",
-                     ACCEPTED.replace("for 1.0", "for 0.9")):
+                     ACCEPTED.replace("for 1.0", "for 0.9"),
+                     ACCEPTED.replace("for 1.0", "for 1.0.1")):
             with self.subTest(cell=cell):
                 done = self.approve(cell)
                 self.assertNotEqual(done.returncode, 0)
@@ -161,12 +217,18 @@ class ReleaseChecklistTest(unittest.TestCase):
                 self.assertNotIn("RELEASE APPROVAL OK", done.stdout)
 
     def test_the_hardware_tests_rows_not_tested_are_well_formed(self) -> None:
-        """Every cell of the real checklist that is not tested names 1.0, a date, a reason and a risk."""
+        """Every cell of the real checklist that is not tested names 1.0.0 or 1.0, a date, a reason and a risk."""
         text = (ROOT / "docs/hardware/hardware-test.md").read_text()
         passed = re.sub(r"\| open[^|]*", "| 1.0.0 sha256:1a2b3c4d 2026-12-30 ", text)
-        rows = {(c.model, c.row.split(",")[0].split(":")[0]) for c in ra.validate_checklist(passed, "1.0")}
+        rows = {(c.model, c.row.split(",")[0].split(":")[0]) for c in ra.validate_checklist(passed, "1.0.0")}
         self.assertEqual(rows, {("st20", "ST20 boot frame (ADR 0131)"), ("st20", "ST20 panel screens"),
                                 *((m, "Newer SoundTap release from the Updates page") for m in ra.MODELS)})
+        # Only the measured frame rate stays accepted: the log of the panel's transfers is checked.
+        log = [ra.cells(r) for r in ra.checklist_rows(text) if "`oled: SPI transfer failed`" in r]
+        self.assertEqual([r[3] for r in log], ["open"])
+        # The update from the candidate to a newer release is accepted for 1.0.0, not for 1.0.1.
+        with self.assertRaisesRegex(ValueError, "Newer SoundTap release.*not for this release \\(1.0.1\\)"):
+            ra.validate_checklist(passed, "1.0.1")
 
 
 class SignReleaseTests(unittest.TestCase):
@@ -180,12 +242,14 @@ class SignReleaseTests(unittest.TestCase):
         preview: the preview package of an OS release, "same" (only its installer differs),
         "other" (a payload differs too), "missing", "extra" (a second -preview asset) or "stray" (a second package that is no preview).
         preview_sig is its .sig, by default the asset's statement over its bytes.
+        reserve is release.ReservePublicKey in the draft's commit; publishing sets SOUNDTAP_PUBLISHING.
         """
         publish = options.get("publish", False)
         sig = options.get("sig")
         draft = options.get("draft", True)
         preview = options.get("preview", "same")
         preview_sig = options.get("preview_sig")
+        reserve = options.get("reserve", "MCowBQYDK2VwAyEAreserve")
         tmp = Path(self.make_temp_dir())
         release = tmp / "release"
         release.mkdir()
@@ -213,7 +277,8 @@ class SignReleaseTests(unittest.TestCase):
         (bin_ / "gh").write_text(f"""#!/bin/sh
 echo "$*" >> {log}
 case "$1 $2" in
-"release view") echo {'true' if draft else 'false'} ;;
+"release view") if [ "$5" = targetCommitish ]; then echo c0ffee; else echo {'true' if draft else 'false'}; fi ;;
+"api -H") printf 'package release\n\nconst ReservePublicKey = "%s"\n' '{reserve}' ;;
 "release download") cp {release}/* "$5" ;;
 "repo view") echo stein155/soundtap ;;
 "release upload") for f; do case $f in */soundtouch*) cp "$f" {tmp}/up-$(basename "$f") ;; esac; done ;;
@@ -241,7 +306,8 @@ esac
         (tools / "release" / "feed_check.py").write_text(
             "import sys\n"
             f"open({str(tmp / 'feed_check.log')!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n")
-        env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}")
+        env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}",
+                   SOUNDTAP_PUBLISHING="true" if options.get("publishing") else "false")
         args = ["sh", str(tools / "release/sign-release.sh")]
         if publish:
             args.append("--publish")
@@ -424,6 +490,45 @@ esac
             done, published = self.run_sign("v1.0.0", None, publish=True, sig=sig)
             self.assertNotEqual(done.returncode, 0, name)
             self.assertFalse(published, name)
+
+    def test_a_release_needs_the_reserve_key_in_its_commit(self) -> None:
+        """No release that is not an alpha is signed or published while its commit has no reserve key."""
+        reports = Path(self.make_temp_dir())
+        write_reports(reports)
+        for publish in (False, True):
+            with self.subTest(publish=publish):
+                done, published = self.run_sign("v1.0.0", None if publish else reports, publish=publish,
+                                                sig=statement() if publish else None, reserve="")
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("release.ReservePublicKey is empty in c0ffee, the commit of v1.0.0", done.stderr)
+                self.assertIn("contents/app/internal/release/release.go?ref=c0ffee", self.calls)
+                self.assertFalse(published)
+                self.assertEqual(self.signed, "")
+        done, _ = self.run_sign("v1.0.0-alpha.1", None, reserve="")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("release.go", self.calls)
+
+    def test_before_a_publish_a_draft_is_signed_again_only_over_its_signed_bytes(self) -> None:
+        """sign.yml with publish: a .sig over other bytes refuses; a matching .sig or none signs."""
+        reports = Path(self.make_temp_dir())
+        write_reports(reports)
+        other = statement(data=b"the bytes that were signed")
+        for sig, preview_sig in ((other, None), (statement(), other)):
+            with self.subTest(sig=sig[:60]):
+                done, _ = self.run_sign("v1.0.0", reports, sig=sig, preview_sig=preview_sig, publishing=True)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("is not the bytes its .sig states", done.stderr)
+                self.assertEqual(self.signed, "")
+        for sig in (statement(), None):
+            with self.subTest(sig=sig and sig[:60]):
+                done, _ = self.run_sign("v1.0.0", reports, sig=sig, publishing=True)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(self.signed, "core production 1.0.0\n")
+        done, _ = self.run_sign("v1.0.0", reports, sig=other)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        # sign.yml sets it for a run with publish.
+        self.assertIn("          SOUNDTAP_PUBLISHING: ${{ inputs.publish }}\n",
+                      (ROOT / ".github/workflows/sign.yml").read_text())
 
     def test_publish_needs_a_draft(self) -> None:
         """Publishing needs a draft."""

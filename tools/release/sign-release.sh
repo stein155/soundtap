@@ -26,6 +26,12 @@
 # (core, production, the tag's version) over its own digest, only when stu_check.py finds
 # every byte after module 0 equal to the main asset's, whose reports cover those payloads.
 # --publish requires both statements.
+#
+# A release that is not an alpha is refused while release.ReservePublicKey is empty in the
+# commit it is made of (RELEASING.md, "Release keys"): a speaker trusts only the keys it was
+# installed with. With SOUNDTAP_PUBLISHING=true (sign.yml with publish) a package whose .sig is
+# already on the draft is signed again only when that .sig states these very bytes: bytes
+# replaced after the signing are refused, not signed.
 set -eu
 publish=
 if [ "${1:-}" = --publish ]; then
@@ -53,6 +59,18 @@ case ${version} in
 esac
 [ "$(gh release view "${tag}" --json isDraft -q .isDraft || true)" = true ] ||
 	{ echo "sign-release.sh: ${tag} is not a draft" >&2; exit 1; }
+repo=${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}
+if [ -z "${alpha}" ]; then
+	target=$(gh release view "${tag}" --json targetCommitish -q .targetCommitish)
+	reserve=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+		"repos/${repo}/contents/app/internal/release/release.go?ref=${target}" |
+		sed -n 's/^const ReservePublicKey = "\(.*\)"$/\1/p')
+	[ -n "${reserve}" ] || {
+		echo "sign-release.sh: release.ReservePublicKey is empty in ${target}, the commit of ${tag}:" \
+			"fill it in before a release (RELEASING.md, Release keys)" >&2
+		exit 1
+	}
+fi
 gh release download "${tag}" -D "${dir}"
 # shellcheck disable=SC2012 # release asset names are plain file names
 assets=$(cd "${dir}" && ls ./*.sha256 | sed 's|^\./||; s|\.sha256$||')
@@ -70,14 +88,20 @@ preview=${asset%.stu}-preview.stu
 (cd "${dir}" && sha256sum -c "${asset}.sha256")
 (cd "${dir}" && sha256sum -c "${preview}.sha256")
 
+# How ${1}.sig starts when it states these bytes as this release: the kind, production, the
+# tag's version.
+statement() {
+	hex=$(sha256sum "${dir}/$1" | cut -d ' ' -f 1)
+	echo "soundtap-package v1 kind=${kind} profile=production version=${version} sha256=${hex} sig="
+}
+
 if [ -n "${publish}" ]; then
 	# Publish only the draft that carries this release's own statements: the bytes the
 	# maintainer's speakers took, signed as this tag, the preview package's included.
 	for a in "${asset}" "${preview}"; do
 		[ -s "${dir}/${a}.sig" ] ||
 			{ echo "sign-release.sh: ${tag} has no ${a}.sig: sign it first" >&2; exit 1; }
-		hex=$(sha256sum "${dir}/${a}" | cut -d ' ' -f 1)
-		want="soundtap-package v1 kind=${kind} profile=production version=${version} sha256=${hex} sig="
+		want=$(statement "${a}")
 		case $(head -n 1 "${dir}/${a}.sig") in
 		"${want}"*) ;;
 		*) echo "sign-release.sh: ${a}.sig does not state ${kind} ${version} production for these bytes" >&2; exit 1 ;;
@@ -88,7 +112,7 @@ if [ -n "${publish}" ]; then
 	# and attached while the release is still a draft, so they go public with it, never later.
 	feeds="${dir}/feeds"
 	mkdir "${feeds}"
-	urlpath="${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}/releases/download/${tag}"
+	urlpath="${repo}/releases/download/${tag}"
 	python3 "${here}/mock_update_server.py" --serve "${dir}/${asset}" \
 		--write-index "${feeds}/soundtouch" --host https://github.com --urlpath "${urlpath}"
 	python3 "${here}/mock_update_server.py" --serve "${dir}/${preview}" --preview \
@@ -105,6 +129,20 @@ if [ -n "${publish}" ]; then
 	exit 0
 fi
 
+if [ "${SOUNDTAP_PUBLISHING:-}" = true ]; then
+	for a in "${asset}" "${preview}"; do
+		[ -e "${dir}/${a}.sig" ] || continue
+		want=$(statement "${a}")
+		case $(head -n 1 "${dir}/${a}.sig") in
+		"${want}"*) ;;
+		*)
+			echo "sign-release.sh: ${a} on ${tag} is not the bytes its .sig states: the draft changed" \
+				"after it was signed; refusing to sign it again before publishing" >&2
+			exit 1
+			;;
+		esac
+	done
+fi
 if [ -n "${alpha}" ] && [ -z "${reports}" ]; then
 	echo "sign-release.sh: ${tag} is an alpha: signing it WITHOUT the four hardware reports;" \
 		"it is published as a prerelease, never latest (ADR 0140)" >&2

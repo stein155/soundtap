@@ -12,7 +12,8 @@ name: Google Play
 # with track beta after it. Production is only ever a manual dispatch.
 #
 # The version is the latest vX.Y.Z tag (app.config.js), so a new release on Play needs a
-# new SoundTap release first: Play refuses a version code it already has. A caller passes
+# new SoundTap release first: Play refuses a version code it already has. A dispatch builds
+# that tag's own commit, not main's newest. A caller passes
 # the tag it releases as `version`, and this refuses to build another one. Before that tag
 # exists (the build beside the release), os/VERSION must name it, and it is tagged here only.
 #
@@ -94,6 +95,13 @@ jobs:
           fi
           have=$(git describe --tags --abbrev=0 --match 'v*')
           test "$have" = "$WANT" || { echo "the app would be $have, not $WANT: no tag $WANT in this checkout" >&2; exit 1; }
+      - name: A dispatch builds the newest release's own commit
+        if: inputs.version == ''
+        working-directory: .
+        run: |
+          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          git checkout -q --detach "refs/tags/$tag"
+          echo "building $tag at $(git rev-parse HEAD)"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22

@@ -87,11 +87,13 @@ jobs:
           test -n "$KEY" || { echo "the release environment has no SOUNDTAP_RELEASE_KEY" >&2; exit 1; }
           umask 077
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/release-key.pem"
+      # With publish, a draft whose bytes no longer match its .sig is refused, not signed again.
       - name: Sign the draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
+          SOUNDTAP_PUBLISHING: ${{ inputs.publish }}
           SOUNDTAP_RELEASE_KEY_PASSPHRASE: ${{ secrets.SOUNDTAP_RELEASE_KEY_PASSPHRASE }}
         run: |
           reports=()

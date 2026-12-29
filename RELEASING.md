@@ -55,7 +55,7 @@ tools/release/dry-run.sh SoundTap-X.Y.Z.stu <commit> SoundTap-X.Y.Z.cdx.json Sou
 ```
 
 It checks the version and the tag's [CHANGELOG section](#changelog), runs `stu_check.py accept` on the package, checks the
-hardware reports in this checkout's `releases/vX.Y.Z` with `release_approval.py`, as `sign.yml` does before it signs (a release needs them, an alpha's are checked when there), runs `os_cves.py` on the
+hardware reports in this checkout's `releases/vX.Y.Z` with `release_approval.py`, as `sign.yml` does before it signs (a release needs them and its [release checklist](docs/hardware/hardware-test.md#release-checklist-per-model); an alpha's reports are checked when there, its checklist is not), runs `os_cves.py` on the
 SBOM, verifies the `.sig` against `release.PublicKey` (its statement: kind `core`, profile `production`, this version and digest) and writes the static
 update feed into a temporary directory to check it. It never reads the private key and never
 contacts GitHub. Without an SBOM, a `.sig` or a release's `releases/vX.Y.Z` (check out `main` once the reports PR is merged, or copy the reports there), or while the commit's `release.ReservePublicKey`
@@ -264,9 +264,11 @@ approval of the `rollout` environment instead of a second dispatch:
    them: a failing desktop build never holds back the speaker release or the Android app
    (**Publish** and **Android app** below). When the build fails or is cancelled on one system (GitHub
    cancels a job no runner takes in time, as `macos-15` in 0.1.0-alpha.56), the apps of the other systems still go
-   in and the desktop job then fails, so the Store submission waits. *Re-run failed jobs* on that run, or a
-   dispatch of `desktop.yml` from `main` with the tag, adds the missing ones later. A dispatch for a published
-   release builds the commit of its tag, not `main`'s newest. If the release is published by then, its apps
+   in and the desktop job then fails, so the Store submission waits. While the release is a draft, only
+   *Re-run failed jobs* on that run adds the missing ones: `desktop-upload.sh` refuses apps for a draft that
+   were not built from the draft's own commit. Once it is published, *Re-run failed jobs* or a dispatch of
+   `desktop.yml` from `main` with the tag adds them; such a dispatch builds the commit of the tag, not
+   `main`'s newest. If the release is published by then, its apps
    are only added (`tools/release/desktop-upload.sh`): files it already has stay as they are, and the
    checksum file gains the new apps' lines.
 4. **Rollout.** The run summary lists the commands for the signed draft. Install it on your own
@@ -678,7 +680,8 @@ ever a repository secret, on a build host or in the repository.
 `release.ReservePublicKey` is an empty placeholder until the maintainer fills it in. It has
 to hold the reserve's public half before the first public release, because a speaker only
 trusts the keys of the software it was installed with. `dry-run.sh` reports an empty reserve
-as an incomplete step. On an offline machine:
+as an incomplete step, and `sign.yml` (`sign-release.sh`) refuses to sign or publish a release
+that is not an alpha while the reserve is empty in the commit of its draft. On an offline machine:
 
 ```sh
 openssl genpkey -algorithm ed25519 -out soundtap-reserve-key.pem
@@ -754,10 +757,12 @@ link (`soundbar-link`), the TV input (`tv-input`) and the bass module (`bass-mod
 records what was tested; it never authorises a hardware action.
 
 `release_approval.py` also reads the [release checklist](docs/hardware/hardware-test.md#release-checklist-per-model)
-of the checkout it runs in, the `main` that `sign.yml` signs from, and refuses while any cell
-of it is `open`. A row can stay out of a release only by a cell in this form:
-`not tested for 1.0, accepted 2026-12-29: <reason>. Risk: <risk>`, for the release's first two
-numbers. Without the release, the date, the reason or the risk it is refused too. Such a cell is
+of the checkout it runs in, the `main` that `sign.yml` signs from, for every release that is not
+an alpha. It takes a cell only as `n/a`, as a pass that starts with its build and date
+(`1.0.0 sha256:1a2b3c4d 2026-12-30`), or as a row not tested in this form:
+`not tested for 1.0.0, accepted 2026-12-29: <reason>. Risk: <risk>`, which names the release or
+its line (`1.0` for every 1.0.x). Any other cell, `open` included, and a not-tested cell without
+the release, the date, the reason or the risk refuse the release. A not-tested cell is
 no pass: the approval prints the checks as passed except those cells, each listed as
 `NOT TESTED` with its reason and risk, and a report's check covers only what was run. For 1.0
 three rows are not tested: the ST20 boot frame with an injected VDD3 write fault, the ST20
