@@ -634,12 +634,14 @@ func TestSetSource(t *testing.T) {
 
 // An AirPlay 2 sender tears its stream down on pause, and the stop that follows must keep
 // the session: releasing stops shairport-sync and drops the sender's connection. A stop
-// while playing still releases at once, and a pause nobody resumes releases after the hold.
+// while playing still releases after its short hold, and a pause nobody resumes releases
+// after the pause hold.
 func TestAirPlayStopWhilePausedKeepsSession(t *testing.T) {
 	t.Parallel()
 
 	srv, _, _ := newServerSrv(t)
 	srv.SetAirPlayPauseHoldForTest(50 * time.Millisecond)
+	srv.SetAirPlayStopHoldForTest(50 * time.Millisecond)
 	handler := srv.Handler()
 	post := func(body string) {
 		t.Helper()
@@ -673,10 +675,7 @@ func TestAirPlayStopWhilePausedKeepsSession(t *testing.T) {
 	}
 
 	post(`{"source":"AIRPLAY","event":"stop"}`)
-
-	if np := now(); np.Source != "STANDBY" {
-		t.Fatalf("stop while playing: source %q, want STANDBY", np.Source)
-	}
+	eventually(t, "stop while playing released", func() bool { return now().Source == "STANDBY" })
 
 	// Paused and never resumed: the hold ends and the amp is released.
 	post(`{"source":"AIRPLAY"}`)

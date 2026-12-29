@@ -167,8 +167,10 @@ line pointing at the bus config.
 
 ## C. Source lifecycle
 
-1. **Release** — TuneIn station playing → start AirPlay → stop AirPlay. Expect: standby;
-   an ended external session must not restart an interrupted stream unexpectedly.
+1. **Release** — TuneIn station playing → start AirPlay → stop AirPlay. Expect: standby
+   about 3 s after the sender disconnects while playing; an ended external session must not restart an interrupted
+   stream unexpectedly. A video sent from a phone or a browser plays the first time, and a
+   seek in it keeps the speaker on AirPlay.
 2. **Bluetooth link loss** — Bluetooth playing, then take the phone out of range. Expect: the
    source stays BLUETOOTH, paused; playback resumes when the phone is back, and the idle
    auto-off ends the wait. Standby from Bluetooth then wakes on Bluetooth, paused.

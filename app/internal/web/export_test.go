@@ -138,7 +138,14 @@ func (s *Server) SetNotificationClientForTest(client *http.Client) {
 // SetAirPlayPauseHoldForTest shortens how long a paused AirPlay session keeps the amp.
 func (s *Server) SetAirPlayPauseHoldForTest(d time.Duration) {
 	s.airplayHold.mu.Lock()
-	s.airplayHold.wait = d
+	s.airplayHold.pauseWait = d
+	s.airplayHold.mu.Unlock()
+}
+
+// SetAirPlayStopHoldForTest sets how long a playing AirPlay session keeps the amp after a stop.
+func (s *Server) SetAirPlayStopHoldForTest(d time.Duration) {
+	s.airplayHold.mu.Lock()
+	s.airplayHold.stopWait = d
 	s.airplayHold.mu.Unlock()
 }
 

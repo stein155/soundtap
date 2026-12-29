@@ -286,10 +286,11 @@ func (s *Server) sourceEvent(ctx context.Context, source, event string) bool {
 		}
 
 		// An AirPlay 2 sender tears its stream down when paused and sets it up again on
-		// resume, over the same connection. Releasing then stops shairport-sync, which
-		// ends the session (the iPhone shows the speaker gone) and clears the track.
-		if source == sourceAirPlay && s.airplayPaused(ctx) {
-			s.holdPausedAirPlay(ctx, source)
+		// resume, over the same connection, and a sender of video sound does so at the start
+		// and on a seek too. Releasing then stops shairport-sync, which ends the session (the
+		// sender reports the connection lost) and clears the track.
+		if source == sourceAirPlay {
+			s.holdAirPlay(ctx, source)
 
 			return true
 		}
@@ -349,16 +350,28 @@ func (s *Server) airplayPaused(ctx context.Context) bool {
 // ends. A sender that left for good while paused sends no further stop.
 const airplayPauseHold = 10 * time.Minute
 
-// airplayHold is the one pending release of a paused AirPlay session.
+// airplayStopHold is how long a playing AirPlay session keeps the amp after its stream ends,
+// for the sender to set the next one up. A sender that left sends no further begin.
+const airplayStopHold = 3 * time.Second
+
+// airplayHold is the one pending release of an AirPlay session whose stream ended.
 type airplayHold struct {
 	mu    sync.Mutex
 	timer *time.Timer
-	// wait is how long the hold lasts: airplayPauseHold unless a test shortened it.
-	wait time.Duration
+	// pauseWait and stopWait are airplayPauseHold and airplayStopHold unless a test
+	// shortened them.
+	pauseWait, stopWait time.Duration
+	// gen counts the holds set and cancelled: a release whose timer fired as the sender came
+	// back finds it changed and does not run. The release runs under mu, so a sender coming
+	// back waits for one already under way instead of being released just after its begin.
+	gen uint64
 }
 
-// set replaces the pending release with one that runs release after the hold.
-func (h *airplayHold) set(release func()) {
+// set replaces the pending release with one that runs release after the hold: the pause
+// hold when paused, else the stop hold.
+//
+//nolint:revive // flag-parameter: paused picks the hold
+func (h *airplayHold) set(paused bool, release func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -366,13 +379,29 @@ func (h *airplayHold) set(release func()) {
 		h.timer.Stop()
 	}
 
-	h.timer = time.AfterFunc(cmp.Or(h.wait, airplayPauseHold), release)
+	wait := cmp.Or(h.stopWait, airplayStopHold)
+	if paused {
+		wait = cmp.Or(h.pauseWait, airplayPauseHold)
+	}
+
+	h.gen++
+	gen := h.gen
+	h.timer = time.AfterFunc(wait, func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+
+		if h.gen == gen {
+			release()
+		}
+	})
 }
 
 // cancel drops the pending release: the sender is back, and a later pause arms its own.
 func (h *airplayHold) cancel() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
+	h.gen++
 
 	if h.timer != nil {
 		h.timer.Stop()
@@ -387,16 +416,17 @@ func (h *airplayHold) sourceCalled(source, event string) {
 	}
 }
 
-// holdPausedAirPlay releases source after airplayPauseHold unless the sender comes back
-// (cancelAirPlayHold) or another source took over.
-func (s *Server) holdPausedAirPlay(ctx context.Context, source string) {
+// holdAirPlay releases source after the hold unless the sender comes back (sourceCalled) or
+// another source took over; a session paused at its stop only while it is still paused.
+func (s *Server) holdAirPlay(ctx context.Context, source string) {
 	base := context.WithoutCancel(ctx) // the request ends long before the hold
+	paused := s.airplayPaused(ctx)
 
-	s.airplayHold.set(func() {
+	s.airplayHold.set(paused, func() {
 		ctx, cancel := context.WithTimeout(base, backendCallTimeout)
 		defer cancel()
 
-		if s.airplayPaused(ctx) {
+		if !paused || s.airplayPaused(ctx) {
 			s.releaseSource(ctx, source)
 		}
 	})
