@@ -29,10 +29,7 @@ const PublicKey = "3LMtYUZyymdQTtzj+5wUD8iFy8LioqDM2dHTUE25dUA="
 // the active one, that no release is signed with until the active key is retired. Every
 // speaker trusts it from the start, so a release signed with it reaches speakers in the
 // field when the active key is lost or leaked (RELEASING.md, "Release keys").
-//
-// PLACEHOLDER: empty until the maintainer generates the reserve key and fills in its public
-// half here (base64 of the raw 32 bytes, as PublicKey). Verification skips an empty key.
-const ReservePublicKey = ""
+const ReservePublicKey = "itqYsjU53D0jPcyKvjYTiF5gbc+8BKlcBBCGKgGHGXU="
 
 // PublicKeys are the keys a release asset may be signed with: the active and the reserve.
 func PublicKeys() []string { return []string{PublicKey, ReservePublicKey} }
