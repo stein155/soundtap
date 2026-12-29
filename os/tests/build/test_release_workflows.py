@@ -1208,8 +1208,9 @@ class DesktopUploadTest(unittest.TestCase):
 
     def test_only_the_desktop_apps_go_in(self) -> None:
         """Any other file the build left, a speaker package above all, fails the upload before it starts."""
-        for other in ("SoundTap-1.0.0.stu", "SoundTap-1.0.0.stu.sha256", self.SUMS, "SoundTap-1.0.0-macos.dmg.sig",
-                      "SoundTap-1.0.1-macos.dmg", "notes.txt", ".hidden"):
+        for other in ("SoundTap-1.0.0.stu", "SoundTap-1.0.0.stu.sha256", "SoundTap-1.0.0-macos.dmg.sig",
+                      "SoundTap-1.0.1-macos.dmg", "notes.txt", ".hidden",
+                      "SoundTap-1.0.0-macos.dmg SoundTap-1.0.0-linux-amd64.deb"):
             with self.subTest(other=other):
                 done, calls = self.upload(draft=True, have={"SoundTap-1.0.0.stu": "stu"}, built=[*self.APPS, other])
                 self.assertNotEqual(done.returncode, 0)

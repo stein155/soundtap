@@ -21,13 +21,16 @@ apps="${apps} SoundTap-${version}-linux-x86_64.AppImage SoundTap-${version}-linu
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cd "${dir}"
+rm -f "${sums}"
 set --
 for f in * .[!.]*; do
 	[ -e "${f}" ] || continue
-	case ${apps} in
-	*" ${f} "*) set -- "$@" "${f}" ;;
-	*) echo "desktop-upload.sh: ${f} is not a desktop app of ${tag}; nothing uploaded" >&2; exit 1 ;;
+	case ${f} in
+	*" "*) ;;
+	*) case ${apps} in *" ${f} "*) set -- "$@" "${f}"; continue ;; *) ;; esac ;;
 	esac
+	echo "desktop-upload.sh: ${f} is not a desktop app of ${tag}; nothing uploaded" >&2
+	exit 1
 done
 if [ $# -eq 0 ]; then
 	echo "no apps were built for ${tag}" >&2

@@ -62,9 +62,9 @@ esac
 repo=${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}
 if [ -z "${alpha}" ]; then
 	target=$(gh release view "${tag}" --json targetCommitish -q .targetCommitish)
-	reserve=$(gh api -H 'Accept: application/vnd.github.raw+json' \
-		"repos/${repo}/contents/app/internal/release/release.go?ref=${target}" |
-		sed -n 's/^const ReservePublicKey = "\(.*\)"$/\1/p')
+	keys=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+		"repos/${repo}/contents/app/internal/release/release.go?ref=${target}")
+	reserve=$(printf '%s\n' "${keys}" | sed -n 's/^const ReservePublicKey = "\(.*\)"$/\1/p')
 	[ -n "${reserve}" ] || {
 		echo "sign-release.sh: release.ReservePublicKey is empty in ${target}, the commit of ${tag}:" \
 			"fill it in before a release (RELEASING.md, Release keys)" >&2

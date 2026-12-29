@@ -141,7 +141,7 @@ class ReleaseChecklistTest(unittest.TestCase):
     def test_only_a_pass_n_a_or_an_accepted_row_passes(self) -> None:
         """Every cell that is not n/a, a pass naming its build, or accepted in the exact form counts as open."""
         for cell in ("open", "open: partial, on 0.1.0-alpha.54", "`open`", "**open**", "(open)", "still open", "",
-                     "?", "TODO", "pending", "2026-12-23", "pass", "fail 1.0.0 sha256:1a2b3c4d 2026-12-30", "FAILED",
+                     "?", "pending", "tbd", "2026-12-23", "pass", "fail 1.0.0 sha256:1a2b3c4d 2026-12-30", "FAILED",
                      "untested", "skipped for 1.0: no time", "not-tested", "not\u00a0tested for 1.0",
                      "*not tested for 1.0*", "accepted untested for 1.0", "never tested", "n/a!",
                      "1.0.0 sha256:1a2b3c4 2026-12-30", "1.0.0 2026-12-30",
