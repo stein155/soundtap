@@ -18,9 +18,9 @@ curl http://soundtap.local/api/devices
 curl http://soundtap.local/api/devices/{id}/now
 ```
 
-Alpha releases also answer the same routes without the id (`/api/now`), for whichever speaker
-happens to be behind the address. Do not build on that at `soundtap.local`: it ends there with
-1.0.0.
+The same routes also work without the id (`/api/now`), and keep working. At `soundtap.local`
+they answer for whichever speaker is behind the name at that moment, which can be another one
+after a restart. A script that must reach one particular speaker uses `/api/devices/{id}/…`.
 
 ## Finding out what a speaker offers
 

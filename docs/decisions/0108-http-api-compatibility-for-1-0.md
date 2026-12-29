@@ -36,8 +36,10 @@ is a diagnostic for people, not a format to parse.
 **One speaker, by its id.** The document names every route about one speaker as
 `/api/devices/{device}/…`, so a request means the same whichever speaker answers
 ([ADR 0145](0145-household-address-speakers-by-id.md)). The same routes without that prefix
-(`/api/now`, `/api/volume`) are not in the document: speakers use them among themselves, and
-before 1.0.0 `soundtap.local` still answers them for the speaker behind it.
+(`/api/now`, `/api/volume`) keep working, at a speaker's own address and through
+`soundtap.local`, where whichever speaker is behind the name at that moment answers. They are
+not in the document or the recorded contract only because the document names each route once,
+in its form with the id; a script that must reach one particular speaker uses that form.
 
 `POST /api/speaker/notify` accepts an `appKey` or `app_key`, in the JSON body or the query, and
 ignores it: clients written for Bose's SoundTouch API send one, and SoundTap keeps no Bose

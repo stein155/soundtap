@@ -22,8 +22,9 @@ Household routes (`/api/devices`, `/api/household/events`, `/api/stock`, the rad
 no id.
 
 **Routes without an id** are how speakers talk to each other, each at its own address, and stay.
-Through `soundtap.local` they work until 1.0.0 and are not in the reference; from 1.0.0 that name
-refuses them.
+Through `soundtap.local` they keep working too: there they answer for whichever speaker is behind
+the name at that moment. They are not in the reference; a script that must reach one particular
+speaker uses `/api/devices/{device}/…`.
 
 **No speaker is preferred.** The page lists speakers by name and remembers the one chosen last,
 by id, per browser or app. While that one is offline another stands in without replacing the
