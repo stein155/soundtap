@@ -264,11 +264,14 @@ approval of the `rollout` environment instead of a second dispatch:
    them: a failing desktop build never holds back the speaker release or the Android app
    (**Publish** and **Android app** below). When the build fails or is cancelled on one system (GitHub
    cancels a job no runner takes in time, as `macos-15` in 0.1.0-alpha.56), the apps of the other systems still go
-   in and the desktop job then fails, so the Store submission waits. While the release is a draft, only
-   *Re-run failed jobs* on that run adds the missing ones: `desktop-upload.sh` refuses apps for a draft that
-   were not built from the draft's own commit. Once it is published, *Re-run failed jobs* or a dispatch of
-   `desktop.yml` from `main` with the tag adds them; such a dispatch builds the commit of the tag, not
-   `main`'s newest. If the release is published by then, its apps
+   in and the desktop job then fails, so the Store submission waits. While the release is a draft,
+   *Re-run failed jobs* on that run adds the missing ones; a dispatch of `desktop.yml` from `main` with the
+   tag does so only while `main` is still the draft's commit: `desktop-upload.sh` refuses apps for a draft
+   that were not built from the draft's own commit. Once it is published, *Re-run failed jobs* or a
+   dispatch of `desktop.yml` from `main` with the tag adds them; such a dispatch builds the commit of the
+   tag, not `main`'s newest. When GitHub has no Apple-silicon runner for a long time, a dispatch can build
+   the same universal macOS app on Intel: `gh workflow run desktop.yml -f tag=vX.Y.Z -f macos-runner=macos-15-intel`
+   (a re-run keeps the runner of its run). If the release is published by then, its apps
    are only added (`tools/release/desktop-upload.sh`): files it already has stay as they are, and the
    checksum file gains the new apps' lines.
 4. **Rollout.** The run summary lists the commands for the signed draft. Install it on your own

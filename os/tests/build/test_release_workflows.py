@@ -487,6 +487,18 @@ class ReleaseAllTest(unittest.TestCase):
         # Then the version check still holds the tag to that commit's os/VERSION.
         self.assertLess(block.index("ref: ${{ steps.commit.outputs.sha }}"), block.index('test "$TAG" = "v$version"'))
 
+    def test_the_macos_runner_is_a_choice_of_a_dispatch(self) -> None:
+        """A dispatch can build the universal macOS app on Intel when no Apple-silicon runner comes."""
+        dispatch = desktop.split("  workflow_dispatch:\n", 1)[1].split("  workflow_call:\n", 1)[0]
+        self.assertIn("options: [macos-15, macos-15-intel]\n", dispatch)
+        self.assertIn("default: macos-15\n", dispatch)
+        self.assertNotIn("macos-runner", desktop.split("  workflow_call:\n", 1)[1].split("\npermissions:", 1)[0])
+        self.assertNotIn("macos-runner", release_all)
+        bundle = job_of(desktop, "bundle")
+        self.assertIn("- os: ${{ inputs.macos-runner || 'macos-15' }}\n            name: macos\n", bundle)
+        self.assertIn('lipo "app/desktop/src-tauri/target/$TARGET/release/SoundTap" -verify_arch arm64 x86_64', bundle)
+        self.assertIn('test "$GITHUB_REF" = refs/heads/main', job_of(desktop, "release"))
+
     def test_a_play_dispatch_builds_the_releases_commit(self) -> None:
         """play.yml by dispatch: main moved on after v1.0.0, the bundle is built from v1.0.0's commit."""
         block = job_of(play, "bundle")

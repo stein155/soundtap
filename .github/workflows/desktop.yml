@@ -45,6 +45,14 @@ on:
         required: false
         type: string
         default: ""
+      macos-runner:
+        # GitHub sometimes has no Apple-silicon runner for hours (0.1.0-alpha.56, 2026-12-29):
+        # the Intel one builds the same universal app.
+        description: "macOS runner: macos-15 (Apple silicon) or macos-15-intel"
+        required: false
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
   workflow_call:
     inputs:
       tag:
@@ -69,7 +77,7 @@ jobs:
       matrix:
         include:
           # One app for Apple silicon and Intel.
-          - os: macos-15
+          - os: ${{ inputs.macos-runner || 'macos-15' }}
             name: macos
             target: universal-apple-darwin
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
@@ -178,6 +186,13 @@ jobs:
           cat start.log
           test "$status" = 124 || { echo "SoundTap ended within 20 s, status $status" >&2; exit 1; }
           ! grep -q panicked start.log
+
+      # One app for Apple silicon and Intel, whichever runner built it.
+      - name: Universal app
+        if: matrix.name == 'macos'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: lipo "app/desktop/src-tauri/target/$TARGET/release/SoundTap" -verify_arch arm64 x86_64
 
       # The Store's package: SoundTap.exe, the manifest with this version and the tile icons of
       # `npx tauri icon`, packed by the Windows SDK's MakeAppx (this repository takes only
