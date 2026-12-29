@@ -13,6 +13,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
+- Apple Home: a speaker in standby keeps its tile with a station to start. Before, the tile could say the controls were not available after the speaker went to standby from AirPlay, was renamed or started up.
 - Spotify: what you start again right after turning the speaker off now plays. Before, it could stay paused without a word, because the speaker finished turning off only after Spotify had already started again.
 - Spotify: turning the speaker off, or picking another source, just as Spotify starts now sticks. Before, a Spotify preset or alarm that was still loading, or a song resumed on a phone, could now and then turn the speaker back on by itself, or take over from the radio or AirPlay, and play Spotify.
 

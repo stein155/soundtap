@@ -97,14 +97,16 @@ Alternatives that lost:
   During AirPlay playback the sending device shows and controls what plays (its own now playing,
   with play/pause, skip and the time bar), and volume from the AirPlay picker, Control Center and
   the phone's keys reaches the speaker.
-- SoundTap carries ten patches on shairport-sync for the tile (`os/package/soundtap-shairport-sync`,
+- SoundTap carries eleven patches on shairport-sync for the tile (`os/package/soundtap-shairport-sync`,
   the `apple-home` ones), about 460 added lines, most in `rtsp.c`; an upstream bump must
   re-apply them.
 - MRP is undocumented. Field numbers come from pyatv's published definitions; an iOS release
   can change what it asks for. The bridge acknowledges messages it does not know so iOS does not
   wait on them.
 - The bridge drops frames while shairport-sync is not reading the FIFO (AirPlay turned off);
-  it resends the flag each time shairport opens it.
+  it resends the flag each time shairport opens it. A restarted shairport-sync opens the FIFO
+  whose write end the bridge still holds, so the bridge watches for its last reader leaving
+  (`POLLERR`) and reopens; shairport-sync reads the FIFO only once `mdns_register` has returned.
 
 ## Code
 

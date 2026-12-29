@@ -27,8 +27,11 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/stein155/soundtap/app/internal/mediaremote"
 	"github.com/stein155/soundtap/app/internal/nowplaying"
+	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/safehttp"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
@@ -713,7 +716,7 @@ func (b *mrpBridge) queue(payload []byte) {
 // sends the relay flag first, as a restarted shairport-sync starts without it.
 func (b *mrpBridge) writePipe(ctx context.Context) {
 	for ctx.Err() == nil {
-		pipe, err := openMRPPipe()
+		pipe, err := openMRPPipe(mrpPipe)
 		if err != nil {
 			if !sleepCtx(ctx, mrpRetry) {
 				return
@@ -739,10 +742,15 @@ func (b *mrpBridge) drain(ctx context.Context, pipe *os.File) {
 
 	b.log.Info("home tile: shairport-sync reads the relay pipe")
 
+	gone, stop := readerGone(pipe)
+	defer stop()
+
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-gone:
+			return // reopen, so a restarted shairport-sync gets the flag first
 		case <-b.flagChanged:
 			if now := flagByte(b.relay.Load()); now != flag {
 				flag = now
@@ -761,18 +769,56 @@ func (b *mrpBridge) drain(ctx context.Context, pipe *os.File) {
 	}
 }
 
-// openMRPPipe creates the FIFO when missing and opens its write end once a reader has it.
-func openMRPPipe() (*os.File, error) {
-	err := syscall.Mkfifo(mrpPipe, mrpPipeMode)
+// readerGone returns a channel closed once pipe has no reader left. A restarted
+// shairport-sync opens the FIFO whose write end the bridge still holds, so no open of the
+// bridge's tells it, and a write may never come in standby: without this the new process
+// never got the flag. The wait is one blocking poll, no wake-ups; the returned func ends it.
+func readerGone(pipe *os.File) (<-chan struct{}, func()) {
+	done := make(chan struct{})
+
+	stopRead, stopWrite, err := os.Pipe()
+	if err != nil {
+		return done, func() {}
+	}
+
+	fds := []unix.PollFd{
+		{Fd: int32(pipe.Fd()), Events: 0},               //nolint:gosec // a file descriptor fits
+		{Fd: int32(stopRead.Fd()), Events: unix.POLLIN}, //nolint:gosec // a file descriptor fits
+	}
+
+	safego.Go("home tile reader watch", func() {
+		defer close(done)
+		defer stopRead.Close()
+
+		for {
+			// A FIFO's write end reports POLLERR while no reader has it open.
+			_, err := unix.Poll(fds, -1)
+			if !errors.Is(err, unix.EINTR) {
+				return
+			}
+		}
+	})
+
+	return done, func() {
+		_ = stopWrite.Close() // POLLHUP on stopRead ends the poll
+
+		<-done
+	}
+}
+
+// openMRPPipe creates the FIFO at path when missing and opens its write end once a reader
+// has it.
+func openMRPPipe(path string) (*os.File, error) {
+	err := syscall.Mkfifo(path, mrpPipeMode)
 	if err != nil && !errors.Is(err, os.ErrExist) {
 		return nil, fmt.Errorf("mkfifo: %w", err)
 	}
 
-	_ = os.Chmod(mrpPipe, mrpPipeMode) // umask
+	_ = os.Chmod(path, mrpPipeMode) // umask
 
 	// Non-blocking, the open fails at once (ENXIO) while nobody reads; then blocking writes
 	// so a frame larger than PIPE_BUF goes out whole.
-	pipeFD, err := syscall.Open(mrpPipe, syscall.O_WRONLY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+	pipeFD, err := syscall.Open(path, syscall.O_WRONLY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, fmt.Errorf("open: %w", err)
 	}
@@ -784,5 +830,5 @@ func openMRPPipe() (*os.File, error) {
 		return nil, fmt.Errorf("blocking: %w", err)
 	}
 
-	return os.NewFile(uintptr(pipeFD), mrpPipe), nil
+	return os.NewFile(uintptr(pipeFD), path), nil
 }

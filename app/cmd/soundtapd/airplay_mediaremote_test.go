@@ -7,10 +7,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -649,5 +653,59 @@ func TestHomeTileStandbyPresetGoesToThePairsLeader(t *testing.T) {
 	if !slices.Equal(forwarded, []string{"PRESET_1"}) || !spk.StatusSnapshot().Standby {
 		t.Fatalf("forwarded %v, standby %v; want PRESET_1 handed to the leader, this half in standby",
 			forwarded, spk.StatusSnapshot().Standby)
+	}
+}
+
+// A restarted shairport-sync opens the FIFO whose write end the bridge still holds, so the
+// bridge sees no new open. drain must return once the old reader left, without writing
+// anything, so writePipe reopens and sends the flag first; else the new process advertises
+// no relay flag in standby.
+func TestHomeTileWriterNoticesReaderLeaving(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "mrp")
+
+	err := syscall.Mkfifo(path, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	readerFD, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = syscall.SetNonblock(readerFD, false)
+	reader := os.NewFile(uintptr(readerFD), path)
+
+	pipe, err := openMRPPipe(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pipe.Close()
+
+	bridge := newBridge(&fakeTileSpeaker{}, nil, nil, nil, slog.New(slog.DiscardHandler))
+	bridge.relay.Store(true)
+
+	done := make(chan struct{})
+
+	go func() {
+		bridge.drain(t.Context(), pipe)
+		close(done)
+	}()
+
+	frame := make([]byte, mrpFrameHead+1)
+
+	_, err = io.ReadFull(reader, frame)
+	if err != nil || !bytes.Equal(frame, []byte{mrpFlag, 0, 0, 0, 1, 1}) {
+		t.Fatalf("first frame %x, %v; want the flag on", frame, err)
+	}
+
+	_ = reader.Close() // shairport-sync stops
+
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the writer kept a pipe nobody reads; a new shairport-sync would never get the flag")
 	}
 }

@@ -1,0 +1,98 @@
+From: SoundTap contributors
+Subject: [PATCH] Apple Home: read the relay flag once mdns_register returned
+
+The mrp_pipe thread started at the top of rtsp_listen_loop, before
+build_bonjour_strings and mdns_register. An 'F' frame read while
+mdns_register ran set home_mrp_local, but avahi_register had already
+copied the TXT records and config.mdns was not set yet, so mdns_update
+only logged "Can't mdns_update" and the speaker kept advertising
+without status flag 11 until the flag changed again; in standby it
+never does.
+
+The thread now starts after mdns_register. A frame that comes before
+the Avahi client runs has no entry group to update yet: avahi_update
+then only replaces the lists that register_service registers, instead
+of handing Avahi a NULL group.
+
+The FIFO is opened with O_CLOEXEC, so a sessioncontrol hook that
+outlives a stopped shairport-sync does not keep it open: soundtapd
+watches for the last reader leaving to send the flag to the next one.
+
+Upstream: SoundTap-specific
+
+diff --git a/mdns_avahi.c b/mdns_avahi.c
+index cdf8027..ab578bd 100644
+--- a/mdns_avahi.c
++++ b/mdns_avahi.c
+@@ -450,9 +450,10 @@ static int avahi_update(char **txt_records, char **secondary_txt_records) {
+       avahi_string_list_free(text_record_string_list);
+     if (*txt_records != NULL) {
+       text_record_string_list = avahi_string_list_new_from_array((const char **)txt_records, -1);
+-      err = avahi_entry_group_update_service_txt_strlst(
+-          group, selected_interface, AVAHI_PROTO_UNSPEC, 0, service_name, config.regtype, NULL,
+-          text_record_string_list);
++      if (group != NULL) // no group before the client runs: register_service takes the list
++        err = avahi_entry_group_update_service_txt_strlst(
++            group, selected_interface, AVAHI_PROTO_UNSPEC, 0, service_name, config.regtype, NULL,
++            text_record_string_list);
+       if (err != 0)
+         debug(1,
+               "avahi_entry_group_update_service_txt_strlst error \"%s\" updating primary txt "
+@@ -467,9 +468,10 @@ static int avahi_update(char **txt_records, char **secondary_txt_records) {
+     if (*secondary_txt_records != NULL) {
+       ap2_text_record_string_list =
+           avahi_string_list_new_from_array((const char **)secondary_txt_records, -1);
+-      err = avahi_entry_group_update_service_txt_strlst(
+-          group, selected_interface, AVAHI_PROTO_UNSPEC, 0, ap2_service_name, config.regtype2, NULL,
+-          ap2_text_record_string_list);
++      if (group != NULL)
++        err = avahi_entry_group_update_service_txt_strlst(
++            group, selected_interface, AVAHI_PROTO_UNSPEC, 0, ap2_service_name, config.regtype2,
++            NULL, ap2_text_record_string_list);
+       if (err != 0)
+         debug(1,
+               "avahi_entry_group_update_service_txt_strlst error \"%s\" updating secondary txt "
+diff --git a/rtsp.c b/rtsp.c
+index 8ddec9f..4fd0512 100644
+--- a/rtsp.c
++++ b/rtsp.c
+@@ -4610,7 +4610,9 @@ static void mrp_post_all(const uint8_t *data, uint32_t len) {
+ 
+ static void *mrp_pipe_thread(__attribute__((unused)) void *arg) {
+   while (1) {
+-    int fd = open(MRP_PIPE, O_RDONLY); // blocks until the writer opens it
++    // Not inherited by the sessioncontrol hooks: a hook that outlives this process would hold
++    // the FIFO open, and soundtapd would not see the reader go and resend the flag.
++    int fd = open(MRP_PIPE, O_RDONLY | O_CLOEXEC); // blocks until the writer opens it
+     if (fd < 0) {
+       sleep(5);
+       continue;
+@@ -4660,13 +4662,6 @@ void *rtsp_listen_loop(__attribute((unused)) void *arg) {
+ 
+   principal_conn = NULL; // the data structure representing the connection that has the player.
+ 
+-#ifdef CONFIG_AIRPLAY_2
+-  pthread_t mrp_thread;
+-  if (config.home_mrp_relay &&
+-      (named_pthread_create(&mrp_thread, NULL, &mrp_pipe_thread, NULL, "mrp_pipe") == 0))
+-    pthread_detach(mrp_thread);
+-#endif
+-
+   memset(&hints, 0, sizeof(hints));
+   hints.ai_family = AF_UNSPEC;
+   hints.ai_socktype = SOCK_STREAM;
+@@ -4771,6 +4766,14 @@ void *rtsp_listen_loop(__attribute((unused)) void *arg) {
+     mdns_register(t1, t2); // note that the dacp thread could still be using the mdns stuff after
+                            // all player threads have been terminated, so mdns_unregister can't be
+                            // in the rtsp_listen_loop cleanup.
++#ifdef CONFIG_AIRPLAY_2
++    // Only now: a relay flag read while mdns_register ran was lost, as the records were
++    // already copied and mdns_update had no backend yet.
++    pthread_t mrp_thread;
++    if (config.home_mrp_relay &&
++        (named_pthread_create(&mrp_thread, NULL, &mrp_pipe_thread, NULL, "mrp_pipe") == 0))
++      pthread_detach(mrp_thread);
++#endif
+     pthread_setcancelstate(oldState, NULL);
+     int acceptfd;
+     struct timeval tv;
