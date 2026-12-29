@@ -283,6 +283,9 @@ func (s *Server) writeDebugBoot(out *strings.Builder) {
 	fmt.Fprintf(out, "this boot  : %s\n", stickResult(string(cmdline)))
 	writeDebugLegacyEnv(out, s.fw)
 
+	out.WriteString("\n== display ==\n")
+	fmt.Fprintf(out, "panel type : %s\n", panelMarker(string(cmdline)))
+
 	// The last crash, written by soundtapd's goSafe before the restart (ADR 0052).
 	raw, err := os.ReadFile(filepath.Join(s.homeDir, PanicLogName))
 	if err == nil {
@@ -658,4 +661,19 @@ func stickResult(cmdline string) string {
 	}
 
 	return "no gesture seen"
+}
+
+// panelMarker reads U-Boot's soundtap.oled_type=<n> from the kernel command line, the panel
+// strap it sampled and the settings soundtapd drives the ST20's and ST30's display with
+// (oled.bootPanel: the last one counts). A display report cannot be judged without it.
+func panelMarker(cmdline string) string {
+	marker := "not reported (no display, or a bootloader that does not read the panel strap; type 0 is used)"
+
+	for f := range strings.FieldsSeq(cmdline) {
+		if value, ok := strings.CutPrefix(f, "soundtap.oled_type="); ok {
+			marker = value
+		}
+	}
+
+	return marker
 }

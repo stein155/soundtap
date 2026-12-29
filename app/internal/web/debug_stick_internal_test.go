@@ -23,3 +23,22 @@ func TestStickResultReadsTheCommandLine(t *testing.T) {
 		}
 	}
 }
+
+// The debug bundle names the panel type U-Boot read from the strap, as soundtapd uses it.
+func TestPanelMarkerReadsTheCommandLine(t *testing.T) {
+	t.Parallel()
+
+	const none = "not reported (no display, or a bootloader that does not read the panel strap; type 0 is used)"
+
+	for cmdline, want := range map[string]string{
+		"root=ubi0:rootfs variant=spotty soundtap.oled_type=1 soundtap.env=redundant\n": "1",
+		"soundtap.oled_type=0 ro":                   "0",
+		"soundtap.oled_type=0 soundtap.oled_type=1": "1",
+		"oled_type=1 variant=spotty":                none,
+		"":                                          none,
+	} {
+		if got := panelMarker(cmdline); got != want {
+			t.Errorf("panelMarker(%q) = %q, want %q", cmdline, got, want)
+		}
+	}
+}

@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- Support bundle, SoundTouch 20 and 30: it now names the display settings the speaker's hardware selected at start-up, so a report about the display can be checked without opening the speaker.
+
 ## [v0.1.0-alpha.56] - 2026-12-29
 
 ### Changed
