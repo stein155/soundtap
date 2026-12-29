@@ -7,11 +7,15 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v0.1.0-alpha.57] - 2026-12-29
+
 ### Changed
 
 - Support bundle, SoundTouch 20 and 30: it now names the display settings the speaker's hardware selected at start-up, so a report about the display can be checked without opening the speaker.
+
 ### Fixed
 
+- Spotify: what is started from SoundTap's Spotify page (`POST /api/devices/{device}/spotify/play`) is now started as a Spotify preset is. The speaker shows it loading at once, loads it once more when Spotify stops it before it starts, and shows that it did not start when it still does not play. Before, the speaker answered ok and could stay in standby with nothing playing, and pause, seek and next then did nothing.
 - SoundTouch 20: while the speaker writes its network card after the first install, the display no longer checks the network for every frame it draws. If the greetings on that screen stop moving on, the speaker's log now says so once.
 - SoundTouch 20: when SoundTap restarts the speaker, such as after the first install or an update, the display changes to the empty start-up bar. Before, its last picture stayed there while the speaker went down.
 
@@ -38,7 +42,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - AUX on the SoundTouch 20: music from the line input now plays. Before, the speaker switched to AUX and showed it, but played silence, because it listened for the input on a line of the audio chip that carries nothing; it now listens where the original Bose software did.
 - Group API: a SoundTap speaker taken out of a group through its leader (`PUT /api/devices/{device}/multiroom/clients/{id}/membership` with `member` false) now leaves the group and goes to standby. Before, it stayed silent on the group's source, still naming the leader, until it was told to leave on its own page. A speaker that has meanwhile moved on to another group, or is joining one, when a leader's release reaches it late now stays with its new group, if it knows that group's leader by id, as a speaker grouped from the app does.
-- Spotify: what is started from SoundTap's Spotify page (`POST /api/devices/{device}/spotify/play`) is now started as a Spotify preset is. The speaker shows it loading at once, loads it once more when Spotify stops it before it starts, and shows that it did not start when it still does not play. Before, the speaker answered ok and could stay in standby with nothing playing, and pause, seek and next then did nothing.
 - Spotify Connect: the first track now shows its title, artist and cover when the Spotify app starts playback on the speaker. Before, the speaker could show only Spotify until the track changed.
 
 - Group: an AirPlay speaker of another maker that plays only AirPlay 2 now plays the music when switched on as an output through the API. Before, it played only a hiss: the speaker asked it to follow its own clock, which such a speaker accepts but does not play by. The speaker now opens the session as other AirPlay senders do: it introduces itself as they do, asks for the timing they use, gives the volume and where the music starts before it starts, and sends the music 1.5 s ahead; only a device that refuses that timing gets the clock as before. When the speaker itself sounds the music sooner than 1.5 s after it is mixed, such a device plays up to half a second behind it.
