@@ -12,9 +12,10 @@ Something it lists as accepted (no login on the home network, the open setup acc
 no secure boot, passwords stored in plain text on the speaker) is not a vulnerability by
 itself; a way around anything it says holds is.
 
-It covers production images, which every release is. Alpha images are bench builds with a
-root login on purpose ([ADR 0119](docs/decisions/0119-no-ssh-in-production.md)); use
-SoundTap 0.x only on a network you trust.
+It covers production images, which every published release is, alphas included. Images built
+with the alpha profile, such as the Build artifacts of a push to `main`, are bench builds with a
+root login on purpose ([ADR 0119](docs/decisions/0119-no-ssh-in-production.md)) and are never
+published; use one only on a network you trust.
 
 ## Reporting a vulnerability
 
