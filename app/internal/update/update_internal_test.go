@@ -184,6 +184,7 @@ func TestFirstStableReleaseFromTheAlphas(t *testing.T) {
 		mgr.client = &http.Client{Transport: github{"releases": tcase.releases}}
 
 		rel, err := mgr.LatestCore(context.Background(), tcase.running)
+
 		got := ""
 		if rel != nil {
 			got = rel.TagName
