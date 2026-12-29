@@ -21,8 +21,8 @@ Altı ön ayarınız ve hoparlörün üzerindeki düğmeler, uzaktan kumanda, in
 
 Bulut yok, hesap yok, reklam yok, izleme yok.
 
-Erken erişim
-SoundTap alfa aşamasındadır. Kurulumdan önce uyumluluk sayfasını kontrol edin.
+Kurmadan önce
+SoundTap, SoundTouch 10, 20 (Seri I ve II) ve 300 ile Wireless Link adaptöründe test edildi; diğer modeller henüz test edilmedi veya önizleme sürümündedir. Kurulumdan önce uyumluluk sayfasını kontrol edin. Hoparlörün web sayfasında oturum açma yoktur, bu yüzden onu güvendiğiniz bir ağda kullanın.
 
 Ücretsiz
 SoundTap ve bu uygulama ücretsiz ve açık kaynaktır (GPL-3.0). Her hoparlör ayrıca kendi kontrollerini tarayıcınızda sunar. GitHub Sponsors üzerinden yapılan bağışlar sonraki çalışmaları finanse eder. Bir iOS uygulaması planlanıyor; gelip gelmeyeceği sponsorlara bağlıdır.

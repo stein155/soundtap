@@ -25,8 +25,8 @@ body:
     id: version
     attributes:
       label: SoundTap version
-      description: Settings → Updates shows it, e.g. "SoundTap 0.1.0-alpha.21". Or `curl http://<speaker>/api/version`.
-      placeholder: SoundTap 0.1.0-alpha.21
+      description: Settings → Updates shows it, e.g. "SoundTap 1.0.0". Or `curl http://<speaker>/api/version`.
+      placeholder: SoundTap 1.0.0
     validations:
       required: true
   - type: dropdown

@@ -22,7 +22,7 @@ cloud and no account. It is free and open source under GPL-3.0.
 | --- | --- |
 | What it is | Replacement firmware for Bose SoundTouch speakers: Linux 6.12, its own bootloader, signed A/B updates |
 | Models | Bose SoundTouch speakers and adapters. See [compatibility](owners/compatibility.md). |
-| Status | Alpha. The newest release is on [GitHub](https://github.com/stein155/soundtap/releases) |
+| Status | Released: 1.0.0 is the first stable release. The newest release is on [GitHub](https://github.com/stein155/soundtap/releases) |
 | Price and licence | Free, GPL-3.0, no account |
 | Started | July 2026 |
 | Source | [github.com/stein155/soundtap](https://github.com/stein155/soundtap) |
@@ -48,7 +48,9 @@ cloud and no account. It is free and open source under GPL-3.0.
   and II had no AirPlay 2 from Bose; with SoundTap they have AirPlay 2 and Apple Home.
 - Bose ended the cloud and the updates; the speakers were not switched off.
 - Spotify Connect needs Spotify Premium.
-- SoundTap is in alpha. The way back to Bose is documented for every supported model.
+- SoundTap is tested on hardware on four models; the others it installs on are not tested yet
+  or a preview ([compatibility](owners/compatibility.md)). The way back to Bose is documented for
+  every supported model.
 
 ## Images and logo
 

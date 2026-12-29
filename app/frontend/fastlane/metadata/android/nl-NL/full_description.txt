@@ -21,8 +21,8 @@ Je zes presets en de knoppen op de luidspreker, de afstandsbediening, internetra
 
 Geen cloud, geen account, geen advertenties, geen tracking.
 
-Vroege toegang
-SoundTap is in alfa. Bekijk vóór de installatie de compatibiliteitspagina.
+Voor je installeert
+SoundTap is getest op de SoundTouch 10, 20 (Series I en II) en 300 en op de Wireless Link-adapter; andere modellen zijn nog niet getest of zijn een preview. Bekijk vóór de installatie de compatibiliteitspagina. De webpagina van de speaker heeft geen login, dus gebruik hem op een netwerk dat je vertrouwt.
 
 Gratis
 SoundTap en deze app zijn gratis en open source (GPL-3.0). Elke luidspreker biedt zijn bediening ook zelf aan in je browser. Donaties via GitHub Sponsors betalen het verdere werk. Er is een iOS-app gepland; of die er komt, hangt af van sponsors.

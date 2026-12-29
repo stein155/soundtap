@@ -21,8 +21,8 @@ Dina sex förval och knapparna på högtalaren, fjärrkontrollen, internetradio,
 
 Inget moln, inget konto, ingen reklam, ingen spårning.
 
-Tidig version
-SoundTap är i alfafasen. Kontrollera kompatibilitetssidan före installation.
+Innan du installerar
+SoundTap är testat på SoundTouch 10, 20 (serie I och II) och 300 och på Wireless Link-adaptern; andra modeller är inte testade än eller är en förhandsversion. Kontrollera kompatibilitetssidan före installation. Högtalarens webbsida har ingen inloggning, så använd den i ett nätverk du litar på.
 
 Gratis
 SoundTap och den här appen är gratis och öppen källkod (GPL-3.0). Varje högtalare har dessutom sina egna kontroller i din webbläsare. Donationer via GitHub Sponsors finansierar det fortsatta arbetet. En iOS-app är planerad; om den kommer beror på sponsorer.

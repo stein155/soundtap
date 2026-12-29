@@ -21,8 +21,8 @@ Znane funkcije
 
 Brez oblaka, brez računa, brez oglasov, brez sledenja.
 
-Zgodnji dostop
-SoundTap je v različici alfa. Pred namestitvijo preverite stran o združljivosti.
+Pred namestitvijo
+SoundTap je preizkušen na SoundTouch 10, 20 (serija I in II) in 300 ter na vmesniku Wireless Link; drugi modeli še niso preizkušeni ali so predogled. Pred namestitvijo preverite stran o združljivosti. Spletna stran zvočnika nima prijave, zato jo uporabljajte v omrežju, ki mu zaupate.
 
 Brezplačno
 SoundTap in ta aplikacija sta brezplačna in odprtokodna (GPL-3.0). Vsak zvočnik poleg tega ponuja svoje upravljanje v vašem brskalniku. Donacije prek GitHub Sponsors financirajo nadaljnje delo. Načrtovana je aplikacija za iOS; ali bo prišla, je odvisno od sponzorjev.

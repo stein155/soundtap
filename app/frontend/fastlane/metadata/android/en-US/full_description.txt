@@ -21,8 +21,8 @@ Your six presets and the buttons on the speaker, the remote, internet radio, Spo
 
 No cloud, no account, no ads, no tracking.
 
-Early access
-SoundTap is in alpha. Check the compatibility page before installing.
+Before you install
+SoundTap is tested on the SoundTouch 10, 20 (Series I and II) and 300 and on the Wireless Link adapter; other models are not tested yet or are a preview. Check the compatibility page before installing. The speaker's web page has no login, so use it on a network you trust.
 
 Free
 SoundTap and this app are free and open source (GPL-3.0). Every speaker also serves its own controls in your browser. Donations through GitHub Sponsors fund further work. An iOS app is planned; whether it comes depends on sponsors.

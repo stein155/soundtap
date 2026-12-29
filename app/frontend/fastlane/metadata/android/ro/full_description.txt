@@ -21,8 +21,8 @@ Cele șase presetări și butoanele de pe difuzor, telecomanda, radioul pe inter
 
 Fără cloud, fără cont, fără reclame, fără urmărire.
 
-Acces timpuriu
-SoundTap este în stadiu alfa. Consultați pagina de compatibilitate înainte de instalare.
+Înainte de instalare
+SoundTap este testat pe SoundTouch 10, 20 (seria I și II) și 300 și pe adaptorul Wireless Link; celelalte modele nu sunt încă testate sau sunt în previzualizare. Consultați pagina de compatibilitate înainte de instalare. Pagina web a difuzorului nu are autentificare, așa că folosiți-o într-o rețea de încredere.
 
 Gratuit
 SoundTap și această aplicație sunt gratuite și open source (GPL-3.0). Fiecare difuzor își oferă și propriile comenzi în browserul dumneavoastră. Donațiile prin GitHub Sponsors finanțează munca în continuare. O aplicație pentru iOS este planificată; dacă va apărea depinde de sponsori.

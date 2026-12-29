@@ -21,8 +21,8 @@ Sześć ustawień wstępnych i przyciski na głośniku, pilot, radio internetowe
 
 Bez chmury, bez konta, bez reklam, bez śledzenia.
 
-Wczesny dostęp
-SoundTap jest w wersji alfa. Przed instalacją sprawdź stronę zgodności.
+Przed instalacją
+SoundTap jest przetestowany na SoundTouch 10, 20 (seria I i II) i 300 oraz na adapterze Wireless Link; pozostałe modele nie są jeszcze przetestowane lub są w wersji zapoznawczej. Przed instalacją sprawdź stronę zgodności. Strona internetowa głośnika nie ma logowania, więc używaj jej w sieci, której ufasz.
 
 Za darmo
 SoundTap i ta aplikacja są darmowe i otwartoźródłowe (GPL-3.0). Każdy głośnik udostępnia też własne sterowanie w Twojej przeglądarce. Darowizny przez GitHub Sponsors finansują dalszą pracę. Planowana jest aplikacja na iOS; czy powstanie, zależy od sponsorów.

@@ -21,8 +21,8 @@ Ihre sechs Presets und die Tasten am Lautsprecher, die Fernbedienung, Internetra
 
 Keine Cloud, kein Konto, keine Werbung, kein Tracking.
 
-Früher Zugang
-SoundTap ist in der Alpha-Phase. Prüfen Sie vor der Installation die Kompatibilitätsseite.
+Vor der Installation
+SoundTap ist auf dem SoundTouch 10, 20 (Serie I und II) und 300 sowie auf dem Wireless Link Adapter getestet; andere Modelle sind noch nicht getestet oder eine Vorschau. Prüfen Sie vor der Installation die Kompatibilitätsseite. Die Webseite des Lautsprechers hat keine Anmeldung, nutzen Sie sie also nur in einem Netzwerk, dem Sie vertrauen.
 
 Kostenlos
 SoundTap und diese App sind kostenlos und quelloffen (GPL-3.0). Jeder Lautsprecher stellt seine Bedienung außerdem in Ihrem Browser bereit. Spenden über GitHub Sponsors finanzieren die weitere Arbeit. Eine iOS-App ist geplant; ob sie kommt, hängt von Sponsoren ab.

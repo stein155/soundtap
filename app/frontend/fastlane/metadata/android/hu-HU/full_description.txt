@@ -21,8 +21,8 @@ A hat programhely és a hangszóró gombjai, a távirányító, az internetes r�
 
 Nincs felhő, nincs fiók, nincsenek hirdetések, nincs követés.
 
-Korai hozzáférés
-A SoundTap alfa állapotban van. Telepítés előtt nézze meg a kompatibilitási oldalt.
+Telepítés előtt
+A SoundTap a SoundTouch 10, 20 (I. és II. sorozat) és 300 hangszórón, valamint a Wireless Link adapteren tesztelt; a többi modell még nincs tesztelve, vagy előzetes változat. Telepítés előtt nézze meg a kompatibilitási oldalt. A hangszóró weboldalán nincs bejelentkezés, ezért csak megbízható hálózaton használja.
 
 Ingyenes
 A SoundTap és ez az app ingyenes és nyílt forráskódú (GPL-3.0). Minden hangszóró a saját vezérlőit is elérhetővé teszi az Ön böngészőjében. A GitHub Sponsors révén érkező adományok a további munkát finanszírozzák. Egy iOS-app is tervben van; hogy elkészül-e, a támogatóktól függ.

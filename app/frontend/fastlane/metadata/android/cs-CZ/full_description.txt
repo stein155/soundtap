@@ -21,8 +21,8 @@ Známé ovládání
 
 Žádný cloud, žádný účet, žádné reklamy, žádné sledování.
 
-Předběžný přístup
-SoundTap je ve verzi alfa. Před instalací si přečtěte stránku o kompatibilitě.
+Před instalací
+SoundTap je vyzkoušený na SoundTouch 10, 20 (řada I a II) a 300 a na adaptéru Wireless Link; ostatní modely zatím vyzkoušené nejsou nebo jsou ve verzi preview. Před instalací si přečtěte stránku o kompatibilitě. Webová stránka reproduktoru nemá přihlášení, proto ji používejte jen v síti, které důvěřujete.
 
 Zdarma
 SoundTap i tato aplikace jsou zdarma a s otevřeným kódem (GPL-3.0). Každý reproduktor navíc nabízí vlastní ovládání ve vašem prohlížeči. Dary přes GitHub Sponsors financují další práci. Aplikace pro iOS je v plánu; zda vznikne, záleží na sponzorech.

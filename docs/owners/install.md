@@ -8,7 +8,7 @@ You do not need to download an app. Once SoundTap is on your speaker, open
 **http://soundtap.local** in any browser on the same Wi-Fi. That is the whole SoundTap app.
 
 > [!WARNING]
-> **SoundTap is alpha software (0.x).** Installing it replaces everything on the speaker,
+> **Installing SoundTap replaces everything on the speaker**,
 > including the part that starts it (the bootloader). There is a way back: the speaker's
 > Updates page takes Bose's own update file and puts Bose's software back. Keep that file
 > before you start ([step 2](#2-what-you-need)). A speaker that no longer starts at all needs
@@ -160,8 +160,8 @@ The speaker stays on your Wi-Fi and downloads SoundTap itself. You do not downlo
 2. Go on with [What happens next](#5-what-happens-next).
 
 > [!NOTE]
-> The update server answers with the newest published SoundTap, an alpha until the first
-> release is out.
+> The update server answers with the newest published SoundTap release. Only while no
+> release is out does it answer with the newest alpha.
 
 ## 4. Without internet: upload the file
 
@@ -190,8 +190,8 @@ parts that belong to it. A [preview](#1-which-speaker-you-have) takes
    with the one in the `.sha256` file.
 
 > [!NOTE]
-> Until the first release (`v1.0.0`) is out, the newest package is an alpha: a prerelease,
-> signed like a release.
+> Take the release GitHub marks *Latest*. One marked *Pre-release* is an alpha: a test
+> version, signed like a release, that has not passed the hardware test yet.
 
 ### 2. Put the speaker in setup mode
 

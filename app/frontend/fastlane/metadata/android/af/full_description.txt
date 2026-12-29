@@ -21,8 +21,8 @@ Jou ses voorinstellings en die knoppies op die luidspreker, die afstandbeheer, i
 
 Geen wolk, geen rekening, geen advertensies, geen opsporing nie.
 
-Vroeë toegang
-SoundTap is in alfa. Gaan die versoenbaarheidsblad na voordat jy installeer.
+Voordat jy installeer
+SoundTap is getoets op die SoundTouch 10, 20 (Reeks I en II) en 300 en op die Wireless Link-adapter; ander modelle is nog nie getoets nie of is ’n voorskou. Gaan die versoenbaarheidsblad na voordat jy installeer. Die luidspreker se webblad het geen aanmelding nie, so gebruik dit op ’n netwerk wat jy vertrou.
 
 Gratis
 SoundTap en hierdie toep is gratis en oopbron (GPL-3.0). Elke luidspreker bied ook sy eie kontroles in jou blaaier aan. Skenkings via GitHub Sponsors finansier verdere werk. ’n iOS-toep word beplan; of dit kom, hang van borge af.

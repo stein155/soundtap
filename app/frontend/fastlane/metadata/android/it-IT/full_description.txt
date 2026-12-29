@@ -21,8 +21,8 @@ I tuoi sei preset e i tasti sul diffusore, il telecomando, la radio via Internet
 
 Niente cloud, niente account, niente pubblicità, nessun tracciamento.
 
-Accesso anticipato
-SoundTap è in fase alpha. Consulta la pagina di compatibilità prima dell’installazione.
+Prima dell’installazione
+SoundTap è testato sui SoundTouch 10, 20 (Serie I e II) e 300 e sull’adattatore Wireless Link; gli altri modelli non sono ancora testati o sono un’anteprima. Consulta la pagina di compatibilità prima dell’installazione. La pagina web del diffusore non è protetta da password, quindi usala su una rete di cui ti fidi.
 
 Gratuito
 SoundTap e questa app sono gratuiti e open source (GPL-3.0). Ogni diffusore offre anche i propri controlli nel tuo browser. Le donazioni tramite GitHub Sponsors finanziano il lavoro futuro. È prevista un’app per iOS; se arriverà dipende dagli sponsor.

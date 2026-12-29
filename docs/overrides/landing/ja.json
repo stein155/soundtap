@@ -70,7 +70,7 @@
   "step3_text": "ブラウザーでsoundtap.localを開くか、Android、macOS、Windows、Linux用のアプリを使います。iPhoneアプリは計画中です。",
   "start_installer": "インストーラを起動",
   "install_guide": "インストールガイドを読む",
-  "alpha_label": "Alpha版。",
+  "alpha_label": "注意：",
   "alpha_text": "Webページにはログイン機能がないため、信頼できるネットワークでお使いください。",
   "choose_language": "言語",
   "nav_install_guide": "インストールガイド",

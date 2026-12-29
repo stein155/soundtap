@@ -133,10 +133,10 @@ Nothing. No account, no subscription, no ads, and nothing to buy.
 ### What can I expect from the project?
 
 SoundTap is a spare-time project for speakers Bose no longer looks after. There is no fixed
-schedule. For now every release is an alpha: it goes out once the maintainer's own speakers
-have taken it, before the hardware test. A release that is not an alpha waits until its build
-has passed the hardware test on every supported model. On the Updates page *Update* asks once
-and then installs it. Security fixes come before other work;
+schedule. A release goes out once its build has passed the hardware test on every supported
+model and the maintainer's own speakers have taken it. An alpha, a test version published
+before that hardware test, is offered only to a speaker that already runs an alpha. On the
+Updates page *Update* asks once and then installs it. Security fixes come before other work;
 [SECURITY.md](../../SECURITY.md) says which versions get them and how fast.
 
 SoundTap builds on Linux, U-Boot, librespot, shairport-sync, Snapcast and other open-source
@@ -192,8 +192,8 @@ Below all software, the chip can be started over USB from a computer, with
 `soundtap-recovery` ([guide](usb-backup.md)): it backs up all 13 partitions, checks the backup,
 repairs the boot chain, installs a `.stu` and rescues the speaker back to a backup, Bose's
 software included. It is a tool for developers and careful owners; on the SoundTouch 20 it means
-opening the speaker and holding a pad. **Alpha means: read the
-[install guide](install.md) first, and do not start with your only speaker.**
+opening the speaker and holding a pad. **Read the [install guide](install.md) first, and do
+not start with your only speaker.**
 
 ### Can I go back to Bose's software?
 

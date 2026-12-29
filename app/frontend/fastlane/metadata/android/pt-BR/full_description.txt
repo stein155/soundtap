@@ -21,8 +21,8 @@ Suas seis predefinições e os botões do alto-falante, o controle remoto, rádi
 
 Sem nuvem, sem conta, sem anúncios, sem rastreamento.
 
-Acesso antecipado
-O SoundTap está em fase alfa. Consulte a página de compatibilidade antes de instalar.
+Antes de instalar
+O SoundTap foi testado nos SoundTouch 10, 20 (Série I e II) e 300 e no adaptador Wireless Link; os outros modelos ainda não foram testados ou são uma prévia. Consulte a página de compatibilidade antes de instalar. A página web da caixa de som não tem login, então use-a em uma rede de confiança.
 
 Gratuito
 O SoundTap e este app são gratuitos e de código aberto (GPL-3.0). Cada alto-falante também oferece seus próprios controles no seu navegador. Doações pelo GitHub Sponsors financiam o trabalho futuro. Está previsto um app para iOS; se ele vai sair depende dos patrocinadores.

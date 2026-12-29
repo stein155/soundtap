@@ -21,8 +21,8 @@ Kuusi esiasetustasi ja kaiuttimen painikkeet, kaukosäädin, internetradio, Spot
 
 Ei pilveä, ei tiliä, ei mainoksia, ei seurantaa.
 
-Ennakkokäyttö
-SoundTap on alfavaiheessa. Tarkista yhteensopivuussivu ennen asennusta.
+Ennen asennusta
+SoundTap on testattu SoundTouch 10-, 20 (sarja I ja II)- ja 300-kaiuttimilla sekä Wireless Link -sovittimella; muita malleja ei ole vielä testattu tai ne ovat esiversioita. Tarkista yhteensopivuussivu ennen asennusta. Kaiuttimen verkkosivulla ei ole kirjautumista, joten käytä sitä verkossa, johon luotat.
 
 Ilmainen
 SoundTap ja tämä sovellus ovat ilmaisia ja avointa lähdekoodia (GPL-3.0). Jokainen kaiutin tarjoaa lisäksi omat ohjaimensa selaimeesi. GitHub Sponsorsin kautta annetut lahjoitukset rahoittavat jatkotyötä. iOS-sovellus on suunnitteilla; sen toteutuminen riippuu sponsoreista.

@@ -21,8 +21,8 @@ Vos six présélections et les boutons de l’enceinte, la télécommande, la ra
 
 Pas de cloud, pas de compte, pas de pub, pas de pistage.
 
-Accès anticipé
-SoundTap est en version alpha. Consultez la page de compatibilité avant l’installation.
+Avant l’installation
+SoundTap est testé sur les SoundTouch 10, 20 (séries I et II) et 300 et sur l’adaptateur Wireless Link ; les autres modèles ne sont pas encore testés ou sont en aperçu. Consultez la page de compatibilité avant l’installation. La page web de l’enceinte n’est pas protégée par un mot de passe : utilisez-la sur un réseau de confiance.
 
 Gratuit
 SoundTap et cette app sont gratuits et open source (GPL-3.0). Chaque enceinte propose aussi ses propres commandes dans votre navigateur. Les dons via GitHub Sponsors financent la suite du travail. Une app iOS est prévue ; qu’elle voie le jour dépend des sponsors.

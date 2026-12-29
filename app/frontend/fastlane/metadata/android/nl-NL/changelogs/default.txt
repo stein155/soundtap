@@ -1,1 +1,1 @@
-De eerste openbare alpha van SoundTap: nieuwe software voor je Bose SoundTouch-speaker, nu Bose zijn cloud heeft uitgezet. Deze app installeert SoundTap op je speakers, en daarna speel je er weer muziek op af.
+Verbeteringen en reparaties in SoundTap en deze app. Wat er per versie veranderd is: https://github.com/stein155/soundtap/releases
