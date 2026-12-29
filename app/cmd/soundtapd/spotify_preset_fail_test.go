@@ -120,12 +120,12 @@ func TestSpotifyStopAfterTheRetryFailsThePreset(t *testing.T) {
 	// The user moves on: a late start of the failed load must not take the amp back.
 	loads.leave()
 
-	if ok, _ := loads.claim(); ok {
+	if ok, _ := loads.claim(true); ok {
 		t.Fatal("the failed load, left, claimed the amp")
 	}
 
 	loads.start()
-	loads.claim()
+	loads.claim(true)
 
 	if !stop(sourceSpotify) {
 		t.Fatal("the stop of a preset that played was not released")

@@ -125,10 +125,14 @@ func (p *presetLoad) leave() {
 }
 
 // claim reports whether librespot's SPOTIFY claim may take the amp. It is false only
-// for the late start of a preset the user already left. Either way the load is settled.
-// took is how long the preset waited for this claim, zero when none was loading: the
-// number that says whether a slow preset is librespot or us.
-func (p *presetLoad) claim() (bool, time.Duration) {
+// for the late start of a preset the user already left: one a yield marked as left, or one
+// the speaker is no longer on (selected false). The state says so at once; the yield runs
+// only once a loop has handed the change off, and a power-off a few ms before librespot's
+// start, or a handoff dropped or never run, let the left preset take the speaker back
+// (Woonkamer, 2026-12-29). Either way the load is settled. took is how long the preset
+// waited for this claim, zero when none was loading: the number that says whether a slow
+// preset is librespot or us.
+func (p *presetLoad) claim(selected bool) (bool, time.Duration) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
@@ -137,7 +141,7 @@ func (p *presetLoad) claim() (bool, time.Duration) {
 		took = p.clock().Sub(p.at)
 	}
 
-	late := p.pendingLocked() && p.abandoned
+	late := p.pendingLocked() && (p.abandoned || !selected)
 	p.at, p.abandoned = time.Time{}, false
 
 	return !late, took
@@ -365,7 +369,7 @@ func spotifyClaim(
 			return true
 		}
 
-		ok, took := presets.claim()
+		ok, took := presets.claim(spk.StatusSnapshot().Source == sourceSpotify)
 		if took > 0 {
 			log.Info("spotify preset started", "after", took.Round(time.Millisecond), "taken", ok)
 		}

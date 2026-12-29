@@ -25,7 +25,7 @@ func TestPresetLoad(t *testing.T) {
 	loads.start()
 
 	now = now.Add(3 * time.Second)
-	if ok, took := loads.claim(); !ok || took != 3*time.Second {
+	if ok, took := loads.claim(true); !ok || took != 3*time.Second {
 		t.Fatalf("preset's own start = %v after %v, want true after 3s", ok, took)
 	}
 
@@ -75,6 +75,17 @@ func TestPresetLoad(t *testing.T) {
 		t.Fatal("a new load was refused for an earlier one that was left")
 	}
 
+	// The speaker is no longer on Spotify: the preset was left, whether or not a yield said so.
+	loads.start()
+
+	if ok, _ := loads.claim(false); ok {
+		t.Fatal("late start of a preset the speaker left took the amp")
+	}
+
+	if ok, _ := loads.claim(false); !ok {
+		t.Fatal("a claim with no preset loading was refused") // a phone waking the speaker
+	}
+
 	// A failed load leaves nothing behind.
 	loads.start()
 	loads.clear()
@@ -86,7 +97,7 @@ func TestPresetLoad(t *testing.T) {
 }
 
 func claimed(p *presetLoad) bool {
-	ok, _ := p.claim()
+	ok, _ := p.claim(true)
 
 	return ok
 }
@@ -109,7 +120,7 @@ func TestPresetLoadUnclaimed(t *testing.T) {
 	}
 
 	played := loads.start()
-	loads.claim()
+	loads.claim(true)
 
 	if loads.unclaimed(played) {
 		t.Fatal("a claimed load was reported as never started")
@@ -154,7 +165,7 @@ func TestPresetLoadStoppedEarly(t *testing.T) {
 	}
 
 	loads.start()
-	loads.claim()
+	loads.claim(true)
 
 	if loads.stoppedEarly() {
 		t.Fatal("a stop after the preset started asked for a retry")

@@ -6,6 +6,8 @@ package main
 import (
 	"log/slog"
 	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/audio"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
+	"github.com/stein155/soundtap/app/internal/spotify"
 	"github.com/stein155/soundtap/app/internal/supervise"
 )
 
@@ -269,6 +272,154 @@ func TestALateHandoffLeavesTheSourceStartedAgain(t *testing.T) {
 
 	if claimed(presets) {
 		t.Fatal("a Spotify preset left for the radio took the amp")
+	}
+}
+
+// Spotify that librespot already started is stopped by a power-off whose handoffs were
+// skipped: the handoff to Spotify ran only once the state was back on standby, so the bus
+// stayed with standby and the power-off's handoff had nothing to do. Nothing paused
+// librespot, which played on in standby. A claim that has the bus is left alone.
+func TestSpotifyPassedOverIsStillStopped(t *testing.T) {
+	t.Parallel()
+
+	processes := supervise.NewProcesses()
+
+	var yields atomic.Int32
+
+	processes.Register(sourceSpotify, func() { t.Error("librespot stopped; it yields") }, nil)
+	processes.SetYield(sourceSpotify, func() bool {
+		yields.Add(1)
+
+		return true
+	})
+
+	pub := &published{mu: sync.Mutex{}, sources: nil}
+	testSwitch := newTestSwitch(processes, nil, pub)
+	speaker := speakerstate.New()
+	testSwitch.current = func() string { return speaker.StatusSnapshot().Source }
+	testSwitch.handedTo = sourceStandby
+
+	must(t, speaker.SetSource(t.Context(), sourceSpotify)) // librespot's claim, taken
+	must(t, speaker.EnterStandby(t.Context()))
+	testSwitch.HandoffShown(sourceStandby, sourceSpotify) // late: skipped
+	testSwitch.HandoffShown(sourceSpotify, sourceStandby)
+
+	if yields.Load() != 1 {
+		t.Fatalf("Spotify yielded %d times, want once", yields.Load())
+	}
+
+	if pub.last() != "" {
+		t.Fatalf("published %q, want nothing: the bus stayed with standby", pub.last())
+	}
+
+	// A claim hands Spotify the bus before it sets the state: a late handoff to Spotify
+	// read from an older state does not stop it.
+	testSwitch.Handoff(sourceStandby, sourceSpotify)
+	testSwitch.HandoffShown(sourceStandby, sourceSpotify)
+
+	if yields.Load() != 1 {
+		t.Fatalf("a claimed Spotify yielded to a late handoff: %d yields", yields.Load())
+	}
+}
+
+// A Spotify preset the user turned the speaker off on while it loaded never takes the
+// speaker back, however the power-off and its handoffs fall around the preset's load and
+// librespot's start. On Woonkamer (2026-12-29) a power-off a few ms before librespot's
+// start let the preset play again: the claim came before any loop had run Spotify's yield.
+func TestAPresetLeftForStandbyNeverComesBack(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		run  func(t *testing.T, testSwitch *sourceSwitch, spk *speakerstate.Speaker, presets *presetLoad)
+	}{
+		{"power-off right before librespot's start, before any loop handed it off", func(
+			t *testing.T, testSwitch *sourceSwitch, spk *speakerstate.Speaker, presets *presetLoad,
+		) {
+			t.Helper()
+
+			must(t, spk.SetSource(t.Context(), sourceSpotify))
+			presets.start()
+			testSwitch.HandoffShown(sourceStandby, sourceSpotify)
+			must(t, spk.EnterStandby(t.Context()))
+		}},
+		{"the handoff to Spotify runs only after the power-off", func(
+			t *testing.T, testSwitch *sourceSwitch, spk *speakerstate.Speaker, presets *presetLoad,
+		) {
+			t.Helper()
+
+			must(t, spk.SetSource(t.Context(), sourceSpotify))
+			presets.start()
+			must(t, spk.EnterStandby(t.Context()))
+			testSwitch.HandoffShown(sourceStandby, sourceSpotify)
+			testSwitch.HandoffShown(sourceSpotify, sourceStandby)
+		}},
+		{"power-off before the load is sent", func(
+			t *testing.T, testSwitch *sourceSwitch, spk *speakerstate.Speaker, presets *presetLoad,
+		) {
+			t.Helper()
+
+			must(t, spk.SetSource(t.Context(), sourceSpotify))
+			testSwitch.HandoffShown(sourceStandby, sourceSpotify)
+			must(t, spk.EnterStandby(t.Context()))
+			testSwitch.HandoffShown(sourceSpotify, sourceStandby)
+			presets.start()
+		}},
+		{"no loop sees the change at all", func(
+			t *testing.T, _ *sourceSwitch, spk *speakerstate.Speaker, presets *presetLoad,
+		) {
+			t.Helper()
+
+			must(t, spk.SetSource(t.Context(), sourceSpotify))
+			presets.start()
+			must(t, spk.EnterStandby(t.Context()))
+		}},
+	}
+
+	for _, leaving := range cases {
+		t.Run(leaving.name, func(t *testing.T) {
+			t.Parallel()
+
+			var pauses atomic.Int32
+
+			ctl := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/pause" {
+					pauses.Add(1)
+				}
+
+				_, _ = w.Write([]byte(`{"status":"ok"}`))
+			}))
+			t.Cleanup(ctl.Close)
+
+			spot := &spotify.Client{Ctl: ctl.URL, HTTP: ctl.Client()}
+			presets := newPresetLoad(nil)
+			processes := supervise.NewProcesses()
+			processes.Register(sourceSpotify, func() { t.Error("librespot stopped; it yields") }, nil)
+			processes.SetYield(sourceSpotify, func() bool {
+				presets.leave() // as wireSpotify's yield
+
+				return true
+			})
+
+			pub := &published{mu: sync.Mutex{}, sources: nil}
+			testSwitch := newTestSwitch(processes, nil, pub)
+			spk := speakerstate.New()
+			testSwitch.current = func() string { return spk.StatusSnapshot().Source }
+			testSwitch.handedTo = sourceStandby
+
+			leaving.run(t, testSwitch, spk, presets)
+
+			claim := spotifyClaim(t.Context(), spk, spot, presets, slog.New(slog.DiscardHandler))
+			if claim(sourceSpotify) {
+				t.Fatal("librespot's start of the preset left for standby took the speaker")
+			}
+
+			waitFor(t, "librespot paused", func() bool { return pauses.Load() > 0 })
+
+			if spk.StatusSnapshot().Source != sourceStandby {
+				t.Fatalf("speaker on %s, want standby", spk.StatusSnapshot().Source)
+			}
+		})
 	}
 }
 

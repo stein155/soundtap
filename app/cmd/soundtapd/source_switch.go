@@ -61,24 +61,35 @@ func (s *sourceSwitch) Handoff(previous, next string) {
 
 // HandoffShown hands off a change read from the speaker's state, by follow or the player
 // loop. One that waited behind another handoff while the state moved on is not handed off:
-// the newer change has its own. It only stops what it left, unless the speaker is back on
-// that. Run late, the handoff of a power-off stopped the Spotify the user had started again
-// half a second later, which then stayed paused (Woonkamer, 2026-12-29).
+// the newer change has its own. Run late, the handoff of a power-off stopped the Spotify the
+// user had started again half a second later, which then stayed paused (Woonkamer,
+// 2026-12-29). It still stops what the state passed through and left, unless the speaker
+// is back on it or a claim has handed it the bus: a Spotify that claimed before a power-off
+// whose handoffs were skipped went on playing in standby.
 func (s *sourceSwitch) HandoffShown(previous, next string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.current != nil {
-		if now := s.current(); now != next {
-			if previous != next && previous != now {
-				s.processes.Preempt(previous, now)
-			}
+	if s.current == nil {
+		s.handoffLocked(previous, next)
 
-			return
-		}
+		return
 	}
 
-	s.handoffLocked(previous, next)
+	now := s.current()
+	if now == next {
+		s.handoffLocked(previous, next)
+
+		return
+	}
+
+	if previous != next && previous != now {
+		s.processes.Preempt(previous, now)
+	}
+
+	if next != s.handedTo {
+		s.processes.Preempt(next, now)
+	}
 }
 
 func (s *sourceSwitch) handoffLocked(previous, next string) {
