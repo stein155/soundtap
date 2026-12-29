@@ -15,12 +15,12 @@ import (
 	"github.com/stein155/soundtap/app/internal/hw/model"
 )
 
-// ampFaultHarness points a monitor at a temp sysfs tree and starts it, returning it and
-// the gpio value path a test drives edges on. Stops the monitor on cleanup.
+// ampFaultHarness points a monitor at a temp sysfs tree whose gpio value reads initial and
+// starts it. Stops the monitor on cleanup.
 //
 // The mute decision itself is covered by TestShouldMute in soundtapd rather than by
 // inspecting the GPIO file.
-func ampFaultHarness(t *testing.T, initial string) (*AmpFault, string) {
+func ampFaultHarness(t *testing.T, initial string) *AmpFault {
 	t.Helper()
 	dir := t.TempDir()
 
@@ -50,7 +50,7 @@ func ampFaultHarness(t *testing.T, initial string) (*AmpFault, string) {
 
 	go func() { defer close(done); monitor.Run(ctx, model.ST20, func() {}, func() {}, slog.Default()) }()
 
-	return monitor, valuePath
+	return monitor
 }
 
 // waitFault polls until f.Active matches want, or fails the test.
@@ -74,14 +74,14 @@ func waitFault(t *testing.T, monitor *AmpFault, want bool) {
 func TestAmpFaultDetect(t *testing.T) {
 	t.Parallel()
 
-	f, _ := ampFaultHarness(t, "0\n") // asserted (low) from the start
+	f := ampFaultHarness(t, "0\n") // asserted (low) from the start
 	waitFault(t, f, true)
 }
 
 func TestAmpFaultStaysClearWhenDeasserted(t *testing.T) {
 	t.Parallel()
 
-	f, _ := ampFaultHarness(t, "1\n") // a healthy amp holds the line high
+	f := ampFaultHarness(t, "1\n") // a healthy amp holds the line high
 	// Give the monitor several polls; the latch must never set.
 	time.Sleep(20 * time.Millisecond)
 
@@ -93,24 +93,39 @@ func TestAmpFaultStaysClearWhenDeasserted(t *testing.T) {
 // TestAmpFaultEdges is the behaviour trackOwnership depends on: the line going low
 // mutes the amp immediately and sets the latch, and going high again clears the latch
 // so a recovered amp is not left muted forever. Active low: a healthy amp reads 1.
+//
+// It folds readings directly rather than through Run's 1 ms poll: a pause of a few tens
+// of milliseconds between the edges would be ampFaultGiveUp faulted reads there, and the
+// monitor would park with the latch set (TestAmpFaultDetect covers Run's reads).
 func TestAmpFaultEdges(t *testing.T) {
 	t.Parallel()
 
-	fault, valuePath := ampFaultHarness(t, "1\n")
+	fault := testFault(t.TempDir(), 56)
+	mutes := 0
+	mute := func() { mutes++ }
 
-	err := os.WriteFile(valuePath, []byte("0\n"), 0o644)
-	if err != nil {
-		t.Fatal(err)
+	fault.fold([]byte("1\n"), mute, slog.Default())
+
+	if fault.Active() || mutes != 0 {
+		t.Fatalf("healthy line: Active() = %v, mutes = %d, want false, 0", fault.Active(), mutes)
 	}
 
-	waitFault(t, fault, true)
+	fault.fold([]byte("0\n"), mute, slog.Default())
 
-	err = os.WriteFile(valuePath, []byte("1\n"), 0o644)
-	if err != nil {
-		t.Fatal(err)
+	if !fault.Active() || mutes != 1 {
+		t.Fatalf("line low: Active() = %v, mutes = %d, want true, 1", fault.Active(), mutes)
 	}
 
-	waitFault(t, fault, false)
+	for range ampFaultClearReads {
+		if fault.fold([]byte("1\n"), mute, slog.Default()) {
+			t.Fatal("a healthy line parked the amplifier")
+		}
+	}
+
+	if fault.Active() || fault.Parked() || mutes != 1 {
+		t.Fatalf("line high again: Active() = %v, Parked() = %v, mutes = %d, want false, false, 1",
+			fault.Active(), fault.Parked(), mutes)
+	}
 }
 
 // A line that flickers healthy for fewer than ampFaultClearReads polls must keep the amp
