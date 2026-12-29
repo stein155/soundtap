@@ -9,7 +9,9 @@ into the image or the STU.
 ## soundtap-recovery
 
 One tool for Linux (the Pi included) and macOS: plain Python 3.11, libusb for the loader, no
-Docker, no checkout when run from a release bundle.
+Docker, no checkout when run from a release bundle. Each release carries that bundle for Linux
+x64 and arm64 (`SoundTap-X.Y.Z-recovery-linux-<arch>.tar`); on macOS the loader is built from
+source.
 
 ```sh
 recovery/soundtap-recovery detect                 # boot the RAM U-Boot, read the model from the board
@@ -25,7 +27,8 @@ detect, backup and verify write no NAND; install, rescue and restore write it, n
 [Backing up over USB](../docs/owners/usb-backup.md), the design is in the
 [contributor note](../docs/contributors/recovery-tool.md). A bundle of RAM images comes from
 `scripts/build-bundle.sh`, or without a build host from the **Recovery bundle** workflow
-(`.github/workflows/recovery-bundle.yml`, dispatched with a ref and an architecture).
+(`.github/workflows/recovery-bundle.yml`, dispatched with a ref and an architecture; release.yml
+calls it for every release).
 
 ## Layout
 

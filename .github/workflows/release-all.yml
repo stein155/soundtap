@@ -13,7 +13,8 @@ name: Release all
 #               production with its install gate and CVE check: the one build of a release;
 #               without one it dispatches a production Build of main, once, while main is this
 #               commit, and it stops at once when CI on this commit finished red
-#   release-os  the draft (release.yml); ci-passed waits for CI on this commit; an
+#   release-os  the draft (release.yml); ci-passed waits for CI on this commit; the rescue
+#               bundle of this commit is built and attached with it; an
 #               alpha's draft is signed there, as ever
 #   desktop     desktop.yml: the macOS, Windows and Linux apps of this commit, into the release,
 #               draft or published; nothing waits for it, so a failing desktop build never
@@ -150,6 +151,9 @@ jobs:
     permissions:
       actions: read # release.yml finds the CI run and downloads the Build's candidate
       contents: write # release.yml makes the draft release; for an alpha its sign-os uploads the .sig
+      # Only release.yml's recovery-attest job asks for these: the rescue bundle's provenance.
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/release.yml
     with:
       build-run: ${{ needs.build.outputs.run }}

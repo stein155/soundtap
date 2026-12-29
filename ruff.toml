@@ -98,6 +98,8 @@ ignore = [
 # S310: requests go to the NVD https API constant.
 "tools/release/os_cves.py" = ["S310", "T201"]
 "tools/release/release_approval.py" = ["T201"]
+# Runs git and the bundled tool's own check from fixed argument lists (S603, S607).
+"tools/release/recovery_bundle.py" = ["S603", "S607", "T201"]
 "tools/release/release_gate.py" = ["T201"]
 "tools/release/release_guard.py" = ["S603", "T201"]
 "tools/release/screenshots.py" = ["S603", "S607", "T201"]

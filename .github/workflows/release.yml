@@ -9,7 +9,7 @@ name: Release
 # (CI, the candidate, production, checksums, sources, SBOM) is required as for a release.
 #
 # Signing is sign.yml's (ADR 0140): this workflow never sees the release key. It publishes a
-# draft with the asset and its digest. An alpha's draft is signed at once by sign.yml, called
+# draft with the asset and its digest, and the rescue bundle built from the same commit. An alpha's draft is signed at once by sign.yml, called
 # below; a release's once its hardware reports are on main, by dispatching sign.yml. Either
 # stays a draft until the maintainer's own speakers took it and sign.yml publishes it.
 on:
@@ -74,13 +74,52 @@ jobs:
       - name: README screenshots were made from this commit's web UI
         run: python3 tools/release/screenshots.py check "$GITHUB_SHA"
 
+  # The rescue bundle (docs/owners/usb-backup.md) of this very commit, for the two hosts the owner
+  # docs name: a Linux PC (x64) and a Raspberry Pi or other arm64 Linux computer. Built next to the
+  # CI wait by recovery-bundle.yml, which signs nothing and gets no secret; the release step makes
+  # the assets of it (tools/release/recovery_bundle.py) and stops when one is missing.
+  recovery:
+    # Only main is released (ci-passed): a branch dispatch builds and attests no bundle.
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    permissions:
+      contents: read # the checkout
+    uses: ./.github/workflows/recovery-bundle.yml
+    with:
+      ref: ${{ github.sha }}
+      arch: ${{ matrix.arch }}
+
+  # SLSA build provenance over the two bundle tars, as build.yml's attest job gives the candidate:
+  # owners check it with gh attestation verify. A job of its own, so the OIDC token is never in
+  # reach of the bundle's build scripts.
+  recovery-attest:
+    needs: recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # the OIDC token Sigstore signs the provenance with
+      attestations: write # store the attestation with the repository
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: recovery-bundle-${{ github.sha }}-*
+          merge-multiple: true
+          path: recovery-build
+      - name: Build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: recovery-build/soundtap-recovery-*.tar
+
   release:
-    needs: ci-passed
+    needs: [ci-passed, recovery, recovery-attest]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
       contents: write # create the draft release
-      actions: read # find the Build run when none is given, and fetch its candidate artifact
+      actions: read # find the Build run when none is given, and fetch its candidate artifact and this run's bundles
     outputs:
       tag: ${{ steps.draft.outputs.tag }}
     steps:
@@ -88,6 +127,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+
+      # The two bundle tars and their per-file sums, from this run's recovery jobs.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: recovery-bundle-${{ github.sha }}-*
+          merge-multiple: true
+          path: recovery-build
 
       - name: Publish the candidate built from this commit
         id: draft

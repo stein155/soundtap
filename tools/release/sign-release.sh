@@ -20,6 +20,10 @@
 # (release_approval.py); sign.yml takes them from releases/<tag>/ on main. An alpha is signed without them, and says so; reports given for an
 # alpha are still checked.
 #
+# An OS release also carries the rescue bundle, SoundTap-X.Y.Z-recovery-*, checked by
+# recovery_bundle.py against the tag's commit before signing and again before publishing; the
+# release key signs no statement over it (a speaker never installs it).
+#
 # An OS release also carries the preview package (ADR 0133), <asset minus .stu>-preview.stu
 # with its own .sha256: the same payloads with the preview build of the installer as module 0,
 # the only package a Preview board installs from. It is signed with the same statement fields
@@ -60,8 +64,8 @@ esac
 [ "$(gh release view "${tag}" --json isDraft -q .isDraft || true)" = true ] ||
 	{ echo "sign-release.sh: ${tag} is not a draft" >&2; exit 1; }
 repo=${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}
+target=$(gh release view "${tag}" --json targetCommitish -q .targetCommitish)
 if [ -z "${alpha}" ]; then
-	target=$(gh release view "${tag}" --json targetCommitish -q .targetCommitish)
 	keys=$(gh api -H 'Accept: application/vnd.github.raw+json' \
 		"repos/${repo}/contents/app/internal/release/release.go?ref=${target}")
 	reserve=$(printf '%s\n' "${keys}" | sed -n 's/^const ReservePublicKey = "\(.*\)"$/\1/p')
@@ -87,6 +91,9 @@ preview=${asset%.stu}-preview.stu
 	{ echo "sign-release.sh: ${tag} needs the preview package ${preview} with its .sha256, and no other" >&2; exit 1; }
 (cd "${dir}" && sha256sum -c "${asset}.sha256")
 (cd "${dir}" && sha256sum -c "${preview}.sha256")
+# The rescue bundle the owner docs promise (docs/owners/usb-backup.md), built from the tag's own
+# commit: a draft without it, or with one altered, is neither signed nor published.
+python3 "${here}/recovery_bundle.py" check --version "${version}" --commit "${target}" "${dir}"
 
 # How ${1}.sig starts when it states these bytes as this release: the kind, production, the
 # tag's version.

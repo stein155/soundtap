@@ -5,7 +5,8 @@
 # dry-run.sh <package.stu> <commit> [sbom.cdx.json [package.stu.sig]]: every pre-publish
 # check of a release on one machine, stopping before anything is published. The preview
 # package (ADR 0133) is read from beside the package, <package>-preview.stu, and its .sig
-# from beside the .sig; a missing one is reported like a missing .sig.
+# from beside the .sig; a missing one is reported like a missing .sig. So is the rescue bundle,
+# SoundTap-<version>-recovery-* and its .SHA256SUMS beside the package.
 # Never reads the private key (signing stays tools/release/sign.sh, run by the reviewer) and
 # never talks to GitHub. Versions and the public key are read from <commit>; the checks run from this checkout. Exit 0 only when all steps ran
 # and passed; a missing SBOM or .sig is reported and exits 3, never counted as a pass.
@@ -75,6 +76,18 @@ else
 		incomplete=1
 		;;
 	esac
+fi
+
+step "rescue bundle (docs/owners/usb-backup.md)"
+# What draft.sh attaches and sign.yml checks: SoundTap-<version>-recovery-* beside the package,
+# built from <commit> (the Recovery bundle workflow, then recovery_bundle.py assemble).
+beside=$(dirname "${stu}")
+if [ -f "${beside}/SoundTap-${version}-recovery.SHA256SUMS" ]; then
+	full=$(git -C "${root}" rev-parse "${commit}^{commit}")
+	python3 -I "${here}/recovery_bundle.py" check --version "${version}" --commit "${full}" "${beside}"
+else
+	echo "INCOMPLETE: no SoundTap-${version}-recovery.SHA256SUMS beside the package; release.yml builds the bundle"
+	incomplete=1
 fi
 
 step "SBOM against known CVEs"

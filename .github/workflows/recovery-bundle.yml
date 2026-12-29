@@ -11,10 +11,22 @@ name: Recovery bundle
 # SOURCE file naming the commit; a tar, because an artifact's zip drops the executable bits the
 # tool and its loader need) and `soundtap-recovery-<commit>-<arch>.SHA256SUMS` over every file in
 # the folder (`sha256sum -c` after unpacking). The tool checks its images against the bundle's own
-# SHA256SUMS. The loader is linked against the runner's Ubuntu 24.04 libusb and OpenSSL 3. This
-# workflow only builds and uploads an artifact: it signs nothing, publishes nothing and does not
-# touch a release (RELEASING.md, No CI storage).
+# SHA256SUMS. The loader is linked against the runner's Ubuntu 24.04 libusb and OpenSSL 3; SOURCE
+# names their versions and the newest glibc symbol version the loader needs. This workflow only
+# builds and uploads an artifact: it signs nothing, publishes nothing and does not touch a
+# release. release.yml calls it for the release's own commit, once per architecture, and
+# tools/release/recovery_bundle.py makes the release's assets from those artifacts.
 on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build the bundle from
+        required: true
+        type: string
+      arch:
+        description: arm64 or x64, the architecture of the host that runs the tool
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       ref:
@@ -31,8 +43,9 @@ permissions:
   contents: read
 
 # One run per ref and architecture at a time: a second one waits, a third replaces the waiting one.
+# Called, github.workflow is the caller's name, so a dispatch never replaces a release's build.
 concurrency:
-  group: recovery-bundle-${{ inputs.ref }}-${{ inputs.arch }}
+  group: recovery-bundle-${{ github.workflow }}-${{ inputs.ref }}-${{ inputs.arch }}
   cancel-in-progress: false
 
 jobs:
@@ -41,6 +54,12 @@ jobs:
     # Each RAM U-Boot is a full build in Docker; 2026-12-23's two bundles on arm64 fit well within this.
     timeout-minutes: 180
     steps:
+      # A call passes a string: anything but x64 would build on arm64 under its own name.
+      - name: The architecture is arm64 or x64
+        env:
+          ARCH: ${{ inputs.arch }}
+        run: |
+          case $ARCH in arm64 | x64) ;; *) echo "arch must be arm64 or x64, not $ARCH" >&2; exit 1 ;; esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -59,8 +78,12 @@ jobs:
           commit=$(git rev-parse HEAD)
           REF=${REF//[$'\n\r']/}
           cd "$RUNNER_TEMP/out"
-          printf 'commit %s\nref %s\narch %s\nrun %s\n' "$commit" "$REF" "$ARCH" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            >soundtap-recovery/SOURCE
+          # What the loader needs of the host: the libraries it links and the newest glibc symbol.
+          glibc=$(objdump -T soundtap-recovery/rom-usb-loader | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -n 1)
+          printf 'commit %s\nref %s\narch %s\nrun %s\nlibusb %s\nopenssl %s\nglibc %s\n' \
+            "$commit" "$REF" "$ARCH" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            "$(dpkg-query -W -f '${Version}' libusb-1.0-0-dev)" "$(dpkg-query -W -f '${Version}' libssl-dev)" \
+            "${glibc#GLIBC_}" >soundtap-recovery/SOURCE
           sums="soundtap-recovery-$commit-$ARCH.SHA256SUMS"
           find soundtap-recovery -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$sums"
           sha256sum -c --strict --quiet "$sums"

@@ -4,7 +4,8 @@
 
 # draft.sh: release.yml's release step, run from the checkout's root. It checks the candidate
 # Build made from this commit (BUILD_RUN, or the newest green Build of it) and publishes it
-# as a draft (ADR 0140), and writes tag=<tag> to GITHUB_OUTPUT. gh reads GH_TOKEN.
+# as a draft (ADR 0140) with the rescue bundle the recovery jobs built from it (in
+# RECOVERY_BUILT, default recovery-build), and writes tag=<tag> to GITHUB_OUTPUT. gh reads GH_TOKEN.
 set -eo pipefail
 : "${GITHUB_REPOSITORY:?}" "${GITHUB_SHA:?}" "${GITHUB_SERVER_URL:?}" "${GITHUB_RUN_ID:?}" "${GITHUB_OUTPUT:?}"
 version=$(tr -d ' \n' < os/VERSION)
@@ -48,13 +49,20 @@ python3 tools/release/notes.py "${version}" "${stu}" "${stu_sum}" \
 for f in "SoundTap-${version}-sources.tar" "SoundTap-${version}.cdx.json"; do
 	test -s "dist/${f}" || { echo "candidate lacks ${f}: Build with profile=production makes it" >&2; exit 1; }
 done
+# The rescue bundle (docs/owners/usb-backup.md) of this commit, from this run's recovery jobs:
+# its two tars, sources, SBOM and sums, checked. No bundle, no draft.
+python3 tools/release/recovery_bundle.py assemble --version "${version}" --commit "${GITHUB_SHA}" \
+	--built "${RECOVERY_BUILT:-recovery-build}" --sources "dist/SoundTap-${version}-sources.tar" --out dist
+recovery=()
+for f in linux-x64.tar linux-arm64.tar sources.tar; do recovery+=("dist/SoundTap-${version}-recovery-${f}"); done
+recovery+=("dist/SoundTap-${version}-recovery.cdx.json" "dist/SoundTap-${version}-recovery.SHA256SUMS")
 # Again, right before the create: a draft left meanwhile, or main's workflows changed
 # during the wait (GitHub then refuses the release with a 403), stop here.
 main=$(python3 tools/release/release_guard.py "${tag}")
 if ! out=$(gh release create "${tag}" --target "${GITHUB_SHA}" --title "SoundTap ${version}" \
 	--notes-file dist/notes.md --draft "${pre[@]}" \
 	"dist/${stu}" "dist/${stu}.sha256" "dist/${preview}" "dist/${preview}.sha256" \
-	"dist/SoundTap-${version}-sources.tar" "dist/SoundTap-${version}.cdx.json" 2>&1); then
+	"dist/SoundTap-${version}-sources.tar" "dist/SoundTap-${version}.cdx.json" "${recovery[@]}" 2>&1); then
 	echo "${out}" >&2
 	if grep -q 'HTTP 403' <<<"${out}"; then
 		echo "GitHub refused the release: target ${GITHUB_SHA}, main ${main}, run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" >&2

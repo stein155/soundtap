@@ -92,6 +92,7 @@ class RunOptions(TypedDict, total=False):
     preview_sig: str | None
     reserve: str
     publishing: bool
+    recovery: bool
 
 
 PASSED_CHECKLIST = """## Release checklist per model
@@ -243,6 +244,7 @@ class SignReleaseTests(unittest.TestCase):
         "other" (a payload differs too), "missing", "extra" (a second -preview asset) or "stray" (a second package that is no preview).
         preview_sig is its .sig, by default the asset's statement over its bytes.
         reserve is release.ReservePublicKey in the draft's commit; publishing sets SOUNDTAP_PUBLISHING.
+        recovery False: the draft lacks its rescue bundle, which recovery_bundle.py then refuses.
         """
         publish = options.get("publish", False)
         sig = options.get("sig")
@@ -306,6 +308,13 @@ esac
         (tools / "release" / "feed_check.py").write_text(
             "import sys\n"
             f"open({str(tmp / 'feed_check.log')!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')\n")
+        # recovery_bundle.py has its own test (test_recovery_bundle.py): here it records its checks
+        # and refuses a draft without the bundle.
+        rescue = tmp / "recovery.log"
+        (tools / "release" / "recovery_bundle.py").write_text(
+            "import sys\n"
+            f"open({str(rescue)!r}, 'a').write(' '.join(sys.argv[1:6]) + '\\n')\n"
+            + ("" if options.get("recovery", True) else "sys.exit('recovery_bundle.py: no rescue bundle')\n"))
         env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}",
                    SOUNDTAP_PUBLISHING="true" if options.get("publishing") else "false")
         args = ["sh", str(tools / "release/sign-release.sh")]
@@ -319,6 +328,7 @@ esac
         self.read_feeds(tmp)
         self.signed = signed.read_text() if signed.exists() else ""
         self.signed_files = signed_files.read_text().split() if signed_files.exists() else []
+        self.rescue_checks = rescue.read_text().splitlines() if rescue.exists() else []
         return done, "--draft=false" in self.calls
 
     def read_feeds(self, tmp: Path) -> None:
@@ -432,6 +442,26 @@ esac
             feed = self.feeds[name]
             self.assertIn('HTTPHOST="https://github.com"', feed)
             self.assertIn('URLPATH="stein155/soundtap/releases/download/v1.0.0"', feed)
+
+    def test_the_rescue_bundle_of_the_tags_commit_is_checked_before_signing_and_publishing(self) -> None:
+        """The draft's rescue bundle is checked against the tag's commit; without it nothing is signed or published."""
+        for tag, reports in (("v1.0.0", self.reports()), ("v1.0.0-alpha.1", None)):
+            with self.subTest(tag=tag):
+                done, _ = self.run_sign(tag, reports)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(self.rescue_checks, [f"check --version {tag[1:]} --commit c0ffee"])
+                done, published = self.run_sign(tag, reports, recovery=False)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("no rescue bundle", done.stderr)
+                self.assertEqual(self.signed, "")
+                self.assertFalse(published)
+        done, published = self.run_sign("v1.0.0", None, publish=True, sig=statement())
+        self.assertTrue(published, done.stderr)
+        self.assertEqual(self.rescue_checks, ["check --version 1.0.0 --commit c0ffee"])
+        done, published = self.run_sign("v1.0.0", None, publish=True, sig=statement(), recovery=False)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertFalse(published)
+        self.assertNotIn("release upload", self.calls)
 
     def test_an_alpha_is_signed_without_reports_and_says_so(self) -> None:
         """ADR 0140: an alpha (X.Y.Z-alpha.N) is signed as a production release without the four hardware reports, and says so."""

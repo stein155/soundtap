@@ -16,13 +16,51 @@ USB-stick route and going back to Bose, see
 
 ## What you need
 
-- A Linux or macOS computer with Python 3.11 or newer. A Raspberry Pi works.
-- The rescue bundle from the release: the `soundtap-recovery` folder with its images and the
-  `rom-usb-loader` program. It needs no Docker and no copy of the SoundTap source.
-- libusb 1.0 on the computer (`apt install libusb-1.0-0` on Debian and Ubuntu, `brew install libusb` on macOS).
+- A Linux computer with Python 3.11 or newer: a PC (x64) or a Raspberry Pi or other 64-bit ARM
+  computer (arm64) on Debian 12, Raspberry Pi OS bookworm, Ubuntu 24.04 or newer. A 32-bit
+  Raspberry Pi OS does not work.
+- The rescue bundle from the release (see [Getting the tool](#getting-the-tool)). It needs no
+  Docker and no copy of the SoundTap source.
+- libusb 1.0 and OpenSSL 3 on the computer: `sudo apt install libusb-1.0-0 libssl3` on Debian
+  and Raspberry Pi OS (`libssl3t64` on Ubuntu 24.04). Most systems have both already.
 - A plain micro-USB data cable. **Not** an OTG adapter: the speaker has to be the device, the computer the host.
 - About 300 MB of free disk space for the backup, and a few minutes per power cycle: the whole
   flash takes five rounds of switching the speaker on.
+
+## Getting the tool
+
+Every SoundTap release from 1.0.0 on, and every alpha made since 2026-12-30, has these files under **Assets** on its
+[release page](https://github.com/stein155/soundtap/releases), where `X.Y.Z` is the version:
+
+| File | What it is |
+| --- | --- |
+| `SoundTap-X.Y.Z-recovery-linux-x64.tar` | the tool for a Linux PC |
+| `SoundTap-X.Y.Z-recovery-linux-arm64.tar` | the tool for a Raspberry Pi or other 64-bit ARM Linux computer |
+| `SoundTap-X.Y.Z-recovery.SHA256SUMS` | the checksums of the files of the bundle |
+| `SoundTap-X.Y.Z-recovery-sources.tar` | the source of the tool and of the U-Boot images in it |
+| `SoundTap-X.Y.Z-recovery.cdx.json` | the list of what the bundle is made of (an SBOM) |
+
+Download the tar for your computer and the `.SHA256SUMS` file into one folder (`uname -m` prints
+`x86_64` on a PC and `aarch64` on a 64-bit Pi), then check the download and unpack it:
+
+```sh
+sha256sum -c --ignore-missing SoundTap-X.Y.Z-recovery.SHA256SUMS
+tar -xf SoundTap-X.Y.Z-recovery-linux-arm64.tar
+cd soundtap-recovery
+```
+
+`sha256sum` has to print `OK` for the tar; stop if it prints `FAILED`. With the
+[GitHub CLI](https://cli.github.com) you can also check that the tar was built by SoundTap's own
+release workflow:
+`gh attestation verify SoundTap-X.Y.Z-recovery-linux-arm64.tar -R stein155/soundtap --signer-workflow stein155/soundtap/.github/workflows/release.yml`.
+The folder `soundtap-recovery` is the whole tool. Every command below runs in it, as
+`./soundtap-recovery`. The tool checks its own images against the folder's `SHA256SUMS` before
+it uses them, and `SOURCE` in the folder names the commit it was built from.
+
+On macOS there is no ready-made bundle. Build the loader from the release's
+`SoundTap-X.Y.Z-recovery-sources.tar`: `brew install libusb pkg-config`, unpack it with
+`tar -xf`, run `make -C SoundTap-X.Y.Z-recovery-sources/recovery/loader`, and copy the
+`rom-usb-loader` it made over the one in the `soundtap-recovery` folder from the x64 or arm64 tar.
 
 The loader has to open the speaker's USB device, so run the commands with `sudo` (or as a user that the udev rule `recovery/loader/70-soundtap-rom-usb.rules` lets open the device).
 

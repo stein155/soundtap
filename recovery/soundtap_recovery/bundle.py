@@ -81,8 +81,9 @@ def load(directory: Path) -> Bundle:
     try:
         meta = json.loads((directory / "bundle.json").read_text())
     except (OSError, ValueError) as exc:
-        msg = (f"no rescue bundle in {directory}: it comes with the release, or build one with "
-               "recovery/scripts/build-bundle.sh (--bundle DIR points the tool at it)")
+        msg = (f"no rescue bundle in {directory}: run the tool from the soundtap-recovery folder of the "
+               "release's SoundTap-X.Y.Z-recovery-linux-x64.tar or -linux-arm64.tar (docs/owners/usb-backup.md), "
+               "or build one with recovery/scripts/build-bundle.sh (--bundle DIR points the tool at it)")
         raise RecoveryError(msg) from exc
     if not isinstance(meta, dict):
         msg = f"{directory}/bundle.json must contain an object"

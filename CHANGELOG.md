@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- USB backup and rescue: every release now carries the rescue tool `soundtap-recovery`, ready to run, as `SoundTap-X.Y.Z-recovery-linux-x64.tar` for a Linux PC and `SoundTap-X.Y.Z-recovery-linux-arm64.tar` for a Raspberry Pi, with `SoundTap-X.Y.Z-recovery.SHA256SUMS` to check the download, its source and its SBOM. On a Mac, the program that talks to the speaker over USB is built from that source. See [Backing up a speaker over USB](docs/owners/usb-backup.md#getting-the-tool).
+
 ### Fixed
 
 - Spotify: what you start again right after turning the speaker off now plays. Before, it could stay paused without a word, because the speaker finished turning off only after Spotify had already started again.

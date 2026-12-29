@@ -58,7 +58,9 @@ It checks the version and the tag's [CHANGELOG section](#changelog), runs `stu_c
 hardware reports in this checkout's `releases/vX.Y.Z` with `release_approval.py`, as `sign.yml` does before it signs (a release needs them and its [release checklist](docs/hardware/hardware-test.md#release-checklist-per-model); an alpha's reports are checked when there, its checklist is not), runs `os_cves.py` on the
 SBOM, verifies the `.sig` against `release.PublicKey` (its statement: kind `core`, profile `production`, this version and digest) and writes the static
 update feed into a temporary directory to check it. It never reads the private key and never
-contacts GitHub. Without an SBOM, a `.sig` or a release's `releases/vX.Y.Z` (check out `main` once the reports PR is merged, or copy the reports there), or while the commit's `release.ReservePublicKey`
+contacts GitHub. With the rescue bundle's five files beside the package (the draft's
+`SoundTap-X.Y.Z-recovery-*`, step 4) it checks them as `sign.yml` does, with
+`tools/release/recovery_bundle.py check`. Without them, an SBOM, a `.sig` or a release's `releases/vX.Y.Z` (check out `main` once the reports PR is merged, or copy the reports there), or while the commit's `release.ReservePublicKey`
 is still the empty placeholder, it says which step is incomplete and exits 3: a skipped step
 is not a pass. The `.sig` is the release's own, which `sign.yml` puts on the draft (step 5);
 run the dry run again with it before publishing.
@@ -141,6 +143,10 @@ again. The check proves which UI the images come from, not that they look right.
    open hardware check must be recorded against this candidate. Historical passes
    need candidate regression evidence; unavailable hardware and prohibited tests remain
    explicit limitations for the maintainer to resolve in release scope, never implied passes.
+   The checklist's ROM-USB and `soundtap-recovery` rows run with a rescue bundle of this
+   commit: dispatch **Recovery bundle** (`recovery-bundle.yml`) with the commit and `arm64`
+   next to the Build, and record its `SOURCE` and sums. Step 4 builds the release's own bundle
+   from the same commit again.
 3. Write one schema 2 report per model, `hardware-st10.json`, `hardware-st20.json`,
    `hardware-wla.json` and `hardware-st300.json`, with its evidence files, into
    `releases/vX.Y.Z/` and open a PR with them (see [Hardware approval](#hardware-approval)).
@@ -151,9 +157,14 @@ again. The check proves which UI the images come from, not that they look right.
    same-payloads`), and creates a **draft** release with the package, the preview package,
    each with its `.sha256`, sources, SBOM and the release notes.
    The hosted job allows 60 minutes for downloading and uploading the sources archive.
+   Next to its CI check it builds the rescue bundle ([Backing up over USB](docs/owners/usb-backup.md))
+   from the same commit with the **Recovery bundle** workflow, on x64 and arm64, and attests their
+   provenance; `tools/release/recovery_bundle.py assemble` makes the draft's five rescue assets
+   of them (see [Assets](#assets)) and checks them. No bundle, no draft.
 5. Sign: merge the reports PR, then run **Sign** (`sign.yml`) on `main` with the tag. In the
    [release environment](#the-release-environment) it runs `tools/release/sign-release.sh`,
-   which downloads the draft, checks the digests, refuses to sign unless all four reports in
+   which downloads the draft, checks the digests and the rescue bundle (`recovery_bundle.py
+   check`: the five assets, built from the tag's commit), refuses to sign unless all four reports in
    `releases/vX.Y.Z/` pass against those exact bytes and uploads `<asset>.sig`. It signs
    the preview package too, with the same statement fields over its own digest, once
    `stu_check.py same-payloads` shows its payloads are the package's, and uploads its `.sig`.
@@ -168,7 +179,7 @@ again. The check proves which UI the images come from, not that they look right.
 7. Publish: run **Sign** again with `publish=true`. It signs again, which gives the same
    `.sig` (an ed25519 signature is deterministic), and `sign-release.sh --publish` checks that
    the draft holds the `.sig` that states this tag's kind, version and digest, for the package
-   and for the preview package, attaches the two first-install feeds to the draft (Step 8), then makes the
+   and for the preview package, and that its rescue bundle still passes `recovery_bundle.py check`, attaches the two first-install feeds to the draft (Step 8), then makes the
    release public and latest (an [alpha](#alphas): a prerelease, never latest). From now on speakers on SoundTap see it on their Updates page (within
    the ten minutes soundtapd caches the release list).
 8. The update feeds go with the release; there is nothing to do. A speaker still on Bose's
@@ -256,7 +267,8 @@ approval of the `rollout` environment instead of a second dispatch:
    going, fails the run at once with its link.
 3. **Release** (`release.yml`) for the release. Its CI check waits for CI on this commit and fails
    when CI fails, so the workflow never publishes a commit CI has not passed. It publishes the
-   candidate of that Build, byte for byte. An alpha's draft is signed there. Then
+   candidate of that Build, byte for byte, with the rescue bundle it builds from the same commit
+   next to the CI check (see [Assets](#assets)). An alpha's draft is signed there. Then
    `desktop.yml` builds the macOS, Windows and Linux apps of the same commit, with the Windows
    app also as an MSIX for the Microsoft Store (`SoundTap-X.Y.Z-windows-x64.msix`, unsigned: the
    Store signs it), and adds them to the release with one `SoundTap-X.Y.Z-desktop.SHA256SUMS`; that name keeps them out of
@@ -478,9 +490,37 @@ public repository needs these settings once, by the maintainer:
 
 ## No CI storage
 
-CI keeps no storage release (ADR 0011). Candidates and rescue tools are artifacts of the run
+CI keeps no storage release (ADR 0011). Candidates and rescue bundles are artifacts of the run
 that built them: fetch one with `gh run download <run> -n <name>`, and rebuild it once it has
-expired.
+expired. A release's rescue bundle is the exception: it is a release asset (see [Assets](#assets)).
+
+## Assets
+
+A release (and an alpha) carries:
+
+| Asset | Made by | Checked by |
+| --- | --- | --- |
+| `SoundTap-X.Y.Z.stu`, `SoundTap-X.Y.Z-preview.stu`, each with `.sha256` and, once signed, `.sig` | Build (`candidate`) | `draft.sh`, `sign-release.sh`, `dry-run.sh` |
+| `SoundTap-X.Y.Z-sources.tar`, `SoundTap-X.Y.Z.cdx.json` | Build (`make legal-info`) | `draft.sh` |
+| `SoundTap-X.Y.Z-recovery-linux-x64.tar`, `SoundTap-X.Y.Z-recovery-linux-arm64.tar` | Release (`recovery-bundle.yml`, then `recovery_bundle.py assemble`) | `recovery_bundle.py check` in `draft.sh`, `sign-release.sh` (sign and publish) and `dry-run.sh` |
+| `SoundTap-X.Y.Z-recovery-sources.tar`, `SoundTap-X.Y.Z-recovery.cdx.json`, `SoundTap-X.Y.Z-recovery.SHA256SUMS` | Release (`recovery_bundle.py assemble`) | the same |
+| `soundtouch`, `soundtouch-preview` | Sign with publish | `feed_check.py` |
+| the desktop apps and `SoundTap-X.Y.Z-desktop.SHA256SUMS` | `desktop.yml` | `desktop-upload.sh` |
+
+The rescue bundle is `soundtap-recovery` with its RAM SPLs and U-Boots, for a Linux PC and for a
+Raspberry Pi; macOS owners build its loader from the recovery sources. The recovery sources hold
+the repository's `recovery/` and `os/bootloader/` at the release commit, the licence texts and
+the U-Boot release archive `os/bootloader/build-uboot.sh` pins (taken from the Build's
+legal-info), the GPL's source for the U-Boot images. The two tars carry `NOTICE`, the licence
+texts and `SOURCE`, which names the commit, the build run and the libusb, OpenSSL and glibc the
+loader was built against; `recovery_bundle.py` refuses a loader that needs a glibc newer than
+Debian 12's (2.36). Their provenance is attested
+(`gh attestation verify SoundTap-X.Y.Z-recovery-linux-arm64.tar -R stein155/soundtap --signer-workflow
+stein155/soundtap/.github/workflows/release.yml`); the release key signs no statement over them,
+because no speaker installs them. `sign.yml` checks the bundle with `main`'s `recovery_bundle.py`
+and runs none of the bundle's own code next to the release key (only `assemble`, in the release
+job, lets the bundled tool check itself). A draft made before releases carried the bundle cannot
+be signed or published: make the draft again.
 
 ## Offline gates
 
@@ -508,7 +548,7 @@ Confirm on the installed candidate that nothing listens on port 22.
 
 Each installable STU or app binary gets `<asset>.sig` (ADR 0048). The signing script
 selects the one asset with a companion `.sha256`; it does not create separate signatures
-for the source archive or SBOM. `release.yml` never holds the key: it only makes a draft.
+for the source archive, the SBOM or the rescue bundle (whose `.SHA256SUMS` name keeps it out). `release.yml` never holds the key: it only makes a draft.
 **Sign** (`sign.yml`) signs it, in the [release environment](#the-release-environment), from
 `main` only: it writes the secret `SOUNDTAP_RELEASE_KEY` to a file only the runner's user can
 read under `$RUNNER_TEMP`, and runs `tools/release/sign-release.sh` with

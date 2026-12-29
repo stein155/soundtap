@@ -23,8 +23,13 @@
   builds that standalone folder for a ref on a hosted runner, arm64 or x64, and uploads it as an
   artifact: `soundtap-recovery-<commit>-<arch>.tar` (a tar keeps the executable bits; the folder
   holds a `SOURCE` file naming the commit) and `soundtap-recovery-<commit>-<arch>.SHA256SUMS` over
-  every file in it. Its loader is linked against Ubuntu 24.04's libusb and OpenSSL 3. It does not
-  attach the bundle to a release.
+  every file in it. Its loader is linked against Ubuntu 24.04's libusb and OpenSSL 3; `SOURCE`
+  also names their versions and the newest glibc symbol the loader needs. The folder carries
+  `NOTICE` and the licence texts of what it holds. release.yml calls the workflow for the release
+  commit, x64 and arm64, and `tools/release/recovery_bundle.py` turns the two artifacts into the
+  release's `SoundTap-X.Y.Z-recovery-*` assets (RELEASING.md, Assets): it refuses a folder of
+  another commit, a loader for another architecture or one that needs a glibc newer than
+  Debian 12's 2.36, and a bundle the folder's own tool refuses.
 
 ## The dump plan
 

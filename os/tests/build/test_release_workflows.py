@@ -115,7 +115,7 @@ class ReleaseShapeTest(unittest.TestCase):
         self.assertNotIn("self-hosted", workflow)
         self.assertNotIn("dist/reuse", workflow)
         self.assertNotIn("dist/reuse", release)
-        self.assertEqual(release.count("runs-on: ubuntu-24.04"), 2)
+        self.assertEqual(release.count("runs-on: ubuntu-24.04"), 3)
         self.assertEqual(set(re.findall(r"runs-on: (\S+)", ci)), {"ubuntu-24.04"})
         for path in (root / ".github/workflows").glob("*.yml"):
             text = path.read_text()
@@ -186,7 +186,7 @@ class ReleaseShapeTest(unittest.TestCase):
         A release waits on the README screenshots of the released UI (test_screenshots.py).
         """
         self.assertIn('-w build-stu.yml --commit "$GITHUB_SHA"', release)
-        self.assertEqual(release.count("needs: ci-passed"), 1)
+        self.assertEqual(re.findall(r"needs: .*ci-passed.*", release), ["needs: [ci-passed, recovery, recovery-attest]"])
         self.assertIn('python3 tools/release/screenshots.py check "$GITHUB_SHA"', job_of(release, "ci-passed"))
 
     def test_release_never_sees_the_release_key(self) -> None:
@@ -785,7 +785,7 @@ else:
         self.assertIn("run-name: Build " + PROFILE + "${{ inputs.release-run && format(' for Release all {0}', inputs.release-run) || '' }}\n",
                       workflow)
         self.assertIn("  ci-passed:\n", release)
-        self.assertIn("needs: ci-passed", release)
+        self.assertIn("needs: [ci-passed, ", release)
 
 
 class CveJobTest(unittest.TestCase):
@@ -827,6 +827,42 @@ class AttestJobTest(unittest.TestCase):
         self.assertEqual(re.findall(r"uses: ([\w/-]+)@[0-9a-f]{40} ", block),
                          ["actions/download-artifact", "actions/attest-build-provenance"])
         self.assertEqual([job for job, text in jobs_of(workflow).items() if "id-token" in text], ["attest"])
+
+
+class RescueBundleReleaseTest(unittest.TestCase):
+    """The release builds the rescue bundle from its own commit and stops without it (docs/owners/usb-backup.md)."""
+
+    def test_the_release_builds_the_bundle_of_its_commit_for_both_architectures(self) -> None:
+        """release.yml calls the Recovery bundle workflow for this commit, x64 and arm64, with no secret."""
+        block = job_of(release, "recovery")
+        self.assertIn("    uses: ./.github/workflows/recovery-bundle.yml\n", block)
+        self.assertIn("      ref: ${{ github.sha }}\n", block)
+        self.assertIn("        arch: [arm64, x64]\n", block)
+        self.assertNotIn("secrets", block)
+        self.assertEqual(permissions_of(block), ["      contents: read\n"])
+        bundle = (root / ".github/workflows/recovery-bundle.yml").read_text()
+        self.assertIn("  workflow_call:\n", bundle)
+        self.assertNotIn("secrets.", bundle)
+        self.assertNotIn("write", bundle)
+        self.assertIn("  contents: read\n", bundle)
+
+    def test_only_the_recovery_attest_job_can_ask_for_an_oidc_token(self) -> None:
+        """The bundle's build holds no token; a small job after it states its provenance, and release-all grants that only."""
+        block = job_of(release, "recovery-attest")
+        self.assertIn("    needs: recovery\n", block)
+        self.assertIn("          subject-path: recovery-build/soundtap-recovery-*.tar\n", block)
+        self.assertEqual(re.findall(r"uses: ([\w/-]+)@[0-9a-f]{40} ", block),
+                         ["actions/download-artifact", "actions/attest-build-provenance"])
+        self.assertEqual([job for job, text in jobs_of(release).items() if "id-token" in text], ["recovery-attest"])
+        self.assertIn("      id-token: write\n", job_of(release_all, "release-os"))
+        self.assertEqual([job for job, text in jobs_of(release_all).items() if "id-token" in text], ["release-os"])
+
+    def test_no_draft_without_the_bundle(self) -> None:
+        """The draft is made only after the bundle and its provenance, and only with the assets assembled from them."""
+        self.assertIn("    needs: [ci-passed, recovery, recovery-attest]\n", job_of(release, "release"))
+        self.assertIn("          pattern: recovery-bundle-${{ github.sha }}-*\n", job_of(release, "release"))
+        self.assertLess(draft.index("tools/release/recovery_bundle.py assemble"), draft.index('gh release create "${tag}"'))
+        self.assertIn('"${recovery[@]}" 2>&1); then', draft)
 
 
 class HostedDraftTest(unittest.TestCase):
@@ -888,6 +924,9 @@ elif args[:2] == ['release', 'create']:
                 'SoundTap-' + os.environ['VERSION'] + '-preview.stu'):
         assert (base / 'dist' / stu).read_bytes() == (base / 'candidate' / stu).read_bytes()
         assert 'dist/' + stu in args and 'dist/' + stu + '.sha256' in args, args
+    rescue = 'SoundTap-' + os.environ['VERSION'] + '-recovery'
+    for name in ('-linux-x64.tar', '-linux-arm64.tar', '-sources.tar', '.cdx.json', '.SHA256SUMS'):
+        assert 'dist/' + rescue + name in args and (base / 'dist' / (rescue + name)).is_file(), args
 else:
     sys.exit('unexpected gh command')
 """)
@@ -910,6 +949,20 @@ esac
                 "pathlib.Path('notes-args').write_text(json.dumps(sys.argv[1:]))\n"
                 "print('fixture release notes')\n")
             shutil.copy(root / "tools/release/changelog.py", base / "tools/release/changelog.py")
+            # recovery_bundle.py has its own test (test_recovery_bundle.py): here it writes the
+            # five rescue assets from this commit's bundles, or refuses when there are none.
+            (base / "tools/release/recovery_bundle.py").write_text(
+                "import argparse, os, pathlib, sys\n"
+                "p = argparse.ArgumentParser()\n"
+                "for a in ('version', 'commit', 'built', 'sources', 'out'):\n"
+                "    p.add_argument('--' + a, required=True)\n"
+                "a = p.parse_args(sys.argv[2:])\n"
+                "assert sys.argv[1] == 'assemble' and a.commit == 'candidate-sha' and a.built == 'recovery-build', sys.argv\n"
+                "assert a.sources == f'dist/SoundTap-{a.version}-sources.tar' and a.out == 'dist', sys.argv\n"
+                "if os.environ['SCENARIO'] == 'missing-recovery':\n"
+                "    sys.exit('recovery_bundle.py: no rescue bundle of candidate-sha for arm64')\n"
+                "for n in ('-linux-x64.tar', '-linux-arm64.tar', '-sources.tar', '.cdx.json', '.SHA256SUMS'):\n"
+                "    pathlib.Path(a.out, f'SoundTap-{a.version}-recovery{n}').write_text('fixture')\n")
             # release_guard.py has its own test below: here it passes and names main, or refuses.
             (base / "tools/release/release_guard.py").write_text(
                 "import os, sys\n"
@@ -939,7 +992,8 @@ esac
         """Only a complete, matching candidate of this commit becomes a draft, and not a prerelease."""
         for scenario in ("success", "commit", "alpha", "checksum", "missing-tar",
                          "missing-json", "no-build", "structure", "no-changelog",
-                         "missing-preview", "preview-checksum", "payloads", "guard", "403"):
+                         "missing-preview", "preview-checksum", "payloads", "guard", "403",
+                         "missing-recovery"):
             with self.subTest(scenario=scenario):
                 result, created, _ = self.draft(scenario)
                 self.assertEqual(result.returncode == 0, scenario == "success", result.stderr)
@@ -968,7 +1022,7 @@ esac
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--prerelease", created)
         self.assertIn("SoundTap 0.1.0-alpha.1", created)
-        for scenario in ("alpha", "missing-tar", "commit"):
+        for scenario in ("alpha", "missing-tar", "commit", "missing-recovery"):
             with self.subTest(scenario=scenario):
                 result, created, _ = self.draft(scenario, version="0.1.0-alpha.1")
                 self.assertNotEqual(result.returncode, 0)

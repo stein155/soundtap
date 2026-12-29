@@ -76,5 +76,26 @@ if [[ "${STANDALONE}" = 1 ]]; then
   cp -R "${HERE}/soundtap_recovery" "${OUT}/"
   rm -rf "${OUT}/soundtap_recovery/__pycache__"
   cp "${HERE}/scripts/rom-usb-restore.py" "${OUT}/scripts/"
+  # What the folder holds is licensed, so it carries the texts and says where the source is.
+  mkdir -p "${OUT}/LICENSES"
+  for l in GPL-3.0-only GPL-2.0-or-later LicenseRef-PublicDomain; do
+    cp "${REPO}/LICENSES/${l}.txt" "${OUT}/LICENSES/"
+  done
+  cat >"${OUT}/NOTICE" <<'NOTICE'
+soundtap-recovery, SoundTap's rescue tool, and its rescue bundle.
+
+soundtap-recovery, soundtap_recovery/, scripts/ and rom-usb-loader are SoundTap's own code:
+GPL-3.0-only, LICENSES/GPL-3.0-only.txt.
+The MLO and u-boot.img files are U-Boot with SoundTap's patches: GPL-2.0-or-later,
+LICENSES/GPL-2.0-or-later.txt. They hold TweetNaCl, which is in the public domain,
+LICENSES/LicenseRef-PublicDomain.txt.
+rom-usb-loader uses the computer's own libusb 1.0 (LGPL-2.1-or-later) and, on Linux, OpenSSL 3
+(Apache-2.0). Neither is in this folder.
+
+The complete source: the release's SoundTap-X.Y.Z-recovery-sources.tar, or the SoundTap
+repository (https://github.com/stein155/soundtap) at the commit SOURCE names (a bundle built by
+the Recovery bundle workflow has that file), with the U-Boot
+release archive that os/bootloader/build-uboot.sh names.
+NOTICE
 fi
 echo "bundle in ${OUT}"
