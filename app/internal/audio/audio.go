@@ -146,6 +146,7 @@ type Mixer struct {
 	flushGen            atomic.Uint64
 	flushAck            atomic.Uint64
 	sourceFlush         atomic.Uint64 // the flush generation of the last NewSource
+	sourcePlayed        atomic.Uint64 // the flush generation a new source's first block played under
 	flushWaitMu         sync.Mutex
 	flushWakeMu         sync.Mutex
 	bus                 atomic.Pointer[os.File]
@@ -259,6 +260,10 @@ func (m *Mixer) Run(ctx context.Context, src io.Reader) error {
 	var state mixRun
 
 	state.seenFlush = m.flushGen.Load()
+	// A source switch that came while no Run was there to see it (the pump rested in
+	// standby, or a sink error restarted it) still starts a new source: its first block
+	// is counted and released as one, not behind the cold start's full prebuffer.
+	state.newSource = m.sourceFlush.Load() > m.sourcePlayed.Load()
 
 	m.queue.Store(&blocks)
 	defer m.queue.Store(nil)
@@ -573,6 +578,7 @@ func (m *Mixer) takeSource(ctx context.Context, state *mixRun) ([]byte, bool) {
 func (m *Mixer) notePlayed(state *mixRun) {
 	if state.newSource {
 		m.newSourceStarts.Add(1)
+		m.sourcePlayed.Store(state.seenFlush)
 	}
 
 	state.newSource = false
