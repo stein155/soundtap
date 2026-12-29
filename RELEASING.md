@@ -54,8 +54,8 @@ Approval is needed to start the soak, to sign, and to publish; each is a separat
 tools/release/dry-run.sh SoundTap-X.Y.Z.stu <commit> SoundTap-X.Y.Z.cdx.json SoundTap-X.Y.Z.stu.sig
 ```
 
-It checks the version and the tag's [CHANGELOG section](#changelog), runs `stu_check.py accept` on the package, checks a release's (not an alpha's)
-hardware reports in this checkout's `releases/vX.Y.Z` with `release_approval.py`, as `sign.yml` does before it signs, runs `os_cves.py` on the
+It checks the version and the tag's [CHANGELOG section](#changelog), runs `stu_check.py accept` on the package, checks the
+hardware reports in this checkout's `releases/vX.Y.Z` with `release_approval.py`, as `sign.yml` does before it signs (a release needs them, an alpha's are checked when there), runs `os_cves.py` on the
 SBOM, verifies the `.sig` against `release.PublicKey` (its statement: kind `core`, profile `production`, this version and digest) and writes the static
 update feed into a temporary directory to check it. It never reads the private key and never
 contacts GitHub. Without an SBOM, a `.sig` or a release's `releases/vX.Y.Z` (check out `main` once the reports PR is merged, or copy the reports there), or while the commit's `release.ReservePublicKey`
