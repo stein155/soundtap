@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- Spotify: what you start again right after turning the speaker off now plays. Before, it could stay paused without a word, because the speaker finished turning off only after Spotify had already started again.
+
 ## [v0.1.0-alpha.57] - 2026-12-29
 
 ### Changed

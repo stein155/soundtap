@@ -54,6 +54,7 @@ func (p *published) last() string {
 func newTestSwitch(processes *supervise.Processes, busQuiet func(), pub *published) *sourceSwitch {
 	return &sourceSwitch{
 		mu: sync.Mutex{}, processes: processes, busQuiet: busQuiet, drop: nil, publish: pub.add, handedTo: "",
+		current: nil,
 	}
 }
 
@@ -187,6 +188,88 @@ func TestRapidSwitchesRunOneAtATime(t *testing.T) {
 	final := speaker.StatusSnapshot().Source
 
 	waitFor(t, "the final source published", func() bool { return pub.last() == final })
+}
+
+// A power-off and Spotify started again half a second later: one loop hands the bus to
+// standby and back, and the other loop's handoff of the power-off, which waited behind
+// them, comes last. It must not stop the new Spotify: it paused librespot and marked the new
+// load as left, so its start was refused and the speaker stayed paused (Woonkamer,
+// 2026-12-29). A power-off while Spotify still loads still leaves it.
+func TestALateHandoffLeavesTheSourceStartedAgain(t *testing.T) {
+	t.Parallel()
+
+	processes := supervise.NewProcesses()
+	presets := newPresetLoad(nil)
+
+	var yields atomic.Int32
+
+	processes.Register(sourceSpotify, func() { t.Error("librespot stopped; it yields") }, nil)
+	processes.SetYield(sourceSpotify, func() bool {
+		presets.leave() // as wireSpotify's yield
+
+		yields.Add(1)
+
+		return true
+	})
+
+	pub := &published{mu: sync.Mutex{}, sources: nil}
+	testSwitch := newTestSwitch(processes, nil, pub)
+	speaker := speakerstate.New()
+	testSwitch.current = func() string { return speaker.StatusSnapshot().Source }
+
+	must(t, speaker.SetSource(t.Context(), sourceSpotify))
+	testSwitch.HandoffShown(sourceStandby, sourceSpotify)
+
+	// The power-off, handed off by one loop.
+	must(t, speaker.EnterStandby(t.Context()))
+	testSwitch.HandoffShown(sourceSpotify, sourceStandby)
+
+	// Spotify again: a new load, and that loop hands the bus back.
+	presets.start()
+	must(t, speaker.SetSource(t.Context(), sourceSpotify))
+	testSwitch.HandoffShown(sourceStandby, sourceSpotify)
+
+	// The other loop's handoff of the power-off.
+	testSwitch.HandoffShown(sourceSpotify, sourceStandby)
+
+	if yields.Load() != 1 {
+		t.Fatalf("Spotify yielded %d times, want once for the power-off", yields.Load())
+	}
+
+	if pub.last() != sourceSpotify {
+		t.Fatalf("published %q, want %q", pub.last(), sourceSpotify)
+	}
+
+	if !claimed(presets) {
+		t.Fatal("the new load's start was refused")
+	}
+
+	// A power-off while it loads leaves it: its late start is refused.
+	presets.start()
+	must(t, speaker.EnterStandby(t.Context()))
+	testSwitch.HandoffShown(sourceSpotify, sourceStandby)
+
+	if claimed(presets) {
+		t.Fatal("a load left for standby took the amp")
+	}
+
+	// A Spotify preset, a radio preset and a power-off in quick succession: the late
+	// handoff to the radio still stops Spotify, so its load is left.
+	presets.start()
+	must(t, speaker.SetSource(t.Context(), sourceSpotify))
+	testSwitch.HandoffShown(sourceStandby, sourceSpotify)
+	must(t, speaker.SetSource(t.Context(), sourceTuneIn))
+	must(t, speaker.EnterStandby(t.Context()))
+	testSwitch.HandoffShown(sourceSpotify, sourceTuneIn)
+	testSwitch.HandoffShown(sourceTuneIn, sourceStandby)
+
+	if pub.last() != sourceStandby {
+		t.Fatalf("published %q, want %q", pub.last(), sourceStandby)
+	}
+
+	if claimed(presets) {
+		t.Fatal("a Spotify preset left for the radio took the amp")
+	}
 }
 
 // busWriter stands in for a source's writer on the bus: it keeps writing for drain after

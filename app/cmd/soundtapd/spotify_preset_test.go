@@ -55,6 +55,26 @@ func TestPresetLoad(t *testing.T) {
 		t.Fatal("claim outside the load window was refused")
 	}
 
+	// Two quick presses: the second load replaces the first and plays.
+	loads.start()
+
+	now = now.Add(time.Second)
+
+	loads.start()
+
+	if !claimed(loads) {
+		t.Fatal("the second of two quick presets was refused")
+	}
+
+	// A load left earlier does not mark the next one as left.
+	loads.start()
+	loads.leave()
+	loads.start()
+
+	if !claimed(loads) {
+		t.Fatal("a new load was refused for an earlier one that was left")
+	}
+
 	// A failed load leaves nothing behind.
 	loads.start()
 	loads.clear()

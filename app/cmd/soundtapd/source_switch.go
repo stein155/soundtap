@@ -37,6 +37,7 @@ type sourceSwitch struct {
 	drop      func(begin bool)    // drops the old source's audio for the handoff; nil without a Mixer
 	publish   func(source string) // tells the scripts the selected source; nil off the speaker
 	handedTo  string              // the source the bus was last handed to
+	current   func() string       // the speaker's source now (follow sets it); nil: unknown
 }
 
 // switcher is soundtapd's source switch, over the receivers' stop hooks.
@@ -55,6 +56,32 @@ func (s *sourceSwitch) Handoff(previous, next string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	s.handoffLocked(previous, next)
+}
+
+// HandoffShown hands off a change read from the speaker's state, by follow or the player
+// loop. One that waited behind another handoff while the state moved on is not handed off:
+// the newer change has its own. It only stops what it left, unless the speaker is back on
+// that. Run late, the handoff of a power-off stopped the Spotify the user had started again
+// half a second later, which then stayed paused (Woonkamer, 2026-12-29).
+func (s *sourceSwitch) HandoffShown(previous, next string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.current != nil {
+		if now := s.current(); now != next {
+			if previous != next && previous != now {
+				s.processes.Preempt(previous, now)
+			}
+
+			return
+		}
+	}
+
+	s.handoffLocked(previous, next)
+}
+
+func (s *sourceSwitch) handoffLocked(previous, next string) {
 	if next == s.handedTo {
 		return
 	}
@@ -104,6 +131,7 @@ func (s *sourceSwitch) follow(ctx context.Context, speaker *speakerstate.Speaker
 
 	s.mu.Lock()
 	s.handedTo = last
+	s.current = func() string { return speaker.StatusSnapshot().Source }
 
 	if s.publish != nil {
 		s.publish(last)
@@ -114,7 +142,7 @@ func (s *sourceSwitch) follow(ctx context.Context, speaker *speakerstate.Speaker
 		changed := speaker.Changed()
 
 		if now := speaker.StatusSnapshot().Source; now != last {
-			s.Handoff(last, now)
+			s.HandoffShown(last, now)
 			last = now
 		}
 

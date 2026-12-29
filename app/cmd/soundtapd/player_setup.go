@@ -184,7 +184,7 @@ func runPlayer(
 		StreamEnded:   tap.StreamEnded,
 		MarkStreamEnd: tap.MarkStreamEnd,
 		Receivers:     receivers,
-		Handoff:       switcher.Handoff,
+		Handoff:       switcher.HandoffShown,
 		Streams:       tuneinStreams,
 		DecoderUser:   decoderUser,
 	}, log)
