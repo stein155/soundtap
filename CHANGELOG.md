@@ -10,7 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - Spotify: what you start again right after turning the speaker off now plays. Before, it could stay paused without a word, because the speaker finished turning off only after Spotify had already started again.
-- Spotify: turning the speaker off while a Spotify preset or alarm is still loading now keeps it off. Before, it could now and then come back on by itself and play Spotify.
+- Spotify: turning the speaker off, or picking another source, just as Spotify starts now sticks. Before, a Spotify preset or alarm that was still loading, or a song resumed on a phone, could now and then turn the speaker back on by itself, or take over from the radio or AirPlay, and play Spotify.
 
 ## [v0.1.0-alpha.57] - 2026-12-29
 

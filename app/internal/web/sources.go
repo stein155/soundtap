@@ -198,7 +198,9 @@ func (s *Server) setSource(w http.ResponseWriter, r *http.Request) {
 
 	// A restarted Spotify sink reclaims the SAME source before writing PCM, on every
 	// pause, resume and track boundary, and librespot's player waits for this answer.
-	// That is no source change: neither the recent list (a write to flash) nor the
+	// soundtapd's Claim drops it (there is nothing to take, and taking it after a power-off
+	// that lands meanwhile turned the speaker back on). Should one get here, it is no
+	// source change: neither the recent list (a write to flash) nor the
 	// handoff runs for it. Its boundary already flushed synchronously; a second,
 	// asynchronous flush here would discard the new track's opening after the producer
 	// resumes.

@@ -354,7 +354,8 @@ func (l *spotifyLoads) fail() {
 	l.spk.FailSource(sourceSpotify, location, spotifyDidNotStart)
 }
 
-// spotifyClaim keeps a preset the user already left from starting late and taking the amp back.
+// spotifyClaim keeps a preset the user already left from starting late and taking the amp back,
+// and takes nothing for a start while Spotify already has the speaker.
 func spotifyClaim(
 	ctx context.Context, spk *speakerstate.Speaker, spot *spotify.Client, presets *presetLoad, log *slog.Logger,
 ) func(source string) bool {
@@ -369,13 +370,21 @@ func spotifyClaim(
 			return true
 		}
 
-		ok, took := presets.claim(spk.StatusSnapshot().Source == sourceSpotify)
+		selected := spk.StatusSnapshot().Source == sourceSpotify
+
+		ok, took := presets.claim(selected)
 		if took > 0 {
-			log.Info("spotify preset started", "after", took.Round(time.Millisecond), "taken", ok)
+			log.Info("spotify preset started", "after", took.Round(time.Millisecond), "taken", ok, "selected", selected)
 		}
 
 		if ok {
-			return true
+			// A start while Spotify is selected belongs to the playback the speaker has: there
+			// is nothing to take, so web applies nothing. web applies a taken claim later: it
+			// reads the speaker again and, when that no longer shows Spotify, waits for the
+			// handoff behind one already running. A preset start decided here 29 ms before a
+			// power-off read the standby there and woke the speaker 400 ms later (Zolder,
+			// 2026-12-29).
+			return !selected
 		}
 
 		log.Info("spotify preset started after it was left; pausing it")

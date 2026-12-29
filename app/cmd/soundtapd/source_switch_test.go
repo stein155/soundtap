@@ -596,3 +596,121 @@ func TestWireSourceSwitch(t *testing.T) {
 		}
 	})
 }
+
+// TestASpotifyStartTakesOnlyWhatTheSpeakerStillHas follows web's /api/source: spotifyClaim
+// decides on librespot's start, and web applies a taken claim (SetSource) only after its
+// handoff, which waits behind any handoff already running. On Zolder (2026-12-29) a preset's
+// start was decided while Spotify was still selected, the speaker was turned off 29 ms later,
+// and the claim's SetSource woke it 400 ms after that, once the power-off's handoff had run.
+func TestASpotifyStartTakesOnlyWhatTheSpeakerStillHas(t *testing.T) {
+	t.Parallel()
+
+	type step func(t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string) bool)
+
+	onSpotify := func(t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool) {
+		t.Helper()
+		must(t, spk.SetSource(t.Context(), sourceSpotify))
+	}
+	loading := func(t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string) bool) {
+		t.Helper()
+		onSpotify(t, spk, presets, claim)
+		presets.start()
+	}
+	powerOff := func(t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool) {
+		t.Helper()
+		must(t, spk.EnterStandby(t.Context()))
+	}
+
+	cases := []struct {
+		name            string
+		before, between step
+		takes           bool // whether web is told to apply the start
+		want            string
+	}{
+		{"power-off from the app while the preset loads", loading, powerOff, false, sourceStandby},
+		{"power-off from the key while the preset loads", loading, func(
+			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool,
+		) {
+			t.Helper()
+			must(t, spk.Key(t.Context(), "POWER"))
+		}, false, sourceStandby},
+		{"a radio preset while the preset loads", loading, func(
+			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool,
+		) {
+			t.Helper()
+			must(t, spk.Select(t.Context(), sourceTuneIn, "stationurl", "http://radio.invalid/s", "Radio", "", ""))
+		}, false, sourceTuneIn},
+		{"AirPlay takes over while the phone resumes Spotify", onSpotify, func(
+			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool,
+		) {
+			t.Helper()
+			must(t, spk.SetSource(t.Context(), sourceAirPlay))
+		}, false, sourceAirPlay},
+		{"power-off while the phone resumes Spotify", onSpotify, powerOff, false, sourceStandby},
+		{"the phone resumes Spotify on a group leader", onSpotify, nil, false, sourceSpotify},
+		{"a phone takes a follower over", func(
+			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool,
+		) {
+			t.Helper()
+			must(t, spk.SetSource(t.Context(), sourceMultiroom))
+		}, nil, true, sourceSpotify},
+		{"a phone starts Spotify seconds after the power-off", func(
+			t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string) bool,
+		) {
+			t.Helper()
+			loading(t, spk, presets, claim)
+			claim(sourceSpotify) // the preset's own start, decided before the power-off
+			powerOff(t, spk, presets, claim)
+		}, nil, true, sourceSpotify},
+		{"a phone starts the same again after the left preset was refused", func(
+			t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string) bool,
+		) {
+			t.Helper()
+			loading(t, spk, presets, claim)
+			powerOff(t, spk, presets, claim)
+			presets.leave() // the power-off's yield
+
+			if claim(sourceSpotify) {
+				t.Fatal("the left preset's late start was taken")
+			}
+		}, nil, true, sourceSpotify},
+	}
+
+	for _, order := range cases {
+		t.Run(order.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctl := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(`{"status":"ok"}`))
+			}))
+			t.Cleanup(ctl.Close)
+
+			var logged strings.Builder
+
+			spk := speakerstate.New()
+			presets := newPresetLoad(nil)
+			spot := &spotify.Client{Ctl: ctl.URL, HTTP: ctl.Client()}
+			claim := spotifyClaim(t.Context(), spk, spot, presets, slog.New(slog.NewTextHandler(&logged, nil)))
+
+			order.before(t, spk, presets, claim)
+			logged.Reset()
+
+			taken := claim(sourceSpotify)
+			if taken != order.takes || strings.Contains(logged.String(), "pausing") {
+				t.Fatalf("start taken %v, want %v; log: %s", taken, order.takes, logged.String())
+			}
+
+			if order.between != nil {
+				order.between(t, spk, presets, claim)
+			}
+
+			if taken { // as web's claim, once the handoff it queued behind has run
+				must(t, spk.SetSource(t.Context(), sourceSpotify))
+			}
+
+			if got := spk.StatusSnapshot().Source; got != order.want {
+				t.Fatalf("speaker on %s, want %s", got, order.want)
+			}
+		})
+	}
+}
