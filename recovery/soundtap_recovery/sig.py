@@ -14,8 +14,8 @@ import base64
 import hashlib
 import re
 
-# release.PublicKey and release.ReservePublicKey (app/internal/release/release.go); an empty
-# one signs nothing. recovery/tests/test_install.py holds this copy to that file.
+# release.PublicKey and release.ReservePublicKey (app/internal/release/release.go), in that
+# order. recovery/tests/test_install.py holds this copy to that file.
 KEYS = ("3LMtYUZyymdQTtzj+5wUD8iFy8LioqDM2dHTUE25dUA=", "itqYsjU53D0jPcyKvjYTiF5gbc+8BKlcBBCGKgGHGXU=")
 SIG_MAX = 1024  # release.SigMax
 STATEMENT = re.compile(

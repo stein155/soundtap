@@ -732,8 +732,8 @@ ever a repository secret, on a build host or in the repository.
 
 ### Before the first public release: the reserve key
 
-`release.ReservePublicKey` is an empty placeholder until the maintainer fills it in. It has
-to hold the reserve's public half before the first public release, because a speaker only
+`release.ReservePublicKey` was an empty placeholder until the maintainer filled it in for 1.0.0.
+It had to hold the reserve's public half before the first public release, because a speaker only
 trusts the keys of the software it was installed with. `dry-run.sh` reports an empty reserve
 as an incomplete step, and `sign.yml` (`sign-release.sh`) refuses to sign or publish a release
 that is not an alpha while the reserve is empty in the commit of its draft. On an offline machine:
