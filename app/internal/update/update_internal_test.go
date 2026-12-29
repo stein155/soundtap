@@ -169,6 +169,32 @@ func TestTagsAcrossTheBridge(t *testing.T) {
 	}
 }
 
+// The first stable release, with the tags as GitHub has them: an alpha speaker is offered
+// 1.0.0, and a 1.0.0 speaker is never offered the alphas that follow it.
+func TestFirstStableReleaseFromTheAlphas(t *testing.T) {
+	t.Parallel()
+
+	for _, tcase := range []struct{ running, releases, want string }{
+		{"0.1.0-alpha.56", `[{"tag_name":"v1.0.0"},{"tag_name":"v0.1.0-alpha.56","prerelease":true},` +
+			`{"tag_name":"os-v0.1.0-alpha.22","prerelease":true}]`, "v1.0.0"},
+		{"0.1.0-alpha.22", `[{"tag_name":"v1.0.0"},{"tag_name":"os-v0.1.0-alpha.22","prerelease":true}]`, "v1.0.0"},
+		{"1.0.0", `[{"tag_name":"v1.1.0-alpha.1","prerelease":true},{"tag_name":"v1.0.0"}]`, ""},
+	} {
+		mgr := syncedManager("dev")
+		mgr.client = &http.Client{Transport: github{"releases": tcase.releases}}
+
+		rel, err := mgr.LatestCore(context.Background(), tcase.running)
+		got := ""
+		if rel != nil {
+			got = rel.TagName
+		}
+
+		if err != nil || got != tcase.want {
+			t.Errorf("LatestCore(%s) = %q, %v; want %q", tcase.running, got, err, tcase.want)
+		}
+	}
+}
+
 // The release list is read page by page: the bridge stays in reach however many releases
 // follow it.
 func TestReleasesArePaged(t *testing.T) {

@@ -61,6 +61,21 @@ else
 	preview_sig=
 fi
 
+step "hardware reports (release_approval.py, RELEASING.md, Steps)"
+# What sign.yml checks before it signs a release: the four reports, from releases/v<version> on
+# main, made against these very bytes. An alpha is signed without them.
+case ${version} in
+*-alpha.*) echo "an alpha: signed without the four hardware reports" ;;
+*)
+	if [ -d "${root}/releases/v${version}" ]; then
+		python3 -I "${here}/release_approval.py" --asset "${stu}" --reports "${root}/releases/v${version}"
+	else
+		echo "INCOMPLETE: no releases/v${version} in this checkout; sign.yml refuses a release without its four hardware reports"
+		incomplete=1
+	fi
+	;;
+esac
+
 step "SBOM against known CVEs"
 if [ -n "${sbom}" ]; then
 	python3 -I "${here}/os_cves.py" "${sbom}"

@@ -306,7 +306,7 @@ class ReleaseAllTest(unittest.TestCase):
         waiting = [name for name, job in jobs_of(release_all).items() if re.search(r"needs: .*\bdesktop\b", job)]
         self.assertEqual(waiting, ["store"])
         self.assertNotIn("is not a draft", desktop)
-        self.assertIn('if [ "$draft" = true ]; then clobber=--clobber; fi', desktop)
+        self.assertIn('sh tools/release/desktop-upload.sh "$TAG" out', desktop)
         # The feeds are no job of their own and no commit to main: sign-release.sh attaches them
         # to the release it publishes.
         self.assertNotIn("\n  feed:\n", release_all)
@@ -449,12 +449,42 @@ class ReleaseAllTest(unittest.TestCase):
         self.assertIn('makeappx" pack -d msix -p "out/SoundTap-$VERSION-windows-x64.msix"', desktop)
         self.assertIn("if ($id.Version -ne $env:MSIX)", desktop)
         self.assertIn("Add-AppxPackage signed.msix", desktop)
-        # The release job uploads out/*, the MSIX with the rest, under one SHA256SUMS.
-        self.assertIn("sha256sum SoundTap-*", desktop)
-        self.assertIn('gh release upload "$TAG" out/* $clobber', desktop)
+        # The release job uploads the apps, the MSIX with the rest, under one SHA256SUMS
+        # (desktop-upload.sh, DesktopUploadTest).
+        self.assertIn('sh tools/release/desktop-upload.sh "$TAG" out', desktop)
         # Only main's apps go into a release, as only main's speaker package and app bundle do.
         block = job_of(desktop, "release")
-        self.assertLess(block.index('test "$GITHUB_REF" = refs/heads/main'), block.index("gh release upload"))
+        self.assertLess(block.index('test "$GITHUB_REF" = refs/heads/main'), block.index("desktop-upload.sh"))
+
+    def test_the_dry_run_checks_a_releases_hardware_reports(self) -> None:
+        """dry-run.sh runs release_approval.py for X.Y.Z as sign.yml would; without reports it is incomplete."""
+        dry = (root / "tools/release/dry-run.sh").read_text()
+        block = dry.split('step "hardware reports')[1].split("\nstep ")[0]
+        self.assertIn('release_approval.py" --asset "${stu}" --reports "${root}/releases/v${version}"', block)
+        self.assertIn("INCOMPLETE: no releases/v${version}", block)
+        self.assertIn("incomplete=1", block)
+        self.assertIn("*-alpha.*)", block)
+
+    def test_the_apps_that_built_go_in_and_the_run_still_fails(self) -> None:
+        """One system's build failing or cancelled (macos-15 in 0.1.0-alpha.56) keeps no app out.
+
+        The release job runs unless the run was cancelled, adds what was built and then fails,
+        so store.yml in release-all.yml still waits for a complete set.
+        """
+        block = job_of(desktop, "release")
+        self.assertIn("    needs: bundle\n    if: ${{ !cancelled() && inputs.tag != '' }}\n", block)
+        self.assertLess(block.index("desktop-upload.sh"), block.index("- name: Every system built"))
+        self.assertIn("        if: needs.bundle.result != 'success'\n", block.split("- name: Every system built")[1])
+        self.assertIn("exit 1", block.split("- name: Every system built")[1])
+
+    def test_a_release_gets_the_apps_of_its_own_commit(self) -> None:
+        """A dispatch for a published release builds its tag's commit, not main's newest."""
+        block = job_of(desktop, "bundle")
+        self.assertLess(block.index("- name: The commit to build"), block.index("uses: actions/checkout@"))
+        self.assertIn('git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$TAG" "refs/tags/$TAG^{}"', block)
+        self.assertIn("          ref: ${{ steps.commit.outputs.sha }}\n", block)
+        # Then the version check still holds the tag to that commit's os/VERSION.
+        self.assertLess(block.index("ref: ${{ steps.commit.outputs.sha }}"), block.index('test "$TAG" = "v$version"'))
 
     def test_the_msix_version_rises_with_the_release(self) -> None:
         """msix-version.sh: four parts of at most 65535, first not 0, last 0, rising as Play's versionCode does."""
@@ -1030,6 +1060,74 @@ class ReleaseGuardTest(unittest.TestCase):
         done = self.guard(self.main)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.strip(), moved)
+
+
+class DesktopUploadTest(unittest.TestCase):
+    """desktop-upload.sh against a stubbed gh: what goes into a draft and into a published release."""
+
+    def upload(self, *, draft: bool, have: dict[str, str], built: list[str]) -> tuple[subprocess.CompletedProcess[str], str, Path]:
+        """Run it for v1.0.0 with the apps in built; have is the release's assets, name to content.
+
+        Return the run, the gh calls and the directory gh uploaded into.
+        """
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        release, out, up, bin_ = tmp / "release", tmp / "out", tmp / "up", tmp / "bin"
+        for d in (release, out, up, bin_):
+            d.mkdir()
+        for name, text in have.items():
+            (release / name).write_text(text)
+        for name in built:
+            (out / name).write_text(f"{name} bytes\n")
+        log = tmp / "gh.log"
+        (bin_ / "gh").write_text(textwrap.dedent(f"""\
+            #!/bin/sh
+            echo "$*" >> {log}
+            case "$1 $2 $5" in
+            "release view isDraft") echo {'true' if draft else 'false'} ;;
+            "release view assets") ls {release} ;;
+            "release download "*) mkdir -p "$7" && cp {release}/"$5" "$7" ;;
+            "release upload "*) shift 3; for f; do case $f in --*) ;; *) cp "$f" {up} ;; esac; done ;;
+            esac
+            """))
+        (bin_ / "gh").chmod(0o755)
+        env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}")
+        done = subprocess.run(["sh", str(root / "tools/release/desktop-upload.sh"), "v1.0.0", str(out)],
+                              check=False, env=env, capture_output=True, text=True)
+        return done, log.read_text() if log.exists() else "", up
+
+    APPS = ("SoundTap-1.0.0-macos.dmg", "SoundTap-1.0.0-windows-x64.exe", "SoundTap-1.0.0-linux.AppImage")
+    SUMS = "SoundTap-1.0.0-desktop.SHA256SUMS"
+
+    def test_a_draft_takes_every_app_over_the_old_ones(self) -> None:
+        """A draft: every app built goes in with --clobber, and one checksum file over them."""
+        done, calls, up = self.upload(draft=True, have={self.APPS[0]: "old\n"}, built=list(self.APPS))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("--clobber", calls.splitlines()[-2])
+        self.assertEqual(sorted(p.name for p in up.iterdir()), sorted([*self.APPS, self.SUMS]))
+        self.assertEqual(len((up / self.SUMS).read_text().splitlines()), 3)
+
+    def test_a_published_release_keeps_what_it_has(self) -> None:
+        """Published with only Linux and Windows (macOS cancelled): macOS is added, nothing replaced."""
+        sums = "aaaa  SoundTap-1.0.0-windows-x64.exe\nbbbb  SoundTap-1.0.0-linux.AppImage\n"
+        have = {self.APPS[1]: "w\n", self.APPS[2]: "l\n", self.SUMS: sums, "SoundTap-1.0.0.stu": "stu"}
+        done, calls, up = self.upload(draft=False, have=have, built=list(self.APPS))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        apps_call = next(c for c in calls.splitlines() if c.startswith("release upload") and self.SUMS not in c)
+        self.assertNotIn("--clobber", apps_call)
+        self.assertEqual(sorted(p.name for p in up.iterdir()), sorted([self.APPS[0], self.SUMS]))
+        lines = (up / self.SUMS).read_text().splitlines()
+        self.assertEqual(lines[:2], sums.splitlines())
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(lines[2].endswith("  " + self.APPS[0]))
+
+    def test_a_published_release_with_every_app_is_left_alone(self) -> None:
+        """Published with every app already: nothing is uploaded."""
+        have = {**dict.fromkeys(self.APPS, "x\n"), self.SUMS: "s\n"}
+        done, calls, up = self.upload(draft=False, have=have, built=list(self.APPS))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("release upload", calls)
+        self.assertEqual(list(up.iterdir()), [])
 
 
 def job_of(text: str, name: str) -> str:

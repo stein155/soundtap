@@ -92,8 +92,25 @@ jobs:
       run:
         shell: bash
     steps:
+      # A published release has its tag: its apps are built from that commit, also when a later
+      # dispatch from main adds them, not from main's newest. A draft has no tag yet: release-all.yml
+      # calls this on the release's own commit. ls-remote reads the public tags without a token.
+      - name: The commit to build
+        id: commit
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          sha=$GITHUB_SHA
+          if [ -n "$TAG" ]; then
+            # The tag's line, then for an annotated tag its commit's (^{}): the last one counts.
+            tagged=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$TAG" "refs/tags/$TAG^{}" | awk 'END { print $1 }')
+            sha=${tagged:-$sha}
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ steps.commit.outputs.sha }}
           persist-credentials: false
 
       - name: The version
@@ -278,10 +295,13 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  # Into the release: the three apps, the Windows MSIX and one checksum file over them.
+  # Into the release: the three apps, the Windows MSIX and one checksum file over them. Also when
+  # the build failed or was cancelled on one system (GitHub cancels a job no runner took, as
+  # macos-15 in 0.1.0-alpha.56): the apps that were built go in, and the job then fails, so
+  # store.yml waits and a re-run of the failed jobs adds the missing one.
   release:
     needs: bundle
-    if: inputs.tag != ''
+    if: ${{ !cancelled() && inputs.tag != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -292,23 +312,31 @@ jobs:
       - name: Only main goes into a release
         run: test "$GITHUB_REF" = refs/heads/main || { echo "release only from main, not $GITHUB_REF" >&2; exit 1; }
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: desktop-*
           merge-multiple: true
           path: out
 
+      # The speaker release may be published before the apps are done. A draft takes new files
+      # over old ones; a published release only gains the apps it lacks (desktop-upload.sh).
       - name: Add the apps to the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
         run: |
-          # The speaker release may be published before the apps are done. A draft takes new
-          # files over old ones; a published release only gains files, it keeps those it has.
-          draft=$(gh release view "$TAG" --json isDraft -q .isDraft)
-          clobber=
-          if [ "$draft" = true ]; then clobber=--clobber; fi
-          version=${TAG#v}
-          (cd out && sha256sum SoundTap-* > "SoundTap-$version-desktop.SHA256SUMS" && cat ./*.SHA256SUMS)
-          gh release upload "$TAG" out/* $clobber
+          mkdir -p out
+          sh tools/release/desktop-upload.sh "$TAG" out
+
+      - name: Every system built
+        if: needs.bundle.result != 'success'
+        env:
+          RESULT: ${{ needs.bundle.result }}
+        run: |
+          echo "::error::the desktop build did not succeed on every system ($RESULT); re-run the failed jobs to add the missing apps"
+          exit 1
