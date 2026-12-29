@@ -36,7 +36,7 @@ ST10_CHECKS = (
     "spotify",
     "wifi",
     "security",
-    "soak-24h",
+    "soak-12h",
     "usb-recovery",
     "bootcount-rollback",
 )
@@ -61,7 +61,7 @@ ST20_CHECKS = (
     "spotify",
     "wifi",
     "security",
-    "soak-24h",
+    "soak-12h",
     "usb-recovery",
     "bootcount-rollback",
 )

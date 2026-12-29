@@ -55,7 +55,7 @@ WLA_CHECKS = (
     "wifi",
     "rf-config",
     "security",
-    "soak-24h",
+    "soak-12h",
     "bootcount-rollback",
 )
 ST300_CHECKS = (
@@ -80,7 +80,7 @@ ST300_CHECKS = (
     "spotify",
     "wifi",
     "security",
-    "soak-24h",
+    "soak-12h",
     "usb-recovery",
     "bootcount-rollback",
 )

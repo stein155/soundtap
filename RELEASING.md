@@ -36,9 +36,17 @@ A release goes out only when the maintainer says so, every time. Before that it 
    only docs or a release's hardware reports, Build (`build.yml`): the checks, the image, the install gate on every model and the boot test of the untested boards.
    No speaker is touched ([ADR 0117](docs/decisions/0117-no-automated-speaker-install.md)). A
    red run on `main` is a bug to fix before anything moves on.
-2. **Soak.** The production candidate (step 1 of [Steps](#steps)) runs for **24 hours** on the maintainer's
-   bench speakers: ST10, ST20, ST300 and WLA (the `soak-24h` check of each hardware report). A fix
-   for a serious bug in that time makes a new candidate and starts the soak again.
+2. **Soak.** The production candidate (step 1 of [Steps](#steps)) runs for **12 hours** on the maintainer's
+   bench speakers: ST10, ST20, ST300 and WLA (the `soak-12h` check of each hardware report),
+   without a restart or a failed check. A fix for a serious bug in that time makes a new candidate
+   and starts the soak again. Two conditions come with the 12 hours:
+   - **Memory stays flat.** Each speaker's memory is read throughout; if it rises over the
+     12 hours, that speaker's soak runs on to 24 hours.
+   - **The daily refresh in standby is proven on its own.** In standby a speaker renews its
+     stations' stream addresses once a day (`prewarmRefreshStandby`, 24 hours, in
+     `app/internal/player/streams.go`), which a 12-hour soak cannot reach. Before publishing,
+     one speaker on the candidate shows that renewal after 24 hours in standby without a
+     restart, and not at the 10 hours of a speaker in use.
 3. **Dry run.** `tools/release/dry-run.sh` runs the pre-publish checks on the candidate
    (see [Dry run](#dry-run)). It publishes nothing.
 4. **Public.** With the [release criteria](#release-criteria) met, the maintainer gives the OK

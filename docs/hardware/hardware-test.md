@@ -483,7 +483,9 @@ power cycle is the last resort when the HTTP server itself is gone.
   ST20's BCO network card passes IPv6 multicast (neighbour discovery, mDNS) or this row fails
   there.
 - **Soak** — run 24 hours with network loss/recovery and source changes; `/tmp/soundtap.log` stays
-  below 512 KiB and the daemon remains reachable.
+  below 512 KiB and the daemon remains reachable. This endurance test is not the release soak
+  (`soak-12h` in [RELEASING.md](../../RELEASING.md)), which runs the candidate 12 hours without a
+  restart or a network change.
 
 ## Codec script from the speaker (ST10/ST20, ADR 0012)
 
