@@ -160,6 +160,13 @@ class ReleaseChecklistTest(unittest.TestCase):
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertIn("passed on SoundTap-1.0.0.stu\n", done.stdout)
 
+    def test_a_row_one_model_must_pass_is_not_n_a_everywhere(self) -> None:
+        """A row that says one model is enough stays open while every cell is n/a."""
+        row = "| Standby refresh. One model is enough: the others say n/a | {} | n/a | n/a | n/a |\n"
+        with self.assertRaisesRegex(ValueError, "every model n/a 'Standby refresh"):
+            ra.validate_checklist(PASSED_CHECKLIST + row.format("n/a (the ST10 passed)"), "1.0.0")
+        self.assertEqual(ra.validate_checklist(PASSED_CHECKLIST + row.format("1.0.0 sha256:1a2b3c4d 2026-12-31"), "1.0.0"), [])
+
     def test_the_checklist_table_is_read_whole_or_refused(self) -> None:
         """The heading once as a line, the exact header, a row, and no table-like line it skips."""
         row = "| ST20 panel screens, measured | n/a | n/a | open | n/a |\n"

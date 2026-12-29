@@ -158,6 +158,7 @@ PASSED = re.compile(r"\d+\.\d+\.\d+(?:-alpha\.\d+)? sha256:[0-9a-f]{8} \d{4}-\d{
 NOT_TESTED = re.compile(r"not tested for (?P<release>\d+\.\d+(?:\.\d+)?), accepted (?P<date>\d{4}-\d{2}-\d{2}): "
                         r"(?P<reason>.*?)\s*\bRisk: (?P<risk>.*)", re.DOTALL)
 OPEN_SHOWN = 5  # open cells named in the refusal
+ONE_MODEL = "One model is enough"  # a row one model must pass: n/a in all its cells leaves it open
 ASSET_VERSION = re.compile(r"SoundTap-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\.stu")
 
 
@@ -221,6 +222,8 @@ def validate_checklist(text: str, version: str | None) -> list[NotTested]:
                 not_tested.append(accepted(cell, model, name, version))
             elif not NOT_APPLICABLE.match(cell) and not PASSED.match(cell):
                 open_cells.append(f"{model} '{name}'")
+        if ONE_MODEL in row and all(NOT_APPLICABLE.match(cell) for cell in values):
+            open_cells.append(f"every model n/a '{name}'")
     if open_cells:
         more = f" and {len(open_cells) - OPEN_SHOWN} more" if len(open_cells) > OPEN_SHOWN else ""
         msg = (f"{len(open_cells)} release checklist cells are open (a cell passes as n/a or as "
