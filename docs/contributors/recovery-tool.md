@@ -19,7 +19,12 @@
   `recovery/scripts/build-bundle.sh` makes it (Docker, on the build host); the tool refuses a
   bundle whose files differ from its sums or that was built for another dump plan or tool
   version. With `--standalone` the folder carries the tool too, so it runs on a host with no
-  checkout and no Docker.
+  checkout and no Docker. The **Recovery bundle** workflow (`.github/workflows/recovery-bundle.yml`)
+  builds that standalone folder for a ref on a hosted runner, arm64 or x64, and uploads it as an
+  artifact: `soundtap-recovery-<commit>-<arch>.tar` (a tar keeps the executable bits; the folder
+  holds a `SOURCE` file naming the commit) and `soundtap-recovery-<commit>-<arch>.SHA256SUMS` over
+  every file in it. Its loader is linked against Ubuntu 24.04's libusb and OpenSSL 3. It does not
+  attach the bundle to a release.
 
 ## The dump plan
 

@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+name: Recovery bundle
+
+# The rescue bundle soundtap-recovery boots a speaker with, for a ref, built on a hosted runner
+# instead of a build host: recovery/scripts/build-bundle.sh --loader --standalone, so the folder
+# alone is the whole tool (RAM SPLs and U-Boots, rom-usb-loader for the runner's architecture,
+# the tool itself). arm64 is the Raspberry Pi bench's and most Pi owners'; x64 is a Linux PC's.
+# The artifact holds `soundtap-recovery-<commit>-<arch>.tar` (the folder `soundtap-recovery`, with a
+# SOURCE file naming the commit; a tar, because an artifact's zip drops the executable bits the
+# tool and its loader need) and `soundtap-recovery-<commit>-<arch>.SHA256SUMS` over every file in
+# the folder (`sha256sum -c` after unpacking). The tool checks its images against the bundle's own
+# SHA256SUMS. The loader is linked against the runner's Ubuntu 24.04 libusb and OpenSSL 3. This
+# workflow only builds and uploads an artifact: it signs nothing, publishes nothing and does not
+# touch a release (RELEASING.md, No CI storage).
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build the bundle from
+        required: true
+        default: main
+      arch:
+        description: The architecture of the host that runs the tool (its rom-usb-loader)
+        type: choice
+        options: [arm64, x64]
+        default: arm64
+
+permissions:
+  contents: read
+
+# One run per ref and architecture at a time: a second one waits, a third replaces the waiting one.
+concurrency:
+  group: recovery-bundle-${{ inputs.ref }}-${{ inputs.arch }}
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ${{ inputs.arch == 'x64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
+    # Each RAM U-Boot is a full build in Docker; 2026-12-23's two bundles on arm64 fit well within this.
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # The loader links libusb and OpenSSL (recovery/loader/Makefile).
+      - run: sudo apt-get update -q && sudo apt-get install -yq libusb-1.0-0-dev libssl-dev pkg-config
+      - name: Build the bundle
+        run: recovery/scripts/build-bundle.sh --loader --standalone "$RUNNER_TEMP/out/soundtap-recovery"
+      - name: Name the commit and sum every file
+        id: sums
+        env:
+          REF: ${{ inputs.ref }}
+          ARCH: ${{ inputs.arch }}
+        shell: bash # with pipefail: a sum that fails fails the step
+        run: |
+          commit=$(git rev-parse HEAD)
+          REF=${REF//[$'\n\r']/}
+          cd "$RUNNER_TEMP/out"
+          printf 'commit %s\nref %s\narch %s\nrun %s\n' "$commit" "$REF" "$ARCH" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            >soundtap-recovery/SOURCE
+          sums="soundtap-recovery-$commit-$ARCH.SHA256SUMS"
+          find soundtap-recovery -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >"$sums"
+          sha256sum -c --strict --quiet "$sums"
+          tar -cf "soundtap-recovery-$commit-$ARCH.tar" soundtap-recovery
+          rm -r soundtap-recovery
+          echo "name=recovery-bundle-$commit-$ARCH" >>"$GITHUB_OUTPUT"
+          { echo "Bundle of \`$commit\` ($REF) for $ARCH"; echo; echo '```'; cat "$sums"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.sums.outputs.name }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: error
