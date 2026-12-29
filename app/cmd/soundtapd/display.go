@@ -31,6 +31,15 @@ func newFrontPanel() *panel.Panel {
 	return p
 }
 
+// newDisplay opens the front panel's display, which shows the reboots too.
+func newDisplay(ctx context.Context, standby func() bool, log *slog.Logger) *display.Manager {
+	disp := display.New(ctx, displayPath(), func(context.Context) bool { return standby() },
+		log.With("comp", "display"))
+	showRebootsOn(disp)
+
+	return disp
+}
+
 // rebootScreen puts the reboot's frame on the front panel; nil until showRebootsOn.
 //
 //nolint:gochecknoglobals // process-wide state: every reboot goes through rebootSystemContext

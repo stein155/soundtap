@@ -511,8 +511,8 @@ func markFrame(since time.Duration, held float64) ([]byte, float64, string) {
 	return frame.Pix(fullLevel), fade, "mark" + strconv.Itoa(step)
 }
 
-// rebootShown is how long ShowReboot's frame stays up if no reboot follows. A reboot stops
-// soundtapd well within it, and the panel then keeps the frame.
+// rebootShown is how long ShowReboot's frame stays up if no reboot follows. It has to outlast
+// the shutdown scripts, which run while soundtapd still draws; the panel then keeps the frame.
 const rebootShown = 30 * time.Second
 
 // ShowReboot puts the frame U-Boot paints first, the empty bar, over whatever the panel shows:

@@ -251,9 +251,7 @@ func runDaemon(
 	enr := nowplaying.New(speakerState, tuneinClient)
 	recents := recentStations(speakerState, opt.home)
 	spot := spotify.New()
-	disp := display.New(ctx, displayPath(), func(context.Context) bool { return speakerState.IsStandby() },
-		log.With("comp", "display"))
-	showRebootsOn(disp)
+	disp := newDisplay(ctx, speakerState.IsStandby, log)
 	leftovers.finishWithClock(set, disp, log)
 
 	gate := newBootGate()

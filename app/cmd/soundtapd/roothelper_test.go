@@ -139,9 +139,8 @@ func TestDenyRootCheck(t *testing.T) {
 }
 
 // A reboot puts U-Boot's first frame on the panel, over the network card's greetings: the
-// panel keeps its last frame while the speaker goes down.
-//
-//nolint:paralleltest // sets PATH and the process-wide rebootScreen
+// panel keeps its last frame while the speaker goes down. Not parallel: it sets PATH and
+// the process-wide rebootScreen.
 func TestRebootShowsTheBootFrame(t *testing.T) {
 	t.Setenv("PATH", t.TempDir()) // no reboot command: this one must fail, not happen
 
@@ -157,8 +156,9 @@ func TestRebootShowsTheBootFrame(t *testing.T) {
 
 	defer func() { cancel(); <-disp.Done() }()
 
-	showRebootsOn(disp)
 	defer rebootScreen.Store(nil)
+
+	showRebootsOn(disp)
 
 	shows := func(want []byte) {
 		t.Helper()

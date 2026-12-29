@@ -13,7 +13,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - SoundTouch 20: while the speaker writes its network card after the first install, the display no longer checks the network for every frame it draws. If the greetings on that screen stop moving on, the speaker's log now says so once.
-- SoundTouch 20: when the speaker restarts, the display changes to the empty start-up bar right away. Before, it kept its last picture, such as one of the greetings after the first install, until the speaker was down.
+- SoundTouch 20: when SoundTap restarts the speaker, such as after the first install or an update, the display changes to the empty start-up bar. Before, its last picture stayed there while the speaker went down.
 
 ## [v0.1.0-alpha.56] - 2026-12-29
 
