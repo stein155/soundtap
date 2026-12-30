@@ -6,6 +6,8 @@ package main
 import (
 	"context"
 	"log/slog"
+	"sync"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/lpm"
@@ -18,18 +20,68 @@ import (
 // its own, so its remote (producer 2) is the only way to confirm an update, a reset or the
 // way back to Bose; it needs someone in the room, or an IR blaster in front of the bar.
 // The producer is logged with every hold (ADR 0055).
-type soundbarKeys struct{ *buttonHandler }
+//
+// They do nothing else (buttonHandler.confirmOnly). Stock's A4VServer only counts the
+// 0x05 keys for its usage data; the processor times taps and holds itself and sends what
+// a key does as a request of its own: a 0x85 plays or stores a preset or is a transport
+// key, a 0x50 is power or an input.
+type soundbarKeys struct {
+	*buttonHandler
 
-func newSoundbarKeys(sp keyActor, keys *speakerKeys, log *slog.Logger) soundbarKeys {
+	keyMu sync.Mutex             // orders the edges; taken before the handler's mu
+	lost  map[string]*time.Timer // per key down: takes it as released after soundbarKeyLost
+}
+
+// soundbarKeyLost is how long a key of the processor may stay down before soundbarKeys
+// takes it as released. A release the processor never sent, or the handler dropped, would
+// otherwise keep the keys confirming, and every 0x85 dropped, until that key came again.
+// It is well past a confirming hold and the processor's own hold to store.
+const soundbarKeyLost = 10 * time.Second
+
+func newSoundbarKeys(sp keyActor, keys *speakerKeys, log *slog.Logger) *soundbarKeys {
 	h := newButtonHandler(sp, keys, log)
 	h.confirms = true
+	h.confirmOnly = true
 
-	return soundbarKeys{h}
+	return &soundbarKeys{buttonHandler: h, keyMu: sync.Mutex{}, lost: map[string]*time.Timer{}}
 }
 
 // Key hands a key of the processor to the handler, with its producer for the log of a
 // confirming hold.
-func (k soundbarKeys) Key(index int, pressed bool, action string, producer uint32) {
+func (k *soundbarKeys) Key(index int, pressed bool, action string, producer uint32) {
+	k.keyMu.Lock()
+	defer k.keyMu.Unlock()
+
+	k.key(index, pressed, action, producer)
+}
+
+// key is Key with keyMu held: the edges and the releases taken for lost ones reach the
+// handler one at a time, in order, so a taken release cannot let go of a newer press.
+//
+//nolint:revive // Key's signature
+func (k *soundbarKeys) key(index int, pressed bool, action string, producer uint32) {
+	if timer := k.lost[action]; timer != nil {
+		timer.Stop()
+		delete(k.lost, action)
+	}
+
+	if pressed {
+		var timer *time.Timer
+
+		timer = time.AfterFunc(soundbarKeyLost, func() {
+			k.keyMu.Lock()
+			defer k.keyMu.Unlock()
+
+			if k.lost[action] != timer {
+				return
+			}
+
+			k.log.Warn("soundbar key release never came; taken as released", "key", action, "after", soundbarKeyLost)
+			k.key(index, false, action, producer)
+		})
+		k.lost[action] = timer
+	}
+
 	k.handleFrom(index, pressed, action, []any{"producer", producer})
 }
 

@@ -63,8 +63,9 @@ import (
 //     input, or another input it then shows as the product's source.
 //
 //   - Op 0x05 is a key from the bar's buttons or remote: key at byte 0x10, state at
-//     0x14 (0-1 pressed, 2-3 released, 4-7 held), producer at 0x08. Volume never comes
-//     this way: the processor applies it and reports 0xb0.
+//     0x14 (0 pressed, 1-2 released, 3-7 held), producer at 0x08. Stock only counts these
+//     for its usage data; what a key does comes as a 0x85 or a 0x50. Volume never comes
+//     this way either: the processor applies it and reports 0xb0.
 //
 //   - Op 0x85 is a content request: argument byte 2 says what, the u32 at 4 which one.
 //     0 plays preset n, 1 stores the current item as preset n, 3 is transport.
@@ -788,10 +789,8 @@ func (s *session) frame(ctx context.Context, frame []byte) {
 		s.picked(ctx, frame)
 	case lpmActivated:
 		s.activated(frame)
-	case lpmKey:
-		lpmKeyEvent(s.keys, frame)
-	case lpmContent:
-		s.content(frame)
+	case lpmKey, lpmContent:
+		KeyFrames(s.spk, s.keys, s.log, frame)
 	case lpmVolumeInfo:
 		link.noteOutputLatency(frame, s.log)
 		s.volumeInfo(ctx, frame)
@@ -868,22 +867,39 @@ func (s *session) activated(frame []byte) {
 	s.log.Info("lpm processor activated", "source", src, "status", status)
 }
 
+// KeyFrames hands the frames of the key queue, 0x05 keys and 0x85 content requests, to keys
+// and spk in their order: the link's handler for those frames, and a test's replay of a
+// capture of the bar's remote.
+func KeyFrames(spk *speakerstate.Speaker, keys Keys, log *slog.Logger, frames ...[]byte) {
+	for _, frame := range frames {
+		switch frame[1] {
+		case lpmKey:
+			lpmKeyEvent(keys, frame)
+		case lpmContent:
+			content(spk, keys, log, frame)
+		default:
+			// Not a frame of the key queue.
+		}
+	}
+}
+
 // content takes a 0x85: play or store a preset, or a transport key. The processor sends
-// one next to the key's 0x05, in either order, and a store while the key stays down: while
-// the keys belong to a confirmation it does nothing, as the key itself does nothing then.
-func (s *session) content(frame []byte) {
+// one for a tap just after the key's release and one for a hold, and stock acts on these
+// alone: while the keys belong to a confirmation it does nothing, as the key itself does
+// nothing then.
+func content(spk *speakerstate.Speaker, keys Keys, log *slog.Logger, frame []byte) {
 	switch key, store := lpmContentOf(frame); {
-	case key != "" && s.keys.Confirming():
-		s.log.Info("lpm content request ignored: the keys confirm a request", "key", key, "store", store)
+	case key != "" && keys.Confirming():
+		log.Info("lpm content request ignored: the keys confirm a request", "key", key, "store", store)
 	case store:
-		_, err := s.spk.StoreCurrentAsPreset(key)
+		_, err := spk.StoreCurrentAsPreset(key)
 		if err != nil {
-			s.log.Error("lpm store preset", "key", key, "err", err)
+			log.Error("lpm store preset", "key", key, "err", err)
 		}
 	case key != "":
 		// A key of the bar's remote, as a key pressed on any other speaker: a preset
 		// picked there ends a group's standby.
-		s.spk.ApplyKey(key)
+		spk.ApplyKey(key)
 	default:
 		// Nothing SoundTap acts on.
 	}

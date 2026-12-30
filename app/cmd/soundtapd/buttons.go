@@ -173,13 +173,17 @@ type buttonHandler struct {
 	swallow    map[string]bool // keys of an abandoned combo whose release does nothing
 
 	// confirms says a key held here can confirm a waiting request (confirm.go): the
-	// speaker's own panel, and the SoundTouch 300's processor keys (newLPMKeys). The IR
+	// speaker's own panel, and the SoundTouch 300's processor keys (newSoundbarKeys). The IR
 	// remote of the other models leaves it false: a remote works from the next room, and a
 	// confirmation is proof that someone stands at the speaker.
-	confirms   bool
-	confirmMu  sync.Mutex   // guards confirm: the hold and grace timers change it too
-	confirm    *confirmHeld // the hold that may confirm a waiting request, nil when none
-	confirmLog []any        // attributes of the current key for the confirm log lines
+	confirms bool
+	// confirmOnly says the keys do nothing but confirm: the SoundTouch 300's processor
+	// keys (soundbarKeys). The processor sends what a key does as a request of its own
+	// (0x85, 0x50), and stock acts on that alone.
+	confirmOnly bool
+	confirmMu   sync.Mutex   // guards confirm: the hold and grace timers change it too
+	confirm     *confirmHeld // the hold that may confirm a waiting request, nil when none
+	confirmLog  []any        // attributes of the current key for the confirm log lines
 }
 
 // confirmGrace is how long a release of the confirming key may last and still count as
@@ -188,6 +192,11 @@ type buttonHandler struct {
 // two: the hold started over, and the owner held for four seconds instead of two. A
 // release this long is letting go.
 const confirmGrace = 250 * time.Millisecond
+
+// confirmTrail is how long the processor keys (confirmOnly) stay confirming after the key
+// that confirmed is let go: the processor sends what the key did after its release, 48 ms
+// after it for a tap on the SoundTouch 300 (2026-12-30), and that request does nothing.
+const confirmTrail = time.Second
 
 // confirmHeld is one hold of a key to confirm the request that waited when it went down.
 // Its timers check that it is still the handler's current hold before they act, so a
@@ -280,9 +289,8 @@ func (h *buttonHandler) Handle(index int, pressed bool, action string) {
 
 // Confirming says whether this handler's keys belong to a confirmation (lpm.Keys): a
 // request waits for a hold, or the key holding for one, or a key swallowed meanwhile, is
-// still down. The hold stays until its key is let go, after it confirmed too.
-// ponytail: a lost release of the confirming key, or of a swallowed one, keeps this true
-// until that key is pressed again; the 0x05 keys still play and store meanwhile.
+// still down. The hold stays until its key is let go, after it confirmed too; soundbarKeys
+// takes a release the processor never sent after soundbarKeyLost.
 func (h *buttonHandler) Confirming() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -328,6 +336,10 @@ func (h *buttonHandler) handle(index int, pressed bool, action string) {
 	} else if h.swallow[action] {
 		delete(h.swallow, action)
 
+		return
+	}
+
+	if h.confirmOnly {
 		return
 	}
 
@@ -434,7 +446,10 @@ func (h *buttonHandler) dispatchPress(index int, action string) {
 // confirmReleased takes the release of the key held to confirm a waiting request, and
 // reports whether it took it (confirmPressed). A release shorter than confirmGrace is
 // contact chatter, not letting go: the grace timer decides, and a press of the same key
-// within it carries on the hold.
+// within it carries on the hold. The release of a hold that confirmed ends it at once,
+// except for the processor keys (confirmOnly), which stay confirming for confirmTrail:
+// the processor sends what the key did after its release (0x85), and that request must
+// still find the keys confirming.
 func (h *buttonHandler) confirmReleased(action string) bool {
 	h.confirmMu.Lock()
 	defer h.confirmMu.Unlock()
@@ -444,15 +459,20 @@ func (h *buttonHandler) confirmReleased(action string) bool {
 		return false
 	}
 
-	if held.fired {
+	if held.fired && !h.confirmOnly {
 		h.confirm = nil
 
 		return true
 	}
 
 	if !held.released {
+		grace := confirmGrace
+		if held.fired {
+			grace = confirmTrail
+		}
+
 		held.released = true
-		held.grace = time.AfterFunc(confirmGrace, func() { h.confirmLetGo(held) })
+		held.grace = time.AfterFunc(grace, func() { h.confirmLetGo(held) })
 	}
 
 	return true
@@ -473,7 +493,7 @@ func (h *buttonHandler) confirmPressed(action string) bool {
 	defer h.confirmMu.Unlock()
 
 	held := h.confirm
-	if held != nil && action == held.key && held.released {
+	if held != nil && action == held.key && held.released && !held.fired {
 		// Pressed again within the grace: the same hold.
 		held.grace.Stop()
 		held.released, held.grace = false, nil
@@ -488,12 +508,18 @@ func (h *buttonHandler) confirmPressed(action string) bool {
 
 	if held != nil && action == held.key {
 		// Pressed while its hold has it down: the release was lost. Before the hold ran
-		// its time this is the same hold; after, this press is a key of its own again.
+		// its time this is the same hold; after, this press is a key of its own again, as
+		// it is pressed again in the grace after a hold that confirmed (confirmReleased).
 		if !held.fired {
 			return true
 		}
 
 		held.timer.Stop()
+
+		if held.grace != nil {
+			held.grace.Stop()
+		}
+
 		h.confirm, held = nil, nil
 	}
 

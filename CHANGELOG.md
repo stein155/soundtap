@@ -9,7 +9,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Fixed
 
-- SoundTouch 300: a preset key held on the remote to confirm a request, such as an update or a reset, now only confirms it. Before, the preset also started playing at once, and could be stored while the key stayed down, because the soundbar sends its own request to play or store the preset next to the key. While a request waits for a hold, and until the key that confirmed it is let go, the soundbar's preset requests and its play, pause, stop, next and previous requests now do nothing; without a request waiting the remote works as before. A key pressed just before the request began, which also confirms it, may still have started its preset.
+- SoundTouch 300: a tap of a preset on the remote plays it and no longer stores it; holding the key stores it once. SoundTap read the remote's release of a key as a second press, so a tap stored whatever played, which could leave every preset on one station, and play, pause, next, previous and power could act twice. The remote's keys now work as with Bose's software: the soundbar says what a key does, and SoundTap uses the keys themselves only to confirm a request, such as an update or a reset. A key held two seconds then only confirms the request: its preset neither plays nor stores, and a tap confirms nothing.
 
 ## [v1.0.0] - 2026-12-31
 

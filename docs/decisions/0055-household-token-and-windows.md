@@ -70,11 +70,14 @@ That check prevents misrouting; it is not authentication. Signed updates are
   the next room. The SoundTouch 300 has no buttons of its own, so the keys its soundbar processor
   reports from its remote confirm, and soundtapd logs the producer of every confirming hold;
   refusing them would leave a production ST300 unable to install an upload, reset or go back
-  to Bose. Next to a remote key, in either order, the processor sends its own request to play
-  or store a preset or to act as a transport key (op `0x85`), and a store while the key stays
-  down. While a request waits, and while the key that holds for it or a key swallowed
-  meanwhile is down, also after it confirmed, soundtapd drops the processor's request too. A
-  key that went down before the request began had its play request handled already.
+  to Bose. Those keys do nothing else. Stock's A4VServer only counts the key frames (op
+  `0x05`) for its usage data: the processor times taps and holds itself and sends what a key
+  does as a request of its own, to play or store a preset or act as a transport key (op
+  `0x85`), or to switch power or the input (op `0x50`). While a request waits, and while the
+  key that holds for it or a key swallowed meanwhile is down, also after it confirmed and for
+  a second after its release, soundtapd drops the processor's `0x85` requests too. A key the
+  processor never reports let go counts as let go after 10 s, so a lost release cannot keep
+  the requests dropped.
 - **One waits, the newest wins.** A newer dangerous request replaces the waiting one, which fails
   with 409 `confirm_superseded`. A host that repeats a request then only replaces itself, and the
   owner's newest request still gets the lane, so no rate limit is needed. After 60 s a request

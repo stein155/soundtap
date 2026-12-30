@@ -417,9 +417,10 @@ func TestPressRacingTheRequestIsTaken(t *testing.T) {
 // The ST300's processor sends its own preset request (0x85) next to a remote key, and a
 // store while the key stays down; the link drops it while Confirming. That covers the wait
 // before any key, the confirming key, the confirming key still down after it confirmed, up
-// to its release, and a second key swallowed meanwhile, up to its own release. With nothing
-// waiting it never holds, and a press of the confirming key after a lost release is a key
-// of its own again.
+// to its release and the grace after it, in which the processor sends the request of a
+// key it saw let go, and a second key swallowed meanwhile, up to its own release. With
+// nothing waiting it never holds, and a press of the confirming key after a lost release is
+// a key of its own again.
 func TestSoundbarKeysConfirmingCoversTheWholeHold(t *testing.T) {
 	t.Parallel()
 
@@ -466,6 +467,9 @@ func TestSoundbarKeysConfirmingCoversTheWholeHold(t *testing.T) {
 		check("the confirming key let go, the swallowed one still down", true)
 
 		keys.Key(0x43, false, "PRESET_3", 2)
+		check("both keys let go, within the grace", true)
+		time.Sleep(confirmTrail)
+		synctest.Wait()
 		check("both keys let go", false)
 
 		done = wait(conf, "GET /api/debug")
@@ -473,15 +477,13 @@ func TestSoundbarKeysConfirmingCoversTheWholeHold(t *testing.T) {
 		keys.Key(0x42, true, "PRESET_2", 2)
 		confirmed(done)
 
-		before := actor.count("PRESET_2")
-
 		// Its release lost: the next press is a key of its own again.
 		keys.Key(0x42, true, "PRESET_2", 2)
 		check("pressed again after a lost release", false)
 		keys.Key(0x42, false, "PRESET_2", 2)
 
-		if actor.count("PRESET_2") != before+1 {
-			t.Fatal("the press after a lost release did not play its preset")
+		if applied, stored := actor.snapshot(); len(applied) != 0 || len(stored) != 0 {
+			t.Fatalf("keys=%v stored=%v, want nothing from the processor's keys", applied, stored)
 		}
 	})
 }
@@ -516,11 +518,11 @@ func TestConfirmingKeyPressedAgainBeforeItRanIsTheSameHold(t *testing.T) {
 	})
 }
 
-// The SoundTouch 300's handler never sees a remote key let go (2026-12-27: stores of
-// presets 1, 2 and 3 pressed 190 ms apart, which one IR remote cannot hold together). On
-// 2026-12-30 preset 2 confirmed a request, and the next request found the same key pressed
-// about a second before it: the hold left by the first confirmation, its release never
-// seen, kept the key from being adopted, and the preset stored instead.
+// On 2026-12-30 preset 2 on the SoundTouch 300's remote confirmed a request, and the next
+// request found the same key pressed about a second before it: the hold left by the first
+// confirmation, its release never seen (SoundTap read the release state as a press), kept
+// the key from being adopted, and the preset stored instead. A release lost within
+// soundbarKeyLost must not do that either.
 func TestSoundbarKeyAdoptedAfterAConfirmationWithoutRelease(t *testing.T) {
 	t.Parallel()
 
@@ -540,7 +542,7 @@ func TestSoundbarKeyAdoptedAfterAConfirmationWithoutRelease(t *testing.T) {
 			t.Fatalf("answered=%v err=%v, want the first hold to confirm", isAnswered, err)
 		}
 
-		time.Sleep(15 * time.Second)
+		time.Sleep(soundbarKeyLost / 2)
 		keys.Key(0x42, true, "PRESET_2", 2) // no release came in between
 		time.Sleep(1080 * time.Millisecond)
 
