@@ -358,11 +358,16 @@ func (l *spotifyLoads) fail() {
 // and takes nothing for a start while Spotify already has the speaker.
 func spotifyClaim(
 	ctx context.Context, spk *speakerstate.Speaker, spot *spotify.Client, presets *presetLoad, log *slog.Logger,
-) func(source string) bool {
-	return func(source string) bool {
-		// A phone wakes the speaker and takes Bluetooth (owner decision, 2026-12-01), but only from standby
-		// or when nothing plays: never a source the user is playing.
+) func(source, event string) bool {
+	return func(source, event string) bool {
+		// A phone's stream takes Bluetooth from whatever plays when the phone was started too
+		// (owner decision, 2026-12-30). A pairing, as any other claim, takes it only from
+		// standby or when nothing plays.
 		if source == sourceBluetooth {
+			if event == "" {
+				return spk.ClaimBluetoothStream()
+			}
+
 			return spk.MayClaimBluetooth()
 		}
 

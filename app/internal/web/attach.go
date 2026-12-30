@@ -81,9 +81,11 @@ func (s *Server) AttachAudio(hooks AudioHooks) { //nolint:gocritic // hugeParam:
 type SpotifyHooks struct {
 	Client  *spotify.Client
 	Account SpotifyAccount
-	// Claim filters daemon source claims: false drops the claim. Stop filters daemon stop
-	// events: false keeps the source, because the daemon is being asked to start again.
-	Claim func(source string) bool
+	// Claim filters daemon source claims, with the event the claim came with ("paired" for a
+	// phone that just paired, "" for a plain start): false drops the claim. Stop filters
+	// daemon stop events: false keeps the source, because the daemon is being asked to start
+	// again.
+	Claim func(source, event string) bool
 	Stop  func(source string) bool
 	// Play starts what the app picked (POST /api/spotify/play) as a Spotify preset starts:
 	// the speaker shows it loading, and as failed when librespot accepts the load and never

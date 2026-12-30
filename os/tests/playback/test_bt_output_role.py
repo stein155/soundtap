@@ -177,7 +177,7 @@ class SpeakerIsNoPhone(unittest.TestCase):
     def test_a_phone_beside_it_still_does(self) -> None:
         """A phone that streams beside a speaker's PCM still claims the source."""
         pcms = "/org/bluealsa/hci0/dev_X/a2dpsrc/sink\n/org/bluealsa/hci0/dev_Y/a2dpsnk/source\n"
-        self.assertEqual(run("follow_phone\n", pcms=pcms, running=True, selected=True), ["source on"])
+        self.assertEqual(run("follow_phone\n", pcms=pcms, running=True, selected=False), ["source on"])
 
 
 if __name__ == "__main__":

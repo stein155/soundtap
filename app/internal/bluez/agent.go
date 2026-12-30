@@ -92,6 +92,10 @@ type Hooks struct {
 	// PhoneChanged runs when an AVRCP status comes from another phone than the last one,
 	// before PlayerStatus hears that status.
 	PhoneChanged func()
+	// PhoneStarted runs, whatever the source, when a phone's AVRCP player turns from paused
+	// or stopped to playing: someone started it. A player's first status is no start, so a
+	// phone that comes back while it plays starts nothing.
+	PhoneStarted func()
 	// Paired runs once a device has paired and been trusted in the window, so the speaker can
 	// stay on Bluetooth for the new phone (owner decision, 2026-12-01).
 	Paired func()

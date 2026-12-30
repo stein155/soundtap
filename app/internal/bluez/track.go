@@ -64,6 +64,10 @@ func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
 	}
 
 	previous, seen := a.playerStates[sig.Path]
+	if !seen {
+		previous = a.deviceStatusLocked(deviceOf(sig.Path))
+	}
+
 	a.playerStates[sig.Path] = status
 	a.mu.Unlock()
 
@@ -71,12 +75,49 @@ func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
 		return
 	}
 
+	a.noteStart(sig.Path, previous, status)
+
 	if a.hooks.PlayerStatus != nil && a.hooks.WantTrack != nil && a.hooks.WantTrack() {
 		switch status {
 		case "playing", "paused", "stopped":
 			a.hooks.PlayerStatus(status)
 		default:
 		}
+	}
+}
+
+// deviceStatusLocked is what the device's other players last said, playing first, then paused
+// or stopped: a phone that opens another app gets a new player, and starting that app is a
+// start of the phone. "" when none of them was heard.
+func (a *Agent) deviceStatusLocked(device dbus.ObjectPath) string {
+	status := ""
+
+	for path, state := range a.playerStates {
+		if device == "" || deviceOf(path) != device {
+			continue
+		}
+
+		if state == statusPlaying {
+			return state
+		}
+
+		if halted(state) {
+			status = state
+		}
+	}
+
+	return status
+}
+
+// halted is a player status that a play starts from.
+func halted(status string) bool { return status == "paused" || status == "stopped" }
+
+// noteStart tells Hooks.PhoneStarted when player's status turns from paused or stopped to
+// playing. previous is "" for a player's first status, which is no start.
+func (a *Agent) noteStart(player dbus.ObjectPath, previous, status string) {
+	if status == statusPlaying && halted(previous) && a.hooks.PhoneStarted != nil &&
+		!a.isOutput(deviceOf(player)) {
+		a.hooks.PhoneStarted()
 	}
 }
 

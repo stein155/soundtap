@@ -3,7 +3,11 @@
 
 package speakerstate
 
-import "github.com/stein155/soundtap/app/internal/speaker"
+import (
+	"time"
+
+	"github.com/stein155/soundtap/app/internal/speaker"
+)
 
 // OnPlayChange registers a hook fired outside the lock for UI-visible state changes,
 // so the SSE hub can push them immediately instead of waiting for its next poll.
@@ -195,16 +199,65 @@ func (s *Speaker) OnPresetChange(fn func(slot int, preset *speaker.Preset) error
 	s.unlock()
 }
 
-// MayClaimBluetooth reports whether a phone may take the amp for Bluetooth: from standby,
-// when Bluetooth is already the source, or when nothing plays. A source that plays or
-// buffers is never taken over. The owner decided this on 2026-12-01.
+// MayClaimBluetooth reports whether a phone may take the amp for Bluetooth without saying
+// that it plays: from standby, when Bluetooth is already the source, or when nothing plays.
+// A pairing, and a stream the phone was not started for, never take a source that plays or
+// buffers.
 func (s *Speaker) MayClaimBluetooth() bool {
 	s.lock()
 	defer s.unlock()
 
+	return s.mayClaimBluetoothLocked()
+}
+
+func (s *Speaker) mayClaimBluetoothLocked() bool {
 	if s.source == sourceStandby || s.source == sourceBT {
 		return true
 	}
 
 	return s.playStatus != statePlay && s.playStatus != stateBuffering
+}
+
+// btStartWindow is how long a phone's start waits for its stream: phones send the play and
+// the stream start in either order, a moment apart.
+const btStartWindow = 3 * time.Second
+
+// ClaimBluetoothStream reports whether a phone whose stream starts may take the amp: as
+// MayClaimBluetooth, or from a source that plays when the phone was started (BluetoothPlayed)
+// within btStartWindow. A phone that starts playing takes the speaker from whatever plays, as
+// on Sonos (owner decision, 2026-12-30); a notification sound streams without a start and
+// takes nothing. A refused stream runs on aside until bt.sh says it ended, for a start to take
+// it then.
+func (s *Speaker) ClaimBluetoothStream() bool {
+	s.lock()
+	defer s.unlock()
+
+	if s.mayClaimBluetoothLocked() || time.Since(s.btPlayedAt) <= btStartWindow {
+		// One start takes the speaker once: the stream starting again soon after does not take
+		// back what the owner started since.
+		s.btPlayedAt, s.btStreaming = time.Time{}, true
+
+		return true
+	}
+
+	s.btStreaming = true
+
+	return false
+}
+
+// BluetoothPlayed records that a phone was started while Bluetooth is not the source, and
+// reports whether its stream already runs: a stream refused before, or one that ran on after
+// Bluetooth was left or paused from the speaker. The caller claims Bluetooth for that stream
+// again, as bt.sh sends no second start for a stream that keeps running.
+func (s *Speaker) BluetoothPlayed() bool {
+	s.lock()
+	defer s.unlock()
+
+	if s.source == sourceBT {
+		return false
+	}
+
+	s.btPlayedAt = time.Now()
+
+	return s.btStreaming
 }

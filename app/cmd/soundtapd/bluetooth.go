@@ -52,6 +52,13 @@ func bluetoothAgent(
 			func() bool { return firmwareActive.Load() || bcoUpdating() },
 			phoneLeftGrace, log.With("comp", "bt-follow")),
 		Output: btOutputAt,
+		// A phone started under another source whose stream already runs aside takes the
+		// speaker now; one whose stream is still to come takes it with that stream.
+		PhoneStarted: func() {
+			if speaker.BluetoothPlayed() {
+				goSafe("bt-started", func() { runBTSource(ctx, "on", log) })
+			}
+		},
 	})
 
 	goSafe("bt-agent", func() { agent.Run(ctx) })

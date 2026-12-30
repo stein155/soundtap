@@ -165,6 +165,11 @@ func (s *Speaker) BluetoothDisconnected() {
 func (s *Speaker) setPaused(source string, paused, disconnected bool) {
 	s.lock()
 
+	if source == sourceBT {
+		// Only bt-source.sh says a phone's stream plays or ended; a pairing waits paused, with none.
+		s.btStreaming = !paused
+	}
+
 	if s.source == sourceStandby || s.source != source {
 		s.unlock()
 

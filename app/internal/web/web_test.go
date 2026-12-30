@@ -593,7 +593,7 @@ func TestSetSource(t *testing.T) {
 	// A refused claim (a Spotify preset that starts after the user left it) keeps the
 	// owner and runs no handoff.
 	srv.AttachForTest(func(h *web.Attached) {
-		h.Spotify.Claim = func(source string) bool { return source != "SPOTIFY" }
+		h.Spotify.Claim = func(source, _ string) bool { return source != "SPOTIFY" }
 	})
 
 	rec = post(`{"source":"SPOTIFY"}`)
@@ -602,6 +602,24 @@ func TestSetSource(t *testing.T) {
 
 	if rec.Code != 200 || now.Source != "AIRPLAY" || changing != "AIRPLAY" {
 		t.Fatalf("refused claim: code %d, source %q, handoff %q", rec.Code, now.Source, changing)
+	}
+
+	// The filter hears whether a claim is a pairing or a plain start.
+	var events []string
+
+	srv.AttachForTest(func(h *web.Attached) {
+		h.Spotify.Claim = func(_, event string) bool {
+			events = append(events, event)
+
+			return false
+		}
+	})
+
+	post(`{"source":"BLUETOOTH"}`)
+	post(`{"source":"BLUETOOTH","event":"paired"}`)
+
+	if strings.Join(events, ",") != ",paired" {
+		t.Fatalf("claim events %q, want a plain start and a pairing", events)
 	}
 
 	srv.AttachForTest(func(h *web.Attached) { h.Spotify.Claim = nil })

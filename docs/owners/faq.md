@@ -483,6 +483,14 @@ To pair a phone, pick Bluetooth on the speaker: with nothing paired yet it opens
 itself, as the Bose software did. Holding the Bluetooth key, or the button on the web page,
 opens pairing for another phone.
 
+Press play on a paired phone and the speaker plays it, whatever it was playing: AirPlay,
+Spotify, the radio, DLNA or AUX. From standby, or when nothing plays, the phone's sound alone is
+enough. Over a source that plays, the phone has to say that it plays: a notification sound
+does not end the radio. A phone that does not say so takes over only when nothing plays; pick
+Bluetooth by hand then. Connecting a phone, or pairing one, takes nothing that plays. When you
+start something else while the phone plays, that wins: the phone is paused and stays
+connected for a minute.
+
 One phone is connected at a time. When a second paired phone connects for audio, it takes
 over: the speaker disconnects the first phone, without going to standby, and plays the new
 phone once it sends audio.

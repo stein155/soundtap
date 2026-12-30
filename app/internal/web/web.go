@@ -134,7 +134,7 @@ type Server struct {
 	sourcePick     sync.Mutex
 	flushAudioWait func(context.Context) error // optional: acknowledge a stopped producer boundary
 	flushAudio     func()                      // optional callback: drop audio queued for the DAC (track change)
-	claimSource    func(string) bool           // optional: may a daemon's /api/source claim take the amp?
+	claimSource    func(string, string) bool   // optional: may a daemon's /api/source claim take the amp?
 	stopSource     func(string) bool           // optional: may a daemon's stop release the amp?
 	// spotifyStart starts what the app picked on Spotify (SpotifyHooks.Play); nil: Client alone.
 	spotifyStart    func(ctx context.Context, track, contextURI string, item *speaker.Item) error

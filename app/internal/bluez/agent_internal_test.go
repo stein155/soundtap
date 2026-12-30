@@ -524,8 +524,8 @@ func launch(t *testing.T, fake *fakeBlueZ, hooks Hooks) (*Agent, *clock, context
 // noHooks is an agent that tells nobody anything; a test sets the hooks it follows.
 func noHooks() Hooks {
 	return Hooks{
-		WantTrack: nil, SetTrack: nil, PlayerStatus: nil, PhoneChanged: nil, Paired: nil, LinkLost: nil,
-		PhoneLeft: nil, Output: nil,
+		WantTrack: nil, SetTrack: nil, PlayerStatus: nil, PhoneChanged: nil, PhoneStarted: nil, Paired: nil,
+		LinkLost: nil, PhoneLeft: nil, Output: nil,
 	}
 }
 
@@ -955,5 +955,80 @@ func TestPlayerStatusAfterPropertyOnlyDisconnect(t *testing.T) {
 
 	if !slices.Equal(statuses, []string{"paused", "paused"}) {
 		t.Fatalf("statuses = %v, want one event per connection", statuses)
+	}
+}
+
+// A phone that is started, from paused or stopped, is heard whatever the source; a player's
+// first status, a seek ending or an output's player is no start.
+func TestPhoneStartedOnlyOnAStart(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name     string
+		device   dbus.ObjectPath
+		statuses []string
+		want     int
+	}{
+		{"paused then playing", phoneA, []string{"paused", "playing"}, 1},
+		{"stopped then playing", phoneA, []string{"stopped", "playing"}, 1},
+		{"first status playing", phoneA, []string{"playing"}, 0},
+		{"playing again after a seek", phoneA, []string{"playing", "forward-seek", "playing"}, 0},
+		{"paused, playing, paused, playing", phoneA, []string{"paused", "playing", "paused", "playing"}, 2},
+		{"an output's player", phoneB, []string{"paused", "playing"}, 0},
+		{"another app started", phoneA, []string{"paused", "player1/playing"}, 1},
+		{"another app while one plays", phoneA, []string{"playing", "player1/playing"}, 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			started := 0
+			hooks := noHooks()
+			hooks.PhoneStarted = func() { started++ }
+			hooks.Output = func(device dbus.ObjectPath) bool { return device == phoneB }
+			agent := New(slog.New(slog.DiscardHandler), func() string { return "" }, hooks)
+
+			for _, entry := range test.statuses {
+				player, status, ok := strings.Cut(entry, "/")
+				if !ok {
+					player, status = "player0", entry
+				}
+
+				agent.playerStatusChanged(&dbus.Signal{
+					Sender: "", Path: test.device + "/" + dbus.ObjectPath(player), Name: "", Sequence: 0, Body: []any{
+						playerIface, map[string]dbus.Variant{"Status": dbus.MakeVariant(status)}, []string{},
+					},
+				})
+			}
+
+			if started != test.want {
+				t.Fatalf("started %d times, want %d", started, test.want)
+			}
+		})
+	}
+}
+
+// A phone that comes back while it plays starts nothing: its first status after it
+// reconnects is no start.
+func TestPhoneStartedNotOnAReconnect(t *testing.T) {
+	t.Parallel()
+
+	started := 0
+	hooks := noHooks()
+	hooks.PhoneStarted = func() { started++ }
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "" }, hooks)
+
+	status := func(s string) {
+		agent.playerStatusChanged(&dbus.Signal{Sender: "", Path: phoneA + "/player0", Name: "", Body: []any{
+			playerIface, map[string]dbus.Variant{"Status": dbus.MakeVariant(s)}, []string{},
+		}, Sequence: 0})
+	}
+
+	status("paused")
+	agent.deviceConnectionChanged(phoneA, map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)})
+	agent.deviceConnectionChanged(phoneA, map[string]dbus.Variant{"Connected": dbus.MakeVariant(true)})
+	status("playing")
+
+	if started != 0 {
+		t.Fatalf("a reconnect started the phone %d times", started)
 	}
 }

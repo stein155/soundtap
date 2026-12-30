@@ -190,7 +190,7 @@ func (s *Server) setSource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.claimSource != nil && !s.claimSource(body.Source) {
+	if s.claimSource != nil && !s.claimSource(body.Source, body.Event) {
 		writeJSON(w, http.StatusOK, map[string]string{"source": body.Source, "event": "ignored"})
 
 		return

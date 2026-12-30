@@ -103,8 +103,9 @@ note_bt_death() {
 
 # Bluetooth plays only while it is the selected source. soundtapd alone writes SELECTED_SOURCE,
 # the selected source on one line, and wakes the loop when it changes (ADR 0138). A phone that
-# starts streaming under another source asks soundtapd to select Bluetooth, which allows it
-# from standby or when nothing plays.
+# starts streaming under another source asks soundtapd to select Bluetooth: from standby or
+# when nothing plays the stream is enough, over a source that plays only a phone that was also
+# started (its AVRCP status turning to playing, which soundtapd follows itself).
 SELECTED_SOURCE=${SELECTED_SOURCE:-/run/soundtap/selected-source}
 
 bt_selected() {
@@ -225,7 +226,7 @@ check_bluealsa() {
 # plays to has a PCM too (a2dpsrc); it is soundtapd's, and no phone.
 phone_pcms() { bluealsa-cli list-pcms 2>/dev/null | grep '/a2dpsnk/' || :; } # bluealsa not up yet, or no phone: nothing
 
-# bt_source tells soundtapd what the phone did: on, pause or disconnected.
+# bt_source tells soundtapd what the phone did: on, playing, pause or disconnected.
 bt_source() { /opt/soundtap/bt-source.sh "$1"; }
 
 # follow_phone is one poll pass over the phone: it lists the PCMs and reports each edge of the
@@ -249,19 +250,27 @@ follow_phone() {
 	# it and for Bluetooth to be selected, so a phone that is only connected, or streams
 	# under another source, cannot move the speaker's volume or overwrite the track of
 	# what is really playing.
-	# Selecting Bluetooth by hand while the phone already streams reports the stream again;
-	# leaving it does not, or a phone still streaming would take the speaker out of the
-	# standby that was just chosen.
+	# Selecting Bluetooth while the phone already streams, by hand or by its own claim, reports
+	# that it plays, and claims nothing: a claim this late would take back a source started in
+	# between. Leaving Bluetooth reports nothing, or a phone still streaming would take the
+	# speaker out of the standby that was just chosen.
 	if bt_selected; then nsel=1; else nsel=0; fi
-	[ "${nsel}" = "${sel}" ] || { [ "${nsel}" = 0 ] || streaming=0; sel=${nsel}; }
+	resel=
+	[ "${nsel}" = "${sel}" ] || { [ "${nsel}" = 0 ] || resel=1; sel=${nsel}; }
 	s=0 running=
 	for p in ${pcms}; do
 		bluealsa-cli info "${p}" 2>/dev/null | grep -q '^Running: true' && s=1 running=${p} && break # PCM went away between list and info
 	done
-	if [ "${s}" != "${streaming}" ]; then
+	if [ "${s}" != "${streaming}" ] || [ "${resel}${s}" = 11 ]; then
 		# Idle again while still connected: the phone paused. Without an AVRCP player
 		# nothing else tells soundtapd, and the UI kept PLAY_STATE.
-		if [ "${s}" = 1 ]; then bt_source on; else bt_source pause; fi
+		if [ "${s}" = 0 ]; then
+			bt_source pause
+		elif [ -n "${resel}" ]; then
+			bt_source playing
+		else
+			bt_source on
+		fi
 		streaming=${s}
 		meta=
 		btvol= btsent= btsent_t= btfirst=1
@@ -416,9 +425,10 @@ start_bt_stack
 # A phone that starts streaming claims the source: a PCM exists as soon as A2DP is connected,
 # but its Running property only turns true when BlueZ reports the transport active, i.e. the
 # phone sent AVDTP start. soundtapd wakes the speaker into Bluetooth, or moves it there when
-# nothing plays, and refuses while another source plays (owner decision, 2026-12-01). A phone that only
-# connects claims nothing. A disconnect pauses the source; it stays BLUETOOTH until the
-# phone is back.
+# nothing plays. While another source plays it takes the speaker only for a phone that was
+# started too (owner decision, 2026-12-30): a notification sound streams and takes nothing.
+# A phone that only connects claims nothing. A disconnect pauses the source; it stays
+# BLUETOOTH until the phone is back.
 if command -v bluealsa-cli >/dev/null 2>&1; then
 	prev=0
 	streaming=0

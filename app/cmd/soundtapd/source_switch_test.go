@@ -410,7 +410,7 @@ func TestAPresetLeftForStandbyNeverComesBack(t *testing.T) {
 			leaving.run(t, testSwitch, spk, presets)
 
 			claim := spotifyClaim(t.Context(), spk, spot, presets, slog.New(slog.DiscardHandler))
-			if claim(sourceSpotify) {
+			if claim(sourceSpotify, "") {
 				t.Fatal("librespot's start of the preset left for standby took the speaker")
 			}
 
@@ -605,18 +605,18 @@ func TestWireSourceSwitch(t *testing.T) {
 func TestASpotifyStartTakesOnlyWhatTheSpeakerStillHas(t *testing.T) {
 	t.Parallel()
 
-	type step func(t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string) bool)
+	type step func(t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string, string) bool)
 
-	onSpotify := func(t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool) {
+	onSpotify := func(t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string, string) bool) {
 		t.Helper()
 		must(t, spk.SetSource(t.Context(), sourceSpotify))
 	}
-	loading := func(t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string) bool) {
+	loading := func(t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string, string) bool) {
 		t.Helper()
 		onSpotify(t, spk, presets, claim)
 		presets.start()
 	}
-	powerOff := func(t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool) {
+	powerOff := func(t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string, string) bool) {
 		t.Helper()
 		must(t, spk.EnterStandby(t.Context()))
 	}
@@ -629,19 +629,19 @@ func TestASpotifyStartTakesOnlyWhatTheSpeakerStillHas(t *testing.T) {
 	}{
 		{"power-off from the app while the preset loads", loading, powerOff, false, sourceStandby},
 		{"power-off from the key while the preset loads", loading, func(
-			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool,
+			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string, string) bool,
 		) {
 			t.Helper()
 			must(t, spk.Key(t.Context(), "POWER"))
 		}, false, sourceStandby},
 		{"a radio preset while the preset loads", loading, func(
-			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool,
+			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string, string) bool,
 		) {
 			t.Helper()
 			must(t, spk.Select(t.Context(), sourceTuneIn, "stationurl", "http://radio.invalid/s", "Radio", "", ""))
 		}, false, sourceTuneIn},
 		{"AirPlay takes over while the phone resumes Spotify", onSpotify, func(
-			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool,
+			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string, string) bool,
 		) {
 			t.Helper()
 			must(t, spk.SetSource(t.Context(), sourceAirPlay))
@@ -649,28 +649,28 @@ func TestASpotifyStartTakesOnlyWhatTheSpeakerStillHas(t *testing.T) {
 		{"power-off while the phone resumes Spotify", onSpotify, powerOff, false, sourceStandby},
 		{"the phone resumes Spotify on a group leader", onSpotify, nil, false, sourceSpotify},
 		{"a phone takes a follower over", func(
-			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string) bool,
+			t *testing.T, spk *speakerstate.Speaker, _ *presetLoad, _ func(string, string) bool,
 		) {
 			t.Helper()
 			must(t, spk.SetSource(t.Context(), sourceMultiroom))
 		}, nil, true, sourceSpotify},
 		{"a phone starts Spotify seconds after the power-off", func(
-			t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string) bool,
+			t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string, string) bool,
 		) {
 			t.Helper()
 			loading(t, spk, presets, claim)
-			claim(sourceSpotify) // the preset's own start, decided before the power-off
+			claim(sourceSpotify, "") // the preset's own start, decided before the power-off
 			powerOff(t, spk, presets, claim)
 		}, nil, true, sourceSpotify},
 		{"a phone starts the same again after the left preset was refused", func(
-			t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string) bool,
+			t *testing.T, spk *speakerstate.Speaker, presets *presetLoad, claim func(string, string) bool,
 		) {
 			t.Helper()
 			loading(t, spk, presets, claim)
 			powerOff(t, spk, presets, claim)
 			presets.leave() // the power-off's yield
 
-			if claim(sourceSpotify) {
+			if claim(sourceSpotify, "") {
 				t.Fatal("the left preset's late start was taken")
 			}
 		}, nil, true, sourceSpotify},
@@ -695,7 +695,7 @@ func TestASpotifyStartTakesOnlyWhatTheSpeakerStillHas(t *testing.T) {
 			order.before(t, spk, presets, claim)
 			logged.Reset()
 
-			taken := claim(sourceSpotify)
+			taken := claim(sourceSpotify, "")
 			if taken != order.takes || strings.Contains(logged.String(), "pausing") {
 				t.Fatalf("start taken %v, want %v; log: %s", taken, order.takes, logged.String())
 			}
@@ -712,5 +712,75 @@ func TestASpotifyStartTakesOnlyWhatTheSpeakerStillHas(t *testing.T) {
 				t.Fatalf("speaker on %s, want %s", got, order.want)
 			}
 		})
+	}
+}
+
+// TestAStartedPhoneTakesWhatPlays follows a phone's claims through web's /api/source filter:
+// a phone that is started (BluetoothPlayed, its AVRCP status turning to playing) takes
+// AirPlay, Spotify, the radio, AUX and a group's follower, as Spotify does, its play before or
+// after its stream. Its stream alone (a notification sound) and a pairing take nothing that
+// plays.
+func TestAStartedPhoneTakesWhatPlays(t *testing.T) {
+	t.Parallel()
+
+	orders := []struct {
+		name  string
+		claim func(spk *speakerstate.Speaker, claim func(string, string) bool) bool
+		takes bool
+	}{
+		{"the play, then the stream", func(spk *speakerstate.Speaker, claim func(string, string) bool) bool {
+			spk.BluetoothPlayed()
+
+			return claim(sourceBluetooth, "")
+		}, true},
+		{"the stream, then the play", func(spk *speakerstate.Speaker, claim func(string, string) bool) bool {
+			// bluetoothAgent's PhoneStarted claims again (bt-source.sh on) when its stream waits.
+			return !claim(sourceBluetooth, "") && spk.BluetoothPlayed() && claim(sourceBluetooth, "")
+		}, true},
+		{"a stream without a play", func(_ *speakerstate.Speaker, claim func(string, string) bool) bool {
+			return claim(sourceBluetooth, "")
+		}, false},
+		{"a pairing while the phone plays", func(spk *speakerstate.Speaker, claim func(string, string) bool) bool {
+			spk.BluetoothPlayed()
+
+			return claim(sourceBluetooth, "paired")
+		}, false},
+	}
+
+	for _, playing := range []string{sourceAirPlay, sourceSpotify, sourceTuneIn, sourceAux, sourceMultiroom} {
+		for _, order := range orders {
+			t.Run(playing+"/"+order.name, func(t *testing.T) {
+				t.Parallel()
+
+				spk := speakerstate.New()
+				if playing == sourceTuneIn {
+					must(t, spk.Select(t.Context(), sourceTuneIn, "stationurl", "http://radio.invalid/s", "Radio", "",
+						""))
+					spk.ConfirmPlaying(spk.BeginBuffering(sourceTuneIn))
+				} else {
+					must(t, spk.SetSource(t.Context(), playing))
+				}
+
+				log := slog.New(slog.DiscardHandler)
+				claim := spotifyClaim(t.Context(), spk, &spotify.Client{}, newPresetLoad(nil), log)
+
+				taken := order.claim(spk, claim)
+				if taken != order.takes {
+					t.Fatalf("taken %v, want %v", taken, order.takes)
+				}
+
+				want := playing
+
+				if taken { // as web's claim
+					must(t, spk.SetSource(t.Context(), sourceBluetooth))
+
+					want = sourceBluetooth
+				}
+
+				if got := spk.StatusSnapshot(); got.Source != want || got.PlayStatus != "PLAY_STATE" {
+					t.Fatalf("speaker on %s %s, want %s playing", got.Source, got.PlayStatus, want)
+				}
+			})
+		}
 	}
 }

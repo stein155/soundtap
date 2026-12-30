@@ -110,6 +110,10 @@ type Speaker struct {
 	playStatus            string
 	btPausedAt            time.Time
 	btWaitingForPausedAck bool
+	// btPlayedAt is when a phone last started playing under another source (BluetoothPlayed).
+	// btStreaming is whether a phone's stream runs, as bt-source.sh last said, whatever the source.
+	btPlayedAt  time.Time
+	btStreaming bool
 	// unheard is true from selecting a buffering source until its first audio: a pause
 	// in between must not make it a recently heard item.
 	unheard bool
