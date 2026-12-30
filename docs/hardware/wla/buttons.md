@@ -113,6 +113,9 @@ why the WLA reuses those two lines and those two names. Through the letter table
 A sensible pair for this box: 12 and 13 are the two directly wired keys that sit past the
 end of the ST10's 3x3 matrix.
 
+On the box itself, as seen on 2026-12-30: the button on top is Bluetooth, and the unlabelled
+button at the back is AUX.
+
 ## What stock does on a hold, still unread
 
 What a *hold* does under stock (SoundTap's own holds are [above](#what-they-do-in-soundtap)).

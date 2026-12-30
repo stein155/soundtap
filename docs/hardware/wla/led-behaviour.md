@@ -52,8 +52,9 @@ by this binary alone. The SoundTouch 10's `rhino_sm2.dtb`, in the same stock roo
 the same signal names, with `rled3` on the same gpio0_4; on the SoundTouch 10 `rled3` was
 walked by hand as the Bluetooth white lamp and `rled6` as the Bluetooth blue one. BoseApp
 has one Bluetooth LED logic for every board, so the names mean the same colours on the
-Wireless Link. This is read from the stock firmware, not seen lit on a Wireless Link: one
-look at a lit speaker with one of the two driven still confirms it.
+Wireless Link. This is read from the stock firmware. Seen lit on one Wireless Link on
+30 December 2026 (see the end of *What SoundTap does with it*), the channel labelled blue
+shows white.
 
 ## The rest of the CLI
 
@@ -192,7 +193,13 @@ sitting in standby with its network up, at exactly the intensity stock would use
 The board above ran the first labelling, which had the two Bluetooth channels the wrong
 way round (`wla:blue:bt` on gpio0_4). The device tree now labels gpio0_4 (`rled3`)
 `wla:white:bt` and gpio2_16 (`rled6`) `wla:blue:bt`, as the stock firmware reads (see
-above); that is not yet seen lit on a Wireless Link.
+above).
+
+Seen on one Wireless Link on 30 December 2026, with SoundTap 1.0.0: the Bluetooth lamp
+blinks white, slowly, while the pairing window is open, where SoundTap drives the channel
+labelled `wla:blue:bt`; it is solid white while Bluetooth plays. So on this unit the
+channel labelled blue shows white, and no blue was seen. This is one unit; the device
+tree's labels stay as they are until a second Wireless Link is seen.
 
 ## The rate and the scale, from the driver rather than from the help text
 

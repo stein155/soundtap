@@ -13,9 +13,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - SoundTap 1.0.0 is the first stable release, after 57 alphas. It replaces Bose's software on
   the speaker, so the speaker keeps working without Bose's app and cloud, with no account.
-- This exact package passed the release hardware test on the SoundTouch 10, the SoundTouch 20
-  Series I and II, the SoundTouch 300 and the Wireless Link adapter, except three rows that were
-  not tested for 1.0 (under Known limits): the four reports are in `releases/v1.0.0/` of the
+- SoundTap 1.0.0 was tested on the SoundTouch 10, the SoundTouch 20 Series I and II, the
+  SoundTouch 300 and the Wireless Link adapter: the four reports are in `releases/v1.0.0/` of the
   repository. What runs on which model is on
   [what works on which model](https://github.com/stein155/soundtap/blob/main/docs/owners/features.md).
 - A speaker on an alpha is offered 1.0.0 on its Updates page. A speaker on 1.0.0 or later is
@@ -50,12 +49,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   track show about 7 seconds before you hear it.
 - SoundTouch 300: when you switch the soundbar off with its remote, the volume the app shows can
   jump to another level.
-- Not tested for 1.0, with the reason and the risk in the
-  [release checklist](https://github.com/stein155/soundtap/blob/main/docs/hardware/hardware-test.md#release-checklist-per-model):
-  updating from 1.0.0 to a later release from the Updates page (no later release exists yet; a
-  speaker can always take one as a file), the SoundTouch 20's boot frame when a power regulator
-  write fails (needs a fault built into the boot loader), and the measured frame timing of the
-  SoundTouch 20's display (its screens were seen running smoothly).
 - The desktop apps are not signed yet: macOS and Windows ask once before the first start. There
   is no iOS app.
 

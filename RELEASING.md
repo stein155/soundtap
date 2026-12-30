@@ -212,6 +212,17 @@ again. The check proves which UI the images come from, not that they look right.
    feed (see [The first-install feed](#the-first-install-feed)). The repository has to be public
    for this route to work. To look at a feed before a release, `tools/release/dry-run.sh` writes
    and checks both for a candidate.
+9. **The same evening: the update from the Updates page, on each model.** A speaker on an
+   older release takes the new one from its Updates page (*Update*, `/api/core-update`,
+   [ADR 0118](docs/decisions/0118-update-button-without-press.md)) only once the release is published,
+   so this route cannot be part of the release checklist and its approval. On each model of the
+   release checklist, put the newest published release before it back on a bench speaker (an
+   upload of an older release: one hold on the speaker), then take the new release from the
+   Updates page: one question in the app, no press, it restarts by itself and confirms its boot
+   at U-Boot count 1 (ADR 0010). Record the result with the release's evidence in a PR after
+   publishing; until then no document calls this route tested on the release. A failure here
+   does not withdraw the release (a speaker takes it as a file instead), but it is fixed in the
+   next one.
 
 ```sh
 # raise os/VERSION and give the tag its CHANGELOG.md section in a PR, merge it
@@ -224,6 +235,7 @@ gh workflow run sign.yml -f tag=vX.Y.Z
 gh release download vX.Y.Z -p 'SoundTap-*' -D ~/soundtap-stage/vX.Y.Z
 # ...install the .stu with its .sig on each of your own speakers through its Updates page...
 gh workflow run sign.yml -f tag=vX.Y.Z -f publish=true
+# ...the same evening: the older release back on each model, then vX.Y.Z from its Updates page (step 9)...
 ```
 
 If `main` moves between steps 1 and 4, the Release workflow refuses to publish. Run
@@ -829,9 +841,8 @@ an alpha. It takes a cell only as `n/a`, as a pass that starts with its build an
 its line (`1.0` for every 1.0.x). Any other cell, `open` included, and a not-tested cell without
 the release, the date, the reason or the risk refuse the release. A not-tested cell is
 no pass: the approval prints the checks as passed except those cells, each listed as
-`NOT TESTED` with its reason and risk, and a report's check covers only what was run. For 1.0
-three rows are not tested: the ST20 boot frame with an injected VDD3 write fault, the ST20
-panel's frame timing, and the update from the release itself to a later one on every model.
+`NOT TESTED` with its reason and risk, and a report's check covers only what was run. For 1.0.0
+no row is accepted untested.
 
 An untested model ([ADR 0146](docs/decisions/0146-untested-models-in-the-ordinary-package.md)) and a preview have no
 report, and `release_approval.py` knows no such model: a release goes out without one, and its
