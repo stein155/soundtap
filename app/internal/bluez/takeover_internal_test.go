@@ -6,6 +6,7 @@ package bluez
 import (
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -655,4 +656,71 @@ func TestHeldLookupsEndWithTheTest(t *testing.T) { //nolint:tparallel // its che
 
 		return fake.waiting == 0
 	})
+}
+
+// A phone that forgot the speaker pairs again in the window: BlueZ keeps Paired true and
+// sends no signal, so its first transport counts as the pairing. A paired phone that only
+// reconnects in the window, or whose pairing ended without a transport, leaves the window and
+// the source alone.
+func TestPairingAgainInTheWindowCountsAsPaired(t *testing.T) {
+	t.Parallel()
+
+	fake := twoPhones(t)
+	fake.addMarker()
+
+	var paired atomic.Int32
+
+	hooks := noHooks()
+	hooks.Paired = func() { paired.Add(1) }
+	agent, clk, ctx := startWith(t, fake, hooks)
+
+	err := agent.Pair(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fake.connect(phoneB)
+	fake.handled(t, agent)
+
+	if paired.Load() != 0 {
+		t.Fatal("a paired phone reconnecting in the window reached Hooks.Paired")
+	}
+
+	// A pairing whose link ends before any transport counts for nothing.
+	fake.ask("RequestAuthorization", phoneA)
+	fake.emit(phoneA, propsIface+".PropertiesChanged", deviceIface,
+		map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)}, []string{})
+	fake.connect(phoneA)
+	fake.handled(t, agent)
+
+	if paired.Load() != 0 {
+		t.Fatal("a pairing that ended without a transport reached Hooks.Paired")
+	}
+
+	fake.leave(phoneA)
+	fake.handled(t, agent)
+	fake.takeSets()
+
+	if got := fake.ask("RequestAuthorization", phoneA); got != "" {
+		t.Fatalf("pairing again in the window: %q", got)
+	}
+
+	fake.connect(phoneA)
+	fake.handled(t, agent)
+
+	if n := paired.Load(); n != 1 {
+		t.Fatalf("pairing again reached Hooks.Paired %d times, want once", n)
+	}
+
+	if !slices.Contains(fake.takeSets(), string(phoneA)+" Device1.Trusted=true") {
+		t.Error("a phone that paired again was not trusted")
+	}
+
+	agent.mu.Lock()
+	until := agent.until
+	agent.mu.Unlock()
+
+	if want := clk.now().Add(afterPair); !until.Equal(want) {
+		t.Errorf("window ends %v, want %v", until, want)
+	}
 }

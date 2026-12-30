@@ -28,7 +28,12 @@ a slow reader; and the connection closes with its context, ending everything reg
   agent; godbus refuses a call whose arguments are not Agent1's.
 - Outside the window it answers no to every request. Inside the window it accepts just-works
   pairing and A2DP/AVRCP service requests only (UUIDs 0x110a to 0x110e). A device that pairs
-  inside the window is trusted, and the window ends 15 s later.
+  inside the window is trusted, and the window ends 15 s later. A phone that forgot the speaker
+  pairs again the same way: main.conf sets `JustWorksRepairing = confirm`, so BlueZ asks the agent
+  instead of refusing. BlueZ sends no `Paired` signal for a device it already lists as paired, so
+  the phone's first A2DP transport after that yes in the window counts as its pairing. Inside the
+  window a device that sends a paired phone's address can so replace that phone's key; that phone
+  then pairs again, and the device gains nothing a new pairing in the window would not give it.
 - It opens and closes the window. Closing writes Discoverable false, then Pairable false, then
   Connectable true, and retries until all three are accepted.
 - It sets the adapter alias to the speaker's name and clears all pairings on request.

@@ -131,6 +131,8 @@ type Agent struct {
 	// expected is the one device soundtapd pairs as an output (Expect), until expectedUntil.
 	expected      dbus.ObjectPath
 	expectedUntil time.Time
+	// repaired is a device the agent let pair again in the window, see takeOver.
+	repaired dbus.ObjectPath
 
 	loop loopState
 }
@@ -213,6 +215,7 @@ func (a *Agent) Pair(ctx context.Context) error {
 
 	a.until = a.now().Add(PairWindow)
 	a.closing = false
+	a.repaired = ""
 	a.mu.Unlock()
 
 	err := applyOpen(ctx, conn)
@@ -563,6 +566,19 @@ func (a *Agent) devicePropertiesChanged(ctx context.Context, conn *sysbus.Conn, 
 	}
 
 	a.mu.Lock()
+	if a.repaired == sig.Path {
+		a.repaired = ""
+	}
+	a.mu.Unlock()
+
+	// Paired alone means no link key was stored: the device is forgotten on disconnect.
+	a.pairedInWindow(ctx, conn, sig.Path, "bonded", bonded)
+}
+
+// pairedInWindow trusts a device that paired while the window is open, ends the window 15 s
+// on, and selects Bluetooth for it.
+func (a *Agent) pairedInWindow(ctx context.Context, conn *sysbus.Conn, path dbus.ObjectPath, logAttrs ...any) {
+	a.mu.Lock()
 
 	open := a.windowOpenLocked()
 	if open {
@@ -574,17 +590,17 @@ func (a *Agent) devicePropertiesChanged(ctx context.Context, conn *sysbus.Conn, 
 		return
 	}
 
-	err := setProp(ctx, conn, sig.Path, deviceIface, "Trusted", true)
+	err := setProp(ctx, conn, path, deviceIface, "Trusted", true)
 	if err != nil {
-		a.log.Warn("bluetooth trust", "device", sig.Path, "err", err)
+		a.log.Warn("bluetooth trust", "device", path, "err", err)
 
 		return
 	}
-	// Paired alone means no link key was stored: the device is forgotten on disconnect.
-	a.log.Info("bluetooth device paired and trusted", "device", sig.Path, "bonded", bonded)
+
+	a.log.Info("bluetooth device paired and trusted", append([]any{"device", path}, logAttrs...)...)
 
 	// Pairing selects Bluetooth: a phone that leaves before its audio starts ends it too.
-	a.ownAudio(sig.Path)
+	a.ownAudio(path)
 
 	if a.hooks.Paired != nil {
 		a.hooks.Paired()
@@ -642,6 +658,14 @@ func (a *Agent) decideFor(device dbus.ObjectPath, member, uuid string) *dbus.Err
 	case "Release", "Cancel", "DisplayPinCode", "DisplayPasskey":
 		return nil
 	case "RequestAuthorization", "RequestConfirmation":
+		if open && !expected {
+			// It may be a phone that forgot the speaker pairing again: its Paired stays
+			// true, so no signal says when that pairing is done (takeOver).
+			a.mu.Lock()
+			a.repaired = device
+			a.mu.Unlock()
+		}
+
 		if open || expected {
 			return nil
 		}
@@ -869,6 +893,10 @@ func (a *Agent) deviceConnectionChanged(path dbus.ObjectPath, changed map[string
 	known := a.audioDevices[path]
 	delete(a.audioDevices, path)
 	taken := a.now().Before(a.takenOver[path])
+
+	if a.repaired == path { // a pairing that ended without a transport
+		a.repaired = ""
+	}
 
 	if known && !taken {
 		close(a.phoneBack)

@@ -25,6 +25,15 @@ class PairingWindow(unittest.TestCase):
         self.assertIn("DiscoverableTimeout = 0", CONF)
         self.assertIn("PairableTimeout = 0", CONF)
 
+    def test_repairing_asks_the_agent(self) -> None:
+        """A phone that forgot the speaker can pair again, as the agent decides.
+
+        BlueZ 5.79 defaults JustWorksRepairing to never: a just-works pairing from a device
+        it still holds a key for is refused without asking the agent, so a phone that forgot
+        the speaker could not pair until the speaker forgot it too.
+        """
+        self.assertIn("JustWorksRepairing = confirm", CONF)
+
     def test_bt_sh_runs_no_agent(self) -> None:
         """bt.sh starts no pairing agent and sets no discoverable, pairable or alias state."""
         code = "\n".join(line for line in BT.splitlines() if not line.lstrip().startswith("#"))

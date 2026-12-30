@@ -54,6 +54,19 @@ func (a *Agent) takeOver(ctx context.Context, conn *sysbus.Conn, sig *dbus.Signa
 	if a.isOutput(newcomer) {
 		return
 	}
+	// A phone the agent let pair again in the window: BlueZ leaves Paired true and sends no
+	// signal, so its first transport, which needs the new key, stands for that signal.
+	a.mu.Lock()
+
+	repaired := a.repaired == newcomer
+	if repaired {
+		a.repaired = ""
+	}
+	a.mu.Unlock()
+
+	if repaired {
+		a.pairedInWindow(ctx, conn, newcomer, "again", true)
+	}
 
 	a.evictFor(ctx, conn, newcomer, unseenOnly)
 }
