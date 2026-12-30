@@ -13,12 +13,14 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
+	"github.com/stein155/soundtap/app/internal/web"
 )
 
 // airplayHoldRig is a server whose AirPlay stop hold is hold, with the sources its speaker
 // passed through.
 type airplayHoldRig struct {
 	t       *testing.T
+	srv     *web.Server
 	spk     *speakerstate.Speaker
 	handler http.Handler
 
@@ -32,7 +34,7 @@ func newAirPlayHoldRig(t *testing.T, hold time.Duration) *airplayHoldRig {
 	srv, spk, _ := newServerSrv(t)
 	srv.SetAirPlayStopHoldForTest(hold)
 
-	rig := &airplayHoldRig{t: t, spk: spk, handler: srv.Handler()}
+	rig := &airplayHoldRig{t: t, srv: srv, spk: spk, handler: srv.Handler()}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -186,5 +188,55 @@ func TestAirPlayHoldThenPowerOff(t *testing.T) {
 
 	if np := rig.now(); np.Source != "BLUETOOTH" || rig.stoodBy("BLUETOOTH") {
 		t.Fatalf("source %q, passed through %v, want BLUETOOTH kept", np.Source, rig.sources())
+	}
+}
+
+// An iPhone told to play on itself pauses, tears its stream down and closes its connection.
+// The stop took the pause hold; the closed connection (shairport-sync's disc) cuts it to the
+// stop hold, so the speaker stands by instead of holding the amp for ten minutes
+// (Woonkamer, 2026-12-30).
+func TestAirPlaySenderLeftWhilePausedReleases(t *testing.T) {
+	t.Parallel()
+
+	rig := newAirPlayHoldRig(t, 100*time.Millisecond)
+	rig.srv.SetAirPlayPauseHoldForTest(time.Hour)
+	rig.post(`{"source":"AIRPLAY"}`)
+	rig.post(`{"source":"AIRPLAY","event":"pause"}`)
+	rig.post(`{"source":"AIRPLAY","event":"stop"}`)
+	time.Sleep(300 * time.Millisecond)
+
+	if np := rig.now(); np.Source != "AIRPLAY" {
+		t.Fatalf("paused, connection open: source %q, want AIRPLAY held", np.Source)
+	}
+
+	rig.srv.AirPlaySenderLeft()
+	eventually(t, "paused AirPlay released after its sender left", func() bool { return rig.now().Source == "STANDBY" })
+}
+
+// A closed connection with nothing on hold changes nothing, and one that comes inside a stop
+// hold leaves the sender's begin to cancel it: the first start and the seek still keep the
+// session.
+func TestAirPlaySenderLeftLeavesTheRestAlone(t *testing.T) {
+	t.Parallel()
+
+	rig := newAirPlayHoldRig(t, 500*time.Millisecond)
+	rig.srv.SetAirPlayPauseHoldForTest(time.Hour)
+	rig.post(`{"source":"AIRPLAY"}`)
+	rig.srv.AirPlaySenderLeft() // playing, nothing on hold
+
+	rig.post(`{"source":"AIRPLAY","event":"stop"}`)
+	rig.srv.AirPlaySenderLeft() // inside the stop hold
+	rig.post(`{"source":"AIRPLAY"}`)
+
+	// Paused and resumed: a disc after the resume's begin finds nothing on hold.
+	rig.post(`{"source":"AIRPLAY","event":"pause"}`)
+	rig.post(`{"source":"AIRPLAY","event":"stop"}`)
+	rig.post(`{"source":"AIRPLAY"}`)
+	rig.post(`{"source":"AIRPLAY","event":"play"}`)
+	rig.srv.AirPlaySenderLeft()
+	time.Sleep(time.Second)
+
+	if np := rig.now(); np.Source != "AIRPLAY" || rig.stoodBy("AIRPLAY") {
+		t.Fatalf("source %q, passed through %v, want AIRPLAY throughout", np.Source, rig.sources())
 	}
 }

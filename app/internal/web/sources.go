@@ -365,6 +365,10 @@ type airplayHold struct {
 	// back finds it changed and does not run. The release runs under mu, so a sender coming
 	// back waits for one already under way instead of being released just after its begin.
 	gen uint64
+	// paused and release are the pending hold's: whether it is the pause hold, and what
+	// runs at its end. release is nil when no hold is pending.
+	paused  bool
+	release func()
 }
 
 // set replaces the pending release with one that runs release after the hold: the pause
@@ -375,25 +379,43 @@ func (h *airplayHold) set(paused bool, release func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	if h.timer != nil {
-		h.timer.Stop()
-	}
-
 	wait := cmp.Or(h.stopWait, airplayStopHold)
 	if paused {
 		wait = cmp.Or(h.pauseWait, airplayPauseHold)
 	}
 
+	h.arm(paused, wait, release)
+}
+
+// arm replaces the pending release with release after wait; mu is held.
+func (h *airplayHold) arm(paused bool, wait time.Duration, release func()) {
+	if h.timer != nil {
+		h.timer.Stop()
+	}
+
 	h.gen++
 	gen := h.gen
+	h.paused, h.release = paused, release
 	h.timer = time.AfterFunc(wait, func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 
 		if h.gen == gen {
+			h.timer, h.release = nil, nil
 			release()
 		}
 	})
+}
+
+// senderLeft shortens a pending pause hold to the stop hold: the sender closed its
+// connection, so no resume can come over it. A stop hold, or none, is left as it is.
+func (h *airplayHold) senderLeft() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if h.release != nil && h.paused {
+		h.arm(false, cmp.Or(h.stopWait, airplayStopHold), h.release)
+	}
 }
 
 // cancel drops the pending release: the sender is back, and a later pause arms its own.
@@ -405,7 +427,7 @@ func (h *airplayHold) cancel() {
 
 	if h.timer != nil {
 		h.timer.Stop()
-		h.timer = nil
+		h.timer, h.release = nil, nil
 	}
 }
 
@@ -414,6 +436,13 @@ func (h *airplayHold) sourceCalled(source, event string) {
 	if source == sourceAirPlay && event != "stop" {
 		h.cancel()
 	}
+}
+
+// AirPlaySenderLeft is told that the AirPlay sender closed its connection (shairport-sync's
+// disc item). An iPhone that is told to play on itself pauses first and then tears its stream
+// down, so its stop took the pause hold; with the connection gone it gets the stop hold.
+func (s *Server) AirPlaySenderLeft() {
+	s.airplayHold.senderLeft()
 }
 
 // holdAirPlay releases source after the hold unless the sender comes back (sourceCalled) or

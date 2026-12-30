@@ -42,7 +42,7 @@ func testSinks(t *testing.T) (airplaySinks, string) {
 
 // testBundle is an empty bundle that puts what is not the track in sinks.
 func testBundle(sinks airplaySinks) airplayBundle {
-	return airplayBundle{airplaySinks: sinks, title: "", artist: "", album: "", rateControl: false, art: ""}
+	return airplayBundle{airplaySinks: sinks, title: "", artist: "", album: "", rateControl: false, art: "", sender: ""}
 }
 
 func playPlist(t *testing.T, speaker *speakerstate.Speaker, bundle *airplayBundle, plistHex string) {
