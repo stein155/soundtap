@@ -115,9 +115,10 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   found, security it cannot join, authentication or association refused or unanswered, handshake
   not completed, sent away) and the AP's IEEE status or reason code: of the first
   deauthentication or disassociation, as an access point often sends more than one (the bench
-  access point: 15 from hostapd, then 2 within a second), and a frame after the join ended
-  changes nothing. The driver reads `STATUS` once a second, so until 2026-12-30 it saw the second
-  frame's step and code (`step 8, code 2`), and soundtapd said `refused`. The driver passes it to
+  access point: 15 from hostapd, then 2 within a second); one after the join ended, or before an
+  attempt's authentication went out, changes nothing. The driver reads `STATUS` once a second,
+  so until 2026-12-30 it saw the second frame's step and code (`step 8, code 2`), and soundtapd
+  said `refused`. The driver passes it to
   wpa_supplicant as the connect result: the AP's own status for a refusal, 15 for a handshake that
   did not complete (wpa_supplicant never sees a wrong password itself with the handshake
   offloaded), 43 for security it cannot join, and a scan, authentication or association timeout.

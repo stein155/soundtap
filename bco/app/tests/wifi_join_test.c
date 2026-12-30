@@ -561,7 +561,7 @@ static void second_frame_keeps_the_first(void)
     assert(st == WIFI_FAIL_HANDSHAKE && code == 0);
     printf("ok: sent away after the handshake's deadline ended the join changes nothing\n");
 
-    /* a link that is up: the first frame's kind and reason go out as the link event */
+    /* a link that is up: the first frame's kind and reason stay, for wifi.c's link event */
     state = WIFI_UP, kicked = 0, fail_step = fail_code = 0;
     from_ap(0xa0, 8);
     from_ap(0xc0, 2);
