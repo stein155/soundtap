@@ -151,7 +151,10 @@ static void rx_station(const volatile unsigned char *b, unsigned len)
 {
     const volatile unsigned char *h = b + 0xac, *body = b + 0xcc;
     unsigned fc, sub;
-    if (!have_cur || len < 0xcc || b[0x94] != 0x18 || b[0x97] != 0xc4)
+    /* Only a join or a link takes the AP's frames: after a join ended, its failure (STATUS) stays
+     * as it ended until the driver has read it, whatever the AP still sends. */
+    if (!have_cur || (state != WIFI_JOINING && state != WIFI_UP) || len < 0xcc || b[0x94] != 0x18 ||
+        b[0x97] != 0xc4)
         return;
     fc = le16(h), sub = fc & 0xfc;
     if (!same(h + 10, cur.bssid, 6))
@@ -187,9 +190,13 @@ static void rx_station(const volatile unsigned char *b, unsigned len)
                 saq_on = 0;            /* it still has us: the unprotected frame was forged */
             return;
         }
-        if (sub == 0xc0 || sub == 0xa0) { /* deauth / disassoc: keep the reason */
-            kicked = 1, kick_sub = sub, kick_reason = le16(body);
-            fail_step = WIFI_FAIL_KICKED, fail_code = le16(body);
+        if (sub == 0xc0 || sub == 0xa0) {
+            /* deauth / disassoc: keep the first one's reason. An AP often sends more than one
+             * (the bench's: 15 for a wrong password, then 2 within a second); one before this
+             * attempt's authentication went out was meant for the last attempt. */
+            if (!kicked && (state == WIFI_UP || jstep >= J_AUTH))
+                kicked = 1, kick_sub = sub, kick_reason = le16(body), fail_step = WIFI_FAIL_KICKED,
+                fail_code = le16(body);
         } else if (sub == 0xb0 && len >= 0xcc + 6 && le16(body) == auth_alg && !(fc & 0x4000)) {
             /* Open system answers transaction 2; shared key's 2 carries the challenge text and
              * its 4 the result (IEEE 802.11-2020 12.3.3) */

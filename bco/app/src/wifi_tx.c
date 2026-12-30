@@ -211,7 +211,7 @@ static void saq_check(void)
 {
     if (saq_on && !saq_sent)
         saq_send();
-    else if (saq_on && due(saq_deadline))
+    else if (saq_on && due(saq_deadline) && !kicked) /* a frame that sent us away comes first */
         saq_on = 0, kicked = 1, kick_sub = saq_sub, kick_reason = saq_reason,
         fail_step = WIFI_FAIL_KICKED, fail_code = saq_reason;
 }

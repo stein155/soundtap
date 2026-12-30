@@ -147,7 +147,7 @@ static void security_and_status(void)
 
     /* a refused association: status 31 (robust management frame policy) is kept for STATUS */
     copy(cur.bssid, AP, 6);
-    rxassocok = rxauthok = 0;
+    rxassocok = rxauthok = 0, state = WIFI_JOINING; /* the AP's frames count only in a join or a link */
     unsigned char ar[6] = {0x11, 0x00, 31, 0, 0, 0};
     rx_station(rxf, rx_mgmt(0x10, own_mac, AP, AP, ar, sizeof ar));
     assert(!rxassocok && fail_step == WIFI_FAIL_ASSOC && fail_code == 31);
@@ -505,12 +505,72 @@ static void msg1(unsigned ctr)
     assert(sm.state == WPA_GOT_MSG1);
 }
 
+/* The AP's deauthentication (0xc0) or disassociation (0xa0) to us with reason r. */
+static void from_ap(unsigned sub, unsigned r)
+{
+    unsigned char reason[2] = {(unsigned char)r, 0};
+    rx_station(rxf, rx_mgmt(sub, own, AP, AP, reason, sizeof reason));
+}
+
 /* The AP's deauthentication to us with reason r. */
 static void sent_away(unsigned r)
 {
-    unsigned char reason[2] = {(unsigned char)r, 0};
-    rx_station(rxf, rx_mgmt(0xc0, own, AP, AP, reason, sizeof reason));
+    from_ap(0xc0, r);
     assert(kicked);
+}
+
+/* The measured wrong password (ST20 on the bench, 2026-12-30): four Messages 1, hostapd's
+ * deauthentication with reason 15, then within a second a second frame from the access point
+ * with reason 2. Reading STATUS once a second, the driver saw only the second, as
+ * "step 8, code 2" (sent away), which wpa_supplicant got as status 1 and soundtapd as "refused".
+ * The first frame stands: one after the join ended, or in the same poll, changes nothing. */
+static void second_frame_keeps_the_first(void)
+{
+    unsigned st, code, t0 = 90000;
+    for (unsigned order = 0; order < 2; order++) {
+        join_to_4way(t0, t0 + 100, 0);
+        for (unsigned i = 1; i <= 4; i++) {
+            now = t0 + 100 + (i - 1) * 1000;
+            msg1(i);
+            join_step();
+        }
+        now = t0 + 4100;
+        sent_away(15);
+        if (order) /* both inside one poll */
+            from_ap(0xa0, 2);
+        join_step();
+        assert(state == WIFI_FAILED);
+        now += 300;
+        from_ap(0xc0, 2); /* after the join ended */
+        from_ap(0xa0, 2);
+        wifi_fail(&st, &code);
+        assert(st == WIFI_FAIL_HANDSHAKE && code == 15);
+    }
+    printf("ok: a second deauthentication, in the same poll or after the join ended, keeps reason 15\n");
+
+    /* no Message 3 by the deadline, then the access point sends us away: still the deadline's */
+    join_to_4way(t0, t0 + 100, 0);
+    msg1(1);
+    now = deadline;
+    join_step();
+    assert(state == WIFI_FAILED && !kicked);
+    from_ap(0xc0, 15);
+    from_ap(0xc0, 2);
+    assert(!kicked);
+    wifi_fail(&st, &code);
+    assert(st == WIFI_FAIL_HANDSHAKE && code == 0);
+    printf("ok: sent away after the handshake's deadline ended the join changes nothing\n");
+
+    /* a link that is up: the first frame's kind and reason go out as the link event */
+    state = WIFI_UP, kicked = 0, fail_step = fail_code = 0;
+    from_ap(0xa0, 8);
+    from_ap(0xc0, 2);
+    assert(kicked && kick_sub == 0xa0 && kick_reason == 8 && fail_step == WIFI_FAIL_KICKED && fail_code == 8);
+    saq_on = saq_sent = 1, saq_sub = 0xc0, saq_reason = 7, saq_deadline = now; /* an SA Query due too */
+    saq_check();
+    assert(kick_sub == 0xa0 && kick_reason == 8 && fail_code == 8);
+    wifi_leave();
+    printf("ok: on a link that is up, a second frame keeps the first one's kind and reason\n");
 }
 
 /* A handshake that does not complete ends the join (WIFI_FAIL_HANDSHAKE, which the driver hands
@@ -543,11 +603,21 @@ static void handshake_ends_the_join(void)
     assert(st == WIFI_FAIL_HANDSHAKE && code == 15);
     printf("ok: sent away during the handshake ends the join as a failed handshake, at once\n");
 
-    /* sent away right after the association, before any Message 1: the next attempt, as before */
+    /* sent away right after the association, before any Message 1: the next attempt, as before;
+     * the AP's second frame, there before that attempt's authentication, does not end it too */
     join_to_4way(t0, t0 + 100, 0);
     sent_away(20);
     join_step();
     assert(state == WIFI_JOINING && jstep == J_SETUP && jtries == 1);
+    from_ap(0xc0, 2);
+    assert(!kicked);
+    cmd_ring(63);
+    tx_frames();
+    corebd = 1;
+    join_step();
+    assert(jstep == J_AUTH);
+    join_step();
+    assert(state == WIFI_JOINING && jstep == J_AUTH && jtries == 1);
     wifi_leave();
 
     /* a silent access point: J_SETUP waited its full second, no Message 1 comes */
@@ -1903,5 +1973,6 @@ int main(void)
     privacy_twin();
     pmf_no_wpa3();
     handshake_ends_the_join();
+    second_frame_keeps_the_first();
     return 0;
 }
