@@ -515,3 +515,47 @@ func TestConfirmingKeyPressedAgainBeforeItRanIsTheSameHold(t *testing.T) {
 		}
 	})
 }
+
+// The SoundTouch 300's handler never sees a remote key let go (2026-12-27: stores of
+// presets 1, 2 and 3 pressed 190 ms apart, which one IR remote cannot hold together). On
+// 2026-12-30 preset 2 confirmed a request, and the next request found the same key pressed
+// about a second before it: the hold left by the first confirmation, its release never
+// seen, kept the key from being adopted, and the preset stored instead.
+func TestSoundbarKeyAdoptedAfterAConfirmationWithoutRelease(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		conf := testConfirmer(t)
+		actor := newFakeActor(true)
+		keys := newSoundbarKeys(actor, testKeys(conf), slog.New(slog.DiscardHandler))
+
+		done := wait(conf, "GET /api/debug")
+
+		keys.Key(0x42, true, "PRESET_2", 2)
+		time.Sleep(confirmHold)
+		synctest.Wait()
+
+		isAnswered, err := answered(done)
+		if !isAnswered || err != nil {
+			t.Fatalf("answered=%v err=%v, want the first hold to confirm", isAnswered, err)
+		}
+
+		time.Sleep(15 * time.Second)
+		keys.Key(0x42, true, "PRESET_2", 2) // no release came in between
+		time.Sleep(1080 * time.Millisecond)
+
+		done = wait(conf, "GET /api/debug")
+
+		time.Sleep(confirmHold)
+		synctest.Wait()
+
+		isAnswered, err = answered(done)
+		if !isAnswered || err != nil {
+			t.Fatalf("answered=%v err=%v, want the key down before the request to be adopted", isAnswered, err)
+		}
+
+		if _, stored := actor.snapshot(); len(stored) != 0 {
+			t.Fatalf("stored %v, want the adopted key to store nothing", stored)
+		}
+	})
+}
