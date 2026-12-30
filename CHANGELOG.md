@@ -7,10 +7,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
-### Fixed
-
-- SoundTouch 300: a tap of a preset on the remote plays it and no longer stores it; holding the key stores it once. SoundTap read the remote's release of a key as a second press, so a tap stored whatever played, which could leave every preset on one station, and play, pause, next, previous and power could act twice. The remote's keys now work as with Bose's software: the soundbar says what a key does, and SoundTap uses the keys themselves only to confirm a request, such as an update or a reset. A key held two seconds then only confirms the request: its preset neither plays nor stores, and a tap confirms nothing.
-
 ## [v1.0.0] - 2026-12-31
 
 ### What this release is
@@ -72,6 +68,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Bluetooth: pressing play on a paired phone, tablet or computer now takes the speaker from whatever it plays: AirPlay, Spotify, the radio, DLNA or AUX. Before, a phone took the speaker only from standby or when nothing played, and you had to pick Bluetooth by hand. A notification sound from the phone, connecting a phone and pairing one still take nothing that plays, and a phone that does not tell the speaker it plays takes it only when nothing plays.
 - Wi-Fi, SoundTouch 20 and the models with its network card (SoundTouch 30 Series I and II, Portable, the first SoundTouch adapter): a wrong Wi-Fi password is now reported as a wrong password. If the speaker was already on that network, it goes back to the password that worked, as the other models do. Before, the speaker said the network refused it and stayed off the network until you set it up again.
 - Group, SoundTouch 300: speakers that follow the bar no longer lose their sound while an app has the settings open. Before, every read of the settings asked the soundbar for its bass module and rear speakers, and each such ask could hold up the sound for the followers for up to three quarters of a second. The speaker now asks at most once a minute, so a bass module or rear speakers paired or switched on later show up within about a minute.
+- SoundTouch 300: a tap of a preset on the remote plays it and no longer stores it; holding the key stores it once. SoundTap read the remote's release of a key as a second press, so a tap stored whatever played, which could leave every preset on one station, and play, pause, next, previous and power could act twice. The remote's keys now work as with Bose's software: the soundbar says what a key does, and SoundTap uses the keys themselves only to confirm a request, such as an update or a reset. A key held two seconds then only confirms the request: its preset neither plays nor stores, and a tap confirms nothing.
 
 ## [v0.1.0-alpha.57] - 2026-12-29
 
