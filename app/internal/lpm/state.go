@@ -47,10 +47,13 @@ type Link struct {
 
 	// The processor's latest speaker list and tone, nil until it has sent them. send,
 	// once the link is open, writes a frame to it; the settings page asks for a fresh list
-	// or tone and reads the one it has, so the next read sees the answer.
-	bar  atomic.Pointer[speaker.Soundbar]
-	now  atomic.Pointer[speaker.Tone]
-	send atomic.Pointer[func(what string, frame []byte)]
+	// or tone and reads the one it has, so the next read sees the answer. barAsked is when
+	// a read last asked for the list (Soundbar).
+	bar      atomic.Pointer[speaker.Soundbar]
+	now      atomic.Pointer[speaker.Tone]
+	send     atomic.Pointer[func(what string, frame []byte)]
+	barMu    sync.Mutex
+	barAsked time.Time
 	// pick switches the bar to one of the processor's own inputs, as its remote does.
 	pick atomic.Pointer[func(source uint32)]
 	// ownsVolume is set once the processor has answered (MixerLevel).
@@ -196,12 +199,31 @@ var errLipSyncRange = fmt.Errorf("lip-sync delay must be 0 to %d ms", LipSyncMax
 // to name the level and the range.
 var errLevel = errors.New("level")
 
-// Soundbar asks the processor for its speakers and returns the list it last sent, nil
-// until it has.
-func (l *Link) Soundbar() *speaker.Soundbar {
-	l.ask("speaker query", lpmSpeakerQuery)
+// lpmSpeakerAsk is how often a read of the speaker list asks the processor for a fresh one.
+// Every read of the settings asked: with the bar leading a group, each ask lined up with
+// a stall of the multiroom tap of up to 736 ms, and the followers lost their sound
+// (2026-12-30). A bass module or rears paired or switched on later show up on a read after
+// the next ask, a minute after the last one at most.
+const lpmSpeakerAsk = time.Minute
 
-	return l.bar.Load()
+// Soundbar returns the speaker list the processor last sent, nil until it has, and asks
+// for a fresh one when it has none or its last ask is lpmSpeakerAsk old.
+func (l *Link) Soundbar() *speaker.Soundbar {
+	bar := l.bar.Load()
+
+	l.barMu.Lock()
+
+	ask := bar == nil || time.Since(l.barAsked) >= lpmSpeakerAsk
+	if ask {
+		l.barAsked = time.Now()
+	}
+	l.barMu.Unlock()
+
+	if ask {
+		l.ask("speaker query", lpmSpeakerQuery)
+	}
+
+	return bar
 }
 
 // SaveSource remembers the bar's source. Only a change reaches the NAND.

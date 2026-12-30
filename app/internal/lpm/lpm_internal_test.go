@@ -1381,3 +1381,62 @@ func TestLPMContentWaitsForTheConfirmation(t *testing.T) {
 		t.Fatalf("STOP left %s with nothing to confirm", playing)
 	}
 }
+
+// A read of the speaker list asks the processor only while it has none, or once a minute:
+// every settings read asked, and with the bar leading a group each ask lined up with a
+// stall of the tap that feeds the followers (2026-12-30). A bass module paired later shows
+// up on a read after the next ask.
+func TestSoundbarReadsAskOncePerMinute(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		link := New(t.TempDir(), "test")
+		asks := 0
+		send := func(_ string, frame []byte) {
+			if frame[1] == lpmSpeakerQuery {
+				asks++
+			}
+		}
+		link.send.Store(&send)
+
+		for range 3 {
+			if link.Soundbar() != nil {
+				t.Fatal("a list before the processor sent one")
+			}
+		}
+
+		if asks != 3 {
+			t.Fatalf("%d asks while no list is known, want one per read", asks)
+		}
+
+		none := speaker.Soundbar{BassPaired: false, BassConnected: false, RearsPaired: false, RearsConnected: false}
+		link.bar.Store(&none)
+
+		asks = 0
+
+		for range 10 {
+			link.Soundbar()
+			time.Sleep(time.Second)
+		}
+
+		if asks != 0 {
+			t.Fatalf("%d asks in ten reads within the minute of the last ask, want none", asks)
+		}
+
+		bass := speaker.Soundbar{BassPaired: true, BassConnected: true, RearsPaired: false, RearsConnected: false}
+		link.bar.Store(&bass)
+		time.Sleep(lpmSpeakerAsk)
+
+		if bar := link.Soundbar(); asks != 1 || !bar.BassPaired {
+			t.Fatalf("asks=%d bar=%+v a minute on, want one ask and the bass module", asks, bar)
+		}
+
+		for range 10 {
+			link.Soundbar()
+		}
+
+		if asks != 1 {
+			t.Fatalf("%d asks, want ten reads to give one", asks)
+		}
+	})
+}

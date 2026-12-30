@@ -70,6 +70,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Starting from standby: the first thing you play after the speaker has been off for more than half a minute now starts as quickly as it does right after turning it off. Before, AirPlay could start about a second later, on the SoundTouch 20 about 5 seconds later.
 - Bluetooth: a phone that forgot the speaker now pairs with it again while pairing is open. Before, pairing failed until you also forgot the phone on the speaker's Bluetooth page, because the speaker still kept the phone's old key and refused the new pairing without asking.
 - Wi-Fi, SoundTouch 20 and the models with its network card (SoundTouch 30 Series I and II, Portable, the first SoundTouch adapter): a wrong Wi-Fi password is now reported as a wrong password. If the speaker was already on that network, it goes back to the password that worked, as the other models do. Before, the speaker said the network refused it and stayed off the network until you set it up again.
+- Group, SoundTouch 300: speakers that follow the bar no longer lose their sound while an app has the settings open. Before, every read of the settings asked the soundbar for its bass module and rear speakers, and each such ask could hold up the sound for the followers for up to three quarters of a second. The speaker now asks at most once a minute, so a bass module or rear speakers paired or switched on later show up within about a minute.
 
 ## [v0.1.0-alpha.57] - 2026-12-29
 
