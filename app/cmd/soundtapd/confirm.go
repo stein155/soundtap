@@ -31,10 +31,9 @@ const confirmTokenPath = "/run/soundtap/confirm-token" //nolint:gosec // G101: a
 const confirmHold = 2 * time.Second
 
 // confirmLead is how long before a request began a key may have gone down and still be
-// taken as the hold for it (buttonHandler.adopt). Hands are quicker than the speaker: on
-// the SoundTouch 300 the owner pressed the remote's key about 0.6 s before the request
-// started waiting, and that press used to go the ordinary way and store nothing, so the
-// request timed out under a key held all along. A key down longer than this has run its
+// taken as the hold for it (buttonHandler.adopt). Hands are quicker than the speaker: a key
+// pressed just before the page asked would otherwise go the ordinary way, and the request
+// time out under a key held all along. A key down longer than this has run its
 // own hold (stored a preset, picked Bluetooth, opened pairing) and stays what it was, and a
 // release the polled keypad lost cannot confirm a request with nobody at the speaker.
 const confirmLead = holdToStore
@@ -77,6 +76,7 @@ type deviceConfirm struct {
 	mu     sync.Mutex
 	wait   *confirmWaiter // non-nil while a request waits
 	last   string         // how the latest wait ended, for the page (state)
+	ended  time.Time      // when the latest wait ended (endedAt)
 	gen    uint64
 	token  string
 	window time.Duration
@@ -211,6 +211,7 @@ func (c *deviceConfirm) confirm(ctx context.Context, what, token string) error {
 	if c.wait == waiter {
 		c.wait = nil
 		c.last = ""
+		c.ended = time.Now()
 
 		if errors.Is(err, web.ErrNotConfirmed) {
 			c.last = confirmExpired
@@ -267,6 +268,14 @@ func (c *deviceConfirm) waiting() uint64 {
 	return c.wait.gen
 }
 
+// endedAt is when the latest wait ended, confirmed or not; zero before any.
+func (c *deviceConfirm) endedAt() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.ended
+}
+
 // keyDown records that handler has a key down that could confirm, and returns the request
 // that waits now, if any (gen 0 when none), and when it began.
 func (c *deviceConfirm) keyDown(handler *buttonHandler) (uint64, time.Time) {
@@ -308,6 +317,7 @@ func (c *deviceConfirm) held(gen uint64) bool {
 
 	c.wait = nil
 	c.last = confirmConfirmed
+	c.ended = time.Now()
 
 	c.pending.Store(false)
 

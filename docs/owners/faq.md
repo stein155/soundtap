@@ -573,12 +573,13 @@ your build too, renamed `Update.stu` ([USB stick](install.md#usb-stick)).
 Resetting, rebooting, changing Wi-Fi, forgetting a paired Bluetooth device or clearing all
 Bluetooth pairings, pairing or removing an app, turning crash reports on, installing an uploaded
 file and reading debug data only go ahead after someone holds a button on the speaker for two
-seconds within a minute. Any button on the speaker itself counts
-except volume, which keeps working while it waits; a short press and the remote do not count. A SoundTouch 300 has no buttons, so there you switch the
-soundbar on, then hold a preset key on its remote for about three seconds. The soundbar only
-tells a hold from a short press while it is on, and that hold then stores nothing. A key you pressed just before the page asked counts too: keep holding
-it for two seconds after the request appears. An app paired with the speaker took that hold
-once, when it was paired, and goes ahead without one.
+seconds within a minute. Any button on the speaker itself counts except volume, which keeps
+working while it waits; a short press and the remote do not count. A button you pressed just
+before the page asked counts too: keep holding it for two seconds after the request appears. A
+SoundTouch 300 has no buttons, so there you switch the soundbar on, then hold a preset key on
+its remote for about three seconds. The soundbar only tells a hold from a short press while it
+is on, and that hold then stores nothing. An app paired with the speaker took that hold once,
+when it was paired, and goes ahead without one.
 
 Choosing a Wi-Fi network from a phone on the speaker's own setup network needs no hold, as on
 Bose's software: in setup mode after a reset or before the first setup, or after you put it in

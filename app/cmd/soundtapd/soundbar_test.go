@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/lpm"
@@ -59,8 +60,8 @@ func barFrame(op, what byte, which uint32) []byte {
 
 // The SoundTouch 300's remote confirms through the soundbar: while a request waits, a tap of
 // preset 2 (its key, then the processor's play) confirms nothing and plays nothing, and a
-// hold (the processor's store, then the key) confirms it and stores nothing. With nothing
-// waiting the store stores again.
+// hold (the processor's store, then the key) confirms it and stores nothing. A store just
+// after it stores nothing either, and with nothing waiting for a while the store stores again.
 func TestSoundbarRemoteHoldConfirms(t *testing.T) {
 	t.Parallel()
 
@@ -124,6 +125,13 @@ func TestSoundbarRemoteHoldConfirms(t *testing.T) {
 			t.Fatalf("the confirming hold played %s or stored %s", playing, preset)
 		}
 
+		remote.Frame(barFrame(0x85, 1, 2))
+
+		if _, preset := state(); preset != "/station/s6712" {
+			t.Fatalf("a store just after the confirmation stored preset 2 at %s", preset)
+		}
+
+		time.Sleep(soundbarAfterWait)
 		remote.Frame(barFrame(0x85, 1, 2))
 
 		if _, preset := state(); preset != "/station/s6707" {

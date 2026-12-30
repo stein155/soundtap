@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/lpm"
@@ -23,8 +24,15 @@ type soundbarKeys struct {
 	log     *slog.Logger
 }
 
-// Waiting says whether a request waits for a confirmation.
-func (k soundbarKeys) Waiting() bool { return k.confirm.waiting() != 0 }
+// soundbarAfterWait is how long after a request ended the remote still only confirms: the
+// processor sends a hold's store only well into the hold, and a hold under way as the request
+// was confirmed or ran out must not store a preset after it.
+const soundbarAfterWait = 5 * time.Second
+
+// Waiting says whether a request waits for a confirmation, or ended a moment ago.
+func (k soundbarKeys) Waiting() bool {
+	return k.confirm.waiting() != 0 || time.Since(k.confirm.endedAt()) < soundbarAfterWait
+}
 
 // Confirm confirms the waiting request with key held on the remote.
 func (k soundbarKeys) Confirm(key string) bool {

@@ -34,10 +34,11 @@ type Remote struct {
 	keys Keys
 	log  *slog.Logger
 
-	// request is the processor's last request and when it came, woke the last key done in
-	// standby and when: each keeps the other from acting a second time within lpmKeyPair.
-	request, woke     string
-	requestAt, wokeAt time.Time
+	// stored is the key of the processor's last store and when it came, woke the last key done
+	// in standby and when: each keeps the other from acting a second time within lpmKeyPair.
+	// A play is not kept, as it comes after its key.
+	stored, woke     string
+	storedAt, wokeAt time.Time
 }
 
 // NewRemote is a Remote that acts on spk and confirms through keys.
@@ -64,14 +65,14 @@ func (r *Remote) key(frame []byte) {
 	switch {
 	case !ok || !strings.HasPrefix(key, "PRESET_") || !r.spk.StatusSnapshot().Standby:
 		// Awake the processor's request says what a key does.
-	case key == r.request && time.Since(r.requestAt) < lpmKeyPair:
-		// The processor sent this key's request already.
+	case key == r.stored && time.Since(r.storedAt) < lpmKeyPair:
+		// The processor stored this key's preset already, as a hold's store comes before its key.
 	case r.keys.Waiting():
 		r.log.Info("lpm key in standby confirms nothing: switch the bar on, then hold a preset", "key", key)
 	default:
 		r.log.Info("lpm preset in standby", "key", key)
 		r.spk.ApplyKey(key)
-		r.woke, r.wokeAt = key, time.Now() // after the wake, which can take a while
+		r.woke, r.wokeAt = key, time.Now()
 	}
 }
 
@@ -82,7 +83,9 @@ func (r *Remote) content(frame []byte) {
 		return
 	}
 
-	defer func() { r.request, r.requestAt = key, time.Now() }()
+	if store {
+		defer func() { r.stored, r.storedAt = key, time.Now() }()
+	}
 
 	switch waiting := r.keys.Waiting(); {
 	case time.Since(r.wokeAt) < lpmKeyPair && (store || key == r.woke):

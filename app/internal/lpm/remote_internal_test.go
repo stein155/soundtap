@@ -17,10 +17,11 @@ import (
 
 // The key queue's frames from the SoundTouch 300 while its owner pressed the remote, as the
 // link logged them (2026-12-30): preset 1 and 2 tapped, preset 3 held about three seconds,
-// presets 4, 5 and 6 tapped quickly, then next, play, pause and power. Each line is the seconds
-// since the round's first frame and the frame's first 24 bytes; the rest is zero. A 0x05 has the key at 0x10, its state at
-// 0x14 and the producer, 2 for the remote, at 0x08; a 0x85 has what it asks for at byte 2
-// and which one at 4; a 0x50 is the input the processor picked, 0 for standby.
+// presets 4, 5 and 6 tapped quickly, then next, play, pause and power. Each line is the
+// seconds since the round's first frame and the frame's first 24 bytes; the rest is zero. A
+// 0x05 has the key at 0x10, its state at 0x14 and the producer, 2 for the remote, at 0x08; a
+// 0x85 has what it asks for at byte 2 and which one at 4; a 0x50 is the input the processor
+// picked, 0 for standby.
 const (
 	// With the bar in standby: one 0x05 per key, state 1, and no 0x85 at all. Power gives a
 	// 0x50 for the TV.
@@ -401,6 +402,56 @@ func TestRemoteKeyAfterItsRequestInStandbyDoesNothing(t *testing.T) {
 
 		if !rig.spk.StatusSnapshot().Standby {
 			t.Fatalf("preset 3's key after its store woke the speaker into %s", rig.playing())
+		}
+	})
+}
+
+// The windows: right after a wake a store of any preset stores nothing, and after lpmKeyPair
+// a store stores again. A store keeps its key from waking for lpmKeyPair only, and a play
+// keeps nothing: a preset tapped awake and again right after power off wakes the speaker.
+func TestRemoteWindowsEnd(t *testing.T) {
+	t.Parallel()
+
+	const (
+		storePreset2 = "0 268501000000000200"
+		storePreset3 = "0 268501000000000300"
+		playPreset3  = "0 268500000000000300"
+		keyPreset3   = "0 260500000000000000000002000000000000004300000001"
+	)
+
+	synctest.Test(t, func(t *testing.T) {
+		rig := newRemoteRig(t)
+		rig.standby()
+		rig.replay(line(t, remoteInStandby, "2605000001175a3d"))
+		rig.replay(storePreset2)
+
+		if got := rig.preset(2); got != station(2) {
+			t.Fatalf("a store of preset 2 right after the wake stored %s", got)
+		}
+
+		time.Sleep(lpmKeyPair)
+		rig.replay(storePreset2)
+
+		if got := rig.preset(2); got != station(1) {
+			t.Fatalf("a store after lpmKeyPair left preset 2 at %s, want %s", got, station(1))
+		}
+
+		rig.standby()
+		rig.replay(storePreset3)
+		time.Sleep(lpmKeyPair)
+		rig.replay(keyPreset3)
+
+		if rig.spk.StatusSnapshot().Standby {
+			t.Fatal("preset 3's key lpmKeyPair after its store did not wake the speaker")
+		}
+
+		time.Sleep(lpmKeyPair)
+		rig.replay(playPreset3)
+		rig.standby()
+		rig.replay(keyPreset3)
+
+		if rig.spk.StatusSnapshot().Standby {
+			t.Fatal("preset 3's key right after its play did not wake the speaker")
 		}
 	})
 }
