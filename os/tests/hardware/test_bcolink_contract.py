@@ -226,7 +226,8 @@ class BcoLinkContract(unittest.TestCase):
         handshake by JOIN_REPORT_MS after SET_PROFILE, or HS_MIN_MS after the association when a
         scan of its own came first, at once when the access point sends it away; the driver reads
         STATUS every second and hands WIFI_FAIL_HANDSHAKE on as 15, which soundtapd reads as a
-        wrong password.
+        wrong password. The budget after a scan assumes authentication and association are
+        answered at once; a lost frame there, on top of the app's own scan, can still pass 10 s.
         """
         supplicant_ms, spare_ms = 10_000, 1000
         wifi, app, steps, scan_ms = join_timing()

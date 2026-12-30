@@ -562,7 +562,8 @@ static void handshake_ends_the_join(void)
     wifi_fail(&st, &code);
     assert(st == WIFI_FAIL_HANDSHAKE && code == 0);
     /* the same after a scan of the app's own (two passes over 13 channels, 5.4 s): the handshake
-     * keeps HS_MIN_MS, and the join still ends well before wpa_supplicant's 10 s */
+     * keeps HS_MIN_MS, and the join still ends well before wpa_supplicant's 10 s when
+     * authentication and association are answered at once */
     join_to_4way(t0, t0 + 5400 + 1000 + 50, 1);
     assert(deadline == now + HS_MIN_MS);
     now = deadline;
@@ -572,8 +573,10 @@ static void handshake_ends_the_join(void)
     assert(st == WIFI_FAIL_HANDSHAKE);
     printf("ok: a silent access point ends the join by JOIN_REPORT_MS, HS_MIN_MS after a scan\n");
 
-    /* the right password after a lost handshake: wpa_supplicant connects again and it joins; after
-     * a scan, a first Message 1 lost on air still leaves time for the resent one */
+    /* the right password after a lost handshake: the join above failed, wpa_supplicant connects
+     * again (a new SET_PROFILE, a new join_t0), and after a scan a first Message 1 lost on air
+     * still leaves time for the access point's resent one. Message 3 is not built here: the
+     * verified one stands in as WPA_DONE, as in the resent Message 3 test above. */
     join_to_4way(t0, t0 + 5400 + 1000 + 50, 1);
     now += 1000;
     msg1(2);

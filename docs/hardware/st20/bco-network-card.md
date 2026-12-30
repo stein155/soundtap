@@ -125,7 +125,11 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   (`JOIN_REPORT_MS`), at least 1.5 s after the association when the app scanned first
   (`HS_MIN_MS`, past an access point's first resend). wpa_supplicant (`ap_scan=1`) gives the
   connect 10 s, then disconnects, and the driver reads `STATUS` every second, so the result
-  reaches it by about 9 s even after a scan of the app's own (5.4 s). Until 2026-12-30 the app
+  reaches it by about 9 s even after a scan of the app's own (5.4 s), when authentication and
+  association are answered at once. The app scans only when wpa_supplicant's own scan just before
+  the connect did not show the network; a lost authentication or association frame on top of that
+  scan, or four band-steering refusals without one, can still end the join past the 10 s, and
+  soundtapd then says `refused` as before. Until 2026-12-30 the app
   tried the handshake again; wpa_supplicant gave up during the second try, its disconnect sent
   `FORGET`, and soundtapd said `refused` instead of `wrong_password`, so an ST20 given a mistyped
   password for its own network stayed off it instead of going back to the profile that worked.
@@ -143,8 +147,8 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   SCAN (0 open, 1 RSN, 2 WPA1, 3 WEP) and its six bytes of detail, which the driver puts in its
   scan cache for a roam or a join it reports. `SCAN` lists what fits in one reply (1536
   bytes: 36 networks when every SSID is 32 bytes long), its count matching. A join that runs past
-  90 s, above the app's worst case of about 68 s (scan, then five tries of authentication,
-  association and handshake), makes the driver send `FORGET` and report a timeout, so the BCO
+  90 s, above the app's own bound of about 68 s (a scan, then five tries of authentication,
+  association and an 8 s handshake; a join now has one handshake, so it ends sooner), makes the driver send `FORGET` and report a timeout, so the BCO
   never keeps joining behind a new connect.
 - The scan table always makes room for the profile's SSID and the directed scan's: a full table of
   neighbours drops a stranger, never the owner's network. The 4-way takes only a frame whose MIC
