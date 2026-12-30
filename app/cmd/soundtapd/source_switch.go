@@ -207,6 +207,15 @@ func wireSourceSwitch(ctx context.Context, speaker *speakerstate.Speaker, tap *a
 	var publish func(string)
 	if onFirmware() {
 		publish = func(source string) {
+			// bluealsa gives the phone's stream to one client: the ear lets go of it before
+			// bt.sh starts bluealsa-aplay on it, and listens again only once another source
+			// is published.
+			if source == sourceBluetooth {
+				btEar.Stop()
+			} else {
+				btEar.Open()
+			}
+
 			err := writeSelectedSource(selectedSourceFile, source)
 			if err != nil {
 				log.Warn("selected source", "path", selectedSourceFile, "err", err)

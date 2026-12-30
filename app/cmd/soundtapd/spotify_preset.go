@@ -360,12 +360,18 @@ func spotifyClaim(
 	ctx context.Context, spk *speakerstate.Speaker, spot *spotify.Client, presets *presetLoad, log *slog.Logger,
 ) func(source, event string) bool {
 	return func(source, event string) bool {
-		// A phone's stream takes Bluetooth from whatever plays when the phone was started too
-		// (owner decision, 2026-12-30). A pairing, as any other claim, takes it only from
-		// standby or when nothing plays.
+		// A phone's stream takes Bluetooth once it carries sound, from whatever plays when the
+		// phone was started too (owner decision, 2026-12-30): the ear listens to it and claims
+		// again once it hears sound. A pairing, as any other claim, takes it only from standby
+		// or when nothing plays.
 		if source == sourceBluetooth {
 			if event == "" {
-				return spk.ClaimBluetoothStream()
+				taken, listen := spk.ClaimBluetoothStream()
+				if listen {
+					btEar.Listen(ctx)
+				}
+
+				return taken
 			}
 
 			return spk.MayClaimBluetooth()

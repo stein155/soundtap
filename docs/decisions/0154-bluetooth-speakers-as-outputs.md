@@ -29,8 +29,9 @@ which side of A2DP the host plays; one radio does have one air time, shared with
   says `phone` ("Paused while a phone plays over Bluetooth"), and it plays again when the source
   changes. Sending the phone's music back out over the same radio would halve both links, and
   the speaker that plays the phone is the one the owner chose. An output plays only while the
-  speaker plays something else: a phone that is started then takes the speaker, as it takes any
-  source that plays, and the output rests; its stream alone, without a play, is refused.
+  speaker plays something else: a phone that is started then takes the speaker once its stream
+  carries sound, as it takes any source that plays, and the output rests; its stream alone,
+  without a play, is refused, as is a started phone that streams only silence.
 - **The source role only when it is needed.** soundtapd writes the kept Bluetooth outputs to
   `/mnt/nv/soundtap/bt-outputs`, one address a line, and removes the file when there are none.
   bt.sh starts bluez-alsa with `-p a2dp-sink -p a2dp-source` while the file names a device,

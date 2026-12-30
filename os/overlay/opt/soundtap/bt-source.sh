@@ -4,11 +4,11 @@
 
 # Called by bt.sh around bluealsa: `on` when the phone starts streaming A2DP, `playing` when
 # Bluetooth was selected while it streams, `pause` when it stops, and `disconnected` when all
-# phones disconnect. `on` claims the source: from standby or when nothing plays, and over a
-# source that plays when the phone was started too (soundtapd runs `on` itself when that start
-# comes after the stream). `playing` claims nothing. `paired` is soundtapd's: a phone just
-# paired, so Bluetooth is taken (from standby or when nothing plays) and waits paused. `off`
-# releases the source.
+# phones disconnect. `on` claims the source once the phone's stream carries sound: soundtapd
+# listens to it and runs `on` itself when it hears sound, from standby or when nothing plays,
+# and over a source that plays when the phone was started too. `playing` claims nothing.
+# `paired` is soundtapd's: a phone just paired, so Bluetooth is taken (from standby or when
+# nothing plays) and waits paused. `off` releases the source.
 # Signals soundtapd via the SoundTap JSON API so the arbiter claims/releases the source.
 API="${API:-http://127.0.0.1:80}"
 

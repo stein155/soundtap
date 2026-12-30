@@ -17,6 +17,7 @@ import (
 
 	"github.com/stein155/soundtap/app/internal/bluez"
 	"github.com/stein155/soundtap/app/internal/btctl"
+	"github.com/stein155/soundtap/app/internal/btout"
 	"github.com/stein155/soundtap/app/internal/btstandby"
 	"github.com/stein155/soundtap/app/internal/identity"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
@@ -52,15 +53,39 @@ func bluetoothAgent(
 			func() bool { return firmwareActive.Load() || bcoUpdating() },
 			phoneLeftGrace, log.With("comp", "bt-follow")),
 		Output: btOutputAt,
-		// A phone started under another source whose stream already runs aside takes the
-		// speaker now; one whose stream is still to come takes it with that stream.
+		// A phone started under another source whose stream already runs aside is listened
+		// to now; one whose stream is still to come is listened to with that stream.
 		PhoneStarted: func() {
 			btPhoneStarts.Add(1)
 
 			if speaker.BluetoothPlayed() {
-				goSafe("bt-started", func() { runBTSource(ctx, "on", log) })
+				btEar.Listen(ctx)
 			}
 		},
+	})
+
+	// A phone takes the speaker once its stream carries sound: it claims Bluetooth again
+	// (bt-source.sh on), which ClaimBluetoothStream then takes.
+	stack := &btout.Stack{Bus: bluetoothBus}
+	btEar.wire(stack.HearPhone, speaker.BluetoothListen, func() {
+		if speaker.BluetoothHeard() {
+			btPhoneHeard.Add(1)
+			runBTSource(ctx, "on", log)
+		}
+	}, log)
+	goSafe("bt-freed", func() {
+		for {
+			changed := speaker.Changed()
+			if speaker.BluetoothFreed() {
+				btEar.Listen(ctx)
+			}
+
+			select {
+			case <-ctx.Done():
+				return
+			case <-changed:
+			}
+		}
 	})
 
 	goSafe("bt-agent", func() { agent.Run(ctx) })
@@ -158,7 +183,9 @@ func wireBluetoothPair(
 				pause:      func() error { return runBTCtl("pause") },
 				play:       func() error { return runBTCtl("play") },
 				disconnect: func() error { return runBTCtl("disconnect") },
-				starts:     btPhoneStarts.Load,
+				heard:      btPhoneHeard.Load,
+				started:    btPhoneStarts.Load,
+				asleep:     func() bool { return speaker.StatusSnapshot().Source == sourceStandby },
 			}, btIdleLink, log.With("comp", "bt-follow"))
 		})
 		speaker.OnBluetoothSelect(func() {
@@ -171,8 +198,12 @@ func wireBluetoothPair(
 
 				return
 			}
-			// Paired phones: call them rather than wait to be found.
-			btReconnect(ctx, log)
+			// Paired phones: call them rather than wait to be found. A phone whose stream runs
+			// is connected: calling would only hold bluetoothctl and the processor for some
+			// seconds while its sound starts.
+			if !speaker.BluetoothStreaming() {
+				btReconnect(ctx, log)
+			}
 		})
 		// BlueZ keeps a directory per paired device; reading them is quick enough for the lock.
 		speaker.OnBluetoothPaired(func() bool {

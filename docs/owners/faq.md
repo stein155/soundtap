@@ -484,11 +484,14 @@ itself, as the Bose software did. Holding the Bluetooth key, or the button on th
 opens pairing for another phone.
 
 Press play on a paired phone and the speaker plays it, whatever it was playing: AirPlay,
-Spotify, the radio, DLNA or AUX. From standby, or when nothing plays, the phone's sound alone is
-enough. Over a source that plays, the phone has to say that it plays: a notification sound
-does not end the radio. A phone that does not say so takes over only when nothing plays; pick
-Bluetooth by hand then. Connecting a phone, or pairing one, takes nothing that plays. When you
-start something else while the phone plays, that wins: the phone is paused and stays
+Spotify, the radio, DLNA or AUX, as soon as its sound starts. From standby, or when nothing
+plays, the phone's sound alone is enough. Over a source that plays, the phone has to say that it
+plays as well: a notification sound does not end the radio. A phone that does not say so takes
+over only when nothing plays; pick Bluetooth by hand then. A phone that says it plays but sends
+no sound takes nothing: an iPhone with the Spotify app open says it plays while Spotify plays on
+the speaker; when you then move Spotify's playback to the phone, the speaker's Spotify stops
+and the phone's sound takes over. Connecting a phone, or pairing one, takes nothing that plays.
+When you start something else while the phone plays, that wins: the phone is paused and stays
 connected for a minute.
 
 One phone is connected at a time. When a second paired phone connects for audio, it takes

@@ -3,8 +3,9 @@
 
 """bt.sh reports a streaming phone, selected or not, and keeps its metadata and volume for the selected source.
 
-Whether a claim takes a source that plays is soundtapd's: the Go tests cover both orders of the
-phone's play and its stream (TestAStartedPhoneTakesWhatPlays, TestClaimBluetoothStream).
+Whether a claim takes a source that plays is soundtapd's: it listens to the stream for sound, and
+the Go tests cover both orders of the phone's play and its stream, and a phone that streams only
+silence (TestAStartedPhoneTakesWhatPlays, TestClaimBluetoothStream, TestHearPhoneHearsSoundNotSilence).
 """
 import os
 import subprocess
@@ -115,7 +116,8 @@ class SourceOnStream(unittest.TestCase):
     def test_a_restarted_stream_after_leaving_claims_for_soundtapd_to_decide(self) -> None:
         """A stream the phone stops and starts again after Bluetooth was left claims again.
 
-        soundtapd takes it from a source that plays only when the phone was started too.
+        soundtapd takes it from a source that plays only when the phone was started too and its
+        stream carries sound.
         """
         self.assertEqual(passes([True, True, False, True], select_until=1), ["on", "pause", "on"])
 
@@ -149,7 +151,7 @@ class SourceVerbs(unittest.TestCase):
     """What bt-source.sh tells soundtapd for each verb."""
 
     def test_on_claims_then_plays(self) -> None:
-        """`on` is a plain claim, the one soundtapd lets a started phone take a playing source with."""
+        """`on` is a plain claim, the one soundtapd lets a phone take a source with once it heard its sound."""
         self.assertEqual(posts("on"), ['{"source":"BLUETOOTH"}', '{"source":"BLUETOOTH","event":"play"}'])
 
     def test_playing_claims_nothing(self) -> None:

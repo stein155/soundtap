@@ -103,9 +103,10 @@ note_bt_death() {
 
 # Bluetooth plays only while it is the selected source. soundtapd alone writes SELECTED_SOURCE,
 # the selected source on one line, and wakes the loop when it changes (ADR 0138). A phone that
-# starts streaming under another source asks soundtapd to select Bluetooth: from standby or
-# when nothing plays the stream is enough, over a source that plays only a phone that was also
-# started (its AVRCP status turning to playing, which soundtapd follows itself).
+# starts streaming under another source asks soundtapd to select Bluetooth, which it does once
+# the stream carries sound: from standby or when nothing plays the sound is enough, over a source
+# that plays only from a phone that was also started (its AVRCP status turning to playing, which
+# soundtapd follows itself).
 SELECTED_SOURCE=${SELECTED_SOURCE:-/run/soundtap/selected-source}
 
 bt_selected() {
@@ -424,11 +425,13 @@ start_bt_stack
 #
 # A phone that starts streaming claims the source: a PCM exists as soon as A2DP is connected,
 # but its Running property only turns true when BlueZ reports the transport active, i.e. the
-# phone sent AVDTP start. soundtapd wakes the speaker into Bluetooth, or moves it there when
-# nothing plays. While another source plays it takes the speaker only for a phone that was
-# started too (owner decision, 2026-12-30): a notification sound streams and takes nothing.
-# A phone that only connects claims nothing. A disconnect pauses the source; it stays
-# BLUETOOTH until the phone is back.
+# phone sent AVDTP start. soundtapd listens to that stream without routing it, and once it
+# carries sound wakes the speaker into Bluetooth, or moves it there when nothing plays. While
+# another source plays it takes the speaker only for a phone that was started too (owner
+# decision, 2026-12-30): a notification sound streams and takes nothing. A phone that reports
+# playing while it streams silence, as Spotify's remote control does, takes nothing either. A
+# phone that only connects claims nothing. A disconnect pauses the source; it stays BLUETOOTH
+# until the phone is back.
 if command -v bluealsa-cli >/dev/null 2>&1; then
 	prev=0
 	streaming=0

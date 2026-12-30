@@ -46,17 +46,25 @@ func yieldBluetooth(routed string, wake func(), maxWait time.Duration) {
 // btIdleLink is how long a phone stays connected after Bluetooth was left, as in stock.
 const btIdleLink = time.Minute
 
-// btPhone is what followBluetooth asks of the phone: AVRCP pause and play, dropping its link,
-// and how many times a phone was started (btPhoneStarts).
+// btPhone is what followBluetooth asks of the phone and the speaker: AVRCP pause and play,
+// dropping its link, how many times a phone's sound took the speaker (btPhoneHeard) and a
+// phone was started (btPhoneStarts), and whether the speaker is in standby.
 type btPhone struct {
 	pause, play, disconnect func() error
-	starts                  func() uint64
+	heard, started          func() uint64
+	asleep                  func() bool
 }
 
-// btPhoneStarts counts the phones' AVRCP starts: a status that turned to playing.
+// btPhoneStarts counts the times a phone's AVRCP player turned to playing.
 //
-//nolint:gochecknoglobals // process-wide state: the bluez agent counts, followBluetooth reads
+//nolint:gochecknoglobals // process-wide state: the agent counts, followBluetooth reads
 var btPhoneStarts atomic.Uint64
+
+// btPhoneHeard counts the times a phone's stream was heard to carry sound while it could take
+// the speaker: the times a phone that plays took it.
+//
+//nolint:gochecknoglobals // process-wide state: the ear counts, followBluetooth reads
+var btPhoneHeard atomic.Uint64
 
 // followBluetooth follows the selection for the phone. bt.sh routes the phone to the amp
 // while the selected source the switch publishes is Bluetooth. On leaving it the phone is
@@ -65,10 +73,14 @@ var btPhoneStarts atomic.Uint64
 // The pause cannot be called back: soundtap-root runs bluetoothctl, which takes about a
 // second, and once it has sent Pause the phone pauses. A phone that pressed play meanwhile
 // (it woke the speaker from the standby just chosen) was paused by it, and the speaker stayed
-// on Bluetooth without sound. So once the pauses on their way have returned, a phone that was
-// started since Bluetooth was left is told to play again: it asked to, and a phone that is
-// started takes the speaker. Its stream may yet have to claim Bluetooth, so the selection is
-// not asked. A phone that was not started asked for nothing, and stays paused.
+// on Bluetooth without sound. So once the pauses on their way have returned, a phone whose
+// sound took the speaker since Bluetooth was left is told to play again: it played, and a
+// phone that plays takes the speaker. Its claim may still be on its way, so the selection is
+// not asked. A phone started into the standby the pause left is told to play again too: its
+// sound may not have come before the pause reached it. A phone that was only started while
+// another source has the speaker, its status turning to playing without a sound (one that is
+// Spotify's remote control, when the speaker's Spotify starts), took nothing and asked for
+// nothing: it is not played (Werkkamer, 2026-12-30).
 func followBluetooth(
 	ctx context.Context, speaker *speakerstate.Speaker, phone btPhone, idle time.Duration, log *slog.Logger,
 ) {
@@ -79,7 +91,7 @@ func followBluetooth(
 	paused := make(chan struct{})
 	pausing := 0 // pauses on their way
 
-	var startsAtLeave uint64
+	var heardAtLeave, startsAtLeave uint64
 
 	for {
 		changed := speaker.Changed()
@@ -90,7 +102,7 @@ func followBluetooth(
 				drop = nil
 			} else {
 				drop = time.After(idle)
-				startsAtLeave = phone.starts()
+				heardAtLeave, startsAtLeave = phone.heard(), phone.started()
 				pausing++
 
 				go pausePhone(ctx, phone.pause, paused, log)
@@ -106,11 +118,8 @@ func followBluetooth(
 		case <-paused:
 			pausing--
 
-			if pausing == 0 && phone.starts() != startsAtLeave {
-				err := phone.play()
-				if err != nil {
-					log.Warn("play phone again", "err", err)
-				}
+			if pausing == 0 {
+				playAgain(phone, heardAtLeave, startsAtLeave, log)
 			}
 		case <-drop:
 			drop = nil
@@ -120,6 +129,19 @@ func followBluetooth(
 				log.Warn("drop idle phone", "err", err)
 			}
 		}
+	}
+}
+
+// playAgain tells the phone to play once the pauses after Bluetooth was left have returned, if
+// its sound was heard since, or it was started into the standby they left (followBluetooth).
+func playAgain(phone btPhone, heardAtLeave, startsAtLeave uint64, log *slog.Logger) {
+	if phone.heard() == heardAtLeave && (phone.started() == startsAtLeave || !phone.asleep()) {
+		return
+	}
+
+	err := phone.play()
+	if err != nil {
+		log.Warn("play phone again", "err", err)
 	}
 }
 

@@ -717,9 +717,10 @@ func TestASpotifyStartTakesOnlyWhatTheSpeakerStillHas(t *testing.T) {
 
 // TestAStartedPhoneTakesWhatPlays follows a phone's claims through web's /api/source filter:
 // a phone that is started (BluetoothPlayed, its AVRCP status turning to playing) takes
-// AirPlay, Spotify, the radio, AUX and a group's follower, as Spotify does, its play before or
-// after its stream. Its stream alone (a notification sound) and a pairing take nothing that
-// plays.
+// AirPlay, Spotify, the radio, AUX and a group's follower once its stream carries sound (the
+// ear's BluetoothHeard, and its claim again), as Spotify does, its play before or after its
+// stream. A started phone that streams only silence (Spotify's remote control, Werkkamer
+// 2026-12-30), its stream alone (a notification sound) and a pairing take nothing that plays.
 func TestAStartedPhoneTakesWhatPlays(t *testing.T) {
 	t.Parallel()
 
@@ -728,15 +729,22 @@ func TestAStartedPhoneTakesWhatPlays(t *testing.T) {
 		claim func(spk *speakerstate.Speaker, claim func(string, string) bool) bool
 		takes bool
 	}{
-		{"the play, then the stream", func(spk *speakerstate.Speaker, claim func(string, string) bool) bool {
+		{"the play, the stream, then sound", func(spk *speakerstate.Speaker, claim func(string, string) bool) bool {
+			spk.BluetoothPlayed()
+
+			return !claim(sourceBluetooth, "") && spk.BluetoothHeard() && claim(sourceBluetooth, "")
+		}, true},
+		{"the stream, the play, then sound", func(spk *speakerstate.Speaker, claim func(string, string) bool) bool {
+			// bluetoothAgent's PhoneStarted listens when its stream runs, and the ear claims
+			// again (bt-source.sh on) once it heard sound.
+			return !claim(sourceBluetooth, "") && spk.BluetoothPlayed() && spk.BluetoothHeard() &&
+				claim(sourceBluetooth, "")
+		}, true},
+		{"a started phone that streams silence", func(spk *speakerstate.Speaker, claim func(string, string) bool) bool {
 			spk.BluetoothPlayed()
 
 			return claim(sourceBluetooth, "")
-		}, true},
-		{"the stream, then the play", func(spk *speakerstate.Speaker, claim func(string, string) bool) bool {
-			// bluetoothAgent's PhoneStarted claims again (bt-source.sh on) when its stream waits.
-			return !claim(sourceBluetooth, "") && spk.BluetoothPlayed() && claim(sourceBluetooth, "")
-		}, true},
+		}, false},
 		{"a stream without a play", func(_ *speakerstate.Speaker, claim func(string, string) bool) bool {
 			return claim(sourceBluetooth, "")
 		}, false},

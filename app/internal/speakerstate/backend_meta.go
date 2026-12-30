@@ -167,7 +167,11 @@ func (s *Speaker) setPaused(source string, paused, disconnected bool) {
 
 	if source == sourceBT {
 		// Only bt-source.sh says a phone's stream plays or ended; a pairing waits paused, with none.
+		// The sound heard was that stream's.
 		s.btStreaming = !paused
+		if paused {
+			s.btHeardAt = time.Time{}
+		}
 	}
 
 	if s.source == sourceStandby || s.source != source {
