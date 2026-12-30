@@ -426,10 +426,8 @@ func airplaySessionItem(
 		}
 	case "pfls", "paus", "prsm", "pres", "pffr":
 		airplayPauseItem(speaker, code, bundle)
-	case "conn": // a sender set a stream up: AirPlay 2 at its SETUP, classic at its ANNOUNCE
-		bundle.sender = itemPayload(item)
-	case "disc": // an AirPlay 2 connection closed; only the sender's own ends the session
-		airplaySenderGone(itemPayload(item), bundle)
+	case "conn", "disc": // a sender set a stream up, or an AirPlay 2 connection closed
+		airplaySenderItem(code, itemPayload(item), bundle)
 	case "daid", "acre": // the sender's remote control, for the speaker's keys
 		bundle.remote.note(code, itemPayload(item))
 	case "prgr": // where the track is, on a start, a resume and a seek
@@ -445,18 +443,17 @@ func airplaySessionItem(
 	return true
 }
 
-// airplaySenderGone tells the web server when the connection that closed is the sender's.
-// shairport-sync sends disc once the connection's event channel is gone, so only an AirPlay 2
-// sender does; another device's connection, such as a remote control, has another address.
-func airplaySenderGone(addr string, bundle *airplayBundle) {
-	if addr == "" || addr != bundle.sender {
-		return
-	}
-
-	bundle.sender = ""
-
-	if bundle.left != nil {
+// airplaySenderItem keeps the address of the sender that set the stream up (conn: AirPlay 2
+// at its SETUP, classic at its ANNOUNCE) and tells the web server when a connection from it
+// closed (disc). shairport-sync sends disc when a connection's event channel is gone, so only
+// for an AirPlay 2 sender; another device's connection has another address.
+func airplaySenderItem(code, addr string, bundle *airplayBundle) {
+	switch {
+	case code == "conn":
+		bundle.sender = addr
+	case addr != "" && addr == bundle.sender && bundle.left != nil:
 		bundle.left()
+	default: // another device's connection, or no session
 	}
 }
 

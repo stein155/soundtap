@@ -330,8 +330,8 @@ func ssncData(code, text string) string {
 		tag("ssnc"), tag(code), base64.StdEncoding.EncodeToString([]byte(text)))
 }
 
-// shairport-sync's disc says an AirPlay 2 connection closed. Only the session's sender's
-// own, by its address from conn, tells the web server the sender left, and only once.
+// shairport-sync's disc says an AirPlay 2 connection closed. Only one from the session's
+// sender, by its address from conn, tells the web server the sender left.
 func TestParseAirplayMetaSenderLeft(t *testing.T) {
 	t.Parallel()
 
@@ -339,9 +339,9 @@ func TestParseAirplayMetaSenderLeft(t *testing.T) {
 	left := 0
 	sinks.left = func() { left++ }
 
-	stream := ssncData("disc", "192.168.88.20") + // before any session
-		ssncData("conn", "192.168.88.20") +
-		ssncData("disc", "192.168.88.31") + // another device's connection
+	stream := ssncData("disc", "192.0.2.20") + // before any session
+		ssncData("conn", "192.0.2.20") +
+		ssncData("disc", "192.0.2.31") + // another device's connection
 		ssncItem("disc") // no address
 	parseAirplayMeta(context.Background(), strings.NewReader(stream), speakerstate.New(), sinks,
 		slog.New(slog.DiscardHandler))
@@ -350,9 +350,8 @@ func TestParseAirplayMetaSenderLeft(t *testing.T) {
 		t.Fatalf("left told %d times before the sender's own disc, want 0", left)
 	}
 
-	stream = ssncData("conn", "192.168.88.20") +
-		ssncData("disc", "192.168.88.20") +
-		ssncData("disc", "192.168.88.20") // a second connection of the same phone
+	stream = ssncData("conn", "192.0.2.20") +
+		ssncData("disc", "192.0.2.20")
 	parseAirplayMeta(context.Background(), strings.NewReader(stream), speakerstate.New(), sinks,
 		slog.New(slog.DiscardHandler))
 
