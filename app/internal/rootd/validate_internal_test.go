@@ -78,6 +78,16 @@ func TestLayoutHoldsTheNANDContract(t *testing.T) {
 		t.Errorf("ubiformat of the other rootfs refused: %v", err)
 	}
 
+	err = line.checkErase(req("", withMTD(9)))
+	if err != nil {
+		t.Errorf("erase of the other rootfs refused: %v", err)
+	}
+
+	err = line.checkWrite(req("", withMTD(9)), 0x1000)
+	if err == nil {
+		t.Error("nandwrite to a rootfs allowed")
+	}
+
 	err = line.checkFormat(req("", withMTD(7), withSize(0x100000)))
 	if err == nil {
 		t.Error("ubiformat of a kernel partition allowed")
@@ -95,7 +105,7 @@ func TestLayoutWithoutARunningSlot(t *testing.T) {
 	t.Parallel()
 
 	unknown := NewLayout("root=ubi0:rootfs soundtap.nandroot=1", table())
-	for _, mtd := range []int{6, 7} {
+	for _, mtd := range []int{6, 7, 8, 9} {
 		err := unknown.checkErase(req("", withMTD(mtd)))
 		if err == nil {
 			t.Errorf("unknown slot: erase of mtd%d allowed", mtd)
@@ -108,7 +118,7 @@ func TestLayoutWithoutARunningSlot(t *testing.T) {
 	}
 
 	ram := NewLayout("console=ttyS3 root=/dev/ram0", table())
-	for _, mtd := range []int{6, 7} {
+	for _, mtd := range []int{6, 7, 8, 9} {
 		err = ram.checkErase(req("", withMTD(mtd)))
 		if err != nil {
 			t.Errorf("RAM boot: erase of mtd%d refused: %v", mtd, err)

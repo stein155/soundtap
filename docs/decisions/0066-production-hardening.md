@@ -186,8 +186,8 @@ helper never opens a path soundtapd names and runs no shell. Each request is log
 
 | Request | Runs | Refused when |
 | --- | --- | --- |
-| `nand.erase` | `flash_erase /dev/mtdN OFF BLOCKS` | the partition is not an SPL copy, U-Boot, the environment or the kernel of a slot that is not running; the range is not whole erase blocks inside it |
-| `nand.write` | `nandwrite [-p] [-s OFF] /dev/mtdN` from the passed file | as above; the input is not a regular file or does not fit |
+| `nand.erase` | `flash_erase /dev/mtdN OFF BLOCKS` | the partition is not an SPL copy, U-Boot, the environment, or the kernel or rootfs of a slot that is not running; the range is not whole erase blocks inside it |
+| `nand.write` | `nandwrite [-p] [-s OFF] /dev/mtdN` from the passed file | the partition is not an SPL copy, U-Boot, the environment or the kernel of a slot that is not running; the input is not a regular file or does not fit |
 | `nand.block` | `dd` of one erase block of the passed file into a bootloader partition (U-Boot's own half) | not a bootloader partition, not its erase block, not in the input |
 | `ubi.format` | `ubiformat /dev/mtdN -f - -S SIZE -s 2048 -y` from the passed stream | not the rootfs of a slot that is not running, or larger than it |
 | `ubi.attach`, `ubi.detach` | `ubiattach -m N -d 7 -O 2048`, then its volumes group-readable; `ubidetach -d 7` | as for `ubi.format` |

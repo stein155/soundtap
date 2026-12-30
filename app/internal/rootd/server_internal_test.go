@@ -324,6 +324,49 @@ func TestFlashCommandsGoThroughTheHelper(t *testing.T) {
 	}
 }
 
+// An install that refuses what it wrote erases the rootfs of the slot it wrote (ADR 0048):
+// the helper runs that erase for the slot that is not running, and refuses it for the
+// running one, through the same commands internal/flash sends.
+func TestTheHelperErasesOnlyTheOtherSlotsRootfs(t *testing.T) {
+	t.Parallel()
+
+	helper := newFakeHelper(t)
+
+	plan, err := flash.Plan(pingBoot, table())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	installer := flash.Installer{
+		Target: plan,
+		Run: func(stdin io.Reader, name string, args ...string) error {
+			return helper.client.Run(nil, stdin, name, args...)
+		},
+		Open: nil,
+	}
+
+	err = installer.EraseAlternateRootfs()
+	if err != nil {
+		t.Fatalf("erasing PONG's rootfs while PING runs: %v", err)
+	}
+
+	want := []string{"flash_erase " + helper.srv.DevDir + "/mtd9 0 0"}
+	if got := helper.commands(); !slices.Equal(got, want) {
+		t.Fatalf("ran %q, want %q", got, want)
+	}
+
+	installer.Target.Alternate = plan.Running
+
+	err = installer.EraseAlternateRootfs()
+	if err == nil || !strings.Contains(err.Error(), "may not be written") {
+		t.Errorf("erasing the running rootfs: %v, want a refusal", err)
+	}
+
+	if got := helper.commands(); !slices.Equal(got, want) {
+		t.Errorf("ran %q after the refusal, want %q", got, want)
+	}
+}
+
 // What the NAND contract forbids is refused by the helper, whatever the client sends,
 // and nothing runs.
 func TestTheHelperRefusesWhatTheContractForbids(t *testing.T) {

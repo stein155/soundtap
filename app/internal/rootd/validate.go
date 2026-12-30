@@ -146,9 +146,11 @@ func (l Layout) writable(mtd int, roles ...role) (part, error) {
 	return partition, nil
 }
 
-// checkErase holds flash_erase to whole erase blocks inside the partition.
+// checkErase holds flash_erase to whole erase blocks inside the partition. The rootfs of a
+// slot that is not running is erased when an install refuses what it wrote there (ADR 0048);
+// ubiformat may already write anything to it.
 func (l Layout) checkErase(req *Request) error {
-	partition, err := l.writable(req.MTD, roleBootloader, roleEnv, roleKernel)
+	partition, err := l.writable(req.MTD, roleBootloader, roleEnv, roleKernel, roleRootfs)
 	if err != nil {
 		return err
 	}
