@@ -46,16 +46,40 @@ func yieldBluetooth(routed string, wake func(), maxWait time.Duration) {
 // btIdleLink is how long a phone stays connected after Bluetooth was left, as in stock.
 const btIdleLink = time.Minute
 
+// btPhone is what followBluetooth asks of the phone: AVRCP pause and play, dropping its link,
+// and how many times a phone was started (btPhoneStarts).
+type btPhone struct {
+	pause, play, disconnect func() error
+	starts                  func() uint64
+}
+
+// btPhoneStarts counts the phones' AVRCP starts: a status that turned to playing.
+//
+//nolint:gochecknoglobals // process-wide state: the bluez agent counts, followBluetooth reads
+var btPhoneStarts atomic.Uint64
+
 // followBluetooth follows the selection for the phone. bt.sh routes the phone to the amp
 // while the selected source the switch publishes is Bluetooth. On leaving it the phone is
 // told to pause, and the link is dropped after idle unless Bluetooth is selected again first.
+//
+// The pause cannot be called back: soundtap-root runs bluetoothctl, which takes about a
+// second, and once it has sent Pause the phone pauses. A phone that pressed play meanwhile
+// (it woke the speaker from the standby just chosen) was paused by it, and the speaker stayed
+// on Bluetooth without sound. So once the pauses on their way have returned, a phone that was
+// started since Bluetooth was left is told to play again: it asked to, and a phone that is
+// started takes the speaker. Its stream may yet have to claim Bluetooth, so the selection is
+// not asked. A phone that was not started asked for nothing, and stays paused.
 func followBluetooth(
-	ctx context.Context, speaker *speakerstate.Speaker,
-	pause, disconnect func() error, idle time.Duration, log *slog.Logger,
+	ctx context.Context, speaker *speakerstate.Speaker, phone btPhone, idle time.Duration, log *slog.Logger,
 ) {
 	selected := false
 
 	var drop <-chan time.Time
+
+	paused := make(chan struct{})
+	pausing := 0 // pauses on their way
+
+	var startsAtLeave uint64
 
 	for {
 		changed := speaker.Changed()
@@ -65,7 +89,11 @@ func followBluetooth(
 			if now {
 				drop = nil
 			} else {
-				drop = pauseThenDrop(pause, idle, log)
+				drop = time.After(idle)
+				startsAtLeave = phone.starts()
+				pausing++
+
+				go pausePhone(ctx, phone.pause, paused, log)
 			}
 
 			selected = now
@@ -75,10 +103,19 @@ func followBluetooth(
 		case <-ctx.Done():
 			return
 		case <-changed:
+		case <-paused:
+			pausing--
+
+			if pausing == 0 && phone.starts() != startsAtLeave {
+				err := phone.play()
+				if err != nil {
+					log.Warn("play phone again", "err", err)
+				}
+			}
 		case <-drop:
 			drop = nil
 
-			err := disconnect()
+			err := phone.disconnect()
 			if err != nil {
 				log.Warn("drop idle phone", "err", err)
 			}
@@ -86,17 +123,18 @@ func followBluetooth(
 	}
 }
 
-// pauseThenDrop tells the phone to pause after Bluetooth was left and returns the timer
-// for dropping its link.
-func pauseThenDrop(pause func() error, idle time.Duration, log *slog.Logger) <-chan time.Time {
-	go func() {
-		err := pause()
-		if err != nil {
-			log.Warn("pause phone", "err", err)
-		}
-	}()
+// pausePhone tells the phone to pause after Bluetooth was left, and says on done when that
+// returned.
+func pausePhone(ctx context.Context, pause func() error, done chan<- struct{}, log *slog.Logger) {
+	err := pause()
+	if err != nil {
+		log.Warn("pause phone", "err", err)
+	}
 
-	return time.After(idle)
+	select {
+	case done <- struct{}{}:
+	case <-ctx.Done():
+	}
 }
 
 // btReconnect calls the paired phones. bt-ctl.sh does nothing if one is already connected

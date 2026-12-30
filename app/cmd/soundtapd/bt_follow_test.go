@@ -4,6 +4,7 @@
 package main
 
 import (
+	"context"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -27,6 +28,24 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	}
 }
 
+// countingPhone counts the pauses and drops it is asked for, and never starts.
+func countingPhone(pauses, drops *atomic.Int32) btPhone {
+	return btPhone{
+		pause: func() error {
+			pauses.Add(1)
+
+			return nil
+		},
+		play: func() error { return nil },
+		disconnect: func() error {
+			drops.Add(1)
+
+			return nil
+		},
+		starts: func() uint64 { return 0 },
+	}
+}
+
 func TestFollowBluetoothLeavesAndDropsTheLink(t *testing.T) {
 	t.Parallel()
 
@@ -36,17 +55,7 @@ func TestFollowBluetoothLeavesAndDropsTheLink(t *testing.T) {
 
 	ctx := t.Context()
 
-	go followBluetooth(ctx, speaker,
-		func() error {
-			pauses.Add(1)
-
-			return nil
-		}, func() error {
-			drops.Add(1)
-
-			return nil
-		},
-		50*time.Millisecond, slog.Default())
+	go followBluetooth(ctx, speaker, countingPhone(&pauses, &drops), 50*time.Millisecond, slog.Default())
 
 	speaker.ApplyKey(sourceBluetooth)
 	time.Sleep(50 * time.Millisecond)
@@ -64,17 +73,7 @@ func TestFollowBluetoothKeepsTheLinkWhenSelectedAgain(t *testing.T) {
 
 	ctx := t.Context()
 
-	go followBluetooth(ctx, speaker,
-		func() error {
-			pauses.Add(1)
-
-			return nil
-		}, func() error {
-			drops.Add(1)
-
-			return nil
-		},
-		200*time.Millisecond, slog.Default())
+	go followBluetooth(ctx, speaker, countingPhone(&pauses, &drops), 200*time.Millisecond, slog.Default())
 
 	speaker.ApplyKey(sourceBluetooth)
 	time.Sleep(50 * time.Millisecond)
@@ -85,6 +84,107 @@ func TestFollowBluetoothKeepsTheLinkWhenSelectedAgain(t *testing.T) {
 
 	if drops.Load() != 0 {
 		t.Fatal("dropped the link of a Bluetooth selected again")
+	}
+}
+
+// The pause for leaving Bluetooth is still inside bluetoothctl when the phone is started
+// (it pressed play, and woke the speaker). Once the pause returns, the phone is told to play
+// again, whether its stream has claimed Bluetooth back yet or not; Bluetooth picked by key,
+// with no start, leaves it paused.
+func TestFollowBluetoothPlaysAPhoneStartedWhileItsPauseWasOnItsWay(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		started, reselect bool
+		want              int32
+	}{
+		"the phone started and took Bluetooth back":  {started: true, reselect: true, want: 1},
+		"the phone started, its claim still to come": {started: true, want: 1},
+		"Bluetooth picked by key":                    {reselect: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithCancel(t.Context())
+			speaker := speakerstate.New()
+			inPause, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+
+			var pauses, starts, reads atomic.Uint64
+
+			var plays atomic.Int32
+
+			go func() {
+				defer close(done)
+
+				followBluetooth(ctx, speaker, btPhone{
+					pause: func() error {
+						if pauses.Add(1) == 1 { // the first pause holds on, as bluetoothctl does
+							inPause <- struct{}{}
+
+							<-release
+						}
+
+						return nil
+					},
+					play: func() error {
+						plays.Add(1)
+
+						return nil
+					},
+					disconnect: func() error { return nil },
+					starts: func() uint64 {
+						reads.Add(1)
+
+						return starts.Load()
+					},
+				}, time.Hour, slog.Default())
+			}()
+
+			sel := func(source string) {
+				err := speaker.SetSource(t.Context(), source)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// Select Bluetooth and leave it until the loop has seen it leave: the first pause is
+			// on its way and cannot be called back.
+			for left := false; !left; {
+				for _, source := range []string{sourceBluetooth, "AUX"} {
+					sel(source)
+
+					select {
+					case <-inPause:
+						left = true
+					case <-time.After(20 * time.Millisecond): // a turn for the loop to see it
+					}
+
+					if left {
+						break
+					}
+				}
+			}
+
+			if test.started {
+				starts.Add(1)
+			}
+
+			if test.reselect {
+				sel(sourceBluetooth)
+			}
+
+			close(release)
+
+			// The loop reads the starts on the leave and once more when the pause returned; it
+			// stops only after that pass, so a play it sent is counted.
+			waitFor(t, "the pause to return", func() bool { return reads.Load() == 2 })
+			cancel()
+			<-done
+
+			if got := plays.Load(); got != test.want {
+				t.Fatalf("plays %d, want %d", got, test.want)
+			}
+		})
 	}
 }
 

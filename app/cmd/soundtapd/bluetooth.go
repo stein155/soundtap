@@ -55,6 +55,8 @@ func bluetoothAgent(
 		// A phone started under another source whose stream already runs aside takes the
 		// speaker now; one whose stream is still to come takes it with that stream.
 		PhoneStarted: func() {
+			btPhoneStarts.Add(1)
+
 			if speaker.BluetoothPlayed() {
 				goSafe("bt-started", func() { runBTSource(ctx, "on", log) })
 			}
@@ -152,9 +154,12 @@ func wireBluetoothPair(
 	// "it will go to pairing mode if the pairing list is empty" (BoseApp 27.0.6).
 	if btPair != nil {
 		goSafe("bluetoothFollow", func() {
-			followBluetooth(ctx, speaker,
-				func() error { return runBTCtl("pause") }, func() error { return runBTCtl("disconnect") },
-				btIdleLink, log.With("comp", "bt-follow"))
+			followBluetooth(ctx, speaker, btPhone{
+				pause:      func() error { return runBTCtl("pause") },
+				play:       func() error { return runBTCtl("play") },
+				disconnect: func() error { return runBTCtl("disconnect") },
+				starts:     btPhoneStarts.Load,
+			}, btIdleLink, log.With("comp", "bt-follow"))
 		})
 		speaker.OnBluetoothSelect(func() {
 			phones := slices.DeleteFunc(pairedBluetoothDevices(ctx), func(d btctl.Device) bool {
