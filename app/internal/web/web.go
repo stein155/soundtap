@@ -117,6 +117,7 @@ type Server struct {
 	homeDir        string
 	startedAt      time.Time
 	health         healthCache                   // the last /api/health reading (health.go)
+	bundles        bundleFlight                  // the support bundle being made (debug.go)
 	ui             http.Handler                  // serves the embedded dist bundle
 	proxy          *http.Client                  // for the same-origin TuneIn / logo proxies
 	hub            *hub                          // pushes live state to browsers over SSE (/api/events)

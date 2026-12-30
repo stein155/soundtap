@@ -5,7 +5,9 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -492,5 +494,89 @@ func TestSupportBundleKeepsWordsThatAShortClientNameMatches(t *testing.T) {
 		!strings.Contains(text, "[api] GET /api/settings 200") ||
 		!strings.Contains(text, "<client-name-1>") || !strings.Contains(text, "<client-name-2>") {
 		t.Fatalf("support bundle with short client names:\n%s", text)
+	}
+}
+
+// The patterns run line by line give the bundle the whole text gave them, byte for byte:
+// a line that need skips holds no match, and joinSpans joins every line end a match can
+// run across. The whole text is one line here, which each always scrubs.
+func FuzzScrubByLinesIsScrubWhole(f *testing.F) {
+	// The seeds are texts where a pattern meets a line end or where a line holds just enough
+	// of one: keys and network names whose value is on a later line, ids, addresses and MACs at
+	// the start or end of a line, letters (?i) matches outside ASCII, and a text without a last
+	// line end.
+	for _, seed := range []string{
+		"time=1 msg=\"password:\n   hunter2Secret99\"\nssid\n  'Huisnet'\nwpa: SSID\n\"Other net\"\n",
+		"device=\n  02000000c0a2 leader:\n\"SERIAL0000000000A\"\ntoken =\n\n\nvalue-here\napi_key\n: abc\n",
+		"2a02:a46b:1:2::5 at line start\nx 2a02:a46b:1:2::6\n23:59:01 clock\na0:f6:fd:01:02:03 at line start\n",
+		"\u017foundtap-st10-c3d411 and \u212aelvin soundtap-ST10-C3D411\n",
+		"soundtap ST10 C3D411\nSoundTap%20ST10%20C3D412\n",
+		"GET /x?abcdefghijkl123\n&tok=abc\npodcast http://u:p@feed.example.com/rss?token=abc&x=1\n",
+		"src=UPNP http://h/e?k=v\n",
+		"[CHG] Device <mac-1> Name: Jans phone\n[Jans phone]# \n",
+		"fe80::a2f6:fdff:fe01:0203%wlan0 2001:db8::a2f6:fdff:fe01:203\n",
+		"eyJhbGciOiJIUzI1NiJ9.cGF5bG9hZA.c2ln\nHuisnet\nHuisnetx Annas iPad app\n",
+		"ssid=\n\nHuisnet\npassphrase=\"a\nb\"\n",
+		"mac 123456789012 serial SERIAL0000000000B soundtouch-SERIAL0000000000B cast-0123456789abcdef0123456789ab\n",
+		"SSID 'x'\nssid\t=\ty\nssid\r\n\f= cr\r\nAA-BB-CC-DD-EE-FF\ndev_60_F4_45_11_22_33\n",
+		"ip 8.8.4.4\nend: psk\n=\nfinal",
+		"iPhone-van-Jan.local\nJANS-MACBOOK-PRO.LOCAL\nhttp://user:pw@host/\n",
+		"Authorization: Bearer x\n\"psk\"\n:\"k\"\n",
+	} {
+		f.Add(seed)
+	}
+
+	f.Fuzz(func(t *testing.T, text string) {
+		byLines, whole := scrubLineRedactor(), scrubLineRedactor()
+		whole.multiline = true
+
+		if got, want := byLines.scrub(text), whole.scrub(text); got != want {
+			t.Errorf("scrub(%q) by lines\n%q, whole\n%q", text, got, want)
+		}
+	})
+}
+
+func scrubLineRedactor() *redactor {
+	red := newRedactorFrom([]secretLiteral{
+		{value: "Huisnet", label: "<wifi-ssid-1>", word: true},
+		{value: "hunter2Secret99", label: "<wifi-key>"},
+		{value: "Annas iPad app", label: "<client-name-1>", word: true},
+	})
+	red.learnDeviceID("02000000c0a2")
+	red.learnID("SERIAL0000000000A")
+
+	return red
+}
+
+// The bundle's patterns run only on the lines that may hold a match. Over the whole text
+// every pattern made a copy of it, some 45 times the text per bundle, and ran Go's slowest
+// regexp engine over every byte: on an ST10 that took the one core for seconds, and the
+// audio, mixed in this same process, stuttered for as long.
+//
+//nolint:paralleltest // MemStats counts what every goroutine allocates
+func TestScrubSkipsLinesWithoutAMatch(t *testing.T) {
+	var log strings.Builder
+	for i := range 3000 {
+		fmt.Fprintf(&log, "time=2026-12-30T14:12:%02d.123Z level=INFO msg=\"source audio plays\" "+
+			"comp=audio source=BLUETOOTH block=%d\n", i%60, i)
+	}
+
+	text := log.String()
+	red := scrubLineRedactor()
+
+	var before, after runtime.MemStats
+
+	runtime.ReadMemStats(&before)
+
+	got := red.scrub(text)
+
+	runtime.ReadMemStats(&after)
+
+	if got != text {
+		t.Fatal("scrub changed a log without secrets")
+	}
+
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > uint64(4*len(text)) {
+		t.Errorf("scrub of %d bytes allocated %d bytes, want at most four times the text", len(text), allocated)
 	}
 }

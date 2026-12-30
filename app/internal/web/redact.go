@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -164,9 +165,13 @@ type redactor struct {
 	serials map[string]int // serial-shaped ids, same lock
 	tails   map[string]int // MAC tails of default speaker names, same lock
 	devices map[string]int // personal device host names, in lower case, same lock
-	// known is knownIDs' matcher, compiled for knownSize ids; same lock.
+	// known is knownIDs' matcher, compiled for knownSize ids, knownKeys; same lock.
 	known     *regexp.Regexp
+	knownKeys []string
 	knownSize int
+	// multiline is set when a known secret holds a line end: scrub then runs each pattern
+	// over the whole text, not line by line.
+	multiline bool
 }
 
 // newRedactor collects the secrets the bundle must not carry: the Wi-Fi networks and keys
@@ -287,6 +292,9 @@ func newRedactorFrom(literals []secretLiteral) *redactor {
 		}
 
 		red.match = regexp.MustCompile(strings.Join(alts, "|"))
+		red.multiline = slices.ContainsFunc(literals, func(l secretLiteral) bool {
+			return strings.Contains(l.value, "\n")
+		})
 	}
 
 	return red
@@ -335,55 +343,334 @@ func withEscapedSpellings(literals []secretLiteral) []secretLiteral {
 // speaker's own and its paired phones' too, becomes a numbered placeholder, also inside an address
 // that stays.
 func (r *redactor) scrub(text string) string {
+	// Each pattern runs only on the lines that can hold one of its matches, and the rest is
+	// copied (scrubLines). On an ST10 playing Bluetooth every pattern over the whole text took
+	// seconds of the one core, and the audio in this same process stuttered for as long.
+	lines := cutLines(text)
+	if r.multiline {
+		lines = scrubLines{text}
+	}
+
 	if r.match != nil {
-		text = r.replaceLiterals(text)
+		lines.each(r.mayHoldLiteral, r.replaceLiterals)
 	}
 
 	// A JWT goes whole first: its signature may hold a dash-bounded 12-hex or 17-char chunk
 	// that scrubBareIDs would otherwise cut out, leaving the rest of the token behind.
-	text = jwtText.ReplaceAllString(text, "<redacted-jwt>")
-	text = deviceHost.ReplaceAllStringFunc(text, r.devicePlaceholder)
+	lines.each(holds("eyJ"), func(s string) string { return jwtText.ReplaceAllString(s, "<redacted-jwt>") })
+	lines.each(holdsFold(".local"), func(s string) string {
+		return deviceHost.ReplaceAllStringFunc(s, r.devicePlaceholder)
+	})
+	lines.each(mayHoldMAC, func(s string) string {
+		r.eachMAC(s, func(_, _ int, key string) { r.macPlaceholderFor(key) })
 
-	r.eachMAC(text, func(_, _ int, key string) { r.macPlaceholderFor(key) })
+		return s
+	})
 
 	// A peer's id where a log line names it as one, whatever its shape: the peer may have
 	// left the discovery table or been seen only in an earlier boot.
-	for _, sub := range keyedID.FindAllStringSubmatch(text, -1) {
-		r.learnID(sub[1])
-	}
+	lines = lines.joinSpans()
+	lines.each(holdsFold("device", "leader", "follower"), func(s string) string {
+		for _, sub := range keyedID.FindAllStringSubmatch(s, -1) {
+			r.learnID(sub[1])
+		}
+
+		return s
+	})
 
 	// Every id met so far, before the patterns: a learned id the patterns would miss (an
 	// all-digit MAC, a serial of another length) goes too, and soundtap-<id> keeps its prefix.
-	text = r.replaceKnownIDs(text)
-	text = r.scrubBareIDs(text)
+	r.replaceKnownIDs(lines)
+	r.scrubBareIDs(lines)
 	// And every MAC scrubBareIDs met, written bare elsewhere in this text.
-	text = r.replaceKnownIDs(text)
+	r.replaceKnownIDs(lines)
 
-	text = podcastLine.ReplaceAllStringFunc(text, safehttp.LogPrivateURL)
-	text = redactSecrets(text)
-	text = ssidField.ReplaceAllStringFunc(text, func(m string) string {
-		sub := ssidField.FindStringSubmatch(m)
-
-		v := strings.TrimSpace(sub[2])
-		if v == "" || isPlaceholder(v) {
-			return m
-		}
-
-		return sub[1] + "<redacted>"
+	lines.each(holds("podcast", "src=UPNP"), func(s string) string {
+		return podcastLine.ReplaceAllStringFunc(s, safehttp.LogPrivateURL)
 	})
-	text = ssidQuoted.ReplaceAllString(text, "${1}'<redacted>'")
-	text = r.scrubMACs(text)
-	text = scrubBluetoothctl(text)
-	text = ipv4Text.ReplaceAllStringFunc(text, publicIPText)
 
-	text = ipv6Text.ReplaceAllStringFunc(text, func(m string) string {
-		sub := ipv6Text.FindStringSubmatch(m)
+	lines = lines.joinSpans()
+	lines.each(mayHoldSecret, redactSecrets)
 
-		return sub[1] + publicIPText(sub[2])
+	lines = lines.joinSpans()
+	lines.each(holdsFold("ssid"), func(text string) string {
+		text = ssidField.ReplaceAllStringFunc(text, func(m string) string {
+			sub := ssidField.FindStringSubmatch(m)
+
+			v := strings.TrimSpace(sub[2])
+			if v == "" || isPlaceholder(v) {
+				return m
+			}
+
+			return sub[1] + "<redacted>"
+		})
+
+		return ssidQuoted.ReplaceAllString(text, "${1}'<redacted>'")
+	})
+	lines.each(mayHoldMAC, r.scrubMACs)
+	lines.each(holds("["), scrubBluetoothctl)
+	lines.each(func(s string) bool { return strings.Count(s, ".") >= ipv4Dots }, func(s string) string {
+		return ipv4Text.ReplaceAllStringFunc(s, publicIPText)
+	})
+	lines.each(mayHoldIPv6, func(s string) string {
+		return ipv6Text.ReplaceAllStringFunc(s, func(m string) string {
+			sub := ipv6Text.FindStringSubmatch(m)
+
+			return sub[1] + publicIPText(sub[2])
+		})
 	})
 
 	// Last: a public address is gone as a whole by now, prefix and all.
-	return r.scrubEUI64(text)
+	lines.each(holdsFold("ff:fe"), r.scrubEUI64)
+
+	return strings.Join(lines, "")
+}
+
+// ipv4Dots is how many dots an IPv4 address holds.
+const ipv4Dots = 3
+
+// scrubLines is a text cut after each line end, which scrub runs its patterns over. A pattern
+// that cannot match across a line end gives the same text run line by line as run over the
+// whole, and the patterns that can (the credential, network-name and keyed-id ones, whose \s
+// takes a line end) run over the lines joinSpans joined. A need that misses a match, or a
+// pattern that runs across a line end unseen, is a leak or a changed bundle, which
+// FuzzScrubByLinesIsScrubWhole holds.
+type scrubLines []string
+
+// cutLines cuts text after each line end.
+func cutLines(text string) scrubLines { return strings.SplitAfter(text, "\n") }
+
+// scrubYieldBytes is how much text scrub looks at before it lets the other goroutines run. On
+// a speaker with one core the audio Mixer shares the processor with it, and the Go scheduler
+// otherwise hands the Mixer the processor only when this goroutine is preempted, 10 ms on.
+const scrubYieldBytes = 8 << 10
+
+// each replaces every line that need says may hold a match by what scrub makes of it. A text
+// of one line is always scrubbed: that is the whole text, as the patterns ran before.
+func (l scrubLines) each(need func(string) bool, scrub func(string) string) {
+	seen := 0
+
+	for i, line := range l {
+		if len(l) == 1 || need(line) {
+			l[i] = scrub(line)
+		}
+
+		seen += len(line)
+		if seen >= scrubYieldBytes {
+			seen = 0
+
+			runtime.Gosched()
+		}
+	}
+}
+
+// joinSpans joins the lines a match of secretLine, ssidField, ssidQuoted or keyedID can run
+// across. Those cross a line end only inside \s* or \s+, where the last character before it
+// that is not white space is the ':' or '=' of the key, or the first one after it is that
+// ':' or '=', or the quote of ssidQuoted.
+func (l scrubLines) joinSpans() scrubLines {
+	out := make(scrubLines, 0, len(l))
+
+	var last byte // the last character so far that is not white space
+
+	for i, line := range l {
+		if i > 0 && (last == ':' || last == '=' || spanStarts(l[i:])) {
+			out[len(out)-1] += line
+		} else {
+			out = append(out, line)
+		}
+
+		if c := lastNonSpace(line); c != 0 {
+			last = c
+		}
+	}
+
+	return out
+}
+
+// spanStarts reports whether the first character of lines that is not white space is one a
+// match of the patterns joinSpans names can go on with after a line end.
+func spanStarts(lines scrubLines) bool {
+	for _, line := range lines {
+		if i := strings.IndexFunc(line, func(c rune) bool { return !isRegexpSpace(c) }); i >= 0 {
+			return strings.IndexByte(`:="'`, line[i]) >= 0
+		}
+	}
+
+	return false
+}
+
+// lastNonSpace is the last byte of line that is not white space, or 0.
+func lastNonSpace(line string) byte {
+	if i := strings.LastIndexFunc(line, func(c rune) bool { return !isRegexpSpace(c) }); i >= 0 {
+		return line[i]
+	}
+
+	return 0
+}
+
+// isRegexpSpace is \s of Go's regexp: tab, line feed, form feed, carriage return and space.
+func isRegexpSpace(c rune) bool { return c == '\t' || c == '\n' || c == '\f' || c == '\r' || c == ' ' }
+
+// holds is a scrub need: s holds one of words, as they are written.
+func holds(words ...string) func(string) bool {
+	return func(s string) bool {
+		for _, w := range words {
+			if strings.Contains(s, w) {
+				return true
+			}
+		}
+
+		return false
+	}
+}
+
+// holdsFold is the need of a case-insensitive pattern: s holds one of words (lower-case
+// ASCII) in any case, or a byte outside ASCII, where (?i) also matches the Kelvin sign for
+// a k and the long s for an s.
+func holdsFold(words ...string) func(string) bool {
+	return func(s string) bool { return mayHoldFold(s, words) }
+}
+
+func mayHoldFold(text string, words []string) bool {
+	if !isASCII(text) {
+		return true
+	}
+
+	for _, word := range words {
+		if !isASCII(word) {
+			return true // (?i) may match it in other bytes
+		}
+
+		for i := 0; i+len(word) <= len(text); i++ {
+			if lowerASCII(text[i]) == word[0] && strings.EqualFold(text[i:i+len(word)], word) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func isASCII(s string) bool {
+	for i := range len(s) {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+
+	return true
+}
+
+func lowerASCII(c byte) byte {
+	if c >= 'A' && c <= 'Z' {
+		return c + 'a' - 'A'
+	}
+
+	return c
+}
+
+// mayHoldMAC is macText's need: six pairs of hex digits with one separator between them.
+func mayHoldMAC(text string) bool {
+	const macLen = 17
+
+	for start := 0; start+macLen <= len(text); start++ {
+		sep := text[start+2]
+		if sep != ':' && sep != '-' && sep != '_' {
+			continue
+		}
+
+		shaped := true
+
+		for i := range macLen {
+			if i%3 == 2 && text[start+i] != sep || i%3 != 2 && !isHex(text[start+i]) {
+				shaped = false
+
+				break
+			}
+		}
+
+		if shaped {
+			return true
+		}
+	}
+
+	return false
+}
+
+// mayHoldIPv6 is ipv6Text's need: a 2 or 3 that no hex digit or colon comes before, up to
+// three hex digits, a colon, and a second colon after hex digits and colons only.
+func mayHoldIPv6(text string) bool {
+	for start := range len(text) {
+		if (text[start] == '2' || text[start] == '3') &&
+			(start == 0 || !isHex(text[start-1]) && text[start-1] != ':') && ipv6Goes(text, start+1) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// ipv6Goes reports whether text from at holds up to three hex digits, a colon, and a second
+// colon after hex digits and colons only.
+func ipv6Goes(text string, at int) bool {
+	end := at
+	for end < len(text) && end < at+3 && isHex(text[end]) {
+		end++
+	}
+
+	if end == len(text) || text[end] != ':' {
+		return false
+	}
+
+	for end++; end < len(text) && (isHex(text[end]) || text[end] == ':'); end++ {
+		if text[end] == ':' {
+			return true
+		}
+	}
+
+	return false
+}
+
+// mayHoldSecret is redactSecrets' need: a URL's userinfo, a query, a JWT or a key (the words
+// start every key secretLine knows).
+func mayHoldSecret(text string) bool {
+	return strings.Contains(text, "://") || strings.ContainsAny(text, "?&;") || strings.Contains(text, "eyJ") ||
+		mayHoldFold(text, []string{"psk", "pass", "secret", "token", "auth", "api"})
+}
+
+// mayHoldLiteral reports whether s holds one of the known secrets.
+func (r *redactor) mayHoldLiteral(s string) bool {
+	for _, l := range r.literals {
+		if strings.Contains(s, l.value) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// mayHoldBareID is bareID's need: a run of twelve letters and digits.
+func mayHoldBareID(text string) bool {
+	const macDigits = 12
+
+	run := 0
+
+	for i := range len(text) {
+		switch {
+		case text[i] >= utf8.RuneSelf:
+			return true
+		case isAlnumAt(text, i):
+			run++
+			if run >= macDigits {
+				return true
+			}
+		default:
+			run = 0
+		}
+	}
+
+	return false
 }
 
 // bluetoothctl names a device after its owner ("iPhone van Jan"): in its prompt while one is
@@ -569,28 +856,35 @@ var (
 // scrubBareIDs replaces every bare MAC and serial, and the id inside a soundtap-<id> or
 // SoundTouch-<serial> host name or a cast-<id> output, by a numbered placeholder: the same
 // id the same number.
-func (r *redactor) scrubBareIDs(text string) string {
-	text = defaultName.ReplaceAllStringFunc(text, func(m string) string {
-		sub := defaultName.FindStringSubmatch(m)
+func (r *redactor) scrubBareIDs(lines scrubLines) {
+	defaultNameStarts := holdsFold("soundtap ", "soundtap_", "soundtap-", "soundtap%20", `soundtap\032`)
+	lines.each(defaultNameStarts, func(text string) string {
+		return defaultName.ReplaceAllStringFunc(text, func(m string) string {
+			sub := defaultName.FindStringSubmatch(m)
 
-		return sub[1] + r.tailPlaceholder(sub[2])
+			return sub[1] + r.tailPlaceholder(sub[2])
+		})
 	})
 
-	text = hostID.ReplaceAllStringFunc(text, func(m string) string {
-		sub := hostID.FindStringSubmatch(m)
-		if !strings.ContainsAny(sub[2], "0123456789") {
-			return m // soundtap-netfail, soundtap-root: a name, not an id
-		}
+	lines.each(holdsFold("soundtap-", "soundtouch-", "cast-"), func(text string) string {
+		return hostID.ReplaceAllStringFunc(text, func(m string) string {
+			sub := hostID.FindStringSubmatch(m)
+			if !strings.ContainsAny(sub[2], "0123456789") {
+				return m // soundtap-netfail, soundtap-root: a name, not an id
+			}
 
-		return sub[1] + "-" + r.idPlaceholder(sub[2])
+			return sub[1] + "-" + r.idPlaceholder(sub[2])
+		})
 	})
 
-	return bareID.ReplaceAllStringFunc(text, func(value string) string {
-		if !isID(value) {
-			return value
-		}
+	lines.each(mayHoldBareID, func(text string) string {
+		return bareID.ReplaceAllStringFunc(text, func(value string) string {
+			if !isID(value) {
+				return value
+			}
 
-		return r.idPlaceholder(value)
+			return r.idPlaceholder(value)
+		})
 	})
 }
 
@@ -693,12 +987,19 @@ func (r *redactor) learnID(id string) {
 // replaceKnownIDs replaces every MAC (as twelve hex digits: a device id, a BlueZ or sysfs
 // name) and serial the redactor has met. An id stands alone: no letter or digit right
 // before or after it, so speaker_<id> goes and a longer run does not.
-func (r *redactor) replaceKnownIDs(text string) string {
-	known := r.knownIDs()
+func (r *redactor) replaceKnownIDs(lines scrubLines) {
+	known, keys := r.knownIDs()
 	if known == nil {
-		return text
+		return
 	}
 
+	lines.each(func(s string) bool { return mayHoldFold(s, keys) }, func(s string) string {
+		return r.replaceIDs(known, s)
+	})
+}
+
+// replaceIDs replaces what known matches in text that stands alone.
+func (r *redactor) replaceIDs(known *regexp.Regexp, text string) string {
 	var out strings.Builder
 
 	last := 0
@@ -735,14 +1036,15 @@ func isAlnumAt(text string, i int) bool {
 }
 
 // knownIDs matches every MAC and serial the redactor has met, longest first so a serial
-// that holds a shorter one goes whole. It is compiled again only when an id was added.
-func (r *redactor) knownIDs() *regexp.Regexp {
+// that holds a shorter one goes whole, and lists them as met (in lower case). It is compiled
+// again only when an id was added.
+func (r *redactor) knownIDs() (*regexp.Regexp, []string) {
 	r.macMu.Lock()
 	defer r.macMu.Unlock()
 
 	size := len(r.macs) + len(r.serials)
 	if size == 0 || size == r.knownSize {
-		return r.known
+		return r.known, r.knownKeys
 	}
 
 	keys := make([]string, 0, size)
@@ -751,16 +1053,21 @@ func (r *redactor) knownIDs() *regexp.Regexp {
 	}
 
 	for k := range r.serials {
-		keys = append(keys, regexp.QuoteMeta(k))
+		keys = append(keys, k)
 	}
 
 	slices.SortFunc(keys, func(a, b string) int {
 		return cmp.Or(cmp.Compare(len(b), len(a)), strings.Compare(a, b))
 	})
 
-	r.known, r.knownSize = regexp.MustCompile(`(?i)`+strings.Join(keys, "|")), size
+	quoted := make([]string, len(keys))
+	for i, k := range keys {
+		quoted[i] = regexp.QuoteMeta(k)
+	}
 
-	return r.known
+	r.known, r.knownKeys, r.knownSize = regexp.MustCompile(`(?i)`+strings.Join(quoted, "|")), keys, size
+
+	return r.known, r.knownKeys
 }
 
 func (r *redactor) replaceLiterals(text string) string {

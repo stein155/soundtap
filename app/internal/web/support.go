@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -39,7 +38,7 @@ func archiveLogs() []string {
 	}
 }
 
-// supportArchive answers GET /api/debug?download=1 with one zip an owner attaches to an
+// supportArchive makes the zip GET /api/debug?download=1 answers with, which an owner attaches to an
 // issue report, the only way into a production speaker (ADR 0119):
 //
 //	debug.txt         the plain-text bundle, as GET /api/debug shows it
@@ -53,7 +52,7 @@ func archiveLogs() []string {
 //	                  board configuration (support_system.go), for a release's hardware report
 //
 // Every file goes through red.scrub, in supportZip.add and nowhere else.
-func (s *Server) supportArchive(w http.ResponseWriter, r *http.Request, text string, red *redactor) {
+func (s *Server) supportArchive(r *http.Request, text string, red *redactor) bundleMade {
 	var buf bytes.Buffer
 
 	archive := &supportZip{zw: zip.NewWriter(&buf), red: red, now: time.Now(), root: s.sysRoot}
@@ -64,20 +63,10 @@ func (s *Server) supportArchive(w http.ResponseWriter, r *http.Request, text str
 	}
 
 	if archive.err != nil {
-		s.fail(w, "support bundle failed", archive.err)
-
-		return
+		return bundleMade{err: archive.err}
 	}
 
-	header := w.Header()
-	header.Set("Content-Type", "application/zip")
-	header.Set("Cache-Control", "no-store")
-
-	stamp := archive.now.UTC().Format("20060102-150405")
-	header.Set("Content-Disposition", fmt.Sprintf(`attachment; filename="soundtap-support-%s.zip"`, stamp))
-	header.Set("Content-Length", strconv.Itoa(buf.Len()))
-	w.WriteHeader(http.StatusOK)
-	_, _ = buf.WriteTo(w) // the client went away: nothing left to tell it
+	return bundleMade{body: buf.Bytes(), at: archive.now}
 }
 
 func (s *Server) fillSupportArchive(archive *supportZip, r *http.Request, text string) {

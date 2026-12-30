@@ -14,7 +14,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/flash"
@@ -40,19 +42,125 @@ const (
 // and health. No SSH needed, which a production speaker does not have (ADR 0119). Both
 // pass through one redactor (redact.go). Read-only: it changes nothing on the speaker.
 func (s *Server) debugBundle(w http.ResponseWriter, r *http.Request) {
-	red := s.newRedactor(r.Context())
-
-	text := s.debugText(r)
+	kind := bundleText
 	if r.URL.Query().Get("download") != "" {
-		s.supportArchive(w, r, text, red)
+		kind = bundleArchive
+	}
+
+	made, err := s.bundles.get(r.Context(), kind, func(ctx context.Context) bundleMade {
+		return s.makeBundle(r.WithContext(ctx), kind)
+	})
+	if err != nil {
+		return // the client went away while it waited: nothing left to tell it
+	}
+
+	if made.err != nil {
+		s.fail(w, "support bundle failed", made.err)
 
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
+	header := w.Header()
+	header.Set("Cache-Control", "no-store")
+
+	if kind == bundleArchive {
+		header.Set("Content-Type", "application/zip")
+
+		stamp := made.at.UTC().Format("20060102-150405")
+		header.Set("Content-Disposition", fmt.Sprintf(`attachment; filename="soundtap-support-%s.zip"`, stamp))
+		header.Set("Content-Length", strconv.Itoa(len(made.body)))
+	} else {
+		header.Set("Content-Type", "text/plain; charset=utf-8")
+	}
+
 	w.WriteHeader(http.StatusOK)
-	_, _ = io.WriteString(w, red.scrub(text)) // the client went away: nothing left to tell it
+	_, _ = w.Write(made.body) // the client went away: nothing left to tell it
+}
+
+// makeBundle makes the plain text or the archive, through one redactor.
+func (s *Server) makeBundle(r *http.Request, kind bundleKind) bundleMade {
+	red := s.newRedactor(r.Context())
+
+	text := s.debugText(r)
+	if kind == bundleArchive {
+		return s.supportArchive(r, text, red)
+	}
+
+	return bundleMade{body: []byte(red.scrub(text)), at: time.Now()}
+}
+
+// bundleFlight makes one support bundle at a time. A request that comes while a bundle of
+// its kind is being made gets that one, and one of the other kind waits until it is done. A
+// bundle costs a speaker's one core seconds, and a log follower asking again before the last
+// one was done made two at once, which an ST10 playing Bluetooth heard as stutter.
+type bundleFlight struct {
+	making  sync.Mutex               // held while a bundle is made
+	mu      sync.Mutex               // guards pending
+	pending [bundleKinds]*bundleCall // the bundle of each kind being made
+}
+
+// bundleKind is the plain text of GET /api/debug or the archive of ?download=1.
+type bundleKind int
+
+const (
+	bundleText bundleKind = iota
+	bundleArchive
+	bundleKinds // how many kinds there are
+)
+
+// bundleCall is one bundle being made; made is set before done closes.
+type bundleCall struct {
+	done chan struct{}
+	made bundleMade
+}
+
+// bundleMade is a finished bundle: its body, when it was made, or why it was not.
+type bundleMade struct {
+	body []byte
+	at   time.Time
+	err  error
+}
+
+// errBundleNotMade is what the waiting requests get when making the bundle panicked.
+var errBundleNotMade = errors.New("the support bundle was not made")
+
+// get returns the bundle being made of its kind, or makes one. It returns ctx's error when
+// ctx ends while it waits for another request's bundle. A bundle is made for whoever waits
+// for it, so makeIt's context does not end when the first client goes away; the steps that
+// wait keep their own timeouts.
+func (f *bundleFlight) get(ctx context.Context, kind bundleKind, makeIt func(context.Context) bundleMade) (
+	bundleMade, error,
+) {
+	f.mu.Lock()
+
+	if call := f.pending[kind]; call != nil {
+		f.mu.Unlock()
+
+		select {
+		case <-call.done:
+			return call.made, nil
+		case <-ctx.Done():
+			return bundleMade{}, ctx.Err() //nolint:wrapcheck // the caller only tells that it ended
+		}
+	}
+
+	call := &bundleCall{done: make(chan struct{}), made: bundleMade{err: errBundleNotMade}}
+	f.pending[kind] = call
+	f.mu.Unlock()
+
+	defer func() {
+		f.mu.Lock()
+		f.pending[kind] = nil
+		f.mu.Unlock()
+		close(call.done)
+	}()
+
+	f.making.Lock()
+	defer f.making.Unlock()
+
+	call.made = makeIt(context.WithoutCancel(ctx))
+
+	return call.made, nil
 }
 
 // debugText is the plain-text bundle before redaction: version, network, resources,
