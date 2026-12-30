@@ -454,7 +454,7 @@ const de: Messages = {
   pressToConfirm:
     'Zum Bestätigen eine Taste am Lautsprecher (nicht Lautstärke) zwei Sekunden halten',
   pressToConfirmRemote:
-    'Zum Bestätigen eine Taste auf der Fernbedienung (nicht Lautstärke) zwei Sekunden halten',
+    'Schalten Sie die Soundbar ein und halten Sie dann eine Preset-Taste der Fernbedienung etwa drei Sekunden',
   pressConfirmed: 'Bestätigt',
   pressExpired: 'Abgelaufen, bitte erneut versuchen',
   loading: 'Wird geladen…',

@@ -407,7 +407,7 @@ const zhHans: Messages = {
   noOtherSpeakers: '在此网络上未找到其他 SoundTap 扬声器。',
   actionRefused: '{name} 拒绝了该操作',
   pressToConfirm: '长按扬声器上的按钮（音量键除外）两秒以确认',
-  pressToConfirmRemote: '长按遥控器上的按钮（音量键除外）两秒以确认',
+  pressToConfirmRemote: '打开条形音箱，然后长按遥控器上的预设键约三秒',
   pressConfirmed: '已确认',
   pressExpired: '已超时，请重试',
   loading: '正在加载…',

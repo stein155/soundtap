@@ -451,7 +451,7 @@ const hu: Messages = {
   pressToConfirm:
     'A megerősítéshez tartsa nyomva két másodpercig a hangszóró egyik gombját (nem a hangerőt)',
   pressToConfirmRemote:
-    'A megerősítéshez tartsa nyomva két másodpercig a távirányító egyik gombját (nem a hangerőt)',
+    'Kapcsolja be a hangprojektort, majd tartsa nyomva a távirányító egyik programhely-gombját körülbelül három másodpercig',
   pressConfirmed: 'Megerősítve',
   pressExpired: 'Lejárt az idő, próbálja újra',
   loading: 'Betöltés…',

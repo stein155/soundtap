@@ -441,7 +441,7 @@ const nl: Messages = {
   pressToConfirm:
     'Houd een knop op de speaker (niet volume) twee seconden ingedrukt om te bevestigen',
   pressToConfirmRemote:
-    'Houd een knop op de afstandsbediening (niet volume) twee seconden ingedrukt om te bevestigen',
+    'Zet de soundbar aan en houd dan een presetknop op de afstandsbediening ongeveer drie seconden ingedrukt',
   pressConfirmed: 'Bevestigd',
   pressExpired: 'Verlopen, probeer opnieuw',
   loading: 'Laden…',

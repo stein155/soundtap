@@ -165,8 +165,9 @@ describe('PressPrompt', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  // The SoundTouch 300 has no buttons: there the remote's keys confirm.
-  it('asks for a key on the remote of a SoundTouch 300', async () => {
+  // The SoundTouch 300 has no buttons: there a preset held on the remote confirms, with the
+  // soundbar on.
+  it('asks for a preset held on the remote of a SoundTouch 300', async () => {
     vi.mocked(api.getSettings).mockImplementation(async (s) =>
       settingsFixture({ model: s === ST300 ? 'SoundTouch 300' : 'SoundTouch 10' })
     );
@@ -176,7 +177,7 @@ describe('PressPrompt', () => {
       end = waitOn(`/api/devices/${ST300}/api/firmware?install=1`);
     });
     expect(screen.getByRole('status').textContent).toBe(
-      'Hold a key on the remote, not volume, for two seconds to confirm'
+      'Switch the soundbar on, then hold a preset key on its remote for about three seconds'
     );
     expect(api.getSettings).toHaveBeenCalledWith(ST300);
     await act(async () => {

@@ -444,7 +444,8 @@ const ja: Messages = {
   noOtherSpeakers: 'このネットワークに他のSoundTapスピーカーは見つかりません。',
   actionRefused: '{name}が受け付けませんでした',
   pressToConfirm: '確認するには、スピーカーのボタン（音量以外）を2秒間長押ししてください',
-  pressToConfirmRemote: '確認するには、リモコンのボタン（音量以外）を2秒間長押ししてください',
+  pressToConfirmRemote:
+    'サウンドバーの電源を入れてから、リモコンのプリセットボタンを約3秒間長押ししてください',
   pressConfirmed: '確認しました',
   pressExpired: '時間切れです。もう一度お試しください',
   loading: '読み込み中…',

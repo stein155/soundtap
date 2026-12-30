@@ -441,7 +441,7 @@ const af: Messages = {
   pressToConfirm:
     'Hou ’n knoppie op die luidspreker, nie volume nie, twee sekondes in om te bevestig',
   pressToConfirmRemote:
-    'Hou ’n knoppie op die afstandbeheer, nie volume nie, twee sekondes in om te bevestig',
+    'Skakel die klankbalk aan en hou dan ’n voorinstellingknoppie op die afstandbeheer omtrent drie sekondes in',
   pressConfirmed: 'Bevestig',
   pressExpired: 'Verval, probeer weer',
   loading: 'Laai tans…',

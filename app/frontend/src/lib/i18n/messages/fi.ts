@@ -444,7 +444,7 @@ const fi: Messages = {
   pressToConfirm:
     'Vahvista pitämällä kaiuttimen painiketta (ei äänenvoimakkuutta) painettuna kaksi sekuntia',
   pressToConfirmRemote:
-    'Vahvista pitämällä kaukosäätimen painiketta (ei äänenvoimakkuutta) painettuna kaksi sekuntia',
+    'Kytke soundbar päälle ja pidä sitten kaukosäätimen esiasetuspainiketta painettuna noin kolme sekuntia',
   pressConfirmed: 'Vahvistettu',
   pressExpired: 'Aika loppui, yritä uudelleen',
   loading: 'Ladataan…',

@@ -446,7 +446,7 @@ const ro: Messages = {
   pressToConfirm:
     'Țineți apăsat două secunde un buton al difuzorului (nu volumul) pentru a confirma',
   pressToConfirmRemote:
-    'Țineți apăsat două secunde un buton al telecomenzii (nu volumul) pentru a confirma',
+    'Porniți bara, apoi țineți apăsat un buton de presetare al telecomenzii aproximativ trei secunde',
   pressConfirmed: 'Confirmat',
   pressExpired: 'Timpul a expirat, încercați din nou',
   loading: 'Se încarcă…',

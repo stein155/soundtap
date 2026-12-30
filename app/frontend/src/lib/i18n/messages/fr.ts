@@ -447,7 +447,7 @@ const fr: Messages = {
   pressToConfirm:
     'Maintenez un bouton de l’enceinte (pas le volume) pendant deux secondes pour confirmer',
   pressToConfirmRemote:
-    'Maintenez une touche de la télécommande (pas le volume) pendant deux secondes pour confirmer',
+    'Allumez la barre, puis maintenez une touche de présélection de la télécommande environ trois secondes',
   pressConfirmed: 'Confirmé',
   pressExpired: 'Délai dépassé, réessayez',
   loading: 'Chargement…',

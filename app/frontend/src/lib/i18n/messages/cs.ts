@@ -438,7 +438,7 @@ const cs: Messages = {
   actionRefused: 'Reproduktor {name} to odmítl',
   pressToConfirm: 'Pro potvrzení podržte na reproduktoru dvě sekundy tlačítko (ne hlasitost)',
   pressToConfirmRemote:
-    'Pro potvrzení podržte na dálkovém ovladači dvě sekundy tlačítko (ne hlasitost)',
+    'Zapněte soundbar a pak na dálkovém ovladači podržte asi tři sekundy tlačítko předvolby',
   pressConfirmed: 'Potvrzeno',
   pressExpired: 'Čas vypršel, zkuste to znovu',
   loading: 'Načítání…',

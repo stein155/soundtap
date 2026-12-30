@@ -66,13 +66,10 @@ const (
 	lpmPresets = 6
 )
 
-// Key states at byte 0x14 of a 0x05 frame, as stock's A4VServer maps them onto its key
-// states (press, release, repeat, press-and-hold, extended press-and-hold): 0 pressed,
-// 1-2 released, 3-4 held, 5-7 held longer. A state above 7 is invalid to stock.
-const (
-	lpmKeyPressed                     = 0
-	lpmKeyReleased, lpmKeyReleasedToo = 1, 2
-)
+// The key states at byte 0x14 of a 0x05 frame that stock's A4VServer counts as a release.
+// It reads 0 as a press and 3 to 7 as held, but the ST300's remote sends one frame per key,
+// state 1, at its release, also after a hold (2026-12-30).
+const lpmKeyReleased, lpmKeyReleasedToo = 1, 2
 
 // What argument byte 2 of a 0x85 content request asks for.
 const (
@@ -122,29 +119,14 @@ func lpmKeyName(code uint32) (string, bool) {
 	return name, ok
 }
 
-// lpmKeyEvent hands a 0x05 frame's key to keys, with its producer (the bar's remote is
-// producer 2 at 0x08) for the log of a confirming hold.
-func lpmKeyEvent(keys Keys, frame []byte) {
-	key, pressed, ok := lpmKeyOf(frame)
-	if !ok {
-		return
-	}
-
-	keys.Key(int(binary.BigEndian.Uint32(frame[0x10:])), pressed, key, binary.BigEndian.Uint32(frame[0x08:]))
-}
-
-// lpmKeyOf reads a 0x05 frame: the key, whether it went down or up, and whether it is a
-// key SoundTap knows in a state it acts on. Held states are left out, as the button
-// handler times holds itself, and so are invalid ones.
-func lpmKeyOf(frame []byte) (string, bool, bool) {
+// lpmKeyOf reads a 0x05 frame: the key, and whether it is a key SoundTap knows, let go.
+func lpmKeyOf(frame []byte) (string, bool) {
 	key, ok := lpmKeyName(binary.BigEndian.Uint32(frame[0x10:]))
 	switch binary.BigEndian.Uint32(frame[0x14:]) {
-	case lpmKeyPressed:
-		return key, true, ok
 	case lpmKeyReleased, lpmKeyReleasedToo:
-		return key, false, ok
+		return key, ok
 	default:
-		return "", false, false
+		return "", false
 	}
 }
 

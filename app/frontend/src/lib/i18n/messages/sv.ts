@@ -439,7 +439,7 @@ const sv: Messages = {
   actionRefused: '{name} avvisade det',
   pressToConfirm: 'Håll in en knapp på högtalaren (inte volym) i två sekunder för att bekräfta',
   pressToConfirmRemote:
-    'Håll in en knapp på fjärrkontrollen (inte volym) i två sekunder för att bekräfta',
+    'Slå på soundbaren och håll sedan in en förvalsknapp på fjärrkontrollen i ungefär tre sekunder',
   pressConfirmed: 'Bekräftat',
   pressExpired: 'Tiden gick ut, försök igen',
   loading: 'Läser in …',

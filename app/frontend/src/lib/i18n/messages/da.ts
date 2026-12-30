@@ -440,7 +440,7 @@ const da: Messages = {
   actionRefused: '{name} afviste det',
   pressToConfirm: 'Hold en knap på højttaleren (ikke lydstyrke) inde i to sekunder for at bekræfte',
   pressToConfirmRemote:
-    'Hold en knap på fjernbetjeningen (ikke lydstyrke) inde i to sekunder for at bekræfte',
+    'Tænd soundbaren, og hold derefter en forvalgsknap på fjernbetjeningen inde i cirka tre sekunder',
   pressConfirmed: 'Bekræftet',
   pressExpired: 'Tiden udløb, prøv igen',
   loading: 'Indlæser…',

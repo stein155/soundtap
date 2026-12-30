@@ -441,7 +441,7 @@ const nb: Messages = {
   actionRefused: '{name} avviste det',
   pressToConfirm: 'Hold inne en knapp på høyttaleren (ikke volum) i to sekunder for å bekrefte',
   pressToConfirmRemote:
-    'Hold inne en knapp på fjernkontrollen (ikke volum) i to sekunder for å bekrefte',
+    'Slå på lydplanken, og hold deretter inne en forhåndsinnstillingsknapp på fjernkontrollen i omtrent tre sekunder',
   pressConfirmed: 'Bekreftet',
   pressExpired: 'Tiden gikk ut, prøv igjen',
   loading: 'Laster inn …',

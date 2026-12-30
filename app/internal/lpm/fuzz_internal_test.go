@@ -43,7 +43,7 @@ func FuzzLPMFrames(f *testing.F) {
 			}
 
 			found = found || bytes.Equal(frame, want)
-			_, _, _ = lpmKeyOf(frame)
+			_, _ = lpmKeyOf(frame)
 			_, _ = lpmContentOf(frame)
 		}
 		// A frame that came before it and ran into it can hide it; nothing else can.

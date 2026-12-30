@@ -6,8 +6,6 @@ package main
 import (
 	"context"
 	"log/slog"
-	"sync"
-	"time"
 
 	"github.com/stein155/soundtap/app/internal/hw/model"
 	"github.com/stein155/soundtap/app/internal/lpm"
@@ -15,74 +13,28 @@ import (
 	"github.com/stein155/soundtap/app/internal/web"
 )
 
-// soundbarKeys is the button handler for the keys the soundbar processor reports. They
-// confirm a waiting request (buttonHandler.confirms): the SoundTouch 300 has no buttons of
-// its own, so its remote (producer 2) is the only way to confirm an update, a reset or the
-// way back to Bose; it needs someone in the room, or an IR blaster in front of the bar.
-// The producer is logged with every hold (ADR 0055).
-//
-// They do nothing else (buttonHandler.confirmOnly). Stock's A4VServer only counts the
-// 0x05 keys for its usage data; the processor times taps and holds itself and sends what
-// a key does as a request of its own: a 0x85 plays or stores a preset or is a transport
-// key, a 0x50 is power or an input.
+// soundbarKeys is how the SoundTouch 300 confirms a waiting request (lpm.Keys, ADR 0055): it
+// has no buttons of its own, so its remote is the only way to confirm an update, a reset or
+// the way back to Bose; it needs someone in the room, or an IR blaster in front of the bar.
+// The processor shows a hold only as its store of a preset (0x85), so that hold confirms,
+// and only with the bar switched on.
 type soundbarKeys struct {
-	*buttonHandler
-
-	keyMu sync.Mutex             // orders the edges; taken before the handler's mu
-	lost  map[string]*time.Timer // per key down: takes it as released after soundbarKeyLost
+	confirm *deviceConfirm
+	log     *slog.Logger
 }
 
-// soundbarKeyLost is how long a key of the processor may stay down before soundbarKeys
-// takes it as released. A release the processor never sent, or the handler dropped, would
-// otherwise keep the keys confirming, and every 0x85 dropped, until that key came again.
-// It is well past a confirming hold and the processor's own hold to store.
-const soundbarKeyLost = 10 * time.Second
+// Waiting says whether a request waits for a confirmation.
+func (k soundbarKeys) Waiting() bool { return k.confirm.waiting() != 0 }
 
-func newSoundbarKeys(sp keyActor, keys *speakerKeys, log *slog.Logger) *soundbarKeys {
-	h := newButtonHandler(sp, keys, log)
-	h.confirms = true
-	h.confirmOnly = true
-
-	return &soundbarKeys{buttonHandler: h, keyMu: sync.Mutex{}, lost: map[string]*time.Timer{}}
-}
-
-// Key hands a key of the processor to the handler, with its producer for the log of a
-// confirming hold.
-func (k *soundbarKeys) Key(index int, pressed bool, action string, producer uint32) {
-	k.keyMu.Lock()
-	defer k.keyMu.Unlock()
-
-	k.key(index, pressed, action, producer)
-}
-
-// key is Key with keyMu held: the edges and the releases taken for lost ones reach the
-// handler one at a time, in order, so a taken release cannot let go of a newer press.
-//
-//nolint:revive // Key's signature
-func (k *soundbarKeys) key(index int, pressed bool, action string, producer uint32) {
-	if timer := k.lost[action]; timer != nil {
-		timer.Stop()
-		delete(k.lost, action)
+// Confirm confirms the waiting request with key held on the remote.
+func (k soundbarKeys) Confirm(key string) bool {
+	if !k.confirm.held(k.confirm.waiting()) {
+		return false
 	}
 
-	if pressed {
-		var timer *time.Timer
+	k.log.Info("button confirmed a request", "key", key, "by", "soundbar remote")
 
-		timer = time.AfterFunc(soundbarKeyLost, func() {
-			k.keyMu.Lock()
-			defer k.keyMu.Unlock()
-
-			if k.lost[action] != timer {
-				return
-			}
-
-			k.log.Warn("soundbar key release never came; taken as released", "key", action, "after", soundbarKeyLost)
-			k.key(index, false, action, producer)
-		})
-		k.lost[action] = timer
-	}
-
-	k.handleFrom(index, pressed, action, []any{"producer", producer})
+	return true
 }
 
 // resumesAfterBarReboot says whether profile plays what played again after the refusal path's
@@ -126,5 +78,5 @@ func wireSoundbar(
 		StartADAPTiQ: bar.StartADAPTiQ,
 		PickInput:    bar.PickInput,
 	})
-	goSafe("lpm", func() { bar.Run(ctx, speaker, newSoundbarKeys(speaker, keys, log), log) })
+	goSafe("lpm", func() { bar.Run(ctx, speaker, soundbarKeys{confirm: keys.confirm, log: log}, log) })
 }

@@ -449,7 +449,7 @@ const pt: Messages = {
   pressToConfirm:
     'Mantenha pressionado um botão do alto-falante (não o volume) por dois segundos para confirmar',
   pressToConfirmRemote:
-    'Mantenha pressionado um botão do controle remoto (não o volume) por dois segundos para confirmar',
+    'Ligue a barra e mantenha pressionado um botão de predefinição do controle remoto por cerca de três segundos',
   pressConfirmed: 'Confirmado',
   pressExpired: 'O tempo acabou, tente novamente',
   loading: 'Carregando…',

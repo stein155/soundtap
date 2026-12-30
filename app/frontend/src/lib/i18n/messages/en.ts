@@ -437,7 +437,8 @@ const en = {
   noOtherSpeakers: 'No other SoundTap speakers found on this network.',
   actionRefused: '{name} refused that',
   pressToConfirm: 'Hold a button on the speaker, not volume, for two seconds to confirm',
-  pressToConfirmRemote: 'Hold a key on the remote, not volume, for two seconds to confirm',
+  pressToConfirmRemote:
+    'Switch the soundbar on, then hold a preset key on its remote for about three seconds',
   pressConfirmed: 'Confirmed',
   pressExpired: 'Time ran out, try again',
   loading: 'Loading…',

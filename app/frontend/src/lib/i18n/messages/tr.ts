@@ -439,7 +439,7 @@ const tr: Messages = {
   pressToConfirm:
     'Onaylamak için hoparlördeki bir düğmeyi (ses düğmesi değil) iki saniye basılı tutun',
   pressToConfirmRemote:
-    'Onaylamak için uzaktan kumandadaki bir düğmeyi (ses düğmesi değil) iki saniye basılı tutun',
+    'Ses çubuğunu açın, ardından uzaktan kumandadaki bir ön ayar düğmesini yaklaşık üç saniye basılı tutun',
   pressConfirmed: 'Onaylandı',
   pressExpired: 'Süre doldu, yeniden deneyin',
   loading: 'Yükleniyor…',

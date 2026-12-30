@@ -67,17 +67,19 @@ That check prevents misrouting; it is not authentication. Signed updates are
   stays the chord's.
 - **Which keys.** The ST10's and ST20's keypad and the Wireless Link's two buttons confirm. Their
   IR remote never does: a confirmation stands for someone at the speaker, and a remote works from
-  the next room. The SoundTouch 300 has no buttons of its own, so the keys its soundbar processor
-  reports from its remote confirm, and soundtapd logs the producer of every confirming hold;
-  refusing them would leave a production ST300 unable to install an upload, reset or go back
-  to Bose. Those keys do nothing else. Stock's A4VServer only counts the key frames (op
-  `0x05`) for its usage data: the processor times taps and holds itself and sends what a key
-  does as a request of its own, to play or store a preset or act as a transport key (op
-  `0x85`), or to switch power or the input (op `0x50`). While a request waits, and while the
-  key that holds for it or a key swallowed meanwhile is down, also after it confirmed and for
-  a second after its release, soundtapd drops the processor's `0x85` requests too. A key the
-  processor never reports let go counts as let go after 10 s, so a lost release cannot keep
-  the requests dropped.
+  the next room. The SoundTouch 300 has no buttons of its own, so its remote confirms through
+  the soundbar processor; refusing it would leave a production ST300 unable to install an
+  upload, reset or go back to Bose. The processor sends one key frame (op `0x05`) per key, when
+  it is let go, and never a press or a hold, also for a key held three seconds. Stock's
+  A4VServer only counts those frames for its usage data: with the bar on, the processor times
+  taps and holds itself and sends what a key does as a request of its own, to play or store a
+  preset or act as a transport key (op `0x85`), or to switch power or the input (op `0x50`).
+  The only sign of a hold is its preset store, which came 0.6 s before the release of a hold of
+  about three seconds. So with a request waiting, that store confirms it and stores nothing,
+  and every other request does nothing. In standby the processor sends no `0x85` at all, so soundtapd plays a preset whose
+  key comes then, which wakes the speaker, and drops a request for that key, or any store,
+  that comes in the five seconds after; with a request waiting a key in standby does nothing,
+  as nothing there tells a tap from a hold.
 - **One waits, the newest wins.** A newer dangerous request replaces the waiting one, which fails
   with 409 `confirm_superseded`. A host that repeats a request then only replaces itself, and the
   owner's newest request still gets the lane, so no rate limit is needed. After 60 s a request
@@ -86,8 +88,8 @@ That check prevents misrouting; it is not authentication. Signed updates are
   display asks under CONFIRM what it confirms ("Reset?", "Install?", "Change Wi-Fi?") over "Hold a
   button". The ST300 shows nothing: its lamps belong to the soundbar processor, and no frame the
   link uses or has documented drives them for this. The UI says "Hold a button on the speaker,
-  not volume, for two seconds to confirm", for an ST300 "Hold a key on the remote, not volume, for
-  two seconds to confirm", and tells a browser whose request was replaced.
+  not volume, for two seconds to confirm", for an ST300 "Switch the soundbar on, then hold a preset
+  key on its remote for about three seconds", and tells a browser whose request was replaced.
 - **Root skips the hold.** A one-shot token in `/run/soundtap/confirm-token` (mode 0600), sent as
   `X-SoundTap-Device-Token`, confirms at once and rotates on every use. It needs root on the
   speaker, so on a production image the hold is the only way.
@@ -202,7 +204,8 @@ leaving the close to BlueZ's `DiscoverableTimeout` (the controller keeps answeri
 - `app/cmd/soundtapd/confirm.go`: `deviceConfirm` (the lane, the token, the panel text) and
   `confirmHold`; `app/cmd/soundtapd/buttons.go:buttonHandler.confirmPressed` times the hold and
   `app/cmd/soundtapd/buttons.go:buttonHandler.adopt` takes a key already down;
-  `app/cmd/soundtapd/soundbar.go:newSoundbarKeys` marks the ST300's processor keys as confirming.
+  `app/cmd/soundtapd/soundbar.go:soundbarKeys` confirms for the ST300, and
+  `app/internal/lpm/remote.go:Remote.content` takes the processor's preset store as the hold.
 - `app/internal/bluez/agent.go`: `Agent.Pair`, `Agent.tick` (the close), `bluez.PairWindow`;
   `os/overlay/etc/bluetooth/main.conf` keeps BlueZ's timeouts at 0.
 - `app/internal/web/debug.go:debugBundle`, `app/internal/web/support.go:supportArchive`,

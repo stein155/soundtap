@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -419,76 +418,6 @@ func TestRemoteKeysDoNotConfirm(t *testing.T) {
 		}
 	})
 }
-
-// On the SoundTouch 300 a key from the processor, whatever its producer, confirms when held:
-// the bar's buttons and its remote's are not told apart yet. The rules of the panel hold, a
-// short press confirms nothing and the confirming key does nothing else, and every hold logs
-// the producer so the bar's value can be read off.
-func TestSoundbarKeysConfirm(t *testing.T) {
-	t.Parallel()
-
-	synctest.Test(t, func(t *testing.T) {
-		conf := testConfirmer(t)
-
-		var (
-			logged strings.Builder
-			mu     sync.Mutex
-		)
-
-		actor := &fakeActor{mu: sync.Mutex{}, keys: nil, stored: nil, storable: true, storeErr: nil}
-		shared := testKeys(conf)
-		handler := newSoundbarKeys(actor, shared, slog.New(slog.NewTextHandler(writerFunc(func(b []byte) (int, error) {
-			mu.Lock()
-			defer mu.Unlock()
-
-			return logged.Write(b)
-		}), nil)))
-		done := wait(conf, "POST /api/core-update")
-
-		handler.Key(0x41, true, "PRESET_1", 7) // a short press
-		time.Sleep(confirmHold / 2)
-		handler.Key(0x41, false, "PRESET_1", 7)
-		time.Sleep(confirmHold)
-		synctest.Wait()
-
-		if ok, _ := answered(done); ok {
-			t.Fatal("a short press from the processor confirmed the request")
-		}
-
-		for _, producer := range []uint32{7, 9} {
-			handler.Key(0x4c, true, "POWER", producer) // held
-			time.Sleep(confirmHold)
-			synctest.Wait()
-			handler.Key(0x4c, false, "POWER", producer)
-
-			ok, err := answered(done)
-			if !ok || err != nil {
-				t.Fatalf("producer %d: answered=%v err=%v, want the hold to confirm", producer, ok, err)
-			}
-
-			mu.Lock()
-			line := logged.String()
-			mu.Unlock()
-
-			named := strings.Contains(line, "producer="+strconv.Itoa(int(producer)))
-			if !strings.Contains(line, "button confirmed a request") || !named {
-				t.Fatalf("producer %d: log %q does not name the producer of the confirming hold", producer, line)
-			}
-
-			if producer == 7 {
-				done = wait(conf, "POST /api/factory-reset")
-			}
-		}
-
-		if keys, stored := actor.snapshot(); len(keys) != 0 || len(stored) != 0 {
-			t.Fatalf("keys=%v stored=%v, want nothing from the processor's keys while requests waited", keys, stored)
-		}
-	})
-}
-
-type writerFunc func([]byte) (int, error)
-
-func (f writerFunc) Write(b []byte) (int, error) { return f(b) }
 
 // A newer request replaces the waiting one, which gets ErrConfirmSuperseded; the hold
 // then confirms the newer one. A host that repeats a request cannot keep the owner's out.

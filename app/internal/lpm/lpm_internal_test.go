@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
-	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -399,19 +398,18 @@ func TestLPMKeyAndContent(t *testing.T) {
 	for _, test := range []struct {
 		code, state uint32
 		key         string
-		pressed, ok bool
+		ok          bool
 	}{
-		{0x43, 0, "PRESET_3", true, true},
-		{0x43, 1, "PRESET_3", false, true},
-		{0x4c, 0, "POWER", true, true},
-		{0x55, 2, "PLAY", false, true},
-		{0x43, 3, "", false, false}, // held: the handler times holds itself
-		{0x43, 8, "", false, false}, // invalid to stock
-		{0x30, 0, "", true, false},  // a key SoundTap has no use for
+		{0x43, 1, "PRESET_3", true}, // the remote's one frame, at the release
+		{0x55, 2, "PLAY", true},
+		{0x43, 0, "", false}, // a press: never seen from the ST300's remote
+		{0x43, 3, "", false}, // held: stock only counts it
+		{0x43, 8, "", false}, // invalid to stock
+		{0x30, 1, "", false}, // a key SoundTap has no use for
 	} {
-		k, pressed, ok := lpmKeyOf(key(test.code, test.state))
-		if k != test.key || pressed != test.pressed || ok != test.ok {
-			t.Errorf("key %#x state %d: %q %v %v", test.code, test.state, k, pressed, ok)
+		k, ok := lpmKeyOf(key(test.code, test.state))
+		if k != test.key || ok != test.ok {
+			t.Errorf("key %#x state %d: %q %v", test.code, test.state, k, ok)
 		}
 	}
 
@@ -1191,7 +1189,7 @@ func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, [
 	t.Helper()
 
 	return &session{
-		l: New(t.TempDir(), "test"), spk: spk, keys: nil, log: slog.New(slog.DiscardHandler), send: send,
+		l: New(t.TempDir(), "test"), spk: spk, remote: nil, log: slog.New(slog.DiscardHandler), send: send,
 		fromLPM: atomic.Int64{}, barMute: atomic.Int32{}, bar: atomic.Int64{}, external: atomic.Int64{},
 		quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
 		base: time.Now(), lastFrame: atomic.Int64{}, silenceBeat: atomic.Int64{}, writing: atomic.Int64{},
@@ -1266,119 +1264,6 @@ func TestLPMOutputLatency(t *testing.T) {
 
 	if got := link.OutputLatency(); got != 70*time.Millisecond {
 		t.Fatalf("0 and out-of-range reports must not count, a new one must: %v, want 70 ms", got)
-	}
-}
-
-// confirmingKeys is a Keys whose keys belong to a confirmation while confirming is set.
-type confirmingKeys struct{ confirming atomic.Bool }
-
-func (*confirmingKeys) Key(int, bool, string, uint32) {}
-
-func (k *confirmingKeys) Confirming() bool { return k.confirming.Load() }
-
-// edgeKeys records the key edges handed to it.
-type edgeKeys struct{ edges []string }
-
-func (k *edgeKeys) Key(_ int, pressed bool, action string, _ uint32) {
-	k.edges = append(k.edges, fmt.Sprint(action, " ", pressed))
-}
-
-func (*edgeKeys) Confirming() bool { return false }
-
-// The state of a 0x05 key frame, as stock's A4VServer maps it onto Bose's key states: 0 is
-// the press, 1 and 2 the release, 3 to 7 the hold, and above that invalid. SoundTap read 1
-// as a second press and 3 as the release, so a tap of the bar's remote never let its key
-// go: the hold stored the preset, and a confirming hold stayed down (2026-12-30).
-func TestLPMKeyStates(t *testing.T) {
-	t.Parallel()
-
-	keys := &edgeKeys{edges: nil}
-
-	for state := range uint32(9) {
-		frame := make([]byte, lpmFrameLen)
-		frame[1] = lpmKey
-		binary.BigEndian.PutUint32(frame[0x08:], 2)
-		binary.BigEndian.PutUint32(frame[0x10:], 0x42)
-		binary.BigEndian.PutUint32(frame[0x14:], state)
-		KeyFrames(nil, keys, slog.New(slog.DiscardHandler), frame)
-	}
-
-	if want := []string{"PRESET_2 true", "PRESET_2 false", "PRESET_2 false"}; !slices.Equal(keys.edges, want) {
-		t.Fatalf("edges %q, want %q", keys.edges, want)
-	}
-}
-
-// The ST300's processor sends a content request next to the key's 0x05: preset 2 held on the
-// remote to confirm a request played preset 2 at once (2026-12-30). While the keys belong to
-// a confirmation, a play, store or transport request does nothing; otherwise it acts as before.
-func TestLPMContentWaitsForTheConfirmation(t *testing.T) {
-	t.Parallel()
-
-	ctx := t.Context()
-	spk := speakerstate.New()
-	keys := &confirmingKeys{confirming: atomic.Bool{}}
-	log := slog.New(slog.DiscardHandler)
-
-	_ = spk.Select(ctx, "TUNEIN", "", "/station/s6712", "Radio 2", "", "")
-
-	stored, err := spk.StoreCurrentAsPreset("PRESET_2")
-	if !stored || err != nil {
-		t.Fatalf("stored=%v err=%v", stored, err)
-	}
-
-	_ = spk.Select(ctx, "TUNEIN", "", "/station/s6707", "Radio 1", "", "")
-
-	request := func(what byte, n uint32) []byte {
-		frame := lpmFrame(lpmModule, lpmContent, binary.BigEndian.AppendUint32(nil, n))
-		frame[2] = what
-
-		return frame
-	}
-	preset1 := func() string {
-		presets, _ := spk.Presets(ctx)
-		for _, p := range presets {
-			if p.Slot == 1 {
-				return p.Location
-			}
-		}
-
-		return ""
-	}
-
-	keys.confirming.Store(true)
-
-	before := spk.StatusSnapshot()
-
-	KeyFrames(spk, keys, log, request(lpmContentPlay, 2))
-	KeyFrames(spk, keys, log, request(lpmContentStore, 1))
-	KeyFrames(spk, keys, log, request(lpmContentTransport, 0))
-
-	if after := spk.StatusSnapshot(); after.Selection != before.Selection || after.PlayStatus != before.PlayStatus {
-		t.Fatalf("while confirming: %+v, was %+v", after, before)
-	}
-
-	if loc := preset1(); loc != "" {
-		t.Fatalf("while confirming, preset 1 stored %q", loc)
-	}
-
-	keys.confirming.Store(false)
-	KeyFrames(spk, keys, log, request(lpmContentStore, 1))
-	KeyFrames(spk, keys, log, request(lpmContentPlay, 2))
-
-	if loc := preset1(); loc != "/station/s6707" {
-		t.Fatalf("preset 1 %q, want the store to act with nothing to confirm", loc)
-	}
-
-	if after := spk.StatusSnapshot(); after.Selection == before.Selection {
-		t.Fatal("preset 2 did not play with nothing to confirm")
-	}
-
-	playing := spk.StatusSnapshot().PlayStatus
-
-	KeyFrames(spk, keys, log, request(lpmContentTransport, 0))
-
-	if after := spk.StatusSnapshot(); after.PlayStatus == playing {
-		t.Fatalf("STOP left %s with nothing to confirm", playing)
 	}
 }
 

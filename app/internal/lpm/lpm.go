@@ -63,9 +63,11 @@ import (
 //     input, or another input it then shows as the product's source.
 //
 //   - Op 0x05 is a key from the bar's buttons or remote: key at byte 0x10, state at
-//     0x14 (0 pressed, 1-2 released, 3-7 held), producer at 0x08. Stock only counts these
-//     for its usage data; what a key does comes as a 0x85 or a 0x50. Volume never comes
-//     this way either: the processor applies it and reports 0xb0.
+//     0x14, producer at 0x08 (the remote is 2). The ST300's remote sends one per key, state
+//     1, when the key is let go, also after a hold of three seconds, and never a press or a
+//     held state (2026-12-30). Stock only counts these for its usage data; what a key does
+//     comes as a 0x85 or a 0x50, except in standby (Remote.key). Volume never comes this
+//     way either: the processor applies it and reports 0xb0.
 //
 //   - Op 0x85 is a content request: argument byte 2 says what, the u32 at 4 which one.
 //     0 plays preset n, 1 stores the current item as preset n, 3 is transport.
@@ -321,15 +323,16 @@ func shiftOffsets(offsets []int, drop int) []int {
 	return offsets
 }
 
-// Keys takes the keys the processor reports: its buttons' and its remote's.
+// Keys is the confirmation of a waiting request (ADR 0055) that the processor's keys can
+// give: the SoundTouch 300 has no buttons of its own, so its remote is the only way there.
 type Keys interface {
-	// Key is one edge of the key at index; producer is the processor's input that sent it,
-	// for the log of a confirming hold.
-	Key(index int, pressed bool, action string, producer uint32)
-	// Confirming says whether the keys belong to a confirmation: a request waits for a
-	// hold, or a key that confirmed one or was swallowed meanwhile is still down. The
-	// processor's own preset and transport requests (0x85) then do nothing.
-	Confirming() bool
+	// Waiting says whether a request waits for a confirmation. The processor's keys then
+	// do nothing else.
+	Waiting() bool
+	// Confirm confirms the waiting request, and reports whether one waited: key was held
+	// on the remote until the processor stored it as a preset (0x85), the one sign of a
+	// hold the processor gives.
+	Confirm(key string) bool
 }
 
 // Run opens the link and keeps it until ctx ends: it answers the processor, follows the
@@ -354,12 +357,12 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 	// until the process exits, so a restart of soundtapd leaves it unanswered only for the
 	// new one's start, not for the old one's shutdown too.
 	sess := &session{
-		l:    l,
-		spk:  spk,
-		keys: keys,
-		log:  log,
-		base: time.Now(),
-		act:  newActivation(),
+		l:      l,
+		spk:    spk,
+		log:    log,
+		remote: NewRemote(spk, keys, log),
+		base:   time.Now(),
+		act:    newActivation(),
 	}
 	sess.send = func(what string, frame []byte) {
 		log.Debug("lpm send", "what", what, "frame", hex.EncodeToString(frame))
@@ -397,11 +400,11 @@ func (l *Link) Run(ctx context.Context, spk *speakerstate.Speaker, keys Keys, lo
 // session is one run of the link: what the module knows of the processor while it talks
 // to it. Its methods take the run's context.
 type session struct {
-	l    *Link
-	spk  *speakerstate.Speaker
-	keys Keys
-	log  *slog.Logger
-	send func(what string, frame []byte)
+	l      *Link
+	spk    *speakerstate.Speaker
+	log    *slog.Logger
+	remote *Remote // the key queue's frames; the handler's alone
+	send   func(what string, frame []byte)
 
 	// fromLPM is the level just taken over from the processor: that one change is not
 	// sent back.
@@ -699,7 +702,7 @@ func lpmPlaysOwn(status *speakerstate.StatusSnapshot) bool {
 // queue drops it, as the processor must never wait for the module's other work. Key frames
 // go to a queue of their own, lpmKeyQueue deep, so a release is not lost behind a busy
 // handler; only a handler stuck through that many keys loses one. Content requests (0x85)
-// share it, so a store sent while a key is down is never handled after that key's release.
+// share it, so a key and its request are handled in the order the processor sent them.
 func (s *session) read(ctx context.Context, frame []byte, queue, keys chan<- []byte) {
 	s.lastFrame.Store(s.mono())
 
@@ -790,7 +793,7 @@ func (s *session) frame(ctx context.Context, frame []byte) {
 	case lpmActivated:
 		s.activated(frame)
 	case lpmKey, lpmContent:
-		KeyFrames(s.spk, s.keys, s.log, frame)
+		s.remote.Frame(frame)
 	case lpmVolumeInfo:
 		link.noteOutputLatency(frame, s.log)
 		s.volumeInfo(ctx, frame)
@@ -865,44 +868,6 @@ func (s *session) activated(frame []byte) {
 	status := binary.BigEndian.Uint32(frame[lpmPayloadAt+2*lpmWord:])
 	s.act.answer(src, status)
 	s.log.Info("lpm processor activated", "source", src, "status", status)
-}
-
-// KeyFrames hands the frames of the key queue, 0x05 keys and 0x85 content requests, to keys
-// and spk in their order: the link's handler for those frames, and a test's replay of a
-// capture of the bar's remote.
-func KeyFrames(spk *speakerstate.Speaker, keys Keys, log *slog.Logger, frames ...[]byte) {
-	for _, frame := range frames {
-		switch frame[1] {
-		case lpmKey:
-			lpmKeyEvent(keys, frame)
-		case lpmContent:
-			content(spk, keys, log, frame)
-		default:
-			// Not a frame of the key queue.
-		}
-	}
-}
-
-// content takes a 0x85: play or store a preset, or a transport key. The processor sends
-// one for a tap just after the key's release and one for a hold, and stock acts on these
-// alone: while the keys belong to a confirmation it does nothing, as the key itself does
-// nothing then.
-func content(spk *speakerstate.Speaker, keys Keys, log *slog.Logger, frame []byte) {
-	switch key, store := lpmContentOf(frame); {
-	case key != "" && keys.Confirming():
-		log.Info("lpm content request ignored: the keys confirm a request", "key", key, "store", store)
-	case store:
-		_, err := spk.StoreCurrentAsPreset(key)
-		if err != nil {
-			log.Error("lpm store preset", "key", key, "err", err)
-		}
-	case key != "":
-		// A key of the bar's remote, as a key pressed on any other speaker: a preset
-		// picked there ends a group's standby.
-		spk.ApplyKey(key)
-	default:
-		// Nothing SoundTap acts on.
-	}
 }
 
 // volumeInfo takes a 0xb0: the bar's remote or the TV changed the volume or the mute, and

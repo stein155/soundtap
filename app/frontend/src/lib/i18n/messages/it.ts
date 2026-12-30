@@ -445,7 +445,7 @@ const it: Messages = {
   pressToConfirm:
     'Tieni premuto per due secondi un tasto del diffusore (non il volume) per confermare',
   pressToConfirmRemote:
-    'Tieni premuto per due secondi un tasto del telecomando (non il volume) per confermare',
+    'Accendi la soundbar, poi tieni premuto un tasto preset del telecomando per circa tre secondi',
   pressConfirmed: 'Confermato',
   pressExpired: 'Tempo scaduto, riprova',
   loading: 'Caricamento…',

@@ -15,8 +15,8 @@ export function useWaits(): readonly PressWait[] {
   return waits;
 }
 
-// What to ask for. The SoundTouch 300 has no buttons of its own: there it is a key on its remote
-// (soundtapd's soundbarKeys).
+// What to ask for. The SoundTouch 300 has no buttons of its own: there it is a preset held on its
+// remote with the soundbar on, as the soundbar shows a hold only then (soundtapd's lpm.Remote).
 export function useAsking(speaker: string): I18nKey {
   const settings = useSpeakerResource('settings', speaker);
   useEffect(() => {

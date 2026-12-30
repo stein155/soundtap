@@ -443,7 +443,7 @@ const pl: Messages = {
   pressToConfirm:
     'Aby potwierdzić, przytrzymaj przez dwie sekundy przycisk na głośniku (nie głośność)',
   pressToConfirmRemote:
-    'Aby potwierdzić, przytrzymaj przez dwie sekundy przycisk na pilocie (nie głośność)',
+    'Włącz soundbar, a potem przytrzymaj przez około trzy sekundy przycisk ustawienia wstępnego na pilocie',
   pressConfirmed: 'Potwierdzono',
   pressExpired: 'Czas minął, spróbuj ponownie',
   loading: 'Wczytywanie…',
