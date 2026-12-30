@@ -580,3 +580,39 @@ func TestScrubSkipsLinesWithoutAMatch(t *testing.T) {
 		t.Errorf("scrub of %d bytes allocated %d bytes, want at most four times the text", len(text), allocated)
 	}
 }
+
+// TestJoinSpansCopiesEachLineOnce guards joinSpans on indented JSON, where every member line
+// starts with a quote and so joins the line before it: adding the lines one at a time copied
+// the span for every line, which on a big health.json is far more than a speaker's memory.
+//
+//nolint:paralleltest // MemStats counts what every goroutine allocates
+func TestJoinSpansCopiesEachLineOnce(t *testing.T) {
+	var doc strings.Builder
+
+	doc.WriteString("{\n")
+
+	for i := range 4000 {
+		fmt.Fprintf(&doc, "  \"member%04d\": %d,\n", i, i)
+	}
+
+	doc.WriteString("}\n")
+
+	text := doc.String()
+	lines := cutLines(text)
+
+	var before, after runtime.MemStats
+
+	runtime.ReadMemStats(&before)
+
+	joined := lines.joinSpans()
+
+	runtime.ReadMemStats(&after)
+
+	if got := strings.Join(joined, ""); got != text {
+		t.Fatal("joinSpans changed the text")
+	}
+
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > uint64(4*len(text)) {
+		t.Errorf("joinSpans of %d bytes allocated %d bytes, want at most four times the text", len(text), allocated)
+	}
+}

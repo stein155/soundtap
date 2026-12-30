@@ -121,13 +121,17 @@ type bundleMade struct {
 	err  error
 }
 
+// bundleMaxTime bounds making one bundle; a SoundTouch 10 took some 25 s before scrub
+// only looked at the lines that can hold a match.
+const bundleMaxTime = 2 * time.Minute
+
 // errBundleNotMade is what the waiting requests get when making the bundle panicked.
 var errBundleNotMade = errors.New("the support bundle was not made")
 
 // get returns the bundle being made of its kind, or makes one. It returns ctx's error when
 // ctx ends while it waits for another request's bundle. A bundle is made for whoever waits
-// for it, so makeIt's context does not end when the first client goes away; the steps that
-// wait keep their own timeouts.
+// for it, so makeIt's context does not end when the first client goes away; it ends after
+// bundleMaxTime instead, so a step that hangs cannot hold every later bundle back.
 func (f *bundleFlight) get(ctx context.Context, kind bundleKind, makeIt func(context.Context) bundleMade) (
 	bundleMade, error,
 ) {
@@ -158,7 +162,10 @@ func (f *bundleFlight) get(ctx context.Context, kind bundleKind, makeIt func(con
 	f.making.Lock()
 	defer f.making.Unlock()
 
-	call.made = makeIt(context.WithoutCancel(ctx))
+	makeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bundleMaxTime)
+	defer cancel()
+
+	call.made = makeIt(makeCtx)
 
 	return call.made, nil
 }

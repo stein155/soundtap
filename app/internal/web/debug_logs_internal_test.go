@@ -182,7 +182,11 @@ func TestBundleFlightWaiterLeaves(t *testing.T) {
 	release, started := make(chan struct{}), make(chan struct{})
 
 	go func() {
-		_, _ = flight.get(context.Background(), bundleText, func(context.Context) bundleMade {
+		_, _ = flight.get(context.Background(), bundleText, func(ctx context.Context) bundleMade {
+			if _, ok := ctx.Deadline(); !ok {
+				t.Error("a bundle is made without a time limit, so a hung step holds every later one")
+			}
+
 			close(started)
 			<-release
 

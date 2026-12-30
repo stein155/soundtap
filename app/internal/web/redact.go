@@ -470,19 +470,23 @@ func (l scrubLines) each(need func(string) bool, scrub func(string) string) {
 // ':' or '=', or the quote of ssidQuoted.
 func (l scrubLines) joinSpans() scrubLines {
 	out := make(scrubLines, 0, len(l))
+	start := 0 // the first line of the span being gathered, joined once it ends
 
 	var last byte // the last character so far that is not white space
 
 	for i, line := range l {
-		if i > 0 && (last == ':' || last == '=' || spanStarts(l[i:])) {
-			out[len(out)-1] += line
-		} else {
-			out = append(out, line)
+		if i > 0 && last != ':' && last != '=' && !spanStarts(l[i:]) {
+			out = append(out, strings.Join(l[start:i], ""))
+			start = i
 		}
 
 		if c := lastNonSpace(line); c != 0 {
 			last = c
 		}
+	}
+
+	if len(l) > 0 {
+		out = append(out, strings.Join(l[start:], ""))
 	}
 
 	return out
