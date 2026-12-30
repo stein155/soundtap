@@ -60,11 +60,13 @@ IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 # A pull request or issue of the private repository: "#2292", "(#1668)". A fragment link
 # ("](#x)"), an HTML entity ("&#160;") or "owner/repo#12" is not one.
 PR_REF = re.compile(r"(?<![\w/&#\]])(?<!\]\()#(\d{2,5})\b(?!-)")
-# A commit cited as evidence: after a word that names one, in parentheses, or before a date as
-# the release checklist's cells once held them ("4e5fa7f7 2026-11-17").
+# A commit cited as evidence: after a word that names one ("alpha build of 4e5fa7f7"), before
+# a build ("4e5fa7f7 development build"), in parentheses, or before a date as the release
+# checklist's cells once held them ("4e5fa7f7 2026-11-17").
 HEX = r"`?([0-9a-f]{7,40})`?"
 COMMIT_REFS = (
-    re.compile(r"\b(?i:commits?|builds?|candidate|main|since)`?\s+" + HEX + r"(?![\w])"),
+    re.compile(r"\b(?i:commits?|builds?(?: of)?|candidate|main|since)`?\s+" + HEX + r"(?![\w])"),
+    re.compile(r"(?<![\w:])" + HEX + r"\s+(?i:(?:development|alpha|production)\s+)?builds?\b"),
     re.compile(r"\(" + HEX + r"[,)]"),
     re.compile(r"(?<![\w:])" + HEX + r",? 20\d\d-\d\d-\d\d"),
 )
@@ -232,6 +234,10 @@ class PublicTreeTest(unittest.TestCase):
                                       "#address-cells = <1>;\n# from owner/repo#12\n"), [])
         self.assertEqual(history_refs("# Fixed in #2292; see commit 4e5fa7f7.\n"),
                          ["#2292", "4e5fa7f7"])
+        # A build named by its commit, in either word order; a build named by its sum is fine.
+        self.assertEqual(history_refs("pass 4e5fa7f7 development build sha256:1a2b3c4d 2026-12-29, "
+                                      "on the alpha build of 5d6e7f80"), ["4e5fa7f7", "5d6e7f80"])
+        self.assertEqual(history_refs("the alpha build sha256:5d6e7f80, development build sha256:1a2b3c4d"), [])
         # A placeholder MAC or serial is not the maintainer's.
         self.assertEqual(owner_identifiers("02:00:00:a1:b2:30 SERIAL0000000010A"), [])
 

@@ -225,19 +225,15 @@ class ReleaseChecklistTest(unittest.TestCase):
                 self.assertIn("RELEASE APPROVAL REJECT: ", done.stderr)
                 self.assertNotIn("RELEASE APPROVAL OK", done.stdout)
 
-    def test_the_hardware_tests_rows_not_tested_are_well_formed(self) -> None:
-        """Every cell of the real checklist that is not tested names 1.0.0 or 1.0, a date, a reason and a risk."""
+    def test_the_hardware_tests_accept_no_row_untested(self) -> None:
+        """The real checklist accepts no cell untested; the made-up rows above prove the form and the refusals."""
         text = (ROOT / "docs/hardware/hardware-test.md").read_text()
         passed = re.sub(r"\| open[^|]*", "| 1.0.0 sha256:1a2b3c4d 2026-12-30 ", text)
-        rows = {(c.model, c.row.split(",")[0].split(":")[0]) for c in ra.validate_checklist(passed, "1.0.0")}
-        self.assertEqual(rows, {("st20", "ST20 boot frame (ADR 0131)"), ("st20", "ST20 panel screens"),
-                                *((m, "Newer SoundTap release from the Updates page") for m in ra.MODELS)})
-        # Only the measured frame rate stays accepted: the log of the panel's transfers is checked.
+        self.assertEqual(ra.validate_checklist(passed, "1.0.0"), [])
+        self.assertNotIn("not tested for", "\n".join(ra.checklist_rows(text)))
+        # The panel's transfers are checked through its log row, not accepted untested.
         log = [ra.cells(r) for r in ra.checklist_rows(text) if "`oled: SPI transfer failed`" in r]
         self.assertEqual([r[3] for r in log], ["open"])
-        # The update from the candidate to a newer release is accepted for 1.0.0, not for 1.0.1.
-        with self.assertRaisesRegex(ValueError, "Newer SoundTap release.*not for this release \\(1.0.1\\)"):
-            ra.validate_checklist(passed, "1.0.1")
 
 
 class SignReleaseTests(unittest.TestCase):
