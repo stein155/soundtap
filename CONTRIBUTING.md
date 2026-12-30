@@ -412,7 +412,7 @@ read-only hardware evidence for that model exists.
 - The WLA's module, kernel and boot chain with its own device tree; soundtapd speaks the soundbar
   processor (LPM) protocol on UART0 ([ADR 0109](docs/decisions/0109-st300-soundbar-processor-link.md)).
 - Never send a line for the processor's console (op `0x09`), and never send LPM op `0x08` (a
-  reboot of the whole bar, module included) except in two cases, by the owner's decision:
+  reboot of the whole bar, module included) except in two cases, by the maintainer's decision:
   `rebootBar` after two minutes of processor silence, and once per run when the processor
   refused the module's source while it plays; both at most once an hour and never again
   while the last one brought no answer (the `lpm-reboot` mark on `/mnt/nv`, which then blocks

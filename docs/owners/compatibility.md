@@ -40,7 +40,8 @@ approve it:
   your router was off. Once the speaker has been on your network after switching on, a later
   outage does not send it back.
 - After going back, a SoundTouch 30 Series I or II can be off the network for about 12 minutes while
-  Bose's software updates the network chip. Leave it powered, then set up Wi-Fi again in the Bose app.
+  Bose's software updates the network chip. Leave it powered; it should then join the Wi-Fi network
+  Bose's software was on before, and only a changed network needs setting up again in the Bose app.
   Nobody has tried this on a SoundTouch 30 yet; it is what a SoundTouch 20 does.
 
 Tell us how it went, good or bad, with a

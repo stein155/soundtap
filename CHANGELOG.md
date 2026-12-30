@@ -45,6 +45,11 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   mixed WPA2/WPA3 network joins over WPA2.
 - Spotify Connect needs Spotify Premium, and Spotify can refuse a search from the speaker; the
   speaker's page then offers Spotify's own search.
+- SoundTouch 20: AirPlay takes a while to start when you switch to it, and the first Spotify
+  start can stutter briefly. With a queue from a media server, the title and the time of the next
+  track show about 7 seconds before you hear it.
+- SoundTouch 300: when you switch the soundbar off with its remote, the volume the app shows can
+  jump to another level.
 - Not tested for 1.0, with the reason and the risk in the
   [release checklist](https://github.com/stein155/soundtap/blob/main/docs/hardware/hardware-test.md#release-checklist-per-model):
   updating from 1.0.0 to a later release from the Updates page (no later release exists yet; a
@@ -56,7 +61,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Changed since 0.1.0-alpha.57
 
-- USB backup and rescue: every release now carries the rescue tool `soundtap-recovery`, ready to run, as `SoundTap-X.Y.Z-recovery-linux-x64.tar` for a Linux PC and `SoundTap-X.Y.Z-recovery-linux-arm64.tar` for a Raspberry Pi, with `SoundTap-X.Y.Z-recovery.SHA256SUMS` to check the download, its source and its SBOM. On a Mac, the program that talks to the speaker over USB is built from that source. See [Backing up a speaker over USB](docs/owners/usb-backup.md#getting-the-tool).
+- USB backup and rescue: every release now carries the rescue tool `soundtap-recovery`, ready to run, as `SoundTap-X.Y.Z-recovery-linux-x64.tar` for a Linux PC and `SoundTap-X.Y.Z-recovery-linux-arm64.tar` for a Raspberry Pi, with `SoundTap-X.Y.Z-recovery.SHA256SUMS` to check the download, its source and its SBOM. On a Mac, the program that talks to the speaker over USB is built from that source. See [Backing up a speaker over USB](https://github.com/stein155/soundtap/blob/main/docs/owners/usb-backup.md#getting-the-tool).
 - Owner pages, website, web installer and Google Play listing: they no longer call SoundTap alpha software. The page has no login, installing replaces everything on the speaker, and some models are not tested yet; those warnings stay.
 - Apple Home: a speaker in standby keeps its tile with a station to start. Before, the tile could say the controls were not available after the speaker went to standby from AirPlay, was renamed or started up.
 - Spotify: what you start again right after turning the speaker off now plays. Before, it could stay paused without a word, because the speaker finished turning off only after Spotify had already started again.

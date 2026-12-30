@@ -50,3 +50,8 @@ As [ADR 0108](docs/decisions/0108-http-api-compatibility-for-1-0.md) sets out:
 | Latest release | Yes |
 | 0.x: anything older | No; update from the speaker's settings page |
 | From 1.0: the previous minor release | For 90 days after the next minor release, as a patch release |
+
+Every release is signed with SoundTap's release key. Speakers from 1.0.0 on also trust a reserve
+key, kept offline and used for nothing while the release key is in service, so that signed
+updates still reach them if the release key is ever lost or leaked
+([RELEASING.md](RELEASING.md#release-keys)).

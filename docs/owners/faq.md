@@ -133,10 +133,10 @@ Nothing. No account, no subscription, no ads, and nothing to buy.
 ### What can I expect from the project?
 
 SoundTap is a spare-time project for speakers Bose no longer looks after. There is no fixed
-schedule. A release goes out once its build has passed the hardware test on every supported
-model and the maintainer's own speakers have taken it. An alpha, a test version published
-before that hardware test, is offered only to a speaker that already runs an alpha. On the
-Updates page *Update* asks once and then installs it. Security fixes come before other work;
+schedule. A release goes out once its build has passed the hardware test on every model marked
+*Tested on hardware*. An alpha, a test version published before that hardware test, is offered only to a
+speaker that already runs an alpha; a speaker on 1.0.0 or later is offered releases only. On the
+Updates page *Update* asks once and then installs the offered version. Security fixes come before other work;
 [SECURITY.md](../../SECURITY.md) says which versions get them and how fast.
 
 SoundTap builds on Linux, U-Boot, librespot, shairport-sync, Snapcast and other open-source
@@ -202,9 +202,9 @@ confirm the return to Bose and hold a button on the speaker. Then choose *Reboot
 firmware* and hold a button once more: the speaker restarts into Bose's software. No SoundTap
 signature is needed for Bose's file. On a SoundTouch 20 Bose's software then puts its own app back on the network
 processor itself, when it finds another one there; the speaker can be off the network for
-about 12 minutes meanwhile, so leave it powered and wait. Bose then comes back
-without its Wi-Fi network (Bose kept that on the network processor), so you set up Wi-Fi again
-in the Bose app, and it may come back without its presets. A USB stick takes you back too, with
+about 12 minutes meanwhile, so leave it powered and wait. It then joins the Wi-Fi network
+Bose's software was on before SoundTap by itself; set up Wi-Fi again in the Bose app only if
+your network changed since. It may come back without its presets. A USB stick takes you back too, with
 Bose's own update file for your model on a stick as `Update.stu` and the power-on gesture; the
 Wireless Link has no stick route: it goes back with SoundTap's recovery tool over USB
 ([Backing up over USB](usb-backup.md#writing-a-backup-back)). See
@@ -333,6 +333,10 @@ play/pause, skip and the time bar. The volume slider in the AirPlay picker or Co
 and the phone's volume keys set the speaker's volume. On the SoundTouch 20
 it needs SoundTap's own BCO app (ADR 0031), which the install puts on it.
 
+When you stop AirPlay on the sending device, or pick that device itself to play on, the speaker
+goes to standby about 3 seconds later. A pause keeps the speaker on AirPlay for 10 minutes, so
+you can go on where you were.
+
 ### Why no Google Cast or Google Home?
 
 Because it cannot be done honestly.
@@ -445,8 +449,11 @@ along from the app as before ([Can a phone, a TV or a computer play along?](#can
 ### Does my remote work?
 
 The remote works as before on the SoundTouch 10, 20 and 300, including holding a preset to
-store it. On a SoundTouch 300 in standby a preset switches the soundbar on and plays. Teaching the speaker another infrared remote needs a development image with SSH;
-published releases cannot do it yet ([runbook](../../RUNBOOK.md#teaching-the-st10-an-ir-remote)).
+store it, except the thumbs up and down keys on the SoundTouch 10 and 20 remote: they do nothing,
+because no SoundTap source takes a rating. On a SoundTouch 300 in standby a preset switches the
+soundbar on and plays. Teaching the speaker another
+infrared remote needs a development image with SSH; published releases cannot do it
+([runbook](../../RUNBOOK.md#teaching-the-st10-an-ir-remote)).
 
 ### What do the buttons do?
 
@@ -517,7 +524,7 @@ otherwise. Choose another under *Settings → Language*. Translations are a good
 ### How do I report a bug?
 
 Open *Settings → Connection and maintenance → Help and support → Support bundle* and hold a button on the speaker (not volume) for two seconds when the page asks; on a
-SoundTouch 300, switch the soundbar on, then hold a preset key on its remote for about three seconds. The browser saves one ZIP file; attach it to an
+SoundTouch 300, switch the soundbar on, then hold a preset key on its remote for about three seconds. Music keeps playing while the file is made. The browser saves one ZIP file; attach it to an
 [issue](https://github.com/stein155/soundtap/issues/new). Nobody has to log in to the speaker
 (release builds have no SSH), because the file holds what support would otherwise look up there:
 

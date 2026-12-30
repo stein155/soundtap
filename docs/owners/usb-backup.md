@@ -24,12 +24,12 @@ USB-stick route and going back to Bose, see
 - libusb 1.0 and OpenSSL 3 on the computer: `sudo apt install libusb-1.0-0 libssl3` on Debian
   and Raspberry Pi OS (`libssl3t64` on Ubuntu 24.04). Most systems have both already.
 - A plain micro-USB data cable. **Not** an OTG adapter: the speaker has to be the device, the computer the host.
-- About 300 MB of free disk space for the backup, and a few minutes per power cycle: the whole
-  flash takes five rounds of switching the speaker on.
+- About 300 MB of free disk space for the backup, and some time: the tool reads the whole flash
+  in several sessions of a few minutes each.
 
 ## Getting the tool
 
-Every SoundTap release from 1.0.0 on, and every alpha made since 2026-12-30, has these files under **Assets** on its
+Every SoundTap release from 1.0.0 on has these files under **Assets** on its
 [release page](https://github.com/stein155/soundtap/releases), where `X.Y.Z` is the version:
 
 | File | What it is |

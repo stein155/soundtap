@@ -14,7 +14,7 @@ You do not need to download an app. Once SoundTap is on your speaker, open
 > before you start ([step 2](#2-what-you-need)). A speaker that no longer starts at all needs
 > a technical rescue. Read
 > [Going back to Bose](#going-back-to-bose) **before** you start. If returning to Bose matters
-> to you, wait for 1.0, and do not make your only speaker your first test.
+> to you, do not start with your only speaker.
 
 | Step | What it is |
 | --- | --- |
@@ -160,8 +160,7 @@ The speaker stays on your Wi-Fi and downloads SoundTap itself. You do not downlo
 2. Go on with [What happens next](#5-what-happens-next).
 
 > [!NOTE]
-> The update server answers with the newest published SoundTap release. Only while no
-> release is out does it answer with the newest alpha.
+> The update server answers with the newest published SoundTap release.
 
 ## 4. Without internet: upload the file
 
@@ -214,9 +213,9 @@ No cable and no computer are needed: a phone with a browser will do.
 
 Uploading takes about two to three minutes; keep the page open until it answers.
 
-A speaker that is already on your Wi-Fi under Bose's software has the same page at
-`http://<speaker address>:17008/update.html` (a SoundTouch 20 on 27.0.6 accepted it that way);
-then setup mode is not needed.
+A SoundTouch 20 that is already on your Wi-Fi under Bose's software has the same page at
+`http://<speaker address>:17008/update.html`; then setup mode is not needed. On the other models,
+use setup mode.
 
 From a terminal the same upload is one command (on a SoundTouch 20 use `192.168.1.1` instead
 of `192.0.2.1`):
@@ -301,8 +300,8 @@ SoundTouch 20 also joins networks on channel 13 and networks that require protec
 frames. If the speaker does not show up on your network, use its setup network:
 
 **SoundTouch 10 and Wireless Link.** A speaker without Wi-Fi settings opens its own network,
-named after the speaker, for example **`SoundTap ST10 A1B2C3`** (on older builds:
-`SoundTap-Setup`). On a SoundTouch 10 the Wi-Fi light turns amber.
+named after the speaker, for example **`SoundTap ST10 A1B2C3`** (`SoundTap-Setup` when
+that name cannot be used). On a SoundTouch 10 the Wi-Fi light turns amber.
 
 1. Join that network with your phone or laptop.
 2. The setup page opens by itself. If it does not, browse to **http://192.168.42.1**.

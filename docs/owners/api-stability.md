@@ -30,10 +30,6 @@ after a restart. A script that must reach one particular speaker uses `/api/devi
   document, so every route is either documented or explicitly internal. The test covers the list
   of routes, not how a speaker behaves.
 
-## Before the first public release
-
-Until then, routes can change without notice. The promise below starts at 1.0.0.
-
 ## From the first public release (1.0.0)
 
 - Every route in the document is stable within one `api` version: it keeps its path, method and
