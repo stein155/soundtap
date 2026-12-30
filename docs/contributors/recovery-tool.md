@@ -141,6 +141,20 @@ it reads the line, and its next try should find the board in its ROM without a p
 SM2 board; an ST20 boots its NAND unless its pad is held). That is read from the source, not yet
 seen on a speaker.
 
+The bound covers first contact only. Once the host has answered (the loader's first ARP reply,
+well before the first piece), nothing in the RAM U-Boot times the rest of the session: WDT1 is fed
+by U-Boot's own polling loops, and a read session resets by itself only when a `tftpput` fails.
+On 2026-12-30, in more than 40 sessions on a Wireless Link with the 1.0.0 candidate's bundle,
+one backup session stopped right after a piece: the loader attached too late to U-Boot's next gadget,
+that gadget went away again, and from then on the board showed nothing on USB, neither U-Boot's
+gadget nor the ROM, until its power was cut. Why the U-Boot stayed silent is not known. A board
+that stays silent on USB after a session needs a power cut with the cable in, so that its ROM
+takes the next session. Then run the same command again: a backup resumes from the pieces it
+kept, and a write writes its sessions again, which is safe because each one erases and writes
+whole block ranges. A write session's console stays off until its writes and their read-back are
+done, so its gadget only comes back after them; a session lost there has already written, and
+the tool still counts it unconfirmed.
+
 The loader then waits for the ROM until 90 s after it served `u-boot.img` and serves the MLO
 again on the same port, up to three boots in one run, but only while the marker it waits for
 (`DP-end` for a backup, `RU-complete` for a write) is missing and never once U-Boot has asked for
