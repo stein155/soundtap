@@ -413,3 +413,105 @@ func TestPressRacingTheRequestIsTaken(t *testing.T) {
 		}
 	})
 }
+
+// The ST300's processor sends its own preset request (0x85) next to a remote key, and a
+// store while the key stays down; the link drops it while Confirming. That covers the wait
+// before any key, the confirming key, the confirming key still down after it confirmed, up
+// to its release, and a second key swallowed meanwhile, up to its own release. With nothing
+// waiting it never holds, and a press of the confirming key after a lost release is a key
+// of its own again.
+func TestSoundbarKeysConfirmingCoversTheWholeHold(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		conf := testConfirmer(t)
+		actor := newFakeActor(true)
+		keys := newSoundbarKeys(actor, testKeys(conf), slog.New(slog.DiscardHandler))
+
+		check := func(when string, want bool) {
+			t.Helper()
+
+			if got := keys.Confirming(); got != want {
+				t.Fatalf("%s: Confirming=%v, want %v", when, got, want)
+			}
+		}
+		confirmed := func(done <-chan error) {
+			t.Helper()
+
+			time.Sleep(confirmHold)
+			synctest.Wait()
+
+			ok, err := answered(done)
+			if !ok || err != nil {
+				t.Fatalf("answered=%v err=%v, want the held key to confirm", ok, err)
+			}
+		}
+
+		keys.Key(0x42, true, "PRESET_2", 2)
+		check("a key down with nothing waiting", false)
+		keys.Key(0x42, false, "PRESET_2", 2)
+
+		done := wait(conf, "GET /api/debug")
+
+		check("a request waiting, no key yet", true)
+
+		keys.Key(0x42, true, "PRESET_2", 2)
+		keys.Key(0x43, true, "PRESET_3", 2)
+		check("the confirming key down", true)
+
+		confirmed(done)
+		check("the key still down after it confirmed", true)
+
+		keys.Key(0x42, false, "PRESET_2", 2)
+		check("the confirming key let go, the swallowed one still down", true)
+
+		keys.Key(0x43, false, "PRESET_3", 2)
+		check("both keys let go", false)
+
+		done = wait(conf, "GET /api/debug")
+
+		keys.Key(0x42, true, "PRESET_2", 2)
+		confirmed(done)
+
+		before := actor.count("PRESET_2")
+
+		// Its release lost: the next press is a key of its own again.
+		keys.Key(0x42, true, "PRESET_2", 2)
+		check("pressed again after a lost release", false)
+		keys.Key(0x42, false, "PRESET_2", 2)
+
+		if actor.count("PRESET_2") != before+1 {
+			t.Fatal("the press after a lost release did not play its preset")
+		}
+	})
+}
+
+// A second press of the confirming key without a release in between, the release lost, is
+// the same hold while it has not run its time: it confirms confirmHold after the first press.
+func TestConfirmingKeyPressedAgainBeforeItRanIsTheSameHold(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		conf := testConfirmer(t)
+		handler, actor := panelHandler(conf)
+
+		done := wait(conf, "POST /api/firmware")
+
+		handler.Handle(1, true, "PRESET_1")
+		time.Sleep(confirmHold / 2)
+		handler.Handle(1, true, "PRESET_1")
+		time.Sleep(confirmHold / 2)
+		synctest.Wait()
+
+		ok, err := answered(done)
+		if !ok || err != nil {
+			t.Fatalf("answered=%v err=%v, want the hold from the first press to confirm", ok, err)
+		}
+
+		handler.Handle(1, false, "PRESET_1")
+
+		if keys, stored := actor.snapshot(); len(keys) != 0 || len(stored) != 0 {
+			t.Fatalf("keys=%v stored=%v, want nothing from the confirming key", keys, stored)
+		}
+	})
+}

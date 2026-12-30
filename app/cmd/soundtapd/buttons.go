@@ -278,6 +278,21 @@ func (h *buttonHandler) Handle(index int, pressed bool, action string) {
 	}
 }
 
+// Confirming says whether this handler's keys belong to a confirmation (lpm.Keys): a
+// request waits for a hold, or the key holding for one, or a key swallowed meanwhile, is
+// still down. The hold stays until its key is let go, after it confirmed too.
+// ponytail: a lost release of the confirming key, or of a swallowed one, keeps this true
+// until that key is pressed again; the 0x05 keys still play and store meanwhile.
+func (h *buttonHandler) Confirming() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.confirmMu.Lock()
+	defer h.confirmMu.Unlock()
+
+	return h.confirms && (h.confirm != nil || len(h.swallow) > 0 || h.keys.confirm.waiting() != 0)
+}
+
 // handleFrom is Handle for a key whose source the confirm log lines name (soundbarKeys).
 func (h *buttonHandler) handleFrom(index int, pressed bool, action string, attrs []any) {
 	h.mu.Lock()
@@ -469,6 +484,17 @@ func (h *buttonHandler) confirmPressed(action string) bool {
 		}
 
 		return true
+	}
+
+	if held != nil && action == held.key {
+		// Pressed while its hold has it down: the release was lost. Before the hold ran
+		// its time this is the same hold; after, this press is a key of its own again.
+		if !held.fired {
+			return true
+		}
+
+		held.timer.Stop()
+		h.confirm, held = nil, nil
 	}
 
 	if !h.confirms || isVolumeKey(action) {

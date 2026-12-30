@@ -285,8 +285,8 @@ func TestRebootBarNeedsPersistentStorage(t *testing.T) {
 	}
 }
 
-// Key frames have a queue of their own: with the other queue full and the handler busy, a
-// press and its release still get through, in order.
+// Key frames and content requests have a queue of their own: with the other queue full and
+// the handler busy, a press, a content request and a release still get through, in order.
 func TestReadKeepsKeyFramesInOrder(t *testing.T) {
 	t.Parallel()
 
@@ -295,8 +295,15 @@ func TestReadKeepsKeyFramesInOrder(t *testing.T) {
 
 	sent := make([][]byte, 0, 3)
 
-	for i := range 3 {
-		key := lpmFrame(lpmProcessor, lpmKey, []byte{byte(i)})
+	for step := range 3 {
+		// A content request goes with the keys, so it keeps its place between a press and
+		// its release.
+		op := byte(lpmKey)
+		if step == 1 {
+			op = lpmContent
+		}
+
+		key := lpmFrame(lpmProcessor, op, []byte{byte(step)})
 		sent = append(sent, key)
 
 		sess.read(context.Background(), lpmFrame(lpmProcessor, lpmStatus, nil), queue, keys) // dropped

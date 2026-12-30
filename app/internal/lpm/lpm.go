@@ -325,6 +325,10 @@ type Keys interface {
 	// Key is one edge of the key at index; producer is the processor's input that sent it,
 	// for the log of a confirming hold.
 	Key(index int, pressed bool, action string, producer uint32)
+	// Confirming says whether the keys belong to a confirmation: a request waits for a
+	// hold, or a key that confirmed one or was swallowed meanwhile is still down. The
+	// processor's own preset and transport requests (0x85) then do nothing.
+	Confirming() bool
 }
 
 // Run opens the link and keeps it until ctx ends: it answers the processor, follows the
@@ -693,7 +697,8 @@ func lpmPlaysOwn(status *speakerstate.StatusSnapshot) bool {
 // asks at once, behind nothing playback holds, and queues the frame for handle. A full
 // queue drops it, as the processor must never wait for the module's other work. Key frames
 // go to a queue of their own, lpmKeyQueue deep, so a release is not lost behind a busy
-// handler; only a handler stuck through that many keys loses one.
+// handler; only a handler stuck through that many keys loses one. Content requests (0x85)
+// share it, so a store sent while a key is down is never handled after that key's release.
 func (s *session) read(ctx context.Context, frame []byte, queue, keys chan<- []byte) {
 	s.lastFrame.Store(s.mono())
 
@@ -710,7 +715,7 @@ func (s *session) read(ctx context.Context, frame []byte, queue, keys chan<- []b
 	}
 
 	target := queue
-	if frame[1] == lpmKey {
+	if frame[1] == lpmKey || frame[1] == lpmContent {
 		target = keys
 	}
 
@@ -863,9 +868,13 @@ func (s *session) activated(frame []byte) {
 	s.log.Info("lpm processor activated", "source", src, "status", status)
 }
 
-// content takes a 0x85: play or store a preset, or a transport key.
+// content takes a 0x85: play or store a preset, or a transport key. The processor sends
+// one next to the key's 0x05, in either order, and a store while the key stays down: while
+// the keys belong to a confirmation it does nothing, as the key itself does nothing then.
 func (s *session) content(frame []byte) {
 	switch key, store := lpmContentOf(frame); {
+	case key != "" && s.keys.Confirming():
+		s.log.Info("lpm content request ignored: the keys confirm a request", "key", key, "store", store)
 	case store:
 		_, err := s.spk.StoreCurrentAsPreset(key)
 		if err != nil {

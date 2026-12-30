@@ -70,7 +70,11 @@ That check prevents misrouting; it is not authentication. Signed updates are
   the next room. The SoundTouch 300 has no buttons of its own, so the keys its soundbar processor
   reports from its remote confirm, and soundtapd logs the producer of every confirming hold;
   refusing them would leave a production ST300 unable to install an upload, reset or go back
-  to Bose.
+  to Bose. Next to a remote key, in either order, the processor sends its own request to play
+  or store a preset or to act as a transport key (op `0x85`), and a store while the key stays
+  down. While a request waits, and while the key that holds for it or a key swallowed
+  meanwhile is down, also after it confirmed, soundtapd drops the processor's request too. A
+  key that went down before the request began had its play request handled already.
 - **One waits, the newest wins.** A newer dangerous request replaces the waiting one, which fails
   with 409 `confirm_superseded`. A host that repeats a request then only replaces itself, and the
   owner's newest request still gets the lane, so no rate limit is needed. After 60 s a request

@@ -1266,3 +1266,85 @@ func TestLPMOutputLatency(t *testing.T) {
 		t.Fatalf("0 and out-of-range reports must not count, a new one must: %v, want 70 ms", got)
 	}
 }
+
+// confirmingKeys is a Keys whose keys belong to a confirmation while confirming is set.
+type confirmingKeys struct{ confirming atomic.Bool }
+
+func (*confirmingKeys) Key(int, bool, string, uint32) {}
+
+func (k *confirmingKeys) Confirming() bool { return k.confirming.Load() }
+
+// The ST300's processor sends a content request next to the key's 0x05: preset 2 held on the
+// remote to confirm a request played preset 2 at once (2026-12-30). While the keys belong to
+// a confirmation, a play, store or transport request does nothing; otherwise it acts as before.
+func TestLPMContentWaitsForTheConfirmation(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	spk := speakerstate.New()
+	keys := &confirmingKeys{confirming: atomic.Bool{}}
+	sess := newTestSession(t, spk, func(string, []byte) {})
+	sess.keys = keys
+
+	_ = spk.Select(ctx, "TUNEIN", "", "/station/s6712", "Radio 2", "", "")
+
+	stored, err := spk.StoreCurrentAsPreset("PRESET_2")
+	if !stored || err != nil {
+		t.Fatalf("stored=%v err=%v", stored, err)
+	}
+
+	_ = spk.Select(ctx, "TUNEIN", "", "/station/s6707", "Radio 1", "", "")
+
+	content := func(what byte, n uint32) []byte {
+		frame := lpmFrame(lpmModule, lpmContent, binary.BigEndian.AppendUint32(nil, n))
+		frame[2] = what
+
+		return frame
+	}
+	preset1 := func() string {
+		presets, _ := spk.Presets(ctx)
+		for _, p := range presets {
+			if p.Slot == 1 {
+				return p.Location
+			}
+		}
+
+		return ""
+	}
+
+	keys.confirming.Store(true)
+
+	before := spk.StatusSnapshot()
+
+	sess.content(content(lpmContentPlay, 2))
+	sess.content(content(lpmContentStore, 1))
+	sess.content(content(lpmContentTransport, 0))
+
+	if after := spk.StatusSnapshot(); after.Selection != before.Selection || after.PlayStatus != before.PlayStatus {
+		t.Fatalf("while confirming: %+v, was %+v", after, before)
+	}
+
+	if loc := preset1(); loc != "" {
+		t.Fatalf("while confirming, preset 1 stored %q", loc)
+	}
+
+	keys.confirming.Store(false)
+	sess.content(content(lpmContentStore, 1))
+	sess.content(content(lpmContentPlay, 2))
+
+	if loc := preset1(); loc != "/station/s6707" {
+		t.Fatalf("preset 1 %q, want the store to act with nothing to confirm", loc)
+	}
+
+	if after := spk.StatusSnapshot(); after.Selection == before.Selection {
+		t.Fatal("preset 2 did not play with nothing to confirm")
+	}
+
+	playing := spk.StatusSnapshot().PlayStatus
+
+	sess.content(content(lpmContentTransport, 0))
+
+	if after := spk.StatusSnapshot(); after.PlayStatus == playing {
+		t.Fatalf("STOP left %s with nothing to confirm", playing)
+	}
+}
