@@ -266,7 +266,8 @@ Check the link: `ping 203.0.113.1` should answer. Then send the package as above
 
 **Leave the speaker alone and keep it powered.** Whichever route you took, it takes about four
 to six minutes to come back as SoundTap. A low progress number during the download is not a
-reason to interrupt it.
+reason to interrupt it. The number on Bose's update screen does not reach 100: the speaker
+restarts by itself at about 87 percent.
 
 It writes SoundTap next to Bose's software, restarts, and comes up as SoundTap. **Do not pull
 the power while it is busy**, and do not send the package again. A SoundTouch 20 should show
@@ -378,11 +379,11 @@ What to know first:
   of SoundTap is refused before anything is written.
 - **SoundTouch 20:** this puts Bose's software back on the main processor. The separate
   network chip still runs SoundTap's app at first; Bose's software then puts its own app back
-  there by itself when it finds another one. Bose comes back without
-  its Wi-Fi network, because Bose kept that on the network chip: set up Wi-Fi again in the Bose
-  app. It may also come back without its presets. While Bose's software updates the network
-  chip, the speaker can be off the network for about 12 minutes after it restarts. Leave it
-  powered and wait; do not unplug it or start over.
+  there by itself when it finds another one. While it does, the speaker is off the network for
+  about 12 minutes after it restarts. Leave it powered and wait; do not unplug it or start
+  over. It then joins the Wi-Fi network Bose's software was on before SoundTap by itself. Set up
+  Wi-Fi again in the Bose app only if your network changed since. It may come back without its
+  presets.
 - **SoundTouch 300:** the soundbar's own processor keeps the firmware it has, so this is not a
   full soundbar restore either.
 - **With a USB stick, also when SoundTap does not start any more:** SoundTap's bootloader has

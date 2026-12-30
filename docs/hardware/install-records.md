@@ -320,8 +320,10 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
   processor (BCO) keeps SoundTap's app: `/api/firmware` does not flash BCO payloads. Bose's
   software then puts its own BCO app back when it finds SoundTap's (as
   [ADR 0130](../decisions/0130-usb-stick-recovery.md) and
-  [ADR 0048](../decisions/0048-signed-updates.md) record; no dated run is recorded here). The
-  round trip of 2026-11-11 (to Bose and back through the update feed) does not show it either way.
+  [ADR 0048](../decisions/0048-signed-updates.md) record). A round trip of 1.0.0 on 2026-12-30
+  showed it: Bose 27.0.6 was back on the network about 12 minutes after its restart, with its
+  name, presets and Wi-Fi kept. The round trip of 2026-11-11 (to Bose and back through
+  the update feed) does not show it either way.
   Restoring Bose's BCO app by hand is a development step with the `bcoflash` tool; see
   [Developer recovery tools](#developer-recovery-tools).
 - **ST300 additionally:** the installer accepts the stock package but skips its soundbar
