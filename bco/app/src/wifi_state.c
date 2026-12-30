@@ -112,6 +112,16 @@ static unsigned assoc_caps; /* the capability field of the AP's accepting associ
 /* Why the last join failed, for STATUS (wifi_fail): the step and the AP's status or reason code. */
 static unsigned fail_step, fail_code;
 #define JOIN_TRIES 5u /* auth/assoc attempts per join: a band-steering AP ignores the first few */
+/* When SET_PROFILE came. wpa_supplicant (ap_scan=1) gives the driver's connect 10 s from about
+ * then (wpas_start_assoc_cb), then disconnects, and the driver sends FORGET: a join result after
+ * that never reaches it. So a join's handshake ends by JOIN_REPORT_MS after SET_PROFILE, and the
+ * driver, which reads STATUS every second, reports it inside those 10 s; a handshake still gets
+ * HS_MIN_MS, past the access point's first resend (1 s), when a scan came first. A roam's
+ * handshake has HS_MS, as every handshake had before. */
+static unsigned join_t0;
+#define JOIN_REPORT_MS 7500u
+#define HS_MIN_MS 1500u
+#define HS_MS 8000u
 static unsigned last_beacon;
 /* The last data frame from the joined access point that passed the receive checks, and the probe
  * requests sent to it since its beacons stopped (loss_probes, the last at loss_probe_t). */

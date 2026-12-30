@@ -449,6 +449,200 @@ static void rekey_msg4_old_key(void)
     printf("ok: a rekey's Message 4 goes out under the old key, the new PTK after it\n");
 }
 
+/* SET_PROFILE for "Home" (WPA2, CCMP) at t0, then authentication and association: the 4-way
+ * starts at `at`. With scan the table is stale, so the app scans first and wifi_poll starts the
+ * attempt when the scan ends, just before `at`. */
+static void join_to_4way(unsigned t0, unsigned at, int scan)
+{
+    static const unsigned char ies[] = {0, 4, 'H', 'o', 'm', 'e', 1, 4, 0x82, 0x84, 0x8b, 0x96, 3, 1, 6};
+    static const unsigned char k[32] = {1}, sn0[32] = {0};
+    cmd_ring(63);
+    tx_frames();
+    nbss = 1;
+    memset(&bsstab[0], 0, sizeof bsstab[0]);
+    memcpy(bsstab[0].bssid, AP, 6), memcpy(bsstab[0].ssid, "Home", 4);
+    bsstab[0].ssidlen = 4, bsstab[0].chan = 6, bsstab[0].caps = 0x0411, bsstab[0].rssi = -50;
+    bsstab[0].rsn = bsstab[0].rsnok = 1, bsstab[0].rpair = BSS_CCMP, bsstab[0].grp = 4;
+    bsstab[0].rakm = BSS_PSK;
+    memcpy(bsstab[0].ies, ies, sizeof ies), bsstab[0].ielen = sizeof ies;
+    state = WIFI_IDLE, now = t0, pmf = 0;
+    if (scan) /* heard in the last scan, which wpa_supplicant's results no longer show */
+        bsstab[0].gen = (unsigned short)scan_gen, scanned = 0;
+    else
+        heard_now();
+    assert(wifi_join((const unsigned char *)"Home", 4, WIFI_SEC_PSK, k, 32, sn0, 0, 0) == 0);
+    if (scan) {
+        assert(state == WIFI_SCANNING);
+        now = at - 1;
+        heard_now();
+        state = WIFI_JOINING, join_pending = 0;
+        join_attempt();
+    }
+    assert(state == WIFI_JOINING && jstep == J_SETUP);
+    now = at;
+    corebd = 1;
+    join_step();
+    assert(jstep == J_AUTH);
+    rxauthok = 1;
+    join_step();
+    assert(jstep == J_ASSOC);
+    rxassocok = 1, assoc_caps = 0x0011;
+    join_step();
+    assert(jstep == J_4WAY && sm.state == WPA_IDLE);
+}
+
+/* The AP's Message 1 (counter ctr), in the clear; the app answers it with Message 2. */
+static void msg1(unsigned ctr)
+{
+    unsigned char m[O_KD] = {0};
+    m[0] = 2, m[1] = 3, m[3] = O_KD - 4, m[4] = DESC_RSN;
+    wbe16(m + O_KEYINFO, 2 | KI_PAIRWISE | KI_ACK);
+    m[O_KEYLEN + 1] = 16, m[O_REPLAY + 7] = (unsigned char)ctr;
+    memset(m + O_NONCE, 0xa5, 32);
+    tx_frames();
+    rx_station(rxd, rx_eapol(m, O_KD, 0));
+    eapol();
+    assert(sm.state == WPA_GOT_MSG1);
+}
+
+/* The AP's deauthentication to us with reason r. */
+static void sent_away(unsigned r)
+{
+    unsigned char reason[2] = {(unsigned char)r, 0};
+    rx_station(rxf, rx_mgmt(0xc0, own, AP, AP, reason, sizeof reason));
+    assert(kicked);
+}
+
+/* A handshake that does not complete ends the join (WIFI_FAIL_HANDSHAKE, which the driver hands
+ * wpa_supplicant as status 15 and soundtapd reads as a wrong password) instead of five more
+ * attempts, and in time for wpa_supplicant: it gives a connect 10 s, the driver reads STATUS every
+ * second, so the join ends by JOIN_REPORT_MS after SET_PROFILE, also after a scan of its own
+ * (2026-12-30 ST20, bench hostapd: "invalid MIC in msg 2/4", two handshakes of 4 s each, then
+ * wpa_supplicant timed out and the owner read "refused"). Sent away before Message 1, refused
+ * authentication and a roam's handshake behave as before. */
+static void handshake_ends_the_join(void)
+{
+    static const unsigned char own_mac[6] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x55};
+    unsigned st, code, t0 = 60000;
+    copy(own, own_mac, 6);
+
+    /* a wrong password: hostapd resends Message 1 four times, 1 s apart, then sends us away */
+    join_to_4way(t0, t0 + 100, 0);
+    assert(deadline == t0 + JOIN_REPORT_MS);
+    for (unsigned i = 1; i <= 4; i++) {
+        now = t0 + 100 + (i - 1) * 1000;
+        msg1(i);
+        join_step();
+        assert(state == WIFI_JOINING && jstep == J_4WAY);
+    }
+    now = t0 + 4100;
+    sent_away(15);
+    join_step();
+    assert(state == WIFI_FAILED && jtries == 0);
+    wifi_fail(&st, &code);
+    assert(st == WIFI_FAIL_HANDSHAKE && code == 15);
+    printf("ok: sent away during the handshake ends the join as a failed handshake, at once\n");
+
+    /* sent away right after the association, before any Message 1: the next attempt, as before */
+    join_to_4way(t0, t0 + 100, 0);
+    sent_away(20);
+    join_step();
+    assert(state == WIFI_JOINING && jstep == J_SETUP && jtries == 1);
+    wifi_leave();
+
+    /* a silent access point: J_SETUP waited its full second, no Message 1 comes */
+    join_to_4way(t0, t0 + 1000, 0);
+    assert(deadline == t0 + JOIN_REPORT_MS);
+    now = deadline - 1;
+    join_step();
+    assert(state == WIFI_JOINING && jstep == J_4WAY);
+    now = deadline;
+    join_step();
+    assert(state == WIFI_FAILED && jtries == 0);
+    wifi_fail(&st, &code);
+    assert(st == WIFI_FAIL_HANDSHAKE && code == 0);
+    /* the same after a scan of the app's own (two passes over 13 channels, 5.4 s): the handshake
+     * keeps HS_MIN_MS, and the join still ends well before wpa_supplicant's 10 s */
+    join_to_4way(t0, t0 + 5400 + 1000 + 50, 1);
+    assert(deadline == now + HS_MIN_MS);
+    now = deadline;
+    join_step();
+    assert(state == WIFI_FAILED && now - t0 + 1000 < 10000 - 1000);
+    wifi_fail(&st, &code);
+    assert(st == WIFI_FAIL_HANDSHAKE);
+    printf("ok: a silent access point ends the join by JOIN_REPORT_MS, HS_MIN_MS after a scan\n");
+
+    /* the right password after a lost handshake: wpa_supplicant connects again and it joins; after
+     * a scan, a first Message 1 lost on air still leaves time for the resent one */
+    join_to_4way(t0, t0 + 5400 + 1000 + 50, 1);
+    now += 1000;
+    msg1(2);
+    now += 100;
+    sm.state = WPA_DONE, keyed = 1, keys_due = 0; /* Message 3 verified, keys in the core */
+    join_step();
+    assert(state == WIFI_UP);
+    wifi_fail(&st, &code);
+    assert(st == WIFI_FAIL_NONE && code == 0);
+    printf("ok: the right password joins after a lost handshake\n");
+
+    /* a roam's handshake: HS_MS, and sent away or silent it tries again, as before */
+    heard_now();
+    roam_to(0);
+    assert(roaming && state == WIFI_JOINING && jstep == J_SETUP);
+    corebd = 1;
+    join_step();
+    rxauthok = 1;
+    join_step();
+    rxassocok = 1, assoc_caps = 0x0011;
+    join_step();
+    assert(jstep == J_4WAY && deadline == now + HS_MS);
+    msg1(1);
+    sent_away(15);
+    join_step();
+    assert(roaming && state == WIFI_JOINING && jstep == J_SETUP && jtries == 1 &&
+           fail_step == WIFI_FAIL_KICKED);
+    cmd_ring(63);
+    tx_frames();
+    corebd = 1;
+    join_step();
+    rxauthok = 1;
+    join_step();
+    rxassocok = 1, assoc_caps = 0x0011;
+    join_step();
+    assert(jstep == J_4WAY);
+    now = deadline;
+    join_step();
+    assert(roaming && state == WIFI_JOINING && jstep == J_SETUP && jtries == 2);
+    wifi_leave();
+    printf("ok: a roam's failed handshake tries again, as before\n");
+
+    /* authentication refused (status 1) five times: five attempts, then the AP's status */
+    state = WIFI_IDLE, now = t0;
+    heard_now();
+    {
+        static const unsigned char k[32] = {1}, sn0[32] = {0};
+        unsigned char au[6] = {0, 0, 2, 0, 1, 0};
+        unsigned sent = wifi_tx_frames;
+        assert(wifi_join((const unsigned char *)"Home", 4, WIFI_SEC_PSK, k, 32, sn0, 0, 0) == 0);
+        for (unsigned i = 1; i <= JOIN_TRIES; i++) {
+            cmd_ring(63);
+            tx_frames();
+            corebd = 1;
+            join_step();
+            assert(jstep == J_AUTH && wifi_tx_frames == sent + i);
+            rx_station(rxf, rx_mgmt(0xb0, own, AP, AP, au, sizeof au));
+            now = deadline;
+            join_step();
+            assert(state == (i < JOIN_TRIES ? WIFI_JOINING : WIFI_FAILED));
+        }
+    }
+    wifi_fail(&st, &code);
+    assert(st == WIFI_FAIL_AUTH && code == 1 && jtries == JOIN_TRIES);
+    wifi_leave();
+    nbss = 0;
+    printf("ok: authentication refused five times fails with the AP's status after five attempts\n");
+}
+
 /* Six phones associated with the setup network: a seventh address is refused, nobody is thrown
  * off; an authenticated-only client or one silent past AP_IDLE_MS makes room. */
 static void ap_full(void)
@@ -1705,5 +1899,6 @@ int main(void)
     wep_never_open();
     privacy_twin();
     pmf_no_wpa3();
+    handshake_ends_the_join();
     return 0;
 }

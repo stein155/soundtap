@@ -117,7 +117,25 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   wpa_supplicant as the connect result: the AP's own status for a refusal, 15 for a handshake that
   did not complete (wpa_supplicant never sees a wrong password itself with the handshake
   offloaded), 43 for security it cannot join, and a scan, authentication or association timeout.
-  soundtapd reads 15 as a wrong password. Last comes the network's RSN group cipher (2 TKIP, 4
+  soundtapd reads 15 as a wrong password. A join's handshake that does not complete ends the join
+  at once, not after the five attempts that authentication and association get for a
+  band-steering access point: the access point sent the station away after its Message 2 and
+  before a Message 3 verified (hostapd does after four Messages 1, about 4 s, when the password is
+  wrong; the code is then its reason), or no verified Message 3 came by 7.5 s after `SET_PROFILE`
+  (`JOIN_REPORT_MS`), at least 1.5 s after the association when the app scanned first
+  (`HS_MIN_MS`, past an access point's first resend). wpa_supplicant (`ap_scan=1`) gives the
+  connect 10 s, then disconnects, and the driver reads `STATUS` every second, so the result
+  reaches it by about 9 s even after a scan of the app's own (5.4 s). Until 2026-12-30 the app
+  tried the handshake again; wpa_supplicant gave up during the second try, its disconnect sent
+  `FORGET`, and soundtapd said `refused` instead of `wrong_password`, so an ST20 given a mistyped
+  password for its own network stayed off it instead of going back to the profile that worked.
+  One failed handshake is enough: a second in the same join does not fit in the 10 s (two took
+  10 s on the bench), the access point gives up on the right password only after four lost frames
+  in a row, and wpa_supplicant connects again within soundtapd's 90 s, so a join that works later
+  reports nothing. A weak link that fails one handshake with the right password and then fails
+  the whole 90 s too is read as a wrong password, as wpa_supplicant's own `WRONG_KEY` on the
+  WiLink models is after one failed handshake. A roam's handshake keeps 8 s and its five
+  attempts. Last comes the network's RSN group cipher (2 TKIP, 4
   CCMP, 0 unknown), which the driver reads only when present and logs with the join result
   (`BCO joined …, group cipher …` or `BCO join failed: step …, code …, group cipher …`); a TKIP
   group's broadcasts the app deciphers itself (an app before `BCOLINK_CAP_SECURITY` dropped them).

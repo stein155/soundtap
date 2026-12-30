@@ -700,6 +700,40 @@ func TestWrongPasswordFallsBackToTheLastNetworkThatWorked(t *testing.T) {
 	}
 }
 
+// The same network retyped with a wrong password on an ST20: its BCO runs the handshake, so
+// wpa_supplicant stays in ASSOCIATING and hears of the wrong key only as status 15. That still
+// reads as a wrong password, and the last profile of the network that worked comes back.
+func TestBCOWrongPasswordOnTheSameNetworkFallsBack(t *testing.T) {
+	t.Parallel()
+
+	bench := newRig(t, "spotty")
+	good := NewRecord("home", "", "homepass1")
+
+	err := WriteConf(bench.conf+".good", good)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bench.save("home", "homepass2")
+	bench.sys.where["home"] = "ok_bco"
+	bench.sys.keys["home"] = "homepass1"
+	bench.start()
+	bench.eventually("the join after the fallback", func() bool { return bench.joinCount() == 1 })
+
+	if bench.read(bench.conf) != string(ConfBytes(good)) {
+		t.Fatalf("wifi.conf = %q; want the last good one back", bench.read(bench.conf))
+	}
+
+	got := strings.TrimSpace(bench.read(filepath.Join(bench.p.State, "wifi-fallback-reason")))
+	if got != "wrong_password" {
+		t.Fatalf("fallback reason = %q", got)
+	}
+
+	if bench.sys.called("hostapd") {
+		t.Fatal("the fallback opened the setup AP")
+	}
+}
+
 func TestWrongPasswordWithoutALastGoodOpensTheSetupAP(t *testing.T) {
 	t.Parallel()
 

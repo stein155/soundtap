@@ -39,6 +39,18 @@ def mgmt_types() -> dict[int, str]:
     return enum_values(re.search(r"enum mgmt_type \{(.*?)\};", (APP / "mgmt.h").read_text(), re.DOTALL)[1], "MGMT_")
 
 
+def join_timing() -> tuple[str, dict[str, int], dict[str, int], int]:
+    """Return wifi.c as the compiler reads it, its defines, the join steps' deadlines and the scan's length in ms.
+
+    The scan is SCAN_PASSES over the channels, DWELL_MS each, and the wait after its last command (0xe4).
+    """
+    wifi = re.sub(r'#include "(wifi_\w+\.c)"\n', lambda m: (APP / m[1]).read_text(), (APP / "wifi.c").read_text())
+    app = defines(wifi)
+    steps = {k: int(v) for k, v in re.findall(r"jstep = J_(SETUP|AUTH|ASSOC), deadline = now \+ (\d+);", wifi)}
+    tail_ms = int(re.search(r"0xe4, 0x13,.*?scan_next = now \+ (\d+);", wifi, re.DOTALL)[1])
+    return wifi, app, steps, app["SCAN_PASSES"] * app["NCHAN"] * app["DWELL_MS"] + tail_ms
+
+
 class BcoLinkContract(unittest.TestCase):
     """The BCO app and the kernel driver agree on the link."""
 
@@ -196,18 +208,37 @@ class BcoLinkContract(unittest.TestCase):
         (bco/app/src/wifi_join.c join_attempt and join_step). A driver that gave up earlier reported
         a failure while the BCO still joined, and wpa_supplicant's next connect raced that attempt.
         """
-        # wifi.c and the parts it includes, as the compiler reads them
-        wifi = re.sub(r'#include "(wifi_\w+\.c)"\n', lambda m: (APP / m[1]).read_text(), (APP / "wifi.c").read_text())
-        app = defines(wifi)
-        steps = dict(re.findall(r"jstep = J_(SETUP|AUTH|ASSOC|4WAY), deadline = now \+ (\d+);", wifi))
-        self.assertEqual(set(steps), {"SETUP", "AUTH", "ASSOC", "4WAY"})
-        attempt_ms = sum(int(v) for v in steps.values())
-        # the scan's last command (0xe4) is followed by one more wait before the scan ends
-        tail_ms = int(re.search(r"0xe4, 0x13,.*?scan_next = now \+ (\d+);", wifi, re.DOTALL)[1])
-        scan_ms = app["SCAN_PASSES"] * app["NCHAN"] * app["DWELL_MS"] + tail_ms
+        _, app, steps, scan_ms = join_timing()
+        self.assertEqual(set(steps), {"SETUP", "AUTH", "ASSOC"})
+        # an attempt sent away before Message 1 near the end of the handshake tries again
+        attempt_ms = sum(steps.values()) + app["HS_MS"]
         budget_ms = scan_ms + app["JOIN_TRIES"] * attempt_ms
         drv = int(re.search(r"#define BCO_JOIN_TIMEOUT\s+\((\d+) \* HZ\)", self.patch)[1])
         self.assertGreater(drv * 1000, budget_ms + 10_000, f"app budget {budget_ms} ms, driver {drv} s")
+
+    def test_failed_handshake_reaches_wpa_supplicant(self) -> None:
+        """A join's failed handshake reaches wpa_supplicant as status 15 before it gives up on the connect.
+
+        wpa_supplicant (ap_scan=1) gives the driver's connect 10 s (wpa_supplicant.c
+        wpas_start_assoc_cb; an ST20 went from ASSOCIATING to SCANNING 10 s later in every round of
+        a wrong password on 2026-11-29), then disconnects, the driver sends FORGET and the BCO's
+        result is lost: soundtapd read a wrong password as "refused". The app ends a join's
+        handshake by JOIN_REPORT_MS after SET_PROFILE, or HS_MIN_MS after the association when a
+        scan of its own came first, at once when the access point sends it away; the driver reads
+        STATUS every second and hands WIFI_FAIL_HANDSHAKE on as 15, which soundtapd reads as a
+        wrong password.
+        """
+        supplicant_ms, spare_ms = 10_000, 1000
+        wifi, app, steps, scan_ms = join_timing()
+        self.assertEqual(set(steps), {"SETUP", "AUTH", "ASSOC"})
+        funcs = dict(re.findall(r"\n\+static [^\n]*\b(\w+)\([^)]*\)\n\+\{(.*?)\n\+\}", self.patch, re.DOTALL))
+        self.assertIn("schedule_delayed_work(&b->join_work, HZ);", funcs["bco_join_poll"])
+        poll_ms = 1000
+        self.assertTrue("jstep = J_4WAY, deadline = now + handshake_ms();" in wifi, "the handshake's deadline")
+        for what, ms in (("without a scan", app["JOIN_REPORT_MS"] + poll_ms),
+                         ("after the app's scan", scan_ms + steps["SETUP"] + app["HS_MIN_MS"] + poll_ms)):
+            self.assertLessEqual(ms, supplicant_ms - spare_ms, what)
+        self.assertRegex(funcs["bco_join_result"], r"case F_HANDSHAKE:\n\+\t\tcr->status = WLAN_STATUS_CHALLENGE_FAIL;")
 
     def test_join_timeout_stops_the_bco(self) -> None:
         """A join the driver gives up on is ended on the BCO too, and reported as a timeout."""

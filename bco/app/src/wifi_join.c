@@ -208,6 +208,26 @@ static void retry(void)
         join_attempt();
 }
 
+/* A handshake that did not complete. A join ends: tried again at once, a wrong password only
+ * makes the access point send us away a second time, past wpa_supplicant's 10 s (join_t0), and
+ * wpa_supplicant and soundtapd connect again anyway. A roam tries again, as before. */
+static void handshake_failed(void)
+{
+    if (roaming) {
+        retry();
+        return;
+    }
+    fail_step = WIFI_FAIL_HANDSHAKE;
+    fail();
+}
+
+/* How long the handshake may take from now (join_t0). */
+static unsigned handshake_ms(void)
+{
+    int left = (int)(join_t0 + JOIN_REPORT_MS - now);
+    return roaming ? HS_MS : left > (int)HS_MIN_MS ? (unsigned)left : HS_MIN_MS;
+}
+
 static void snonce(unsigned char out[32])
 {
     unsigned char mix[6 + 16];
@@ -230,7 +250,14 @@ static void join_done(void)
 static void join_step(void)
 {
     if (kicked && jstep >= J_AUTH) {
-        retry();
+        /* Sent away after our Message 2, before a Message 3 verified: the access point gave up
+         * on the handshake, as it does when the password is wrong (hostapd after four Messages 1,
+         * about 4 s). fail_code keeps its reason. Sent away before that, a band-steering or
+         * refusing access point: the next attempt. */
+        if (jstep == J_4WAY && sm.state == WPA_GOT_MSG1)
+            handshake_failed();
+        else
+            retry();
         return;
     }
     switch (jstep) {
@@ -334,7 +361,7 @@ static void join_step(void)
             wpa_sm_init(&sm, pmk, cur.bssid, own, sn);
             /* Message 2 repeats the IE of the request */
             wpa_sm_config(&sm, cur.proto, cur.pair, cur.grp, cur.akm, rsn_caps());
-            jstep = J_4WAY, deadline = now + 8000;
+            jstep = J_4WAY, deadline = now + handshake_ms();
         } else if (due(deadline)) {
             if (fail_step != WIFI_FAIL_ASSOC)
                 fail_step = WIFI_FAIL_ASSOC_TIMEOUT, fail_code = 0;
@@ -356,9 +383,9 @@ static void join_step(void)
             join_done();
         } else if (due(deadline)) {
             /* no Message 1, or Message 3 never verified: almost always a wrong password */
-            if (fail_step != WIFI_FAIL_KICKED)
+            if (fail_step != WIFI_FAIL_KICKED || !roaming)
                 fail_step = WIFI_FAIL_HANDSHAKE, fail_code = 0;
-            retry();
+            handshake_failed();
         }
         return;
     }

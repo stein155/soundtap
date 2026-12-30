@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- Wi-Fi, SoundTouch 20 and the models with its network card (SoundTouch 30 Series I and II, Portable, the first SoundTouch adapter): a wrong Wi-Fi password is now reported as a wrong password. If the speaker was already on that network, it goes back to the password that worked, as the other models do. Before, the speaker said the network refused it and stayed off the network until you set it up again.
+
 ## [v1.0.0] - 2026-12-31
 
 ### What this release is

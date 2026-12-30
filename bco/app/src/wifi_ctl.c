@@ -35,7 +35,7 @@ int wifi_join(const unsigned char *ssid, unsigned ssid_len, unsigned sec, const 
         copy(prof_bssid, bssid, 6);
     roam_on = (prof_flags & WIFI_ROAM) && !(prof_flags & WIFI_BSSID_FIXED);
     roaming = 0, bg_phase = BG_IDLE, tx_hold = TX_OPEN, bg_scanned = 0;
-    have_cur = 1, jtries = 0;
+    have_cur = 1, jtries = 0, join_t0 = now;
     fail_step = fail_code = 0;
     join_pending = 1, jstep = J_SCAN;
     if (state != WIFI_SCANNING) {

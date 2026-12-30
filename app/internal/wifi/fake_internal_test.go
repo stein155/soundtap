@@ -43,8 +43,10 @@ type fakeNet struct {
 // air does: "ok" joins, "slow" joins once slowScan STATUS calls have gone by (a hidden network
 // that answers only a later probe, or one the first scans miss), "wrong_key" fails the handshake,
 // "kicked" associates and is then deauthenticated for its key management ("kicked_bco" as the ST20
-// reports that), "refused" associates and is sent away (status 43) again and again, holding
-// wpa_supplicant on it as the ST20's bench showed (no lower-priority network is tried meanwhile),
+// reports that), "ok_bco" joins with the right key and with another one fails as the ST20's BCO
+// reports a handshake that did not complete (status 15 while ASSOCIATING), "refused" associates
+// and is sent away (status 43) again and again, holding wpa_supplicant on it as the ST20's bench
+// showed (no lower-priority network is tried meanwhile),
 // anything else (or nothing) is not in range. A network whose security is not the one the air has
 // for its SSID (fakeSys.sec) is not in range for it either, as wpa_supplicant skips a BSS whose
 // security does not match. A join takes one STATUS to scan, then the result.
@@ -231,6 +233,13 @@ func (f *supplicant) step() {
 			go f.srv.Event("CTRL-EVENT-DISCONNECTED bssid=aa:bb:cc:dd:ee:ff reason=20")
 
 			return
+		case "wrong_key_bco":
+			// the ST20's handshake runs on the BCO: wpa_supplicant never leaves ASSOCIATING and
+			// hears of the wrong key as a refused connect with status 15 (bco_join_result)
+			f.state = "ASSOCIATING"
+			go f.srv.Event("CTRL-EVENT-ASSOC-REJECT bssid=aa:bb:cc:dd:ee:ff status_code=15")
+
+			return
 		case "kicked_bco":
 			// the same on the ST20: the BCO reports the deauthentication after its association as a
 			// refused connect (status 1, the driver's bco_join_result for a kicked join)
@@ -273,9 +282,14 @@ func (f *supplicant) result(saved *fakeNet) string {
 		verdict = "ok"
 	}
 
-	if ok && verdict == "ok" {
+	if ok && (verdict == "ok" || verdict == "ok_bco") {
 		key, _ := pbkdf2.Key(sha1.New, pass, []byte(saved.ssid), 4096, 32)
-		if saved.vars["psk"] != hex.EncodeToString(key) {
+		switch {
+		case saved.vars["psk"] == hex.EncodeToString(key):
+			return "ok"
+		case verdict == "ok_bco":
+			return "wrong_key_bco"
+		default:
 			return "wrong_key"
 		}
 	}
