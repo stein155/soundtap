@@ -10,8 +10,8 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -24,8 +24,47 @@ import (
 	"github.com/stein155/soundtap/app/internal/sysbus"
 )
 
-// btPairedInfo matches the info file BlueZ writes for each paired device, as bt-ctl.sh reads it.
-const btPairedInfo = "/var/lib/bluetooth/*/*/info"
+// pairedPhone is whether BlueZ lists a paired phone, for the wake into Bluetooth, which asks
+// with the speaker's lock held: it reads only what was last asked of BlueZ, never BlueZ, so a
+// wedged bluetoothd cannot hold up a power key. BlueZ is asked again on every entry into
+// standby, the state a wake leaves. Not BlueZ's tree on disk: that is root's, soundtapd's
+// user cannot read it, and a glob of it found no phone, so a wake never went back to
+// Bluetooth.
+type pairedPhone struct {
+	bus    btctl.Bus
+	asking sync.Mutex // one ask at a time, so an older answer never lands after a newer one
+	paired atomic.Bool
+}
+
+// wirePairedPhone asks BlueZ over bus now and on every entry into standby, and gives the
+// wake what it last answered.
+func wirePairedPhone(ctx context.Context, speaker *speakerstate.Speaker, bus btctl.Bus) *pairedPhone {
+	phone := &pairedPhone{bus: bus}
+
+	goSafe("bt-paired", func() { phone.refresh(ctx) })
+	speaker.OnStandby(func() { goSafe("bt-paired", func() { phone.refresh(ctx) }) })
+	speaker.OnBluetoothPaired(phone.paired.Load)
+
+	return phone
+}
+
+func (p *pairedPhone) refresh(ctx context.Context) {
+	p.asking.Lock()
+	defer p.asking.Unlock()
+
+	ctx, cancel := context.WithTimeout(ctx, bluetoothAskTimeout)
+	defer cancel()
+
+	devices := btctl.Paired(ctx, p.bus)
+	if devices == nil {
+		return // BlueZ could not be asked: the last answer stands
+	}
+
+	// A Bluetooth speaker this one plays to is no phone (ADR 0154).
+	p.paired.Store(slices.ContainsFunc(devices, func(d btctl.Device) bool {
+		return !btOutputAddr(d.Address)
+	}))
+}
 
 // bluetoothAgent starts soundtapd's BlueZ pairing agent, on a model with Bluetooth (ADR
 // 0114), with what it reports wired to speaker and the name names published; nil elsewhere.
@@ -205,15 +244,7 @@ func wireBluetoothPair(
 				btReconnect(ctx, log)
 			}
 		})
-		// BlueZ keeps a directory per paired device; reading them is quick enough for the lock.
-		speaker.OnBluetoothPaired(func() bool {
-			m, _ := filepath.Glob(btPairedInfo) // the pattern is fixed and valid
-
-			// A Bluetooth speaker this one plays to is no phone (ADR 0154).
-			return slices.ContainsFunc(m, func(info string) bool {
-				return !btOutputAddr(filepath.Base(filepath.Dir(info)))
-			})
-		})
+		wirePairedPhone(ctx, speaker, bluetoothBus)
 	}
 
 	return btPair
