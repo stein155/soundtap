@@ -162,6 +162,8 @@ type loopState struct {
 
 // New returns an agent for the system bus. name gives the speaker's name for the adapter's
 // alias, as phones list it.
+//
+//nolint:gocritic // hugeParam: hooks are fixed here, the agent keeps its own copy
 func New(log *slog.Logger, name func() string, hooks Hooks) *Agent {
 	return &Agent{
 		log: log, now: time.Now, bus: sysbus.Address, name: name, hooks: hooks,

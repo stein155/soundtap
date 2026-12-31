@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"net/http"
 	"os"
@@ -208,20 +209,8 @@ func (s *Handler) postFirmware(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		if r.Header.Get(signatureHeader) != "" {
-			_, err = io.Copy(io.Discard, body)
-			if err != nil {
-				s.rejectPackage(w, err)
-
-				return
-			}
-
-			err = s.checkSignature(r, release.KindCore, digest.Sum(nil))
-			if err != nil {
-				apiErrorCode(w, http.StatusForbidden, apierror.SignatureInvalid, err.Error())
-
-				return
-			}
+		if !s.wholeMatchesSignature(w, r, body, digest) {
+			return
 		}
 
 		rep := s.describe(pkg)
@@ -245,6 +234,31 @@ func (s *Handler) postFirmware(w http.ResponseWriter, r *http.Request) {
 	defer s.firmware.mu.Unlock()
 
 	s.installFirmware(w, r)
+}
+
+// wholeMatchesSignature reads the rest of a signed upload and holds what digest hashed of it
+// to its .sig; an unsigned upload passes. It answers w and returns false when it fails: a read
+// that fails is the package's, a digest that differs the signature's.
+func (s *Handler) wholeMatchesSignature(w http.ResponseWriter, r *http.Request, rest io.Reader, digest hash.Hash) bool {
+	if r.Header.Get(signatureHeader) == "" {
+		return true
+	}
+
+	_, err := io.Copy(io.Discard, rest)
+	if err != nil {
+		s.rejectPackage(w, err)
+
+		return false
+	}
+
+	err = s.checkSignature(r, release.KindCore, digest.Sum(nil))
+	if err != nil {
+		apiErrorCode(w, http.StatusForbidden, apierror.SignatureInvalid, err.Error())
+
+		return false
+	}
+
+	return true
 }
 
 // rejectPackage answers a package that is not one. The reason is the whole value

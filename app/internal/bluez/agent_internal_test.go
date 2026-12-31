@@ -491,6 +491,8 @@ func start(t *testing.T, fake *fakeBlueZ) (*Agent, *clock, context.Context) {
 }
 
 // startWith is start with hooks.
+//
+//nolint:gocritic // hugeParam: handed on to New, which keeps its own copy
 func startWith(t *testing.T, fake *fakeBlueZ, hooks Hooks) (*Agent, *clock, context.Context) {
 	t.Helper()
 
@@ -502,6 +504,8 @@ func startWith(t *testing.T, fake *fakeBlueZ, hooks Hooks) (*Agent, *clock, cont
 
 // launch runs an agent on fake and returns once it has registered with BlueZ, before the
 // rest of its setup.
+//
+//nolint:gocritic // hugeParam: handed on to New, which keeps its own copy
 func launch(t *testing.T, fake *fakeBlueZ, hooks Hooks) (*Agent, *clock, context.Context) {
 	t.Helper()
 	clk := &clock{mu: sync.Mutex{}, t: time.Unix(1_800_000_000, 0)}

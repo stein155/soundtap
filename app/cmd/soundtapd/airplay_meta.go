@@ -515,6 +515,7 @@ func (b *airplayBundle) watchFlush(speaker *speakerstate.Speaker) {
 		time.Sleep(airplayFlushSettle)
 
 		base := sound()
+
 		for end := time.Now().Add(airplayFlushWatch); time.Now().Before(end) && b.pauseItems.Load() == item; {
 			time.Sleep(airplayFlushPoll)
 

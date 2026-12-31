@@ -18,6 +18,7 @@ const (
 	playerIface   = "org.bluez.MediaPlayer1"
 	deviceIface   = "org.bluez.Device1"
 	statusPlaying = "playing"
+	statusStopped = "stopped"
 )
 
 // Track is what a connected phone says is playing, over AVRCP. Zero when nothing says so.
@@ -59,25 +60,7 @@ func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
 		a.notePhone(device)
 	}
 
-	a.mu.Lock()
-	if a.playerStates == nil {
-		a.playerStates = make(map[dbus.ObjectPath]string)
-	}
-
-	previous, seen := a.playerStates[sig.Path]
-	if !seen {
-		previous = a.deviceStatusLocked(device)
-	}
-
-	// A phone whose link just came up was stopped before it: its first status playing is a
-	// start, so a phone that comes back already playing takes the speaker as one started.
-	if previous == "" && a.linkedUp[device] {
-		previous = "stopped"
-	}
-
-	delete(a.linkedUp, device)
-	a.playerStates[sig.Path] = status
-	a.mu.Unlock()
+	previous, seen := a.swapPlayerStatus(sig.Path, device, status)
 
 	if seen && previous == status {
 		return
@@ -87,11 +70,38 @@ func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
 
 	if a.hooks.PlayerStatus != nil && a.hooks.WantTrack != nil && a.hooks.WantTrack() {
 		switch status {
-		case "playing", "paused", "stopped":
+		case statusPlaying, "paused", statusStopped:
 			a.hooks.PlayerStatus(status)
 		default:
 		}
 	}
+}
+
+// swapPlayerStatus records player's status and returns the one before it, and whether the
+// player itself said it: else it is what the device's other players said, "" for none.
+func (a *Agent) swapPlayerStatus(player, device dbus.ObjectPath, status string) (string, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.playerStates == nil {
+		a.playerStates = make(map[dbus.ObjectPath]string)
+	}
+
+	previous, seen := a.playerStates[player]
+	if !seen {
+		previous = a.deviceStatusLocked(device)
+	}
+
+	// A phone whose link just came up was stopped before it: its first status playing is a
+	// start, so a phone that comes back already playing takes the speaker as one started.
+	if previous == "" && a.linkedUp[device] {
+		previous = statusStopped
+	}
+
+	delete(a.linkedUp, device)
+	a.playerStates[player] = status
+
+	return previous, seen
 }
 
 // deviceStatusLocked is what the device's other players last said, playing first, then paused
@@ -118,7 +128,7 @@ func (a *Agent) deviceStatusLocked(device dbus.ObjectPath) string {
 }
 
 // halted is a player status that a play starts from.
-func halted(status string) bool { return status == "paused" || status == "stopped" }
+func halted(status string) bool { return status == "paused" || status == statusStopped }
 
 // noteStart tells Hooks.PhoneStarted when player's status turns from paused or stopped to
 // playing. previous is "" for a player's first status, which is no start, unless its phone's
