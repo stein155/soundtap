@@ -4,7 +4,10 @@
 package dbustest_test
 
 import (
+	"context"
+	"net"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stein155/soundtap/app/internal/dbustest"
@@ -34,5 +37,32 @@ func TestRequestNameIsKnownWhenItReturns(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// A connection the bus takes just as it stops must not race its cleanup: go test -race
+// reported the WaitGroup when the accept loop added one while the cleanup waited.
+func TestStopWhileAClientDials(t *testing.T) {
+	t.Parallel()
+
+	for range 200 {
+		t.Run("stop", func(t *testing.T) {
+			t.Parallel()
+
+			bus := dbustest.New(t)
+			sock := strings.TrimPrefix(bus.Addr, "unix:path=")
+
+			go func() {
+				// Not the test's context: that ends before the cleanup, and so would the dialing.
+				for {
+					conn, err := new(net.Dialer).DialContext(context.Background(), "unix", sock)
+					if err != nil {
+						return // the bus has stopped
+					}
+
+					_ = conn.Close()
+				}
+			}()
+		})
 	}
 }

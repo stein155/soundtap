@@ -82,8 +82,12 @@ func New(tb testing.TB) *Bus {
 
 	var conns sync.WaitGroup
 
+	accepting := make(chan struct{}) // closed when the accept loop has ended
+
 	tb.Cleanup(func() {
 		_ = listener.Close()
+
+		<-accepting // its last conns.Add must come before conns.Wait
 
 		bus.mu.Lock()
 		for _, p := range bus.peers {
@@ -93,6 +97,8 @@ func New(tb testing.TB) *Bus {
 		conns.Wait()
 	})
 	safego.Go("dbustest.accept", func() {
+		defer close(accepting)
+
 		for {
 			conn, err := listener.Accept()
 			if err != nil {
