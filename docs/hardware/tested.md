@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20 51 of 62 · SoundTouch 300 35 of 54.
+Passed so far: Wireless Link 41 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20 51 of 62 · SoundTouch 300 35 of 54.
 
 ## Installing and updating
 
@@ -46,7 +46,7 @@ Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Joins Wi-Fi, falls back, opens setup network when needed | ✅ | ⬜ | ⬜ | ⬜ |
+| Joins Wi-Fi, falls back, opens setup network when needed | ✅ | ✅ | ⬜ | ⬜ |
 | Set up Wi-Fi through the speaker's own network | ✅ | ✅ | ✅ | ⬜ |
 | Speaker shows up on the network and in the app | ✅ | ✅ | ✅ | ✅ |
 | Speakers list each other even when one answers late | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -100,10 +100,10 @@ Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Leads a multiroom group | ✅ | ✅ | ✅ | ✅ |
-| Follows another speaker in a group | ⬜ | ⬜ | ✅ | ⬜ |
+| Follows another speaker in a group | ✅ | ⬜ | ✅ | ⬜ |
 | Old group drops a speaker that moved on | ✅ | ✅ | ✅ | ✅ |
 | Group playback stays steady on the lossless stream | ⬜ | ⬜ | ⬜ | ⬜ |
-| Follower plays again after ten group server restarts | ⬜ | ⬜ | ⬜ | ⬜ |
+| Follower plays again after ten group server restarts | ⬜ | ✅ | ⬜ | ⬜ |
 
 ## Approving a request on the speaker
 
