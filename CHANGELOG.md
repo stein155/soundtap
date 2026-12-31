@@ -11,7 +11,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Bluetooth: a phone that lost the connection and comes back within a minute now stays connected. Before, the speaker could disconnect it once when it was not playing yet a minute after it left; connecting again worked.
 - Bluetooth: a phone that connects again while it already plays now takes the speaker from what plays, as a phone you start does. Before, the speaker could stay on, for example, Spotify until you paused and played on the phone.
-- AirPlay: a phone or computer that starts AirPlay just after the speaker went to standby at the end of an AirPlay session now connects the first time. Before, the speaker restarted its AirPlay receiver then, and a sender that came within about a second was refused once.
+- AirPlay: a phone or computer that starts AirPlay just after another one left the speaker now connects the first time. Before, the speaker restarted its AirPlay receiver when the first one left, and a sender that came within about a second was refused once.
 - AirPlay: after you seek in OwnTone or Music Assistant, the speaker now shows that it plays again within about a second of the sound coming back. Before, it could go on showing paused while it played, because these apps send no resume after a seek.
 - Support bundle: it now carries the list of what is mounted where (`system/mounts`) again. Before, it was left out without a word, because the speaker read it through a link it refuses to follow.
 - Presets: a Radio Browser preset we take over from Bose's software now gets the station's picture from Radio Browser when Bose kept none. Before, it was stored without a picture.

@@ -369,9 +369,11 @@ type airplayHold struct {
 	// runs at its end. release is nil when no hold is pending.
 	paused  bool
 	release func()
-	// ended is whether the session ended by itself: its stream stopped while it played, or
-	// its sender closed the connection while paused. Its hold armed since the sender was
-	// last heard is a stop hold. Nothing then plays over shairport-sync.
+	// ended is whether the session ended by itself: its sender closed its connection
+	// (shairport-sync's disc) since it was last heard. Nothing then plays over
+	// shairport-sync, and no sender holds it. A stream that stopped with its connection
+	// still open is not ended: stopping shairport-sync is what lets that sender go, so
+	// another can connect.
 	ended bool
 }
 
@@ -399,7 +401,7 @@ func (h *airplayHold) arm(paused bool, wait time.Duration, release func()) {
 
 	h.gen++
 	gen := h.gen
-	h.paused, h.release, h.ended = paused, release, !paused
+	h.paused, h.release = paused, release
 	h.timer = time.AfterFunc(wait, func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
@@ -412,10 +414,13 @@ func (h *airplayHold) arm(paused bool, wait time.Duration, release func()) {
 }
 
 // senderLeft shortens a pending pause hold to the stop hold: the sender closed its
-// connection, so no resume can come over it. A stop hold, or none, is left as it is.
+// connection, so no resume can come over it. A stop hold, or none, is left as it is. The
+// session has ended by itself.
 func (h *airplayHold) senderLeft() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
+	h.ended = true
 
 	if h.release != nil && h.paused {
 		h.arm(false, cmp.Or(h.stopWait, airplayStopHold), h.release)
@@ -450,8 +455,8 @@ func (s *Server) AirPlaySenderLeft() {
 	s.airplayHold.senderLeft()
 }
 
-// AirPlayEnded reports whether the AirPlay session ended by itself (airplayHold.ended): its
-// receiver then need not be stopped when the speaker leaves AirPlay. Stopping shairport-sync
+// AirPlayEnded reports whether the AirPlay session ended by itself, its sender gone
+// (airplayHold.ended): its receiver then need not be stopped when the speaker leaves AirPlay. Stopping shairport-sync
 // restarts it, and a sender that connected in that second was refused.
 func (s *Server) AirPlayEnded() bool {
 	s.airplayHold.mu.Lock()
