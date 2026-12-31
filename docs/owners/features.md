@@ -4,7 +4,8 @@ What SoundTap does on each model it is tested on. **Yes**: SoundTap does it on t
 **No**: the model has no hardware for it, or SoundTap does not offer it there. ST20 means the
 SoundTouch 20 Series I and II, WLA the Wireless Link adapter. Which feature has run on which
 model's hardware, and on which build, is in the
-[hardware test](../hardware/hardware-test.md#feature-evidence-by-model).
+[hardware test](../hardware/hardware-test.md#feature-evidence-by-model); the release tests, with a
+tick per speaker, are in [what we tested](../hardware/tested.md).
 
 | | ST10 | ST20 | WLA | ST300 | |
 | --- | --- | --- | --- | --- | --- |

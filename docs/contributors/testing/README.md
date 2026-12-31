@@ -117,7 +117,8 @@ fails when a test file sits in a directory this table does not list.
   evidence bookkeeping for Observed compatibility cells. It checks that a source
   or explicit gap is present, not whether the claimed physical behaviour is true.
   `os/tests/docs/test_hardware_open_counts.py` keeps each per-model heading of the hardware
-  checklist's open list equal to its `open` rows; `os/tests/docs/test_adr_index.py` keeps
+  checklist's open list equal to its `open` rows, and `os/tests/docs/test_tested_page.py` keeps
+  [what we tested](../../hardware/tested.md) equal to the release checklist; `os/tests/docs/test_adr_index.py` keeps
   the ADR index's titles equal to the files' own, and `os/tests/docs/test_adr_code_refs.py`
   checks that the code an ADR, a hardware page or a contributor page cites (paths,
   `pkg.Symbol`, `path/file.go:Symbol`, a symbol linked to its file) exists; its allow-list

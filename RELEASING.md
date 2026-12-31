@@ -844,6 +844,9 @@ no pass: the approval prints the checks as passed except those cells, each liste
 `NOT TESTED` with its reason and risk, and a report's check covers only what was run. For 1.0.0
 no row is accepted untested.
 
+The overview with a tick per speaker, [what we tested](docs/hardware/tested.md), is generated from the
+checklist: after a cell changes, run `python3 tools/release/tested_page.py` and commit the page with it.
+
 An untested model ([ADR 0146](docs/decisions/0146-untested-models-in-the-ordinary-package.md)) and a preview have no
 report, and `release_approval.py` knows no such model: a release goes out without one, and its
 notes say that these models were not tested. An owner's approval on the speaker is not a report.

@@ -61,6 +61,8 @@ The untested and preview boards, as SoundTap runs them:
 
 ## Across models
 
+- [What we tested](tested.md): the release tests, with a tick per speaker for each one that
+  passed.
 - [Hardware test](hardware-test.md): what a release candidate must prove on each model, and the
   open rows.
 - [Install records](install-records.md): what has run on which speaker during install and restore,

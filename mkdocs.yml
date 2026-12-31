@@ -89,6 +89,7 @@ nav:
       - Boot test: contributors/testing/boot-test.md
   - Hardware:
       - hardware/README.md
+      - What we tested: hardware/tested.md
       - Hardware test: hardware/hardware-test.md
       - Install records: hardware/install-records.md
       - Stock MPU clock: hardware/stock-mpu-clock.md

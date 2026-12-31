@@ -1,5 +1,7 @@
 # Production hardware test
 
+The short overview with a tick per speaker is in [tested.md](tested.md); this page holds the procedures and the evidence.
+
 Mandatory per-model spare-device checklist. QEMU cannot approve a release. Test the exact
 SHA-256 artifact intended for publication. A release candidate is a production image in a
 closed speaker: no SSH ([ADR 0119](../decisions/0119-no-ssh-in-production.md)) and no serial

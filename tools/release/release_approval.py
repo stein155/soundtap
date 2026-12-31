@@ -204,6 +204,23 @@ def checklist_rows(text: str) -> list[str]:
     return rows
 
 
+def cell_state(cell: str) -> str:
+    """Say how the release reads one checklist cell: 'not tested', 'n/a', 'passed' or 'open'."""
+    if cell.startswith("not tested"):
+        return "not tested"
+    if NOT_APPLICABLE.match(cell):
+        return "n/a"
+    return "passed" if PASSED.match(cell) else "open"
+
+
+def row_states(values: list[str], row: str) -> list[str]:
+    """Return each model cell's state; a one-model row with every cell n/a is open in every cell."""
+    states = [cell_state(cell) for cell in values]
+    if ONE_MODEL in row and set(states) == {"n/a"}:
+        return ["open"] * len(states)
+    return states
+
+
 def validate_checklist(text: str, version: str | None) -> list[NotTested]:
     """Raise ValueError unless every release checklist cell passed; return the cells not tested and accepted.
 
@@ -217,13 +234,15 @@ def validate_checklist(text: str, version: str | None) -> list[NotTested]:
         if len(values) != len(models):
             msg = f"release checklist row '{name}' has {len(values)} model cells, not {len(models)}"
             raise ValueError(msg)
-        for model, cell in zip(models, values, strict=True):
-            if cell.startswith("not tested"):
-                not_tested.append(accepted(cell, model, name, version))
-            elif not NOT_APPLICABLE.match(cell) and not PASSED.match(cell):
-                open_cells.append(f"{model} '{name}'")
-        if ONE_MODEL in row and all(NOT_APPLICABLE.match(cell) for cell in values):
+        states = row_states(values, row)
+        if states != [cell_state(cell) for cell in values]:
             open_cells.append(f"every model n/a '{name}'")
+            continue
+        for model, cell, state in zip(models, values, states, strict=True):
+            if state == "not tested":
+                not_tested.append(accepted(cell, model, name, version))
+            elif state == "open":
+                open_cells.append(f"{model} '{name}'")
     if open_cells:
         more = f" and {len(open_cells) - OPEN_SHOWN} more" if len(open_cells) > OPEN_SHOWN else ""
         msg = (f"{len(open_cells)} release checklist cells are open (a cell passes as n/a or as "

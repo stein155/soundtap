@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+
+"""docs/hardware/tested.md says what the release checklist in hardware-test.md says."""
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/release"))
+import tested_page  # noqa: E402
+
+CHECKLIST = """## Release checklist per model
+
+| Path | WLA | ST10 | ST20 | ST300 |
+| --- | --- | --- | --- | --- |
+| A row nobody gave a title | open | n/a | open | open |
+| Spotify on two phones | open | open | open | open |
+| Spotify on two speakers | open | open | open | open |
+"""
+
+
+class TestedPageTest(unittest.TestCase):
+    """The generated overview against the checklist."""
+
+    def test_page_is_current(self) -> None:
+        """The page is what tested_page.py writes from the checklist today."""
+        run = subprocess.run([sys.executable, "tools/release/tested_page.py", "--check"], cwd=ROOT,
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_names_a_row_without_a_title(self) -> None:
+        """A checklist row without a title is named, and so is a title left without its row."""
+        with self.assertRaises(ValueError) as caught:
+            tested_page.match(CHECKLIST)
+        self.assertIn("checklist row 'A row nobody gave a title' has no title", str(caught.exception))
+        self.assertIn("title for 'TuneIn' matches no checklist row", str(caught.exception))
+        self.assertIn("checklist row 'Spotify on two phones' has no title", str(caught.exception))
+
+    def test_names_a_key_that_matches_two_rows(self) -> None:
+        """A key that ends in ... and starts two rows is named with one of them."""
+        titles = (("Sound sources", (("A row nobody gave a title", "A"), ("Spotify on two...", "B"))),)
+        with self.assertRaises(ValueError) as caught:
+            tested_page.match(CHECKLIST, titles)
+        self.assertEqual(str(caught.exception),
+                         "key 'Spotify on two...' matches more than one checklist row, 'Spotify on two speakers' among them")
+
+
+if __name__ == "__main__":
+    unittest.main()
