@@ -28,6 +28,7 @@ TOOL = ROOT / "tools/release/hardware_report.py"
 VERSION = "0.1.0"
 VARIANTS = {model: spec["device"]["variant"] for model, spec in ra.MODELS.items()}
 MAC = "a4:5e:60:12:34:56"
+UBIFS_MOUNT = '[    6.000000] UBIFS (ubi1:0): UBIFS: mounted UBI device 1, volume 0, name "persistent_volume"\n'
 
 
 def wilink_conf(**override: str) -> str:
@@ -65,7 +66,7 @@ def bundle_files(model: str, version: str = VERSION) -> dict[str, str]:
             "[    0.000000] Booting Linux on physical CPU 0x0\n"
             f"[    5.100000] wlcore: wl18xx HW: 183x or 180x, PG 2.2 (ROM 0x11) mac {MAC}\n"
             "[    5.200000] wlcore: loaded\n"
-            '[    6.000000] UBIFS (ubi1:0): mounted UBI device 1, volume 0, name "persistent_volume"\n'
+            f"{UBIFS_MOUNT}"
         ),
         "logs/tmp/soundtap.log.0": 'time=1 level=INFO msg="older line"\n',
         "logs/tmp/soundtap.log": (
@@ -116,7 +117,7 @@ class Bench:
         values = {
             "model": model, "stu": self.stu, "results": self.results(model), "bundle": self.bundle(model),
             "serial_log_from_bundle": True, "serial_log": None, "serial_log_source": None, "out": self.out,
-            "redact": ["Kitchen"], "completed_at": "2026-11-30T12:00:00Z", "replace": False,
+            "redact": ["Kitchen"], "commit": None, "completed_at": "2026-11-30T12:00:00Z", "replace": False,
         }
         values.update(change)
         return argparse.Namespace(**values)
@@ -217,14 +218,57 @@ class HardwareReportTests(unittest.TestCase):
             hr.build(args)
 
     def test_an_archive_without_the_evidence_is_refused(self) -> None:
-        """An archive from a build without system/mounts, or without /mnt/nv mounted, makes no report."""
+        """An archive whose system/mounts shows no /mnt/nv flash makes no report."""
         files = bundle_files("st10")
-        del files["system/mounts"]
-        with self.assertRaisesRegex(hr.ReportError, "no system/mounts"):
-            hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files)))
         files["system/mounts"] = "tmpfs /mnt/nv tmpfs rw 0 0\n"
         with self.assertRaisesRegex(hr.ReportError, "persistent_volume"):
             hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files)))
+
+    def without_mounts(self, total: int = 33 << 20, path: str = "/mnt/nv/soundtap", kernel: str = UBIFS_MOUNT) -> Path:
+        """Return an ST10 archive as the speaker saves it: no system/mounts, the given kernel lines and health disk."""
+        files = bundle_files("st10")
+        del files["system/mounts"]
+        files["kernel.log"] = kernel
+        files["health.json"] = json.dumps({"disk": {"path": path, "freeBytes": 1 << 20, "totalBytes": total}})
+        return self.bench.bundle("st10", files)
+
+    def test_mounts_from_kernel_log_and_health(self) -> None:
+        """Without system/mounts the kernel's mount line and health's disk on /mnt/nv make the mounts evidence."""
+        hr.build(self.bench.args("st10", bundle=self.without_mounts()))
+        mounts = (self.bench.out / "hardware-st10-mounts.txt").read_text()
+        self.assertTrue(mounts.startswith("# hardware-st10-mounts.txt: support archive kernel.log and health.json; "
+                                          "the archive has no system/mounts\n"), mounts)
+        self.assertIn('name "persistent_volume"', mounts)
+        self.assertIn('"totalBytes": 34603008', mounts)
+        ra.validate_report(self.bench.out / "hardware-st10.json", self.bench.stu, hr.hw.sha256(self.bench.stu), "st10")
+
+    def test_mounts_fallback_needs_the_kernels_standing_mount(self) -> None:
+        """No mount line, a read-only one, or one un-mounted after, makes no report."""
+        unmounted = UBIFS_MOUNT + "[    6.100000] UBIFS (ubi1:0): un-mount UBI device 1\n"
+        read_only = UBIFS_MOUNT.replace('"\n', '", R/O mode\n')
+        for kernel in ("[    0.000000] Booting Linux on physical CPU 0x0\n", unmounted, read_only):
+            with self.assertRaisesRegex(hr.ReportError, "no standing mount of ubi1:persistent_volume"):
+                hr.build(self.bench.args("st10", bundle=self.without_mounts(kernel=kernel)))
+
+    def test_mounts_fallback_refuses_the_volatile_tmpfs(self) -> None:
+        """A small disk (the 8 MiB tmpfs), a disk off /mnt/nv or no health.json makes no report."""
+        for bundle in (self.without_mounts(total=8 << 20), self.without_mounts(path="/var/lib/soundtap")):
+            with self.assertRaisesRegex(hr.ReportError, "not the flash on /mnt/nv"):
+                hr.build(self.bench.args("st10", bundle=bundle))
+        files = bundle_files("st10")
+        del files["system/mounts"]
+        with self.assertRaisesRegex(hr.ReportError, r"health.json disk \(none, 0 bytes\)"):
+            hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files)))
+
+    def test_commit_must_be_the_candidates(self) -> None:
+        """With --commit the archive's build commit must match it; version.json wins over debug.txt's core line."""
+        with self.assertRaisesRegex(hr.ReportError, "runs commit 0123456789ab, not the candidate's fedcba9"):
+            hr.build(self.bench.args("st10", commit="fedcba9"))
+        files = bundle_files("st10")
+        files["version.json"] = json.dumps({"api": 1, "commit": "fedcba9876543210" * 2 + "fedcba98"})
+        with self.assertRaisesRegex(hr.ReportError, "not a commit id"):
+            hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files), commit="xyz"))
+        hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files), commit="fedcba98765"))
 
     def test_wla_board_configuration_must_be_pinned(self) -> None:
         """A WiLink file whose digest is not the image's pinned one makes no WLA report."""

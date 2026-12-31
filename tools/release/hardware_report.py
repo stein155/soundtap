@@ -17,10 +17,16 @@ log is the candidate's own previous-boot kernel console as ramoops kept it
 (--serial-log-from-bundle: last-boot/console-ramoops-* of an archive taken after a warm reboot
 of the candidate). Someone with a console passes its capture with --serial-log instead.
 
+The mounts evidence is the archive's system/mounts. An archive without it (the speaker leaves
+/proc/mounts out, a link) gives the kernel's still-standing UBIFS mount of ubi1:persistent_volume
+from kernel.log and health.json's disk on /mnt/nv instead; either must show the flash, not the
+volatile fallback. With --commit, the archive's build commit (version.json, else debug.txt's
+core line) must be the candidate's.
+
     hardware_report.py template --model st10 --stu SoundTap-X.Y.Z.stu -o results-st10.json
     hardware_report.py build --model st10 --stu SoundTap-X.Y.Z.stu --results results-st10.json \
         --bundle soundtap-support-st10.zip --serial-log-from-bundle \
-        --out releases/vX.Y.Z [--redact Kitchen]
+        --out releases/vX.Y.Z [--redact Kitchen] [--commit <the candidate's commit>]
     hardware_report.py check --stu SoundTap-X.Y.Z.stu --reports releases/vX.Y.Z
 
 A report records what was tested; it never authorises a hardware action.
@@ -101,6 +107,14 @@ EVIDENCE_FILES = {
     "mounts": "mounts.txt",
     "rf_config": "rf-config.txt",
 }
+
+
+# The init's volatile fallback is an 8 MiB tmpfs over /mnt/nv (os/overlay/opt/soundtap/init/storage.sh);
+# the flash's persistent_volume gives about 31 MiB of its 38 MiB partition. 16 MiB lies clear of both.
+MIN_PERSISTENT_BYTES = 16 * 1024 * 1024
+UBIFS_MOUNTED = 'UBIFS (ubi1:0): UBIFS: mounted UBI device 1, volume 0, name "persistent_volume"'
+UBIFS_UNMOUNTED = "UBIFS (ubi1:0): un-mount UBI device 1"
+COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
 
 class ReportError(ValueError):
@@ -300,7 +314,39 @@ def bundle_console(files: dict[str, str]) -> tuple[str, str]:
     return source, joined([(name, files[name]) for name in names])
 
 
-def evidence_texts(model: str, files: dict[str, str], serial: tuple[str, str], version: str | None) -> dict[str, tuple[str, str]]:
+def mounts_evidence(files: dict[str, str]) -> tuple[str, str]:
+    """Return the mounts evidence as (source, text), or raise ReportError unless it shows the flash on /mnt/nv."""
+    mounts = files.get("system/mounts", "")
+    if mounts.strip():
+        if not re.search(r"^ubi1:persistent_volume /mnt/nv ubifs ", mounts, re.MULTILINE):
+            msg = "the mounts evidence does not show ubi1:persistent_volume on /mnt/nv, which persistent-storage passes on"
+            raise ReportError(msg)
+        return "support archive system/mounts, /proc/mounts", mounts
+    # The last read-write mount of the volume, not un-mounted after it; the fallback's read-only
+    # attempt logs ", R/O mode" and is un-mounted before the tmpfs goes over it.
+    lines = [line.rstrip() for line in files.get("kernel.log", "").splitlines() if "UBIFS (ubi1:0)" in line]
+    last = max((i for i, line in enumerate(lines) if line.endswith(UBIFS_MOUNTED)), default=None)
+    if last is None or any(line.endswith(UBIFS_UNMOUNTED) for line in lines[last:]):
+        msg = ("the support archive has no system/mounts and its kernel.log shows no standing mount of "
+               "ubi1:persistent_volume, which persistent-storage passes on")
+        raise ReportError(msg)
+    try:
+        disk = json.loads(files.get("health.json") or "{}")["disk"]
+        path, total = disk["path"], disk["totalBytes"]
+    except (ValueError, LookupError, TypeError):
+        disk, path, total = {}, "", 0
+    if not (isinstance(path, str) and (path == "/mnt/nv" or path.startswith("/mnt/nv/"))
+            and isinstance(total, int) and total >= MIN_PERSISTENT_BYTES):
+        msg = (f"the support archive has no system/mounts and its health.json disk ({path or 'none'}, {total} bytes) "
+               "is not the flash on /mnt/nv; the volatile fallback is an 8 MiB tmpfs")
+        raise ReportError(msg)
+    return "support archive kernel.log and health.json; the archive has no system/mounts", joined([
+        ("kernel.log UBIFS (ubi1:0)", "\n".join(lines)), ("health.json disk", json.dumps(disk, indent=2)),
+    ])
+
+
+def evidence_texts(model: str, files: dict[str, str], serial: tuple[str, str], version: str | None,
+                   commit: str | None = None) -> dict[str, tuple[str, str]]:
     """Return each evidence of model as (source, text) from the support archive and the serial log's (source, text)."""
     debug = files["debug.txt"]
     variant = debug_field(debug, "variant")
@@ -312,7 +358,18 @@ def evidence_texts(model: str, files: dict[str, str], serial: tuple[str, str], v
     if version is not None and (not core or core[0] != version):
         msg = f"the support archive's speaker runs SoundTap {core[0] if core else 'unknown'}, not the candidate {version}"
         raise ReportError(msg)
-    mounts = require(files, "system/mounts", "mounts")
+    if commit:
+        if not COMMIT.fullmatch(commit):
+            msg = f"--commit {commit} is not a commit id (7 to 40 lower-case hex digits)"
+            raise ReportError(msg)
+        try:
+            built = str(json.loads(files.get("version.json") or "{}").get("commit") or "")
+        except (ValueError, AttributeError):
+            built = ""
+        built = built or (core[1] if len(core) > 1 else "")
+        if not COMMIT.fullmatch(built) or not (built.startswith(commit) or commit.startswith(built)):
+            msg = f"the support archive's speaker runs commit {built or 'unknown'}, not the candidate's {commit}"
+            raise ReportError(msg)
     texts = {
         "serial_log": serial,
         "dmesg": ("support archive kernel.log, the kernel ring buffer", require(files, "kernel.log", "dmesg")),
@@ -326,7 +383,7 @@ def evidence_texts(model: str, files: dict[str, str], serial: tuple[str, str], v
             ("/proc/net/fib_trie", files.get("system/net-fib_trie", "")),
             ("/proc/net/wireless", files.get("system/net-wireless", "")),
         ])),
-        "mounts": ("support archive system/mounts, /proc/mounts", mounts),
+        "mounts": mounts_evidence(files),
     }
     if "rf_config" in ra.MODELS[model]["evidence"]:
         conf = require(files, "system/wl18xx-conf.txt", "rf_config")
@@ -405,11 +462,7 @@ def build(args: argparse.Namespace) -> Path:
         if not serial[1].strip():
             msg = f"{args.serial_log} is empty"
             raise ReportError(msg)
-    texts = evidence_texts(model, files, serial, version)
-    persistent = re.search(r"^ubi1:persistent_volume /mnt/nv ubifs ", texts["mounts"][1], re.MULTILINE)
-    if not persistent:
-        msg = "the mounts evidence does not show ubi1:persistent_volume on /mnt/nv, which persistent-storage passes on"
-        raise ReportError(msg)
+    texts = evidence_texts(model, files, serial, version, args.commit)
 
     redactor = Redactor(args.redact)
     for text in (files["debug.txt"], files.get("version.json", ""), *(text for _source, text in texts.values())):
@@ -490,6 +543,7 @@ def main() -> None:
     bld.add_argument("--serial-log-source", help="with --serial-log: where the capture comes from, written into its file")
     bld.add_argument("--out", required=True, type=Path, help="releases/vX.Y.Z")
     bld.add_argument("--redact", action="append", default=[], help="a literal to replace, such as the speaker's name; repeatable")
+    bld.add_argument("--commit", help="the candidate's commit; the archive's speaker must run it")
     bld.add_argument("--completed-at", help="YYYY-MM-DDTHH:MM:SSZ, default now")
     bld.add_argument("--replace", action="store_true", help="overwrite this model's files in --out")
     chk = sub.add_parser("check", help="which models still keep the release approval back")

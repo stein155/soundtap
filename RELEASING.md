@@ -902,10 +902,10 @@ them as `release_approval.py` does before anything lands in `releases/vX.Y.Z/`. 
    curl -o ~/hw/bundle-st10.zip 'http://<speaker>/api/debug?download=1'
    ```
 
-   It carries the kernel log, soundtapd's log, the mounts, the interfaces and addresses, the
-   previous boot's kernel console that ramoops kept (the serial log) and, on the WLA, the
-   WiLink's board configuration, already without credentials, network names or public
-   addresses.
+   It carries the kernel log (with the flash's mount on `/mnt/nv`, the mounts evidence together
+   with health's disk), soundtapd's log, the interfaces and addresses, the previous boot's
+   kernel console that ramoops kept (the serial log) and, on the WLA, the WiLink's board
+   configuration, already without credentials, network names or public addresses.
 4. Write the report:
 
    ```sh
