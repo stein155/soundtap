@@ -1,0 +1,180 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Give back every page of played audio, not all but one per punch
+
+The window of 0015 punches played audio out of the temp file, from where
+the previous punch ended to a megabyte behind the read position. That
+position is never on a page boundary (the player reads from byte 167, past
+Spotify's Ogg header), and tmpfs frees only the whole pages of a range: it
+zeroes the partial page at each end and keeps it. The next range began
+inside that page, so the page was never freed: one page per punch, an
+eighth of what was played. A long episode or mix filled the 32 MiB /tmp
+after a few hours, and then the download and every other writer of /tmp
+failed until the item was dropped.
+
+A punched range is now widened to 64 KiB boundaries over bytes nobody
+holds, and narrowed to them next to bytes still kept, which go with a
+later punch. A test plays 64 MiB through the window on the temp dir, with
+seeks both ways: 4370432 bytes stayed allocated before (9306112 without
+the seeks), now at most the kept megabyte and 64 KiB.
+
+Upstream: Not submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+  audio/Cargo.toml           |   3 ++
+  audio/src/fetch/receive.rs | 119 +++++++++++++++++++++++++++++++++++++++++++++
+  2 files changed, 122 insertions(+)
+
+diff --git a/audio/Cargo.toml b/audio/Cargo.toml
+index 27b00f0..007c415 100644
+--- a/audio/Cargo.toml
++++ b/audio/Cargo.toml
+@@ -32,3 +32,6 @@ log = "0.4"
+ tempfile = "3"
+ thiserror = "2"
+ tokio = { version = "1", features = ["macros", "sync", "time"] }
++
++[dev-dependencies]
++tokio = { version = "1", features = ["macros", "rt"] }
+diff --git a/audio/src/fetch/receive.rs b/audio/src/fetch/receive.rs
+index f5624c0..73198c7 100644
+--- a/audio/src/fetch/receive.rs
++++ b/audio/src/fetch/receive.rs
+@@ -44,6 +44,12 @@ const DOWNLOAD_STATUS_POISON_MSG: &str = "audio download status mutex should not
+ const WINDOWED_FILE_SIZE: usize = 16 * 1024 * 1024;
+ const WINDOW_AHEAD: usize = 4 * 1024 * 1024;
+ const KEEP_BEHIND: usize = 1024 * 1024;
++// tmpfs frees only the whole pages of a punched range; it zeroes the partial page at each end and
++// keeps it. The next range began inside that page, so the page never went: one page per punch,
++// an eighth of what was played, until a long episode filled /tmp. So a punched range is widened
++// to PUNCH_ALIGN (a multiple of any page size) over bytes nobody holds, and narrowed to it next to
++// bytes still kept, which go with a later punch.
++const PUNCH_ALIGN: usize = 64 * 1024;
+ 
+ async fn receive_data(
+     shared: Arc<AudioFileShared>,
+@@ -212,7 +218,25 @@ impl AudioFileFetch {
+             outside.add_range(&Range::new(ahead, self.shared.file_size - ahead));
+         }
+         let played = download_status.downloaded.intersection(&outside);
++        let kept = download_status.downloaded.minus(&played);
++        let holds_kept = |start: usize, end: usize| {
++            let mut span = RangeSet::new();
++            span.add_range(&Range::new(start, end - start));
++            !span.intersection(&kept).is_empty()
++        };
+         for range in played.iter() {
++            let mut start = range.start / PUNCH_ALIGN * PUNCH_ALIGN;
++            if holds_kept(start, range.start) {
++                start = range.start.next_multiple_of(PUNCH_ALIGN);
++            }
++            let mut end = range.end().next_multiple_of(PUNCH_ALIGN);
++            if holds_kept(range.end(), end) {
++                end = range.end() / PUNCH_ALIGN * PUNCH_ALIGN;
++            }
++            if end <= start {
++                continue;
++            }
++            let range = &Range::new(start, end - start);
+             let (Ok(offset), Ok(length)) = (
+                 libc::off_t::try_from(range.start),
+                 libc::off_t::try_from(range.length),
+@@ -605,3 +629,98 @@ pub(super) async fn audio_file_fetch(
+ 
+     Ok(())
+ }
++
++#[cfg(test)]
++mod tests {
++    use std::{
++        os::unix::fs::MetadataExt,
++        sync::{
++            Condvar, Mutex,
++            atomic::{AtomicBool, AtomicUsize},
++        },
++    };
++
++    use librespot_core::SessionConfig;
++    use tokio::sync::Semaphore;
++
++    use super::*;
++    use crate::fetch::AudioFileDownloadStatus;
++
++    // SoundTap: plays a long file through the window in the temp dir, which is a tmpfs on the
++    // speaker and must be one where this runs (TMPDIR), the way the player reads it: 32 KiB at a
++    // time from byte 167 on, past Spotify's Ogg header, with seeks both ways. What stays
++    // allocated at the end must be the kept megabyte, not a page more for every punch or seek.
++    #[tokio::test]
++    async fn window_gives_back_every_played_page() {
++        const MIB: usize = 1024 * 1024;
++        let file_size = 64 * MIB;
++        let shared = Arc::new(AudioFileShared {
++            cdn_url: String::new(),
++            file_size,
++            bytes_per_second: 40_000,
++            cond: Condvar::new(),
++            download_status: Mutex::new(AudioFileDownloadStatus {
++                requested: RangeSet::new(),
++                downloaded: RangeSet::new(),
++            }),
++            download_streaming: AtomicBool::new(true),
++            download_slots: Semaphore::new(1),
++            ping_time_ms: AtomicUsize::new(0),
++            read_position: AtomicUsize::new(0),
++            throughput: AtomicUsize::new(0),
++        });
++        let output = NamedTempFile::new().unwrap();
++        output.as_file().set_len(file_size as u64).unwrap();
++        let (file_data_tx, _file_data_rx) = mpsc::unbounded_channel();
++        let (complete_tx, _complete_rx) = oneshot::channel();
++        let mut fetch = AudioFileFetch {
++            session: Session::new(SessionConfig::default(), None),
++            shared: shared.clone(),
++            output: Some(output),
++            file_data_tx,
++            complete_tx: Some(complete_tx),
++            network_response_times: Vec::new(),
++            punch_failed: false,
++            params: AudioFetchParams::get().clone(),
++        };
++
++        let chunk = vec![0x55u8; 16 * 1024];
++        let mut written = 0;
++        let mut position = 167;
++        let mut reads = 0;
++        while position < file_size {
++            // Every 4 MiB a seek, alternately 9 MiB forward and 7 MiB back, to odd offsets.
++            reads += 1;
++            if reads % 128 == 0 && position + 10 * MIB < file_size {
++                position = if reads % 256 == 0 {
++                    position - 7 * MIB - 555
++                } else {
++                    position + 9 * MIB + 333
++                };
++                written = position;
++            }
++            while written < min(file_size, position + WINDOW_AHEAD) {
++                let length = min(chunk.len(), file_size - written);
++                let output = fetch.output.as_mut().unwrap();
++                output.seek(SeekFrom::Start(written as u64)).unwrap();
++                output.write_all(&chunk[..length]).unwrap();
++                let mut download_status = shared.download_status.lock().unwrap();
++                download_status
++                    .downloaded
++                    .add_range(&Range::new(written, length));
++                written += length;
++            }
++            position = min(file_size, position + 32 * 1024);
++            shared.set_read_position(position as u64);
++            fetch.release_played_data();
++        }
++
++        assert!(!fetch.punch_failed, "the temp dir cannot punch holes");
++        let output = fetch.output.as_ref().unwrap().as_file();
++        let allocated = output.metadata().unwrap().blocks() as usize * 512;
++        assert!(
++            allocated <= KEEP_BEHIND + PUNCH_ALIGN,
++            "{allocated} bytes still allocated after playing {file_size}"
++        );
++    }
++}
