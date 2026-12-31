@@ -1,5 +1,5 @@
 SoundTap frontend third-party licenses
-package-lock sha256: 264732c247ecb9e7592378a2588fc19ec5eceb12cd1919225fa5099e318fbd63
+package-lock sha256: 5614e98f9d520cc515dd4350d30b90c778ebce614afb3155b5de81b3c519bf89
 Generated from the integrity-checked npm archives.
 
 Packages: 2g 1.0.1, dnssd-advertise 1.1.6, multitars 1.0.6, toqr 0.1.1
@@ -1906,7 +1906,7 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-Packages: @react-native/community-cli-plugin/node_modules/ws 7.5.15, @react-native/dev-middleware/node_modules/ws 7.5.15, metro/node_modules/ws 7.5.15, react-devtools-core/node_modules/ws 7.5.15, react-native/node_modules/ws 7.5.15
+Packages: @react-native/community-cli-plugin/node_modules/ws 7.5.16, @react-native/dev-middleware/node_modules/ws 7.5.16, metro/node_modules/ws 7.5.16, react-devtools-core/node_modules/ws 7.5.16, react-native/node_modules/ws 7.5.16
 
 The MIT License (MIT)
 
@@ -17928,7 +17928,7 @@ Permission to use, copy, modify, and/or distribute this software for any purpose
 
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Packages: ws 8.23.3
+Packages: ws 8.23.4
 
 Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>
 Copyright (c) 2013 Arnout Kazemier and contributors
