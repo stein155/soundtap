@@ -98,6 +98,10 @@ func (m *Mixer) readBlock(source io.Reader, buf []byte, trimmed *int) (int, erro
 	read -= read % frameBytes
 	m.busBytes.Add(uint64(read))
 
+	if nonzeroPCM(buf[:read]) {
+		m.busNonzeroBlocks.Add(1)
+	}
+
 	if read == want {
 		read = fitBlock(buf, read)
 	}

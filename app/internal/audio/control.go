@@ -18,7 +18,10 @@ type Health struct {
 	// even while Run plays nothing of it. SourceBytes moves only as Run plays the
 	// jitter buffer, so with seconds queued it kept moving long after every writer had
 	// stopped.
-	BusBytes            uint64
+	BusBytes uint64
+	// BusNonzeroBlocks counts the reads off the bus that carried sound, as they are read:
+	// the writer's sound now, not the jitter buffer's seconds behind it.
+	BusNonzeroBlocks    uint64
 	SourceBytes         uint64
 	SourceNonzeroBlocks uint64
 	// SourceLoudBlocks counts the source blocks whose peak reached QuietLevel, the level
@@ -40,6 +43,7 @@ type Health struct {
 func (m *Mixer) Health() Health {
 	return Health{
 		BusBytes:            m.busBytes.Load(),
+		BusNonzeroBlocks:    m.busNonzeroBlocks.Load(),
 		SourceBytes:         m.sourceBytes.Load(),
 		SourceNonzeroBlocks: m.sourceNonzeroBlocks.Load(),
 		SourceLoudBlocks:    m.sourceLoudBlocks.Load(),

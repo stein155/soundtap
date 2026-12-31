@@ -337,6 +337,11 @@ func startAudio(ctx context.Context, wiring *audioWiring) audioHealth {
 	wireSpotify(ctx, wiring, &tap)
 	wireSourceSwitch(ctx, wiring.sp, &tap, wiring.log)
 	wireBluetoothYield()
+
+	if tap.Health != nil {
+		wiring.airplay.busSound = func() uint64 { return tap.Health().BusNonzeroBlocks }
+	}
+
 	receivers.Register(sourceMultiroom, func() {
 		yieldFollow(func() string { return wiring.sp.StatusSnapshot().Source })
 	}, nil)

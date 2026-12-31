@@ -132,6 +132,7 @@ type Mixer struct {
 	inputAllowed func() bool // configured before Run; false drops incoming source PCM
 
 	busBytes            atomic.Uint64
+	busNonzeroBlocks    atomic.Uint64
 	sourceBytes         atomic.Uint64
 	sourceNonzeroBlocks atomic.Uint64
 	sourceLoudBlocks    atomic.Uint64 // source blocks whose peak reaches quietLevel

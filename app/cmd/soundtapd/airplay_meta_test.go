@@ -12,7 +12,9 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
@@ -281,6 +283,57 @@ func TestParseAirplayMetaResumeThenFlushPlays(t *testing.T) {
 
 	if got := speaker.StatusSnapshot().PlayStatus; got != "PLAY_STATE" {
 		t.Errorf("after paus, pres, pfls: %s, want PLAY_STATE", got)
+	}
+}
+
+// A sender that seeks with a flush alone (OwnTone, Music Assistant) sends no resume: the
+// session shows playing again once sound comes off the bus after the flush. A flush the
+// stream stays silent after, a pause the classic way, stays paused.
+func TestParseAirplayMetaFlushThenSoundPlays(t *testing.T) {
+	t.Parallel()
+
+	for name, sounds := range map[string]bool{"sound after the flush": true, "silence after the flush": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			sinks, _ := testSinks(t)
+			ctx := context.Background()
+			speaker := speakerstate.New()
+
+			err := speaker.SetSource(ctx, "AIRPLAY")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var blocks atomic.Uint64
+
+			sinks.busSound = func() uint64 {
+				if sounds {
+					return blocks.Add(airplayFlushSound)
+				}
+
+				return blocks.Load()
+			}
+
+			parseAirplayMeta(ctx, strings.NewReader(ssncItem("pfls")), speaker, sinks, slog.New(slog.DiscardHandler))
+
+			if got := speaker.StatusSnapshot().PlayStatus; got != statusPaused {
+				t.Fatalf("after the flush: %s, want %s", got, statusPaused)
+			}
+
+			want, deadline := statusPaused, time.Now().Add(2*time.Second)
+			if sounds {
+				want = "PLAY_STATE"
+			}
+
+			for speaker.StatusSnapshot().PlayStatus != want && time.Now().Before(deadline) {
+				time.Sleep(10 * time.Millisecond)
+			}
+
+			if got := speaker.StatusSnapshot().PlayStatus; got != want {
+				t.Fatalf("2 s after the flush: %s, want %s", got, want)
+			}
+		})
 	}
 }
 

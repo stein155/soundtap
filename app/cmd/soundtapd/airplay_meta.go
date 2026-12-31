@@ -17,6 +17,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/airplayart"
@@ -48,6 +49,9 @@ type airplaySinks struct {
 	// left tells the web server that the session's sender closed its connection
 	// (web.Server.AirPlaySenderLeft). Nil tells no one.
 	left func()
+	// busSound counts the reads off the bus that carried sound (audio.Health's
+	// BusNonzeroBlocks), for a flush that may be a seek. Nil without a Mixer.
+	busSound func() uint64
 }
 
 // senderVolume sets the level a sender asked for with set, the speaker's own setter for
@@ -218,6 +222,9 @@ type airplayBundle struct {
 	art string
 	// sender is the address of the sender that set the session's stream up, "" for none.
 	sender string
+	// pauseItems counts the pause items and session boundaries: a flush's watch for sound
+	// ends at the next one (watchFlush).
+	pauseItems atomic.Uint64
 }
 
 // airplayItemMax is the most of one item that is kept: the biggest cover the store takes,
@@ -408,6 +415,7 @@ func airplaySessionItem(
 	switch code {
 	case "pbeg", "pend": // a session boundary: the next sender may pause the classic way
 		bundle.rateControl = false
+		bundle.pauseItems.Add(1)
 		bundle.art = ""
 
 		bundle.covers.Clear()
@@ -458,8 +466,12 @@ func airplaySenderItem(code, addr string, bundle *airplayBundle) {
 }
 
 // airplayPauseItem follows the sender's pause and resume. A flush pauses too (classic
-// AirPlay), but not once the session has used paus or pres: a flush is then a seek.
+// AirPlay), but not once the session has used paus or pres: a flush is then a seek. A sender
+// that seeks with a flush alone, sending no pause or resume (OwnTone, Music Assistant), is
+// seen playing again once its sound comes back (watchFlush).
 func airplayPauseItem(speaker *speakerstate.Speaker, code string, bundle *airplayBundle) {
+	bundle.pauseItems.Add(1)
+
 	switch code {
 	case "paus":
 		bundle.rateControl = true
@@ -468,6 +480,7 @@ func airplayPauseItem(speaker *speakerstate.Speaker, code string, bundle *airpla
 	case "pfls":
 		if !bundle.rateControl {
 			speaker.SetPaused(sourceAirPlay, true)
+			bundle.watchFlush(speaker)
 		}
 	case "pres":
 		bundle.rateControl = true
@@ -476,6 +489,42 @@ func airplayPauseItem(speaker *speakerstate.Speaker, code string, bundle *airpla
 	default: // prsm, pffr: audio is flowing again
 		speaker.SetPaused(sourceAirPlay, false)
 	}
+}
+
+// The watch after a flush: what is read off the bus in its first airplayFlushSettle may still
+// be the stream from before it; sound of at least airplayFlushSound blocks after that, within
+// airplayFlushWatch, is the stream going on after a seek. A paused stream sends none.
+const (
+	airplayFlushSettle = 500 * time.Millisecond
+	airplayFlushWatch  = 5 * time.Second
+	airplayFlushPoll   = 100 * time.Millisecond
+	airplayFlushSound  = 5 // 100 ms
+)
+
+// watchFlush shows the session playing again when sound comes off the bus after the flush
+// just seen, unless another pause item or a session boundary comes first.
+func (b *airplayBundle) watchFlush(speaker *speakerstate.Speaker) {
+	sound := b.busSound
+	if sound == nil {
+		return
+	}
+
+	item := b.pauseItems.Load()
+
+	goSafe("airplayFlush", func() {
+		time.Sleep(airplayFlushSettle)
+
+		base := sound()
+		for end := time.Now().Add(airplayFlushWatch); time.Now().Before(end) && b.pauseItems.Load() == item; {
+			time.Sleep(airplayFlushPoll)
+
+			if sound()-base >= airplayFlushSound && b.pauseItems.Load() == item {
+				speaker.SetPaused(sourceAirPlay, false)
+
+				return
+			}
+		}
+	})
 }
 
 // airplayVolumeItem applies the sender's volume slider; false when the speaker refused it.
