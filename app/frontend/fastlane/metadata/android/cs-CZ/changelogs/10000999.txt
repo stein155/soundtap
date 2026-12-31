@@ -1,0 +1,1 @@
+SoundTap 1.0.0, první stabilní vydání SoundTap: nový software pro váš reproduktor Bose SoundTouch teď, když Bose vypnul svůj cloud. Je vyzkoušený na SoundTouch 10, 20 (řada I a II) a 300 a na adaptéru Wireless Link. Tato aplikace nainstaluje SoundTap do vašich reproduktorů a ovládá je. Co se změnilo: https://github.com/stein155/soundtap/releases/tag/v1.0.0

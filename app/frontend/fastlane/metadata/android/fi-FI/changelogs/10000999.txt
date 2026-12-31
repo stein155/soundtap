@@ -1,0 +1,1 @@
+SoundTap 1.0.0, SoundTapin ensimmäinen vakaa versio: uusi ohjelmisto Bose SoundTouch -kaiuttimeesi nyt, kun Bose on sulkenut pilvensä. Se on testattu SoundTouch 10-, 20 (sarja I ja II)- ja 300-kaiuttimilla sekä Wireless Link -sovittimella. Tämä sovellus asentaa SoundTapin kaiuttimiisi ja ohjaa niitä. Mitä muuttui: https://github.com/stein155/soundtap/releases/tag/v1.0.0

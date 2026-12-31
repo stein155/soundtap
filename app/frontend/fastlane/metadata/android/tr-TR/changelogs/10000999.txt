@@ -1,0 +1,1 @@
+SoundTap 1.0.0, SoundTap’in ilk kararlı sürümü: artık Bose bulutunu kapattığına göre, Bose SoundTouch hoparlörünüz için yeni yazılım. SoundTouch 10, 20 (Seri I ve II) ve 300 ile Wireless Link adaptöründe test edildi. Bu uygulama SoundTap’i hoparlörlerinize kurar ve onları kontrol eder. Neler değişti: https://github.com/stein155/soundtap/releases/tag/v1.0.0

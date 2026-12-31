@@ -1,0 +1,1 @@
+SoundTap 1.0.0 เวอร์ชันเสถียรแรกของ SoundTap: ซอฟต์แวร์ใหม่สำหรับลำโพง Bose SoundTouch ของคุณ ในเมื่อ Bose ได้ปิดคลาวด์ของตนแล้ว ผ่านการทดสอบบน SoundTouch 10, 20 (ซีรีส์ I และ II) และ 300 รวมถึงอะแดปเตอร์ Wireless Link แล้ว แอปนี้จะติดตั้ง SoundTap บนลำโพงของคุณและควบคุมลำโพง สิ่งที่เปลี่ยนแปลง: https://github.com/stein155/soundtap/releases/tag/v1.0.0

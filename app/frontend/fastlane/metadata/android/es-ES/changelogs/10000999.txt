@@ -1,0 +1,1 @@
+SoundTap 1.0.0, la primera versión estable de SoundTap: software nuevo para tu altavoz Bose SoundTouch, ahora que Bose ha apagado su nube. Está probado en los SoundTouch 10, 20 (Serie I y II) y 300 y en el adaptador Wireless Link. Esta app instala SoundTap en tus altavoces y los controla. Qué ha cambiado: https://github.com/stein155/soundtap/releases/tag/v1.0.0

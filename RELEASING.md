@@ -335,9 +335,11 @@ approval of the `rollout` environment instead of a second dispatch:
 A release (not an alpha) stops after **Release**: its hardware reports come from the soak of that very
 candidate (steps 2 and 3 of [Steps](#steps)), and `sign.yml` refuses without `releases/vX.Y.Z` on `main`. Merge
 the reports, then `gh workflow run sign.yml -f tag=vX.Y.Z`, install, and
-`-f publish=true`, and then the app: `gh workflow run play.yml -f track=beta` (a final release
-also goes to the open test for now; `-f track=production` stays the owner's own dispatch), and
-the Store: `gh workflow run store.yml -f tag=vX.Y.Z`.
+`-f publish=true`, then the app (below) and the Store: `gh workflow run store.yml -f tag=vX.Y.Z`.
+1.0.0 goes to production in Google Play, by the owner's decision, in one upload:
+`gh workflow run play.yml -f track=production`, the owner's own dispatch. Play takes a version
+code only once, so the track is chosen before the dispatch, not changed after it. Production also
+reaches the open testers, because its version is higher than any in the open test.
 `build.yml`, `release.yml` and `sign.yml` stay dispatchable on their own, which
 is what steps 1 to 8 of [Steps](#steps) describe. A push of a `chore(release)` commit builds the production profile instead of alpha; that
 Build is the candidate whenever the commit is released. If it failed, re-run its failed jobs

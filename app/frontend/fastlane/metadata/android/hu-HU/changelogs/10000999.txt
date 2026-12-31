@@ -1,0 +1,1 @@
+SoundTap 1.0.0, a SoundTap első stabil kiadása: új szoftver a Bose SoundTouch hangszórójához, most, hogy a Bose lekapcsolta a felhőjét. A SoundTouch 10, 20 (I. és II. sorozat) és 300 hangszórón, valamint a Wireless Link adapteren tesztelték. Ez az app a hangszóróira telepíti a SoundTapot, és vezérli őket. Mi változott: https://github.com/stein155/soundtap/releases/tag/v1.0.0

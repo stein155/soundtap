@@ -1,0 +1,1 @@
+SoundTap 1.0.0, η πρώτη σταθερή έκδοση του SoundTap: νέο λογισμικό για το ηχείο Bose SoundTouch σας, τώρα που η Bose έκλεισε το cloud της. Έχει δοκιμαστεί στα SoundTouch 10, 20 (Σειρά I και II) και 300 και στον προσαρμογέα Wireless Link. Αυτή η εφαρμογή εγκαθιστά το SoundTap στα ηχεία σας και τα ελέγχει. Τι άλλαξε: https://github.com/stein155/soundtap/releases/tag/v1.0.0

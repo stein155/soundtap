@@ -9,7 +9,8 @@ name: Google Play
 # called twice with track beta (the open test) by release-all.yml for an alpha: with step build
 # beside the speaker build, and with step upload after it published the alpha, which hands that
 # same bundle to Play. A release (X.Y.Z) is published by a sign.yml dispatch, so dispatch this
-# with track beta after it. Production is only ever a manual dispatch.
+# after it, with the track chosen first: Play takes a version code once (1.0.0 goes to production,
+# RELEASING.md). Production is only ever a manual dispatch.
 #
 # The version is the latest vX.Y.Z tag (app.config.js), so a new release on Play needs a
 # new SoundTap release first: Play refuses a version code it already has. A dispatch builds

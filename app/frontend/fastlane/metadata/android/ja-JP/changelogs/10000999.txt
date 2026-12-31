@@ -1,0 +1,1 @@
+SoundTap 1.0.0、SoundTap初の安定版です。Boseがクラウドを停止した今、お持ちのBose SoundTouchスピーカーのための新しいソフトウェアです。SoundTouch 10、20（シリーズI・II）、300とWireless Linkアダプターで動作を確認済みです。このアプリはスピーカーにSoundTapをインストールし、操作します。変更点：https://github.com/stein155/soundtap/releases/tag/v1.0.0

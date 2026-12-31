@@ -1,0 +1,1 @@
+SoundTap 1.0.0, prva stabilna različica SoundTap: nova programska oprema za vaš zvočnik Bose SoundTouch, zdaj ko je Bose izklopil svoj oblak. Preizkušena je na SoundTouch 10, 20 (serija I in II) in 300 ter na vmesniku Wireless Link. Ta aplikacija namesti SoundTap na vaše zvočnike in jih upravlja. Kaj se je spremenilo: https://github.com/stein155/soundtap/releases/tag/v1.0.0

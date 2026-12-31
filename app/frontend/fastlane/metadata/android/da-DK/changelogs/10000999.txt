@@ -1,0 +1,1 @@
+SoundTap 1.0.0, den første stabile udgave af SoundTap: ny software til din Bose SoundTouch-højttaler, nu hvor Bose har slukket for sin sky. Den er testet på SoundTouch 10, 20 (serie I og II) og 300 og på Wireless Link-adapteren. Denne app installerer SoundTap på dine højttalere og styrer dem. Hvad der er ændret: https://github.com/stein155/soundtap/releases/tag/v1.0.0

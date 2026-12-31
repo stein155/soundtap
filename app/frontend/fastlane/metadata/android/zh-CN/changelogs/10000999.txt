@@ -1,0 +1,1 @@
+SoundTap 1.0.0，SoundTap 的首个稳定版本：如今 Bose 已关闭其云端，这是为您的 Bose SoundTouch 扬声器打造的新软件。已在 SoundTouch 10、20（第 I 和 II 代）、300 以及 Wireless Link 适配器上测试。此应用会将 SoundTap 安装到您的扬声器上并控制它们。变更内容：https://github.com/stein155/soundtap/releases/tag/v1.0.0
