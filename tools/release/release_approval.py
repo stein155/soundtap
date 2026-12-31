@@ -278,7 +278,7 @@ def validate_checklist(text: str, version: str | None) -> list[NotTested]:
 def accepted(cell: str, model: str, row: str, version: str | None) -> NotTested:
     """Read a cell not tested; raise ValueError unless it names this release, a date, a reason and a risk."""
     found = NOT_TESTED.fullmatch(cell)
-    if not found or not found["reason"].strip(" .") or not found["risk"].strip(" ."):
+    if not found or limit_problem(found["reason"], found["risk"]):
         msg = (f"{model} '{row}': a row not tested says 'not tested for X.Y.Z (or X.Y), accepted YYYY-MM-DD: "
                f"<reason>. Risk: <risk>', not '{cell[:80]}'")
         raise ValueError(msg)
@@ -291,20 +291,56 @@ def accepted_check(result: str, model: str, check: str, version: str | None) -> 
         msg = f"{model} {check} may never be accepted: it passes, or the release waits"
         raise ValueError(msg)
     found = ACCEPTED.fullmatch(result)
-    if not found or not found["reason"].strip(" .") or not found["risk"].strip(" ."):
+    if not found:
         msg = (f"{model} {check}: an accepted check says 'accepted for X.Y.Z (or X.Y), YYYY-MM-DD: <reason>. "
-               f"Risk: <risk>', not '{result[:80]}'")
+               f"Risk: <risk>', not {result[:80]!r}")
+        raise ValueError(msg)
+    problem = limit_problem(found["reason"], found["risk"])
+    if problem:
+        msg = f"{model} {check}: {problem}"
         raise ValueError(msg)
     return for_release(found, model, check, f"{model} {check} was accepted", version)
 
 
+def limit_problem(reason: object, risk: object) -> str:
+    """Say what keeps a reason and a risk from being read back as written, or '' when nothing does.
+
+    Each needs a word, stays on one line (a line break could forge a line of the approval) and
+    holds no 'Risk:', which would move the split between them.
+    """
+    for what, text in (("reason", reason), ("risk", risk)):
+        if not isinstance(text, str) or not re.search(r"\w", text):
+            return f"the {what} needs a word"
+        if re.search(r"[\r\n]", text):
+            return f"the {what} must be one line"
+        if "Risk:" in text:
+            return f"the {what} must not hold 'Risk:'"
+    return ""
+
+
+def past_day(text: str, what: str) -> datetime.date:
+    """Return the day text names; raise ValueError naming what unless it is a real day, not after today (UTC)."""
+    try:
+        day = datetime.date.fromisoformat(text)
+    except ValueError:
+        msg = f"{what} on {text}, which is not a date"
+        raise ValueError(msg) from None
+    if day > datetime.datetime.now(datetime.UTC).date():
+        msg = f"{what} on {text}, a day after today (UTC)"
+        raise ValueError(msg)
+    return day
+
+
 def for_release(found: re.Match, model: str, row: str, what: str, version: str | None) -> NotTested:
-    """Return what found accepted; raise ValueError unless it was accepted for this release or its line on a real date."""
+    """Return what found accepted; raise ValueError unless it was accepted for this release or its line on a past day.
+
+    A line (1.0) covers every 1.0.x and their alphas; 1.0.0 covers 1.0.0 only, not 1.0.0-alpha.N.
+    """
     line = ".".join((version or "").split("-")[0].split(".")[:2])
     if found["release"] not in {version, line}:
         msg = f"{what} for {found['release']}, not for this release ({version})"
         raise ValueError(msg)
-    datetime.date.fromisoformat(found["date"])
+    past_day(found["date"], what)
     return NotTested(model, row, found["date"], found["reason"].strip(), found["risk"].strip())
 
 

@@ -440,41 +440,48 @@ def passed_checks(results: dict, model: str, stu: Path, stu_sha: str) -> dict[st
     found = ra.ASSET_VERSION.fullmatch(stu.name)
     problems, verdicts = [], {}
     for name in ra.MODELS[model]["checks"]:
-        entry = checks[name]
-        if not isinstance(entry, dict) or not set(entry) <= ENTRY_KEYS or "result" not in entry:
-            problems.append(f"{name}: needs result, date and note")
-            continue
-        result, date = entry["result"], entry.get("date", "")
-        if result not in VERDICTS:
-            problems.append(f"{name}: result {result!r} is not pass, accepted, fail or empty")
-            continue
-        if result not in {"pass", "accepted"}:
-            problems.append(f"{name}: {result or 'not run'}")
-            continue
-        if not isinstance(date, str) or not DATE.fullmatch(date):
-            problems.append(f"{name}: {'a pass needs the date it passed' if result == 'pass' else 'an accepted check needs the date it was accepted'}, YYYY-MM-DD")
-            continue
         try:
-            datetime.date.fromisoformat(date)
-        except ValueError:
-            problems.append(f"{name}: {date} is not a date")
-            continue
-        if result == "pass":
-            verdicts[name] = "pass"
-            continue
-        parts = [entry.get(key) for key in ("release", "reason", "risk")]
-        if not all(isinstance(part, str) and part.strip(" .") for part in parts):
-            problems.append(f"{name}: an accepted check needs the release, the reason and the risk, each written out")
-            continue
-        release, reason, risk = (part.strip() for part in parts)
-        verdicts[name] = f"accepted for {release}, {date}: {reason.rstrip('.')}. Risk: {risk}"
-        try:
-            ra.accepted_check(verdicts[name], model, name, found[1] if found else None)
+            verdicts[name] = verdict(checks[name], model, name, found[1] if found else None)
         except ValueError as error:
             problems.append(str(error))
     if problems:
         raise ReportError(f"{model}: not every check passed:\n  " + "\n  ".join(problems))
     return verdicts
+
+
+def verdict(entry: object, model: str, name: str, version: str | None) -> str:
+    """Return what the report says of one filled check, or raise ValueError saying why it is no pass and no accepted limit."""
+    if not isinstance(entry, dict) or not set(entry) <= ENTRY_KEYS or "result" not in entry:
+        msg = f"{name}: needs result, date and note"
+        raise ReportError(msg)
+    result, date = entry["result"], entry.get("date", "")
+    if result not in VERDICTS:
+        msg = f"{name}: result {result!r} is not pass, accepted, fail or empty"
+        raise ReportError(msg)
+    if result not in {"pass", "accepted"}:
+        msg = f"{name}: {result or 'not run'}"
+        raise ReportError(msg)
+    if not isinstance(date, str) or not DATE.fullmatch(date):
+        when = "a pass needs the date it passed" if result == "pass" else "an accepted check needs the date it was accepted"
+        msg = f"{name}: {when}, YYYY-MM-DD"
+        raise ReportError(msg)
+    ra.past_day(date, f"{name}: {'passed' if result == 'pass' else 'accepted'}")
+    release, reason, risk = (entry.get(key) for key in ("release", "reason", "risk"))
+    if result == "pass":
+        if release or reason or risk:
+            msg = f"{name}: a pass carries no release, reason or risk; a known limit is result accepted"
+            raise ReportError(msg)
+        return "pass"
+    if not isinstance(release, str) or not release.strip():
+        msg = f"{name}: an accepted check needs the release it was accepted for"
+        raise ReportError(msg)
+    problem = ra.limit_problem(reason, risk)
+    if problem:
+        msg = f"{name}: an accepted check: {problem}"
+        raise ReportError(msg)
+    accepted = f"accepted for {release.strip()}, {date}: {reason.strip().rstrip('.')}. Risk: {risk.strip()}"
+    ra.accepted_check(accepted, model, name, version)
+    return accepted
 
 
 # --- build and check ----------------------------------------------------------------------

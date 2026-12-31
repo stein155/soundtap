@@ -16,8 +16,8 @@
 # in the same step, built from the signed bytes and checked, before the draft goes public.
 #
 # An OS release is one STU for every model, so it is signed only when reports-dir holds
-# passing hardware-{st10,st20,wla,st300}.json reports made against these exact bytes
-# (release_approval.py); sign.yml takes them from releases/<tag>/ on main. An alpha is signed without them, and says so; reports given for an
+# hardware-{st10,st20,wla,st300}.json reports made against these exact bytes, every check passed
+# or accepted with a known limit (release_approval.py, which lists those apart); sign.yml takes them from releases/<tag>/ on main. An alpha is signed without them, and says so; reports given for an
 # alpha are still checked.
 #
 # An OS release also carries the rescue bundle, SoundTap-X.Y.Z-recovery-*, checked by

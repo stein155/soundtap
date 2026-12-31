@@ -1393,7 +1393,8 @@ After 0.1.0-alpha.18, as on stock, a volume write lifts the mute only when it ra
 
 ## Report back
 
-For each item record pass/fail, artifact SHA-256, the support archive with its previous-boot
+For each item record pass or fail (or a known limit the release accepted, with its reason and
+risk, never written as a pass), artifact SHA-256, the support archive with its previous-boot
 console (the serial log) and failure details; `tools/release/hardware_report.py` turns them into
 the model's report ([RELEASING.md](../../RELEASING.md#writing-the-reports)). Any failed item
 blocks production release.

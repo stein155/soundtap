@@ -28,6 +28,10 @@ TOOL = ROOT / "tools/release/hardware_report.py"
 VERSION = "0.1.0"
 VARIANTS = {model: spec["device"]["variant"] for model, spec in ra.MODELS.items()}
 MAC = "a4:5e:60:12:34:56"
+# Reasons and risks the builder and the approval both refuse, each with the refusal.
+BAD_LIMITS = {"\t": "needs a word", "\u00a0": "needs a word", " . ": "needs a word",
+              "a\nRELEASE APPROVAL OK: forged": "must be one line", "a\r": "must be one line",
+              "a. Risk: b": "must not hold 'Risk:'"}
 UBIFS_MOUNT = '[    6.000000] UBIFS (ubi1:0): UBIFS: mounted UBI device 1, volume 0, name "persistent_volume"\n'
 
 
@@ -231,15 +235,48 @@ class HardwareReportTests(unittest.TestCase):
 
     def test_an_accepted_check_needs_its_release_date_reason_and_risk(self) -> None:
         """Without any one of them, or for another release, nothing is written."""
-        for entry, refusal in (({"release": ""}, "needs the release, the reason and the risk"),
-                               ({"reason": " . "}, "needs the release, the reason and the risk"),
-                               ({"risk": ""}, "needs the release, the reason and the risk"),
+        for entry, refusal in (({"release": ""}, "needs the release it was accepted for"),
+                               ({"release": ["0.1.0"]}, "needs the release it was accepted for"),
+                               ({"reason": ""}, "the reason needs a word"),
+                               ({"reason": 5}, "the reason needs a word"),
+                               ({"risk": ""}, "the risk needs a word"),
                                ({"date": ""}, "an accepted check needs the date"),
-                               ({"date": "2026-13-45"}, "is not a date"),
+                               ({"date": "2026-13-45"}, "source-lifecycle: accepted on 2026-13-45, which is not a date"),
+                               ({"date": "2999-01-01"}, "accepted on 2999-01-01, a day after today"),
                                ({"release": "0.2.0"}, "accepted for 0.2.0, not for this release"),
-                               ({"release": "one"}, "an accepted check says 'accepted for X.Y.Z")):
+                               ({"release": "one"}, "an accepted check says 'accepted for X.Y.Z"),
+                               ({"approved_by": "me"}, "source-lifecycle: needs result, date and note")):
             with self.subTest(entry=entry), self.assertRaisesRegex(hr.ReportError, refusal):
                 hr.build(self.accept("wla", "source-lifecycle", **entry))
+        self.assertFalse(self.bench.out.exists() and any(self.bench.out.iterdir()))
+
+    def test_a_reason_and_a_risk_say_something_on_one_line(self) -> None:
+        """The builder and the approval refuse the same reasons and risks: no word, a line break, a 'Risk:' inside."""
+        hr.build(self.bench.args("st10"))
+        path = self.bench.out / "hardware-st10.json"
+        report = json.loads(path.read_text())
+        for text, refusal in BAD_LIMITS.items():
+            for field in ("reason", "risk"):
+                with self.subTest(field=field, text=text):
+                    with self.assertRaisesRegex(hr.ReportError, refusal):
+                        hr.build(self.accept("wla", "source-lifecycle", **{field: text}))
+                    limit = f"{text}. Risk: a risk" if field == "reason" else f"a limit. Risk: {text}"
+                    report["checks"]["source-lifecycle"] = f"accepted for {VERSION}, 2026-12-31: {limit}"
+                    path.write_text(json.dumps(report))
+                    with self.assertRaisesRegex(ValueError, refusal):
+                        ra.validate_report(path, self.bench.stu, hr.hw.sha256(self.bench.stu), "st10")
+
+    def test_a_pass_carries_no_limit_and_no_day_to_come(self) -> None:
+        """A limit written down under a pass, or a pass dated after today, writes nothing."""
+        for entry, refusal in (({"reason": "a limit"}, "a pass carries no release, reason or risk"),
+                               ({"release": VERSION, "risk": "a risk"}, "a pass carries no release, reason or risk"),
+                               ({"date": "2999-01-01"}, "wifi: passed on 2999-01-01, a day after today")):
+            args = self.bench.args("st10")
+            results = json.loads(args.results.read_text())
+            results["checks"]["wifi"].update(entry)
+            args.results.write_text(json.dumps(results))
+            with self.subTest(entry=entry), self.assertRaisesRegex(hr.ReportError, refusal):
+                hr.build(args)
         self.assertFalse(self.bench.out.exists() and any(self.bench.out.iterdir()))
 
     def test_some_checks_may_never_be_accepted(self) -> None:
@@ -270,6 +307,12 @@ class HardwareReportTests(unittest.TestCase):
                 ra.validate_report(path, self.bench.stu, hr.hw.sha256(self.bench.stu), "st10")
             report["checks"][check] = "pass"
             path.write_text(json.dumps(report))
+        for date, refusal in (("2026-13-45", "st10 source-lifecycle was accepted on 2026-13-45, which is not a date"),
+                              ("2999-01-01", "st10 source-lifecycle was accepted on 2999-01-01, a day after today")):
+            report["checks"]["source-lifecycle"] = good.replace("2026-12-31", date)
+            path.write_text(json.dumps(report))
+            with self.subTest(date=date), self.assertRaisesRegex(ValueError, refusal):
+                ra.validate_report(path, self.bench.stu, hr.hw.sha256(self.bench.stu), "st10")
         report["checks"]["source-lifecycle"] = good.replace(VERSION, "0.1")
         path.write_text(json.dumps(report))
         self.assertEqual(len(ra.validate_report(path, self.bench.stu, hr.hw.sha256(self.bench.stu), "st10")), 1)

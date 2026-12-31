@@ -838,8 +838,10 @@ no pass: the approval prints the checks as passed except those cells, each liste
 no row is accepted untested.
 
 A report's check that ran and showed a known limit the release accepted is no pass either. It
-reads `accepted for 1.0.0, 2026-12-31: <reason>. Risk: <risk>`, naming the release or its line,
-and the approval lists it as `ACCEPTED` with its reason and risk, apart from the checks that
+reads `accepted for 1.0.0, 2026-12-31: <reason>. Risk: <risk>`, naming the release or its line:
+`1.0` covers every 1.0.x and their alphas, `1.0.0` covers 1.0.0 only and not 1.0.0-alpha.N. The
+date is not after the day the approval runs, and the reason and the risk each hold a word on one
+line, without `Risk:` in them. The approval lists it as `ACCEPTED` with its reason and risk, apart from the checks that
 passed. These checks are never accepted, only passed: `read-only-preflight`,
 `inactive-slot-install`, `boot-contract`, `persistent-storage`, `kernel-log`, `cold-boots-3`,
 `warm-reboots-3`, `slot-persistence`, `bootcount-rollback`, `usb-recovery`, `security` and
@@ -898,8 +900,10 @@ them as `release_approval.py` does before anything lands in `releases/vX.Y.Z/`. 
 2. Run the hardware test and fill in each check: `result` (`pass` or `fail`), `date` (the day it
    passed, `YYYY-MM-DD`) and `note` (what was seen). A check left empty counts as not run. A
    check that ran with a known limit the release accepted gets `result` `accepted`, `date` (the
-   day it was accepted) and three more fields, each written out: `release` (`1.0.0`, or `1.0` for
-   its line), `reason` and `risk`. The report keeps it as accepted, never as a pass.
+   day it was accepted) and three more fields, each written out on one line: `release` (`1.0.0`,
+   or `1.0` for its line), `reason` and `risk`. The report keeps it as accepted, never as a pass;
+   a `pass` that carries any of those three is refused, so a limit written down without its
+   verdict never passes. No date may be after today.
 3. After the last test, reboot the speaker warm (`POST /api/reboot` with `{"confirm":true}`,
    one press), wait until it is back and has confirmed its boot (`GET /api/health`,
    `boot.confirmed`), then save its support archive and hold a key on the speaker within 60

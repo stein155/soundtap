@@ -236,6 +236,9 @@ class ReleaseChecklistTest(unittest.TestCase):
                      "not tested for 1.0, accepted 2026-12-29: no measurement possible. Risk:",
                      "not tested for 1.0: no measurement possible. Risk: slower animations",
                      "not tested for 1.0, accepted 2026-13-45: no measurement possible. Risk: slower animations",
+                     "not tested for 1.0, accepted 2999-01-01: no measurement possible. Risk: slower animations",
+                     "not tested for 1.0, accepted 2026-12-29: no measurement possible. Risk: \u00a0.",
+                     "not tested for 1.0, accepted 2026-12-29: \u00a0. Risk: slower animations",
                      "not tested",
                      ACCEPTED.replace("for 1.0", "for 0.9"),
                      ACCEPTED.replace("for 1.0", "for 1.0.1")):
