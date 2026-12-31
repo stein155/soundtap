@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 42 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20 52 of 62 · SoundTouch 300 38 of 54.
+Passed so far: Wireless Link 42 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20 53 of 62 · SoundTouch 300 38 of 54.
 
 ## Installing and updating
 
@@ -70,7 +70,7 @@ Passed so far: Wireless Link 42 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20
 | AUX input plays when picked by hand | ✅ | ✅ | ✅ | – |
 | Plays music from a home media server (DLNA) | ✅ | ✅ | ✅ | ✅ |
 | Browsing an empty media server folder works | ✅ | ✅ | ✅ | ✅ |
-| Media server tracks show their length; seeking works | ⬜ | ⬜ | ⬜ | ✅ |
+| Media server tracks show their length; seeking works | ⬜ | ⬜ | ✅ | ✅ |
 | Media server tracks play back to back without dropouts | ✅ | ✅ | ✅ | ✅ |
 | Long podcast episode seeks quickly near its end | ✅ | ✅ | ✅ | ✅ |
 | Podcast episodes hosted by Acast play | ✅ | ✅ | ✅ | ✅ |
