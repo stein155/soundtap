@@ -127,6 +127,42 @@ func TestFirmwareCheckRefusesASigThatDoesNotVerify(t *testing.T) {
 	}
 }
 
+// The check reads the whole package, so a .sig that verifies but belongs to another file is
+// refused there, and the page says so at once rather than at the end of the install. The
+// .sig of the file itself passes and names its version.
+func TestFirmwareCheckRefusesTheSigOfAnotherFile(t *testing.T) {
+	t.Parallel()
+
+	keys, priv := testKeys(t)
+	pkg := wlaNativePackage(t)
+	own := sha256.Sum256(pkg)
+	other := sha256.Sum256(append([]byte("not "), pkg...))
+
+	for name, test := range map[string]struct {
+		sum  []byte
+		want int
+	}{
+		"its own .sig":        {own[:], http.StatusOK},
+		"another file's .sig": {other[:], http.StatusForbidden},
+	} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, checkPath, bytes.NewReader(pkg))
+		req.Header.Set(signatureHeader, signed(t, priv, release.KindCore, release.ProfileProduction, "0.2.0", test.sum))
+
+		rec := httptest.NewRecorder()
+		handler := installServer(t, newFakeFlash())
+		handler.releaseKeys = keys
+		handler.postFirmware(rec, req)
+
+		if rec.Code != test.want {
+			t.Errorf("%s: status %d (%s), want %d", name, rec.Code, rec.Body, test.want)
+		}
+
+		if test.want == http.StatusOK && !strings.Contains(rec.Body.String(), `"0.2.0"`) {
+			t.Errorf("%s: the report names no version: %s", name, rec.Body)
+		}
+	}
+}
+
 // A statement that verifies but names another file's digest is found out only once the
 // whole package went by, after its root filesystem was written. That filesystem carries a
 // kernel and would boot under a lost environment's built-in bootcmd, so it is erased; and

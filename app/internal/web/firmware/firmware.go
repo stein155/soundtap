@@ -5,6 +5,7 @@ package firmware
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/flash"
 	"github.com/stein155/soundtap/app/internal/install"
 	"github.com/stein155/soundtap/app/internal/oplock"
+	"github.com/stein155/soundtap/app/internal/release"
 	"github.com/stein155/soundtap/app/internal/safego"
 	"github.com/stein155/soundtap/app/internal/stu"
 	"github.com/stein155/soundtap/app/internal/web/apierror"
@@ -194,11 +196,32 @@ func (s *Handler) postFirmware(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		pkg, err := stu.ScanBoard(r.Body, nil, install.LiveBoard())
+		// Hashed as it is read, so a .sig of another file is refused here too, not only at
+		// the end of the install.
+		digest := sha256.New()
+		body := io.TeeReader(r.Body, digest)
+
+		pkg, err := stu.ScanBoard(body, nil, install.LiveBoard())
 		if err != nil {
 			s.rejectPackage(w, err)
 
 			return
+		}
+
+		if r.Header.Get(signatureHeader) != "" {
+			_, err = io.Copy(io.Discard, body)
+			if err != nil {
+				s.rejectPackage(w, err)
+
+				return
+			}
+
+			err = s.checkSignature(r, release.KindCore, digest.Sum(nil))
+			if err != nil {
+				apiErrorCode(w, http.StatusForbidden, apierror.SignatureInvalid, err.Error())
+
+				return
+			}
 		}
 
 		rep := s.describe(pkg)
