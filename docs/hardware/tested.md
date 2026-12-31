@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 29 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20 34 of 63 · SoundTouch 300 31 of 55.
+Passed so far: Wireless Link 41 of 54 · SoundTouch 10 44 of 59 · SoundTouch 20 44 of 63 · SoundTouch 300 32 of 55.
 
 ## Installing and updating
 
@@ -18,7 +18,7 @@ Passed so far: Wireless Link 29 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20
 | Install over Bose's own software | ✅ | ✅ | ✅ | ✅ |
 | Install progress moves during the download | ✅ | ✅ | ✅ | ✅ |
 | Back to Bose's software and back, settings kept | ✅ | ✅ | ✅ | ✅ |
-| Update five times through the web page | ✅ | ✅ | ⬜ | ✅ |
+| Update five times through the web page | ✅ | ✅ | ✅ | ✅ |
 | Ten updates with restart, each new version on trial | ✅ | ✅ | ✅ | ✅ |
 | Front-panel processor gets SoundTap's firmware | – | – | ✅ | – |
 
@@ -50,32 +50,32 @@ Passed so far: Wireless Link 29 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20
 | Set up Wi-Fi through the speaker's own network | ✅ | ✅ | ✅ | ⬜ |
 | Speaker shows up on the network and in the app | ✅ | ✅ | ✅ | ✅ |
 | Speakers list each other even when one answers late | ⬜ | ⬜ | ⬜ | ⬜ |
-| Other apps see a new name without a restart | ⬜ | ✅ | ⬜ | ✅ |
+| Other apps see a new name without a restart | ✅ | ✅ | ✅ | ✅ |
 
 ## Privacy and security
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Only home-network devices can reach the speaker | ✅ | ✅ | ✅ | ✅ |
-| Support file leaves out device hardware addresses | ⬜ | ⬜ | ⬜ | ⬜ |
+| Support file leaves out device hardware addresses | ✅ | ✅ | ✅ | ⬜ |
 
 ## Sound sources
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| TuneIn radio plays | ⬜ | ⬜ | ✅ | ✅ |
-| Spotify plays | ⬜ | ⬜ | ⬜ | ✅ |
+| TuneIn radio plays | ✅ | ✅ | ✅ | ✅ |
+| Spotify plays | ⬜ | ⬜ | ✅ | ✅ |
 | Speaker announces itself to Spotify after install | ✅ | ✅ | ✅ | ✅ |
 | AirPlay plays, through Music Assistant | ✅ | ✅ | ✅ | ✅ |
 | AUX input plays when picked by hand | ✅ | ✅ | ✅ | – |
-| Plays music from a home media server (DLNA) | ⬜ | ⬜ | ✅ | ✅ |
-| Browsing an empty media server folder works | ⬜ | ⬜ | ⬜ | ✅ |
+| Plays music from a home media server (DLNA) | ✅ | ✅ | ✅ | ✅ |
+| Browsing an empty media server folder works | ✅ | ✅ | ✅ | ✅ |
 | Media server tracks show their length; seeking works | ⬜ | ⬜ | ⬜ | ⬜ |
-| Media server tracks play back to back without dropouts | ⬜ | ⬜ | ⬜ | ✅ |
-| Long podcast episode seeks quickly near its end | ⬜ | ⬜ | ⬜ | ✅ |
-| Podcast episodes hosted by Acast play | ✅ | ✅ | ⬜ | ✅ |
+| Media server tracks play back to back without dropouts | ✅ | ✅ | ✅ | ✅ |
+| Long podcast episode seeks quickly near its end | ✅ | ✅ | ✅ | ✅ |
+| Podcast episodes hosted by Acast play | ✅ | ✅ | ✅ | ✅ |
 | Hour-long Spotify podcast plays and seeks without gaps | ⬜ | ⬜ | ⬜ | ✅ |
-| A station from your own home server plays | ⬜ | ⬜ | ⬜ | ✅ |
+| A station from your own home server plays | ✅ | ✅ | ✅ | ✅ |
 | Notification sounds play; a bad link fails safely | ⬜ | ⬜ | ⬜ | ⬜ |
 
 ## Bluetooth
@@ -99,9 +99,9 @@ Passed so far: Wireless Link 29 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Leads a multiroom group | ⬜ | ⬜ | ✅ | ✅ |
-| Follows another speaker in a group | ⬜ | ⬜ | ⬜ | ✅ |
-| Old group drops a speaker that moved on | ⬜ | ⬜ | ✅ | ✅ |
+| Leads a multiroom group | ✅ | ✅ | ✅ | ✅ |
+| Follows another speaker in a group | ✅ | ✅ | ✅ | ✅ |
+| Old group drops a speaker that moved on | ✅ | ✅ | ✅ | ✅ |
 | Group playback stays steady on the lossless stream | ⬜ | ⬜ | ⬜ | ⬜ |
 | Follower plays again after ten group server restarts | ⬜ | ⬜ | ⬜ | ⬜ |
 
@@ -129,9 +129,9 @@ Passed so far: Wireless Link 29 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Goes to standby and wakes up again | ⬜ | ⬜ | ✅ | ✅ |
+| Goes to standby and wakes up again | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts and five updates in a row | ✅ | ✅ | ⬜ | ⬜ |
-| Twenty restarts, each back within a minute | ✅ | ✅ | ⬜ | ⬜ |
+| Twenty restarts, each back within a minute | ✅ | ✅ | ⬜ | ✅ |
 | No memory leak over 12 hours in standby | ✅ | ✅ | ⬜ | ⬜ |
 | Radio presets refresh after a day in standby | ⬜ | ⬜ | ⬜ | ⬜ |
 | Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ✅ |
