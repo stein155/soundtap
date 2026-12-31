@@ -5,8 +5,11 @@ package main
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
+
+	"github.com/stein155/soundtap/app/internal/audio"
 )
 
 // A muted amp opens after about 300 ms of sound the DAC kept up with, and an underrun in
@@ -65,5 +68,55 @@ func TestAnInstallQuietsAPlayingSpeaker(t *testing.T) {
 
 	if idle.entered || time.Since(start) > time.Second {
 		t.Fatal("a speaker in standby was touched or waited for")
+	}
+}
+
+// Where SoundTap applies the volume, a clip takes its own volume's gain, as before.
+func TestAnnounceGainWhereSoundTapOwnsTheVolume(t *testing.T) {
+	t.Parallel()
+
+	if got, want := announceGain(5, 30, false), audio.VolumeGain(5); got != want {
+		t.Fatalf("gain %v, want %v", got, want)
+	}
+}
+
+// On the soundbar the processor applies the volume after the bus: a chime at the listening
+// volume plays at unity, as loud as the music. It got the volume's gain on top, 0.027 at 5,
+// and the chime could not be heard.
+func TestAnnounceGainAtTheListeningVolumeWhereTheVolumeIsAppliedPastTheBus(t *testing.T) {
+	t.Parallel()
+
+	if got := announceGain(5, 5, true); got != 1 {
+		t.Fatalf("gain %v, want 1", got)
+	}
+}
+
+// A clip asked below the listening volume takes the step down to it, so that after the
+// processor's volume it is as loud as asked.
+func TestAnnounceGainBelowTheListeningVolumeWhereTheVolumeIsAppliedPastTheBus(t *testing.T) {
+	t.Parallel()
+
+	got := announceGain(5, 30, true)
+	if heard, want := got*audio.VolumeGain(30), audio.VolumeGain(5); math.Abs(heard-want) > 1e-12 {
+		t.Fatalf("heard at %v, want %v", heard, want)
+	}
+}
+
+// A clip asked above the listening volume (the alarm's tone, the web floor) stays at unity:
+// the mixer cannot raise it past the processor's volume, and a clip is never louder than asked.
+func TestAnnounceGainAboveTheListeningVolumeWhereTheVolumeIsAppliedPastTheBus(t *testing.T) {
+	t.Parallel()
+
+	if got := announceGain(70, 10, true); got != 1 {
+		t.Fatalf("gain %v, want 1", got)
+	}
+}
+
+// A muted or silent output gives no division by zero: unity, which the output silences.
+func TestAnnounceGainAtASilentOutputWhereTheVolumeIsAppliedPastTheBus(t *testing.T) {
+	t.Parallel()
+
+	if got := announceGain(10, 0, true); got != 1 {
+		t.Fatalf("gain %v, want 1", got)
 	}
 }

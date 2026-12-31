@@ -37,6 +37,10 @@ func (l *Link) MixerLevel(output int) int {
 	return output
 }
 
+// OwnsVolume reports whether the processor has answered and applies the volume itself, also
+// while MixerLevel keeps the mixer silent after a resume.
+func (l *Link) OwnsVolume() bool { return l.ownsVolume.Load() }
+
 // Sizes and places in a frame's payload, which starts at byte lpmPayloadAt. Payload
 // fields are big-endian u32 (lpmWord bytes), tone levels BE int16 (lpmHalfWord bytes).
 const (

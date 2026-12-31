@@ -258,6 +258,24 @@ func TestLPMVolumeFrameAndMixerHandOver(t *testing.T) {
 	}
 }
 
+// Right after a resume the mixer is silent for a moment, but the processor still applies the
+// volume: an announcement then must not take the volume's gain a second time.
+func TestLPMOwnsVolumeWhileTheResumeKeepsTheMixerQuiet(t *testing.T) {
+	t.Parallel()
+
+	link := New(t.TempDir(), "test")
+	if link.OwnsVolume() {
+		t.Fatal("owns the volume before the processor answered")
+	}
+
+	link.ownsVolume.Store(true)
+	link.quietUntil.Store(time.Now().Add(time.Minute).UnixNano())
+
+	if link.MixerLevel(30) != 0 || !link.OwnsVolume() {
+		t.Fatalf("mixer level %d, owns the volume %v", link.MixerLevel(30), link.OwnsVolume())
+	}
+}
+
 func TestLPMEchoAnswer(t *testing.T) {
 	t.Parallel()
 

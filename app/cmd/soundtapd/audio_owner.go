@@ -49,6 +49,7 @@ func playAnnouncement(
 	ampDemand *atomic.Int32,
 	notificationReady *atomic.Bool,
 	router *sourceRouter,
+	output func() int,
 	log *slog.Logger,
 ) {
 	cctx, cancel := context.WithTimeout(ctx, announcementLimit)
@@ -100,7 +101,7 @@ func playAnnouncement(
 	// Through the same curve as the music, so that a chime at the listening volume really
 	// is as loud as what it interrupts. A linear volume/ceiling put one at 14 about 49 dB
 	// above the music at 14.
-	gain := audio.VolumeGain(notification.Volume)
+	gain := announceGain(notification.Volume, output(), volumePastBus())
 	log.Info("announce", "url", safehttp.LogURL(notification.URL), "gain", gain)
 
 	// Signal EOF so we only Wait() (which closes the stdout pipe) once the Mixer has
@@ -114,6 +115,29 @@ func playAnnouncement(
 	}
 
 	_ = cmd.Wait()
+}
+
+// announceGain is the gain of a clip asked at volume asked, mixed in past the music's volume.
+// Where SoundTap applies the volume that is the asked volume's own gain. Where the soundbar
+// processor or the adapter's host applies the listening volume (output) after the bus, to the
+// clip too, the clip takes only the step from the listening volume to its own: at the
+// listening volume unity, so it is as loud as the music, and never above unity, so never
+// louder than asked. A muted or silent output leaves nothing to divide by: unity, which the
+// output silences as it does the music.
+//
+//nolint:revive // flag-parameter: past says who applies the volume, the one thing the gain turns on.
+func announceGain(asked, output int, past bool) float64 {
+	gain := audio.VolumeGain(asked)
+	if !past {
+		return gain
+	}
+
+	listening := audio.VolumeGain(output)
+	if listening <= gain {
+		return 1
+	}
+
+	return gain / listening
 }
 
 func waitForAudioReady(ctx context.Context, ready *atomic.Bool) bool {

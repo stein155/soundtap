@@ -39,6 +39,18 @@ func mixerLevel(output int) int {
 	return soundbar.MixerLevel(output)
 }
 
+// volumePastBus reports whether the host product or the soundbar processor applies the
+// listening volume after the bus, to an announcement mixed in too. Not mixerLevel: right
+// after the bar resumes that is silent for a moment while the processor still owns the
+// volume.
+func volumePastBus() bool {
+	if session := adapterSession.Load(); session != nil && session.OwnsVolume() {
+		return true
+	}
+
+	return soundbar.OwnsVolume()
+}
+
 // adapterSpeaker is the speaker as the link sees it. abl.Speaker's methods take no context,
 // so it carries the link's own.
 type adapterSpeaker struct {

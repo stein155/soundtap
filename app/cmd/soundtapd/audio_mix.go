@@ -186,9 +186,11 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 
 	var announcements announcementLifetime
 
+	output := func() int { return speaker.StatusSnapshot().Output() }
+
 	speaker.OnNotify(func(n *speakerstate.Notification) {
 		announcements.Start(ctx, func(announceCtx context.Context) {
-			playAnnouncement(announceCtx, arb, n, &ampDemand, &notificationReady, router, log)
+			playAnnouncement(announceCtx, arb, n, &ampDemand, &notificationReady, router, output, log)
 		})
 	})
 	speaker.OnStandby(announcements.Stop)
