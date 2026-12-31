@@ -9,16 +9,16 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 26 of 54 · SoundTouch 10 30 of 59 · SoundTouch 20 23 of 63 · SoundTouch 300 17 of 55.
+Passed so far: Wireless Link 28 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20 34 of 63 · SoundTouch 300 27 of 55.
 
 ## Installing and updating
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Install over Bose's own software | ✅ | ✅ | ⬜ | ⬜ |
-| Install progress moves during the download | ⬜ | ⬜ | ⬜ | ⬜ |
-| Back to Bose's software and back, settings kept | ✅ | ✅ | ⬜ | ⬜ |
-| Update five times through the web page | ✅ | ✅ | ⬜ | ⬜ |
+| Install over Bose's own software | ✅ | ✅ | ✅ | ✅ |
+| Install progress moves during the download | ✅ | ✅ | ✅ | ✅ |
+| Back to Bose's software and back, settings kept | ✅ | ✅ | ✅ | ⬜ |
+| Update five times through the web page | ✅ | ✅ | ⬜ | ✅ |
 | Ten updates with restart, each new version on trial | ✅ | ✅ | ✅ | ✅ |
 | Front-panel processor gets SoundTap's firmware | – | – | ✅ | – |
 
@@ -28,8 +28,8 @@ Passed so far: Wireless Link 26 of 54 · SoundTouch 10 30 of 59 · SoundTouch 20
 | --- | :---: | :---: | :---: | :---: |
 | Falls back to the old version after failed starts | ✅ | ✅ | ✅ | ⬜ |
 | New version survives three power cuts while on trial | ✅ | ✅ | ✅ | ⬜ |
-| Safety timer against a hung start-up is on | ✅ | ✅ | ⬜ | ✅ |
-| Memory settings match the chip; memory test passes | ⬜ | ⬜ | – | ⬜ |
+| Safety timer against a hung start-up is on | ✅ | ✅ | ✅ | ✅ |
+| Memory settings match the chip; memory test passes | ⬜ | ✅ | – | ⬜ |
 | Start-up is set to skip the service console | ⬜ | ⬜ | ✅ | – |
 | A remote key held at restart: starts normally | – | ✅ | ✅ | – |
 
@@ -37,10 +37,10 @@ Passed so far: Wireless Link 26 of 54 · SoundTouch 10 30 of 59 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Keeps the Wi-Fi network set in Bose's software | ✅ | ✅ | ⬜ | ⬜ |
+| Keeps the Wi-Fi network set in Bose's software | ✅ | ✅ | ⬜ | ✅ |
 | Keeps Bose's Radio Browser presets in their slots | ✅ | ✅ | ⬜ | ⬜ |
-| Kept TuneIn presets show their station logos | ✅ | ✅ | ⬜ | ⬜ |
-| Keeps Bose's standby clock settings | – | – | ⬜ | – |
+| Kept TuneIn presets show their station logos | ✅ | ✅ | ✅ | ✅ |
+| Keeps Bose's standby clock settings | – | – | ✅ | – |
 
 ## Wi-Fi and network
 
@@ -48,7 +48,7 @@ Passed so far: Wireless Link 26 of 54 · SoundTouch 10 30 of 59 · SoundTouch 20
 | --- | :---: | :---: | :---: | :---: |
 | Joins Wi-Fi, falls back, opens setup network when needed | ⬜ | ⬜ | ⬜ | ⬜ |
 | Set up Wi-Fi through the speaker's own network | ✅ | ✅ | ✅ | ⬜ |
-| Speaker shows up on the network and in the app | ✅ | ✅ | ✅ | ⬜ |
+| Speaker shows up on the network and in the app | ✅ | ✅ | ✅ | ✅ |
 | Speakers list each other even when one answers late | ⬜ | ⬜ | ⬜ | ⬜ |
 | Other apps see a new name without a restart | ⬜ | ✅ | ⬜ | ✅ |
 
@@ -56,19 +56,19 @@ Passed so far: Wireless Link 26 of 54 · SoundTouch 10 30 of 59 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Only home-network devices can reach the speaker | ⬜ | ⬜ | ✅ | ⬜ |
+| Only home-network devices can reach the speaker | ✅ | ✅ | ✅ | ⬜ |
 | Support file leaves out device hardware addresses | ⬜ | ⬜ | ⬜ | ⬜ |
 
 ## Sound sources
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| TuneIn radio plays | ⬜ | ⬜ | ⬜ | ⬜ |
+| TuneIn radio plays | ⬜ | ⬜ | ✅ | ✅ |
 | Spotify plays | ⬜ | ⬜ | ⬜ | ✅ |
-| Speaker announces itself to Spotify after install | ✅ | ✅ | ⬜ | ⬜ |
+| Speaker announces itself to Spotify after install | ✅ | ✅ | ✅ | ✅ |
 | AirPlay plays, through Music Assistant | ✅ | ✅ | ✅ | ✅ |
 | AUX input plays when picked by hand | ✅ | ✅ | ✅ | – |
-| Plays music from a home media server (DLNA) | ⬜ | ⬜ | ⬜ | ⬜ |
+| Plays music from a home media server (DLNA) | ⬜ | ⬜ | ✅ | ✅ |
 | Browsing an empty media server folder works | ⬜ | ⬜ | ⬜ | ✅ |
 | Media server tracks show their length; seeking works | ⬜ | ⬜ | ⬜ | ⬜ |
 | Media server tracks play back to back without dropouts | ⬜ | ⬜ | ⬜ | ✅ |
@@ -100,7 +100,7 @@ Passed so far: Wireless Link 26 of 54 · SoundTouch 10 30 of 59 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Leads a multiroom group | ⬜ | ⬜ | ✅ | ✅ |
-| Follows another speaker in a group | ⬜ | ⬜ | ⬜ | ⬜ |
+| Follows another speaker in a group | ⬜ | ⬜ | ⬜ | ✅ |
 | Old group drops a speaker that moved on | ⬜ | ⬜ | ✅ | ✅ |
 | Group playback stays steady on the lossless stream | ⬜ | ⬜ | ⬜ | ⬜ |
 | Follower plays again after ten group server restarts | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -119,8 +119,8 @@ Passed so far: Wireless Link 26 of 54 · SoundTouch 10 30 of 59 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Bose's update screen shows during the install | – | – | ⬜ | – |
-| Display shows progress during the front-panel update | – | – | ⬜ | – |
+| Bose's update screen shows during the install | – | – | ✅ | – |
+| Display shows progress during the front-panel update | – | – | ✅ | – |
 | Start-up screen flows without going dark | – | – | ⬜ | – |
 | Display screens look smooth and correct | – | – | ⬜ | – |
 | Display screens leave no errors in the log | – | – | ✅ | – |
