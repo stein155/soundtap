@@ -78,9 +78,9 @@ CHECK_HINTS = {
     "bootcount-rollback": "A.8: rollback after 4 unconfirmed boots (bootlimit=4, ADR 0010): tools/hil/rollback-check.sh over HTTP "
                           "ends on the other slot, selected and kept across the next reboot.",
     "bco-network": "ST20: wlan0, eth0 and the setup network through SoundTap's BCO app (ADR 0031).",
-    "bco-stock-payloads": "ST20: the candidate leaves the stock BCO payloads alone and restorable (ADR 0031): BFL and BSL stay stock, "
+    "bco-stock-payloads": "ST20: the candidate leaves the stock BCO loaders alone (ADR 0031): BFL and BSL stay stock, "
                           "the only BCO write is SoundTap's own app through the loaders' app path, /api/firmware flashes no BCO "
-                          "payload, and the stock app goes back with bcoflash (docs/hardware/st20/bco-recovery.md).",
+                          "payload, and going back to Bose puts Bose's BCO app back (Bose's own update does that).",
     "rf-config": "WLA: the WiLink loads the region's board configuration; every image file matches its pinned digest (ADR 0047). "
                  "This tool checks the digests.",
     "soundbar-link": "ST300: the bar answers on UART0, takes the volume and follows SoundTap's power (ADR 0109).",

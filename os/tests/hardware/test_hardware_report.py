@@ -259,6 +259,12 @@ class HardwareReportTests(unittest.TestCase):
                 self.assertTrue(entry["hint"])
         self.assertEqual(set(hr.CHECK_HINTS), {c for spec in ra.MODELS.values() for c in spec["checks"]})
 
+    def test_bco_check_asks_only_for_the_route_users_take(self) -> None:
+        """The ST20's BCO check needs no development tool: going back to Bose restores Bose's BCO app."""
+        hint = hr.CHECK_HINTS["bco-stock-payloads"]
+        self.assertNotIn("bcoflash", hint)
+        self.assertIn("Bose's own update", hint)
+
     def test_command_line(self) -> None:
         """The template and build subcommands run as a tester runs them."""
         results = self.bench.root / "results-wla.json"

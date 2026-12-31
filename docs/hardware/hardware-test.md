@@ -52,7 +52,7 @@ write BCO memory or BFL/BSL. A test on one model cannot approve another.
   first, like any bootloader change.
 - **Return to stock:** use the model-specific procedure and separately approved input in
   [Going back to Bose](install-records.md#going-back-to-bose). This changes shared bootloaders;
-  ST20 needs its stock BCO app restored separately. Test subsequent stock boot explicitly.
+  On the ST20, Bose's own update then puts Bose's BCO app back. Test subsequent stock boot explicitly.
 - **Damaged boot chain:** ROM-USB and the board's verified NAND backup are development
   recovery tools. Record the model-specific entry and restore plan; USB enumeration alone
   does not prove NAND restoration. Never manufacture a fault without separate permission.
