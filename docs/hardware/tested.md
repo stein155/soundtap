@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 42 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20 53 of 62 · SoundTouch 300 38 of 54.
+Passed so far: Wireless Link 42 of 53 · SoundTouch 10 48 of 58 · SoundTouch 20 54 of 62 · SoundTouch 300 39 of 54.
 
 ## Installing and updating
 
@@ -70,7 +70,7 @@ Passed so far: Wireless Link 42 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20
 | AUX input plays when picked by hand | ✅ | ✅ | ✅ | – |
 | Plays music from a home media server (DLNA) | ✅ | ✅ | ✅ | ✅ |
 | Browsing an empty media server folder works | ✅ | ✅ | ✅ | ✅ |
-| Media server tracks show their length; seeking works | ⬜ | ⬜ | ✅ | ✅ |
+| Media server tracks show their length; seeking works | ⬜ | ✅ | ✅ | ✅ |
 | Media server tracks play back to back without dropouts | ✅ | ✅ | ✅ | ✅ |
 | Long podcast episode seeks quickly near its end | ✅ | ✅ | ✅ | ✅ |
 | Podcast episodes hosted by Acast play | ✅ | ✅ | ✅ | ✅ |
@@ -89,10 +89,10 @@ Passed so far: Wireless Link 42 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Switching sources from the app or phone, no click | ⬜ | ⬜ | ⬜ | ⬜ |
+| Switching sources from the app or phone, no click | ⬜ | ⬜ | ✅ | ✅ |
 | Switching sources with the speaker's keys, no pops | – | ⬜ | ✅ | ⬜ |
 | Phone takes over cleanly; its notification sounds stay out | ✅ | ⬜ | ✅ | ⬜ |
-| Fast key presses end on the last one pressed | – | ⬜ | ✅ | ✅ |
+| Fast key presses end on the last one pressed | – | ✅ | ✅ | ✅ |
 | No click between sources at low volume, by ear | ✅ | ✅ | ✅ | ✅ |
 
 ## Multiroom
@@ -129,7 +129,7 @@ Passed so far: Wireless Link 42 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Goes to standby and wakes up again | ⬜ | ⬜ | ✅ | ✅ |
+| Goes to standby and wakes up again | ⬜ | ✅ | ✅ | ✅ |
 | Twenty restarts and five updates in a row | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts, each back within a minute | ✅ | ✅ | ✅ | ✅ |
 | No memory leak over 12 hours in standby | ✅ | ✅ | ⬜ | ⬜ |
