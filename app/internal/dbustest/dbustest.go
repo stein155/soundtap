@@ -46,6 +46,7 @@ type Bus struct {
 
 	mu     sync.Mutex
 	next   int
+	open   map[net.Conn]bool // every connection served, authenticated or not
 	peers  map[string]*peer  // by unique name
 	owners map[string]string // well-known name -> unique name
 }
@@ -76,8 +77,8 @@ func New(tb testing.TB) *Bus {
 	}
 
 	bus := &Bus{
-		Addr:  "unix:path=" + sock,
-		peers: map[string]*peer{}, owners: map[string]string{},
+		Addr: "unix:path=" + sock,
+		open: map[net.Conn]bool{}, peers: map[string]*peer{}, owners: map[string]string{},
 	}
 
 	var conns sync.WaitGroup
@@ -90,8 +91,8 @@ func New(tb testing.TB) *Bus {
 		<-accepting // its last conns.Add must come before conns.Wait
 
 		bus.mu.Lock()
-		for _, p := range bus.peers {
-			_ = p.conn.Close()
+		for conn := range bus.open {
+			_ = conn.Close()
 		}
 		bus.mu.Unlock()
 		conns.Wait()
@@ -104,6 +105,10 @@ func New(tb testing.TB) *Bus {
 			if err != nil {
 				return
 			}
+
+			bus.mu.Lock()
+			bus.open[conn] = true
+			bus.mu.Unlock()
 
 			conns.Add(1)
 			safego.Go("dbustest.serve", func() {
@@ -146,7 +151,13 @@ func (b *Bus) Load() (int, int) {
 }
 
 func (b *Bus) serve(conn net.Conn) {
-	defer func() { _ = conn.Close() }()
+	defer func() {
+		_ = conn.Close()
+
+		b.mu.Lock()
+		delete(b.open, conn)
+		b.mu.Unlock()
+	}()
 
 	reader := bufio.NewReader(conn)
 	if !authenticate(conn, reader) {
