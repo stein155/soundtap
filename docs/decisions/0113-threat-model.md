@@ -30,7 +30,10 @@ For each stranger: what they can do, what stops the rest, and what SoundTap acce
   that are on those subnets too, and soundtapd puts only LAN addresses there, after the invited speaker answered,
   never from the setup interface `wlan1` (soundtapd adds a follower and refreshes its ten-minute
   allowance, and anyone on the LAN may ask through `POST /api/multiroom/listen`, so the set keeps
-  out passive listeners only); mDNS, SSDP and PTP, the last two not from `wlan1`; the kernel's
+  out passive listeners only); while the speaker leads a group or is kept findable for another
+  Snapcast device, 1704 and the read-only control port 1705 from every address on those subnets
+  (`snap_open`, [ADR 0151](0151-other-snapcast-devices-in-a-group.md)), not from `wlan1`; mDNS,
+  SSDP and PTP, the last two not from `wlan1`; the kernel's
   ephemeral range 32768–60999; and on the setup hotspot only, DHCP and DNS.
 - **What they can do.** Everything an owner does from the app: play, change volume, presets,
   settings and multiroom, open the Bluetooth pairing window. That is the local speaker model of

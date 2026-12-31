@@ -125,9 +125,10 @@ keeps the press, and the page has no pairing button.
   clients with a Remove that leads to the hold. A factory reset unpairs every
   client. The support bundle lists their names and ids.
 - **Risk.** The token goes over plain HTTP on the home network, like every other request, and
-  anyone who can sniff the LAN can take it. Two things limit the risk: only a client the owner
-  chose to pair holds one, and one press removes it. A file that cannot be read pairs nothing
-  and lets no token through.
+  anyone who can sniff the LAN can take it. A client that reaches a speaker through another
+  speaker (`/api/devices/{id}/`) hands its token to that speaker too. Two things limit the
+  risk: only a client the owner chose to pair holds one, and one press removes it. A file that
+  cannot be read pairs nothing and lets no token through.
 
 ### Bluetooth pairs only inside a five-minute window
 
