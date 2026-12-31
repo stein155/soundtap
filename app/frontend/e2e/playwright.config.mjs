@@ -40,7 +40,7 @@ export default defineConfig({
     // A finger in Safari: an iPhone in WebKit, in the browser rather than from the home screen.
     {
       name: 'webkit',
-      testMatch: ['touch.spec.mjs', 'update-return.spec.mjs'],
+      testMatch: ['touch.spec.mjs', 'update-return.spec.mjs', 'firmware-unconfirmed.spec.mjs'],
       use: { ...devices['iPhone 15'], browserName: 'webkit' },
     },
     {

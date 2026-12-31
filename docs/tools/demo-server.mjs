@@ -18,7 +18,8 @@
 //                         downloads it for ever, 42% of the way (an update the page follows)
 //   POST /api/demo/trial  Keuken becomes a model SoundTap was not tested on, just installed: it
 //                         asks whether sound and network work (/api/trial)
-//   POST /api/demo/no-press  nobody holds a key on the speaker: going back is refused
+//   POST /api/demo/no-press  nobody holds a key on the speaker: going back and an install
+//                         upload are refused
 //   POST /api/demo/serve/<id>   that speaker answers to soundtap.local from now on
 //   POST /api/demo/unplug/<id>  that speaker is unplugged, or back
 //   POST /api/demo/others  a phone with the Snapcast app plays along with Woonkamer, and a
@@ -32,6 +33,7 @@ import { extname, join, normalize } from "node:path";
 import {
   addOthers,
   answer,
+  askPress,
   drawing,
   noPress,
   offerUpdate,
@@ -105,6 +107,42 @@ const body = (req) =>
     });
   });
 
+// An update file (POST /api/firmware). A check reads it and finds it fits. An install waits for
+// a key held on the speaker; without one it is refused as soundtapd refuses it, before the file
+// is read, and the connection closes with the rest of the file still coming.
+const REPORT = {
+  size: 0,
+  modules: [],
+  kernel: "mainline",
+  models: ["SoundTouch 10"],
+  installable: true,
+  confirm: "install",
+};
+function firmware(req, res, install) {
+  const json = (code, body, headers = {}) => {
+    res.writeHead(code, { "content-type": "application/json", ...headers });
+    res.end(JSON.stringify(body));
+  };
+  const read = (report) => {
+    req.on("end", () => json(200, report));
+    req.resume();
+  };
+  if (!install) return read(REPORT);
+  setTimeout(() => {
+    if (askPress()) return read({ ...REPORT, installed: true });
+    json(
+      403,
+      {
+        error: "hold a button on the speaker to confirm",
+        code: "not_confirmed",
+      },
+      { connection: "close" },
+    );
+    // Go's server waits half a second after its answer, then closes.
+    setTimeout(() => req.socket.destroy(), 500);
+  }, 1500);
+}
+
 function demo(path, res) {
   if (path === "/api/demo/away") {
     away = true;
@@ -142,6 +180,8 @@ createServer(async (req, res) => {
     if (svg) return send(200, "image/svg+xml", svg);
     if (path.startsWith("/api/demo/") && demo(path, res)) return;
     if (away) return send(503, "text/plain", "away");
+    if (path.endsWith("/api/firmware") && req.method === "POST")
+      return firmware(req, res, url.searchParams.get("install") === "1");
     const to = route(path);
     if (to.path === "/api/events") return stream(req, res, to.dev);
     if (path.includes("/events")) return send(404, "text/plain", "no stream");

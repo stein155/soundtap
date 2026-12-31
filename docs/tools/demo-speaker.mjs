@@ -451,6 +451,7 @@ let untested; // speaker id -> true on a model SoundTap was not tested on
 let trials; // speaker id -> when it goes back by itself, while it waits for an answer
 let sounds; // the speakers that played the test sound
 let pressed; // whether somebody holds a key on the speaker when asked
+let pressEnded; // how the latest wait for that key ended, as /api/version says it
 let podcasts; // the household's, the same on every speaker
 let installs; // what POST /api/stock/{id} was sent
 let alarms; // speaker id -> its alarms
@@ -533,6 +534,7 @@ export function reset() {
   trials = {};
   sounds = [];
   pressed = true;
+  pressEnded = undefined;
   podcasts = demoPodcasts(coverOf);
   installs = [];
   alarms = { [DEVICES[0].id]: startAlarms() };
@@ -549,6 +551,11 @@ export function onTrial(dev) {
 // Nobody holds a key on the speaker: going back is refused.
 export function noPress() {
   pressed = false;
+}
+// Whether somebody holds a key now that a request waits for one; /api/version tells after.
+export function askPress() {
+  pressEnded = pressed ? "confirmed" : "expired";
+  return pressed;
 }
 
 // Gives the speakers other names, in the order of DEVICES: the website's demo names the rooms
@@ -773,6 +780,7 @@ function api(path, dev, url) {
       app: "0.1.0",
       api: 1,
       updatable: false,
+      ...(pressEnded && { confirm: pressEnded }),
     };
     if (!offer) return v;
     return {
