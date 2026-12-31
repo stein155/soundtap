@@ -221,20 +221,20 @@ line pointing at the bus config.
    the encoder may carry up to one 24 ms block across a pause (ADR 0013).
 7. Multiroom sync is checked by ear in the listening test; a measurement with a microphone is
    not a 1.0 check.
-8. Other devices: a real Android phone with the Snapcast app, and a real Android TV device
-   with the same app, at volume 0 or with the speaker muted unless permission
-   for sound was given. With two speakers grouped: `avahi-browse -rt _snapcast._tcp` on the
-   LAN shows `Snapcast <leader name>` on port 1704, IPv4 only; with the group ended it is gone
-   within a minute. The app on each device finds the leader by that name, shows its play
-   button, and plays only after the device is turned on under *Other devices* on the Group
-   page; until then the leader's `GET /api/multiroom` lists it with kind `snapcast`, outside
-   the group and muted. Then, on both a phone-sized and a desktop browser, and with the page
-   served by the leader and by a follower: the row's switch, volume and mute act on the
-   device; *Not connected* shows within a few seconds after the app is closed; *Forget*
-   removes it, and it comes back when the app connects again. Record the device models and
-   app versions, whether each plays the stream's sample rate without the app's resampling,
-   the offset against the speakers by ear, and whether the app keeps playing for an hour
-   with the screen off. A device that is not added must never be heard.
+8. Other devices: a Snapcast client that is not a SoundTap speaker, `snapclient` on a
+   computer, at volume 0 or with the speaker muted unless permission for sound was given.
+   With two speakers grouped: `avahi-browse -rt _snapcast._tcp` on the LAN shows
+   `Snapcast <leader name>` on port 1704, IPv4 only; with the group ended it is gone within a
+   minute. `snapclient` finds the leader by itself, connects, and plays only after it is
+   turned on under *Other devices* on the Group page; until then the leader's
+   `GET /api/multiroom` lists it with kind `snapcast`, outside the group and muted. Then, on
+   both a phone-sized and a desktop browser, and with the page served by the leader and by a
+   follower: the row's switch, volume and mute act on the client; *Not connected* shows within
+   a few seconds after `snapclient` is stopped; *Forget* removes it, and it comes back when
+   `snapclient` connects again. Record the computer's system and the `snapclient` version,
+   whether it plays the stream's sample rate without resampling, the offset against the
+   speakers by ear, and whether it keeps playing for an hour. A client that is not added must
+   never be heard.
 9. Bluetooth speakers as outputs ([ADR 0154](../decisions/0154-bluetooth-speakers-as-outputs.md)),
    on a model with Bluetooth. In 1.0 the Group page shows no outputs and has no *Add a Bluetooth
    speaker* (check that), so items 9 and 10 run through the API, or on a build with `OUTPUTS_SHOWN` set in

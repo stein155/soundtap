@@ -89,7 +89,7 @@ under *Other devices* was last seen (unless the speaker follows another), it als
 `_snapcast._tcp` as `Snapcast <name>` and opens the port to the whole home network (the
 `snap_open` set, renewed every minute, gone 10 minutes after that ends), and answers
 `Server.GetStatus` read-only
-on port 1705 of its own IPv4 address, which the Snapcast app needs before it plays
+on port 1705 of its own IPv4 address, which some Snapcast clients need before they play
 ([ADR 0151](docs/decisions/0151-other-snapcast-devices-in-a-group.md)). Connected SoundTap speakers, laptops and
 other clients are listed by `GET /api/multiroom` with their `kind`, and
 `PUT /api/multiroom/clients/{id}/membership` and `PUT /api/multiroom/clients/{id}/volume` set

@@ -33,7 +33,7 @@
 [MQTT](#mqtt) ·
 [Home Assistant](#i-used-home-assistants-soundtouch-integration) ·
 [Multiroom](#multiroom) ·
-[Phones and computers in a group](#can-a-phone-a-tv-or-a-computer-play-along) ·
+[Snapcast clients in a group](#can-another-snapcast-client-play-along) ·
 [Other speakers in a group](#can-other-speakers-play-along) ·
 [Remote](#does-my-remote-work) ·
 [Buttons](#what-do-the-buttons-do) ·
@@ -398,8 +398,8 @@ presets and what is playing.
 Yes, through [Snapcast](https://github.com/badaix/snapcast): grouped SoundTap speakers play the
 same music in sync, each at its own volume. As on stock, the volume buttons and the
 remote change only the speaker they belong to; play, pause and skip on a grouped speaker act
-on the whole group. Any SoundTap speaker can lead. A phone, a TV or a computer with Snapcast
-can play along too: see the next question.
+on the whole group. Any SoundTap speaker can lead. Another Snapcast client, for example
+`snapclient` on a computer, can play along too: see the next question.
 The stream is lossless FLAC, which Snapcast clients play as built upstream. Who groups with whom,
 how many, how close in sync and what happens when the network drops is under
 [what works on which model](features.md#multiroom).
@@ -410,29 +410,27 @@ on it, its remote or the app, leaves the group; a stereo pair stays together. An
 only its own speaker, or both of a stereo pair: the others of its group, and the devices under
 *Other devices*, stay off while it sounds, and join again once you pick another source.
 
-### Can a phone, a TV or a computer play along?
+### Can another Snapcast client play along?
 
-Yes, with the Snapcast app on an Android phone or TV, or with `snapclient` on a computer. Only
-a speaker that leads a group lets them in, so group two speakers first.
+Yes, another Snapcast client can, for example `snapclient` on a computer. Only a speaker that
+leads a group lets it in, so group two speakers first.
 
 1. In the SoundTap app, open the player, tap *Group* and turn on a second speaker.
-2. On the phone or TV, on the same Wi-Fi, open the Snapcast app. It finds the speaker that
-   leads as *Snapcast* followed by the speaker's name. Pick it and press play. On a computer,
-   run `snapclient`; it finds the speaker by itself, or give it the address with
-   `snapclient --host SPEAKER_ADDRESS`.
-3. Back on the *Group* page, open *Other devices*. The phone, TV or computer is listed by its
-   name, not yet playing along and muted. Turn its switch on to play along, and set its volume
-   or mute it there.
+2. On a computer on the same Wi-Fi, run `snapclient`. It finds the speaker that leads by
+   itself, or give it the address with `snapclient --host SPEAKER_ADDRESS`. The speaker that
+   leads announces itself as *Snapcast* followed by its name.
+3. Back on the *Group* page, open *Other devices*. The client is listed by its name, not yet
+   playing along and muted. Turn its switch on to play along, and set its volume or mute it
+   there.
 
 A device that is gone shows *Not connected*; *Forget* takes it off the list until it connects
 again. A device you added keeps the speaker findable while it is gone, for an hour after it was
-last seen: a TV that went to sleep, or the app closed on a phone, finds the speaker again and
-plays along when it comes back, also when it was the only device playing along. The speaker
-takes no changes from the Snapcast app itself: the app's volume, name and latency settings do
-nothing on the speaker, so set the volume and mute on the *Group* page. A phone or TV that plays
-ahead of or behind the speakers cannot be shifted. A computer that plays a little behind them
-can start `snapclient` with `--latency` and the milliseconds to play earlier, for example
-`snapclient --latency 100`. While the group plays, and for an hour after a device you added
+last seen: a client that was stopped or went to sleep finds the speaker again and plays along
+when it comes back, also when it was the only device playing along. The speaker takes no
+changes a client sends it: volume, name and latency set in a client's own controls do nothing
+on the speaker, so set the volume and mute on the *Group* page. A computer that plays a little
+behind the speakers can start `snapclient` with `--latency` and the milliseconds to play
+earlier, for example `snapclient --latency 100`. While the group plays, and for an hour after a device you added
 dropped off, the speaker lets every device on your home network connect to it, and lists each
 one on the *Group* page.
 
@@ -443,8 +441,8 @@ devices and Bluetooth speakers, but only through its HTTP API, for those who scr
 multiroom calls in the [API reference](api-stability.md). The app does not show these devices,
 and a restart of the speaker switches them off. A Bluetooth speaker or headphones added as
 such a device before 1.0 stay paired to the speaker until you forget them through the API
-(`DELETE /api/devices/{device}/multiroom/clients/{id}`). Phones, TVs and computers with Snapcast play
-along from the app as before ([Can a phone, a TV or a computer play along?](#can-a-phone-a-tv-or-a-computer-play-along)).
+(`DELETE /api/devices/{device}/multiroom/clients/{id}`). Another Snapcast client plays along
+from the app as before ([Can another Snapcast client play along?](#can-another-snapcast-client-play-along)).
 
 ### Does my remote work?
 

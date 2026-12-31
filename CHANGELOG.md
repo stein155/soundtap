@@ -34,8 +34,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   models install only from the preview package and are not validated.
 - Playing along to AirPlay speakers of other makers, Cast devices and Bluetooth speakers is not
   in the apps in 1.0. It works only through the HTTP API, and a restart of the speaker switches
-  those devices off. Your SoundTap speakers group with each other, and the Snapcast app or
-  snapclient can play along from the Group page.
+  those devices off. Your SoundTap speakers group with each other, and another Snapcast client,
+  for example snapclient on a computer, can play along from the Group page.
 - Only SoundTap speakers group with each other, not speakers still on Bose's software. Keep
   every speaker in a group on the same SoundTap version.
 - Bluetooth is not on the SoundTouch 20 Series I and II. The Wireless Link adapter has no
