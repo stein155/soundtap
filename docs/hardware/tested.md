@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 41 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20 51 of 62 · SoundTouch 300 35 of 54.
+Passed so far: Wireless Link 42 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20 52 of 62 · SoundTouch 300 37 of 54.
 
 ## Installing and updating
 
@@ -93,14 +93,14 @@ Passed so far: Wireless Link 41 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20
 | Switching sources with the speaker's keys, no pops | – | ⬜ | ✅ | ⬜ |
 | Phone takes over cleanly; its notification sounds stay out | ✅ | ⬜ | ✅ | ⬜ |
 | Fast key presses end on the last one pressed | – | ⬜ | ✅ | ✅ |
-| No click between sources at low volume, by ear | ⬜ | ✅ | ✅ | ⬜ |
+| No click between sources at low volume, by ear | ✅ | ✅ | ✅ | ⬜ |
 
 ## Multiroom
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Leads a multiroom group | ✅ | ✅ | ✅ | ✅ |
-| Follows another speaker in a group | ✅ | ⬜ | ✅ | ⬜ |
+| Follows another speaker in a group | ✅ | ⬜ | ✅ | ✅ |
 | Old group drops a speaker that moved on | ✅ | ✅ | ✅ | ✅ |
 | Group playback stays steady on the lossless stream | ⬜ | ⬜ | ⬜ | ⬜ |
 | Follower plays again after ten group server restarts | ⬜ | ✅ | ⬜ | ⬜ |
@@ -121,7 +121,7 @@ Passed so far: Wireless Link 41 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20
 | --- | :---: | :---: | :---: | :---: |
 | Bose's update screen shows during the install | – | – | ✅ | – |
 | Display shows progress during the front-panel update | – | – | ✅ | – |
-| Start-up screen flows without going dark | – | – | ⬜ | – |
+| Start-up screen flows without going dark | – | – | ✅ | – |
 | Display screens look smooth and correct | – | – | ✅ | – |
 | Display screens leave no errors in the log | – | – | ✅ | – |
 
@@ -129,7 +129,7 @@ Passed so far: Wireless Link 41 of 53 · SoundTouch 10 45 of 58 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Goes to standby and wakes up again | ⬜ | ⬜ | ✅ | ⬜ |
+| Goes to standby and wakes up again | ⬜ | ⬜ | ✅ | ✅ |
 | Twenty restarts and five updates in a row | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts, each back within a minute | ✅ | ✅ | ✅ | ✅ |
 | No memory leak over 12 hours in standby | ✅ | ✅ | ⬜ | ⬜ |
