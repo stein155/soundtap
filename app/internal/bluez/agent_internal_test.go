@@ -1007,29 +1007,56 @@ func TestPhoneStartedOnlyOnAStart(t *testing.T) {
 	}
 }
 
-// A phone that comes back while it plays starts nothing: its first status after it
-// reconnects is no start.
-func TestPhoneStartedNotOnAReconnect(t *testing.T) {
+// A phone whose link comes up and whose first status is playing was started, whether it
+// was paused before it left or never heard: a phone that comes back already playing takes
+// the speaker. A seek after that is no second start, and a phone heard first as paused
+// starts only when it plays.
+func TestPhoneStartedOnAReconnect(t *testing.T) {
 	t.Parallel()
 
-	started := 0
-	hooks := noHooks()
-	hooks.PhoneStarted = func() { started++ }
-	agent := New(slog.New(slog.DiscardHandler), func() string { return "" }, hooks)
+	for _, test := range []struct {
+		name          string
+		before, after []string
+		want          int
+	}{
+		{"paused, back playing", []string{"paused"}, []string{"playing"}, 1},
+		{"never heard, back playing", nil, []string{"playing"}, 1},
+		{"back playing, then a seek", nil, []string{"playing", "forward-seek", "playing"}, 1},
+		{"back paused", []string{"playing"}, []string{"paused"}, 0},
+		{"back paused, then playing", nil, []string{"paused", "playing"}, 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
 
-	status := func(s string) {
-		agent.playerStatusChanged(&dbus.Signal{Sender: "", Path: phoneA + "/player0", Name: "", Body: []any{
-			playerIface, map[string]dbus.Variant{"Status": dbus.MakeVariant(s)}, []string{},
-		}, Sequence: 0})
-	}
+			started := 0
+			hooks := noHooks()
+			hooks.PhoneStarted = func() { started++ }
+			agent := New(slog.New(slog.DiscardHandler), func() string { return "" }, hooks)
 
-	status("paused")
-	agent.deviceConnectionChanged(phoneA, map[string]dbus.Variant{"Connected": dbus.MakeVariant(false)})
-	agent.deviceConnectionChanged(phoneA, map[string]dbus.Variant{"Connected": dbus.MakeVariant(true)})
-	status("playing")
+			status := func(s string) {
+				agent.playerStatusChanged(&dbus.Signal{Sender: "", Path: phoneA + "/player0", Name: "", Body: []any{
+					playerIface, map[string]dbus.Variant{"Status": dbus.MakeVariant(s)}, []string{},
+				}, Sequence: 0})
+			}
+			link := func(on bool) {
+				agent.deviceConnectionChanged(phoneA, map[string]dbus.Variant{"Connected": dbus.MakeVariant(on)})
+			}
 
-	if started != 0 {
-		t.Fatalf("a reconnect started the phone %d times", started)
+			for _, s := range test.before {
+				status(s)
+			}
+
+			link(false)
+			link(true)
+
+			for _, s := range test.after {
+				status(s)
+			}
+
+			if started != test.want {
+				t.Fatalf("started %d times, want %d", started, test.want)
+			}
+		})
 	}
 }
 

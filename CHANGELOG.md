@@ -10,6 +10,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - Bluetooth: a phone that lost the connection and comes back within a minute now stays connected. Before, the speaker could disconnect it once when it was not playing yet a minute after it left; connecting again worked.
+- Bluetooth: a phone that connects again while it already plays now takes the speaker from what plays, as a phone you start does. Before, the speaker could stay on, for example, Spotify until you paused and played on the phone.
 
 ## [v1.0.0] - 2027-01-01
 

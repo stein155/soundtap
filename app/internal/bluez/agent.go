@@ -95,8 +95,9 @@ type Hooks struct {
 	// PhoneConnected runs when a phone's link comes up, a phone coming back included.
 	PhoneConnected func()
 	// PhoneStarted runs, whatever the source, when a phone's AVRCP player turns from paused
-	// or stopped to playing: someone started it. A player's first status is no start, so a
-	// phone that comes back while it plays starts nothing.
+	// or stopped to playing: someone started it. A player's first status is no start, except
+	// the first status of a phone whose link just came up: a phone that connects, or comes
+	// back, already playing was started.
 	PhoneStarted func()
 	// Paired runs once a device has paired and been trusted in the window, so the speaker can
 	// stay on Bluetooth for the new phone (owner decision, 2026-12-01).
@@ -129,6 +130,7 @@ type Agent struct {
 	alias   string       // what the adapter was told
 
 	playerStates map[dbus.ObjectPath]string
+	linkedUp     map[dbus.ObjectPath]bool // devices whose link came up, until their first status
 	phoneBack    chan struct{}
 	departed     map[dbus.ObjectPath]bool
 	audioDevices map[dbus.ObjectPath]bool
@@ -163,7 +165,7 @@ type loopState struct {
 func New(log *slog.Logger, name func() string, hooks Hooks) *Agent {
 	return &Agent{
 		log: log, now: time.Now, bus: sysbus.Address, name: name, hooks: hooks,
-		phoneBack: make(chan struct{}), departed: map[dbus.ObjectPath]bool{},
+		phoneBack: make(chan struct{}), departed: map[dbus.ObjectPath]bool{}, linkedUp: map[dbus.ObjectPath]bool{},
 		audioDevices: map[dbus.ObjectPath]bool{}, takenOver: map[dbus.ObjectPath]time.Time{},
 		loop: loopState{
 			seen: map[dbus.ObjectPath]uint64{},
@@ -882,6 +884,7 @@ func (a *Agent) deviceConnectionChanged(path dbus.ObjectPath, changed map[string
 	if isTrue(value) {
 		a.mu.Lock()
 		delete(a.takenOver, path)
+		a.linkedUp[path] = true
 
 		back := a.departed[path]
 		a.mu.Unlock()

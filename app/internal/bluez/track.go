@@ -54,8 +54,9 @@ func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
 		return
 	}
 
-	if dev := deviceOf(sig.Path); dev != "" {
-		a.notePhone(dev)
+	device := deviceOf(sig.Path)
+	if device != "" {
+		a.notePhone(device)
 	}
 
 	a.mu.Lock()
@@ -65,9 +66,16 @@ func (a *Agent) playerStatusChanged(sig *dbus.Signal) {
 
 	previous, seen := a.playerStates[sig.Path]
 	if !seen {
-		previous = a.deviceStatusLocked(deviceOf(sig.Path))
+		previous = a.deviceStatusLocked(device)
 	}
 
+	// A phone whose link just came up was stopped before it: its first status playing is a
+	// start, so a phone that comes back already playing takes the speaker as one started.
+	if previous == "" && a.linkedUp[device] {
+		previous = "stopped"
+	}
+
+	delete(a.linkedUp, device)
 	a.playerStates[sig.Path] = status
 	a.mu.Unlock()
 
@@ -113,7 +121,8 @@ func (a *Agent) deviceStatusLocked(device dbus.ObjectPath) string {
 func halted(status string) bool { return status == "paused" || status == "stopped" }
 
 // noteStart tells Hooks.PhoneStarted when player's status turns from paused or stopped to
-// playing. previous is "" for a player's first status, which is no start.
+// playing. previous is "" for a player's first status, which is no start, unless its phone's
+// link just came up.
 func (a *Agent) noteStart(player dbus.ObjectPath, previous, status string) {
 	if status == statusPlaying && halted(previous) && a.hooks.PhoneStarted != nil &&
 		!a.isOutput(deviceOf(player)) {
