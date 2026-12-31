@@ -42,9 +42,10 @@ func countingPhone(pauses, drops *atomic.Int32) btPhone {
 
 			return nil
 		},
-		heard:   func() uint64 { return 0 },
-		started: func() uint64 { return 0 },
-		asleep:  func() bool { return false },
+		heard:     func() uint64 { return 0 },
+		started:   func() uint64 { return 0 },
+		connected: func() uint64 { return 0 },
+		asleep:    func() bool { return false },
 	}
 }
 
@@ -86,6 +87,34 @@ func TestFollowBluetoothKeepsTheLinkWhenSelectedAgain(t *testing.T) {
 
 	if drops.Load() != 0 {
 		t.Fatal("dropped the link of a Bluetooth selected again")
+	}
+}
+
+// A phone that walked out of range left Bluetooth; it comes back within the idle minute and
+// is not playing yet when the minute is over. Its link is kept: it just connected.
+func TestFollowBluetoothKeepsThePhoneThatCameBack(t *testing.T) {
+	t.Parallel()
+
+	speaker := speakerstate.New()
+
+	var pauses, drops atomic.Int32
+
+	var connects atomic.Uint64
+
+	phone := countingPhone(&pauses, &drops)
+	phone.connected = connects.Load
+
+	go followBluetooth(t.Context(), speaker, phone, 200*time.Millisecond, slog.Default())
+
+	speaker.ApplyKey(sourceBluetooth)
+	time.Sleep(50 * time.Millisecond)
+	speaker.ApplyKey("POWER")
+	waitFor(t, "the pause", func() bool { return pauses.Load() == 1 })
+	connects.Add(1)
+	time.Sleep(300 * time.Millisecond)
+
+	if drops.Load() != 0 {
+		t.Fatal("dropped the link of a phone that came back")
 	}
 }
 
@@ -143,8 +172,9 @@ func TestFollowBluetoothPlaysAPhoneHeardWhileItsPauseWasOnItsWay(t *testing.T) {
 
 						return heard.Load()
 					},
-					started: started.Load,
-					asleep:  func() bool { return speaker.StatusSnapshot().Source == sourceStandby },
+					started:   started.Load,
+					connected: func() uint64 { return 0 },
+					asleep:    func() bool { return speaker.StatusSnapshot().Source == sourceStandby },
 				}, time.Hour, slog.Default())
 			}()
 

@@ -47,12 +47,13 @@ func yieldBluetooth(routed string, wake func(), maxWait time.Duration) {
 const btIdleLink = time.Minute
 
 // btPhone is what followBluetooth asks of the phone and the speaker: AVRCP pause and play,
-// dropping its link, how many times a phone's sound took the speaker (btPhoneHeard) and a
-// phone was started (btPhoneStarts), and whether the speaker is in standby.
+// dropping its link, how many times a phone's sound took the speaker (btPhoneHeard), a phone
+// was started (btPhoneStarts) and a phone connected (btPhoneConnects), and whether the
+// speaker is in standby.
 type btPhone struct {
-	pause, play, disconnect func() error
-	heard, started          func() uint64
-	asleep                  func() bool
+	pause, play, disconnect   func() error
+	heard, started, connected func() uint64
+	asleep                    func() bool
 }
 
 // btPhoneStarts counts the times a phone's AVRCP player turned to playing.
@@ -66,9 +67,16 @@ var btPhoneStarts atomic.Uint64
 //nolint:gochecknoglobals // process-wide state: the ear counts, followBluetooth reads
 var btPhoneHeard atomic.Uint64
 
+// btPhoneConnects counts the times a phone's link came up.
+//
+//nolint:gochecknoglobals // process-wide state: the agent counts, followBluetooth reads
+var btPhoneConnects atomic.Uint64
+
 // followBluetooth follows the selection for the phone. bt.sh routes the phone to the amp
 // while the selected source the switch publishes is Bluetooth. On leaving it the phone is
-// told to pause, and the link is dropped after idle unless Bluetooth is selected again first.
+// told to pause, and the link is dropped after idle unless Bluetooth is selected again first
+// or a phone connected since: a phone that walked out of range, which left Bluetooth, and
+// came back within idle is a phone just connected, not one left unused.
 //
 // The pause cannot be called back: soundtap-root runs bluetoothctl, which takes about a
 // second, and once it has sent Pause the phone pauses. A phone that pressed play meanwhile
@@ -91,7 +99,7 @@ func followBluetooth(
 	paused := make(chan struct{})
 	pausing := 0 // pauses on their way
 
-	var heardAtLeave, startsAtLeave uint64
+	var heardAtLeave, startsAtLeave, connectsAtLeave uint64
 
 	for {
 		changed := speaker.Changed()
@@ -102,7 +110,7 @@ func followBluetooth(
 				drop = nil
 			} else {
 				drop = time.After(idle)
-				heardAtLeave, startsAtLeave = phone.heard(), phone.started()
+				heardAtLeave, startsAtLeave, connectsAtLeave = phone.heard(), phone.started(), phone.connected()
 				pausing++
 
 				go pausePhone(ctx, phone.pause, paused, log)
@@ -123,6 +131,10 @@ func followBluetooth(
 			}
 		case <-drop:
 			drop = nil
+
+			if phone.connected() != connectsAtLeave {
+				continue
+			}
 
 			err := phone.disconnect()
 			if err != nil {

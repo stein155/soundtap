@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- Bluetooth: a phone that lost the connection and comes back within a minute now stays connected. Before, the speaker could disconnect it once when it was not playing yet a minute after it left; connecting again worked.
+
 ## [v1.0.0] - 2027-01-01
 
 ### What this release is

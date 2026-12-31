@@ -92,6 +92,8 @@ type Hooks struct {
 	// PhoneChanged runs when an AVRCP status comes from another phone than the last one,
 	// before PlayerStatus hears that status.
 	PhoneChanged func()
+	// PhoneConnected runs when a phone's link comes up, a phone coming back included.
+	PhoneConnected func()
 	// PhoneStarted runs, whatever the source, when a phone's AVRCP player turns from paused
 	// or stopped to playing: someone started it. A player's first status is no start, so a
 	// phone that comes back while it plays starts nothing.
@@ -886,6 +888,10 @@ func (a *Agent) deviceConnectionChanged(path dbus.ObjectPath, changed map[string
 
 		if back {
 			a.ownAudio(path)
+		}
+
+		if a.hooks.PhoneConnected != nil && !a.isOutput(path) {
+			a.hooks.PhoneConnected()
 		}
 
 		return

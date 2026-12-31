@@ -83,10 +83,11 @@ func bluetoothAgent(
 		SetTrack: func(phone string, track bluez.Track) {
 			speaker.SetBluetoothTrack(phone, track.Title, track.Artist, track.Album, track.Player)
 		},
-		PlayerStatus: speaker.BluetoothStatusChanged,
-		PhoneChanged: speaker.BluetoothPhoneChanged,
-		Paired:       func() { goSafe("bt-paired", func() { runBTSource(ctx, "paired", log) }) },
-		LinkLost:     func() { recallLostPhone(ctx, speaker, &recalling, log) },
+		PlayerStatus:   speaker.BluetoothStatusChanged,
+		PhoneChanged:   speaker.BluetoothPhoneChanged,
+		PhoneConnected: func() { btPhoneConnects.Add(1) },
+		Paired:         func() { goSafe("bt-paired", func() { runBTSource(ctx, "paired", log) }) },
+		LinkLost:       func() { recallLostPhone(ctx, speaker, &recalling, log) },
 		PhoneLeft: btstandby.WhenPhoneLeft(ctx, speaker,
 			func() (bool, bool) { return bluetoothPhoneConnection(ctx) },
 			func() bool { return firmwareActive.Load() || bcoUpdating() },
@@ -224,6 +225,7 @@ func wireBluetoothPair(
 				disconnect: func() error { return runBTCtl("disconnect") },
 				heard:      btPhoneHeard.Load,
 				started:    btPhoneStarts.Load,
+				connected:  btPhoneConnects.Load,
 				asleep:     func() bool { return speaker.StatusSnapshot().Source == sourceStandby },
 			}, btIdleLink, log.With("comp", "bt-follow"))
 		})

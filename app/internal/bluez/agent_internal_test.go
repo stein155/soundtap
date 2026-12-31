@@ -524,8 +524,8 @@ func launch(t *testing.T, fake *fakeBlueZ, hooks Hooks) (*Agent, *clock, context
 // noHooks is an agent that tells nobody anything; a test sets the hooks it follows.
 func noHooks() Hooks {
 	return Hooks{
-		WantTrack: nil, SetTrack: nil, PlayerStatus: nil, PhoneChanged: nil, PhoneStarted: nil, Paired: nil,
-		LinkLost: nil, PhoneLeft: nil, Output: nil,
+		WantTrack: nil, SetTrack: nil, PlayerStatus: nil, PhoneChanged: nil, PhoneConnected: nil, PhoneStarted: nil,
+		Paired: nil, LinkLost: nil, PhoneLeft: nil, Output: nil,
 	}
 }
 
@@ -1030,5 +1030,30 @@ func TestPhoneStartedNotOnAReconnect(t *testing.T) {
 
 	if started != 0 {
 		t.Fatalf("a reconnect started the phone %d times", started)
+	}
+}
+
+// A phone's link coming up is told, a phone coming back included; an output's link, or one
+// going down, is not.
+func TestPhoneConnectedOnAPhonesLink(t *testing.T) {
+	t.Parallel()
+
+	connects := 0
+	hooks := noHooks()
+	hooks.PhoneConnected = func() { connects++ }
+	hooks.Output = func(device dbus.ObjectPath) bool { return device == phoneB }
+	agent := New(slog.New(slog.DiscardHandler), func() string { return "" }, hooks)
+
+	link := func(device dbus.ObjectPath, on bool) {
+		agent.deviceConnectionChanged(device, map[string]dbus.Variant{"Connected": dbus.MakeVariant(on)})
+	}
+
+	link(phoneA, true)
+	link(phoneA, false)
+	link(phoneA, true)
+	link(phoneB, true)
+
+	if connects != 2 {
+		t.Fatalf("told %d connects, want 2", connects)
 	}
 }
