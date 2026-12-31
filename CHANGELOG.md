@@ -7,7 +7,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
-## [v1.0.0] - 2026-12-31
+## [v1.0.0] - 2027-01-01
 
 ### What this release is
 
