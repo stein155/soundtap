@@ -11,7 +11,8 @@ is not 16 bytes, so that connection failed.
 
 The test applies the patch to the function as 5.6 has it and compiles it with a stand-in for
 libgcrypt's numbers whose first random draw has a top byte of 0. It checks the length sent and
-the length x was hashed over: the fix must draw again, not pad, or x would no longer match.
+the length x was hashed over: the fix must draw again, not pad, or a sender that hashes all
+16 bytes would find another x.
 """
 import shutil
 import subprocess
