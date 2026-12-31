@@ -912,15 +912,17 @@ them as `release_approval.py` does before anything lands in `releases/vX.Y.Z/`. 
    tools/release/hardware_report.py build --model st10 --stu SoundTap-X.Y.Z.stu \
      --results ~/hw/results-st10.json --bundle ~/hw/bundle-st10.zip \
      --serial-log-from-bundle \
-     --out releases/vX.Y.Z --redact "<the speaker's name>"
+     --out releases/vX.Y.Z --redact "<the speaker's name>" \
+     --commit "<the candidate's commit>"
    ```
 
    With a console capture of a boot of the candidate, give `--serial-log <file>
    --serial-log-source "<what it is>"` instead of `--serial-log-from-bundle`.
    It refuses while a check has not passed (and names it), when the results were filled for other
    bytes, when the archive comes from another model or another SoundTap version than the directory's
-   or holds no previous-boot console,
-   when `/mnt/nv` is not `ubi1:persistent_volume`, and on the WLA when a board configuration is
+   or holds no previous-boot console, when the archive's speaker runs another build than the
+   `--commit` given (7 to 40 lower-case hex digits), when `/mnt/nv` is not `ubi1:persistent_volume`
+   or the volume went read-only after its mount, and on the WLA when a board configuration is
    not the pinned one ([ADR 0047](docs/decisions/0047-wilink8-firmware-and-conf.md)). Before it
    hashes anything it replaces MACs with `02:00:00:00:00:NN`, serials with `SERIAL0000000000A`,
    private and link-local addresses with `192.0.2.N` and `fe80::N`, and each `--redact` value

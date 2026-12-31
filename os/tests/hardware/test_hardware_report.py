@@ -250,11 +250,21 @@ class HardwareReportTests(unittest.TestCase):
             with self.assertRaisesRegex(hr.ReportError, "no standing mount of ubi1:persistent_volume"):
                 hr.build(self.bench.args("st10", bundle=self.without_mounts(kernel=kernel)))
 
+    def test_mounts_fallback_refuses_a_volume_gone_read_only(self) -> None:
+        """A volume the kernel switched to read-only after its mount makes no report."""
+        gone = UBIFS_MOUNT + ("[  900.000000] UBIFS error (ubi1:0 pid 412): ubifs_wbuf_write_nolock: cannot write 2048 bytes\n"
+                              "[  900.000100] UBIFS warning (ubi1:0 pid 412): ubifs_ro_mode: switched to read-only mode, error -5\n")
+        with self.assertRaisesRegex(hr.ReportError, "switched to read-only mode after its mount"):
+            hr.build(self.bench.args("st10", bundle=self.without_mounts(kernel=gone)))
+        mounted_again = gone + UBIFS_MOUNT.replace("6.000000", "950.000000")
+        hr.build(self.bench.args("st10", bundle=self.without_mounts(kernel=mounted_again)))
+
     def test_mounts_fallback_refuses_the_volatile_tmpfs(self) -> None:
         """A small disk (the 8 MiB tmpfs), a disk off /mnt/nv or no health.json makes no report."""
-        for bundle in (self.without_mounts(total=8 << 20), self.without_mounts(path="/var/lib/soundtap")):
+        # Bench.bundle writes every archive to one file: build each before the next is saved.
+        for change in ({"total": 8 << 20}, {"path": "/var/lib/soundtap"}):
             with self.assertRaisesRegex(hr.ReportError, "not the flash on /mnt/nv"):
-                hr.build(self.bench.args("st10", bundle=bundle))
+                hr.build(self.bench.args("st10", bundle=self.without_mounts(**change)))
         files = bundle_files("st10")
         del files["system/mounts"]
         with self.assertRaisesRegex(hr.ReportError, r"health.json disk \(none, 0 bytes\)"):
@@ -266,8 +276,9 @@ class HardwareReportTests(unittest.TestCase):
             hr.build(self.bench.args("st10", commit="fedcba9"))
         files = bundle_files("st10")
         files["version.json"] = json.dumps({"api": 1, "commit": "fedcba9876543210" * 2 + "fedcba98"})
-        with self.assertRaisesRegex(hr.ReportError, "not a commit id"):
-            hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files), commit="xyz"))
+        for commit in ("xyz", ""):
+            with self.assertRaisesRegex(hr.ReportError, "not a commit id"):
+                hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files), commit=commit))
         hr.build(self.bench.args("st10", bundle=self.bench.bundle("st10", files), commit="fedcba98765"))
 
     def test_wla_board_configuration_must_be_pinned(self) -> None:

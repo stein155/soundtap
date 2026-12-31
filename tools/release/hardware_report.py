@@ -18,7 +18,7 @@ log is the candidate's own previous-boot kernel console as ramoops kept it
 of the candidate). Someone with a console passes its capture with --serial-log instead.
 
 The mounts evidence is the archive's system/mounts. An archive without it (the speaker leaves
-/proc/mounts out, a link) gives the kernel's still-standing UBIFS mount of ubi1:persistent_volume
+/proc/mounts out, a link) gives the kernel's still-standing read-write UBIFS mount of ubi1:persistent_volume
 from kernel.log and health.json's disk on /mnt/nv instead; either must show the flash, not the
 volatile fallback. With --commit, the archive's build commit (version.json, else debug.txt's
 core line) must be the candidate's.
@@ -110,10 +110,12 @@ EVIDENCE_FILES = {
 
 
 # The init's volatile fallback is an 8 MiB tmpfs over /mnt/nv (os/overlay/opt/soundtap/init/storage.sh);
-# the flash's persistent_volume gives about 31 MiB of its 38 MiB partition. 16 MiB lies clear of both.
+# real archives show the flash's persistent_volume at 31.5 MiB and 26.0 MiB totalBytes. 16 MiB lies clear of both.
 MIN_PERSISTENT_BYTES = 16 * 1024 * 1024
 UBIFS_MOUNTED = 'UBIFS (ubi1:0): UBIFS: mounted UBI device 1, volume 0, name "persistent_volume"'
 UBIFS_UNMOUNTED = "UBIFS (ubi1:0): un-mount UBI device 1"
+# After an error the kernel logs "UBIFS warning (ubi1:0 pid N): ubifs_ro_mode: switched to read-only mode, error E".
+UBIFS_READ_ONLY = "switched to read-only mode"
 COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
 
@@ -324,11 +326,20 @@ def mounts_evidence(files: dict[str, str]) -> tuple[str, str]:
         return "support archive system/mounts, /proc/mounts", mounts
     # The last read-write mount of the volume, not un-mounted after it; the fallback's read-only
     # attempt logs ", R/O mode" and is un-mounted before the tmpfs goes over it.
-    lines = [line.rstrip() for line in files.get("kernel.log", "").splitlines() if "UBIFS (ubi1:0)" in line]
+    lines = [line.rstrip() for line in files.get("kernel.log", "").splitlines() if "(ubi1:0" in line]
     last = max((i for i, line in enumerate(lines) if line.endswith(UBIFS_MOUNTED)), default=None)
-    if last is None or any(line.endswith(UBIFS_UNMOUNTED) for line in lines[last:]):
+    if last is None:
+        msg = ("the support archive has no system/mounts and its kernel.log shows no standing mount of "
+               "ubi1:persistent_volume, which persistent-storage passes on; if the mount line has left the "
+               "kernel ring buffer, reboot the candidate warm (POST /api/reboot), then take the archive again")
+        raise ReportError(msg)
+    if any(line.endswith(UBIFS_UNMOUNTED) for line in lines[last:]):
         msg = ("the support archive has no system/mounts and its kernel.log shows no standing mount of "
                "ubi1:persistent_volume, which persistent-storage passes on")
+        raise ReportError(msg)
+    if any(UBIFS_READ_ONLY in line for line in lines[last:]):
+        msg = ("the support archive's kernel.log shows ubi1:persistent_volume switched to read-only mode after its "
+               "mount, which persistent-storage does not pass on")
         raise ReportError(msg)
     try:
         disk = json.loads(files.get("health.json") or "{}")["disk"]
@@ -358,9 +369,9 @@ def evidence_texts(model: str, files: dict[str, str], serial: tuple[str, str], v
     if version is not None and (not core or core[0] != version):
         msg = f"the support archive's speaker runs SoundTap {core[0] if core else 'unknown'}, not the candidate {version}"
         raise ReportError(msg)
-    if commit:
+    if commit is not None:
         if not COMMIT.fullmatch(commit):
-            msg = f"--commit {commit} is not a commit id (7 to 40 lower-case hex digits)"
+            msg = f"--commit '{commit}' is not a commit id (7 to 40 lower-case hex digits)"
             raise ReportError(msg)
         try:
             built = str(json.loads(files.get("version.json") or "{}").get("commit") or "")
