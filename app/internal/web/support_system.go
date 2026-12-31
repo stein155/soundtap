@@ -27,10 +27,11 @@ const (
 // holds and the radio's link quality. A release's hardware report takes its mounts and
 // network evidence from them (RELEASING.md, "Hardware approval"), on a production speaker
 // that has no shell to ask (ADR 0119). /proc/net/if_inet6 and /proc/net/route stay out:
-// they write addresses in hex, which the redactor does not read as addresses.
+// they write addresses in hex, which the redactor does not read as addresses. The mounts are
+// read at /proc/self/mounts: /proc/mounts is a link to it, and the archive opens no link.
 func systemFiles() [][2]string {
 	return [][2]string{
-		{"system/mounts", "/proc/mounts"},
+		{"system/mounts", "/proc/self/mounts"},
 		{"system/net-dev", "/proc/net/dev"},
 		{"system/net-fib_trie", "/proc/net/fib_trie"},
 		{"system/net-wireless", "/proc/net/wireless"},

@@ -84,7 +84,7 @@ func TestSupportArchiveCarriesSystemViews(t *testing.T) {
 	trie := "Main:\n  +-- 0.0.0.0/0 3 0 5\n     |-- 192.168.1.42\n        /32 host LOCAL\n" +
 		"     |-- " + publicIPv4 + "\n"
 	writeTree(t, root, map[string]string{
-		"proc/mounts":       "ubi1:persistent_volume /mnt/nv ubifs rw,relatime 0 0\n",
+		"proc/1/mounts":     "ubi1:persistent_volume /mnt/nv ubifs rw,relatime 0 0\n",
 		"proc/net/dev":      "Inter-|   Receive\n wlan0: 1234 5 0 0 0 0 0 0 4321 6 0 0 0 0 0 0\n",
 		"proc/net/fib_trie": trie,
 		"proc/net/wireless": "Inter-| sta-|   Quality\n wlan0: 0000   55.  -55.  -256        0      0      0\n",
@@ -98,6 +98,16 @@ func TestSupportArchiveCarriesSystemViews(t *testing.T) {
 	err := os.MkdirAll(filepath.Dir(link), 0o700)
 	if err == nil {
 		err = os.Symlink("/lib/firmware/ti-connectivity/wl18xx-conf.binDF", link)
+	}
+
+	// The kernel's links: /proc/self names the reader's process, and /proc/mounts is a link
+	// into it.
+	if err == nil {
+		err = os.Symlink("1", filepath.Join(root, "proc", "self"))
+	}
+
+	if err == nil {
+		err = os.Symlink("self/mounts", filepath.Join(root, "proc", "mounts"))
 	}
 
 	if err != nil {
