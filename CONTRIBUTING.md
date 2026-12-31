@@ -248,7 +248,8 @@ Every hardware action keeps a way back. This is about the way back, not about ke
   kernel and rootfs into the slot that is not booting, then Bose's SPL and U-Boot where they
   differ, in the way-back order of [ADR 0009](docs/decisions/0009-mainline-linux-own-bootloaders.md),
   each read back. Holding the keys at power-on is the owner's OK for that `mtd0`-`mtd4` write.
-  The ST300 has no proven gesture.
+  On the ST300 the remote's gesture has installed a SoundTap file (2026-12-31); Bose's file,
+  which writes its bootloaders, has no run on a bar.
 - An implemented route is not a proven one: prove it on the exact candidate and model before
   relying on it. Stock's chord on stock bootloaders proves nothing about SoundTap's.
 - Do not change the physical keypad or button mapping U-Boot reads. The remote is a recovery
@@ -424,7 +425,8 @@ read-only hardware evidence for that model exists.
   for that test.
 - Installs, updates and the way back to Bose through the Updates page are proven on the bar,
   its boot chain included ([install records](docs/hardware/install-records.md#soundtouch-300)).
-  The stick's remote combo has never run on a bar and no ROM-USB entry is known: no bootloader
+  The stick's remote combo has installed a SoundTap file on a bar (2026-12-31), never Bose's
+  file, and no ROM-USB entry is known: no bootloader
   work beyond those routes.
 
 #### Untested models and previews from the stock packages ([ADR 0133](docs/decisions/0133-more-soundtouch-models-from-stock.md))

@@ -524,8 +524,11 @@ display. The Wireless Link has no stick gesture: it recovers over ROM USB with
 [`soundtap-recovery`](usb-backup.md).
 
 On a SoundTouch 300 that runs SoundTap the stick starts from the remote, as Bose's own USB
-update does: put the stick in the bar's USB port, hold **SoundTouch** and **CC** on the remote
-while power comes back. With Bose's update file for the bar it goes back to Bose; with a
+update does: put the stick in the bar's USB port and unplug the bar. Press **SoundTouch** on the
+remote once, then hold **CC** alone while the power comes back, until the lights move (about five
+seconds); SoundTouch and CC held together start the bar as usual. The Wi-Fi light blinks slowly
+while the stick writes, and the bar starts on the package after about three and a half minutes,
+its Wi-Fi, presets and pairings kept. With Bose's update file for the bar it goes back to Bose; with a
 SoundTap release it puts SoundTap back. On Bose's software the stick does not install SoundTap
 on the bar either. If writing its bootloader fails, the way back is ROM USB with
 `soundtap-recovery`; make a backup first.

@@ -65,7 +65,7 @@ recovery at `EVT_LAST_STAGE_INIT`:
   rootfs, environment and bootloaders are written; the BCO, CC2540, STM32, host-product and
   soundbar-processor firmware in the package are left to Bose's own software. The SoundTouch 300
   starts it with the remote combo its processor passes on at power-on, as Bose's own USB update
-  does; the Lifestyle 650 module has no gesture in SoundTap's U-Boot. Before anything is written the stick checks that SoundTap's U-Boot reads the SPL the ROM booted
+  does (with the power off SoundTouch pressed once, then CC alone held while the power comes back); the Lifestyle 650 module has no gesture in SoundTap's U-Boot. Before anything is written the stick checks that SoundTap's U-Boot reads the SPL the ROM booted
   without an ECC error. Then, in order:
   1. Bose's kernel and root filesystem into the slot that is not booting, each read back.
   2. That slot selected with SoundTap's rollback state (`altbootcmd` the old slot, `bootlimit` 4) and
@@ -152,7 +152,10 @@ half stock, until a later Bose update).
   (2026-12-14, on 0.1.0-alpha.32's U-Boot). ST10: the SoundTap file installed (2026-11-28,
   alpha.7) and Bose's file passed on 2026-12-04 (a development build of alpha.13 with the
   environment allow-list fix) and again on 2026-12-18 from 0.1.0-alpha.35, on the current
-  U-Boot. ST300: no run yet.
+  U-Boot. ST300: no run yet; update 2026-12-31: the SoundTap file passed on 1.0.0, started from
+  the remote with SoundTouch pressed once at power off and CC alone held while the power came
+  back (SoundTouch and CC held together are not the gesture). Bose's file, which writes the
+  bar's bootloaders, has no run on a bar.
   Wireless Link: the owner dropped its stick route on 2026-12-01; it recovers over ROM USB, whose
   tool ran on it on 2026-12-03 and 2026-12-04 and, by the owner's decision of 2026-12-02, counts
   for the ST10, ST20 and ST300 as well. This also answers "no ROM-USB route is known" for the bar
@@ -171,7 +174,8 @@ half stock, until a later Bose update).
   `NAND.U-Boot` on every speaker.
 - Hardware proof is the USB-stick rows per model in
   [`docs/hardware/hardware-test.md`](../hardware/hardware-test.md#open-hardware-checks). The stick is proven on
-  the ST10 and the ST20; the ST300's remote combo has no run yet. The ST20's way back below the
+  the ST10 and the ST20; on the ST300 the remote combo installed the SoundTap file
+  (2026-12-31), and Bose's file has no run yet. The ST20's way back below the
   stick is ROM USB through the busy pad ([`docs/hardware/st20/rom-usb-recovery.md`](../hardware/st20/rom-usb-recovery.md)).
 
 ## Code

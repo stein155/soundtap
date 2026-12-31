@@ -195,8 +195,9 @@ way round (`wla:blue:bt` on gpio0_4). The device tree now labels gpio0_4 (`rled3
 `wla:white:bt` and gpio2_16 (`rled6`) `wla:blue:bt`, as the stock firmware reads (see
 above).
 
-Seen on one Wireless Link on 30 December 2026, with SoundTap 1.0.0: the Bluetooth lamp
-blinks white, slowly, while the pairing window is open, where SoundTap drives the channel
+Seen on one Wireless Link on 30 and 31 December 2026, with SoundTap 1.0.0: the Bluetooth lamp
+blinks white, slowly, while the pairing window is open (on 31 December opened by holding the
+Bluetooth key, with the Wi-Fi lamp steady white), where SoundTap drives the channel
 labelled `wla:blue:bt`; it is solid white while Bluetooth plays. So on this unit the
 channel labelled blue shows white, and no blue was seen. This is one unit; the device
 tree's labels stay as they are until a second Wireless Link is seen.

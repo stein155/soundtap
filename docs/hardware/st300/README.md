@@ -5,8 +5,10 @@ tree. soundtapd talks to the soundbar processor (LPM) over UART0
 ([ADR 0109](../../decisions/0109-st300-soundbar-processor-link.md)); U-Boot never listens there.
 The processor's firmware is never written.
 
-Its recovery routes: the USB stick's remote combo
-([ADR 0130](../../decisions/0130-usb-stick-recovery.md)) has had no run on a bar yet, and its ROM
+Its recovery routes: the USB stick, started from the remote
+([ADR 0130](../../decisions/0130-usb-stick-recovery.md)): with the power off press SoundTouch once,
+then hold CC alone while the power comes back. A SoundTap file installed that way on 2026-12-31;
+Bose's file has had no run on a bar. Its ROM
 answers over USB (seen 2026-11-16). The ROM-USB tool `soundtap-recovery` works on the bar: by the
 owner's decision of 2026-12-02 its runs on the Wireless Link count for it
 ([backing up over USB](../../owners/usb-backup.md)).

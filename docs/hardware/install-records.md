@@ -51,7 +51,8 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
   the environment allow-list fix (before it, Bose's file was refused: by the board table, then
   by an environment too large for Bose's bootloader), and again on 2026-12-18 from
   0.1.0-alpha.35, on the current U-Boot.
-  SoundTouch 300: no stick run yet (its trigger is the remote). Wireless Link: no stick route
+  SoundTouch 300: the SoundTap file passed on 2026-12-31 (1.0.0), started from the remote; Bose's
+  file has no run on a bar. Wireless Link: no stick route
   (dropped 2026-12-01); it recovers over ROM USB. See [USB stick runs](#usb-stick-runs). Bose's
   own stick gesture does not install SoundTap: Bose's bootloader takes only Bose's own file.
 - **ROM-USB recovery tool.** Proven on the Wireless Link: `detect`, `backup` of all 13
@@ -338,7 +339,7 @@ Back to the guide: [Going back to Bose](../owners/install.md#going-back-to-bose)
   other slot and is selected after verification; SPL and U-Boot stay as they are. Bose's file
   for the model goes back to Bose, its bootloaders included. What has run is under
   [USB stick runs](#usb-stick-runs); prove the route on the exact model and candidate before
-  relying on it. ST300's remote-triggered path has no run yet. Stock ST10/ST20 USB recovery is a
+  relying on it. ST300's remote-triggered path passed with the SoundTap file on 2026-12-31. Stock ST10/ST20 USB recovery is a
   different implementation that takes only Bose's own file, so it does not install SoundTap;
   stock Wireless Link has no USB-stick update gesture.
 - **Slot limits:** a normal update preserves the running kernel/rootfs, but bootloaders and
@@ -410,7 +411,14 @@ stick, no file, a CRC or read error is ten fast blinks.
   recovery. The panel showed USB recovery, Reading, then Checking and Installing with a progress
   bar, then Installed. With Bose's ST20 `Update.stu` on the stick the speaker went back to Bose.
   Both results were confirmed on 2026-12-15.
-- **SoundTouch 300: no stick run yet.** Its trigger is the remote combo.
+- **SoundTouch 300 (2026-12-31): the SoundTap file passed.** 1.0.0 (sha256:475d7768), the
+  package as `Update.stu` on a stick in the bar's USB port. With the power off, the remote's
+  SoundTouch key pressed once, then CC alone held while the power came back: the Wi-Fi lamp
+  blinked slowly while it wrote, and the bar answered 3 min 29 s after the power came back, on the
+  other slot, with `/api/debug` saying `usb stick at power-on: 0 (installed from the stick)`;
+  Wi-Fi, presets and pairings were kept. Two earlier tries with SoundTouch and CC held together
+  were not taken as the gesture and started normally. Bose's file, a file for another model and a
+  broken CRC have no run on a bar.
 
 ## Developer recovery tools
 
