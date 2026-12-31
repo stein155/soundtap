@@ -62,3 +62,45 @@ describe('uploadFirmware', () => {
     expect(await run(false, 'soundtap-package v1 kind=core')).toBe(false);
   });
 });
+
+// The speaker answers an install nobody pressed for before it reads the file and closes the
+// connection, which Firefox and Safari report as a lost connection: the page asks the speaker
+// how its wait ended.
+describe('uploadFirmware that loses its connection', () => {
+  class LostXHR extends FakeXHR {
+    public override send() {
+      queueMicrotask(() => this.onerror?.());
+    }
+  }
+
+  const lose = async (install: boolean, confirm?: string) => {
+    vi.stubGlobal('XMLHttpRequest', LostXHR);
+    const fetch = vi.fn(async () => new Response(JSON.stringify({ version: '1.0.0', confirm })));
+    vi.stubGlobal('fetch', fetch);
+    const phases: string[] = [];
+    const stop = onPressWait((waits) => waits.forEach((w) => phases.push(w.phase)));
+    const file = new File(['stu'], 'Update.stu');
+    const err: unknown = await uploadFirmware(file, { install, onProgress: vi.fn() }).catch(
+      (e: unknown) => e
+    );
+    stop();
+    return { err, phases, asked: fetch.mock.calls.length > 0 };
+  };
+
+  it('is the refusal when the press ran out', async () => {
+    const { err, phases } = await lose(true, 'expired');
+    expect(err).toMatchObject({ status: 403, code: 'not_confirmed' });
+    expect(phases).toContain('expired');
+  });
+
+  it('is a failed upload when the press came', async () => {
+    const { err } = await lose(true, 'confirmed');
+    expect(err).toEqual(new Error('Firmware upload failed.'));
+  });
+
+  it('is a failed upload for a check, without asking', async () => {
+    const { err, asked } = await lose(false, 'expired');
+    expect(err).toEqual(new Error('Firmware upload failed.'));
+    expect(asked).toBe(false);
+  });
+});

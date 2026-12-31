@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { apiFetch, apiURL, PRESS_TIMEOUT_MS, whilePress } from '../base';
+import { apiFetch, apiURL, needsPress, PRESS_TIMEOUT_MS, whilePress } from '../base';
 import { absolute } from '../origin';
 import { contract, deadline, httpError, getJSON, send } from './http';
 import type { VersionInfo, Releases, FirmwareReport } from '../types';
@@ -57,10 +57,21 @@ async function upload(u: Upload): Promise<UploadOutcome> {
   });
 }
 
+// The speaker refuses an install nobody pressed for before it reads the file, and closes the
+// connection: Firefox and Safari then report a lost connection, not the refusal. The speaker
+// still says how its wait ended, so a lost upload whose press ran out is that refusal.
+async function refusalOf(r: UploadOutcome, speaker?: string): Promise<UploadOutcome> {
+  if (r.kind !== 'error' || (await getVersion(speaker))?.confirm !== 'expired') return r;
+  return { kind: 'load', status: 403, body: '{"code":"not_confirmed"}' };
+}
+
 // An install upload waits for the press on the speaker and says so, signed or not
 // (ADR 0048); a check without install=1 needs none.
-const uploadWithPress = async (u: Upload): Promise<UploadOutcome> =>
-  whilePress('POST', u.url, async () => upload(u));
+const uploadWithPress = async (u: Upload, speaker?: string): Promise<UploadOutcome> =>
+  whilePress('POST', u.url, async () => {
+    const r = await upload(u);
+    return needsPress('POST', u.url) ? refusalOf(r, speaker) : r;
+  });
 
 export interface FirmwareUpload {
   // With install the package is also written to the inactive slot; without, only checked.
@@ -82,13 +93,16 @@ export async function uploadFirmware(
     headers['X-SoundTap-Confirm'] = confirm;
   }
   if (signature) headers['X-SoundTap-Signature'] = signature;
-  const r = await uploadWithPress({
-    url: apiURL(`/api/firmware${install ? '?install=1' : ''}`, speaker),
-    headers,
-    file,
-    timeoutMs: 25 * 60 * 1000,
-    onProgress,
-  });
+  const r = await uploadWithPress(
+    {
+      url: apiURL(`/api/firmware${install ? '?install=1' : ''}`, speaker),
+      headers,
+      file,
+      timeoutMs: 25 * 60 * 1000,
+      onProgress,
+    },
+    speaker
+  );
   switch (r.kind) {
     case 'error':
       throw new Error('Firmware upload failed.');
