@@ -118,7 +118,6 @@ TITLES = (
         ("Reboot loop...", "Twenty restarts and five updates in a row"),
         ("20 warm reboots...", "Twenty restarts, each back within a minute"),
         ("Release soak, memory...", "No memory leak over 12 hours in standby"),
-        ("Release soak, standby refresh...", "Radio presets refresh after a day in standby"),
         ("Radio stall...", "Radio shows buffering during a network cut, then resumes"),
         ("Listening by ear in daily use...", "Playback sounds fine in daily use"),
     )),

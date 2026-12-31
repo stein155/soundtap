@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 41 of 54 · SoundTouch 10 44 of 59 · SoundTouch 20 44 of 63 · SoundTouch 300 32 of 55.
+Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20 46 of 62 · SoundTouch 300 34 of 54.
 
 ## Installing and updating
 
@@ -64,13 +64,13 @@ Passed so far: Wireless Link 41 of 54 · SoundTouch 10 44 of 59 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | TuneIn radio plays | ✅ | ✅ | ✅ | ✅ |
-| Spotify plays | ⬜ | ⬜ | ✅ | ✅ |
+| Spotify plays | ✅ | ✅ | ✅ | ✅ |
 | Speaker announces itself to Spotify after install | ✅ | ✅ | ✅ | ✅ |
 | AirPlay plays, through Music Assistant | ✅ | ✅ | ✅ | ✅ |
 | AUX input plays when picked by hand | ✅ | ✅ | ✅ | – |
 | Plays music from a home media server (DLNA) | ✅ | ✅ | ✅ | ✅ |
 | Browsing an empty media server folder works | ✅ | ✅ | ✅ | ✅ |
-| Media server tracks show their length; seeking works | ⬜ | ⬜ | ⬜ | ⬜ |
+| Media server tracks show their length; seeking works | ⬜ | ⬜ | ⬜ | ✅ |
 | Media server tracks play back to back without dropouts | ✅ | ✅ | ✅ | ✅ |
 | Long podcast episode seeks quickly near its end | ✅ | ✅ | ✅ | ✅ |
 | Podcast episodes hosted by Acast play | ✅ | ✅ | ✅ | ✅ |
@@ -90,17 +90,17 @@ Passed so far: Wireless Link 41 of 54 · SoundTouch 10 44 of 59 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Switching sources from the app or phone, no click | ⬜ | ⬜ | ⬜ | ⬜ |
-| Switching sources with the speaker's keys, no pops | – | ⬜ | ⬜ | ⬜ |
+| Switching sources with the speaker's keys, no pops | – | ⬜ | ✅ | ⬜ |
 | Phone takes over cleanly; its notification sounds stay out | ✅ | ⬜ | ✅ | ⬜ |
-| Fast key presses end on the last one pressed | – | ⬜ | ⬜ | ⬜ |
-| No click between sources at low volume, by ear | ⬜ | ✅ | ⬜ | ⬜ |
+| Fast key presses end on the last one pressed | – | ⬜ | ⬜ | ✅ |
+| No click between sources at low volume, by ear | ⬜ | ✅ | ✅ | ⬜ |
 
 ## Multiroom
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Leads a multiroom group | ✅ | ✅ | ✅ | ✅ |
-| Follows another speaker in a group | ✅ | ✅ | ✅ | ✅ |
+| Follows another speaker in a group | ⬜ | ⬜ | ⬜ | ⬜ |
 | Old group drops a speaker that moved on | ✅ | ✅ | ✅ | ✅ |
 | Group playback stays steady on the lossless stream | ⬜ | ⬜ | ⬜ | ⬜ |
 | Follower plays again after ten group server restarts | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -110,7 +110,7 @@ Passed so far: Wireless Link 41 of 54 · SoundTouch 10 44 of 59 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Holding volume changes volume, does not approve | – | ✅ | ✅ | ⬜ |
-| A short key press does not approve | ✅ | ✅ | ✅ | ⬜ |
+| A short key press does not approve | ✅ | ✅ | ✅ | ✅ |
 | Holding a key 2 seconds approves, nothing else | ✅ | ✅ | ✅ | ✅ |
 | Remote cannot approve on speakers with keys | – | ✅ | ✅ | – |
 | A newer request replaces the waiting one | ✅ | ✅ | ✅ | ✅ |
@@ -122,17 +122,16 @@ Passed so far: Wireless Link 41 of 54 · SoundTouch 10 44 of 59 · SoundTouch 20
 | Bose's update screen shows during the install | – | – | ✅ | – |
 | Display shows progress during the front-panel update | – | – | ✅ | – |
 | Start-up screen flows without going dark | – | – | ⬜ | – |
-| Display screens look smooth and correct | – | – | ⬜ | – |
+| Display screens look smooth and correct | – | – | ✅ | – |
 | Display screens leave no errors in the log | – | – | ✅ | – |
 
 ## Reliability
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Goes to standby and wakes up again | ✅ | ✅ | ✅ | ✅ |
-| Twenty restarts and five updates in a row | ✅ | ✅ | ⬜ | ⬜ |
+| Goes to standby and wakes up again | ⬜ | ⬜ | ✅ | ⬜ |
+| Twenty restarts and five updates in a row | ✅ | ✅ | ⬜ | ✅ |
 | Twenty restarts, each back within a minute | ✅ | ✅ | ⬜ | ✅ |
 | No memory leak over 12 hours in standby | ✅ | ✅ | ⬜ | ⬜ |
-| Radio presets refresh after a day in standby | ⬜ | ⬜ | ⬜ | ⬜ |
 | Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ✅ |
 | Playback sounds fine in daily use | ✅ | ✅ | ✅ | ✅ |

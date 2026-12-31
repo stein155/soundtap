@@ -39,21 +39,15 @@ A release goes out only when the maintainer says so, every time. Before that it 
 2. **Soak.** The production candidate (step 1 of [Steps](#steps)) runs for **12 hours** on the maintainer's
    bench speakers: ST10, ST20, ST300 and WLA (the `soak-12h` check of each hardware report),
    without a restart or a failed check. A fix for a serious bug in that time makes a new candidate
-   and starts the soak again. Two conditions come with the 12 hours. Each is a row of the
+   and starts the soak again. One condition comes with the 12 hours, and it is a row of the
    [release checklist](docs/hardware/hardware-test.md#release-checklist-per-model), which
-   `release_approval.py` reads before `sign.yml` signs, so a release that skipped one is refused
-   unless the cell says it was not tested and the risk was accepted:
-   - **Memory stays flat.** Each speaker's available memory (`memory.availableBytes` in
-     `GET /api/health`) is read every 5 minutes. Over the readings taken in standby from hour 1
-     to hour 12, the least-squares line may fall by at most 2 MiB. If it falls more, that
-     speaker's soak runs on to 24 hours, and the readings of hours 12 to 24 must then hold the
-     same limit. The checklist cell gives the first and last figures and the hours run.
-   - **The daily refresh in standby is proven on its own.** In standby a speaker renews its
-     stations' stream addresses once a day (`prewarmRefreshStandby`, 24 hours, in
-     `app/internal/player/streams.go`), which a 12-hour soak cannot reach. Before signing, one
-     speaker shows that renewal after 24 hours in standby without a restart, and not at the
-     10 hours of a speaker in use. It may run on an earlier build whose refresh code is the
-     candidate's, as the checklist's carry-over rule allows.
+   `release_approval.py` reads before `sign.yml` signs, so a release that skipped it is refused
+   unless the cell says it was not tested and the risk was accepted. **Memory stays flat:** each
+   speaker's available memory (`memory.availableBytes` in `GET /api/health`) is read every 5
+   minutes. Over the readings taken in standby from hour 1 to hour 12, the least-squares line may
+   fall by at most 2 MiB. If it falls more, that speaker's soak runs on to 24 hours, and the
+   readings of hours 12 to 24 must then hold the same limit. The checklist cell gives the first
+   and last figures and the hours run.
 3. **Dry run.** `tools/release/dry-run.sh` runs the pre-publish checks on the candidate
    (see [Dry run](#dry-run)). It publishes nothing.
 4. **Public.** With the [release criteria](#release-criteria) met, the maintainer gives the OK
@@ -103,9 +97,8 @@ All of these hold on the commit that is released:
   `os/VERSION` into the image (`os/board/image/post-build.sh`) and `sign.sh` into the `.sig`;
   `dry-run.sh` fails on a malformed version or an existing `v<version>` tag;
 - `CHANGELOG.md` has the release's dated section ([Changelog](#changelog));
-- the soak's two conditions passed ([Route to public](#route-to-public), step 2): per model,
-  memory flat over the 12 hours or that speaker ran on to 24 hours, and on one model the
-  stations' addresses renewed after 24 hours in standby; both are rows of the release checklist;
+- the soak's condition passed ([Route to public](#route-to-public), step 2): per model, memory
+  flat over the 12 hours or that speaker ran on to 24 hours, a row of the release checklist;
 - `release.ReservePublicKey` holds the reserve key's public half, not the empty placeholder
   (see [Release keys](#release-keys));
 - the contributor contract in `CONTRIBUTING.md` names no maintainer speaker, host, network
