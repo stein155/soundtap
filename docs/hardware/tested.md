@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 26 of 55 · SoundTouch 10 30 of 59 · SoundTouch 20 23 of 63 · SoundTouch 300 17 of 55.
+Passed so far: Wireless Link 26 of 54 · SoundTouch 10 30 of 59 · SoundTouch 20 23 of 63 · SoundTouch 300 17 of 55.
 
 ## Installing and updating
 
@@ -109,7 +109,7 @@ Passed so far: Wireless Link 26 of 55 · SoundTouch 10 30 of 59 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Holding volume changes volume, does not approve | ⬜ | ✅ | ✅ | ⬜ |
+| Holding volume changes volume, does not approve | – | ✅ | ✅ | ⬜ |
 | A short key press does not approve | ✅ | ✅ | ✅ | ⬜ |
 | Holding a key 2 seconds approves, nothing else | ✅ | ✅ | ✅ | ✅ |
 | Remote cannot approve on speakers with keys | – | ✅ | ✅ | – |

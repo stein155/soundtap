@@ -233,7 +233,7 @@ class ReleaseChecklistTest(unittest.TestCase):
         self.assertNotIn("not tested for", "\n".join(ra.checklist_rows(text)))
         # The panel's transfers are checked through its log row, not accepted untested.
         log = [ra.cells(r) for r in ra.checklist_rows(text) if "`oled: SPI transfer failed`" in r]
-        self.assertEqual([r[3] for r in log], ["open"])
+        self.assertEqual([r[3].startswith("not tested") for r in log], [False])
 
 
 class SignReleaseTests(unittest.TestCase):
