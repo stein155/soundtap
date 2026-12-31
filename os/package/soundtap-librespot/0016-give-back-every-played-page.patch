@@ -22,8 +22,8 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 
 ---
   audio/Cargo.toml           |   3 ++
-  audio/src/fetch/receive.rs | 119 +++++++++++++++++++++++++++++++++++++++++++++
-  2 files changed, 122 insertions(+)
+  audio/src/fetch/receive.rs | 125 +++++++++++++++++++++++++++++++++++++++++++++
+  2 files changed, 128 insertions(+)
 
 diff --git a/audio/Cargo.toml b/audio/Cargo.toml
 index 27b00f0..007c415 100644
@@ -37,7 +37,7 @@ index 27b00f0..007c415 100644
 +[dev-dependencies]
 +tokio = { version = "1", features = ["macros", "rt"] }
 diff --git a/audio/src/fetch/receive.rs b/audio/src/fetch/receive.rs
-index f5624c0..73198c7 100644
+index f5624c0..34e4059 100644
 --- a/audio/src/fetch/receive.rs
 +++ b/audio/src/fetch/receive.rs
 @@ -44,6 +44,12 @@ const DOWNLOAD_STATUS_POISON_MSG: &str = "audio download status mutex should not
@@ -79,7 +79,7 @@ index f5624c0..73198c7 100644
              let (Ok(offset), Ok(length)) = (
                  libc::off_t::try_from(range.start),
                  libc::off_t::try_from(range.length),
-@@ -605,3 +629,98 @@ pub(super) async fn audio_file_fetch(
+@@ -605,3 +629,104 @@ pub(super) async fn audio_file_fetch(
  
      Ok(())
  }
@@ -170,8 +170,14 @@ index f5624c0..73198c7 100644
 +        }
 +
 +        assert!(!fetch.punch_failed, "the temp dir cannot punch holes");
-+        let output = fetch.output.as_ref().unwrap().as_file();
-+        let allocated = output.metadata().unwrap().blocks() as usize * 512;
++        let output = fetch.output.as_mut().unwrap();
++        let mut kept = vec![0u8; KEEP_BEHIND];
++        output
++            .seek(SeekFrom::Start((file_size - KEEP_BEHIND) as u64))
++            .unwrap();
++        std::io::Read::read_exact(output, &mut kept).unwrap();
++        assert!(kept.iter().all(|&b| b == 0x55), "kept audio was zeroed");
++        let allocated = output.as_file().metadata().unwrap().blocks() as usize * 512;
 +        assert!(
 +            allocated <= KEEP_BEHIND + PUNCH_ALIGN,
 +            "{allocated} bytes still allocated after playing {file_size}"
