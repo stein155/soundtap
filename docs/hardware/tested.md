@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 45 of 53 · SoundTouch 10 49 of 58 · SoundTouch 20 54 of 62 · SoundTouch 300 40 of 54.
+Passed so far: Wireless Link 45 of 53 · SoundTouch 10 49 of 58 · SoundTouch 20 54 of 62 · SoundTouch 300 44 of 54.
 
 ## Installing and updating
 
@@ -47,7 +47,7 @@ Passed so far: Wireless Link 45 of 53 · SoundTouch 10 49 of 58 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Joins Wi-Fi, falls back, opens setup network when needed | ✅ | ✅ | ⬜ | ⬜ |
-| Set up Wi-Fi through the speaker's own network | ✅ | ✅ | ✅ | ⬜ |
+| Set up Wi-Fi through the speaker's own network | ✅ | ✅ | ✅ | ✅ |
 | Speaker shows up on the network and in the app | ✅ | ✅ | ✅ | ✅ |
 | Speakers list each other even when one answers late | ⬜ | ⬜ | ⬜ | ⬜ |
 | Other apps see a new name without a restart | ✅ | ✅ | ✅ | ✅ |
@@ -82,7 +82,7 @@ Passed so far: Wireless Link 45 of 53 · SoundTouch 10 49 of 58 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Bluetooth plays | ✅ | ✅ | – | ⬜ |
+| Bluetooth plays | ✅ | ✅ | – | ✅ |
 | Bluetooth to Spotify and back without pops | ⬜ | ⬜ | – | ⬜ |
 
 ## Switching sources
@@ -90,7 +90,7 @@ Passed so far: Wireless Link 45 of 53 · SoundTouch 10 49 of 58 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Switching sources from the app or phone, no click | ✅ | ✅ | ✅ | ✅ |
-| Switching sources with the speaker's keys, no pops | – | ⬜ | ✅ | ⬜ |
+| Switching sources with the speaker's keys, no pops | – | ⬜ | ✅ | ✅ |
 | Phone takes over cleanly; its notification sounds stay out | ✅ | ⬜ | ✅ | ⬜ |
 | Fast key presses end on the last one pressed | – | ✅ | ✅ | ✅ |
 | No click between sources at low volume, by ear | ✅ | ✅ | ✅ | ✅ |
@@ -109,7 +109,7 @@ Passed so far: Wireless Link 45 of 53 · SoundTouch 10 49 of 58 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Holding volume changes volume, does not approve | – | ✅ | ✅ | ⬜ |
+| Holding volume changes volume, does not approve | – | ✅ | ✅ | ✅ |
 | A short key press does not approve | ✅ | ✅ | ✅ | ✅ |
 | Holding a key 2 seconds approves, nothing else | ✅ | ✅ | ✅ | ✅ |
 | Remote cannot approve on speakers with keys | – | ✅ | ✅ | – |

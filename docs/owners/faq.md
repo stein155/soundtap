@@ -488,7 +488,8 @@ as sound; quiet music does.
 
 To pair a phone, pick Bluetooth on the speaker: with nothing paired yet it opens pairing by
 itself, as the Bose software did. Holding the Bluetooth key, or the button on the web page,
-opens pairing for another phone.
+opens pairing for another phone. On a SoundTouch 300, use the button on the web page: holding
+the remote's Bluetooth key does not open pairing once a phone is paired.
 
 Press play on a paired phone and the speaker plays it, whatever it was playing: AirPlay,
 Spotify, the radio, DLNA or AUX, as soon as its sound starts. From standby, or when nothing
