@@ -261,6 +261,35 @@ func TestStockLookupsStoreOrDropEachPreset(t *testing.T) {
 	}
 }
 
+// A preset stock kept without a picture takes the station's own from Radio Browser's answer;
+// one stock kept a picture for keeps that one.
+func TestStockLookupsTakeTheStationsLogo(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), stockPendingName)
+	withLogo := pending(2, uuidHeld, "Kept", testNow)
+	withLogo.Logo = "https://example.com/stock.png"
+	writePending(t, path, pending(1, uuidNPO2, "Station", testNow), withLogo)
+
+	resolve := func(_ context.Context, uuid string) (radiobrowser.Station, error) {
+		return radiobrowser.Station{
+			UUID: uuid, URLResolved: "https://example.com/" + uuid + ".mp3",
+			Favicon: " https://example.com/" + uuid + ".png ",
+		}, nil
+	}
+
+	state := speakerstate.New()
+	now := testNow
+
+	lookupsFor(path, state, resolve, &now, slog.New(slog.DiscardHandler)).round(t.Context())
+
+	presets, _ := state.Presets(t.Context())
+	if len(presets) != 2 || presets[0].Logo != "https://example.com/"+uuidNPO2+".png" ||
+		presets[1].Logo != withLogo.Logo {
+		t.Fatalf("presets = %+v", presets)
+	}
+}
+
 // A lookup no server answers is tried again; the presets after it wait for the next round
 // without asking, the file is not rewritten while nothing changed, and after seven days
 // from the time it was first seen the preset is given up with a reason.

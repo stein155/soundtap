@@ -395,7 +395,14 @@ func (l *stockLookups) lookup(ctx context.Context, preset *pendingStockPreset, n
 		return false, false
 	}
 
-	stored, err := l.store(ctx, preset.Slot, stream, preset.Name, preset.Logo)
+	// Stock keeps no picture for most of its Radio Browser presets: the station's own, from
+	// the answer just read, when it fits a preset.
+	logo := preset.Logo
+	if favicon := strings.TrimSpace(station.Favicon); logo == "" && speaker.CheckPreset(preset.Name, favicon) == nil {
+		logo = favicon
+	}
+
+	stored, err := l.store(ctx, preset.Slot, stream, preset.Name, logo)
 
 	switch {
 	case err != nil:
