@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 28 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20 34 of 63 · SoundTouch 300 27 of 55.
+Passed so far: Wireless Link 29 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20 34 of 63 · SoundTouch 300 31 of 55.
 
 ## Installing and updating
 
@@ -17,7 +17,7 @@ Passed so far: Wireless Link 28 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20
 | --- | :---: | :---: | :---: | :---: |
 | Install over Bose's own software | ✅ | ✅ | ✅ | ✅ |
 | Install progress moves during the download | ✅ | ✅ | ✅ | ✅ |
-| Back to Bose's software and back, settings kept | ✅ | ✅ | ✅ | ⬜ |
+| Back to Bose's software and back, settings kept | ✅ | ✅ | ✅ | ✅ |
 | Update five times through the web page | ✅ | ✅ | ⬜ | ✅ |
 | Ten updates with restart, each new version on trial | ✅ | ✅ | ✅ | ✅ |
 | Front-panel processor gets SoundTap's firmware | – | – | ✅ | – |
@@ -38,7 +38,7 @@ Passed so far: Wireless Link 28 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Keeps the Wi-Fi network set in Bose's software | ✅ | ✅ | ⬜ | ✅ |
-| Keeps Bose's Radio Browser presets in their slots | ✅ | ✅ | ⬜ | ⬜ |
+| Keeps Bose's Radio Browser presets in their slots | ✅ | ✅ | ⬜ | ✅ |
 | Kept TuneIn presets show their station logos | ✅ | ✅ | ✅ | ✅ |
 | Keeps Bose's standby clock settings | – | – | ✅ | – |
 
@@ -46,7 +46,7 @@ Passed so far: Wireless Link 28 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Joins Wi-Fi, falls back, opens setup network when needed | ⬜ | ⬜ | ⬜ | ⬜ |
+| Joins Wi-Fi, falls back, opens setup network when needed | ✅ | ⬜ | ⬜ | ⬜ |
 | Set up Wi-Fi through the speaker's own network | ✅ | ✅ | ✅ | ⬜ |
 | Speaker shows up on the network and in the app | ✅ | ✅ | ✅ | ✅ |
 | Speakers list each other even when one answers late | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -56,7 +56,7 @@ Passed so far: Wireless Link 28 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Only home-network devices can reach the speaker | ✅ | ✅ | ✅ | ⬜ |
+| Only home-network devices can reach the speaker | ✅ | ✅ | ✅ | ✅ |
 | Support file leaves out device hardware addresses | ⬜ | ⬜ | ⬜ | ⬜ |
 
 ## Sound sources
@@ -134,5 +134,5 @@ Passed so far: Wireless Link 28 of 54 · SoundTouch 10 33 of 59 · SoundTouch 20
 | Twenty restarts, each back within a minute | ✅ | ✅ | ⬜ | ⬜ |
 | No memory leak over 12 hours in standby | ✅ | ✅ | ⬜ | ⬜ |
 | Radio presets refresh after a day in standby | ⬜ | ⬜ | ⬜ | ⬜ |
-| Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ⬜ |
+| Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ✅ |
 | Playback sounds fine in daily use | ✅ | ✅ | ✅ | ✅ |
