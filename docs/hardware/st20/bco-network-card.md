@@ -95,6 +95,12 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   joined SoundTouch 20, ten scans a run, had its longest gap at 3.8 and 4.3 s (open bench network,
   two runs) and 4.3 s (WEP), 12 or 13 gaps over 1 s and 23% of replies lost over the run; without
   scans the longest gap was 0.2 s. Before the link was kept, the longest gap was 7.3 s.
+  Accepted for 1.0.0 as a known limit (2026-12-31), with the list's own limits: on the 1.0.0
+  candidates a ping every 100 ms had gaps of 2.3 to 3.8 s during a scan; three scans while the
+  radio played took 6.7 s each and the radio played on, its read-ahead bridging gaps of 3.0 and
+  3.5 s; a network switched off was still listed 18.7 s later and gone at 36.7 s (open), and a WEP
+  one was still listed 36.7 s later, so a network that is gone can stay in the list for up to about
+  40 s; and some scans listed a network with the security it had before.
   With the setup AP up the list from before it is returned. The list holds only what the last scan
   heard, and the joined network: the table keeps older entries for the join, not for the list
   (before, a joined ST20 returned the networks its join's scan had heard, however long ago, and

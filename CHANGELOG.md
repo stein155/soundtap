@@ -51,6 +51,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - SoundTouch 20: AirPlay takes a while to start when you switch to it, and the first Spotify
   start can stutter briefly. With a queue from a media server, the title and the time of the next
   track show about 7 seconds before you hear it.
+- SoundTouch 20: when you search for Wi-Fi networks, we can still show a network that is gone
+  for up to about 40 seconds, and playback from the network can pause briefly during the search.
 - SoundTouch 300: when you switch the soundbar off with its remote, the volume the app shows can
   jump to another level.
 - The desktop apps are not signed yet: macOS and Windows ask once before the first start. There
