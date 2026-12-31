@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 46 of 53 · SoundTouch 10 51 of 58 · SoundTouch 20 55 of 62 · SoundTouch 300 45 of 54.
+Passed so far: Wireless Link 47 of 53 · SoundTouch 10 52 of 58 · SoundTouch 20 55 of 62 · SoundTouch 300 45 of 54.
 
 ## Installing and updating
 
@@ -83,7 +83,7 @@ Passed so far: Wireless Link 46 of 53 · SoundTouch 10 51 of 58 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Bluetooth plays | ✅ | ✅ | – | ✅ |
-| Bluetooth to Spotify and back without pops | ⬜ | ⬜ | – | ⬜ |
+| Bluetooth to Spotify and back without pops | ✅ | ✅ | – | ⬜ |
 
 ## Switching sources
 
