@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 47 of 53 · SoundTouch 10 52 of 58 · SoundTouch 20 55 of 62 · SoundTouch 300 45 of 54.
+Passed so far: Wireless Link 47 of 53 · SoundTouch 10 52 of 58 · SoundTouch 20 55 of 62 · SoundTouch 300 48 of 54.
 
 ## Installing and updating
 
@@ -26,8 +26,8 @@ Passed so far: Wireless Link 47 of 53 · SoundTouch 10 52 of 58 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Falls back to the old version after failed starts | ✅ | ✅ | ✅ | ⬜ |
-| New version survives three power cuts while on trial | ✅ | ✅ | ✅ | ⬜ |
+| Falls back to the old version after failed starts | ✅ | ✅ | ✅ | ✅ |
+| New version survives three power cuts while on trial | ✅ | ✅ | ✅ | ✅ |
 | Safety timer against a hung start-up is on | ✅ | ✅ | ✅ | ✅ |
 | Memory settings match the chip; memory test passes | ⬜ | ✅ | – | ⬜ |
 | Start-up is set to skip the service console | ⬜ | ⬜ | ✅ | – |
@@ -83,7 +83,7 @@ Passed so far: Wireless Link 47 of 53 · SoundTouch 10 52 of 58 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Bluetooth plays | ✅ | ✅ | – | ✅ |
-| Bluetooth to Spotify and back without pops | ✅ | ✅ | – | ⬜ |
+| Bluetooth to Spotify and back without pops | ✅ | ✅ | – | ✅ |
 
 ## Switching sources
 
