@@ -96,7 +96,7 @@ Back to the guide: [the three routes](../owners/install.md#route-1-the-installer
 ### Wireless Link runs, 2026-11-28
 
 A Wireless Link, on a development build of SoundTap main of 2026-11-28 (with SSH,
-reporting 0.1.0-alpha.9, no SHA-256 recorded; U-Boot `1128c502`), tested from a Raspberry Pi.
+reporting 0.1.0-alpha.9, no SHA-256 recorded; U-Boot `1128c502`), tested from a test computer.
 Release approval stays with the [hardware checklist](hardware-test.md#open-hardware-checks).
 
 - **Users and capabilities (ADR 0066).** soundtapd ran as `soundtapd` (uid 107) with `CapEff`,
@@ -113,7 +113,7 @@ Release approval stays with the [hardware checklist](hardware-test.md#open-hardw
   after 3 s; repeated kills backed off 6, 12, 24, 47 and 59 s. After `kill $(pidof soundtapd)` no
   media child was left, everything was back in 4 s and `wlan0` kept its address with no
   reassociation. The kernel logged `watchdog: watchdog0: watchdog did not stop!` at the kill.
-- **Wi-Fi (ADR 0136).** Each profile saved with `POST /api/wifi` on a Pi test access point; a pass
+- **Wi-Fi (ADR 0136).** Each profile saved with `POST /api/wifi` on a test access point; a pass
   is a DHCP lease, then 5 minutes of ping and `GET /api/info` every 10 s with no failure.
 
   | Network | Lease after | Speaker reported |
@@ -126,12 +126,12 @@ Release approval stays with the [hardware checklist](hardware-test.md#open-hardw
   disconnect. With only an open network of a saved WEP network's name in range, the speaker did
   not associate and stayed on the home network. With the test network gone right after a save, it
   went back to its saved home network within about 10 s. After the first join the clock was
-  0.4 s from the Pi's.
+  0.4 s from the test computer's.
 
 ### Wireless Link runs, 2026-11-29
 
 A Wireless Link, on the signed draft of 0.1.0-alpha.9 (sha256
-`1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf`), tested from a Raspberry Pi.
+`1af06ac5397c267db1f83f75c01091dc1cf273188b871df6a1666080e06588bf`), tested from a test computer.
 Release approval stays with the [hardware checklist](hardware-test.md#open-hardware-checks).
 
 - **Install.** Over a development build, with
@@ -151,7 +151,7 @@ Release approval stays with the [hardware checklist](hardware-test.md#open-hardw
 
 ### Wireless Link runs, 2026-11-30
 
-The same speaker, tested from a Raspberry Pi with the paired client.
+The same speaker, tested from a test computer with the paired client.
 
 - **Signed draft first.** Before the install below, on the draft of the 2026-11-29 runs: a
   notification for a URL answering 404 got HTTP 502 and the speaker stayed in standby at volume 3;
@@ -177,9 +177,9 @@ The same speaker, tested from a Raspberry Pi with the paired client.
 
 ### Wireless Link evening runs, 2026-11-30
 
-The same speaker, later that evening, tested from a Raspberry Pi with the paired client. The Pi
-ran ReadyMedia, Music Assistant and, for the Wi-Fi checks, a test access point on its own radio.
-No other speaker played, and no loudspeaker was attached to the Wireless Link.
+The same speaker, later that evening, tested from a test computer with the paired client. The test
+computer ran ReadyMedia, Music Assistant and, for the Wi-Fi checks, a test access point on its own
+radio. No other speaker played, and no loudspeaker was attached to the Wireless Link.
 
 - **Install.** A later development build of main, reporting 0.1.0-alpha.9 (sha256
   `1f2b8bb66eb5a37b17e68919b1b120ffec7443f1e06671729a0d494d5d3584a6`, SSH open), installed through
@@ -191,22 +191,22 @@ No other speaker played, and no loudspeaker was attached to the Wireless Link.
 - **20 warm reboots.** Each `POST /api/reboot` came back at U-Boot count 1 with reset
   cause cold and no warning. Health answered after 58-59 s and the boot confirmed after
   107-109 s. `/sys/kernel/reboot/mode` read `cold` once, not before each reboot.
-- **USB: pass.** With the port powered, the Pi saw the gadget. The console streamed and
+- **USB: pass.** With the port powered, the test computer saw the gadget. The console streamed and
   `GET /api/info` answered over RNDIS.
-- **Bluetooth.** The Pi was used as a phone; the iPhone's pairing was left alone. The web
+- **Bluetooth.** The test computer was used as a phone; the iPhone's pairing was left alone. The web
   interface showed the findable hint while the window was open and dropped it when the window
   closed. Outside the window the speaker was connectable by address and not found by a scan.
-  Bluetooth selection gated the Pi's stream. Volume had no verdict: the Pi offers no absolute
-  volume. Found: the Pi paired with `bonded=false`, and at the next disconnect the speaker
-  marked it not paired, so `/api/bluetooth` no longer lists it and it cannot be forgotten
-  there. It stayed trusted, however, and connected again after the window had closed.
+  Bluetooth selection gated the test computer's stream. Volume had no verdict: the test computer
+  offers no absolute volume. Found: the test computer paired with `bonded=false`, and at the next
+  disconnect the speaker marked it not paired, so `/api/bluetooth` no longer lists it and it cannot
+  be forgotten there. It stayed trusted, however, and connected again after the window had closed.
 - **Media: pass,** apart from the position of a queue's first track. A ReadyMedia folder of five
   60 s WAV files played as a queue with no underrun, and an empty folder browsed as `[]`. The
   first track's position read 60000 of 60000 ms from its start; the other tracks' positions
   were right. Music Assistant 2.6.3, which streams classic AirPlay (RAOP): pause, resume and the time bar worked; an AirPlay 2 sender is still to do. A
   notification for a URL answering 404 got HTTP 502 in standby and while playing, with the
   volume unchanged.
-- **Wi-Fi on the Pi's access point.**
+- **Wi-Fi on the test computer's access point.**
   - A wrong password went back to the home network after 100 s.
   - WPA2 on channel 13 joined in 16 s, and `/api/info` gave the new address on its first answer.
   - A hidden network joined in 16 s.
@@ -236,7 +236,7 @@ check.
 - **Setup network, 2026-11-27.** After alpha.7's setup-AP fixes (beacon timing, RTS/CTS, QoS
   data), a phone joined `SoundTap-ST20-…` and got an address. Saving the home network through
   the setup page from the phone was not recorded.
-- **Security matrix, 2026-11-27/28.** A Raspberry Pi as test access point on 2.4 GHz; each profile
+- **Security matrix, 2026-11-27/28.** A test computer as test access point on 2.4 GHz; each profile
   saved with `POST /api/wifi`. A pass is a DHCP lease, then after 5 minutes a ping and an answer to
   `GET /api/info` on the test network, with no disconnect.
 
@@ -251,7 +251,7 @@ check.
   | WPA2-PSK, channel 13 | pass |
   | WEP, open system | pass |
   | WEP, shared key | pass |
-  | WPA3-SAE only; SAE transition | not offered since: no WPA3, by the owner's decision of 2026-12-01 (the run had no verdict: the Pi's brcmfmac access point could not offer SAE properly) |
+  | WPA3-SAE only; SAE transition | not offered since: no WPA3, by the owner's decision of 2026-12-01 (the run had no verdict: the test computer's brcmfmac access point could not offer SAE properly) |
   | Hidden SSID | no verdict: the access point failed to start once, then no lease; which side failed is unclear |
 
 - **Found in that run and fixed on main since** (in 0.1.0-alpha.8; not yet run again on
@@ -498,7 +498,7 @@ verify, boot-chain install, restore of a partition, `.stu` install, rescue to a 
 
 #### SoundTouch 300
 
-The ROM enumerated as `AM335x USB` (RNDIS) on 2026-11-16 with a Pi connected to the
+The ROM enumerated as `AM335x USB` (RNDIS) on 2026-11-16 with a test computer connected to the
 micro-USB port. SYSBOOT read `0x0040030B`, matching the Wireless Link. On 2026-11-28 the
 owner chose to treat ROM-USB recovery like the Wireless Link and ST10, using the sm2 SPL, and
 on 2026-12-02 that a step that works on the Wireless Link counts for the ST300 with no run of its

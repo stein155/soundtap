@@ -26,7 +26,7 @@ The speaker has to be open. FFC J607, which goes to the PA board, must be connec
 
 1. Set a multimeter to its 2000 µA range. Put the black lead on the shield frame and the red lead on pad 9. The meter shunt limits the current if the probe slips.
 2. Power on (the bench setup uses a smart-plug switch with a delay). Keep holding the probe for about 3 s after power-on.
-3. The Pi sees `0451:6141 "AM335x USB"`. After that, nobody needs to hold anything.
+3. The test computer sees `0451:6141 "AM335x USB"`. After that, nobody needs to hold anything.
 
 ## Repairing the boot chain from the repo
 

@@ -15,7 +15,7 @@
 # tool: no checkout, no Docker, on the host that runs it.
 #
 # Each U-Boot is a full build in Docker (os/bootloader/build-uboot.sh): minutes each. Run
-# it on the build host, never on the speaker bench Pi.
+# it on the build host, never on the computer at the speaker bench.
 set -euo pipefail
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

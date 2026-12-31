@@ -75,7 +75,7 @@ jobs:
         run: python3 tools/release/screenshots.py check "$GITHUB_SHA"
 
   # The rescue bundle (docs/owners/usb-backup.md) of this very commit, for the two hosts the owner
-  # docs name: a Linux PC (x64) and a Raspberry Pi or other arm64 Linux computer. Built next to the
+  # docs name: a Linux PC (x64) and a 64-bit ARM Linux computer (arm64). Built next to the
   # CI wait by recovery-bundle.yml, which signs nothing and gets no secret; the release step makes
   # the assets of it (tools/release/recovery_bundle.py) and stops when one is missing.
   recovery:

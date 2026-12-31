@@ -13,7 +13,7 @@
 #   SKIP=0004 tools/dev/snapserver-hello/check.sh without the bound: expect FAIL
 #
 # Uses whatever docker points at (DOCKER_HOST); build where builds belong, not on a speaker
-# or a lab Pi.
+# or a test computer.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 ctx=$(mktemp -d)

@@ -5,7 +5,7 @@
 
 When a phone's stream arrives faster than bluealsa-aplay reads it (a sender that stalls and
 then bursts), bluealsa drops audio on every decoded write and logged "Dropping PCM frames: PCM
-overrun" for each one: 300 to 400 lines a second on an ST10 with the Pi as the phone, which
+overrun" for each one: 300 to 400 lines a second on an ST10 with a computer as the phone, which
 rotated the 256 KiB log within seconds and pushed all other lines out of it and out of the
 tail saved to flash. The patch keeps the warning but logs one line a second at most, with the
 audio dropped since the last line and how long ago that was.

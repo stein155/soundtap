@@ -729,7 +729,7 @@ traffic shares the same core and air.
 |---|---|
 | stock firmware, bench ST20 (2026-10-22) | 4 MB in 4-5 s, 0.8-1.0 MB/s |
 | SoundTap with the core's cipher engine and the DCF backoff, bench ST20 | 4 MB in 5-6 s, 0.7-0.8 MB/s |
-| 0.1.0-alpha.8, Pi bench run (2026-11-28), 2.4 GHz at -66 dBm | web UI at about 0.8 MB/s; ST10, WLA and ST300 2-4 MB/s on the same bench |
+| 0.1.0-alpha.8, test bench run (2026-11-28), 2.4 GHz at -66 dBm | web UI at about 0.8 MB/s; ST10, WLA and ST300 2-4 MB/s on the same bench |
 
 The ST20 sends at about stock's rate. Why it stays there, from the code:
 
@@ -756,7 +756,7 @@ What `/api/health`'s `bco.flowStops` means here: a count of the times the driver
 queue because the BCO had no free transmit buffer ([flow control](#flow-control-and-the-counters)).
 A rising count under a download is the SCM being faster than the radio and the frames waiting in
 `wlan0`'s qdisc instead of being dropped on the BCO; it is flow control working, not a fault. The
-Pi run's 269 is a count since the BCO app started, not per test. The 8-client load roughly
+bench run's 269 is a count since the BCO app started, not per test. The 8-client load roughly
 doubled the JS asset's median time (311 ms against about 150 ms), which is what one shared
 0.8 MB/s link gives eight clients.
 

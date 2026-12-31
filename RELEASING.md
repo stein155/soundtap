@@ -539,7 +539,7 @@ A release (and an alpha) carries:
 | the desktop apps and `SoundTap-X.Y.Z-desktop.SHA256SUMS` | `desktop.yml` | `desktop-upload.sh` |
 
 The rescue bundle is `soundtap-recovery` with its RAM SPLs and U-Boots, for a Linux PC and for a
-Raspberry Pi; macOS owners build its loader from the recovery sources. The recovery sources hold
+64-bit ARM Linux computer; macOS owners build its loader from the recovery sources. The recovery sources hold
 the repository's `recovery/` and `os/bootloader/` at the release commit, the licence texts and
 the U-Boot release archive `os/bootloader/build-uboot.sh` pins (taken from the Build's
 legal-info), the GPL's source for the U-Boot images. The two tars carry `NOTICE`, the licence

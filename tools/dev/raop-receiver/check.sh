@@ -15,7 +15,7 @@
 # The AirPlay 2 receiver takes PTP only from another address than its own, so the sender runs
 # in a second container on a network of their own, and they share what was played through a
 # volume. Uses whatever docker points at (DOCKER_HOST); build where builds belong, not on a
-# speaker or a lab Pi.
+# speaker or a test computer.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 binary=${1:?usage: check.sh <raop.test> [airplay2]}

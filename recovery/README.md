@@ -8,7 +8,7 @@ into the image or the STU.
 
 ## soundtap-recovery
 
-One tool for Linux (the Pi included) and macOS: plain Python 3.11, libusb for the loader, no
+One tool for Linux (x64 and arm64) and macOS: plain Python 3.11, libusb for the loader, no
 Docker, no checkout when run from a release bundle. Each release carries that bundle for Linux
 x64 and arm64 (`SoundTap-X.Y.Z-recovery-linux-<arch>.tar`); on macOS the loader is built from
 source.

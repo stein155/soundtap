@@ -10,7 +10,7 @@ signature and the publish.
 A release carries, beside its packages:
 
     SoundTap-X.Y.Z-recovery-linux-x64.tar     the folder soundtap-recovery, the whole tool, for a
-    SoundTap-X.Y.Z-recovery-linux-arm64.tar   Linux PC or a Raspberry Pi (its rom-usb-loader)
+    SoundTap-X.Y.Z-recovery-linux-arm64.tar   Linux PC or a 64-bit ARM one (its rom-usb-loader)
     SoundTap-X.Y.Z-recovery-sources.tar       the source of both: the repository's recovery/ and
                                               os/bootloader/ (and the U-Boot checks of os/support/)
                                               at the release commit, the licences,
@@ -39,7 +39,7 @@ import uuid
 from pathlib import Path
 
 ARCHES = {"x64": 62, "arm64": 183}  # ELF e_machine: EM_X86_64, EM_AARCH64
-# The oldest glibc a rescue host may have: Debian 12, which Raspberry Pi OS bookworm is built on.
+# The oldest glibc a rescue host may have: Debian 12's.
 MAX_GLIBC = (2, 36)
 FOLDER = "soundtap-recovery"
 LICENCES = ("GPL-3.0-only", "GPL-2.0-or-later", "LicenseRef-PublicDomain")

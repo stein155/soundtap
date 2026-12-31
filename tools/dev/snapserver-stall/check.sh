@@ -13,7 +13,7 @@
 #   SKIP=0001 tools/dev/snapserver-stall/check.sh without the catch-up: expect FAIL
 #
 # Uses whatever docker points at (DOCKER_HOST); build where builds belong, not on a speaker
-# or a lab Pi.
+# or a test computer.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 ctx=$(mktemp -d)

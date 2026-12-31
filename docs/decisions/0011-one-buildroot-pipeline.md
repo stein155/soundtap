@@ -114,8 +114,8 @@ used. The check jobs run in pinned containers and cache nothing. The runner is x
 amd64 and arm64. Each run writes the minutes per package, the cache hit rate and the disk use into
 its summary.
 
-Builds do not run on the Pi: it has 16 KiB pages and limited disk, and cannot run 32-bit ARM
-binaries.
+Builds do not run on the test computer: it has 16 KiB pages and limited disk, and cannot run
+32-bit ARM binaries.
 
 Alternatives that lost:
 

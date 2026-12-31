@@ -6,7 +6,7 @@ name: Recovery bundle
 # The rescue bundle soundtap-recovery boots a speaker with, for a ref, built on a hosted runner
 # instead of a build host: recovery/scripts/build-bundle.sh --loader --standalone, so the folder
 # alone is the whole tool (RAM SPLs and U-Boots, rom-usb-loader for the runner's architecture,
-# the tool itself). arm64 is the Raspberry Pi bench's and most Pi owners'; x64 is a Linux PC's.
+# the tool itself). arm64 is for a 64-bit ARM computer; x64 is for a Linux PC.
 # The artifact holds `soundtap-recovery-<commit>-<arch>.tar` (the folder `soundtap-recovery`, with a
 # SOURCE file naming the commit; a tar, because an artifact's zip drops the executable bits the
 # tool and its loader need) and `soundtap-recovery-<commit>-<arch>.SHA256SUMS` over every file in
