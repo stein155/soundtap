@@ -66,9 +66,10 @@ loops do).
 ## Consequences
 
 - One restart rule with unit tests, and no marker files between the init script and soundtapd.
-- A soundtapd restart restarts snapserver, snapclient and nqptp too. A multiroom group loses a
-  second or two of audio, which it loses anyway: the leader's mixer is inside soundtapd. nqptp
-  restarts with shairport-sync, which registers with nqptp only at its own start.
+- A soundtapd restart restarts snapserver, snapclient and nqptp too. The new soundtapd starts in
+  standby (`speakerstate.New`), so playback stops and a multiroom group ends: both have to be
+  started again. nqptp restarts with shairport-sync, which registers with nqptp only at its own
+  start.
 - Stopping soundtapd stops the media daemons. Never stop the init script over SSH on a speaker
   whose only link is Wi-Fi: it holds wpa_supplicant.
 
