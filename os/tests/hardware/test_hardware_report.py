@@ -138,7 +138,7 @@ class HardwareReportTests(unittest.TestCase):
             path = hr.build(self.bench.args(model))
             self.assertEqual(path, self.bench.out / f"hardware-{model}.json")
         ra.validate(self.bench.stu, self.bench.out)
-        self.assertEqual(hr.check(self.bench.stu, self.bench.out), [])
+        self.assertEqual(hr.check(self.bench.stu, self.bench.out), ([], []))
         wla = json.loads((self.bench.out / "hardware-wla.json").read_text())
         self.assertEqual(set(wla["evidence"]), {*ra.MODELS["wla"]["evidence"]})
         self.assertIn("wlcore: loaded", (self.bench.out / "hardware-wla-rf-config.txt").read_text())
@@ -200,6 +200,79 @@ class HardwareReportTests(unittest.TestCase):
         args.results.write_text(json.dumps(results))
         with self.assertRaisesRegex(hr.ReportError, "wifi: a pass needs the date"):
             hr.build(args)
+
+    def accept(self, model: str, check: str, **entry: str) -> argparse.Namespace:
+        """Return build's arguments for model with check accepted with a known limit, its entry changed as given."""
+        args = self.bench.args(model)
+        results = json.loads(args.results.read_text())
+        results["checks"][check].update({"result": "accepted", "release": VERSION, "date": "2026-12-31",
+                                         "reason": "a phone back within a minute can be dropped once.",
+                                         "risk": "the phone connects again by hand", **entry})
+        args.results.write_text(json.dumps(results))
+        return args
+
+    def test_an_accepted_check_stays_accepted_and_is_listed_apart(self) -> None:
+        """A known limit accepted with its release, date, reason and risk lands as accepted, never as a pass."""
+        for model in ra.MODELS:
+            hr.build(self.accept(model, "source-lifecycle") if model == "st10" else self.bench.args(model))
+        report = json.loads((self.bench.out / "hardware-st10.json").read_text())
+        self.assertEqual(report["checks"]["source-lifecycle"],
+                         f"accepted for {VERSION}, 2026-12-31: a phone back within a minute can be dropped once. "
+                         "Risk: the phone connects again by hand")
+        limits = ra.validate(self.bench.stu, self.bench.out)
+        self.assertEqual([(c.model, c.row, c.date, c.risk) for c in limits],
+                         [("st10", "source-lifecycle", "2026-12-31", "the phone connects again by hand")])
+        self.assertEqual(hr.check(self.bench.stu, self.bench.out), ([], limits))
+        run = subprocess.run([sys.executable, TOOL, "check", "--stu", self.bench.stu, "--reports", self.bench.out],
+                             capture_output=True, text=True, check=False)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("all four models pass", run.stdout)
+        self.assertIn("ACCEPTED st10 source-lifecycle, accepted 2026-12-31: a phone back", run.stdout)
+
+    def test_an_accepted_check_needs_its_release_date_reason_and_risk(self) -> None:
+        """Without any one of them, or for another release, nothing is written."""
+        for entry, refusal in (({"release": ""}, "needs the release, the reason and the risk"),
+                               ({"reason": " . "}, "needs the release, the reason and the risk"),
+                               ({"risk": ""}, "needs the release, the reason and the risk"),
+                               ({"date": ""}, "an accepted check needs the date"),
+                               ({"date": "2026-13-45"}, "is not a date"),
+                               ({"release": "0.2.0"}, "accepted for 0.2.0, not for this release"),
+                               ({"release": "one"}, "an accepted check says 'accepted for X.Y.Z")):
+            with self.subTest(entry=entry), self.assertRaisesRegex(hr.ReportError, refusal):
+                hr.build(self.accept("wla", "source-lifecycle", **entry))
+        self.assertFalse(self.bench.out.exists() and any(self.bench.out.iterdir()))
+
+    def test_some_checks_may_never_be_accepted(self) -> None:
+        """Install, boot, storage, recovery, security and soak checks pass, or no report is written."""
+        self.assertEqual(ra.NEVER_ACCEPTED, {
+            "inactive-slot-install", "boot-contract", "persistent-storage", "kernel-log", "cold-boots-3",
+            "warm-reboots-3", "slot-persistence", "bootcount-rollback", "usb-recovery", "security", "soak-12h",
+            "read-only-preflight"})
+        self.assertLessEqual(ra.NEVER_ACCEPTED, {c for spec in ra.MODELS.values() for c in spec["checks"]})
+        for model, spec in ra.MODELS.items():
+            for check in ra.NEVER_ACCEPTED & set(spec["checks"]):
+                with self.subTest(model=model, check=check), self.assertRaisesRegex(hr.ReportError, f"{check} may never be accepted"):
+                    hr.build(self.accept(model, check))
+
+    def test_the_approval_reads_an_accepted_check_whole_or_refuses_it(self) -> None:
+        """A report changed by hand after the build is held to the same form and the same list."""
+        hr.build(self.bench.args("st10"))
+        path = self.bench.out / "hardware-st10.json"
+        good = f"accepted for {VERSION}, 2026-12-31: a known limit. Risk: a small one"
+        for check, result in (("source-lifecycle", "accepted"), ("source-lifecycle", good.replace(" Risk: a small one", "")),
+                              ("source-lifecycle", good.replace("a known limit.", ".")),
+                              ("source-lifecycle", good.replace(VERSION, "0.2")), ("soak-12h", good),
+                              ("source-lifecycle", "passed")):
+            report = json.loads(path.read_text())
+            report["checks"][check] = result
+            path.write_text(json.dumps(report))
+            with self.subTest(check=check, result=result), self.assertRaises(ValueError):
+                ra.validate_report(path, self.bench.stu, hr.hw.sha256(self.bench.stu), "st10")
+            report["checks"][check] = "pass"
+            path.write_text(json.dumps(report))
+        report["checks"]["source-lifecycle"] = good.replace(VERSION, "0.1")
+        path.write_text(json.dumps(report))
+        self.assertEqual(len(ra.validate_report(path, self.bench.stu, hr.hw.sha256(self.bench.stu), "st10")), 1)
 
     def test_results_for_other_bytes_are_refused(self) -> None:
         """A results file filled against another candidate is refused."""
@@ -301,7 +374,7 @@ class HardwareReportTests(unittest.TestCase):
     def test_check_names_what_is_missing(self) -> None:
         """Check lists each model without a passing report."""
         hr.build(self.bench.args("st10"))
-        problems = hr.check(self.bench.stu, self.bench.out)
+        problems, _ = hr.check(self.bench.stu, self.bench.out)
         self.assertEqual([p.split(":")[0] for p in problems], ["st20", "wla", "st300"])
 
     def test_template_lists_every_check_with_its_hint(self) -> None:

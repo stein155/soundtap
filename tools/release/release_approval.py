@@ -18,6 +18,11 @@ accepted, the reason and the risk (`not tested for 1.0.0, accepted 2026-12-29: <
 <risk>`); `for 1.0` covers every 1.0.x. Such a cell is never a pass: the approval lists it apart.
 Any other cell counts as open and refuses the release.
 
+A report's check passes as "pass". A check that ran and showed a known limit the release accepted
+says so in the same form (`accepted for 1.0.0, 2026-12-31: <reason>. Risk: <risk>`, from
+hardware_report.py's verdict "accepted"); it is never a pass either, and the approval lists it apart.
+The checks in NEVER_ACCEPTED (install, boot, storage, recovery, security, soak) only pass.
+
 A report records what was tested; it never authorises a hardware action. Making the tests
 happen is the maintainer's call, and signing stays a separate, local step.
 
@@ -96,10 +101,18 @@ MODELS = {
               "checks": ST300_CHECKS, "evidence": hw.REQUIRED_EVIDENCE},
 }
 SCHEMA_VERSION = 2
+# Checks a report may never carry as accepted: they pass, or the release waits.
+NEVER_ACCEPTED = frozenset({
+    "inactive-slot-install", "boot-contract", "persistent-storage", "kernel-log", "cold-boots-3", "warm-reboots-3",
+    "slot-persistence", "bootcount-rollback", "usb-recovery", "security", "soak-12h", "read-only-preflight",
+})
 
 
-def validate_report(path: Path, asset: Path, asset_sha: str, model: str) -> None:
-    """Raise ValueError unless path is a passing report for model, made against these asset bytes."""
+def validate_report(path: Path, asset: Path, asset_sha: str, model: str) -> list["NotTested"]:
+    """Raise ValueError unless path is a passing report for model, made against these asset bytes.
+
+    Return its checks accepted with a known limit, each in the form release_approval reads.
+    """
     spec = MODELS[model]
     report = hw.load_report(path)
     hw.require_exact_keys(
@@ -125,26 +138,35 @@ def validate_report(path: Path, asset: Path, asset_sha: str, model: str) -> None
         raise ValueError(msg)
     checks = report["checks"]
     hw.require_exact_keys(checks, set(spec["checks"]), f"{model} checks")
-    failed = sorted(name for name, result in checks.items() if result != "pass")
+    found = ASSET_VERSION.fullmatch(asset.name)
+    limits, failed = [], []
+    for name, result in sorted(checks.items()):
+        if isinstance(result, str) and result.startswith("accepted"):
+            limits.append(accepted_check(result, model, name, found[1] if found else None))
+        elif result != "pass":
+            failed.append(name)
     if failed:
         raise ValueError(f"{model} hardware checks did not pass: " + ", ".join(failed))
     hw.validate_evidence(path.parent.resolve(), report["evidence"], model, spec["evidence"])
+    return limits
 
 
-def validate(asset: Path, reports: Path) -> None:
-    """Raise ValueError unless every model has a passing report for asset in reports."""
+def validate(asset: Path, reports: Path) -> list["NotTested"]:
+    """Raise ValueError unless every model has a passing report for asset in reports; return the checks accepted."""
     if not asset.is_file():
         msg = f"{asset} is missing"
         raise ValueError(msg)
     asset_sha = hw.sha256(asset)
+    limits = []
     for model in MODELS:
         path = reports / f"hardware-{model}.json"
         if not path.is_file():
             msg = f"no {model} hardware report ({path.name}) for this release"
             raise ValueError(msg)
-        validate_report(path, asset, asset_sha, model)
+        limits += validate_report(path, asset, asset_sha, model)
         release_gate.validate(model, "stu", "production", "promotion",
                               release_gate.Evidence(hardware=True, wla_rf_config=model == "wla"))
+    return limits
 
 
 CHECKLIST = Path(__file__).resolve().parents[2] / "docs/hardware/hardware-test.md"
@@ -157,13 +179,15 @@ NOT_APPLICABLE = re.compile(r"n/a(?: |$)")
 PASSED = re.compile(r"\d+\.\d+\.\d+(?:-alpha\.\d+)? sha256:[0-9a-f]{8} \d{4}-\d{2}-\d{2}(?: |$)")
 NOT_TESTED = re.compile(r"not tested for (?P<release>\d+\.\d+(?:\.\d+)?), accepted (?P<date>\d{4}-\d{2}-\d{2}): "
                         r"(?P<reason>.*?)\s*\bRisk: (?P<risk>.*)", re.DOTALL)
+ACCEPTED = re.compile(r"accepted for (?P<release>\d+\.\d+(?:\.\d+)?), (?P<date>\d{4}-\d{2}-\d{2}): "
+                      r"(?P<reason>.*?)\s*\bRisk: (?P<risk>.*)", re.DOTALL)
 OPEN_SHOWN = 5  # open cells named in the refusal
 ONE_MODEL = "One model is enough"  # a row one model must pass: n/a in all its cells leaves it open
 ASSET_VERSION = re.compile(r"SoundTap-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\.stu")
 
 
 class NotTested(NamedTuple):
-    """A checklist cell whose row was not tested for this release, and accepted so."""
+    """A checklist cell whose row was not tested for this release, or a report's check with a known limit; accepted so."""
 
     model: str
     row: str
@@ -258,9 +282,27 @@ def accepted(cell: str, model: str, row: str, version: str | None) -> NotTested:
         msg = (f"{model} '{row}': a row not tested says 'not tested for X.Y.Z (or X.Y), accepted YYYY-MM-DD: "
                f"<reason>. Risk: <risk>', not '{cell[:80]}'")
         raise ValueError(msg)
+    return for_release(found, model, row, f"{model} '{row}' was accepted untested", version)
+
+
+def accepted_check(result: str, model: str, check: str, version: str | None) -> NotTested:
+    """Read a report's check accepted with a known limit; raise ValueError unless it may be and names it in full."""
+    if check in NEVER_ACCEPTED:
+        msg = f"{model} {check} may never be accepted: it passes, or the release waits"
+        raise ValueError(msg)
+    found = ACCEPTED.fullmatch(result)
+    if not found or not found["reason"].strip(" .") or not found["risk"].strip(" ."):
+        msg = (f"{model} {check}: an accepted check says 'accepted for X.Y.Z (or X.Y), YYYY-MM-DD: <reason>. "
+               f"Risk: <risk>', not '{result[:80]}'")
+        raise ValueError(msg)
+    return for_release(found, model, check, f"{model} {check} was accepted", version)
+
+
+def for_release(found: re.Match, model: str, row: str, what: str, version: str | None) -> NotTested:
+    """Return what found accepted; raise ValueError unless it was accepted for this release or its line on a real date."""
     line = ".".join((version or "").split("-")[0].split(".")[:2])
     if found["release"] not in {version, line}:
-        msg = f"{model} '{row}' was accepted untested for {found['release']}, not for this release ({version})"
+        msg = f"{what} for {found['release']}, not for this release ({version})"
         raise ValueError(msg)
     datetime.date.fromisoformat(found["date"])
     return NotTested(model, row, found["date"], found["reason"].strip(), found["risk"].strip())
@@ -278,17 +320,21 @@ def main() -> None:
     version = found[1] if found else None
     alpha = version is not None and "-alpha." in version
     try:
-        validate(args.asset, args.reports)
+        limits = validate(args.asset, args.reports)
         # An alpha is a prerelease: its reports are checked, the checklist is for a release.
         not_tested = [] if alpha else validate_checklist(args.checklist.read_text(encoding="utf-8"), version)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         msg = f"RELEASE APPROVAL REJECT: {error}"
         raise SystemExit(msg) from error
-    if not not_tested:
+    if not not_tested and not limits:
         print(f"RELEASE APPROVAL OK: ST10, ST20, WLA and ST300 passed on {args.asset.name}")
         return
+    parts = [f"{len(limits)} hardware checks ACCEPTED with a known limit"] if limits else []
+    parts += [f"{len(not_tested)} checklist cells NOT TESTED for {version} and accepted so"] if not_tested else []
     print(f"RELEASE APPROVAL OK: ST10, ST20, WLA and ST300 passed their checks on {args.asset.name}, "
-          f"except {len(not_tested)} checklist cells NOT TESTED for {version} and accepted so:")
+          f"except {' and '.join(parts)}:")
+    for check in limits:
+        print(f"  ACCEPTED {check.model} {check.row}, accepted {check.date}: {check.reason} Risk: {check.risk}")
     for cell in not_tested:
         print(f"  NOT TESTED {cell.model} '{cell.row}', accepted {cell.date}: {cell.reason} Risk: {cell.risk}")
 

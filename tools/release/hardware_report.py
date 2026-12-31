@@ -5,7 +5,11 @@
 r"""Write a release's hardware report for one model, as release_approval.py checks it.
 
 The tester fills one results file per model, every check of that model with its verdict, the
-date it passed and a note, against the exact candidate package. This writes
+date it passed and a note, against the exact candidate package. A check that ran and showed a
+known limit the release accepted is never a pass: its verdict is "accepted", with the release it
+was accepted for, the date, the reason and the risk ("release", "date", "reason", "risk"), and the
+report keeps it as "accepted for <release>, <date>: <reason>. Risk: <risk>", which
+release_approval.py lists apart. The checks in its NEVER_ACCEPTED only pass. This writes
 releases/vX.Y.Z/hardware-<model>.json and its evidence files from that file, the
 candidate, the speaker's support archive (GET /api/debug?download=1, one press on the
 speaker) and its serial log, redacted before anything is hashed, and checks the result
@@ -94,7 +98,8 @@ CHECK_HINTS = {
     "bass-module": "ST300: the bass module plays with the bar.",
 }
 
-VERDICTS = ("pass", "fail", "")
+VERDICTS = ("pass", "accepted", "fail", "")
+ENTRY_KEYS = {"result", "date", "note", "hint", "release", "reason", "risk"}
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 RELEASE_DIR = re.compile(r"v(\d+\.\d+\.\d+)")
 
@@ -419,7 +424,10 @@ def template(model: str, stu: Path) -> dict:
 
 
 def passed_checks(results: dict, model: str, stu: Path, stu_sha: str) -> dict[str, str]:
-    """Return the report's checks from a filled results file, or raise ReportError naming every check that did not pass."""
+    """Return the report's checks from a filled results file, or raise ReportError naming every check that did not pass.
+
+    A check accepted with a known limit comes back in the form release_approval.py reads, never as "pass".
+    """
     hw.require_exact_keys(results, {"model", "artifact", "checks"}, "results")
     if results["model"] != model:
         msg = f"the results file is for {results['model']}, not {model}"
@@ -429,27 +437,44 @@ def passed_checks(results: dict, model: str, stu: Path, stu_sha: str) -> dict[st
         raise ReportError(msg)
     checks = results["checks"]
     hw.require_exact_keys(checks, set(ra.MODELS[model]["checks"]), f"{model} results checks")
-    problems = []
+    found = ra.ASSET_VERSION.fullmatch(stu.name)
+    problems, verdicts = [], {}
     for name in ra.MODELS[model]["checks"]:
         entry = checks[name]
-        if not isinstance(entry, dict) or not set(entry) <= {"result", "date", "note", "hint"} or "result" not in entry:
+        if not isinstance(entry, dict) or not set(entry) <= ENTRY_KEYS or "result" not in entry:
             problems.append(f"{name}: needs result, date and note")
             continue
         result, date = entry["result"], entry.get("date", "")
         if result not in VERDICTS:
-            problems.append(f"{name}: result {result!r} is not pass, fail or empty")
-        elif result != "pass":
+            problems.append(f"{name}: result {result!r} is not pass, accepted, fail or empty")
+            continue
+        if result not in {"pass", "accepted"}:
             problems.append(f"{name}: {result or 'not run'}")
-        elif not isinstance(date, str) or not DATE.fullmatch(date):
-            problems.append(f"{name}: a pass needs the date it passed, YYYY-MM-DD")
-        else:
-            try:
-                datetime.date.fromisoformat(date)
-            except ValueError:
-                problems.append(f"{name}: {date} is not a date")
+            continue
+        if not isinstance(date, str) or not DATE.fullmatch(date):
+            problems.append(f"{name}: {'a pass needs the date it passed' if result == 'pass' else 'an accepted check needs the date it was accepted'}, YYYY-MM-DD")
+            continue
+        try:
+            datetime.date.fromisoformat(date)
+        except ValueError:
+            problems.append(f"{name}: {date} is not a date")
+            continue
+        if result == "pass":
+            verdicts[name] = "pass"
+            continue
+        parts = [entry.get(key) for key in ("release", "reason", "risk")]
+        if not all(isinstance(part, str) and part.strip(" .") for part in parts):
+            problems.append(f"{name}: an accepted check needs the release, the reason and the risk, each written out")
+            continue
+        release, reason, risk = (part.strip() for part in parts)
+        verdicts[name] = f"accepted for {release}, {date}: {reason.rstrip('.')}. Risk: {risk}"
+        try:
+            ra.accepted_check(verdicts[name], model, name, found[1] if found else None)
+        except ValueError as error:
+            problems.append(str(error))
     if problems:
         raise ReportError(f"{model}: not every check passed:\n  " + "\n  ".join(problems))
-    return dict.fromkeys(ra.MODELS[model]["checks"], "pass")
+    return verdicts
 
 
 # --- build and check ----------------------------------------------------------------------
@@ -518,20 +543,20 @@ def build(args: argparse.Namespace) -> Path:
     return out / report_name
 
 
-def check(stu: Path, reports: Path) -> list[str]:
-    """Return what keeps reports from the release approval for stu: each missing or failing model."""
+def check(stu: Path, reports: Path) -> tuple[list[str], list[ra.NotTested]]:
+    """Return what keeps reports from the release approval for stu (each missing or failing model), and the checks accepted."""
     stu_sha = hw.sha256(stu)
-    problems = []
+    problems, limits = [], []
     for model in ra.MODELS:
         path = reports / f"hardware-{model}.json"
         if not path.is_file():
             problems.append(f"{model}: no {path.name}")
             continue
         try:
-            ra.validate_report(path, stu, stu_sha, model)
+            limits += ra.validate_report(path, stu, stu_sha, model)
         except (OSError, ValueError) as error:
             problems.append(f"{model}: {error}")
-    return problems
+    return problems, limits
 
 
 def main() -> None:
@@ -571,10 +596,16 @@ def main() -> None:
         elif args.command == "build":
             print(f"HARDWARE REPORT OK: {build(args)}")
         else:
-            problems = check(args.stu, args.reports)
+            problems, limits = check(args.stu, args.reports)
             if problems:
                 raise SystemExit("HARDWARE REPORTS INCOMPLETE:\n  " + "\n  ".join(problems))
-            print(f"HARDWARE REPORTS OK: all four models pass on {args.stu.name}")
+            if not limits:
+                print(f"HARDWARE REPORTS OK: all four models pass on {args.stu.name}")
+            else:
+                print(f"HARDWARE REPORTS OK: all four models on {args.stu.name}, every check passed except "
+                      f"{len(limits)} ACCEPTED with a known limit:")
+                for limit in limits:
+                    print(f"  ACCEPTED {limit.model} {limit.row}, accepted {limit.date}: {limit.reason} Risk: {limit.risk}")
     except (OSError, ValueError, json.JSONDecodeError, zipfile.BadZipFile) as error:
         msg = f"HARDWARE REPORT REJECT: {error}"
         raise SystemExit(msg) from error

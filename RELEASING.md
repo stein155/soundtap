@@ -816,7 +816,7 @@ speaker on their network or in their hands can still give it software.
 `releases/vX.Y.Z/` on `main`: one report per model (`hardware-st10.json`, `hardware-st20.json`,
 `hardware-wla.json`, `hardware-st300.json`), each schema 2, naming the exact asset and its SHA-256, the device
 (ST10 `rhino`/`sm2`, ST20 `spotty`/`scm`, WLA `binky`/`sm2`, ST300 `ginger`/`sm2`), every check of that model as
-`pass`, and evidence files whose hashes still match. The ST10, ST20 and ST300 pass the USB
+`pass` or as accepted with a known limit (below), and evidence files whose hashes still match. The ST10, ST20 and ST300 pass the USB
 stick at power-on (`usb-recovery`, [ADR 0130](docs/decisions/0130-usb-stick-recovery.md)); the
 WLA has no stick route and goes back with `soundtap-recovery` over ROM USB. Every model passes the
 rollback after unconfirmed boots (`bootcount-rollback`, `tools/hil/rollback-check.sh` over
@@ -836,6 +836,14 @@ the release, the date, the reason or the risk refuse the release. A not-tested c
 no pass: the approval prints the checks as passed except those cells, each listed as
 `NOT TESTED` with its reason and risk, and a report's check covers only what was run. For 1.0.0
 no row is accepted untested.
+
+A report's check that ran and showed a known limit the release accepted is no pass either. It
+reads `accepted for 1.0.0, 2026-12-31: <reason>. Risk: <risk>`, naming the release or its line,
+and the approval lists it as `ACCEPTED` with its reason and risk, apart from the checks that
+passed. These checks are never accepted, only passed: `read-only-preflight`,
+`inactive-slot-install`, `boot-contract`, `persistent-storage`, `kernel-log`, `cold-boots-3`,
+`warm-reboots-3`, `slot-persistence`, `bootcount-rollback`, `usb-recovery`, `security` and
+`soak-12h` (`NEVER_ACCEPTED` in `release_approval.py`).
 
 The overview with a tick per speaker, [what we tested](docs/hardware/tested.md), is generated from the
 checklist: after a cell changes, run `python3 tools/release/tested_page.py` and commit the page with it.
@@ -888,7 +896,10 @@ them as `release_approval.py` does before anything lands in `releases/vX.Y.Z/`. 
    [`docs/hardware/hardware-test.md`](docs/hardware/hardware-test.md), and records the
    candidate's name and SHA-256.
 2. Run the hardware test and fill in each check: `result` (`pass` or `fail`), `date` (the day it
-   passed, `YYYY-MM-DD`) and `note` (what was seen). A check left empty counts as not run.
+   passed, `YYYY-MM-DD`) and `note` (what was seen). A check left empty counts as not run. A
+   check that ran with a known limit the release accepted gets `result` `accepted`, `date` (the
+   day it was accepted) and three more fields, each written out: `release` (`1.0.0`, or `1.0` for
+   its line), `reason` and `risk`. The report keeps it as accepted, never as a pass.
 3. After the last test, reboot the speaker warm (`POST /api/reboot` with `{"confirm":true}`,
    one press), wait until it is back and has confirmed its boot (`GET /api/health`,
    `boot.confirmed`), then save its support archive and hold a key on the speaker within 60
@@ -914,7 +925,9 @@ them as `release_approval.py` does before anything lands in `releases/vX.Y.Z/`. 
 
    With a console capture of a boot of the candidate, give `--serial-log <file>
    --serial-log-source "<what it is>"` instead of `--serial-log-from-bundle`.
-   It refuses while a check has not passed (and names it), when the results were filled for other
+   It refuses while a check has not passed (and names it), when an accepted check lacks its
+   release, date, reason or risk, names another release or is one that may never be accepted,
+   when the results were filled for other
    bytes, when the archive comes from another model or another SoundTap version than the directory's
    or holds no previous-boot console, when the archive's speaker runs another build than the
    `--commit` given (7 to 40 lower-case hex digits), when `/mnt/nv` is not `ubi1:persistent_volume`
@@ -925,5 +938,5 @@ them as `release_approval.py` does before anything lands in `releases/vX.Y.Z/`. 
    with `<redacted>`; read the files before committing them. It writes `hardware-<model>.json`,
    its evidence files and `hardware-<model>-results.json`, the filled results with their notes.
 5. `tools/release/hardware_report.py check --stu SoundTap-X.Y.Z.stu --reports releases/vX.Y.Z`
-   names each model still missing or failing; once it passes, commit `releases/vX.Y.Z/` in the
+   names each model still missing or failing and lists each check accepted; once it passes, commit `releases/vX.Y.Z/` in the
    reports PR of step 3.

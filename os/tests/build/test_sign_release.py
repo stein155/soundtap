@@ -52,9 +52,9 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def write_reports(d: Path, asset_sha: str | None = None, fail: tuple[str, str] | None = None,
+def write_reports(d: Path, asset_sha: str | None = None, fail: tuple[str, ...] | None = None,
                   skip: str | None = None, asset: str = "SoundTap-1.0.0.stu") -> None:
-    """Write a passing report per model into d, except skip, with fail's check failed."""
+    """Write a passing report per model into d, except skip, with fail's check (model, check[, result]) failed."""
     asset_sha = asset_sha or sha(ASSET)
     d.mkdir(parents=True, exist_ok=True)
     for model, spec in ra.MODELS.items():
@@ -67,7 +67,8 @@ def write_reports(d: Path, asset_sha: str | None = None, fail: tuple[str, str] |
             evidence[name] = {"path": f.name, "sha256": sha(f.read_bytes())}
         checks = dict.fromkeys(spec["checks"], "pass")
         if fail and fail[0] == model:
-            checks[fail[1]] = "fail"
+            _, name, *result = fail
+            checks[name] = result[0] if result else "fail"
         report = {
             "schema_version": 2, "target": model, "completed_at": "2026-10-24T12:00:00Z",
             "artifact": {"name": asset, "sha256": asset_sha},
@@ -113,16 +114,20 @@ ACCEPTED = ("not tested for 1.0, accepted 2026-12-29: the frame times need a mea
             "does not allow. Risk: animations may run slower than planned")
 
 
+ACCEPTED_CHECK = ("accepted for 1.0.0, 2026-12-31: a phone back within a minute of a lost link can be dropped once. "
+                  "Risk: the phone connects again by hand")
+
+
 class ReleaseChecklistTest(unittest.TestCase):
     """release_approval.py and docs/hardware/hardware-test.md's release checklist."""
 
     def approve(self, cell: str, asset: str = "SoundTap-1.0.0.stu", text: str | None = None,
-                ) -> subprocess.CompletedProcess[str]:
+                accept: tuple[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         """Run release_approval.py on passing reports for asset, the ST20 checklist cell being cell (or text)."""
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
         (tmp / asset).write_bytes(ASSET)
-        write_reports(tmp / "reports", asset=asset)
+        write_reports(tmp / "reports", asset=asset, fail=(*accept, ACCEPTED_CHECK) if accept else None)
         (tmp / "hardware-test.md").write_text(checklist(cell) if text is None else text)
         return subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/release_approval.py"),
                                "--asset", str(tmp / asset), "--reports", str(tmp / "reports"),
@@ -139,6 +144,21 @@ class ReleaseChecklistTest(unittest.TestCase):
         cell = ra.validate_checklist(checklist(ACCEPTED), "1.0.0")
         self.assertEqual([(c.model, c.date, c.risk) for c in cell],
                          [("st20", "2026-12-29", "animations may run slower than planned")])
+
+    def test_an_accepted_hardware_check_is_listed_apart_and_never_as_passed(self) -> None:
+        """A report's check with an accepted known limit is approved and shown as accepted, beside the cells not tested."""
+        done = self.approve("1.0.0 sha256:1a2b3c4d 2026-12-30", accept=("wla", "source-lifecycle"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("passed their checks on SoundTap-1.0.0.stu, except 1 hardware checks ACCEPTED with a known limit:", done.stdout)
+        self.assertIn("ACCEPTED wla source-lifecycle, accepted 2026-12-31: a phone back within a minute", done.stdout)
+        self.assertNotIn("passed on SoundTap-1.0.0.stu\n", done.stdout)
+        done = self.approve(ACCEPTED, accept=("wla", "source-lifecycle"))
+        self.assertIn("except 1 hardware checks ACCEPTED with a known limit and 1 checklist cells NOT TESTED", done.stdout)
+        for model, check in (("wla", "security"), ("st300", "soak-12h")):
+            with self.subTest(check=check):
+                done = self.approve("1.0.0 sha256:1a2b3c4d 2026-12-30", accept=(model, check))
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn(f"RELEASE APPROVAL REJECT: {model} {check} may never be accepted", done.stderr)
 
     def test_only_a_pass_n_a_or_an_accepted_row_passes(self) -> None:
         """Every cell that is not n/a, a pass naming its build, or accepted in the exact form counts as open."""
