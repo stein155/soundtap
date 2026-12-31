@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20 55 of 62 · SoundTouch 300 48 of 54.
+Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20 57 of 62 · SoundTouch 300 48 of 54.
 
 ## Installing and updating
 
@@ -37,8 +37,8 @@ Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Keeps the Wi-Fi network set in Bose's software | ✅ | ✅ | ⬜ | ✅ |
-| Keeps Bose's Radio Browser presets in their slots | ✅ | ✅ | ⬜ | ✅ |
+| Keeps the Wi-Fi network set in Bose's software | ✅ | ✅ | ✅ | ✅ |
+| Keeps Bose's Radio Browser presets in their slots | ✅ | ✅ | ✅ | ✅ |
 | Kept TuneIn presets show their station logos | ✅ | ✅ | ✅ | ✅ |
 | Keeps Bose's standby clock settings | – | – | ✅ | – |
 
