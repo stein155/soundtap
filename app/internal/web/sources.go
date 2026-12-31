@@ -369,6 +369,10 @@ type airplayHold struct {
 	// runs at its end. release is nil when no hold is pending.
 	paused  bool
 	release func()
+	// ended is whether the session ended by itself: its stream stopped while it played, or
+	// its sender closed the connection while paused. Its hold armed since the sender was
+	// last heard is a stop hold. Nothing then plays over shairport-sync.
+	ended bool
 }
 
 // set replaces the pending release with one that runs release after the hold: the pause
@@ -395,7 +399,7 @@ func (h *airplayHold) arm(paused bool, wait time.Duration, release func()) {
 
 	h.gen++
 	gen := h.gen
-	h.paused, h.release = paused, release
+	h.paused, h.release, h.ended = paused, release, !paused
 	h.timer = time.AfterFunc(wait, func() {
 		h.mu.Lock()
 		defer h.mu.Unlock()
@@ -424,6 +428,7 @@ func (h *airplayHold) cancel() {
 	defer h.mu.Unlock()
 
 	h.gen++
+	h.ended = false
 
 	if h.timer != nil {
 		h.timer.Stop()
@@ -443,6 +448,16 @@ func (h *airplayHold) sourceCalled(source, event string) {
 // down, so its stop took the pause hold; with the connection gone it gets the stop hold.
 func (s *Server) AirPlaySenderLeft() {
 	s.airplayHold.senderLeft()
+}
+
+// AirPlayEnded reports whether the AirPlay session ended by itself (airplayHold.ended): its
+// receiver then need not be stopped when the speaker leaves AirPlay. Stopping shairport-sync
+// restarts it, and a sender that connected in that second was refused.
+func (s *Server) AirPlayEnded() bool {
+	s.airplayHold.mu.Lock()
+	defer s.airplayHold.mu.Unlock()
+
+	return s.airplayHold.ended
 }
 
 // holdAirPlay releases source after the hold unless the sender comes back (sourceCalled) or

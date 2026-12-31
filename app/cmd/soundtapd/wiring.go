@@ -625,6 +625,9 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 
 	// A sender that closed its connection while paused is not held for a resume.
 	wiring.airplay.left = webSrv.AirPlaySenderLeft
+	// A session that ended by itself leaves shairport-sync running when the speaker leaves
+	// AirPlay: nothing plays over it, and a sender connecting during a restart was refused.
+	receivers.SetYield(sourceAirPlay, webSrv.AirPlayEnded)
 
 	goSafe("homeTile", func() { tile.Run(ctx) })
 	goSafe("airplayMeta", func() { runAirplayMeta(ctx, speaker, wiring.airplay, log.With("comp", "airplay-meta")) })

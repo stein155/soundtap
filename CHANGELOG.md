@@ -11,6 +11,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 - Bluetooth: a phone that lost the connection and comes back within a minute now stays connected. Before, the speaker could disconnect it once when it was not playing yet a minute after it left; connecting again worked.
 - Bluetooth: a phone that connects again while it already plays now takes the speaker from what plays, as a phone you start does. Before, the speaker could stay on, for example, Spotify until you paused and played on the phone.
+- AirPlay: a phone or computer that starts AirPlay just after the speaker went to standby at the end of an AirPlay session now connects the first time. Before, the speaker restarted its AirPlay receiver then, and a sender that came within about a second was refused once.
 
 ## [v1.0.0] - 2027-01-01
 

@@ -240,3 +240,41 @@ func TestAirPlaySenderLeftLeavesTheRestAlone(t *testing.T) {
 		t.Fatalf("source %q, passed through %v, want AIRPLAY throughout", np.Source, rig.sources())
 	}
 }
+
+// A session that ended by itself, its stream stopped while it played or its sender gone while
+// paused, keeps the receiver running when the speaker leaves AirPlay: restarting it refused a
+// sender that connected in that second. A session that plays, or is paused with its sender
+// still there, has its receiver stopped, as before.
+func TestAirPlayEndedKeepsTheReceiver(t *testing.T) {
+	t.Parallel()
+
+	rig := newAirPlayHoldRig(t, 100*time.Millisecond)
+	rig.srv.SetAirPlayPauseHoldForTest(time.Hour)
+
+	rig.post(`{"source":"AIRPLAY"}`)
+
+	if rig.srv.AirPlayEnded() {
+		t.Fatal("a session that plays counts as ended")
+	}
+
+	rig.post(`{"source":"AIRPLAY","event":"stop"}`)
+	eventually(t, "AirPlay released after its stop", func() bool { return rig.now().Source == "STANDBY" })
+
+	if !rig.srv.AirPlayEnded() {
+		t.Fatal("a session whose stream stopped while it played does not count as ended")
+	}
+
+	rig.post(`{"source":"AIRPLAY"}`)
+	rig.post(`{"source":"AIRPLAY","event":"pause"}`)
+	rig.post(`{"source":"AIRPLAY","event":"stop"}`)
+
+	if rig.srv.AirPlayEnded() {
+		t.Fatal("a paused session with its sender still there counts as ended")
+	}
+
+	rig.srv.AirPlaySenderLeft()
+
+	if !rig.srv.AirPlayEnded() {
+		t.Fatal("a paused session whose sender left does not count as ended")
+	}
+}
