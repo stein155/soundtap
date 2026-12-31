@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20 46 of 62 · SoundTouch 300 34 of 54.
+Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20 47 of 62 · SoundTouch 300 34 of 54.
 
 ## Installing and updating
 
@@ -92,7 +92,7 @@ Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20
 | Switching sources from the app or phone, no click | ⬜ | ⬜ | ⬜ | ⬜ |
 | Switching sources with the speaker's keys, no pops | – | ⬜ | ✅ | ⬜ |
 | Phone takes over cleanly; its notification sounds stay out | ✅ | ⬜ | ✅ | ⬜ |
-| Fast key presses end on the last one pressed | – | ⬜ | ⬜ | ✅ |
+| Fast key presses end on the last one pressed | – | ⬜ | ✅ | ✅ |
 | No click between sources at low volume, by ear | ⬜ | ✅ | ✅ | ⬜ |
 
 ## Multiroom
