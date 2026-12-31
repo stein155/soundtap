@@ -1,0 +1,34 @@
+From: SoundTap contributors
+Subject: [PATCH] Send a 16-byte pairing salt
+
+srp_create_salted_verification_key draws a 128-bit salt and sends it
+as bnum_num_bytes(s) bytes. With libgcrypt, gcry_mpi_randomize does not
+set the top bit, so about 1 salt in 256 has a top byte of 0 and goes
+out as 15 bytes. AirPlay 2 senders that check for a 16-byte salt, such
+as OwnTone, refuse that pair-setup.
+
+The salt is now drawn again until it fills 16 bytes. It is not padded
+on the way out: x is hashed over the salt without its leading zeros,
+so a padded salt would give the sender another x. The OpenSSL variant
+sets the top bit and never draws twice.
+
+Upstream: not yet reported
+
+diff --git a/pair_ap/pair_homekit.c b/pair_ap/pair_homekit.c
+index 805d5cd..b303812 100644
+--- a/pair_ap/pair_homekit.c
++++ b/pair_ap/pair_homekit.c
+@@ -571,7 +571,12 @@ srp_create_salted_verification_key(enum hash_alg alg,
+   if (!s || !v || !ng)
+     goto error;
+ 
+-  bnum_random(s, 128); // MODIFIED from csrp's BN_rand(s, 32, -1, 0)
++  // SoundTap: with libgcrypt the top bit is not forced, so 1 salt in 256 has a top byte of 0 and
++  // went out as 15 bytes, which senders that want 16 refuse. Draw again until it fills 16 bytes;
++  // padding it instead would not do, as x is hashed over the salt without leading zeros.
++  do
++    bnum_random(s, 128); // MODIFIED from csrp's BN_rand(s, 32, -1, 0)
++  while (bnum_num_bytes(s) != 16);
+ #ifdef DEBUG_PAIR
+   bnum_dump("Random value of s:\n", s);
+ #endif
