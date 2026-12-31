@@ -334,6 +334,7 @@ func (a *Agent) session(ctx context.Context) error {
 
 	a.mu.Lock()
 	a.playerStates = nil
+	clear(a.linkedUp) // a phone connected before this bluetoothd is no link just come up
 	a.mu.Unlock()
 
 	a.setConn(conn)
@@ -903,6 +904,7 @@ func (a *Agent) deviceConnectionChanged(path dbus.ObjectPath, changed map[string
 	a.clearDevicePlayerStates(path)
 
 	a.mu.Lock()
+	delete(a.linkedUp, path)
 	known := a.audioDevices[path]
 	delete(a.audioDevices, path)
 	taken := a.now().Before(a.takenOver[path])
