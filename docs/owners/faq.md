@@ -499,6 +499,10 @@ over only when nothing plays; pick Bluetooth by hand then. A phone that says it 
 no sound takes nothing: an iPhone with the Spotify app open says it plays while Spotify plays on
 the speaker; when you then move Spotify's playback to the phone, the speaker's Spotify stops
 and the phone's sound takes over. Connecting a phone, or pairing one, takes nothing that plays.
+In 1.0.0 a phone that connects while it is already playing does not always take the speaker from
+another source; press pause and then play on the phone. A phone that lost the connection and
+comes back within a minute can be disconnected once more; connect it again. Both are to be fixed
+in 1.0.1.
 When you start something else while the phone plays, that wins: the phone is paused and stays
 connected for a minute.
 

@@ -40,6 +40,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   every speaker in a group on the same SoundTap version.
 - Bluetooth is not on the SoundTouch 20 Series I and II. The Wireless Link adapter has no
   USB-stick recovery: it goes back over ROM USB with `soundtap-recovery`.
+- Bluetooth: a phone that lost the connection and comes back within a minute can be disconnected
+  once more; connect it again. A phone that connects while it is already playing does not always
+  take the speaker from another source; press pause and then play on the phone. Both are to be
+  fixed in 1.0.1.
 - Wi-Fi: open, WEP, WPA and WPA2 networks. A network that allows only WPA3 does not work; a
   mixed WPA2/WPA3 network joins over WPA2.
 - Spotify Connect needs Spotify Premium, and Spotify can refuse a search from the speaker; the
