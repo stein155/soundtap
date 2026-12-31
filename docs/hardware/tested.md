@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20 48 of 62 · SoundTouch 300 35 of 54.
+Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20 50 of 62 · SoundTouch 300 35 of 54.
 
 ## Installing and updating
 
@@ -130,8 +130,8 @@ Passed so far: Wireless Link 40 of 53 · SoundTouch 10 43 of 58 · SoundTouch 20
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
 | Goes to standby and wakes up again | ⬜ | ⬜ | ✅ | ⬜ |
-| Twenty restarts and five updates in a row | ✅ | ✅ | ⬜ | ✅ |
-| Twenty restarts, each back within a minute | ✅ | ✅ | ⬜ | ✅ |
+| Twenty restarts and five updates in a row | ✅ | ✅ | ✅ | ✅ |
+| Twenty restarts, each back within a minute | ✅ | ✅ | ✅ | ✅ |
 | No memory leak over 12 hours in standby | ✅ | ✅ | ⬜ | ⬜ |
 | Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ✅ |
 | Playback sounds fine in daily use | ✅ | ✅ | ✅ | ✅ |
