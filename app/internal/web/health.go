@@ -43,10 +43,12 @@ const (
 // bound eats RAM, not disk, which is why the log budget here is small and separate
 // from the disk one.
 const (
-	// What an update stages on the persistent volume: the kernel (~5 MB) plus the
-	// bootloaders for a firmware install; the rootfs streams straight to flash. 32 MiB was
-	// more than the whole 31.5 MiB volume, so the warning showed on every speaker all the time.
-	diskLowBytes  = 16 << 20
+	// The most an update can need to stage on the persistent volume, where the install
+	// refuses one that does not fit: a kernel as large as its 5 MiB partition plus the SPL
+	// and U-Boot partitions (2 MiB); the rootfs streams straight to flash. With more free
+	// than this no update is refused for room. 32 MiB was more than the whole 31.5 MiB
+	// volume, so the warning showed on every speaker all the time.
+	diskLowBytes  = 7 << 20
 	diskLowPct    = 10
 	memLowBytes   = 8 << 20
 	logLargeBytes = 4 << 20

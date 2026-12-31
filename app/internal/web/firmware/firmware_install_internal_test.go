@@ -1216,7 +1216,7 @@ func TestRootfsRefusedWhileTheCodecScriptIsOnlyInTheOtherSlot(t *testing.T) {
 	var request installRequest
 
 	request.model = modelST10
-	job := handler.newInstallJob(&request, stagedFiles{kernel: nil, mlo: nil, uboot: nil})
+	job := handler.newInstallJob(&request, stagedFiles{dir: "", kernel: nil, mlo: nil, uboot: nil})
 
 	module := stu.Module{Name: "soundtap-rootfs", Size: 1 << 16, Target: "", Targets: nil, Native: false, Boards: 0}
 	if sink := job.writerFor(module); sink != nil || job.refusal == nil ||
@@ -1230,12 +1230,21 @@ var errNoAnswer = errors.New("statfs failed")
 
 // The kernel and the bootloaders wait in the home directory until the package has proven
 // itself. Where they cannot fit (the 8 MiB tmpfs of a speaker whose storage did not mount, a
-// full volume) the install is refused before a byte of the package is read: found halfway,
-// it would stop with the spare slot's rootfs already begun. The question is never put on the
-// WLA's recovery start from memory: an install is the way out of it, and it stages as it
-// always did. An answer that cannot be had refuses nothing either.
+// full volume) the install is refused when the kernel's module begins, before the spare
+// slot is touched: found halfway, it would stop with the spare slot's rootfs already begun.
+// What is asked for is this package's kernel and the SPL and U-Boot partitions, not the
+// kernel partition, which refused a speaker with 6.8 MB free that had room. The
+// question is never put on the WLA's recovery start from memory: an install is the way out
+// of it, and it stages as it always did. An answer that cannot be had refuses nothing either.
 func TestInstallRefusedWithoutRoomToStage(t *testing.T) {
 	t.Parallel()
+
+	// A kernel of a real release's size, and wlaInstallServer's SPL and U-Boot partitions.
+	const kernel = 4_501_524
+
+	const need = kernel + 0x20000 + 0x1e0000
+
+	data := universalPackageSized(t, stu.ExpectedSoundTapTri, map[string]int{"soundtap-kernel.binky": kernel})
 
 	for _, row := range []struct {
 		name    string
@@ -1244,19 +1253,19 @@ func TestInstallRefusedWithoutRoomToStage(t *testing.T) {
 		ram     bool
 		refused bool
 	}{
-		// installServer's kernel, U-Boot and SPL partitions hold 7 MiB together.
-		{name: "one byte short", free: 7<<20 - 1, refused: true},
-		{name: "just enough", free: 7 << 20},
+		{name: "6.8 MB free", free: 6_800_000},
+		{name: "just enough", free: need},
+		{name: "one byte short", free: need - 1, refused: true},
+		{name: "storage that did not mount, its tmpfs half full", free: 4 << 20, refused: true},
 		{name: "room unknown", freeErr: errNoAnswer},
-		{name: "recovery start from memory, one byte short", free: 7<<20 - 1, ram: true},
+		{name: "recovery start from memory, one byte short", free: need - 1, ram: true},
 		{name: "recovery start from memory, nothing free", ram: true},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
 
 			nand := newFakeFlash()
-			handler := installServer(t, nand)
-			handler.homeDir = t.TempDir()
+			handler := wlaInstallServer(t, nand, "root=ubi0:rootfs ubi.mtd=9,2048") // running PONG
 			handler.SetRAMBoot(func() bool { return row.ram })
 			handler.SetStageFree(func(dir string) (uint64, error) {
 				if dir != handler.homeDir {
@@ -1270,23 +1279,25 @@ func TestInstallRefusedWithoutRoomToStage(t *testing.T) {
 				return row.free, row.freeErr
 			})
 
-			rec := post(t, handler, []byte(strings.Repeat("not firmware", 200)))
+			rec := installWLA(t, handler, data)
+			if !row.refused {
+				if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"installed":true`) {
+					t.Fatalf("install = %d %s", rec.Code, rec.Body)
+				}
 
-			refused := rec.Code == http.StatusInsufficientStorage
-			if refused != row.refused {
-				t.Fatalf("answer %d %s; refused for room: want %v", rec.Code, rec.Body, row.refused)
+				return
 			}
 
-			if row.refused && !strings.Contains(rec.Body.String(), "too little free storage") {
-				t.Errorf("refusal does not say why: %s", rec.Body)
+			if rec.Code != http.StatusInsufficientStorage || !strings.Contains(rec.Body.String(), `"storage_full"`) ||
+				!strings.Contains(rec.Body.String(), "too little free storage") {
+				t.Fatalf("answer %d %s, want the refusal for room", rec.Code, rec.Body)
 			}
 
 			if len(nand.cmds) != 0 {
 				t.Errorf("flash touched: %v", nand.cmds)
 			}
 
-			left, _ := os.ReadDir(handler.homeDir)
-			if len(left) != 0 {
+			if left, _ := os.ReadDir(handler.homeDir); len(left) != 0 {
 				t.Errorf("%d staged file(s) left behind", len(left))
 			}
 		})

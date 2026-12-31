@@ -135,7 +135,7 @@ func (s *Handler) install(w http.ResponseWriter, r *http.Request, restart bool) 
 		}
 	}()
 
-	files, staged := s.stageInstall(w, &req.target)
+	files, staged := s.stageInstall(w)
 	if !staged {
 		return false
 	}
@@ -431,8 +431,12 @@ func (s *Handler) admitInstall(w http.ResponseWriter, r *http.Request) (installR
 }
 
 // stagedFiles hold the payloads that wait until the package has proven itself: the
-// kernel always, MLO and U-Boot on a board that takes its boot chain from it.
-type stagedFiles struct{ kernel, mlo, uboot *os.File }
+// kernel always, MLO and U-Boot on a board that takes its boot chain from it. dir is where
+// they are, empty for the system default.
+type stagedFiles struct {
+	dir                string
+	kernel, mlo, uboot *os.File
+}
 
 func (f stagedFiles) remove() {
 	for _, file := range []*os.File{f.kernel, f.mlo, f.uboot} {
@@ -443,11 +447,9 @@ func (f stagedFiles) remove() {
 	}
 }
 
-// stageInstall creates the staging files. It answers w and returns false when
-// there is no room for them, or for what target's partitions let them grow to: a staging
-// directory that fills halfway (the 8 MiB tmpfs of a speaker without persistent storage)
-// would stop the install with the spare slot's rootfs already begun.
-func (s *Handler) stageInstall(w http.ResponseWriter, target *flash.Target) (stagedFiles, bool) {
+// stageInstall creates the staging files. It answers w and returns false when it cannot.
+// Whether they will fit is asked when the kernel's module begins (roomToStage).
+func (s *Handler) stageInstall(w http.ResponseWriter) (stagedFiles, bool) {
 	var files stagedFiles
 	// Stage where there is room. os.CreateTemp("") is /tmp, which on this speaker is an
 	// 8 MiB tmpfs that also holds the log -- and the kernel is 4.7 MB, so an install
@@ -457,9 +459,7 @@ func (s *Handler) stageInstall(w http.ResponseWriter, target *flash.Target) (sta
 	stage := s.stagingDir()
 	install.RemoveStaleStaging(stage)
 
-	if !s.roomToStage(w, stage, target) {
-		return files, false
-	}
+	files.dir = stage
 
 	var err error
 
@@ -488,28 +488,35 @@ func (s *Handler) stageInstall(w http.ResponseWriter, target *flash.Target) (sta
 // bytesPerMB is the megabyte the refusal for room counts in.
 const bytesPerMB = 1e6
 
-// roomToStage says whether stage has room for what target's kernel, SPL and U-Boot
-// partitions let the staged files grow to; if not it answers w. It asks only where it gets
+// noRoomError is a package whose staged files would not fit where they are staged.
+type noRoomError struct{ free, need uint64 }
+
+func (e noRoomError) Error() string {
+	return fmt.Sprintf("The speaker has too little free storage to hold the update while it is checked: %.1f MB free,"+
+		" up to %.1f MB needed. Restart the speaker and try again; if it says this again, its storage is full.",
+		float64(e.free)/bytesPerMB, float64(e.need)/bytesPerMB)
+}
+
+// roomToStage refuses a package whose staged files would not fit in stage: need bytes, the
+// kernel's module and the SPL and U-Boot partitions it is asked with. It is asked when the
+// kernel's module begins, which in every package is before its rootfs, so a staging
+// directory that would fill halfway (the 8 MiB tmpfs of a speaker without persistent
+// storage) refuses the install before the spare slot is touched. It asks only where it gets
 // an answer, and never on the WLA's recovery start from memory: that boot's tmpfs holds
 // nothing else, the install is the way out of it, and it must go as it always did.
-func (s *Handler) roomToStage(w http.ResponseWriter, stage string, target *flash.Target) bool {
-	need := target.Alternate.KernelSize + target.BootloaderSizes[splMTD] + target.BootloaderSizes[ubootMTD]
+func (s *Handler) roomToStage(stage string, need int64) error {
 	if s.stageFree == nil || stage == "" || need <= 0 || (s.ramBoot != nil && s.ramBoot()) {
-		return true
+		return nil
 	}
 
 	free, err := s.stageFree(stage)
-	if err != nil || free >= uint64(need) {
-		return true
+	if err == nil && free < uint64(need) {
+		s.logger().Warn("no room to stage the update", "dir", stage, "free", free, "need", need)
+
+		return noRoomError{free: free, need: uint64(need)}
 	}
 
-	s.logger().Warn("no room to stage the update", "dir", stage, "free", free, "need", need)
-	apiError(w, http.StatusInsufficientStorage, fmt.Sprintf(
-		"The speaker has too little free storage to hold the update while it is checked: %.1f MB free,"+
-			" up to %.1f MB needed. Restart the speaker and try again; if it says this again, its storage is full.",
-		float64(free)/bytesPerMB, float64(need)/bytesPerMB))
-
-	return false
+	return nil
 }
 
 // stagingDir is where the payloads that cannot be streamed straight to flash are held:
@@ -556,6 +563,8 @@ type installJob struct {
 	codecMarker string
 
 	refusal error
+	// room is roomToStage for the staging directory.
+	room func(need int64) error
 	// A model-suffixed kernel has already said which speaker it is for, in the one place
 	// stock's installer reads too. Its uImage name then only has to prove it is a SoundTap
 	// mainline image: one kernel serves rhino and binky, so the name inside it names
@@ -585,6 +594,7 @@ func (s *Handler) newInstallJob(req *installRequest, files stagedFiles) *install
 		req: *req, files: files, run: run, read: read,
 		inst:        &flash.Installer{Target: req.target, Run: run, Open: s.flashOpen},
 		codecMarker: codecMarker,
+		room:        func(need int64) error { return s.roomToStage(files.dir, need) },
 	}
 }
 
@@ -754,6 +764,11 @@ func (j *installJob) kernelWriter(module stu.Module) (io.Writer, error) {
 			capacity: alt.KernelSize,
 		}
 	}
+	// The SPL and U-Boot come after the rootfs, so their partitions stand in for them.
+	err = j.room(module.Size + j.req.target.BootloaderSizes[splMTD] + j.req.target.BootloaderSizes[ubootMTD])
+	if err != nil {
+		return nil, err
+	}
 
 	return j.files.kernel, nil
 }
@@ -791,6 +806,12 @@ func (j *installJob) finishRootfs(scanErr error) error {
 func (s *Handler) refusePackage(w http.ResponseWriter, err error) {
 	if errors.Is(err, install.ErrAnotherBoardsPackage) {
 		s.rejectPackage(w, err)
+
+		return
+	}
+
+	if errors.As(err, new(noRoomError)) {
+		apiError(w, http.StatusInsufficientStorage, err.Error())
 
 		return
 	}

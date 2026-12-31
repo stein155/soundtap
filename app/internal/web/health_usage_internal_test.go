@@ -119,6 +119,14 @@ func TestDiskLowFitsTheSpeakerVolume(t *testing.T) {
 	if !(diskUsage{FreeBytes: 2 << 20, TotalBytes: volume, Path: ""}).low() {
 		t.Error("2 MiB free not counted as low")
 	}
+	// The install asks for at most 7 MiB to stage an update: more is never refused.
+	if (diskUsage{FreeBytes: 7 << 20, TotalBytes: volume, Path: ""}).low() {
+		t.Error("7 MiB free, room for any update, counted as low")
+	}
+
+	if !(diskUsage{FreeBytes: 7<<20 - 1, TotalBytes: volume, Path: ""}).low() {
+		t.Error("an update that may be refused for room not warned of")
+	}
 
 	if (diskUsage{Path: "", FreeBytes: 0, TotalBytes: 0}).low() {
 		t.Error("an unmeasured volume counted as low")
