@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-import { apiFetch, apiURL, needsPress, PRESS_TIMEOUT_MS, whilePress } from '../base';
+import {
+  apiFetch,
+  apiURL,
+  needsPress,
+  PRESS_TIMEOUT_MS,
+  PRESS_WINDOW_MS,
+  whilePress,
+} from '../base';
 import { absolute } from '../origin';
 import { contract, deadline, httpError, getJSON, send } from './http';
 import type { VersionInfo, Releases, FirmwareReport } from '../types';
@@ -57,20 +64,32 @@ async function upload(u: Upload): Promise<UploadOutcome> {
   });
 }
 
-// The speaker refuses an install nobody pressed for before it reads the file, and closes the
-// connection: Firefox and Safari then report a lost connection, not the refusal. The speaker
-// still says how its wait ended, so a lost upload whose press ran out is that refusal.
-async function refusalOf(r: UploadOutcome, speaker?: string): Promise<UploadOutcome> {
-  if (r.kind !== 'error' || (await getVersion(speaker))?.confirm !== 'expired') return r;
-  return { kind: 'load', status: 403, body: '{"code":"not_confirmed"}' };
+// The speaker refuses an install nobody pressed for when its window ends, before it reads the
+// file, and closes the connection: Firefox and Safari then report a lost connection, not the
+// refusal. The speaker still says how its last wait ended. A loss at the end of the window
+// after a wait that expired is that refusal; one sooner or later is not this upload's.
+async function refusalOf(
+  r: UploadOutcome,
+  sentAt: number,
+  speaker?: string
+): Promise<UploadOutcome> {
+  const after = Date.now() - sentAt;
+  if (r.kind !== 'error' || after < PRESS_WINDOW_MS || after >= PRESS_TIMEOUT_MS) return r;
+  if ((await getVersion(speaker))?.confirm !== 'expired') return r;
+  return {
+    kind: 'load',
+    status: 403,
+    body: '{"error":"hold a button on the speaker to confirm","code":"not_confirmed"}',
+  };
 }
 
 // An install upload waits for the press on the speaker and says so, signed or not
 // (ADR 0048); a check without install=1 needs none.
 const uploadWithPress = async (u: Upload, speaker?: string): Promise<UploadOutcome> =>
   whilePress('POST', u.url, async () => {
+    const sentAt = Date.now();
     const r = await upload(u);
-    return needsPress('POST', u.url) ? refusalOf(r, speaker) : r;
+    return needsPress('POST', u.url) ? refusalOf(r, sentAt, speaker) : r;
   });
 
 export interface FirmwareUpload {

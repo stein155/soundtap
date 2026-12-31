@@ -2,10 +2,13 @@
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { onPressWait } from '../base';
+import { onPressWait, PRESS_WINDOW_MS } from '../base';
 import { uploadFirmware } from './firmware';
 
-// A stand-in XMLHttpRequest that answers at once with a report.
+// How long after it was sent an upload loses its connection; null: it is not lost.
+let lostAfter: number | null = null;
+
+// A stand-in XMLHttpRequest that answers at once with a report, or loses its connection.
 class FakeXHR {
   public upload = { onprogress: null as unknown };
   public status = 200;
@@ -25,7 +28,12 @@ class FakeXHR {
   public open = vi.fn();
   public setRequestHeader = vi.fn();
   public send() {
-    queueMicrotask(() => this.onload?.());
+    if (lostAfter === null) {
+      queueMicrotask(() => this.onload?.());
+      return;
+    }
+    vi.setSystemTime(Date.now() + lostAfter);
+    queueMicrotask(() => this.onerror?.());
   }
 }
 
@@ -63,18 +71,19 @@ describe('uploadFirmware', () => {
   });
 });
 
-// The speaker answers an install nobody pressed for before it reads the file and closes the
-// connection, which Firefox and Safari report as a lost connection: the page asks the speaker
-// how its wait ended.
+// The speaker answers an install nobody pressed for when its window ends, before it reads the
+// file, and closes the connection, which Firefox and Safari report as a lost connection: the
+// page asks the speaker how its wait ended.
 describe('uploadFirmware that loses its connection', () => {
-  class LostXHR extends FakeXHR {
-    public override send() {
-      queueMicrotask(() => this.onerror?.());
-    }
-  }
+  afterEach(() => {
+    lostAfter = null;
+    vi.useRealTimers();
+  });
 
-  const lose = async (install: boolean, confirm?: string) => {
-    vi.stubGlobal('XMLHttpRequest', LostXHR);
+  const lose = async (install: boolean, confirm?: string, after = PRESS_WINDOW_MS + 500) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    lostAfter = after;
+    vi.stubGlobal('XMLHttpRequest', FakeXHR);
     const fetch = vi.fn(async () => new Response(JSON.stringify({ version: '1.0.0', confirm })));
     vi.stubGlobal('fetch', fetch);
     const phases: string[] = [];
@@ -95,6 +104,17 @@ describe('uploadFirmware that loses its connection', () => {
 
   it('is a failed upload when the press came', async () => {
     const { err } = await lose(true, 'confirmed');
+    expect(err).toEqual(new Error('Firmware upload failed.'));
+  });
+
+  it('is a failed upload when lost before the window ended', async () => {
+    const { err, asked } = await lose(true, 'expired', 1000);
+    expect(err).toEqual(new Error('Firmware upload failed.'));
+    expect(asked).toBe(false);
+  });
+
+  it('is a failed upload when lost long after the window', async () => {
+    const { err } = await lose(true, 'expired', 5 * 60 * 1000);
     expect(err).toEqual(new Error('Firmware upload failed.'));
   });
 

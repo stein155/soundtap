@@ -108,8 +108,10 @@ const body = (req) =>
   });
 
 // An update file (POST /api/firmware). A check reads it and finds it fits. An install waits for
-// a key held on the speaker; without one it is refused as soundtapd refuses it, before the file
-// is read, and the connection closes with the rest of the file still coming.
+// a key held on the speaker, as long as soundtapd does; without one it is refused as soundtapd
+// refuses it, before the file is read, and the connection closes with the rest of the file
+// still coming.
+const PRESS_WINDOW_MS = 60000;
 const REPORT = {
   size: 0,
   modules: [],
@@ -138,9 +140,7 @@ function firmware(req, res, install) {
       },
       { connection: "close" },
     );
-    // Go's server waits half a second after its answer, then closes.
-    setTimeout(() => req.socket.destroy(), 500);
-  }, 1500);
+  }, PRESS_WINDOW_MS);
 }
 
 function demo(path, res) {
