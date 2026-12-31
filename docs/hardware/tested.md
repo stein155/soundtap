@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 46 of 53 · SoundTouch 10 51 of 58 · SoundTouch 20 55 of 62 · SoundTouch 300 44 of 54.
+Passed so far: Wireless Link 46 of 53 · SoundTouch 10 51 of 58 · SoundTouch 20 55 of 62 · SoundTouch 300 45 of 54.
 
 ## Installing and updating
 
@@ -76,7 +76,7 @@ Passed so far: Wireless Link 46 of 53 · SoundTouch 10 51 of 58 · SoundTouch 20
 | Podcast episodes hosted by Acast play | ✅ | ✅ | ✅ | ✅ |
 | Hour-long Spotify podcast plays and seeks without gaps | ⬜ | ⬜ | ✅ | ✅ |
 | A station from your own home server plays | ✅ | ✅ | ✅ | ✅ |
-| Notification sounds play; a bad link fails safely | ✅ | ✅ | ✅ | ⬜ |
+| Notification sounds play; a bad link fails safely | ✅ | ✅ | ✅ | ✅ |
 
 ## Bluetooth
 
