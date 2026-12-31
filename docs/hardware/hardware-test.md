@@ -633,7 +633,7 @@ RAM-only builds.
 | snapserver restarted (`kill $(pidof snapserver)`) 10 times while a leader leads a follower: the log shows no `snapclient` exit with `signal: segmentation fault` or `signal: aborted`, and the follower plays again after each restart | open | open | open | open |
 | TuneIn | open: rerun on the release candidate, its code changed since. Earlier: pass 0.1.0-alpha.44 sha256:fb5ea3ef 2026-12-23 (preset 1 from standby in `PLAY_STATE` after 4.6 s and for 60 s, no buffer underrun and one ALSA underrun; the station and its song title and artist in `/api/now`) | open: rerun on the release candidate, its code changed since. Earlier: pass 0.1.0-alpha.44 sha256:fb5ea3ef 2026-12-23 (muted: preset 1 in `PLAY_STATE` after 1.2 s; the song title and artist, then the programme title, in `/api/now`) | open: rerun on the release candidate, its code changed since. Earlier: pass 0.1.0-alpha.44 sha256:fb5ea3ef 2026-12-23 (silent: preset 1 muted at volume 0, `PLAY_STATE` after 2.4 s and steady for 30 s, `bufferUnderruns` 0) | open: rerun on the release candidate, its code changed since. Earlier: pass 0.1.0-alpha.44 sha256:fb5ea3ef 2026-12-23 (preset 1, muted at volume 0: `BUFFERING_STATE`, then `PLAY_STATE` with the station's title for 35 s, no buffer underrun) |
 | Spotify | open: partial, on 0.1.0-alpha.54 sha256:35107293 2026-12-27, silent, muted at volume 0: a track with its album from SoundTap's Spotify page, not the Spotify app: `SPOTIFY` `PLAY_STATE` after 1.7 s, position rising for 20 s; pause held the position, resume played on, a seek to 200 s read 202.9 s, next went to the album's next track. Problem seen once: on the first try that day, `POST /api/spotify/play` answered 200 `{"status":"ok"}` but the speaker stayed `STANDBY`/`STOP_STATE` for 80 s; pause, resume, seek and next also answered 200 and changed nothing, and no other speaker started playing. The Spotify podcast run right after played after 3.3 s, and the retry above played. No log (not paired), so the cause is not known. The first try came right after Spotify runs on the ST300 and the ST10 on the same account. Still to do: explain or fix the play that answered ok while nothing played. Earlier: pass 2026-11-04 | open: rerun on the release candidate, its code changed since. Earlier: pass 0.1.0-alpha.54 sha256:35107293 2026-12-27 (silent, muted at volume 0: a track with its album from SoundTap's Spotify page, not the Spotify app: `SPOTIFY` `PLAY_STATE` after 3.2 s, the title and artist in `/api/now`, position rising for 20 s; pause held the position, resume played on, a seek to 200 s read 203.2 s, next went to the album's next track). Earlier: pass 2026-10-21 | open: rerun on the release candidate. Earlier: candidate build sha256:5a13319c (alpha.54 plus the ST20 AUX fix) 2026-12-27 (silent, muted at volume 0: a track with its album from SoundTap's Spotify page, not the Spotify app: `SPOTIFY` `PLAY_STATE` after 2.2 s, position rising for 20 s; pause held the position, resume played on, a seek to 200 s read 202.9 s, next went to the album's next track; the log's pcm health lines with owner `SPOTIFY` all `underruns_delta` 0). Earlier: pass 2026-10-21 | open: rerun on the release candidate, its code changed since. Earlier: pass 0.1.0-alpha.54 sha256:35107293 2026-12-27 (silent, muted at volume 0: a track with its album from SoundTap's Spotify page (`POST /api/spotify/play`), not the Spotify app: `SPOTIFY` `PLAY_STATE` after 1.7 s, position rising for 20 s; pause held the position, resume played on, a seek to 200 s read 202.8 s, next went to the album's next track; no underrun, the log's `audio pcm health` lines with owner `SPOTIFY` all `underruns_delta` 0). Earlier: pass 2026-11-24 (report) |
-| AirPlay (via Music Assistant) | open: Music Assistant reruns on the release candidate, its pass names no build. Earlier: pass 2026-11-04 (Music Assistant). The sender's slider and mute, with OwnTone 29.4 on the Pi as the AirPlay 2 sender: 0.1.0-alpha.43 sha256:81fccb71 2026-12-23 (a silent track; the sender's volume 0, 10, 20, 10, 0 read on the speaker as 0, 1, 2, 1, 0 within 2.5 s, logged as `volume change` with `origin=airplay`; the sender at 0 (its mute) left the speaker at volume 0, still in `PLAY_STATE`; muting and unmuting in the web app while AirPlay played kept `PLAY_STATE` and the level; OwnTone's slider did not follow the web app's volume; the web UI not watched) | open | open | open |
+| AirPlay (via Music Assistant) | 1.0.0 sha256:f0468c70 2026-12-31 (c12 production, before c13's AirPlay salt fix; Music Assistant 2.11.3, preferred output protocol AirPlay, a silent track: play; Music Assistant's volume 0, 1, 2, 1, 0 read on the speaker as 0, 1, 2, 1, 0 within 0.21 s in `PLAY_STATE`; its mute set the speaker's volume to 0, not muted, and unmute brought 1 back; pause, resume, and stop to standby; then over DLNA play, pause and stop; Music Assistant's log: AirPlay 2, buffered, PTP). Earlier: pass 2026-11-04 (Music Assistant). The sender's slider and mute, with OwnTone 29.4 on the Pi as the AirPlay 2 sender: 0.1.0-alpha.43 sha256:81fccb71 2026-12-23 (a silent track; the sender's volume 0, 10, 20, 10, 0 read on the speaker as 0, 1, 2, 1, 0 within 2.5 s, logged as `volume change` with `origin=airplay`; the sender at 0 (its mute) left the speaker at volume 0, still in `PLAY_STATE`; muting and unmuting in the web app while AirPlay played kept `PLAY_STATE` and the level; OwnTone's slider did not follow the web app's volume; the web UI not watched) | 1.0.0 sha256:6a794817 2026-12-31 (c13 production; Music Assistant 2.11.3, preferred output protocol AirPlay, a silent track: play; Music Assistant's volume 0, 1, 2, 1, 0 read on the speaker as 0, 1, 2, 1, 0 within 0.19 s in `PLAY_STATE`; its mute set the speaker's volume to 0, not muted, and unmute brought 1 back; pause, resume, and stop to standby; then over DLNA play, pause and stop) | 1.0.0 sha256:2a2c6829 2026-12-31 (c13 shell build; Music Assistant 2.11.3, preferred output protocol AirPlay, a silent track: play; Music Assistant's volume 0, 1, 2, 1, 0 read on the speaker as 0, 1, 2, 1, 0 within 0.29 s in `PLAY_STATE`; its mute set the speaker's volume to 0, not muted, and unmute brought 1 back; pause, resume, and stop to standby; then over DLNA play, pause and stop) | 1.0.0 sha256:2a2c6829 2026-12-31 (c13 shell build; Music Assistant 2.11.3, preferred output protocol AirPlay, a silent track: play; Music Assistant's volume 0, 1, 2, 1, 0 read on the speaker as 0, 1, 2, 1, 0 within 0.17 s in `PLAY_STATE`; its mute set the speaker's volume to 0, not muted, and unmute brought 1 back; pause, resume, and stop to standby; then over DLNA play, pause and stop) |
 | Bluetooth | open: rerun on the release candidate, its code changed since. Earlier: pass 0.1.0-alpha.53 sha256:41a55c3f 2026-12-26 (a hand test on the speaker with an iPhone: the web app's volume followed the phone's both ways, pause, next and previous from the phone worked, the speaker went to standby after the phone disconnected, and a second device that connected took over; see the Bluetooth rows of the open table). Earlier: pass 0.1.0-alpha.44 sha256:fb5ea3ef 2026-12-23 (the Pi as the phone, digital silence, volume 3: paired in the window, streamed, volume both ways over AVRCP, reconnected with the window closed) | open: rerun on the release candidate, its code changed since. Earlier: pass 0.1.0-alpha.44 sha256:fb5ea3ef 2026-12-23 (the Pi as the phone, digital silence, volume 3 or muted: paired in the window, streamed, Bluetooth selection gating source and volume, reconnected with the window closed, and volume both ways over AVRCP on a recheck with the Pi's soft volume off; see the Bluetooth rows of the ST10 open table) | n/a (Series I) | open: rerun on the release candidate, the pass names no build. Earlier: pass 2026-11-17 |
 | Bluetooth to Spotify: with a phone playing over Bluetooth, pick the speaker in the Spotify app; the switch has no pops or crackle, and the log has no `audio pcm health` line with owner `SPOTIFY` and `source_realtime_pct` above 100 (two writers on the bus). Then back to Bluetooth, also without pops | open | open | n/a (Series I) | open |
 | Switch to AirPlay, Spotify or Bluetooth from radio, a DLNA track, AUX and a multiroom follow (each by the app or the phone, not the panel); no click or tail of the old source at the switch, and the log has no `audio pcm health` line with `source_realtime_pct` above 100 just after the `source switch` line | open: partial, on 0.1.0-alpha.43 sha256:81fccb71 2026-12-23, silent (OwnTone on the Pi as the AirPlay sender, digital silence): from the radio to AirPlay, started by the sender, `PLAY_STATE` at once and sound on the bus after 1.5 s (`source audio plays` `after_ms=1467`); AirPlay took the sender's volume 0 at the switch; no `audio pcm health` line went above 99 % `source_realtime_pct`, but a `DAC underrun` came at the switch (a possible click). Not in this row but run with it: from Bluetooth to a preset by the app, `PLAY_STATE` after 6.1 s. Still to do: Spotify and Bluetooth from the radio; the switches from a DLNA track, AUX and a multiroom follow; clicks by ear | open | open (Bluetooth n/a, Series I) | open (no AUX) |
@@ -757,26 +757,40 @@ Rules for this table:
 
 ### Music Assistant checks
 
-Music Assistant 2.6.3 ran in Docker on a Raspberry Pi against the ST10, the ST20 and the WLA.
-It found each speaker twice without any setting: as a DLNA renderer and as an AirPlay
-receiver. The record has no date, SoundTap build or capture; it is a historical summary, not
-a pass for a later candidate. AirPlay from Music Assistant has played on the Wireless Link,
-with pause, resume and seek; keeping AirPlay players in sync with each other, and a Music
-Assistant group that mixes SoundTap with other speakers, have no recorded run.
+Music Assistant 2.11.3, a Home Assistant add-on, ran on 2026-12-31 against all four models, on
+the builds the checklist row "AirPlay (via Music Assistant)" names. It found each speaker on its
+own and listed it as one player with three output protocols: AirPlay, Sendspin (over AirPlay)
+and DLNA. Playback method, Playback quality and Streaming mode stayed at their defaults; the
+preferred output protocol was set to AirPlay, then to DLNA, then back to Auto-select.
 
-Measured first, then fixed in the DLNA renderer: GENA eventing (before it, a pause made on the
-speaker showed in Music Assistant about 25 s late), a pause that keeps the source,
+Over AirPlay, a silent track served from the Pi played; Music Assistant's volume 0, 1, 2, 1, 0
+read on the speaker as 0, 1, 2, 1, 0 within 0.15 to 0.29 s, in `PLAY_STATE`; Music Assistant's
+mute set the speaker's volume to 0 without muting it, and unmute brought the volume back; pause,
+resume and stop worked, the stop leaving the speaker in standby. On the WLA, Music Assistant's
+log named AirPlay 2, buffered, with PTP timing; it also logged that the speaker answered none of
+its PTP clock exchanges, while the speaker's pcm health showed the stream reaching the DAC.
+Over DLNA, play, pause and stop worked on the speaker. Music Assistant's own state, read right
+after each step, did not always follow the speaker: over DLNA it still showed playing after the
+speaker paused and stopped (on the ST10, paused after both), and on the ST20 it showed paused
+after an AirPlay resume.
+
+Not run on 2.11: Auto-select playing, seek, next and previous, a SoundTap multiroom group, a
+Music Assistant group, and changes made on the speaker showing in Music Assistant.
+
+Earlier, Music Assistant 2.6.3 ran in Docker on a Raspberry Pi against the ST10, the ST20 and
+the WLA. It found each speaker twice, as a DLNA renderer and as an AirPlay receiver. That record
+has no date, SoundTap build or capture; it is a historical summary, not a pass for a later
+candidate. Measured first, then fixed in the DLNA renderer: GENA eventing (before it, a pause
+made on the speaker showed in Music Assistant about 25 s late), a pause that keeps the source,
 `SetNextAVTransportURI` for Music Assistant without flow mode, concurrent NOTIFYs, a running
-`RelTime`, the DIDL's artist and cover, and FLAC in the rootfs's ffmpeg.
-
-With flow mode on and FLAC output, all three speakers passed the same twelve checks: play and
-the progress bar running; pause, resume and seek; next and previous; volume, mute and unmute
-from Music Assistant; a volume change and a stop made on the speaker showing in Music
-Assistant. Playing to a SoundTap multiroom leader made its followers play along.
-
-Not working in that run: with flow mode off, about 2 s of silence between tracks and no seek;
-in flow mode the speaker shows "Music Assistant" instead of the track; after a speaker restart,
-Music Assistant can keep a player it cannot control.
+`RelTime`, the DIDL's artist and cover, and FLAC in the rootfs's ffmpeg. With 2.6.3's flow mode
+on and FLAC output, all three speakers passed the same twelve checks: play and the progress bar
+running; pause, resume and seek; next and previous; volume, mute and unmute from Music
+Assistant; a volume change and a stop made on the speaker showing in Music Assistant. Playing to
+a SoundTap multiroom leader made its followers play along. Not working in that run: with flow
+mode off, about 2 s of silence between tracks and no seek; in flow mode the speaker showed
+"Music Assistant" instead of the track; after a speaker restart, Music Assistant could keep a
+player it could not control.
 
 ## Checks before the first release
 
