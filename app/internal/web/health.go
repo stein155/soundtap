@@ -4,7 +4,6 @@
 package web
 
 import (
-	"bufio"
 	"cmp"
 	"context"
 	"fmt"
@@ -515,52 +514,18 @@ func (c *healthCache) get(ctx context.Context, collect func(context.Context) hea
 
 // readMeminfo parses MemTotal/MemAvailable (kB) out of /proc/meminfo. A kernel too
 // old for MemAvailable falls back to MemFree, which understates what is reclaimable
-// but never overstates it.
+// but never overstates it. Whether the line was there, not whether it is non-zero:
+// MemAvailable 0 is real (the box is out of memory), and replacing it with MemFree hid
+// exactly that.
 func readMeminfo(path string) memUsage {
-	file, err := os.Open(path)
-	if err != nil {
-		return memUsage{}
-	}
-	defer func() { _ = file.Close() }()
+	_, fields := statusFields(path)
 
-	var (
-		usage memUsage
-		free  uint64
-	)
-	// Whether the line was there, not whether it is non-zero: MemAvailable 0 is real (the
-	// box is out of memory), and replacing it with MemFree hid exactly that.
-	haveAvailable := false
-
-	sc := bufio.NewScanner(file)
-	for sc.Scan() {
-		key, rest, ok := strings.Cut(sc.Text(), ":")
-		if !ok {
-			continue
-		}
-
-		kibibytes, err := strconv.ParseUint(strings.TrimSuffix(strings.TrimSpace(rest), " kB"), 10, 64)
-		if err != nil {
-			continue
-		}
-
-		switch key {
-		case "MemTotal":
-			usage.TotalBytes = kibibytes * bytesPerKiB
-		case "MemAvailable":
-			usage.AvailableBytes = kibibytes * bytesPerKiB
-			haveAvailable = true
-		case "MemFree":
-			free = kibibytes * bytesPerKiB
-		default:
-			// Anything else needs nothing here.
-		}
+	available, ok := fields["MemAvailable"]
+	if !ok {
+		available = fields["MemFree"]
 	}
 
-	if !haveAvailable {
-		usage.AvailableBytes = free
-	}
-
-	return usage
+	return memUsage{TotalBytes: fields["MemTotal"], AvailableBytes: available}
 }
 
 // countProcesses counts the numeric entries in /proc. Zero means "could not tell".

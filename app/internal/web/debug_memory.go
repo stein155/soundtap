@@ -20,7 +20,7 @@ var memoryKeys = []string{ //nolint:gochecknoglobals // a fixed list, read only
 	"MemFree", "MemAvailable", "Cached", "Shmem", "AnonPages", "Slab", "SUnreclaim", "KernelStack", "PageTables",
 }
 
-// processListMin is the smallest resident size a process needs to be listed.
+// processListMin is the resident size a process must exceed to be listed.
 const processListMin = 1 << 20
 
 // memoryUse is the "memory use" section of the support bundle: the meminfo lines above,
@@ -29,6 +29,12 @@ const processListMin = 1 << 20
 // memory. Only names and sizes: no command line, no path. It is read before the rest of the
 // bundle is made, so the bundle does not measure itself.
 func memoryUse(proc string) string {
+	// The Go numbers first, before this section's own reads add to the heap.
+	var stats runtime.MemStats
+
+	runtime.ReadMemStats(&stats)
+	goroutines := runtime.NumGoroutine()
+
 	var out strings.Builder
 
 	out.WriteString("\n== memory use ==\n")
@@ -49,12 +55,9 @@ func memoryUse(proc string) string {
 			p.name, humanBytes(p.rss), humanBytes(p.anon), humanBytes(p.peak))
 	}
 
-	var stats runtime.MemStats
-
-	runtime.ReadMemStats(&stats)
 	fmt.Fprintf(&out, "go heap    : in use %s, idle %s, released %s, stacks %s, goroutines %d\n",
 		humanBytes(stats.HeapInuse), humanBytes(stats.HeapIdle), humanBytes(stats.HeapReleased),
-		humanBytes(stats.StackInuse), runtime.NumGoroutine())
+		humanBytes(stats.StackInuse), goroutines)
 
 	return out.String()
 }
@@ -78,7 +81,7 @@ func bigProcesses(proc string) []processMemory {
 		}
 
 		name, fields := statusFields(filepath.Join(proc, entry.Name(), "status"))
-		if fields["VmRSS"] < processListMin {
+		if fields["VmRSS"] <= processListMin {
 			continue // also a kernel thread, which has no VmRSS, and a process that is gone
 		}
 
