@@ -23,14 +23,15 @@ class IgnoreCvesTest(unittest.TestCase):
     """ignore_cves.py reads every reason and holds the checkable ones."""
 
     def check(self, mk: str, fragment: str = FRAGMENT, defconfig: str = DEFCONFIG,
-              kernel_config: str | None = None, files: dict[str, str] | None = None) -> list[str]:
+              kernel_config: str | None = None, files: dict[str, str] | None = None,
+              buildroot_config: str | None = None) -> list[str]:
         """Write a fake tree with mk as os/ignore-cves.mk and return the problems found in it."""
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for name, text in {"os/ignore-cves.mk": mk, "os/configs/soundtap_defconfig": defconfig,
                            "os/board/image/linux.fragment": fragment, **(files or {})}.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(text)
-        return ignore_cves.problems(root, kernel_config)
+        return ignore_cves.problems(root, kernel_config, buildroot_config)
 
     def test_the_repository_gives_every_entry_a_reason_that_holds(self) -> None:
         """Every entry in the repository has a reason that holds."""
@@ -133,6 +134,14 @@ class IgnoreCvesTest(unittest.TestCase):
         self.assertEqual(len(found), 2, found)
         self.assertIn("sets BR2_PACKAGE_UTIL_LINUX=y", found[0])
         self.assertIn("os/package/snap/Config.in selects BR2_PACKAGE_BOOST_JSON", found[1])
+
+    def test_a_buildroot_option_off_must_be_off_in_the_built_configuration(self) -> None:
+        """A Buildroot package of the build that selects the option, or a default, turns it on: the built .config says so."""
+        mk = "UTIL_LINUX_IGNORE_CVES += CVE-2026-1004 # BR2_PACKAGE_UTIL_LINUX_LIBBLKID off\n"
+        self.assertEqual(self.check(mk, buildroot_config="# BR2_PACKAGE_UTIL_LINUX_LIBBLKID is not set\n"), [])
+        found = self.check(mk, buildroot_config="BR2_PACKAGE_E2FSPROGS=y\nBR2_PACKAGE_UTIL_LINUX_LIBBLKID=y\n")
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("the built Buildroot configuration has BR2_PACKAGE_UTIL_LINUX_LIBBLKID=y", found[0])
 
     def test_an_ffmpeg_library_reason_needs_its_disable_option(self) -> None:
         """An FFmpeg library named not built must be one soundtap-ffmpeg.mk disables."""
