@@ -939,9 +939,13 @@ func (s *session) volumeInfo(ctx context.Context, frame []byte) {
 			break
 		}
 
+		// The window runs from the last level taken over; the level and mute to put back are
+		// the ones from before the first level of the run.
 		if s.followedAt == 0 || s.since(s.followedAt) >= lpmPowerOffUndo {
-			s.followedAt, s.followedVolume, s.followedMuted = s.mono(), status.Volume, status.Muted
+			s.followedVolume, s.followedMuted = status.Volume, status.Muted
 		}
+
+		s.followedAt = s.mono()
 
 		s.fromLPM.Store(int64(level))
 		// The processor plays it unmuted, also a lower level.

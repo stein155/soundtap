@@ -1275,6 +1275,41 @@ func TestStandbyPickUndoesTheLevelJustBefore(t *testing.T) {
 	}
 }
 
+// The window runs from the last level taken over, not the first: with 3 taken over 80 ms
+// before 10 and the standby pick 30 ms after 10, the owner's level still comes back.
+func TestStandbyPickUndoesFromTheLastLevel(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	spk := speakerstate.New()
+	sess := newTestSession(t, spk, func(string, []byte) {})
+	sess.base = sess.base.Add(-time.Second) // room to date followedAt back
+
+	spk.ApplyKey("POWER")
+
+	_ = spk.SetVolume(ctx, 21)
+
+	for i, level := range []uint32{3, 10} {
+		if i > 0 {
+			sess.base = sess.base.Add(-80 * time.Millisecond) // 3 was taken over 80 ms ago
+		}
+
+		report := make([]byte, lpmFrameLen)
+		binary.BigEndian.PutUint32(report[lpmPayloadAt:], level)
+		sess.volumeInfo(ctx, report)
+	}
+
+	sess.base = sess.base.Add(-30 * time.Millisecond) // the pick, 30 ms after 10
+
+	pick := lpmFrame(lpmProcessor, lpmActivate, nil)
+	binary.BigEndian.PutUint32(pick[lpmPayloadAt:], lpmSourceStandby)
+	sess.picked(ctx, pick)
+
+	if got := spk.StatusSnapshot(); !got.Standby || got.Volume != 21 || got.Muted {
+		t.Fatalf("standby %v volume %d muted %v, want standby at 21 unmuted", got.Standby, got.Volume, got.Muted)
+	}
+}
+
 // The bar's remote unmutes at a level lower than SoundTap's: the processor plays it
 // unmuted, so SoundTap follows the level and the unmute, though SetVolume alone keeps a
 // mute on a lower level.
