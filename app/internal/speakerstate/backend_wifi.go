@@ -32,6 +32,12 @@ const scanBusyWait = 6 * time.Second
 // so iw would wait for ever: past this, the results are read with "scan dump".
 const iwScanWait = 20 * time.Second
 
+// iwSeenSlack is how much older than the survey itself a BSS in iw's answer may be and still
+// count as heard by it: iw prints the kernel's whole cache, which keeps a BSS for 30 s after
+// it was last heard, so a network switched off stayed listed for up to about 40 s and an older
+// entry of a network, stronger and with the security it had before, could win its name.
+const iwSeenSlack = time.Second
+
 // Waits: wpa_supplicant gets wpaTimeout to answer; a busy radio is asked again every
 // scanRetryStep.
 const (
@@ -90,8 +96,10 @@ func (s *Speaker) ScanWifi(ctx context.Context) ([]speaker.WifiNetwork, error) {
 
 	const iface = "wlan0"
 
+	// nil when iw listed nothing; empty when all it listed was older than the survey, which
+	// the tables below would list again.
 	networks, err := iwScan(ctx, iface, cmp.Or(s.iwScanWait, iwScanWait))
-	if err == nil && len(networks) != 0 {
+	if err == nil && networks != nil {
 		return networks, nil
 	}
 	// What wpa_supplicant last saw is next, then the scan the Wi-Fi manager captured before
@@ -132,6 +140,7 @@ func iwScan(ctx context.Context, iface string, wait time.Duration) ([]speaker.Wi
 	for {
 		var stderr bytes.Buffer
 
+		start := time.Now()
 		attempt, cancel := context.WithTimeout(ctx, wait)
 		cmd := exec.CommandContext(attempt, "iw", "dev", iface, "scan")
 		childproc.NetTool(cmd)
@@ -146,7 +155,18 @@ func iwScan(ctx context.Context, iface string, wait time.Duration) ([]speaker.Wi
 		}
 
 		if err == nil {
-			return parseIWScan(string(out)), nil
+			// After "scan dump" start is iwScanWait old, so nearly the whole cache passes:
+			// the survey's end is not known there.
+			maxAge := time.Since(start) + iwSeenSlack
+			found := iwNetworks(string(out))
+
+			if len(found) == 0 {
+				return nil, nil
+			}
+
+			heard := slices.DeleteFunc(found, func(n iwNetwork) bool { return n.age > maxAge && !n.joined })
+
+			return strongestPerSSID(heard), nil
 		}
 
 		if !strings.Contains(stderr.String(), "busy") || time.Now().After(deadline) {
@@ -206,12 +226,16 @@ func qualityToken(quality int) string {
 }
 
 // iwNetwork is one BSS in the output of iw scan: secure when it has Privacy or a WPA or RSN
-// element, wpa when it has one of those elements (secure without it is WEP).
+// element, wpa when it has one of those elements (secure without it is WEP); age is its
+// "last seen" (0 without that line), joined whether the station is associated with it, which
+// the kernel keeps without refreshing its "last seen" when the driver filters beacons.
 type iwNetwork struct {
 	ssid   string
 	dbm    int
 	secure bool
 	wpa    bool
+	joined bool
+	age    time.Duration
 }
 
 func parseIWScan(out string) []speaker.WifiNetwork {
@@ -239,29 +263,42 @@ func iwNetworks(out string) []iwNetwork {
 	for line := range strings.SplitSeq(out, "\n") {
 		// Only the indentation goes: SSID bytes are significant.
 		field := strings.TrimLeft(strings.TrimRight(line, "\r"), " \t")
-		switch {
-		case strings.HasPrefix(field, "BSS "):
+		if strings.HasPrefix(field, "BSS ") {
 			flush()
 
-			current = &iwNetwork{}
-		case current != nil && strings.HasPrefix(field, "SSID: "):
-			current.ssid = unescapeIW(strings.TrimPrefix(field, "SSID: "))
-		case current != nil && strings.HasPrefix(field, "signal: "):
-			value := strings.Fields(strings.TrimPrefix(field, "signal: "))
-			if len(value) != 0 {
-				level, _ := strconv.ParseFloat(value[0], 64)
-				current.dbm = int(level)
-			}
-		case current != nil && iwSecurityLine(field):
-			current.secure = true
-			current.wpa = current.wpa || strings.HasPrefix(field, "RSN:") || strings.HasPrefix(field, "WPA:")
-		default: // a line this does not read
+			current = &iwNetwork{joined: strings.HasSuffix(field, "-- associated")}
+		} else if current != nil {
+			current.read(field)
 		}
 	}
 
 	flush()
 
 	return found
+}
+
+// read takes one line of the BSS.
+func (n *iwNetwork) read(field string) {
+	switch {
+	case strings.HasPrefix(field, "SSID: "):
+		n.ssid = unescapeIW(strings.TrimPrefix(field, "SSID: "))
+	case strings.HasPrefix(field, "signal: "):
+		value := strings.Fields(strings.TrimPrefix(field, "signal: "))
+		if len(value) != 0 {
+			level, _ := strconv.ParseFloat(value[0], 64)
+			n.dbm = int(level)
+		}
+	case strings.HasPrefix(field, "last seen: ") && strings.HasSuffix(field, " ms ago"):
+		// not the "last seen: 123.456s [boottime]" line newer iw prints too
+		ms, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(field, "last seen: "), " ms ago"))
+		if err == nil {
+			n.age = time.Duration(ms) * time.Millisecond
+		}
+	case iwSecurityLine(field):
+		n.secure = true
+		n.wpa = n.wpa || strings.HasPrefix(field, "RSN:") || strings.HasPrefix(field, "WPA:")
+	default: // a line this does not read
+	}
 }
 
 // strongestPerSSID keeps one entry per network name, strongest first.

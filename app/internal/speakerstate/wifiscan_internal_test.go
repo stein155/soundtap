@@ -292,6 +292,56 @@ func TestScanWifiReadsTheResultsWhenIwMissesTheEnd(t *testing.T) {
 	}
 }
 
+// iw prints the kernel's whole cache, which keeps a BSS 30 s after it was last heard: a
+// network switched off, and an older entry of a network with its former security, stronger
+// than the one this survey heard, must not be listed.
+//
+//nolint:paralleltest // fakeTools sets PATH.
+func TestScanWifiListsOnlyWhatTheSurveyHeard(t *testing.T) {
+	fakeTools(t, map[string]string{
+		"iw": "printf '" +
+			"BSS 02:00:00:00:00:01(on wlan0)\\n\\tlast seen: 30000 ms ago\\n" +
+			"\\tsignal: -40.00 dBm\\n\\tSSID: Home\\n" +
+			"BSS 02:00:00:00:00:02(on wlan0)\\n\\tlast seen: 20 ms ago\\n" +
+			"\\tsignal: -70.00 dBm\\n\\tSSID: Home\\n\\tRSN:\\n" +
+			"BSS 02:00:00:00:00:03(on wlan0)\\n\\tlast seen: 18700 ms ago\\n" +
+			"\\tsignal: -50.00 dBm\\n\\tSSID: Gone\\n" +
+			"BSS 02:00:00:00:00:04(on wlan0)\\n\\tsignal: -60.00 dBm\\n\\tSSID: Neighbour\\n" +
+			"BSS 02:00:00:00:00:05(on wlan0) -- associated\\n\\tlast seen: 60000 ms ago\\n" +
+			"\\tsignal: -80.00 dBm\\n\\tSSID: Joined\\n'",
+	})
+
+	nets, err := New().ScanWifi(context.Background())
+	if err != nil || len(nets) != 3 || nets[0].SSID != "Neighbour" || nets[1].SSID != "Home" || !nets[1].Secure ||
+		nets[2].SSID != "Joined" {
+		t.Fatalf("scan = %+v, %v; want Neighbour without a last seen, Home secured as heard now, and Joined", nets, err)
+	}
+
+	// all of it older than the survey: nothing, not the older tables
+	fakeTools(t, map[string]string{
+		"iw": "printf 'BSS 02:00:00:00:00:03(on wlan0)\\n\\tlast seen: 18700 ms ago\\n\\tSSID: Gone\\n'",
+	})
+
+	spk := New()
+	dir := t.TempDir()
+	spk.wifiFiles.wpaPath, spk.wifiFiles.scanCache = filepath.Join(dir, "none"), filepath.Join(dir, "scan")
+
+	err = os.WriteFile(spk.wifiFiles.scanCache, []byte("BSS 02:00:00:00:00:03(on wlan0)\n\tSSID: Gone\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	nets, err = spk.ScanWifi(context.Background())
+	if err != nil || len(nets) != 0 {
+		t.Fatalf("scan = %+v, %v; want nothing", nets, err)
+	}
+
+	// the scan the Wi-Fi manager captured keeps everything: its ages count from the capture
+	if got := parseIWScan("BSS 02:00:00:00:00:03(on wlan0)\n\tlast seen: 18700 ms ago\n\tSSID: Gone\n"); len(got) != 1 {
+		t.Fatalf("cached scan = %+v; want Gone", got)
+	}
+}
+
 //nolint:paralleltest // fakeTools sets PATH.
 func TestScanWifiFallsBackToTheTable(t *testing.T) {
 	fakeTools(t, map[string]string{
