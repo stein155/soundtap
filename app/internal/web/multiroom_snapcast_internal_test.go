@@ -269,7 +269,7 @@ func TestMultiroomReportsLatencyAndLastSeen(t *testing.T) {
 }
 
 // A follower's list is its own snapserver's; its own row names the leader whose list is
-// the group it plays in, and no other row does (the Pi bench, 2026-11-28).
+// the group it plays in, and no other row does (the test computer, 2026-11-28).
 func TestMultiroomFollowerNamesItsLeader(t *testing.T) {
 	t.Parallel()
 
