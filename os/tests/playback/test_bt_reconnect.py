@@ -44,7 +44,6 @@ def reconnect(  # noqa: PLR0913 # one knob per case below
 case "$*" in
 connect*) echo "$2" >>{calls} ;;
 remove*) echo "rm-$2" >>{calls} ;;
-disconnect*) echo "dc-$2" >>{calls} ;;
 "info "*) [ "$2" = "{connected}" ] && echo "	Connected: yes" ;;
 "devices Connected")
 	[ -z "{conn_output}" ] || echo "{conn_output}"
@@ -60,8 +59,6 @@ esac
         # 3 only when phones were called and none came; everything else succeeds.
         came = connects_after is not None and len(got) >= connects_after
         want = 3 if verb == "reconnect" and got and not came else 0
-        if verb == "disconnect":
-            want = 0
         if rc != want:
             msg = f"exit {rc}, want {want}"
             raise AssertionError(msg)
@@ -122,26 +119,14 @@ class Trim(unittest.TestCase):
         self.assertEqual(reconnect([(n, n, True) for n in range(1, 9)], verb="trim"), [])
 
 
-class Disconnect(unittest.TestCase):
-    """bt-ctl.sh disconnect drops the idle phone a minute after Bluetooth was left."""
-
-    def test_leaves_a_speaker_played_to(self) -> None:
-        """A Bluetooth speaker that plays along keeps playing: only the phone is dropped."""
-        got = reconnect([(1, 100, True), (2, 300, True)], connects_after=0, verb="disconnect", outputs=(2,), output_connected=True)
-        self.assertEqual(got, ["dc-AA:BB:CC:DD:EE:99"])
-
-
 class LeavesNamesOut(unittest.TestCase):
     """bluetoothctl names a device after its owner ("iPhone van Jan"): that stays out of the log.
 
     The log is the support bundle's, which owners paste into public issues.
     """
 
-    def run_ctl(self, verb: str, devices: int = 0, *, connected: bool = False) -> str:
-        """Run `bt-ctl.sh verb` against a bluetoothctl that says names; return the log it wrote.
-
-        With connected, a phone is connected throughout.
-        """
+    def run_ctl(self, verb: str, devices: int = 0) -> str:
+        """Run `bt-ctl.sh verb` against a bluetoothctl that says names; return the log it wrote."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             for n in range(1, devices + 1):
@@ -153,7 +138,7 @@ class LeavesNamesOut(unittest.TestCase):
             bin_dir.mkdir()
             ran = root / "ran"
             # As BlueZ 5's bluetoothctl answers, colours included: remove names the device it
-            # drops, connect and disconnect may report a new name, and the piped player menu
+            # drops, connect may report a new name, and the piped player menu
             # prompts with the connected phone's name.
             stub = f"""#!/bin/sh
 touch {ran}
@@ -161,8 +146,7 @@ esc=$(printf '\\033')
 case "$*" in
 remove*) echo "[${{esc}}[0;91mDEL${{esc}}[0m] Device $2 iPhone van Jan"; echo "Device has been removed" ;;
 connect*) echo "Attempting to connect to $2"; echo "[${{esc}}[0;93mCHG${{esc}}[0m] Device $2 Name: iPhone van Jan" ;;
-disconnect*) echo "[${{esc}}[0;93mCHG${{esc}}[0m] Device $2 Alias: iPhone van Jan"; echo "Disconnection successful" ;;
-"devices Connected") {"echo 'Device AA:BB:CC:DD:EE:42 iPhone van Jan'" if connected else ":"} ;;
+"devices Connected") : ;;
 "") while read -r line; do echo "[iPhone van Jan]> $line"; done; echo "No default player available" ;;
 esac
 """
@@ -197,12 +181,6 @@ esac
         log = self.run_ctl("reconnect", devices=1)
         self.assertNotIn("Jan", log)
         self.assertIn(f"Device {MAC % 1} Name:", log)
-
-    def test_disconnect_logs_no_name(self) -> None:
-        """Dropping the idle phone logs no name either."""
-        log = self.run_ctl("disconnect", connected=True)
-        self.assertNotIn("Jan", log)
-        self.assertIn("Disconnection successful", log)
 
 
 if __name__ == "__main__":

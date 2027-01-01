@@ -7,6 +7,15 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Security
+
+- The speaker's Linux kernel moves to 6.12.124, the newest 6.12 release, with the upstream fixes
+  of 6.12.122 to 6.12.124. The three fixes 1.0.0 took from those releases on their own (Wi-Fi
+  frames and network error messages) are now part of the kernel itself.
+### Fixed
+
+- Bluetooth: a minute after the speaker left Bluetooth, the phone that was connected then is disconnected, also when a second phone connected in that minute. Before, the second phone kept the first one connected as well.
+
 ## [v1.0.0] - 2027-01-02
 
 ### What this release is
