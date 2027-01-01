@@ -22,6 +22,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   the network card never took, no longer reports a wrong password: it ends as a timeout, which
   the speaker reports as refused. This changes the network card's image, so the update on a
   SoundTouch 20 takes longer.
+- The Wi-Fi list no longer shows a network that was switched off up to about 40 s ago, or a
+  network with the security it had before: it holds only what the scan just heard.
 
 ## [v1.0.0] - 2027-01-02
 
