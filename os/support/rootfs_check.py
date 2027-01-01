@@ -237,6 +237,16 @@ def table(path: Path) -> dict[str, list[str]]:
     return {row[0]: row for row in rows}
 
 
+def validate_bluez_policy(root: Path, soundtapd_policy: str) -> None:
+    """Check only root and the users allowed by name may call BlueZ on the system bus."""
+    # BlueZ's own bluetooth.conf lets every user call org.bluez; ours takes that back.
+    if not re.search(r'<policy context="default">\s*<deny send_destination="org\.bluez"/>', soundtapd_policy):
+        fail("the D-Bus policy lets every user call BlueZ")
+    # The deny holds only if BlueZ's file is read first: from /usr/share, not beside ours.
+    if (root / "etc/dbus-1/system.d/bluetooth.conf").exists():
+        fail("BlueZ's D-Bus policy sits in /etc, where it may be read after ours")
+
+
 def validate_soundtapd_user(root: str | Path, accounts: str | Path | None = None) -> None:
     """Check soundtapd runs as its own user, started by soundtap-root (ADR 0066), and nothing else starts it.
 
@@ -262,9 +272,7 @@ def validate_soundtapd_user(root: str | Path, accounts: str | Path | None = None
     policy = root / "etc/dbus-1/system.d/soundtapd.conf"
     if not policy.is_file() or '<policy user="soundtapd">' not in policy.read_text():
         fail("no D-Bus policy for the soundtapd user")
-    # BlueZ's own bluetooth.conf lets every user call org.bluez; ours takes that back.
-    if not re.search(r'<policy context="default">\s*<deny send_destination="org\.bluez"/>', policy.read_text()):
-        fail("the D-Bus policy lets every user call BlueZ")
+    validate_bluez_policy(root, policy.read_text())
     policy = root / "etc/dbus-1/system.d/bluealsa-user.conf"
     if not policy.is_file() or '<policy user="bluealsa">' not in policy.read_text():
         fail("no D-Bus policy for the bluealsa user")
