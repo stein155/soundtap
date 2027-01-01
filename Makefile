@@ -284,8 +284,18 @@ legal-info-build: configure
 sbom: builder
 	$(IN_BUILDER) make sbom-build
 
+# The image takes the C library from the external toolchain, whose package names no version
+# or CPE, so the SBOM would leave musl out of `make os-cves`. The toolchain's own configuration
+# has Buildroot's musl package, with its version, CPE, patches and ignored CVEs: its entry goes
+# into the image's show-info before the SBOM is written.
+TOOLCHAIN_INFO := $(ROOT)/output/toolchain-info
 sbom-build: configure spdx-schema
 	@$(BUILDROOT_MAKE) -s --no-print-directory show-info >"$(OUTPUT)/show-info.json"
+	@$(MAKE) -s -C "$(BUILDROOT)" O="$(TOOLCHAIN_INFO)" BR2_EXTERNAL="$(BR2_EXTERNAL)" soundtap_toolchain_defconfig >/dev/null
+	@$(MAKE) -s -C "$(BUILDROOT)" O="$(TOOLCHAIN_INFO)" BR2_EXTERNAL="$(BR2_EXTERNAL)" --no-print-directory show-info \
+		>"$(TOOLCHAIN_INFO)/show-info.json"
+	@python3 -c 'import json, sys; i, t = (json.load(open(p)) for p in sys.argv[1:]); i["musl"] = dict(t["musl"], dependencies=[]); json.dump(i, open(sys.argv[1], "w"))' \
+		"$(OUTPUT)/show-info.json" "$(TOOLCHAIN_INFO)/show-info.json"
 	@"$(BUILDROOT)/utils/generate-cyclonedx" --cdx-version $(CDX_VERSION) -i "$(OUTPUT)/show-info.json" >"$(OUTPUT)/sbom.cdx.json.part"
 	@mv "$(OUTPUT)/sbom.cdx.json.part" "$(OUTPUT)/sbom.cdx.json"
 

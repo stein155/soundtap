@@ -8,7 +8,7 @@
 
 Reads the CycloneDX SBOM `make legal-info` writes and asks the NVD API 2.0 for the CVEs of
 each shipped package's CPE: every target package, plus the host packages in SHIPPED_HOST,
-whose output goes onto the speaker. Other host packages only build the image. Shipped
+whose output goes onto the speaker, and the C library LIBC, which must be there. Other host packages only build the image. Shipped
 packages without a CPE are listed as not checked. CVEs Buildroot marks as ignored for a
 package (<PKG>_IGNORE_CVES, listed in the SBOM's `vulnerabilities`) are cleared and printed
 apart.
@@ -69,6 +69,9 @@ KERNEL_CNA = "416baaa9-dc9f-4396-8d5f-8c081fb06d67"
 
 # Host packages whose output the STU installs: SPL and U-Boot, and the ST20's BCO image.
 SHIPPED_HOST = ("soundtap-bootloaders", "soundtap-bco-app")
+# The C library every program on the speaker links. It comes with the external toolchain, whose
+# package names none, so `make sbom` adds it from the toolchain's own configuration.
+LIBC = "musl"
 
 # A JSON object as json.load returns it, and an NVD lookup: one page for a CPE from an index.
 Json = dict[str, object]
@@ -107,6 +110,9 @@ def shipped(sbom: object) -> list[Json]:
     missing = [name for name in SHIPPED_HOST if name not in hosts]
     if missing:
         msg = f"SBOM lacks the shipped host packages {', '.join(missing)}"
+        raise MalformedSbomError(msg)
+    if not any(comp.get("name") == LIBC and comp.get("cpe") for comp in targets):
+        msg = f"SBOM lacks the C library {LIBC} with a CPE"
         raise MalformedSbomError(msg)
     return targets + list(hosts.values())
 
