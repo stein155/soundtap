@@ -492,6 +492,8 @@ n=$(cat "$STATE/ntpd" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$STATE/n
             "policy for the bluealsa": lambda r: (r / "etc/dbus-1/system.d/bluealsa-user.conf").unlink(),
             "every user call BlueZ": lambda r: (r / "etc/dbus-1/system.d/soundtapd.conf").write_text(
                 '<busconfig><policy user="soundtapd"></policy></busconfig>\n'),
+            "may be read after ours": lambda r: (r / "etc/dbus-1/system.d/bluetooth.conf").write_text(
+                '<busconfig><policy context="default"><allow send_destination="org.bluez"/></policy></busconfig>\n'),
             "other than through": lambda r: (r / "etc/init.d/soundtap").write_bytes(
                 (r / "etc/init.d/soundtap").read_bytes() + b'"${SOUNDTAPD_BIN}" -home /mnt/nv/soundtap &\n'),
             "not started before": lambda r: (r / "etc/init.d/soundtap").write_bytes(
