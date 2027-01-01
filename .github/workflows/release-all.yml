@@ -29,7 +29,7 @@ name: Release all
 #   store       store.yml: the release's Windows MSIX to the Microsoft Store, after the publish;
 #               without the microsoft-store environment's credentials it submits nothing
 # An alpha runs all of it. A release (X.Y.Z) stops after the draft: its hardware reports come
-# from the soak of that very candidate, so sign.yml refuses until releases/vX.Y.Z is on main
+# from the tests of that very candidate, so sign.yml refuses until releases/vX.Y.Z is on main
 # (RELEASING.md, Steps 5 and 7); then sign.yml with publish finishes it.
 # A release's app goes to the open test by a dispatch of play.yml after its publish, and to the
 # Microsoft Store by a dispatch of store.yml.
@@ -85,7 +85,7 @@ jobs:
         run: python3 tools/release/release_guard.py "$TAG"
       - name: README screenshots were made from this commit's web UI
         run: python3 tools/release/screenshots.py check "$GITHUB_SHA"
-      # The per-model hardware reports belong to a release, whose candidate the soak tests;
+      # The per-model hardware reports belong to a release, whose candidate the bench speakers test;
       # an alpha is published before its hardware approval (ADR 0140). Said here, plainly,
       # so nobody reads a green preflight as a hardware pass.
       - name: Hardware reports
