@@ -92,8 +92,9 @@ type Hooks struct {
 	// PhoneChanged runs when an AVRCP status comes from another phone than the last one,
 	// before PlayerStatus hears that status.
 	PhoneChanged func()
-	// PhoneConnected runs when a phone's link comes up, a phone coming back included.
-	PhoneConnected func()
+	// PhoneConnected runs when a phone's link comes up, a phone coming back included, with
+	// that phone's device.
+	PhoneConnected func(phone dbus.ObjectPath)
 	// PhoneStarted runs, whatever the source, when a phone's AVRCP player turns from paused
 	// or stopped to playing: someone started it. A player's first status is no start, except
 	// the first status of a phone whose link just came up: a phone that connects, or comes
@@ -299,6 +300,39 @@ func (a *Agent) Clear(ctx context.Context) (int, error) {
 	a.log.Info("bluetooth pairings cleared", "removed", removed, "failed", len(errs))
 
 	return removed, errors.Join(errs...)
+}
+
+// DropIdle disconnects every connected phone but those in keep: Bluetooth was left a minute
+// ago, and stock drops an idle link then. A phone that connected since is no idle one
+// (followBluetooth). An output is this speaker's own link (ADR 0154) and stays.
+func (a *Agent) DropIdle(ctx context.Context, keep []dbus.ObjectPath) error {
+	a.mu.Lock()
+	conn := a.conn
+	a.mu.Unlock()
+
+	if conn == nil {
+		return ErrNotRunning
+	}
+
+	devs, err := devices(ctx, conn)
+	if err != nil {
+		return err
+	}
+
+	var errs []error
+
+	for _, d := range devs {
+		if !d.connected || a.isOutput(d.path) || slices.Contains(keep, d.path) {
+			continue
+		}
+
+		_, err := conn.Call(ctx, service, d.path, deviceIface, "Disconnect")
+		if err != nil {
+			errs = append(errs, err)
+		}
+	}
+
+	return errors.Join(errs...)
 }
 
 // expectingLocked reports whether device is the output being paired. The caller holds mu.
@@ -750,8 +784,8 @@ func audioProfile(uuid string) bool {
 }
 
 type device struct {
-	path            dbus.ObjectPath
-	paired, trusted bool
+	path                       dbus.ObjectPath
+	paired, trusted, connected bool
 }
 
 // managedObjects is ObjectManager.GetManagedObjects' answer: per object path, per
@@ -780,7 +814,10 @@ func devices(ctx context.Context, conn *sysbus.Conn) ([]device, error) {
 	var devs []device
 
 	eachOnAdapter(objs, deviceIface, func(path dbus.ObjectPath, props map[string]dbus.Variant) {
-		devs = append(devs, device{path: path, paired: isTrue(props["Paired"]), trusted: isTrue(props["Trusted"])})
+		devs = append(devs, device{
+			path: path, paired: isTrue(props["Paired"]), trusted: isTrue(props["Trusted"]),
+			connected: isTrue(props["Connected"]),
+		})
 	})
 
 	return devs, nil
@@ -897,7 +934,7 @@ func (a *Agent) deviceConnectionChanged(path dbus.ObjectPath, changed map[string
 		}
 
 		if a.hooks.PhoneConnected != nil && !a.isOutput(path) {
-			a.hooks.PhoneConnected()
+			a.hooks.PhoneConnected(path)
 		}
 
 		return
