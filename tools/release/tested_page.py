@@ -8,12 +8,15 @@ The page is generated from the release checklist in docs/hardware/hardware-test.
 release_approval.py's own parser and pass rules; never edit it by hand. Each checklist row gets
 a plain title and a subject in TITLES below, keyed by the row's first column or its start. A row
 without a title, or a title without a row, fails with the row named. A row that applies to no
-speaker (every cell n/a) is left off the page.
+speaker (every cell n/a) is left off the page. A cell the approval takes as passed but that says
+its limit was not met and was accepted ("accepted on <date>" or "accepted by decision of <date>")
+gets its own mark and is not counted as passed.
 
     tested_page.py           write the page
     tested_page.py --check   exit 1 when the page is not what the checklist gives
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -24,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs/hardware/tested.md"
 RELEASE = "1.0.0"
 MODELS = ("Wireless Link", "SoundTouch 10", "SoundTouch 20", "SoundTouch 300")  # the checklist's column order
-MARK = {"passed": "✅", "open": "⬜", "not tested": "⬜", "n/a": "\N{EN DASH}"}
+MARK = {"passed": "✅", "accepted": "🟡", "open": "⬜", "not tested": "⬜", "n/a": "\N{EN DASH}"}
+ACCEPTED = re.compile(r"\baccepted (?:on|by (?:the )?decision of) \d{4}-\d{2}-\d{2}")
 
 # Subject, then (the checklist row's first column, title) per row, in page order. A key that ends
 # in "..." matches every row that starts with the rest of it; any other key matches one row exactly.
@@ -132,7 +136,8 @@ def match(text: str, titles: tuple = TITLES) -> dict[str, list[str]]:
         if len(values) != len(MODELS) or row in rows:
             msg = f"checklist row '{row[:80]}' has {len(values)} model cells or appears twice"
             raise ValueError(msg)
-        rows[row] = ra.row_states(values, row)
+        rows[row] = ["accepted" if state == "passed" and ACCEPTED.search(cell) else state
+                     for cell, state in zip(values, ra.row_states(values, row), strict=True)]
     keys = [key for _, entries in titles for key, _ in entries]
     names = [title for _, entries in titles for _, title in entries]
     errors = [f"title '{n}' is used twice" for n in sorted(set(names)) if names.count(n) > 1]
@@ -170,7 +175,8 @@ def page(text: str) -> str:
         "test is done, and its evidence, is in the",
         "[hardware test](hardware-test.md#release-checklist-per-model).",
         "",
-        f"{MARK['passed']} passed · {MARK['open']} still open · {MARK['n/a']} does not apply to this speaker, "
+        f"{MARK['passed']} passed · {MARK['accepted']} accepted with a known limit, not counted as passed · "
+        f"{MARK['open']} still open · {MARK['n/a']} does not apply to this speaker, "
         "or another speaker covers it",
         "",
         f"Passed so far: {counts}.",

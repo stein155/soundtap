@@ -46,6 +46,17 @@ class TestedPageTest(unittest.TestCase):
         self.assertEqual(str(caught.exception),
                          "key 'Spotify on two...' matches more than one checklist row, 'Spotify on two speakers' among them")
 
+    def test_an_accepted_limit_has_its_own_mark_and_is_not_counted(self) -> None:
+        """A cell the approval passes but whose limit was accepted shows 🟡 and counts as not passed."""
+        accepted = "1.0.0 sha256:abcdef12 2027-01-01 (the line fell 6 MiB, over the 2 MiB limit, accepted on 2027-01-01)"
+        text = (CHECKLIST.split("| A row")[0]
+                + f"| Spotify on two phones | {accepted} | open | n/a | 1.0.0 sha256:abcdef12 2027-01-01 (played) |\n")
+        titles = (("Sound sources", (("Spotify on two phones", "Two phones"),)),)
+        self.assertEqual(tested_page.match(text, titles)["Spotify on two phones"], ["accepted", "open", "n/a", "passed"])
+        self.assertEqual(tested_page.ra.cell_state(accepted), "passed")  # the approval still takes the cell
+        page = tested_page.page(tested_page.ra.CHECKLIST.read_text(encoding="utf-8"))
+        self.assertIn("🟡 accepted with a known limit, not counted as passed", page)
+
 
 if __name__ == "__main__":
     unittest.main()

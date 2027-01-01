@@ -7,9 +7,9 @@ on 1.0.0, or on an earlier build whose code for that test has not changed since.
 test is done, and its evidence, is in the
 [hardware test](hardware-test.md#release-checklist-per-model).
 
-✅ passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
+✅ passed · 🟡 accepted with a known limit, not counted as passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20 57 of 62 · SoundTouch 300 48 of 54.
+Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20 57 of 62 · SoundTouch 300 49 of 54.
 
 ## Installing and updating
 
@@ -49,7 +49,7 @@ Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20
 | Joins Wi-Fi, falls back, opens setup network when needed | ✅ | ✅ | ⬜ | ⬜ |
 | Set up Wi-Fi through the speaker's own network | ✅ | ✅ | ✅ | ✅ |
 | Speaker shows up on the network and in the app | ✅ | ✅ | ✅ | ✅ |
-| Speakers list each other even when one answers late | ⬜ | ⬜ | ⬜ | ⬜ |
+| Speakers list each other even when one answers late | ✅ | ✅ | ⬜ | ✅ |
 | Other apps see a new name without a restart | ✅ | ✅ | ✅ | ✅ |
 
 ## Privacy and security
@@ -132,6 +132,6 @@ Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20
 | Goes to standby and wakes up again | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts and five updates in a row | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts, each back within a minute | ✅ | ✅ | ✅ | ✅ |
-| No memory leak over 12 hours in standby | ✅ | ✅ | ⬜ | ⬜ |
+| No memory leak over 12 hours in standby | 🟡 | 🟡 | ⬜ | ⬜ |
 | Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ✅ |
 | Playback sounds fine in daily use | ✅ | ✅ | ✅ | ✅ |
