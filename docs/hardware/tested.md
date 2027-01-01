@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · 🟡 accepted with a known limit, not counted as passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20 57 of 62 · SoundTouch 300 49 of 54.
+Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20 58 of 62 · SoundTouch 300 50 of 54.
 
 ## Installing and updating
 
@@ -46,10 +46,10 @@ Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20
 
 | Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
 | --- | :---: | :---: | :---: | :---: |
-| Joins Wi-Fi, falls back, opens setup network when needed | ✅ | ✅ | ⬜ | ⬜ |
+| Joins Wi-Fi, falls back, opens setup network when needed | ✅ | ✅ | ⬜ | ✅ |
 | Set up Wi-Fi through the speaker's own network | ✅ | ✅ | ✅ | ✅ |
 | Speaker shows up on the network and in the app | ✅ | ✅ | ✅ | ✅ |
-| Speakers list each other even when one answers late | ✅ | ✅ | ⬜ | ✅ |
+| Speakers list each other even when one answers late | ✅ | ✅ | ✅ | ✅ |
 | Other apps see a new name without a restart | ✅ | ✅ | ✅ | ✅ |
 
 ## Privacy and security
