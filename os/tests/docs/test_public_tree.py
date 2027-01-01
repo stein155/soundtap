@@ -253,7 +253,7 @@ class PublicTreeTest(unittest.TestCase):
                                       "on the alpha build of 5d6e7f80"), ["4e5fa7f7", "5d6e7f80"])
         self.assertEqual(history_refs("the alpha build sha256:5d6e7f80, development build sha256:1a2b3c4d"), [])
         # The board's name is caught, a constant that only looks like it is not.
-        self.assertTrue(TEST_BOARD.search("as the " "P" "i reaches the gadget"))  # split, so this file passes
+        self.assertTrue(TEST_BOARD.search("as the P\u0069 reaches the gadget"))  # escaped, so this file passes
         self.assertFalse(TEST_BOARD.search("phase := 2 * math.Pi * hz"))
         # A placeholder MAC or serial is not the maintainer's.
         self.assertEqual(owner_identifiers("02:00:00:a1:b2:30 SERIAL0000000010A"), [])
