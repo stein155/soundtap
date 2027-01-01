@@ -12,6 +12,11 @@ ifeq ($(BR2_PACKAGE_SOUNDTAP_RUNTIME),y)
 WPA_SUPPLICANT_CONFIG_ENABLE += CONFIG_WEP CONFIG_IEEE80211W
 endif
 
+# Buildroot 2025.02.21 points host-vim (xxd, for shairport-sync) at ncursesw, but the
+# LTS's host-ncurses 6.4 builds only the narrow library, so configure fails. The last
+# --with-tlib wins: this keeps 2025.02.20's host-vim.
+HOST_VIM_CONF_OPTS += --with-tlib=ncurses
+
 ifeq ($(BR2_PACKAGE_SOUNDTAP_RUNTIME),y)
 define SOUNDTAP_RUNTIME_REMOVE_UNUSED_ALSA_UTILS
 	rm -f $(TARGET_DIR)/usr/bin/alsamixer
