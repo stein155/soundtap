@@ -7,18 +7,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
-### Fixed
-
-- Bluetooth: a phone that lost the connection and comes back within a minute now stays connected. Before, the speaker could disconnect it once when it was not playing yet a minute after it left; connecting again worked.
-- Bluetooth: a phone that connects again while it already plays now takes the speaker from what plays, as a phone you start does. Before, the speaker could stay on, for example, Spotify until you paused and played on the phone.
-- AirPlay: a phone or computer that starts AirPlay just after another one left the speaker now connects the first time. Before, the speaker restarted its AirPlay receiver when the first one left, and a sender that came within about a second was refused once.
-- AirPlay: after you seek in OwnTone or Music Assistant, the speaker now shows that it plays again within about a second of the sound coming back. Before, it could go on showing paused while it played, because these apps send no resume after a seek.
-- Support bundle: it now carries the list of what is mounted where (`system/mounts`) again. Before, it was left out without a word, because the speaker read it through a link it refuses to follow.
-- Presets: a Radio Browser preset we take over from Bose's software now gets the station's picture from Radio Browser when Bose kept none. Before, it was stored without a picture.
-- Updates: an update file picked with the signature file of another update is now refused at once, when the speaker checks the file. Before, the Updates page offered to install it and the install refused it only at its end.
-- Standby: a speaker that stays in standby now hands the free memory it keeps for later back to the system, at most 20 minutes after it went to standby and then every ten minutes. Before, the nightly refresh of the radio presets or a support read left it holding a few megabytes it did not use, which showed as less available memory for as long as it stayed in standby.
-
-## [v1.0.0] - 2027-01-01
+## [v1.0.0] - 2027-01-02
 
 ### What this release is
 
@@ -51,10 +40,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   every speaker in a group on the same SoundTap version.
 - Bluetooth is not on the SoundTouch 20 Series I and II. The Wireless Link adapter has no
   USB-stick recovery: it goes back over ROM USB with `soundtap-recovery`.
-- Bluetooth: a phone that lost the connection and comes back within a minute can be disconnected
-  once more; connect it again. A phone that connects while it is already playing does not always
-  take the speaker from another source; press pause and then play on the phone. Both are to be
-  fixed in 1.0.1.
 - Wi-Fi: open, WEP, WPA and WPA2 networks. A network that allows only WPA3 does not work; a
   mixed WPA2/WPA3 network joins over WPA2.
 - Spotify Connect needs Spotify Premium, and Spotify can refuse a search from the speaker; the
@@ -84,7 +69,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - AirPlay: some senders now connect at the first try. Before, AirPlay could now and then refuse to connect at the first try with some senders, about one try in 256, because the speaker sometimes sent a pairing value that was too short. This was seen with OwnTone; whether an iPhone minds is not known.
 - Starting from standby: the first thing you play after the speaker has been off for more than half a minute now starts as quickly as it does right after turning it off. Before, AirPlay could start about a second later, on the SoundTouch 20 about 5 seconds later.
 - Bluetooth: a phone that forgot the speaker now pairs with it again while pairing is open. Before, pairing failed until you also forgot the phone on the speaker's Bluetooth page, because the speaker still kept the phone's old key and refused the new pairing without asking.
-- Bluetooth: pressing play on a paired phone, tablet or computer now takes the speaker from whatever it plays: AirPlay, Spotify, the radio, DLNA or AUX. Before, a phone took the speaker only from standby or when nothing played, and you had to pick Bluetooth by hand. A notification sound from the phone, connecting a phone and pairing one still take nothing that plays, and a phone that does not tell the speaker it plays takes it only when nothing plays.
+- Bluetooth: pressing play on a paired phone, tablet or computer now takes the speaker from whatever it plays: AirPlay, Spotify, the radio, DLNA or AUX. Before, a phone took the speaker only from standby or when nothing played, and you had to pick Bluetooth by hand. A notification sound from the phone, connecting or pairing a phone that does not play still take nothing that plays, and a phone that does not tell the speaker it plays takes it only when nothing plays.
 - Bluetooth: a phone with the Spotify app open no longer takes the speaker from the Spotify you started on it. Before, starting a Spotify preset while an iPhone was connected over Bluetooth with Spotify open had the speaker switch to Bluetooth a few seconds later and stop Spotify, because the phone said it was playing while it sent only silence. A phone now takes the speaker when its sound starts, from standby too, so a phone that only says it plays, or sends silence, takes nothing. Moving Spotify's playback from the speaker to the phone still switches the speaker to the phone.
 - Bluetooth: pressing play on a phone just after the speaker was turned off or switched away from Bluetooth now plays. Before, the pause the speaker sends a phone when Bluetooth is left could reach the phone after it had already taken the speaker back, which then stayed on Bluetooth without sound.
 - Wi-Fi, SoundTouch 20 and the models with its network card (SoundTouch 30 Series I and II, Portable, the first SoundTouch adapter): a wrong Wi-Fi password is now reported as a wrong password. If the speaker was already on that network, it goes back to the password that worked, as the other models do. Before, the speaker said the network refused it and stayed off the network until you set it up again.
@@ -94,7 +79,19 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Updates: a package that the speaker refuses after it has written it, because it does not match its signature, is now wiped from the memory it was written to. Before, the wipe itself was refused, so the unusable copy stayed there until the next update. The speaker never started it.
 - Updates: an update is no longer refused with "storage full" on a speaker that has room for it. Before, the speaker asked for about 7.3 MB of free storage, enough for the largest update it could take, so a speaker with 6.8 MB free could not install an update that needs about 6.6 MB. It now asks for what the update in hand needs, and still refuses one that does not fit before it changes anything. The warning about little free storage now shows only when an update may not fit.
 - Updates: an update file you upload but do not confirm on the speaker now says that nobody held a button on the speaker in time, in Safari and Firefox too, so you know to try again. Before, those browsers said only that the install failed, because the speaker refuses the file before it has read all of it.
+- Bluetooth: a phone that lost the connection and comes back within a minute now stays connected. Before, the speaker could disconnect it once when it was not playing yet a minute after it left; connecting again worked.
+- Bluetooth: a phone that connects again while it already plays now takes the speaker from what plays, as a phone you start does. Before, the speaker could stay on, for example, Spotify until you paused and played on the phone.
+- AirPlay: a phone or computer that starts AirPlay just after another one left the speaker now connects the first time. Before, the speaker restarted its AirPlay receiver when the first one left, and a sender that came within about a second was refused once.
+- AirPlay: after you seek in OwnTone or Music Assistant, the speaker now shows that it plays again within about a second of the sound coming back. Before, it could go on showing paused while it played, because these apps send no resume after a seek.
+- Support bundle: it now carries the list of what is mounted where (`system/mounts`) again. Before, it was left out without a word, because the speaker read it through a link it refuses to follow.
 - Support bundle: it now lists what uses the memory: the kernel's memory lines, each program that holds more than 1 MiB, by name and size only, and SoundTap's own heap.
+- Standby: a speaker that stays in standby now hands the free memory it keeps for later back to the system, at most 20 minutes after it went to standby and then every ten minutes. Before, the nightly refresh of the radio presets or a support read left it holding a few megabytes it did not use, which showed as less available memory for as long as it stayed in standby.
+- Presets: a Radio Browser preset we take over from Bose's software now gets the station's picture from Radio Browser when Bose kept none. Before, it was stored without a picture.
+- Updates: an update file picked with the signature file of another update is now refused at once, when the speaker checks the file. Before, the Updates page offered to install it and the install refused it only at its end.
+
+### Security
+
+- The speaker's software now carries the upstream fixes for the security problems found since alpha.57: OpenSSL 3.5.10 and expat 2.11.0 (Buildroot 2025.02.21), two fixes in its Bluetooth stack for data a nearby device sends, and three fixes from later 6.12 kernels for Wi-Fi frames and network error messages. The ones that concern code SoundTap does not build or does not reach are recorded as such in `os/ignore-cves.mk`.
 
 ## [v0.1.0-alpha.57] - 2026-12-29
 
