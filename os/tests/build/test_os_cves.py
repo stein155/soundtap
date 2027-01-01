@@ -167,8 +167,9 @@ class OsCves(unittest.TestCase):
         low = {"id": "CVE-2026-4", "vulnStatus": "Awaiting Analysis",
                "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 5.0}}]}}
         analysed = {"id": "CVE-2026-5", "vulnStatus": "Analyzed", "configurations": [{}], "metrics": {}}
-        nvd = Answers(NVD, busybox={"totalResults": 4, "vulnerabilities": [
-            {"cve": c} for c in (waiting, unscored, low, analysed)]})
+        kernels = {"id": "CVE-2026-8", "vulnStatus": "Received", "sourceIdentifier": os_cves.KERNEL_CNA, "metrics": {}}
+        nvd = Answers(NVD, busybox={"totalResults": 5, "vulnerabilities": [
+            {"cve": c} for c in (waiting, unscored, low, analysed, kernels)]})
         asked = []
 
         def get(query: str, _start: int) -> dict[str, object]:
@@ -182,6 +183,7 @@ class OsCves(unittest.TestCase):
                       "  CVE-2026-2   8.1  not analysed by NVD yet\n  CVE-2026-38754   5.1\n"
                       "  CVE-2026-4   5.0  not analysed by NVD yet\n", text)
         self.assertNotIn("CVE-2026-5", text)  # analysed: NVD would list it by the CPE if it applied
+        self.assertNotIn("CVE-2026-8", text)  # the kernel CNA's: the kernel's line counts it
         self.assertEqual(asked, [AVAHI, "avahi", BUSYBOX, "busybox", UBOOT, "u-boot"])
         cleared = [{"id": "CVE-2026-2", "affects": [{"ref": "busybox"}]},
                    {"id": "CVE-2026-3", "affects": [{"ref": "busybox"}]}]

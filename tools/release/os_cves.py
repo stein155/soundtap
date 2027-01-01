@@ -18,8 +18,10 @@ matches a CPE, whatever its score. Each package is therefore also looked up by i
 CPE's product, or KEYWORDS), and the CVEs found that NVD has not analysed yet count like the
 others: open at MIN_SCORE or more, by the score their CNA gave, or without a score, unless
 cleared. A name also matches other products that mention it; those are cleared with a reason
-too. The kernel's are only counted: it has thousands, judged by the kernel CNA's fix releases. Exits 1 when an open CVE scores MIN_SCORE or more, 2 when the SBOM is empty or
-malformed or NVD cannot be read. Set NVD_API_KEY for the faster rate limit.
+too, except the kernel CNA's records, which are the kernel's. The kernel's are only counted: it
+has thousands, judged by the kernel CNA's fix releases. Exits 1 when an open CVE scores
+MIN_SCORE or more, 2 when the SBOM is empty or malformed or NVD cannot be read. Set
+NVD_API_KEY for the faster rate limit.
 
 NVD has outages: each lookup is retried for 7.5 minutes before NVD counts as unreadable.
 With NVD_OUTAGE_WARNS=1 (the Build's alpha runs) an unreadable NVD prints a warning and exits
@@ -58,6 +60,9 @@ UNANALYSED = ("Received", "Awaiting Analysis", "Undergoing Analysis")
 # The name NVD's CVE texts use where it is not the CPE's product.
 KEYWORDS = {"linux_kernel": "Linux kernel", "dropbear_ssh": "Dropbear"}
 KERNEL = "linux_kernel"
+# NVD's source id for the kernel CNA (cve@kernel.org). Its records are the kernel's alone; a
+# name like "iw" or "bluez" still finds them, and the kernel line counts them already.
+KERNEL_CNA = "416baaa9-dc9f-4396-8d5f-8c081fb06d67"
 
 
 # Host packages whose output the STU installs: SPL and U-Boot, and the ST20's BCO image.
@@ -222,7 +227,9 @@ def check(sbom: Json, get: Lookup = fetch, pause: float = 0.0, out: TextIO = sys
         time.sleep(pause)
         known = {c["id"] for c in listed or []}
         waiting = [c for c in named if unanalysed(c) and c["id"] not in known]
-        if cpe.split(":")[4] == KERNEL:
+        if cpe.split(":")[4] != KERNEL:
+            waiting = [c for c in waiting if c.get("sourceIdentifier") != KERNEL_CNA]
+        else:
             print(f"{name} {version}: {len(waiting)} CVE(s) NVD has not analysed yet, judged by the kernel CNA's"
                   " fix releases, not counted", file=out)
             waiting = []
