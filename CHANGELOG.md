@@ -93,6 +93,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Updates: a package that the speaker refuses after it has written it, because it does not match its signature, is now wiped from the memory it was written to. Before, the wipe itself was refused, so the unusable copy stayed there until the next update. The speaker never started it.
 - Updates: an update is no longer refused with "storage full" on a speaker that has room for it. Before, the speaker asked for about 7.3 MB of free storage, enough for the largest update it could take, so a speaker with 6.8 MB free could not install an update that needs about 6.6 MB. It now asks for what the update in hand needs, and still refuses one that does not fit before it changes anything. The warning about little free storage now shows only when an update may not fit.
 - Updates: an update file you upload but do not confirm on the speaker now says that nobody held a button on the speaker in time, in Safari and Firefox too, so you know to try again. Before, those browsers said only that the install failed, because the speaker refuses the file before it has read all of it.
+- Support bundle: it now lists what uses the memory: the kernel's memory lines, each program that holds more than 1 MiB, by name and size only, and SoundTap's own heap.
 
 ## [v0.1.0-alpha.57] - 2026-12-29
 

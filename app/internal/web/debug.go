@@ -79,9 +79,10 @@ func (s *Server) debugBundle(w http.ResponseWriter, r *http.Request) {
 
 // makeBundle makes the plain text or the archive, through one redactor.
 func (s *Server) makeBundle(r *http.Request, kind bundleKind) bundleMade {
+	memory := memoryUse("/proc") // first, so the bundle does not measure itself
 	red := s.newRedactor(r.Context())
 
-	text := s.debugText(r)
+	text := s.debugText(r, memory)
 	if kind == bundleArchive {
 		return s.supportArchive(r, text, red)
 	}
@@ -172,12 +173,13 @@ func (f *bundleFlight) get(ctx context.Context, kind bundleKind, makeIt func(con
 
 // debugText is the plain-text bundle before redaction: version, network, resources,
 // boot, audio, multiroom, discovery, the stores, the installer state, the kernel's
-// messages and the log tails.
-func (s *Server) debugText(r *http.Request) string {
+// messages and the log tails. memory is memoryUse, read before the bundle was begun.
+func (s *Server) debugText(r *http.Request, memory string) string {
 	var out strings.Builder
 	s.writeDebugHeader(&out, r)
 	s.writeDebugNetwork(&out, r)
 	s.writeDebugResources(&out, r)
+	out.WriteString(memory)
 	s.writeDebugBoot(&out)
 	s.writeDebugSelfTest(&out)
 	s.writeDebugAudio(&out, r)
