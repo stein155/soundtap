@@ -189,6 +189,24 @@ class OsCves(unittest.TestCase):
                    {"id": "CVE-2026-3", "affects": [{"ref": "busybox"}]}]
         self.assertEqual(os_cves.check(dict(SBOM, vulnerabilities=cleared), get=get, out=io.StringIO()), 1)
 
+    def test_deferred_cves_and_every_spelling_count(self) -> None:
+        """A CVE NVD deferred never gets a CPE; dbus is found as 'D-Bus' too, each CVE once."""
+        dbus = "cpe:2.3:a:freedesktop:dbus:1.14.10:-:*:*:*:*:*:*"
+        comp = {"bom-ref": "dbus", "name": "dbus", "version": "1.14.10", "cpe": dbus,
+                "properties": [{"name": "BR_TYPE", "value": "target"}]}
+        sbom = {"components": [*SBOM["components"], comp], "vulnerabilities": []}
+        deferred = {"id": "CVE-2026-9", "vulnStatus": "Deferred", "metrics": {}}
+        both = {"id": "CVE-2026-10", "vulnStatus": "Awaiting Analysis", "metrics": {}}
+        nvd = Answers(NVD, **{dbus: {"totalResults": 0, "vulnerabilities": []},
+                              "dbus": {"totalResults": 1, "vulnerabilities": [{"cve": both}]},
+                              "D-Bus": {"totalResults": 2, "vulnerabilities": [{"cve": deferred}, {"cve": both}]}})
+        out = io.StringIO()
+        self.assertEqual(os_cves.check(sbom, get=lambda query, _start: nvd[query], out=out), 1 + 2)  # avahi's 7.8
+        self.assertIn("dbus 1.14.10: 2 open\n  CVE-2026-10  unscored  not analysed by NVD yet\n"
+                      "  CVE-2026-9  unscored  not analysed by NVD yet\n", out.getvalue())
+        self.assertEqual(os_cves.keywords("cpe:2.3:a:libexpat_project:libexpat:2.11.0:-:*:*:*:*:*:*"),
+                         ("libexpat", "Expat"))
+
     def test_kernel_unanalysed_cves_are_only_counted(self) -> None:
         """The kernel's unanalysed CVEs, found as 'Linux kernel', get a count line and fail nothing."""
         kernel = "cpe:2.3:o:linux:linux_kernel:6.12.121:-:*:*:*:*:*:*"
