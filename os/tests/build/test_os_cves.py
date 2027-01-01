@@ -51,14 +51,22 @@ def cve(id_: str, base: float, version: str = "cvssMetricV31", status: str = "An
     return {"cve": {"id": id_, "vulnStatus": status, "metrics": {version: [{"cvssData": {"baseScore": base}}]}}}
 
 
+class Answers(dict):
+    """NVD's answers by CPE; a lookup by name that none is recorded for finds nothing."""
+
+    def __missing__(self, _query: str) -> dict[str, object]:
+        """Answer a lookup by name with no CVEs."""
+        return {"totalResults": 0, "vulnerabilities": []}
+
+
 # NVD API 2.0 answers to cpeName=...&isVulnerable on 2026-11-12, trimmed to the fields read.
-NVD = {
+NVD = Answers({
     AVAHI: {"totalResults": 4, "vulnerabilities": [
         cve("CVE-2021-26720", 7.8), cve("CVE-2021-3468", 5.5), cve("CVE-2025-59529", 5.5),
         cve("CVE-2025-00000", 9.8, status="Rejected")]},
     BUSYBOX: {"totalResults": 1, "vulnerabilities": [cve("CVE-2026-38754", 5.1)]},
     UBOOT: {"totalResults": 0, "vulnerabilities": []},
-}
+})
 # A synthetic finding, to see whether the checker asks about the bootloaders at all.
 UBOOT_HIT = {"totalResults": 1, "vulnerabilities": [cve("CVE-2099-0001", 9.8)]}
 
@@ -124,7 +132,8 @@ class OsCves(unittest.TestCase):
     def test_unscored_open_cve_counts(self) -> None:
         """An open CVE NVD has not scored yet counts."""
         sbom = dict(SBOM, vulnerabilities=[])
-        nvd = {k: {"totalResults": 1, "vulnerabilities": [{"cve": {"id": "CVE-2026-1", "metrics": {}}}]} for k in NVD}
+        nvd = Answers({k: {"totalResults": 1, "vulnerabilities": [{"cve": {"id": "CVE-2026-1", "metrics": {}}}]}
+                       for k in NVD})
         out = io.StringIO()
         self.assertEqual(os_cves.check(sbom, get=lambda cpe, _start: nvd[cpe], out=out), len(nvd))
         self.assertIn("CVE-2026-1  unscored", out.getvalue())
@@ -149,6 +158,50 @@ class OsCves(unittest.TestCase):
         """An open CVE at the minimum score or above counts."""
         sbom = dict(SBOM, vulnerabilities=[])
         self.assertEqual(os_cves.check(sbom, get=lambda cpe, _start: NVD[cpe], out=io.StringIO()), 1)
+
+    def test_unanalysed_cves_are_found_by_name(self) -> None:
+        """A CVE NVD has not analysed yet has no CPE, so it is found by the package's name, and counts."""
+        waiting = {"id": "CVE-2026-2", "vulnStatus": "Awaiting Analysis",
+                   "metrics": {"cvssMetricV31": [{"type": "Secondary", "cvssData": {"baseScore": 8.1}}]}}
+        unscored = {"id": "CVE-2026-3", "vulnStatus": "Received", "metrics": {}}
+        low = {"id": "CVE-2026-4", "vulnStatus": "Awaiting Analysis",
+               "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 5.0}}]}}
+        analysed = {"id": "CVE-2026-5", "vulnStatus": "Analyzed", "configurations": [{}], "metrics": {}}
+        nvd = Answers(NVD, busybox={"totalResults": 4, "vulnerabilities": [
+            {"cve": c} for c in (waiting, unscored, low, analysed)]})
+        asked = []
+
+        def get(query: str, _start: int) -> dict[str, object]:
+            asked.append(query)
+            return nvd[query]
+
+        out = io.StringIO()
+        self.assertEqual(os_cves.check(dict(SBOM, vulnerabilities=[]), get=get, out=out), 1 + 2)  # avahi's 7.8
+        text = out.getvalue()
+        self.assertIn("busybox 1.38.0: 4 open\n  CVE-2026-3  unscored  not analysed by NVD yet\n"
+                      "  CVE-2026-2   8.1  not analysed by NVD yet\n  CVE-2026-38754   5.1\n"
+                      "  CVE-2026-4   5.0  not analysed by NVD yet\n", text)
+        self.assertNotIn("CVE-2026-5", text)  # analysed: NVD would list it by the CPE if it applied
+        self.assertEqual(asked, [AVAHI, "avahi", BUSYBOX, "busybox", UBOOT, "u-boot"])
+        cleared = [{"id": "CVE-2026-2", "affects": [{"ref": "busybox"}]},
+                   {"id": "CVE-2026-3", "affects": [{"ref": "busybox"}]}]
+        self.assertEqual(os_cves.check(dict(SBOM, vulnerabilities=cleared), get=get, out=io.StringIO()), 1)
+
+    def test_kernel_unanalysed_cves_are_only_counted(self) -> None:
+        """The kernel's unanalysed CVEs, found as 'Linux kernel', get a count line and fail nothing."""
+        kernel = "cpe:2.3:o:linux:linux_kernel:6.12.121:-:*:*:*:*:*:*"
+        comp = {"bom-ref": "linux", "name": "linux", "version": "6.12.121", "cpe": kernel,
+                "properties": [{"name": "BR_TYPE", "value": "target"}]}
+        sbom = {"components": [*SBOM["components"], comp], "vulnerabilities": []}
+        nvd = Answers(NVD, **{kernel: {"totalResults": 0, "vulnerabilities": []},
+                              "Linux kernel": {"totalResults": 2, "vulnerabilities": [
+                                  {"cve": {"id": f"CVE-2026-{n}", "vulnStatus": "Received", "metrics": {}}}
+                                  for n in (6, 7)]}})
+        out = io.StringIO()
+        self.assertEqual(os_cves.check(sbom, get=lambda query, _start: nvd[query], out=out), 1)  # avahi's 7.8
+        self.assertIn("linux 6.12.121: 2 CVE(s) NVD has not analysed yet, judged by the kernel CNA's fix releases,"
+                      " not counted\n", out.getvalue())
+        self.assertNotIn("CVE-2026-6", out.getvalue())
 
     def test_pages_until_total(self) -> None:
         """NVD is paged until the total is reached."""

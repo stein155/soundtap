@@ -11,7 +11,14 @@ each shipped package's CPE: every target package, plus the host packages in SHIP
 whose output goes onto the speaker. Other host packages only build the image. Shipped
 packages without a CPE are listed as not checked. CVEs Buildroot marks as ignored for a
 package (<PKG>_IGNORE_CVES, listed in the SBOM's `vulnerabilities`) are cleared and printed
-apart. Exits 1 when an open CVE scores MIN_SCORE or more, 2 when the SBOM is empty or
+apart.
+
+NVD gives a CVE its CPEs only once it has analysed it, so a CVE it has not analysed yet never
+matches a CPE, whatever its score. Each package is therefore also looked up by its name (the
+CPE's product, or KEYWORDS), and the CVEs found that NVD has not analysed yet count like the
+others: open at MIN_SCORE or more, by the score their CNA gave, or without a score, unless
+cleared. A name also matches other products that mention it; those are cleared with a reason
+too. The kernel's are only counted: it has thousands, judged by the kernel CNA's fix releases. Exits 1 when an open CVE scores MIN_SCORE or more, 2 when the SBOM is empty or
 malformed or NVD cannot be read. Set NVD_API_KEY for the faster rate limit.
 
 NVD has outages: each lookup is retried for 7.5 minutes before NVD counts as unreadable.
@@ -46,6 +53,11 @@ BACKOFF = 30
 RETRIED = (403, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524)
 HTTP_NOT_FOUND = 404
 ARGV_LENGTH = 2  # the program and the SBOM
+# NVD's states for a CVE it has not analysed yet; such a CVE has no CPE configuration.
+UNANALYSED = ("Received", "Awaiting Analysis", "Undergoing Analysis")
+# The name NVD's CVE texts use where it is not the CPE's product.
+KEYWORDS = {"linux_kernel": "Linux kernel", "dropbear_ssh": "Dropbear"}
+KERNEL = "linux_kernel"
 
 
 # Host packages whose output the STU installs: SPL and U-Boot, and the ST20's BCO image.
@@ -130,11 +142,27 @@ def serious(cve: Json) -> bool:
     return s is None or s >= MIN_SCORE
 
 
-def fetch(cpe: str, start: int) -> Json | None:
-    """Return one page of NVD's CVEs for cpe from start; None when NVD does not know the CPE."""
-    query = urllib.parse.urlencode({"cpeName": cpe, "startIndex": start, "resultsPerPage": PAGE})
-    # isVulnerable takes no value: only CVEs that make this CPE vulnerable, not ones it merely runs beside.
-    req = urllib.request.Request(f"{NVD}?{query}&isVulnerable", headers={"User-Agent": "soundtap-os-cves"})
+def keyword(cpe: str) -> str:
+    """Return the name to look the CPE's package up by in NVD's CVE texts."""
+    product = cpe.split(":")[4]
+    return KEYWORDS.get(product, product)
+
+
+def unanalysed(cve: Json) -> bool:
+    """Return whether NVD has not analysed the CVE yet, so that no CPE of it is known."""
+    return cve.get("vulnStatus") in UNANALYSED and not cve.get("configurations")
+
+
+def fetch(query: str, start: int) -> Json | None:
+    """Return one page of NVD's CVEs from start for a CPE, or for a name when query is no CPE; None when NVD does not know the CPE."""
+    if query.startswith("cpe:"):
+        params = urllib.parse.urlencode({"cpeName": query, "startIndex": start, "resultsPerPage": PAGE})
+        # isVulnerable takes no value: only CVEs that make this CPE vulnerable, not ones it merely runs beside.
+        params += "&isVulnerable"
+    else:
+        params = urllib.parse.urlencode({"keywordSearch": query, "startIndex": start, "resultsPerPage": PAGE})
+        params += "&keywordExactMatch&noRejected"
+    req = urllib.request.Request(f"{NVD}?{params}", headers={"User-Agent": "soundtap-os-cves"})
     key = os.environ.get("NVD_API_KEY")
     if key:
         req.add_header("apiKey", key)
@@ -183,6 +211,8 @@ def check(sbom: Json, get: Lookup = fetch, pause: float = 0.0, out: TextIO = sys
     for i, (cpe, (name, version, ref)) in enumerate(order):
         try:
             listed = cves(cpe, get, pause)
+            time.sleep(pause)
+            named = cves(keyword(cpe), get, pause) or []
         except (urllib.error.URLError, OSError) as err:
             if isinstance(err, urllib.error.HTTPError) and err.code not in RETRIED:
                 raise
@@ -190,10 +220,16 @@ def check(sbom: Json, get: Lookup = fetch, pause: float = 0.0, out: TextIO = sys
             print(f"{count} open CVE(s) scoring {MIN_SCORE} or more, or not scored yet, before that", file=out)
             raise NvdUnreadableError(count) from err
         time.sleep(pause)
+        known = {c["id"] for c in listed or []}
+        waiting = [c for c in named if unanalysed(c) and c["id"] not in known]
+        if cpe.split(":")[4] == KERNEL:
+            print(f"{name} {version}: {len(waiting)} CVE(s) NVD has not analysed yet, judged by the kernel CNA's"
+                  " fix releases, not counted", file=out)
+            waiting = []
         if listed is None:
             unknown.append(f"{name} {version}")
-            continue
-        found = sorted(listed, key=lambda c: (-(score(c) if score(c) is not None else 99.0), c["id"]))
+            listed = []
+        found = sorted(listed + waiting, key=lambda c: (-(score(c) if score(c) is not None else 99.0), c["id"]))
         mine = ignored.get(ref, set())
         open_ = [c for c in found if c["id"] not in mine]
         done += [(name, c["id"]) for c in found if c["id"] in mine]
@@ -202,7 +238,8 @@ def check(sbom: Json, get: Lookup = fetch, pause: float = 0.0, out: TextIO = sys
         print(f"{name} {version}: {len(open_)} open", file=out)
         for c in open_:
             s = score(c)
-            print(f"  {c['id']}  {'unscored' if s is None else f'{s:4.1f}'}", file=out)
+            note = "  not analysed by NVD yet" if unanalysed(c) else ""
+            print(f"  {c['id']}  {'unscored' if s is None else f'{s:4.1f}'}{note}", file=out)
         count += sum(1 for c in open_ if serious(c))
     if done:
         print("Cleared by Buildroot:", file=out)

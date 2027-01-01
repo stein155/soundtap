@@ -89,9 +89,13 @@ All of these hold on the commit that is released:
   no open CVE scoring 7.0 or more, or not scored yet, in an OS package. That includes the
   host packages whose output ships (SPL/U-Boot and the BCO app); shipped packages without a
   CPE, and those whose CPE NVD does not know, are listed as not checked, and an empty or
-  partial SBOM fails. It asks NVD over the network. A CVE that does not apply to us goes into
-  the package's `<PKG>_IGNORE_CVES` in `os/ignore-cves.mk`, one per line, with its reason in a
-  form `os/support/ignore_cves.py` checks (the file's header lists them);
+  partial SBOM fails. NVD gives a CVE its CPEs only once it has analysed it, so the check also
+  looks each package up by name: a CVE NVD has not analysed yet counts by the score its CNA gave,
+  or as not scored, and a match that is about another product is cleared with a reason like any
+  other. The kernel's unanalysed CVEs, thousands of them, are only counted; they are judged by
+  the kernel CNA's fix releases. It asks NVD over the network. A CVE that does not apply to us
+  goes into the package's `<PKG>_IGNORE_CVES` in `os/ignore-cves.mk`, one per line, with its
+  reason in a form `os/support/ignore_cves.py` checks (the file's header lists them);
 - the version is real: `os/VERSION` raised in a PR to a
   number never released before, `X.Y.Z` or for an alpha `X.Y.Z-alpha.N`. The build writes
   `os/VERSION` into the image (`os/board/image/post-build.sh`) and `sign.sh` into the `.sig`;
