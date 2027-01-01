@@ -39,9 +39,11 @@ export BR2_EXTERNAL BR2_DL_DIR BR2_CCACHE_DIR
 
 # The cross toolchain is built once per key by this Buildroot (soundtap_toolchain_defconfig)
 # and kept under .cache, which the build host and CI keep between runs; soundtap_defconfig
-# uses it as an external toolchain. The key is computed on the host, where git sees the tree.
+# uses it as an external toolchain. The key is computed on the host, where git sees the tree;
+# it covers our patches for the toolchain's own packages, which its defconfig applies.
+TOOLCHAIN_PATCHES = $(sort $(wildcard $(addprefix $(ROOT)/os/board/common/patches/,$(addsuffix /*,gcc binutils musl linux-headers))))
 SOUNDTAP_TOOLCHAIN_KEY ?= $(shell { git -C "$(ROOT)" rev-parse HEAD:buildroot; \
-	cat "$(ROOT)/os/configs/soundtap_toolchain_defconfig" "$(ROOT)/os/container/Dockerfile.builder"; } \
+	cat "$(ROOT)/os/configs/soundtap_toolchain_defconfig" "$(ROOT)/os/container/Dockerfile.builder" $(TOOLCHAIN_PATCHES); } \
 	| sha256sum | cut -c1-16)
 SOUNDTAP_TOOLCHAIN = $(ROOT)/.cache/toolchain/$(SOUNDTAP_TOOLCHAIN_KEY)
 TOOLCHAIN_OUTPUT := $(ROOT)/output/toolchain
