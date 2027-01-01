@@ -23,15 +23,19 @@ class IgnoreCvesTest(unittest.TestCase):
     """ignore_cves.py reads every reason and holds the checkable ones."""
 
     def check(self, mk: str, fragment: str = FRAGMENT, defconfig: str = DEFCONFIG,
-              kernel_config: str | None = None, files: dict[str, str] | None = None,
-              buildroot_config: str | None = None) -> list[str]:
+              kernel_config: str | None = None, files: dict[str, str] | None = None) -> list[str]:
         """Write a fake tree with mk as os/ignore-cves.mk and return the problems found in it."""
+        return ignore_cves.problems(self.tree(mk, fragment, defconfig, files), kernel_config)
+
+    def tree(self, mk: str, fragment: str = FRAGMENT, defconfig: str = DEFCONFIG,
+             files: dict[str, str] | None = None) -> Path:
+        """Write a fake tree with mk as os/ignore-cves.mk and return its root."""
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for name, text in {"os/ignore-cves.mk": mk, "os/configs/soundtap_defconfig": defconfig,
                            "os/board/image/linux.fragment": fragment, **(files or {})}.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(text)
-        return ignore_cves.problems(root, kernel_config, buildroot_config)
+        return root
 
     def test_the_repository_gives_every_entry_a_reason_that_holds(self) -> None:
         """Every entry in the repository has a reason that holds."""
@@ -138,8 +142,9 @@ class IgnoreCvesTest(unittest.TestCase):
     def test_a_buildroot_option_off_must_be_off_in_the_built_configuration(self) -> None:
         """A Buildroot package of the build that selects the option, or a default, turns it on: the built .config says so."""
         mk = "UTIL_LINUX_IGNORE_CVES += CVE-2026-1004 # BR2_PACKAGE_UTIL_LINUX_LIBBLKID off\n"
-        self.assertEqual(self.check(mk, buildroot_config="# BR2_PACKAGE_UTIL_LINUX_LIBBLKID is not set\n"), [])
-        found = self.check(mk, buildroot_config="BR2_PACKAGE_E2FSPROGS=y\nBR2_PACKAGE_UTIL_LINUX_LIBBLKID=y\n")
+        root = self.tree(mk)
+        self.assertEqual(ignore_cves.problems(root, None, "# BR2_PACKAGE_UTIL_LINUX_LIBBLKID is not set\n"), [])
+        found = ignore_cves.problems(root, None, "BR2_PACKAGE_E2FSPROGS=y\nBR2_PACKAGE_UTIL_LINUX_LIBBLKID=y\n")
         self.assertEqual(len(found), 1, found)
         self.assertIn("the built Buildroot configuration has BR2_PACKAGE_UTIL_LINUX_LIBBLKID=y", found[0])
 
