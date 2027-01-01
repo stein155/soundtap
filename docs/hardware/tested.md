@@ -132,6 +132,6 @@ Passed so far: Wireless Link 48 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20
 | Goes to standby and wakes up again | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts and five updates in a row | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts, each back within a minute | ✅ | ✅ | ✅ | ✅ |
-| No memory leak over 12 hours in standby | 🟡 | 🟡 | ⬜ | ⬜ |
+| No memory leak over 12 hours in standby | ⬜ | ⬜ | ⬜ | ⬜ |
 | Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ✅ |
 | Playback sounds fine in daily use | ✅ | ✅ | ✅ | ✅ |
