@@ -60,10 +60,8 @@ host_key() {
 		sha256sum "${ROOT}/os/container/Dockerfile.builder"
 		# The external toolchain: a new one is a new compiler for every package.
 		sha256sum "${ROOT}/os/configs/soundtap_toolchain_defconfig"
-		# and our patches for its packages, a new C library among them.
-		for pkg in gcc binutils musl linux-headers; do
-			cat "${ROOT}/os/board/common/patches/${pkg}"/* 2>/dev/null || true
-		done
+		# and our patches for it, a new C library among them.
+		find "${ROOT}/os/board/toolchain/patches" -type f -exec sha256sum {} + | sort
 		# Not the whole defconfig: selecting or configuring a TARGET package says
 		# nothing about the host tools, which take over 40 minutes to rebuild.
 		# Host package selections are kept

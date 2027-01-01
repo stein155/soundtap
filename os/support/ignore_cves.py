@@ -95,7 +95,7 @@ def patches_naming(root: Path, package: str, cve: str) -> list[Path]:
     name = package.lower().replace("_", "-")
     # Buildroot's own package names keep an underscore (bluez5_utils), ours use a hyphen.
     dirs = [root / "os/package" / name, root / "os/board/common/patches" / name,
-            root / "os/board/common/patches" / package.lower()]
+            root / "os/board/common/patches" / package.lower(), root / "os/board/toolchain/patches" / name]
     if name == "linux":
         dirs.append(root / "os/board/rootfs/linux-patches")
     return [p for d in dirs if d.is_dir() for p in sorted(d.glob("*.patch")) if cve in p.read_text(errors="replace")]

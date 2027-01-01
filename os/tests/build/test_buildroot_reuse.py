@@ -87,6 +87,17 @@ class BuildrootReuseTests(unittest.TestCase):
         self.assertIn("toolchain or a host-side config option changed", run("auto"))
         self.assertFalse(OUT.exists())
 
+    def test_a_changed_toolchain_patch_throws_everything_away(self) -> None:
+        """A changed toolchain patch is a new C library for every package."""
+        run("record")
+        patch = ROOT / "os/board/toolchain/patches/musl/9999-test.patch"
+        try:
+            patch.write_text("changed\n")
+            self.assertIn("toolchain or a host-side config option changed", run("auto"))
+        finally:
+            patch.unlink()
+        self.assertFalse(OUT.exists())
+
     def test_a_board_change_keeps_the_host_tree(self) -> None:
         """A board change keeps the host tree and drops the rest.
 

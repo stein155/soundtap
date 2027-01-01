@@ -41,7 +41,7 @@ runs:
       shell: bash
       env:
         DL: ${{ hashFiles('os/configs/soundtap_defconfig', 'os/package/**/*.hash') }}
-        TOOLCHAIN: ${{ hashFiles('os/configs/soundtap_toolchain_defconfig', 'os/container/Dockerfile.builder', 'os/board/common/patches/gcc/**', 'os/board/common/patches/binutils/**', 'os/board/common/patches/musl/**', 'os/board/common/patches/linux-headers/**') }}
+        TOOLCHAIN: ${{ hashFiles('os/configs/soundtap_toolchain_defconfig', 'os/container/Dockerfile.builder', 'os/board/toolchain/patches/**') }}
         BUILDER: ${{ hashFiles('os/container/Dockerfile.builder') }}
       run: |
         br=$(git rev-parse HEAD:buildroot)
