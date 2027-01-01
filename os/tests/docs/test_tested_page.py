@@ -54,6 +54,11 @@ class TestedPageTest(unittest.TestCase):
         titles = (("Sound sources", (("Spotify on two phones", "Two phones"),)),)
         self.assertEqual(tested_page.match(text, titles)["Spotify on two phones"], ["accepted", "open", "n/a", "passed"])
         self.assertEqual(tested_page.ra.cell_state(accepted), "passed")  # the approval still takes the cell
+        memory = ("accepted for 1.0.0, 2027-01-01: fall 2.60 MiB in hours 6 to 12, 3.1 MiB below hours 1 to 2, "
+                  "46.0 MiB free in hours 11 to 12. Risk: a speaker that runs out of memory restarts itself")
+        text = (CHECKLIST.split("| A row")[0] + f"| Release soak, memory (step 2) | {memory} | open | n/a | open |\n")
+        titles = (("Reliability", (("Release soak, memory...", "Memory"),)),)
+        self.assertEqual(tested_page.match(text, titles)["Release soak, memory..."], ["accepted", "open", "n/a", "open"])
         page = tested_page.page(tested_page.ra.CHECKLIST.read_text(encoding="utf-8"))
         self.assertIn("🟡 accepted with a known limit, not counted as passed", page)
 
