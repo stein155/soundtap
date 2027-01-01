@@ -450,6 +450,13 @@ LIBPLIST_IGNORE_CVES += CVE-2017-5834 # fixed before 2.0.0 (upstream #89)
 # 975) is not merged; os/board/common/patches/avahi carries its global limit.
 AVAHI_IGNORE_CVES += CVE-2025-59529 # fixed by our patch
 
+# D-Bus 1.14.10: libdbus took a signal carrying a REPLY_SERIAL for the reply to a method call,
+# and dbus-daemon let such a signal use up the real reply. Upstream fixed both in 1.16.6, which
+# builds only with Meson while Buildroot's recipe is for 1.14; os/board/common/patches/dbus
+# carries upstream's three commits instead.
+DBUS_IGNORE_CVES += CVE-2026-143951 # fixed by our patch
+DBUS_IGNORE_CVES += CVE-2026-143952 # fixed by our patch
+
 # GLib 2.82.5, the Buildroot LTS's, which patches and ignores CVE-2025-6052, CVE-2025-7039,
 # CVE-2025-14087 and CVE-2026-58016 itself. Upstream fixed the ones below in 2.86.3
 # (CVE-2025-13601, CVE-2025-14512) and 2.88.1 or later (the 2026 ones); the LTS's recipe and
