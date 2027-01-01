@@ -16,10 +16,11 @@ agree: every cell is n/a or names the build it passed on (`1.0.0 sha256:1a2b3c4d
 A cell may instead say that its row was not tested for this release, with the date that was
 accepted, the reason and the risk (`not tested for 1.0.0, accepted 2026-12-29: <reason>. Risk:
 <risk>`); `for 1.0` covers every 1.0.x. Such a cell is never a pass: the approval lists it apart.
-The soak's memory row (MEMORY_ROW) is never left untested: it gives its three figures in one fixed
-phrase (FIGURES), and a pass holds all three limits. For 1.0.0 only, the maintainer may accept a
-measured result outside the first two limits after seeing the figures: `accepted for 1.0.0,
-2027-01-02: <reason with the figures>. Risk: <risk>`, with at least 36 MiB free. Such a cell is
+The soak's memory row (MEMORY_ROW, once in the checklist of 1.0.0) is never n/a or left untested:
+it gives its three figures in one fixed phrase (FIGURES), and a pass holds all three limits. For
+1.0.0 only, the maintainer may accept a measured result outside the first two limits after seeing
+the figures: `accepted for 1.0.0, 2027-01-02: <reason with the build and the figures>. Risk:
+<risk>`, with at least 36 MiB free. Such a cell is
 never a pass either: the approval lists it as ACCEPTED. A restart, a failed check, too few
 readings or less free memory fail the report's soak-12h, which is never accepted. Any other cell
 counts as open and refuses the release.
@@ -192,7 +193,8 @@ ACCEPTED = re.compile(r"accepted for (?P<release>\d+\.\d+(?:\.\d+)?), (?P<date>\
 MEMORY_ROW = "Release soak, memory"
 MEMORY_ACCEPTED_FOR = "1.0.0"
 FIGURES = re.compile(r"fall (?P<fall>-?\d+(?:\.\d+)?) MiB in hours 6 to 12, (?P<below>-?\d+(?:\.\d+)?) MiB below "
-                     r"hours 1 to 2, (?P<free>\d+(?:\.\d+)?) MiB free in hours 11 to 12")
+                     r"hours 1 to 2, (?P<free>\d+(?:\.\d+)?) MiB free in hours 11 to 12", re.ASCII)
+BUILD = re.compile(r"\b1\.0\.0 sha256:[0-9a-f]{8}\b")  # the candidate an accepted memory cell was measured on
 FALL_LIMIT, BELOW_LIMIT, FREE_FLOOR = 1.0, 4.0, 36.0
 OPEN_SHOWN = 5  # open cells named in the refusal
 ONE_MODEL = "One model is enough"  # a row one model must pass: n/a in all its cells leaves it open
@@ -245,7 +247,8 @@ def checklist_rows(text: str) -> list[str]:
 def cell_state(cell: str, row: str = "") -> str:
     """Say how the release reads one cell of row: 'not tested', 'accepted', 'n/a', 'passed' or 'open'.
 
-    Only the soak's memory row has an accepted form, and it has no untested one: it always gives its figures.
+    Only the soak's memory row has an accepted form, and it is never n/a or untested: its pass gives
+    figures within the limits (memory_problem).
     """
     memory = row.startswith(MEMORY_ROW)
     if cell.startswith("not tested"):
@@ -253,8 +256,8 @@ def cell_state(cell: str, row: str = "") -> str:
     if cell.startswith("accepted"):
         return "accepted" if memory else "open"
     if NOT_APPLICABLE.match(cell):
-        return "n/a"
-    return "passed" if PASSED.match(cell) else "open"
+        return "open" if memory else "n/a"
+    return "passed" if PASSED.match(cell) and not (memory and memory_problem(cell)) else "open"
 
 
 def row_states(values: list[str], row: str) -> list[str]:
@@ -273,7 +276,11 @@ def validate_checklist(text: str, version: str | None) -> list[NotTested]:
     """
     models = [name.lower() for name in CHECKLIST_HEADER[1:]]
     open_cells, not_tested = [], []
-    for line in checklist_rows(text):
+    rows = checklist_rows(text)
+    if version == MEMORY_ACCEPTED_FOR and [cells(line)[0].startswith(MEMORY_ROW) for line in rows].count(True) != 1:
+        msg = f"the release checklist for {version} needs one row that starts with '{MEMORY_ROW}'"
+        raise ValueError(msg)
+    for line in rows:
         row, *values = cells(line)
         name = textwrap.shorten(row, 80, placeholder="...")
         if len(values) != len(models):
@@ -288,10 +295,9 @@ def validate_checklist(text: str, version: str | None) -> list[NotTested]:
                 not_tested.append(accepted(cell, model, name, version))
             elif state == "accepted":
                 not_tested.append(memory_accepted(cell, model, version))
-            elif state == "passed" and row.startswith(MEMORY_ROW):
-                memory_passed(cell, model)
             elif state == "open":
-                open_cells.append(f"{model} '{name}'")
+                problem = memory_problem(cell) if row.startswith(MEMORY_ROW) and PASSED.match(cell) else ""
+                open_cells.append(f"{model} '{name}'" + (f" ({problem})" if problem else ""))
     if open_cells:
         more = f" and {len(open_cells) - OPEN_SHOWN} more" if len(open_cells) > OPEN_SHOWN else ""
         msg = (f"{len(open_cells)} release checklist cells are open (a cell passes as n/a or as "
@@ -310,23 +316,22 @@ def accepted(cell: str, model: str, row: str, version: str | None) -> NotTested:
     return for_release(found, model, row, f"{model} '{row}' was accepted untested", version)
 
 
-def memory_figures(text: str, model: str) -> dict[str, float]:
-    """Return the soak's three memory figures in text; raise ValueError unless it gives them exactly once."""
+def memory_figures(text: str) -> dict[str, float] | None:
+    """Return the soak's three memory figures when text gives them exactly once, else None."""
     found = list(FIGURES.finditer(text))
-    if len(found) != 1:
-        msg = (f"{model} '{MEMORY_ROW}': the cell gives the three figures once, as 'fall <x> MiB in hours 6 to 12, "
-               f"<y> MiB below hours 1 to 2, <z> MiB free in hours 11 to 12'")
-        raise ValueError(msg)
-    return {key: float(value) for key, value in found[0].groupdict().items()}
+    return {key: float(value) for key, value in found[0].groupdict().items()} if len(found) == 1 else None
 
 
-def memory_passed(cell: str, model: str) -> None:
-    """Raise ValueError unless a passed memory cell's figures hold all three limits."""
-    f = memory_figures(cell, model)
+def memory_problem(cell: str) -> str:
+    """Say why a memory cell written as a pass is none, or '' when its figures hold all three limits."""
+    f = memory_figures(cell)
+    if f is None:
+        return ("no pass without the three figures once, as 'fall <x> MiB in hours 6 to 12, <y> MiB below hours 1 to 2, "
+                "<z> MiB free in hours 11 to 12'")
     if f["fall"] > FALL_LIMIT or f["below"] > BELOW_LIMIT or f["free"] < FREE_FLOOR:
-        msg = (f"{model} '{MEMORY_ROW}' is no pass: fall {f['fall']:g} MiB (at most {FALL_LIMIT:g}), {f['below']:g} MiB below "
-               f"(at most {BELOW_LIMIT:g}), {f['free']:g} MiB free (at least {FREE_FLOOR:g})")
-        raise ValueError(msg)
+        return (f"no pass: fall {f['fall']:g} MiB (at most {FALL_LIMIT:g}), {f['below']:g} MiB below (at most "
+                f"{BELOW_LIMIT:g}), {f['free']:g} MiB free (at least {FREE_FLOOR:g})")
+    return ""
 
 
 def memory_accepted(cell: str, model: str, version: str | None) -> NotTested:
@@ -339,10 +344,11 @@ def memory_accepted(cell: str, model: str, version: str | None) -> NotTested:
     if found["release"] != MEMORY_ACCEPTED_FOR or version != MEMORY_ACCEPTED_FOR:
         msg = f"{what} for {found['release']}, on {version}: only 1.0.0 may carry its memory accepted"
         raise ValueError(msg)
-    if not FIGURES.search(found["reason"]):
-        msg = f"{what} without the three figures in its reason"
+    figures = memory_figures(cell)
+    if figures is None or not FIGURES.search(found["reason"]) or not BUILD.search(found["reason"]):
+        msg = f"{what} without its build (1.0.0 sha256:<8 hex>) and the three figures once, in its reason"
         raise ValueError(msg)
-    if memory_figures(cell, model)["free"] < FREE_FLOOR:
+    if figures["free"] < FREE_FLOOR:
         msg = f"{what} with less than {FREE_FLOOR:g} MiB free in hours 11 to 12, which is never accepted"
         raise ValueError(msg)
     return for_release(found, model, MEMORY_ROW, what, version)._replace(accepted=True)
