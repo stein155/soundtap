@@ -463,6 +463,11 @@ class RedactorTests(unittest.TestCase):
         text = "12:34:56 v6.12.43 1.2.3.4.5 " + "ab" * 32 + " std::bad_alloc ::1 2001:db8::7 0.0.0.0/0"
         self.assertEqual(hr.Redactor().scrub(text), text)
 
+    def test_an_address_that_ends_a_sentence_goes(self) -> None:
+        """Avahi writes its addresses with a full stop behind them."""
+        out = hr.Redactor().scrub("Joining group on wlan0 with address 10.1.2.3.\nversion 1.2.3.44.5")
+        self.assertEqual(out, "Joining group on wlan0 with address 192.0.2.1.\nversion 1.2.3.44.5")
+
     def test_ipv6_global_and_ula_go(self) -> None:
         """A global or unique-local IPv6 address becomes a documentation one."""
         out = hr.Redactor().scrub("a 2a02:1234:5678::1 b fd12:3456:789a::2")
