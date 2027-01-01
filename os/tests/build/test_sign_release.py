@@ -118,6 +118,17 @@ ACCEPTED_CHECK = ("accepted for 1.0.0, 2026-12-31: a phone back within a minute 
                   "Risk: the phone connects again by hand")
 
 
+FIGURES = "fall {} MiB in hours 6 to 12, {} MiB below hours 1 to 2, {} MiB free in hours 11 to 12"
+MEMORY_PASS = "1.0.0 sha256:1a2b3c4d 2027-01-01 (12.0 hours: " + FIGURES.format("0.75", "0.7", "45.1") + ")"
+MEMORY_ACCEPTED = ("accepted for 1.0.0, 2027-01-01: " + FIGURES.format("2.60", "3.1", "46.0")
+                   + ", 12.0 hours without a restart or a failed check. Risk: a speaker that runs out of memory restarts itself")
+
+
+def memory_checklist(wla: str) -> str:
+    """Return a release checklist with the soak's memory row, whose WLA cell is wla and the others pass."""
+    return PASSED_CHECKLIST + f"| Release soak, memory (step 2) | {wla} | {MEMORY_PASS} | {MEMORY_PASS} | {MEMORY_PASS} |\n"
+
+
 class ReleaseChecklistTest(unittest.TestCase):
     """release_approval.py and docs/hardware/hardware-test.md's release checklist."""
 
@@ -159,6 +170,59 @@ class ReleaseChecklistTest(unittest.TestCase):
                 done = self.approve("1.0.0 sha256:1a2b3c4d 2026-12-30", accept=(model, check))
                 self.assertNotEqual(done.returncode, 0)
                 self.assertIn(f"RELEASE APPROVAL REJECT: {model} {check} may never be accepted", done.stderr)
+
+    def test_the_soak_memory_passes_by_its_figures(self) -> None:
+        """The memory row gives its three figures once; a pass holds all three limits, and the row is never left untested."""
+        done = self.approve("", text=memory_checklist(MEMORY_PASS))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("passed on SoundTap-1.0.0.stu\n", done.stdout)
+        for cell in (MEMORY_PASS.replace("0.75", "1.01"), MEMORY_PASS.replace("0.7 MiB", "4.1 MiB"),
+                     MEMORY_PASS.replace("45.1", "35.9"), "1.0.0 sha256:1a2b3c4d 2027-01-01 (12.0 hours, memory held)",
+                     MEMORY_PASS[:-1] + "; " + FIGURES.format("0.1", "0.1", "50.0") + ")",
+                     "1.0.0 sha256:1a2b3c4d 2027-01-01 (fall 2.6 MiB, accepted on 2027-01-01)",
+                     "not tested for 1.0.0, accepted 2027-01-01: no soak. Risk: memory may run out"):
+            with self.subTest(cell=cell):
+                done = self.approve("", text=memory_checklist(cell))
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("RELEASE APPROVAL REJECT: ", done.stderr)
+
+    def test_a_measured_memory_result_is_accepted_for_1_0_0_only_and_never_as_passed(self) -> None:
+        """For 1.0.0 the maintainer alone may accept a memory result outside the first two limits, after seeing the figures.
+
+        The cell gives the three figures in its reason and at least 36 MiB free; the approval lists it
+        as ACCEPTED, never as passed. soak-12h (a restart, a failed check, too few readings, the 36 MiB)
+        stays a pass or a refusal, and no other row takes the accepted form.
+        """
+        done = self.approve("", text=memory_checklist(MEMORY_ACCEPTED))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("passed their checks on SoundTap-1.0.0.stu, except 1 checklist cells ACCEPTED with a known limit:",
+                      done.stdout)
+        self.assertIn("ACCEPTED wla 'Release soak, memory', accepted 2027-01-01: fall 2.60 MiB in hours 6 to 12, 3.1 MiB "
+                      "below hours 1 to 2, 46.0 MiB free", done.stdout)
+        self.assertNotIn("passed on SoundTap-1.0.0.stu\n", done.stdout)
+        self.assertNotIn("NOT TESTED", done.stdout)
+        [cell] = ra.validate_checklist(memory_checklist(MEMORY_ACCEPTED), "1.0.0")
+        self.assertTrue(cell.accepted)
+        refused = {
+            "for the line": memory_checklist(MEMORY_ACCEPTED.replace("for 1.0.0,", "for 1.0,")),
+            "under 36 MiB": memory_checklist(MEMORY_ACCEPTED.replace("46.0", "35.9")),
+            "no figures": memory_checklist("accepted for 1.0.0, 2027-01-01: the line fell. Risk: memory may run out"),
+            "figures in the risk alone": memory_checklist(
+                "accepted for 1.0.0, 2027-01-01: the line fell. Risk: " + FIGURES.format("2.6", "3.1", "46.0")),
+            "no risk": memory_checklist(MEMORY_ACCEPTED.split(" Risk:")[0]),
+            "a day to come": memory_checklist(MEMORY_ACCEPTED.replace("2027-01-01", "2999-01-01")),
+            "another row": checklist(MEMORY_ACCEPTED),
+        }
+        for name, text in refused.items():
+            with self.subTest(name):
+                done = self.approve("", text=text)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn("RELEASE APPROVAL REJECT: ", done.stderr)
+        for version in ("1.0.1", "1.1.0"):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "only 1.0.0 may carry its memory accepted"):
+                ra.validate_checklist(memory_checklist(MEMORY_ACCEPTED.replace("1.0.0,", f"{version},")), version)
+        done = self.approve("", text=memory_checklist(MEMORY_ACCEPTED), accept=("wla", "soak-12h"))
+        self.assertIn("RELEASE APPROVAL REJECT: wla soak-12h may never be accepted", done.stderr)
 
     def test_only_a_pass_n_a_or_an_accepted_row_passes(self) -> None:
         """Every cell that is not n/a, a pass naming its build, or accepted in the exact form counts as open."""
@@ -251,7 +315,7 @@ class ReleaseChecklistTest(unittest.TestCase):
     def test_the_hardware_tests_accept_no_row_untested(self) -> None:
         """The real checklist accepts no cell untested; the made-up rows above prove the form and the refusals."""
         text = (ROOT / "docs/hardware/hardware-test.md").read_text()
-        passed = re.sub(r"\| open[^|]*", "| 1.0.0 sha256:1a2b3c4d 2026-12-30 ", text)
+        passed = re.sub(r"\| open[^|]*", f"| {MEMORY_PASS} ", text)
         self.assertEqual(ra.validate_checklist(passed, "1.0.0"), [])
         self.assertNotIn("not tested for", "\n".join(ra.checklist_rows(text)))
         # The panel's transfers are checked through its log row, not accepted untested.
