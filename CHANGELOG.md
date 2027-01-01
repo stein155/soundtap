@@ -16,6 +16,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Support bundle: it now carries the list of what is mounted where (`system/mounts`) again. Before, it was left out without a word, because the speaker read it through a link it refuses to follow.
 - Presets: a Radio Browser preset we take over from Bose's software now gets the station's picture from Radio Browser when Bose kept none. Before, it was stored without a picture.
 - Updates: an update file picked with the signature file of another update is now refused at once, when the speaker checks the file. Before, the Updates page offered to install it and the install refused it only at its end.
+- Standby: a speaker that stays in standby now hands the free memory it keeps for later back to the system, at most 20 minutes after it went to standby and then every ten minutes. Before, the nightly refresh of the radio presets or a support read left it holding a few megabytes it did not use, which showed as less available memory for as long as it stayed in standby.
 
 ## [v1.0.0] - 2027-01-01
 
