@@ -458,7 +458,7 @@ DBUS_IGNORE_CVES += CVE-2026-143951 # fixed by our patch
 DBUS_IGNORE_CVES += CVE-2026-143952 # fixed by our patch
 
 # musl 1.2.6, the C library of the toolchain. Buildroot's patch for CVE-2026-107891 missed one
-# overflow in regcomp; os/board/common/patches/musl carries upstream's fix for that.
+# overflow in regcomp; os/board/toolchain/patches/musl carries upstream's fix for that.
 MUSL_IGNORE_CVES += CVE-2026-162324 # fixed by our patch
 
 # GLib 2.82.5, the Buildroot LTS's, which patches and ignores CVE-2025-6052, CVE-2025-7039,

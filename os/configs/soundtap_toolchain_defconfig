@@ -11,5 +11,6 @@ BR2_TOOLCHAIN_BUILDROOT_MUSL=y
 BR2_TOOLCHAIN_BUILDROOT_CXX=y
 BR2_DOWNLOAD_FORCE_CHECK_HASHES=y
 BR2_REPRODUCIBLE=y
-# Our patches for gcc, binutils, musl and the kernel headers; the key hashes those four.
-BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_SOUNDTAP_PATH)/board/common/patches"
+# Our patches for the toolchain, in a directory of their own, all of which the key hashes: the
+# image's patches stay out of this build.
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_SOUNDTAP_PATH)/board/toolchain/patches"

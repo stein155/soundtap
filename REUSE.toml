@@ -190,6 +190,20 @@ precedence = "override"
 SPDX-FileCopyrightText = "Philip Withnall"
 SPDX-License-Identifier = "LGPL-2.1-or-later"
 
+# D-Bus is under the Academic Free License 2.1 or the GPL 2.0 or later, at the user's choice;
+# its patches are taken under the GPL.
+[[annotations]]
+path = "os/board/common/patches/dbus/*.patch"
+precedence = "override"
+SPDX-FileCopyrightText = "Simon McVittie"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "os/board/toolchain/patches/musl/*.patch"
+precedence = "override"
+SPDX-FileCopyrightText = "Szabolcs Nagy"
+SPDX-License-Identifier = "MIT"
+
 [[annotations]]
 path = "os/board/common/patches/mtd/*.patch"
 precedence = "override"
