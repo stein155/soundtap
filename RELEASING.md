@@ -41,8 +41,8 @@ A release goes out only when the maintainer says so, every time. Before that it 
    without a restart or a failed check. A fix for a serious bug in that time makes a new candidate
    and starts the soak again. One condition comes with the 12 hours, and it is a row of the
    [release checklist](docs/hardware/hardware-test.md#release-checklist-per-model), which
-   `release_approval.py` reads before `sign.yml` signs, so a release that skipped it is refused
-   unless the cell says it was not tested and the risk was accepted. **Memory holds:** each
+   `release_approval.py` reads before `sign.yml` signs, so a release that skipped it is refused:
+   this row is never left untested. **Memory holds:** each
    speaker's available memory (`memory.availableBytes` in `GET /api/health`) is read every 5
    minutes. Judged are the readings taken in standby from hour 1 to hour 12: at least 120 of
    them, at least 65 of those in hours 6 to 12, and at least 10 in each of hours 1 to 2 and 11
@@ -53,11 +53,19 @@ A release goes out only when the maintainer says so, every time. Before that it 
    - the median of hours 11 to 12 is at least 36 MiB.
 
    Otherwise, or with too few readings, the soak fails for that speaker. It is not extended: the
-   cell stays open and the release waits for a decision. A one-time step that levels off is no
-   leak, which is why the slope is taken over the second half only; what this rule cannot show is
-   a leak slower than about 0.3 MiB an hour, a leak or step that starts in the last hours, the
-   nightly work when it falls outside the 12 hours, or what weeks of standby or playback do to
-   memory. The checklist cell gives the three figures and the hours run.
+   cell stays open and the release waits for a decision, which the maintainer alone takes after
+   seeing the figures. Too few readings, less than 36 MiB in hours 11 to 12, a restart or a failed
+   check fail the speaker's `soak-12h`, which is never accepted. For 1.0.0 only, the maintainer may
+   accept a measured result outside the first two limits: the cell then reads
+   `accepted for 1.0.0, <date>: <reason with the three figures>. Risk: <risk>`. It is no pass: the
+   limits stay as they are, the approval lists the cell as `ACCEPTED` with its figures, and
+   [what we tested](docs/hardware/tested.md) gives that speaker no tick for the row. A one-time
+   step that levels off is no leak, which is why the slope is taken over the second half only;
+   what this rule cannot show is a leak slower than about 0.3 MiB an hour, a leak or step that
+   starts in the last hours, the nightly work when it falls outside the 12 hours, or what weeks of standby or playback do to
+   memory. The checklist cell gives the hours run and the three figures in this form, which
+   `release_approval.py` reads: `fall 0.75 MiB in hours 6 to 12, 0.7 MiB below hours 1 to 2,
+   45.1 MiB free in hours 11 to 12`. A pass whose figures break a limit is refused.
 3. **Dry run.** `tools/release/dry-run.sh` runs the pre-publish checks on the candidate
    (see [Dry run](#dry-run)). It publishes nothing.
 4. **Public.** With the [release criteria](#release-criteria) met, the maintainer gives the OK
@@ -847,8 +855,9 @@ of the checkout it runs in, the `main` that `sign.yml` signs from, for every rel
 an alpha. It takes a cell only as `n/a`, as a pass that starts with its build and date
 (`1.0.0 sha256:1a2b3c4d 2026-12-30`), or as a row not tested in this form:
 `not tested for 1.0.0, accepted 2026-12-29: <reason>. Risk: <risk>`, which names the release or
-its line (`1.0` for every 1.0.x). Any other cell, `open` included, and a not-tested cell without
-the release, the date, the reason or the risk refuse the release. A not-tested cell is
+its line (`1.0` for every 1.0.x); the soak's memory row instead gives its figures, as a pass or,
+for 1.0.0 only, accepted ([Route to public](#route-to-public), step 2). Any other cell, `open`
+included, and a not-tested cell without the release, the date, the reason or the risk refuse the release. A not-tested cell is
 no pass: the approval prints the checks as passed except those cells, each listed as
 `NOT TESTED` with its reason and risk, and a report's check covers only what was run. For 1.0.0
 no row is accepted untested.
@@ -861,7 +870,10 @@ line, without `Risk:` in them. The approval lists it as `ACCEPTED` with its reas
 passed. These checks are never accepted, only passed: `read-only-preflight`,
 `inactive-slot-install`, `boot-contract`, `persistent-storage`, `kernel-log`, `cold-boots-3`,
 `warm-reboots-3`, `slot-persistence`, `bootcount-rollback`, `usb-recovery`, `security` and
-`soak-12h` (`NEVER_ACCEPTED` in `release_approval.py`).
+`soak-12h` (`NEVER_ACCEPTED` in `release_approval.py`). `soak-12h` covers the restarts, the failed
+checks, the number of memory readings and the 36 MiB; the other two memory figures are the
+checklist's memory row, the one row whose cell may be accepted, for 1.0.0 only
+([Route to public](#route-to-public), step 2).
 
 The overview with a tick per speaker, [what we tested](docs/hardware/tested.md), is generated from the
 checklist: after a cell changes, run `python3 tools/release/tested_page.py` and commit the page with it.

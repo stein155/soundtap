@@ -16,7 +16,13 @@ agree: every cell is n/a or names the build it passed on (`1.0.0 sha256:1a2b3c4d
 A cell may instead say that its row was not tested for this release, with the date that was
 accepted, the reason and the risk (`not tested for 1.0.0, accepted 2026-12-29: <reason>. Risk:
 <risk>`); `for 1.0` covers every 1.0.x. Such a cell is never a pass: the approval lists it apart.
-Any other cell counts as open and refuses the release.
+The soak's memory row (MEMORY_ROW) is never left untested: it gives its three figures in one fixed
+phrase (FIGURES), and a pass holds all three limits. For 1.0.0 only, the maintainer may accept a
+measured result outside the first two limits after seeing the figures: `accepted for 1.0.0,
+2027-01-02: <reason with the figures>. Risk: <risk>`, with at least 36 MiB free. Such a cell is
+never a pass either: the approval lists it as ACCEPTED. A restart, a failed check, too few
+readings or less free memory fail the report's soak-12h, which is never accepted. Any other cell
+counts as open and refuses the release.
 
 A report's check passes as "pass". A check that ran and showed a known limit the release accepted
 says so in the same form (`accepted for 1.0.0, 2026-12-31: <reason>. Risk: <risk>`, from
@@ -181,6 +187,13 @@ NOT_TESTED = re.compile(r"not tested for (?P<release>\d+\.\d+(?:\.\d+)?), accept
                         r"(?P<reason>.*?)\s*\bRisk: (?P<risk>.*)", re.DOTALL)
 ACCEPTED = re.compile(r"accepted for (?P<release>\d+\.\d+(?:\.\d+)?), (?P<date>\d{4}-\d{2}-\d{2}): "
                       r"(?P<reason>.*?)\s*\bRisk: (?P<risk>.*)", re.DOTALL)
+# The soak's memory row, its figures and their limits (RELEASING.md, Route to public, step 2). Its
+# cell passes within all three limits; for 1.0.0 alone it may be accepted outside the first two.
+MEMORY_ROW = "Release soak, memory"
+MEMORY_ACCEPTED_FOR = "1.0.0"
+FIGURES = re.compile(r"fall (?P<fall>-?\d+(?:\.\d+)?) MiB in hours 6 to 12, (?P<below>-?\d+(?:\.\d+)?) MiB below "
+                     r"hours 1 to 2, (?P<free>\d+(?:\.\d+)?) MiB free in hours 11 to 12")
+FALL_LIMIT, BELOW_LIMIT, FREE_FLOOR = 1.0, 4.0, 36.0
 OPEN_SHOWN = 5  # open cells named in the refusal
 ONE_MODEL = "One model is enough"  # a row one model must pass: n/a in all its cells leaves it open
 ASSET_VERSION = re.compile(r"SoundTap-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\.stu")
@@ -194,6 +207,7 @@ class NotTested(NamedTuple):
     date: str
     reason: str
     risk: str
+    accepted: bool = False  # a checklist cell accepted with a known limit, not left untested
 
 
 def cells(line: str) -> list[str]:
@@ -228,10 +242,16 @@ def checklist_rows(text: str) -> list[str]:
     return rows
 
 
-def cell_state(cell: str) -> str:
-    """Say how the release reads one checklist cell: 'not tested', 'n/a', 'passed' or 'open'."""
+def cell_state(cell: str, row: str = "") -> str:
+    """Say how the release reads one cell of row: 'not tested', 'accepted', 'n/a', 'passed' or 'open'.
+
+    Only the soak's memory row has an accepted form, and it has no untested one: it always gives its figures.
+    """
+    memory = row.startswith(MEMORY_ROW)
     if cell.startswith("not tested"):
-        return "not tested"
+        return "open" if memory else "not tested"
+    if cell.startswith("accepted"):
+        return "accepted" if memory else "open"
     if NOT_APPLICABLE.match(cell):
         return "n/a"
     return "passed" if PASSED.match(cell) else "open"
@@ -239,16 +259,17 @@ def cell_state(cell: str) -> str:
 
 def row_states(values: list[str], row: str) -> list[str]:
     """Return each model cell's state; a one-model row with every cell n/a is open in every cell."""
-    states = [cell_state(cell) for cell in values]
+    states = [cell_state(cell, row) for cell in values]
     if ONE_MODEL in row and set(states) == {"n/a"}:
         return ["open"] * len(states)
     return states
 
 
 def validate_checklist(text: str, version: str | None) -> list[NotTested]:
-    """Raise ValueError unless every release checklist cell passed; return the cells not tested and accepted.
+    """Raise ValueError unless every release checklist cell passed; return the cells not tested or accepted.
 
-    version is the release's own (1.0.0); a cell not tested names it, or its line (1.0).
+    version is the release's own (1.0.0); a cell not tested names it, or its line (1.0). A memory
+    cell accepted with a known limit names 1.0.0 and comes back with accepted set.
     """
     models = [name.lower() for name in CHECKLIST_HEADER[1:]]
     open_cells, not_tested = [], []
@@ -259,12 +280,16 @@ def validate_checklist(text: str, version: str | None) -> list[NotTested]:
             msg = f"release checklist row '{name}' has {len(values)} model cells, not {len(models)}"
             raise ValueError(msg)
         states = row_states(values, row)
-        if states != [cell_state(cell) for cell in values]:
+        if states != [cell_state(cell, row) for cell in values]:
             open_cells.append(f"every model n/a '{name}'")
             continue
         for model, cell, state in zip(models, values, states, strict=True):
             if state == "not tested":
                 not_tested.append(accepted(cell, model, name, version))
+            elif state == "accepted":
+                not_tested.append(memory_accepted(cell, model, version))
+            elif state == "passed" and row.startswith(MEMORY_ROW):
+                memory_passed(cell, model)
             elif state == "open":
                 open_cells.append(f"{model} '{name}'")
     if open_cells:
@@ -283,6 +308,44 @@ def accepted(cell: str, model: str, row: str, version: str | None) -> NotTested:
                f"<reason>. Risk: <risk>', not '{cell[:80]}'")
         raise ValueError(msg)
     return for_release(found, model, row, f"{model} '{row}' was accepted untested", version)
+
+
+def memory_figures(text: str, model: str) -> dict[str, float]:
+    """Return the soak's three memory figures in text; raise ValueError unless it gives them exactly once."""
+    found = list(FIGURES.finditer(text))
+    if len(found) != 1:
+        msg = (f"{model} '{MEMORY_ROW}': the cell gives the three figures once, as 'fall <x> MiB in hours 6 to 12, "
+               f"<y> MiB below hours 1 to 2, <z> MiB free in hours 11 to 12'")
+        raise ValueError(msg)
+    return {key: float(value) for key, value in found[0].groupdict().items()}
+
+
+def memory_passed(cell: str, model: str) -> None:
+    """Raise ValueError unless a passed memory cell's figures hold all three limits."""
+    f = memory_figures(cell, model)
+    if f["fall"] > FALL_LIMIT or f["below"] > BELOW_LIMIT or f["free"] < FREE_FLOOR:
+        msg = (f"{model} '{MEMORY_ROW}' is no pass: fall {f['fall']:g} MiB (at most {FALL_LIMIT:g}), {f['below']:g} MiB below "
+               f"(at most {BELOW_LIMIT:g}), {f['free']:g} MiB free (at least {FREE_FLOOR:g})")
+        raise ValueError(msg)
+
+
+def memory_accepted(cell: str, model: str, version: str | None) -> NotTested:
+    """Read a memory cell accepted for 1.0.0; raise ValueError unless its reason gives the figures, with enough memory free."""
+    what = f"{model} '{MEMORY_ROW}' was accepted"
+    found = ACCEPTED.fullmatch(cell)
+    if not found or limit_problem(found["reason"], found["risk"]):
+        msg = f"{what} without the form 'accepted for 1.0.0, YYYY-MM-DD: <reason with the figures>. Risk: <risk>'"
+        raise ValueError(msg)
+    if found["release"] != MEMORY_ACCEPTED_FOR or version != MEMORY_ACCEPTED_FOR:
+        msg = f"{what} for {found['release']}, on {version}: only 1.0.0 may carry its memory accepted"
+        raise ValueError(msg)
+    if not FIGURES.search(found["reason"]):
+        msg = f"{what} without the three figures in its reason"
+        raise ValueError(msg)
+    if memory_figures(cell, model)["free"] < FREE_FLOOR:
+        msg = f"{what} with less than {FREE_FLOOR:g} MiB free in hours 11 to 12, which is never accepted"
+        raise ValueError(msg)
+    return for_release(found, model, MEMORY_ROW, what, version)._replace(accepted=True)
 
 
 def accepted_check(result: str, model: str, check: str, version: str | None) -> NotTested:
@@ -358,19 +421,24 @@ def main() -> None:
     try:
         limits = validate(args.asset, args.reports)
         # An alpha is a prerelease: its reports are checked, the checklist is for a release.
-        not_tested = [] if alpha else validate_checklist(args.checklist.read_text(encoding="utf-8"), version)
+        cells = [] if alpha else validate_checklist(args.checklist.read_text(encoding="utf-8"), version)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         msg = f"RELEASE APPROVAL REJECT: {error}"
         raise SystemExit(msg) from error
-    if not not_tested and not limits:
+    memory = [cell for cell in cells if cell.accepted]
+    not_tested = [cell for cell in cells if not cell.accepted]
+    if not cells and not limits:
         print(f"RELEASE APPROVAL OK: ST10, ST20, WLA and ST300 passed on {args.asset.name}")
         return
     parts = [f"{len(limits)} hardware checks ACCEPTED with a known limit"] if limits else []
+    parts += [f"{len(memory)} checklist cells ACCEPTED with a known limit"] if memory else []
     parts += [f"{len(not_tested)} checklist cells NOT TESTED for {version} and accepted so"] if not_tested else []
     print(f"RELEASE APPROVAL OK: ST10, ST20, WLA and ST300 passed their checks on {args.asset.name}, "
           f"except {' and '.join(parts)}:")
     for check in limits:
         print(f"  ACCEPTED {check.model} {check.row}, accepted {check.date}: {check.reason} Risk: {check.risk}")
+    for cell in memory:
+        print(f"  ACCEPTED {cell.model} '{cell.row}', accepted {cell.date}: {cell.reason} Risk: {cell.risk}")
     for cell in not_tested:
         print(f"  NOT TESTED {cell.model} '{cell.row}', accepted {cell.date}: {cell.reason} Risk: {cell.risk}")
 
