@@ -9,7 +9,10 @@
 # os/support/ignore_cves.py understands and checks (test_ignore_cves.py; `make
 # image-check` also checks the CONFIG_ claims against the built kernel.config):
 #   fixed in 6.12.N        the kernel CNA's 6.12 fix release, at or below the pinned kernel
-#   CONFIG_X off           code behind a symbol our kernel config leaves off or unreachable
+#   CONFIG_X off           code behind a symbol our kernel config leaves off or unreachable;
+#                          for BUSYBOX read in busybox.config with os/board/rootfs/busybox.fragment,
+#                          for HOST_SOUNDTAP_BOOTLOADERS in both the SPL and U-Boot configs
+#   BR2_PACKAGE_X off      a Buildroot option the defconfig leaves off and no package of ours selects
 #   CONFIG_X=m             code built only as a module the image does not carry
 #   bug came in X.Y        introduced after 6.12
 #   not in 6.12            the 6.12 code differs: the bug's code path does not exist there
@@ -22,6 +25,9 @@
 #   ffmpeg filter X not built  a filter, muxer, demuxer, protocol, encoder or decoder
 #                          soundtap-ffmpeg.mk leaves out (also 'ffmpeg muxer X', 'ffmpeg
 #                          demuxer X', 'ffmpeg protocol X', 'ffmpeg encoder X', 'ffmpeg decoder X')
+#   ffmpeg library X not built  a library soundtap-ffmpeg.mk passes --disable-X for
+#   not reachable          built, but nothing on the speaker reaches the code; the line says why
+#   another product        a record NVD found by the package's name that is about something else
 #   not a kernel flaw      an old record whose CPE names the kernel, but whose text is a program
 #                          the image does not carry
 #   maintainer accepted    open, with the maintainer's recorded acceptance and why
@@ -495,3 +501,194 @@ SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-151042 # ffmpeg filter dctdnoiz not buil
 SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-151043 # ffmpeg filter vibrato not built
 SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-151044 # ffmpeg filters histogram, thistogram not built
 SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-151045 # ffmpeg filters movie, amovie not built
+
+# CVEs NVD has not analysed yet, found by the package's name (tools/release/os_cves.py), for
+# the packages below. Versions are from the CNA records or the upstream fixes.
+
+# BlueZ 5.79. bluetoothd is a sink and an AVRCP controller and target for the phone; nothing on
+# the speaker registers a local media player (org.bluez.Media1.RegisterPlayer), and EATT is off
+# (main.conf leaves [GATT] Channels at 1).
+BLUEZ5_UTILS_IGNORE_CVES += CVE-2026-19774 # fixed by our patch
+BLUEZ5_UTILS_IGNORE_CVES += CVE-2026-80186 # fixed by our patch
+BLUEZ5_UTILS_IGNORE_CVES += CVE-2026-156494 # AVRCP browsing lists only local players, and the speaker registers none; no upstream fix: not reachable
+BLUEZ5_UTILS_IGNORE_CVES += CVE-2026-159594 # ATT signed write of 64 KiB that only a local D-Bus GATT client asks for; soundtapd asks for none: not reachable
+
+# OpenSSL 3.5.10. Its TLS users: soundtapd does not link it (Go); snapserver, shairport-sync,
+# ffmpeg's https, librespot and wpa_supplicant/hostapd do. None calls EVP CCM, X9.31 or GOST.
+LIBOPENSSL_IGNORE_CVES += CVE-2026-107493 # fixed in 3.5.10
+LIBOPENSSL_IGNORE_CVES += CVE-2026-107494 # fixed in 3.5.10
+LIBOPENSSL_IGNORE_CVES += CVE-2026-107496 # fixed in 3.5.10
+LIBOPENSSL_IGNORE_CVES += CVE-2026-121482 # fixed in 3.5.10
+LIBOPENSSL_IGNORE_CVES += CVE-2026-124709 # fixed in 3.5.10
+LIBOPENSSL_IGNORE_CVES += CVE-2026-84786 # fixed in 3.5.10
+LIBOPENSSL_IGNORE_CVES += CVE-2026-88823 # fixed in 3.5.10
+LIBOPENSSL_IGNORE_CVES += CVE-2026-95691 # fixed in 3.5.10
+LIBOPENSSL_IGNORE_CVES += CVE-2026-120665 # ECH; bug came in 4.0 (OpenSSL's advisory of 2026-12-01: 3.5 not affected)
+LIBOPENSSL_IGNORE_CVES += CVE-2026-120667 # bug came in 4.0 (OpenSSL's advisory of 2026-12-01: 3.5 not affected)
+LIBOPENSSL_IGNORE_CVES += CVE-2026-123780 # bug came in 4.0 (OpenSSL's advisory of 2026-12-01: 3.5 not affected)
+LIBOPENSSL_IGNORE_CVES += CVE-2026-72896 # EVP CCM with the key set before the IV length; OpenSSL's TLS does not, and nothing else here calls CCM: not reachable
+
+# expat 2.11.0. Linked by dbus-daemon (its own configuration, root's, on the read-only rootfs),
+# avahi-daemon (/etc/avahi/services: our own files, empty in production) and snapserver
+# (airplay:// stream metadata only; SoundTap configures one pipe:// source and its control on
+# 127.0.0.1). soundtapd parses XML
+# with Go's encoding/xml. None of them parses XML from the network, a Bluetooth peer or a
+# file a person supplies; none uses parameter or external entities or suspends the parser.
+EXPAT_IGNORE_CVES += CVE-2026-102633 # fixed in 2.9.0
+EXPAT_IGNORE_CVES += CVE-2026-77214 # fixed in 2.9.0
+EXPAT_IGNORE_CVES += CVE-2026-137992 # parameter entity handling; only our own configuration files are parsed: not reachable
+EXPAT_IGNORE_CVES += CVE-2026-141595 # only our own configuration files are parsed: not reachable
+EXPAT_IGNORE_CVES += CVE-2026-141596 # needs a parser suspended with XML_StopParser, which no user does: not reachable
+EXPAT_IGNORE_CVES += CVE-2026-154165 # external entity subparsers, which no user creates: not reachable
+
+# hostapd and wpa_supplicant 2.12, unpatched. Built without WPA3 (DPP, SAE, OWE), WPS, EAP and
+# mesh; wpa_supplicant also without AP or P2P. hostapd only serves the setup network
+# (app/internal/wifi/ap.go): open 802.11g, no wpa= line and no mld_ap.
+HOSTAPD_IGNORE_CVES += CVE-2026-149800 # DPP: BR2_PACKAGE_HOSTAPD_WPA3 off
+WPA_SUPPLICANT_IGNORE_CVES += CVE-2026-149800 # DPP: BR2_PACKAGE_WPA_SUPPLICANT_WPA3 off
+HOSTAPD_IGNORE_CVES += CVE-2026-151535 # OWE: BR2_PACKAGE_HOSTAPD_WPA3 off
+HOSTAPD_IGNORE_CVES += CVE-2026-162448 # SAE: BR2_PACKAGE_HOSTAPD_WPA3 off
+HOSTAPD_IGNORE_CVES += CVE-2026-156776 # EAP server: BR2_PACKAGE_HOSTAPD_EAP off
+HOSTAPD_IGNORE_CVES += CVE-2026-156770 # AP MLD only; the setup network never sets mld_ap: not reachable
+HOSTAPD_IGNORE_CVES += CVE-2026-156773 # AP MLD only; the setup network never sets mld_ap: not reachable
+WPA_SUPPLICANT_IGNORE_CVES += CVE-2026-78807 # fixed in 2.12
+
+# BusyBox 1.37.0: Buildroot's busybox.config with os/board/rootfs/busybox.fragment.
+BUSYBOX_IGNORE_CVES += CVE-2026-29004 # udhcpc6: CONFIG_UDHCPC6 off
+BUSYBOX_IGNORE_CVES += CVE-2026-124741 # udhcpc6: CONFIG_UDHCPC6 off
+BUSYBOX_IGNORE_CVES += CVE-2026-88830 # TLS: CONFIG_TLS off and CONFIG_SSL_CLIENT off
+BUSYBOX_IGNORE_CVES += CVE-2026-88832 # volume_id romfs: CONFIG_FEATURE_VOLUMEID_ROMFS off
+BUSYBOX_IGNORE_CVES += CVE-2026-88829 # httpd: CONFIG_HTTPD off
+BUSYBOX_IGNORE_CVES += CVE-2026-124739 # httpd: CONFIG_HTTPD off
+BUSYBOX_IGNORE_CVES += CVE-2026-157324 # httpd CGI: CONFIG_HTTPD off
+BUSYBOX_IGNORE_CVES += CVE-2026-90954 # dpkg-deb: CONFIG_DPKG_DEB off
+BUSYBOX_IGNORE_CVES += CVE-2026-124737 # tftp: CONFIG_TFTP off
+BUSYBOX_IGNORE_CVES += CVE-2026-136411 # tftpd: CONFIG_TFTPD off
+BUSYBOX_IGNORE_CVES += CVE-2026-124747 # wget FTP resume; every wget in the image fetches http://127.0.0.1: not reachable
+
+# U-Boot 2026.07 (soundtap-bootloaders): the SPL has no network and loads no FIT; the shipped
+# U-Boot's network is reached only from its console over a cable.
+HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-15390 # CONFIG_IP_DEFRAG off
+HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-71971 # CONFIG_IP_DEFRAG off
+HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-74220 # NFS: CONFIG_CMD_NFS off
+HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-74221 # NFS: CONFIG_CMD_NFS off
+HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-74222 # lwIP wget: CONFIG_NET_LWIP off
+HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-74225 # DHCPv6: CONFIG_IPV6 off
+HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-162430 # FIT signatures: the shipped U-Boot verifies none (uboot.config) and the SPL has CONFIG_SPL_LOAD_FIT off: not reachable
+
+# util-linux 2.40.4: only libuuid is built (--disable-all-programs).
+UTIL_LINUX_IGNORE_CVES += CVE-2026-78410 # mount: BR2_PACKAGE_UTIL_LINUX_MOUNT off
+UTIL_LINUX_IGNORE_CVES += CVE-2026-53612 # mount: BR2_PACKAGE_UTIL_LINUX_MOUNT off
+UTIL_LINUX_IGNORE_CVES += CVE-2026-53613 # mount: BR2_PACKAGE_UTIL_LINUX_MOUNT off
+UTIL_LINUX_IGNORE_CVES += CVE-2026-53614 # mount: BR2_PACKAGE_UTIL_LINUX_MOUNT off
+UTIL_LINUX_IGNORE_CVES += CVE-2026-76642 # libmount: BR2_PACKAGE_UTIL_LINUX_LIBMOUNT off
+UTIL_LINUX_IGNORE_CVES += CVE-2026-53615 # libblkid: BR2_PACKAGE_UTIL_LINUX_LIBBLKID off
+
+# dropbear 2026.93 is only in alpha images (production.fragment leaves it out), where it signs
+# with its Ed25519 host key alone.
+DROPBEAR_IGNORE_CVES += CVE-2026-146431 # ECDSA signing only: not reachable
+
+BOOST_IGNORE_CVES += CVE-2026-136911 # Boost.JSON: BR2_PACKAGE_BOOST_JSON off
+LIBZLIB_IGNORE_CVES += CVE-2026-85091 # fixed before 1.4 (upstream df84af25)
+PCRE2_IGNORE_CVES += CVE-2026-103111 # fixed in 10.49
+
+# ffmpeg 9.1, found by name (the parts below are left out, like the filters above).
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-154752 # fixed in 9.1
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-73681 # ffmpeg decoders zlib, mszh not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-38346 # ffmpeg library swscale not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-38348 # ffmpeg library swscale not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-38349 # ffmpeg library swscale not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-38350 # ffmpeg library swscale not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2025-52290 # ffmpeg decoder h264 not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-145314 # ffmpeg decoders mpeg1video, mpeg2video not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-154747 # ffmpeg decoder vp9 not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-154754 # ffmpeg decoder av1 not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-154760 # ffmpeg muxer hls not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-154761 # ffmpeg muxer mpegts not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156392 # ffmpeg filter nlmeans_opencl not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156398 # ffmpeg filter deshake_opencl not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156401 # ffmpeg filter chromakey_cuda not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156402 # ffmpeg filter avsynctest not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156404 # ffmpeg filter siti not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156405 # ffmpeg filter afir not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156408 # ffmpeg filter lensfun not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156410 # ffmpeg filter asoftclip not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156414 # ffmpeg filter morpho not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156416 # ffmpeg filter blurdetect not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-156417 # ffmpeg filter whisper not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-161865 # ffmpeg filter colormatrix not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-161866 # ffmpeg filter fieldhint not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-58049 # ffmpeg decoder rasc not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-75141 # ffmpeg muxers flv, matroska, mov, mxf, rtp not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-75142 # ffmpeg muxers mpeg1system, mpeg1vcd, mpeg2dvd, mpeg2svcd, mpeg2vob not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-75143 # ffmpeg protocol librist not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-75144 # ffmpeg muxer rtp not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-75146 # ffmpeg demuxer dash not built
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-8461 # ffmpeg decoder magicyuv not built
+
+# Records NVD found by a package's name that are about another product.
+BUSYBOX_IGNORE_CVES += CVE-2026-131818 # a ChargePoint charger's setuid BusyBox: another product
+BUSYBOX_IGNORE_CVES += CVE-2026-140044 # Alpine's busybox-extras OpenRC service: another product
+IW_IGNORE_CVES += CVE-2026-156847 # iwd: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-103963 # glib-networking: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-114111 # sharp (npm): another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-120506 # orjson: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-123615 # imgproxy: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-135055 # WebKitGTK: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-150185 # PHP: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-163044 # glib-networking's OpenSSL backend: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-18220 # binutils: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-55889 # xdg-desktop-portal: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-73194 # Perl DBI: another product
+LIBGLIB2_IGNORE_CVES += CVE-2026-96280 # flatpak: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2022-4991 # Tychon: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2025-62628 # AMD tools: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-105794 # MsQuic: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-111878 # curl: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-111952 # curl: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-113812 # Perl Mozilla::CA: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-114032 # Illumio VEN: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-116540 # netty-tcnative: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-119170 # CPython: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-124297 # Perl Net::Server: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-124303 # Perl Net::Server: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-126051 # Node.js: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-126708 # Eclipse Mosquitto: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-128090 # PHP: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-143948 # Node.js: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-144689 # RNP: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-146568 # Envoy: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-147407 # Netty: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-15707 # a Windows program's OpenSSL search path: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-15981 # a WordPress SAML plugin: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-163720 # uFTP: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-34054 # vcpkg: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-4158 # KeePassXC: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-41859 # BOSH: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-41860 # BOSH: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-62243 # Netty: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-69247 # pyca cryptography: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-7373 # Metasploit Pro: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-82509 # V's net.http: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-102664 # ProxySQL: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-129182 # another runtime: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-136329 # GIMP: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-136904 # POCO: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-140011 # permessage-deflate (Ruby): another product
+LIBZLIB_IGNORE_CVES += CVE-2026-144697 # rnp: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-162250 # ws (Node.js): another product
+LIBZLIB_IGNORE_CVES += CVE-2026-18212 # Keycloak: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-29035 # CivetWeb: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-47321 # another product's compression filter: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-73681 # FFmpeg's LCL decoder: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-74767 # Pandora: another product
+LIBZLIB_IGNORE_CVES += CVE-2026-87776 # compression (Node.js): another product
+LIBZLIB_IGNORE_CVES += CVE-2026-97200 # hackney: another product
+PCRE2_IGNORE_CVES += CVE-2026-125400 # Ettercap: another product
+PCRE2_IGNORE_CVES += CVE-2026-61619 # OWASP CRS: another product
+READLINE_IGNORE_CVES += CVE-2026-16760 # fickling: another product
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-102834 # JavaCV: another product
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-109311 # vLLM: another product
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-114523 # a Drupal module: another product
+SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-126186 # Rails Active Storage: another product
+LIBOPENSSL_IGNORE_CVES += CVE-2026-163044 # glib-networking's OpenSSL backend: another product

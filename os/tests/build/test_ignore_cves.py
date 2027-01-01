@@ -106,6 +106,52 @@ class IgnoreCvesTest(unittest.TestCase):
         self.assertIn("builds the tcp protocol", found[1])
         self.assertIn("lists no filters", found[2])
 
+    def test_busybox_and_u_boot_symbols_are_read_in_their_own_configuration(self) -> None:
+        """A BusyBox or U-Boot CONFIG_ symbol is checked in its own configuration, not the kernel's."""
+        files = {"buildroot/package/busybox/busybox.config": "CONFIG_HTTPD=y\n# CONFIG_TFTP is not set\nCONFIG_WGET=y\n",
+                 "os/board/rootfs/busybox.fragment": "# CONFIG_HTTPD is not set\n",
+                 "os/package/soundtap-bootloaders/configs/uboot.config": "# CONFIG_CMD_NFS is not set\nCONFIG_NET=y\n"}
+        self.assertEqual(self.check("BUSYBOX_IGNORE_CVES += CVE-2026-1001 # httpd: CONFIG_HTTPD off\n"
+                                    "BUSYBOX_IGNORE_CVES += CVE-2026-1002 # tftp: CONFIG_TFTP off\n"
+                                    "HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-1003 # CONFIG_CMD_NFS off\n"
+                                    "BUSYBOX_IGNORE_CVES += CVE-2026-1004 # CONFIG_NF_TABLES off\n",
+                                    files=files), [])
+        found = self.check("BUSYBOX_IGNORE_CVES += CVE-2026-1005 # wget: CONFIG_WGET off\n"
+                           "HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-1006 # CONFIG_NET off\n", files=files)
+        self.assertEqual(len(found), 2, found)
+        self.assertIn("busybox's configuration sets CONFIG_WGET=y", found[0])
+        self.assertIn("host_soundtap_bootloaders's configuration sets CONFIG_NET=y", found[1])
+
+    def test_a_buildroot_option_off_must_be_off_in_the_defconfig(self) -> None:
+        """A Buildroot option named off must not be on in soundtap_defconfig."""
+        defconfig = DEFCONFIG + "BR2_PACKAGE_UTIL_LINUX=y\n"
+        self.assertEqual(self.check("UTIL_LINUX_IGNORE_CVES += CVE-2026-1001 # BR2_PACKAGE_UTIL_LINUX_MOUNT off\n",
+                                    defconfig=defconfig), [])
+        found = self.check("UTIL_LINUX_IGNORE_CVES += CVE-2026-1002 # BR2_PACKAGE_UTIL_LINUX off\n"
+                           "BOOST_IGNORE_CVES += CVE-2026-1003 # BR2_PACKAGE_BOOST_JSON off\n", defconfig=defconfig,
+                           files={"os/package/snap/Config.in": "config X\n\tselect BR2_PACKAGE_BOOST_JSON\n"})
+        self.assertEqual(len(found), 2, found)
+        self.assertIn("sets BR2_PACKAGE_UTIL_LINUX=y", found[0])
+        self.assertIn("os/package/snap/Config.in selects BR2_PACKAGE_BOOST_JSON", found[1])
+
+    def test_an_ffmpeg_library_reason_needs_its_disable_option(self) -> None:
+        """An FFmpeg library named not built must be one soundtap-ffmpeg.mk disables."""
+        files = {"os/package/soundtap-ffmpeg/soundtap-ffmpeg.mk": "SOUNDTAP_FFMPEG_CONF_OPTS = \\\n\t--disable-swscale \\\n"}
+        self.assertEqual(self.check("SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-1001 # ffmpeg library swscale not built\n",
+                                    files=files), [])
+        found = self.check("SOUNDTAP_FFMPEG_IGNORE_CVES += CVE-2026-1002 # ffmpeg library avfilter not built\n", files=files)
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("does not pass --disable-avfilter", found[0])
+
+    def test_records_for_other_packages(self) -> None:
+        """Another product, not reachable and a bug's version for a package other than the kernel are records."""
+        self.assertEqual(self.check("LIBZLIB_IGNORE_CVES += CVE-2026-1001 # a Keycloak record: another product\n"
+                                    "EXPAT_IGNORE_CVES += CVE-2026-1002 # no caller sets it: not reachable\n"
+                                    "LIBOPENSSL_IGNORE_CVES += CVE-2026-1003 # bug came in 4.0\n"), [])
+        found = self.check("LINUX_IGNORE_CVES += CVE-2026-1004 # bug came in 4.0\n")
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("which the pinned kernel includes", found[0])
+
     def test_a_6_12_fix_must_be_in_the_pinned_kernel(self) -> None:
         """A 6.12 fix must be in the pinned kernel version."""
         self.assertEqual(self.check("LINUX_IGNORE_CVES += CVE-2026-1000 # fixed in 6.12.117\n"), [])
@@ -148,6 +194,9 @@ class IgnoreCvesTest(unittest.TestCase):
         self.assertEqual(self.check(mk, files=patch), [])
         found = self.check(mk, files={"os/package/soundtap-ffmpeg/0001-fix.patch": "other\n"})
         self.assertIn("no patch of ours for soundtap_ffmpeg names it", found[0])
+        mk = "BLUEZ5_UTILS_IGNORE_CVES += CVE-2026-1000 # fixed by our patch\n"
+        patch = {"os/board/common/patches/bluez5_utils/0001-fix.patch": "[for CVE-2026-1000]\n"}
+        self.assertEqual(self.check(mk, files=patch), [])
 
     def test_code_not_built_for_linux_is_for_packages_other_than_the_kernel(self) -> None:
         """A not-built-for-Linux reason holds for other packages but not for the kernel."""
