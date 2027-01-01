@@ -61,6 +61,7 @@ func keepingPhone(pauses, drops *atomic.Int32, connects *atomic.Pointer[map[dbus
 	phone.connected = func() map[dbus.ObjectPath]uint64 { return *connects.Load() }
 	phone.disconnect = func(keep []dbus.ObjectPath) error {
 		drops.Add(1)
+
 		kept <- keep
 
 		return nil

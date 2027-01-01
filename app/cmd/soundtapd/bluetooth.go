@@ -228,7 +228,7 @@ func wireBluetoothPair(
 					cctx, cancel := context.WithTimeout(ctx, transportCommandTimeout)
 					defer cancel()
 
-					return agent.DropIdle(cctx, keep) //nolint:wrapcheck // the log says what failed
+					return agent.DropIdle(cctx, keep)
 				},
 				heard:     btPhoneHeard.Load,
 				started:   btPhoneStarts.Load,
