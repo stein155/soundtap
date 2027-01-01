@@ -33,6 +33,7 @@ func memoryUse(proc string) string {
 	var stats runtime.MemStats
 
 	runtime.ReadMemStats(&stats)
+
 	goroutines := runtime.NumGoroutine()
 
 	var out strings.Builder
@@ -76,7 +77,8 @@ func bigProcesses(proc string) []processMemory {
 	var list []processMemory
 
 	for _, entry := range entries {
-		if _, err := strconv.Atoi(entry.Name()); err != nil {
+		_, err := strconv.Atoi(entry.Name())
+		if err != nil {
 			continue
 		}
 
@@ -125,7 +127,8 @@ func statusFields(path string) (string, map[string]uint64) {
 			continue
 		}
 
-		if n, err := strconv.ParseUint(rest, 10, 64); err == nil {
+		n, err := strconv.ParseUint(rest, 10, 64)
+		if err == nil {
 			fields[key] = n * bytesPerKiB
 		}
 	}
