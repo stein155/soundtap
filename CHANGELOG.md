@@ -24,6 +24,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   SoundTouch 20 takes longer.
 - The Wi-Fi list no longer shows a network that was switched off up to about 40 s ago, or a
   network with the security it had before: it holds only what the scan just heard.
+- SoundTouch 300: the remote's power-off no longer leaves the volume at the level the soundbar
+  reports on its way to standby.
 
 ## [v1.0.0] - 2027-01-02
 
