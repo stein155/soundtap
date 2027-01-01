@@ -9,15 +9,13 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Security
 
-- The speaker's Linux kernel moves to 6.12.124, the newest 6.12 release, with the upstream fixes
-  of 6.12.122 to 6.12.124. The three fixes 1.0.0 took from those releases on their own (Wi-Fi
-  frames and network error messages) are now part of the kernel itself.
+- A program on the speaker can no longer forge the answer to a question another program asks over the system's message bus (D-Bus), for example to accept a Bluetooth pairing that SoundTap would refuse, nor use up the real answer. The speaker carries D-Bus's upstream fixes.
+- Only SoundTap and its Bluetooth audio service may now talk to Bluetooth on the speaker. Before, any program on it could, for example to pair a device.
+
 ### Fixed
 
 - Bluetooth: a minute after the speaker left Bluetooth, the phone that was connected then is disconnected, also when a second phone connected in that minute. Before, the second phone kept the first one connected as well.
 - Spotify: two long songs in a row, such as two of six or seven minutes, now both play to their end. Before, the second could stop or be skipped, because the speaker held both songs whole in its small memory at the change of track.
-### Fixed
-
 - SoundTouch 20: a join whose access point never sent the handshake's first message, or whose keys
   the network card never took, no longer reports a wrong password: it ends as a timeout, which
   the speaker reports as refused. This changes the network card's image, so the update on a
@@ -26,9 +24,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   network with the security it had before: it holds only what the scan just heard.
 - SoundTouch 300: the remote's power-off no longer leaves the volume at the level the soundbar
   reports on its way to standby.
-- A program on the speaker can no longer forge the answer to a question another program asks over the system's message bus (D-Bus), for example to accept a Bluetooth pairing that SoundTap would refuse, nor use up the real answer. The speaker carries D-Bus's upstream fixes.
-- Only SoundTap and its Bluetooth audio service may now talk to Bluetooth on the speaker. Before, any program on it could, for example to pair a device.
-- A regular expression built to overflow a counter in the speaker's C library (musl) can no longer make it write past a buffer. The speaker carries musl's upstream fix.
 
 ## [v1.0.0] - 2027-01-02
 
