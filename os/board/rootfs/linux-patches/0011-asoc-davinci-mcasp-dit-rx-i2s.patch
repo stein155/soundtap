@@ -31,7 +31,7 @@ diff --git a/sound/soc/ti/davinci-mcasp.c b/sound/soc/ti/davinci-mcasp.c
  
  	unsigned long pdir; /* Pin direction bitfield */
  
-@@ -1067,6 +1068,34 @@
+@@ -1068,6 +1069,34 @@
  	return 0;
  }
  
@@ -66,7 +66,7 @@ diff --git a/sound/soc/ti/davinci-mcasp.c b/sound/soc/ti/davinci-mcasp.c
  /* S/PDIF */
  static int mcasp_dit_hw_param(struct davinci_mcasp *mcasp,
  			      unsigned int rate)
-@@ -1268,6 +1297,15 @@
+@@ -1269,6 +1298,15 @@
  		return -EINVAL;
  	}
  
@@ -82,7 +82,7 @@ diff --git a/sound/soc/ti/davinci-mcasp.c b/sound/soc/ti/davinci-mcasp.c
  	ret = davinci_mcasp_set_dai_fmt(cpu_dai, mcasp->dai_fmt);
  	if (ret)
  		return ret;
-@@ -1987,6 +2025,7 @@
+@@ -1988,6 +2026,7 @@
  		mcasp->auxclk_fs_ratio = val;
  
  	mcasp->tx_clock_only = of_property_read_bool(np, "ti,tx-clock-only");
@@ -90,7 +90,7 @@ diff --git a/sound/soc/ti/davinci-mcasp.c b/sound/soc/ti/davinci-mcasp.c
  
  	if (of_property_read_u32(np, "dismod", &val) == 0) {
  		if (val == 0 || val == 2 || val == 3) {
-@@ -2282,6 +2321,7 @@
+@@ -2283,6 +2322,7 @@
  	struct snd_dmaengine_dai_dma_data *dma_data;
  	struct resource *mem, *dat;
  	struct davinci_mcasp *mcasp;
@@ -98,7 +98,7 @@ diff --git a/sound/soc/ti/davinci-mcasp.c b/sound/soc/ti/davinci-mcasp.c
  	char *irq_name;
  	int irq;
  	int ret;
-@@ -2406,8 +2446,8 @@
+@@ -2407,8 +2447,8 @@
  	}
  
  
@@ -109,7 +109,7 @@ diff --git a/sound/soc/ti/davinci-mcasp.c b/sound/soc/ti/davinci-mcasp.c
  		dma_data = &mcasp->dma_data[SNDRV_PCM_STREAM_CAPTURE];
  		dma_data->filter_data = "rx";
  		if (dat)
-@@ -2482,8 +2522,23 @@
+@@ -2483,8 +2523,23 @@
  		goto err;
  	}
  

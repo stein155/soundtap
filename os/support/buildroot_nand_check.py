@@ -43,7 +43,7 @@ UBI_LEB = 126_976
 # Linux's default UBI bad-PEB reserve, per 1024 PEBs, when the fragment sets none.
 DEFAULT_BEB_LIMIT = 20
 # Kernel patches the profile carries (check_kernel_patches lists them).
-KERNEL_PATCH_COUNT = 15
+KERNEL_PATCH_COUNT = 12
 # Splitting init.d/soundtap on the WLA amp branch gives at least the part before it and the branch.
 MIN_SPLIT_PARTS = 2
 
@@ -402,9 +402,9 @@ def check_kernel_patches() -> None:
     # Twelve since 2026-12-14: the tiny SRCU grace period starts from irq work (CVE-2026-43115).
     # Fifteen since 2027-01-01: three fixes from 6.12.123 and 6.12.124, mac80211 drops oversized
     # fragments, cfg80211 parses no SNAP of a short A-MSDU subframe, and IPv4 ignores ICMP errors
-    # for IPv6 sockets that never sent IPv4.
+    # for IPv6 sockets that never sent IPv4. Twelve again with Linux 6.12.124, which has those three.
     if len(names) != KERNEL_PATCH_COUNT:
-        fail(f"the profile should carry fifteen kernel patches; it carries {len(names)}: {names}")
+        fail(f"the profile should carry twelve kernel patches; it carries {len(names)}: {names}")
 
 
 def main() -> int:

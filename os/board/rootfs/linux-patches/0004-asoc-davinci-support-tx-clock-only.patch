@@ -29,7 +29,7 @@ index a0b8cca31cba..f48f4f6df503 100644
  
  	unsigned long pdir; /* Pin direction bitfield */
  
-@@ -565,6 +566,12 @@ static int davinci_mcasp_set_dai_fmt(struct snd_soc_dai *cpu_dai,
+@@ -564,6 +565,12 @@ static int davinci_mcasp_set_dai_fmt(struct snd_soc_dai *cpu_dai,
  		goto out;
  	}
  
@@ -42,7 +42,7 @@ index a0b8cca31cba..f48f4f6df503 100644
  	switch (fmt & SND_SOC_DAIFMT_INV_MASK) {
  	case SND_SOC_DAIFMT_IB_NF:
  		mcasp_clr_bits(mcasp, DAVINCI_MCASP_ACLKXCTL_REG, ACLKXPOL);
-@@ -1952,6 +1959,8 @@ static int davinci_mcasp_get_config(struct davinci_mcasp *mcasp,
+@@ -1963,6 +1970,8 @@ static int davinci_mcasp_get_config(struct davinci_mcasp *mcasp,
  	if (of_property_read_u32(np, "auxclk-fs-ratio", &val) == 0)
  		mcasp->auxclk_fs_ratio = val;
  

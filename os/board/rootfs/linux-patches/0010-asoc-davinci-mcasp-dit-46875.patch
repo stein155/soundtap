@@ -18,7 +18,7 @@ PLL follows, so label it 48 kHz.
 
 --- a/sound/soc/ti/davinci-mcasp.c
 +++ b/sound/soc/ti/davinci-mcasp.c
-@@ -1106,6 +1106,12 @@
+@@ -1107,6 +1107,12 @@
  	case 44100:
  		cs_bytes[3] |= IEC958_AES3_CON_FS_44100;
  		break;

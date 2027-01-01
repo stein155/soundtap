@@ -32,9 +32,9 @@
 #                          the image does not carry
 #   maintainer accepted    open, with the maintainer's recorded acceptance and why
 
-# Linux 6.12.121 (BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE in os/configs/soundtap_defconfig).
+# Linux 6.12.124 (BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE in os/configs/soundtap_defconfig).
 #
-# Fixed in a 6.12 stable release at or below 6.12.121. The fix release is from the kernel CNA
+# Fixed in a 6.12 stable release at or below 6.12.124. The fix release is from the kernel CNA
 # (git.kernel.org vulns.git, cve/published/<year>/<id>.json); NVD has not recorded the 6.12
 # backport, so it still matches the version.
 LINUX_IGNORE_CVES += CVE-2024-52560 # fixed in 6.12.110
