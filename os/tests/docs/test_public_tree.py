@@ -71,6 +71,8 @@ COMMIT_REFS = (
     re.compile(r"(?<![\w:])" + HEX + r",? 20\d\d-\d\d-\d\d"),
 )
 GIT_HISTORY = re.compile(r"\bgit history\b", re.IGNORECASE)
+# The computer the speakers are tested from is "the test computer", not its board's name.
+TEST_BOARD = re.compile(r"(?<!math\.)\bPi\b|\bRaspberry\b|\bRPi\b")
 # A template's example, not a reference.
 PR_EXAMPLES = {".github/PULL_REQUEST_TEMPLATE.md"}
 # The image ships these trees: the rootfs overlay, and the board's scripts, device trees and
@@ -207,6 +209,18 @@ class PublicTreeTest(unittest.TestCase):
         self.assertEqual(found, {}, "a comment in a file the image ships says what a change did, "
                          "not its PR number or commit; hardware evidence by date and model")
 
+    def test_no_test_board_name(self) -> None:
+        """No tracked text file of ours names the test computer's board; vendored code is not ours."""
+        found = {}
+        for path in tracked():
+            text = text_of(path)
+            if "/vendor/" in f"/{path}" or text is None or "\0" in text:
+                continue
+            hits = [n for n, line in enumerate(text.splitlines(), 1) if TEST_BOARD.search(line)]
+            if hits:
+                found[path] = hits
+        self.assertEqual(found, {}, 'write "the test computer", not the name of its board')
+
     def test_shipped_files_are_the_image_text(self) -> None:
         """The shipped files are the overlay and board text files, without patches and Markdown."""
         paths = {path for path, _ in shipped_text_files()}
@@ -238,6 +252,9 @@ class PublicTreeTest(unittest.TestCase):
         self.assertEqual(history_refs("pass 4e5fa7f7 development build sha256:1a2b3c4d 2026-12-29, "
                                       "on the alpha build of 5d6e7f80"), ["4e5fa7f7", "5d6e7f80"])
         self.assertEqual(history_refs("the alpha build sha256:5d6e7f80, development build sha256:1a2b3c4d"), [])
+        # The board's name is caught, a constant that only looks like it is not.
+        self.assertTrue(TEST_BOARD.search("as the " "P" "i reaches the gadget"))  # split, so this file passes
+        self.assertFalse(TEST_BOARD.search("phase := 2 * math.Pi * hz"))
         # A placeholder MAC or serial is not the maintainer's.
         self.assertEqual(owner_identifiers("02:00:00:a1:b2:30 SERIAL0000000010A"), [])
 

@@ -271,8 +271,8 @@ index 40f3f73ce..468db0c20 100644
 +/*
 + * The ST20's rear micro-B goes through a mux, microbsel (gpio3_7 on the EMU0 pad). Stock
 + * U-Boot drives it low at board init and runs `usb start` for the stick; high routes the
-+ * connector to usb0, which is how the Pi reaches the gadget. Which controller a stick
-+ * lands on with it low is not measured, so both are hosts and both settings are tried.
++ * connector to usb0, which is how the test computer reaches the gadget. Which controller
++ * a stick lands on with it low is not measured, so both are hosts and both settings are tried.
 + */
 +static struct module_pin_mux rt_st20_usb_pin_mux[] = {
 +	{OFFSET(emu0), MODE(7)},
