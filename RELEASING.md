@@ -42,12 +42,22 @@ A release goes out only when the maintainer says so, every time. Before that it 
    and starts the soak again. One condition comes with the 12 hours, and it is a row of the
    [release checklist](docs/hardware/hardware-test.md#release-checklist-per-model), which
    `release_approval.py` reads before `sign.yml` signs, so a release that skipped it is refused
-   unless the cell says it was not tested and the risk was accepted. **Memory stays flat:** each
+   unless the cell says it was not tested and the risk was accepted. **Memory holds:** each
    speaker's available memory (`memory.availableBytes` in `GET /api/health`) is read every 5
-   minutes. Over the readings taken in standby from hour 1 to hour 12, the least-squares line may
-   fall by at most 2 MiB. If it falls more, that speaker's soak runs on to 24 hours, and the
-   readings of hours 12 to 24 must then hold the same limit. The checklist cell gives the first
-   and last figures and the hours run.
+   minutes. Judged are the readings taken in standby from hour 1 to hour 12: at least 120 of
+   them, at least 65 of those in hours 6 to 12, and at least 10 in each of hours 1 to 2 and 11
+   to 12. Memory passes when all three hold:
+   - the least-squares line through the readings of hours 6 to 12 falls by at most 1 MiB over
+     those hours;
+   - the median of hours 11 to 12 is at most 4 MiB below the median of hours 1 to 2;
+   - the median of hours 11 to 12 is at least 36 MiB.
+
+   Otherwise, or with too few readings, the soak fails for that speaker. It is not extended: the
+   cell stays open and the release waits for a decision. A one-time step that levels off is no
+   leak, which is why the slope is taken over the second half only; what this rule cannot show is
+   a leak slower than about 0.3 MiB an hour, a leak or step that starts in the last hours, the
+   nightly work when it falls outside the 12 hours, or what weeks of standby or playback do to
+   memory. The checklist cell gives the three figures and the hours run.
 3. **Dry run.** `tools/release/dry-run.sh` runs the pre-publish checks on the candidate
    (see [Dry run](#dry-run)). It publishes nothing.
 4. **Public.** With the [release criteria](#release-criteria) met, the maintainer gives the OK
@@ -102,7 +112,7 @@ All of these hold on the commit that is released:
   `dry-run.sh` fails on a malformed version or an existing `v<version>` tag;
 - `CHANGELOG.md` has the release's dated section ([Changelog](#changelog));
 - the soak's condition passed ([Route to public](#route-to-public), step 2): per model, memory
-  flat over the 12 hours or that speaker ran on to 24 hours, a row of the release checklist;
+  held over the 12 hours by all three figures, a row of the release checklist;
 - `release.ReservePublicKey` holds the reserve key's public half, not the empty placeholder
   (see [Release keys](#release-keys));
 - the contributor contract in `CONTRIBUTING.md` names no maintainer speaker, host, network
