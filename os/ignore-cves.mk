@@ -12,7 +12,8 @@
 #   CONFIG_X off           code behind a symbol our kernel config leaves off or unreachable;
 #                          for BUSYBOX read in busybox.config with os/board/rootfs/busybox.fragment,
 #                          for HOST_SOUNDTAP_BOOTLOADERS in both the SPL and U-Boot configs
-#   BR2_PACKAGE_X off      a Buildroot option the defconfig leaves off and no package of ours selects
+#   BR2_PACKAGE_X off      a Buildroot option the defconfig leaves off and no package of ours selects;
+#                          `make image-check` also checks it off in the built Buildroot .config
 #   CONFIG_X=m             code built only as a module the image does not carry
 #   bug came in X.Y        introduced after 6.12
 #   not in 6.12            the 6.12 code differs: the bug's code path does not exist there
