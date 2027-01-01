@@ -15,6 +15,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 ### Fixed
 
 - Bluetooth: a minute after the speaker left Bluetooth, the phone that was connected then is disconnected, also when a second phone connected in that minute. Before, the second phone kept the first one connected as well.
+- Spotify: two long songs in a row, such as two of six or seven minutes, now both play to their end. Before, the second could stop or be skipped, because the speaker held both songs whole in its small memory at the change of track.
 
 ## [v1.0.0] - 2027-01-02
 
