@@ -55,7 +55,7 @@ HOME_LAN = ipaddress.IPv4Network((0xC0A85800, 24))
 WORD = re.compile(r"[a-z0-9]+(?:[-.][a-z0-9]+)*")
 MAC = re.compile(r"(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])")
 IPV6_PREFIX = re.compile(r"(?<![0-9a-f:])([0-9a-f]{1,4}:[0-9a-f]{1,4}:[0-9a-f]{1,4}):")
-IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
+IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)")
 
 # A pull request or issue of the private repository: "#2292", "(#1668)". A fragment link
 # ("](#x)"), an HTML entity ("&#160;") or "owner/repo#12" is not one.
