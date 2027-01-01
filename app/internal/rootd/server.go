@@ -483,7 +483,7 @@ func (s *Server) btCtl(ctx context.Context, verb string) (Response, error) {
 	// A transport key must not hang on a wedged bluetoothd; calling the phones takes up to
 	// five bounded tries.
 	limit := btTimeout
-	if verb == "reconnect" || verb == "trim" || verb == "disconnect" {
+	if verb == "reconnect" || verb == "trim" {
 		limit = btLongTimeout
 	}
 
