@@ -8,9 +8,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/godbus/dbus/v5"
 
 	"github.com/stein155/soundtap/app/internal/speakerstate"
 )
@@ -37,16 +40,33 @@ func countingPhone(pauses, drops *atomic.Int32) btPhone {
 			return nil
 		},
 		play: func() error { return nil },
-		disconnect: func() error {
+		disconnect: func([]dbus.ObjectPath) error {
 			drops.Add(1)
 
 			return nil
 		},
 		heard:     func() uint64 { return 0 },
 		started:   func() uint64 { return 0 },
-		connected: func() uint64 { return 0 },
+		connected: func() map[dbus.ObjectPath]uint64 { return nil },
 		asleep:    func() bool { return false },
 	}
+}
+
+// keepingPhone is countingPhone connected as connects says, which hands the phones each drop
+// keeps to kept.
+func keepingPhone(pauses, drops *atomic.Int32, connects *atomic.Pointer[map[dbus.ObjectPath]uint64],
+	kept chan<- []dbus.ObjectPath,
+) btPhone {
+	phone := countingPhone(pauses, drops)
+	phone.connected = func() map[dbus.ObjectPath]uint64 { return *connects.Load() }
+	phone.disconnect = func(keep []dbus.ObjectPath) error {
+		drops.Add(1)
+		kept <- keep
+
+		return nil
+	}
+
+	return phone
 }
 
 func TestFollowBluetoothLeavesAndDropsTheLink(t *testing.T) {
@@ -90,31 +110,53 @@ func TestFollowBluetoothKeepsTheLinkWhenSelectedAgain(t *testing.T) {
 	}
 }
 
-// A phone that walked out of range left Bluetooth; it comes back within the idle minute and
-// is not playing yet when the minute is over. Its link is kept: it just connected.
-func TestFollowBluetoothKeepsThePhoneThatCameBack(t *testing.T) {
+// A phone connects within the idle minute after Bluetooth was left, and is not playing yet
+// when the minute is over. Its link is kept: it just connected. It is the phone that walked out
+// of range, which left Bluetooth, coming back; or a second phone, and the first phone, left
+// unused, still loses its link.
+func TestFollowBluetoothKeepsThePhoneThatConnectedSince(t *testing.T) {
 	t.Parallel()
 
-	speaker := speakerstate.New()
+	const phoneA, phoneB = dbus.ObjectPath("/org/bluez/hci0/dev_A"), dbus.ObjectPath("/org/bluez/hci0/dev_B")
 
-	var pauses, drops atomic.Int32
+	for name, test := range map[string]struct {
+		since map[dbus.ObjectPath]uint64
+		keep  dbus.ObjectPath
+	}{
+		"the phone came back": {since: map[dbus.ObjectPath]uint64{phoneA: 2}, keep: phoneA},
+		"a second phone came": {since: map[dbus.ObjectPath]uint64{phoneA: 1, phoneB: 1}, keep: phoneB},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	var connects atomic.Uint64
+			speaker := speakerstate.New()
 
-	phone := countingPhone(&pauses, &drops)
-	phone.connected = connects.Load
+			var pauses, drops atomic.Int32
 
-	go followBluetooth(t.Context(), speaker, phone, 200*time.Millisecond, slog.Default())
+			var connects atomic.Pointer[map[dbus.ObjectPath]uint64]
 
-	speaker.ApplyKey(sourceBluetooth)
-	time.Sleep(50 * time.Millisecond)
-	speaker.ApplyKey("POWER")
-	waitFor(t, "the pause", func() bool { return pauses.Load() == 1 })
-	connects.Add(1)
-	time.Sleep(300 * time.Millisecond)
+			connects.Store(&map[dbus.ObjectPath]uint64{phoneA: 1})
 
-	if drops.Load() != 0 {
-		t.Fatal("dropped the link of a phone that came back")
+			kept := make(chan []dbus.ObjectPath, 1)
+
+			go followBluetooth(t.Context(), speaker, keepingPhone(&pauses, &drops, &connects, kept),
+				200*time.Millisecond, slog.Default())
+
+			speaker.ApplyKey(sourceBluetooth)
+			time.Sleep(50 * time.Millisecond)
+			speaker.ApplyKey("POWER")
+			waitFor(t, "the pause", func() bool { return pauses.Load() == 1 })
+			connects.Store(&test.since)
+
+			select {
+			case keep := <-kept:
+				if !slices.Equal(keep, []dbus.ObjectPath{test.keep}) {
+					t.Fatalf("the drop kept %v, want only %s", keep, test.keep)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("no link was dropped after idle")
+			}
+		})
 	}
 }
 
@@ -166,14 +208,14 @@ func TestFollowBluetoothPlaysAPhoneHeardWhileItsPauseWasOnItsWay(t *testing.T) {
 
 						return nil
 					},
-					disconnect: func() error { return nil },
+					disconnect: func([]dbus.ObjectPath) error { return nil },
 					heard: func() uint64 {
 						reads.Add(1)
 
 						return heard.Load()
 					},
 					started:   started.Load,
-					connected: func() uint64 { return 0 },
+					connected: func() map[dbus.ObjectPath]uint64 { return nil },
 					asleep:    func() bool { return speaker.StatusSnapshot().Source == sourceStandby },
 				}, time.Hour, slog.Default())
 			}()

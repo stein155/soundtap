@@ -26,7 +26,7 @@ from pathlib import Path
 # Subcommands, including the ones bt-ctl.sh and bt-nowplaying.sh feed on stdin.
 COMMANDS = {
     "usr/bin/bluetoothctl": [
-        "devices", "connect", "disconnect", "info", "remove", "menu", "player", "play", "pause", "next",
+        "devices", "connect", "info", "remove", "menu", "player", "play", "pause", "next",
         "previous", "show", "quit",
     ],
 }
