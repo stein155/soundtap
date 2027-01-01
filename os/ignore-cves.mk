@@ -551,6 +551,8 @@ HOSTAPD_IGNORE_CVES += CVE-2026-162448 # SAE: BR2_PACKAGE_HOSTAPD_WPA3 off
 HOSTAPD_IGNORE_CVES += CVE-2026-156776 # EAP server: BR2_PACKAGE_HOSTAPD_EAP off
 HOSTAPD_IGNORE_CVES += CVE-2026-156770 # AP MLD only; the setup network never sets mld_ap: not reachable
 HOSTAPD_IGNORE_CVES += CVE-2026-156773 # AP MLD only; the setup network never sets mld_ap: not reachable
+HOSTAPD_IGNORE_CVES += CVE-2026-163947 # FILS keys from a RADIUS answer; CONFIG_NO_RADIUS set: BR2_PACKAGE_HOSTAPD_EAP off
+HOSTAPD_IGNORE_CVES += CVE-2026-163948 # PASN with FILS, a timeout after a RADIUS answer; CONFIG_NO_RADIUS set: BR2_PACKAGE_HOSTAPD_EAP off
 WPA_SUPPLICANT_IGNORE_CVES += CVE-2026-78807 # fixed in 2.12
 
 # BusyBox 1.37.0: Buildroot's busybox.config with os/board/rootfs/busybox.fragment.
