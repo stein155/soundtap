@@ -36,13 +36,23 @@ A release goes out only when the maintainer says so, every time. Before that it 
    only docs or a release's hardware reports, Build (`build.yml`): the checks, the image, the install gate on every model and the boot test of the untested boards.
    No speaker is touched ([ADR 0117](docs/decisions/0117-no-automated-speaker-install.md)). A
    red run on `main` is a bug to fix before anything moves on.
-2. **Soak.** The production candidate (step 1 of [Steps](#steps)) runs for **12 hours** on the maintainer's
-   bench speakers: ST10, ST20, ST300 and WLA (the `soak-12h` check of each hardware report),
+2. **Short tests of what changed.** From 1.0.1 on, no release has a soak, an overnight run or any
+   other test that keeps a speaker occupied for hours, and none is a release condition. The
+   production candidate (step 1 of [Steps](#steps)) gets the short tests of what changed since the
+   release before it, as the [release checklist](docs/hardware/hardware-test.md#release-checklist-per-model)'s
+   carry rule says, one speaker at a time and never while the maintainer uses that speaker: a test
+   waits until the speaker is free. Memory is read within those tests, `memory.availableBytes` in
+   `GET /api/health` in standby before the install and twice after the tests, and judged by the
+   checklist's memory row against the release before on the same model (the `memory-short` check
+   of each hardware report, which only passes).
+
+   **Soak (1.0.0 only).** The production candidate of 1.0.0 ran for **12 hours** on the maintainer's
+   bench speakers: ST10, ST20, ST300 and WLA (the `soak-12h` check of each 1.0.0 hardware report),
    without a restart or a failed check. A fix for a serious bug in that time makes a new candidate
-   and starts the soak again. One condition comes with the 12 hours, and it is a row of the
+   and starts the soak again. One condition came with the 12 hours, and it was a row of the
    [release checklist](docs/hardware/hardware-test.md#release-checklist-per-model), which
-   `release_approval.py` reads before `sign.yml` signs, so a release that skipped it is refused
-   unless the cell says it was not tested and the risk was accepted. **Memory holds:** each
+   `release_approval.py` reads before `sign.yml` signs, so a release that skipped it was refused
+   unless the cell said it was not tested and the risk was accepted. **Memory holds:** each
    speaker's available memory (`memory.availableBytes` in `GET /api/health`) is read every 5
    minutes. Judged are the readings taken in standby from hour 1 to hour 12: at least 120 of
    them, at least 65 of those in hours 6 to 12, and at least 10 in each of hours 1 to 2 and 11
@@ -57,14 +67,16 @@ A release goes out only when the maintainer says so, every time. Before that it 
    leak, which is why the slope is taken over the second half only; what this rule cannot show is
    a leak slower than about 0.3 MiB an hour, a leak or step that starts in the last hours, the
    nightly work when it falls outside the 12 hours, or what weeks of standby or playback do to
-   memory. The checklist cell gives the three figures and the hours run.
+   memory. 1.0.0's checklist cell gave the three figures and the hours run; from 1.0.1 on, that
+   row is the memory row of the short tests.
 3. **Dry run.** `tools/release/dry-run.sh` runs the pre-publish checks on the candidate
    (see [Dry run](#dry-run)). It publishes nothing.
 4. **Public.** With the [release criteria](#release-criteria) met, the maintainer gives the OK
    and steps 4 to 8 of [Steps](#steps) publish it: signed as a draft, installed on the maintainer's bench speakers through the
    signed upload route, then published, with its update feeds.
 
-Approval is needed to start the soak, to sign, and to publish; each is a separate yes.
+Approval is needed to start the tests (for 1.0.0: the soak), to sign, and to publish; each is a
+separate yes.
 
 ## Dry run
 
@@ -90,7 +102,7 @@ All of these hold on the commit that is released:
 
 - no open issue labelled `P0` (bricks a speaker, loses data or settings, or a security hole)
   or `P1` (a main feature broken on a model);
-- every CI and Build run on `main` green during the soak, and CI green on the
+- every CI and Build run on `main` green during the tests, and CI green on the
   released commit (its `vuln` job runs `govulncheck` on soundtapd and
   `npm audit --omit=dev --audit-level=high` for the UI, `make vuln`);
 - the security audit closed;
@@ -111,8 +123,9 @@ All of these hold on the commit that is released:
   `os/VERSION` into the image (`os/board/image/post-build.sh`) and `sign.sh` into the `.sig`;
   `dry-run.sh` fails on a malformed version or an existing `v<version>` tag;
 - `CHANGELOG.md` has the release's dated section ([Changelog](#changelog));
-- the soak's condition passed ([Route to public](#route-to-public), step 2): per model, memory
-  held over the 12 hours by all three figures, a row of the release checklist;
+- the memory row of the release checklist passed ([Route to public](#route-to-public), step 2):
+  per model, the short tests' standby readings (for 1.0.0: memory held over the 12-hour soak by all
+  three figures);
 - `release.ReservePublicKey` holds the reserve key's public half, not the empty placeholder
   (see [Release keys](#release-keys));
 - the contributor contract in `CONTRIBUTING.md` names no maintainer speaker, host, network
@@ -136,7 +149,7 @@ of the git trees of `app/frontend` and `docs/tools` they were made from, the fro
 (`*.test.ts(x)` under `app/frontend/src`, `app/frontend/src/__tests__/` and `app/frontend/src/test/`) left out; it refuses uncommitted changes under
 either, tests aside. Look at the images, then commit `docs/assets`. Both `release.yml` and
 `dry-run.sh` refuse a commit whose `app/frontend` or `docs/tools` differs from that record
-(`tools/release/screenshots.py check`), so a UI fix during the soak needs `make screenshots`
+(`tools/release/screenshots.py check`), so a UI fix during the tests needs `make screenshots`
 again. The check proves which UI the images come from, not that they look right.
 
 1. On `main`, run **Build** (`build.yml`) with `profile=production`. It builds SoundTap (`make os`)
@@ -199,7 +212,7 @@ again. The check proves which UI the images come from, not that they look right.
    (`gh release download vX.Y.Z -p 'SoundTap-*'`) and install it on each of the
    maintainer's bench speakers through its Updates page, choosing the `.stu` and its `.sig`
    together: that is `POST /api/firmware` with the release's own signature, the route an
-   owner uses, which a soak candidate installed over SSH or unsigned does not exercise. Each
+   owner uses, which a test candidate installed over SSH or unsigned does not exercise. Each
    speaker must come back on the new version and confirm its boot (ADR 0010). A failure
    here stops the release: fix it, and the fix is a new candidate from step 1.
 7. Publish: run **Sign** again with `publish=true`. It signs again, which gives the same
@@ -346,7 +359,7 @@ approval of the `rollout` environment instead of a second dispatch:
    it submits nothing and says so in the run, so the release goes on without it. A failing
    desktop build skips it; dispatch `desktop.yml` and then `store.yml` from `main` with the tag.
 
-A release (not an alpha) stops after **Release**: its hardware reports come from the soak of that very
+A release (not an alpha) stops after **Release**: its hardware reports come from the tests of that very
 candidate (steps 2 and 3 of [Steps](#steps)), and `sign.yml` refuses without `releases/vX.Y.Z` on `main`. Merge
 the reports, then `gh workflow run sign.yml -f tag=vX.Y.Z`, install, and
 `-f publish=true`, then the app (below) and the Store: `gh workflow run store.yml -f tag=vX.Y.Z`.
@@ -861,7 +874,9 @@ line, without `Risk:` in them. The approval lists it as `ACCEPTED` with its reas
 passed. These checks are never accepted, only passed: `read-only-preflight`,
 `inactive-slot-install`, `boot-contract`, `persistent-storage`, `kernel-log`, `cold-boots-3`,
 `warm-reboots-3`, `slot-persistence`, `bootcount-rollback`, `usb-recovery`, `security` and
-`soak-12h` (`NEVER_ACCEPTED` in `release_approval.py`).
+`memory-short` (`NEVER_ACCEPTED` in `release_approval.py`). 1.0.0's reports carry `soak-12h` where
+later reports carry `memory-short`; `release_approval.py` expects each by the version the report was
+made for, and neither may be accepted.
 
 The overview with a tick per speaker, [what we tested](docs/hardware/tested.md), is generated from the
 checklist: after a cell changes, run `python3 tools/release/tested_page.py` and commit the page with it.

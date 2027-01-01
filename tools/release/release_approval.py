@@ -21,7 +21,8 @@ Any other cell counts as open and refuses the release.
 A report's check passes as "pass". A check that ran and showed a known limit the release accepted
 says so in the same form (`accepted for 1.0.0, 2026-12-31: <reason>. Risk: <risk>`, from
 hardware_report.py's verdict "accepted"); it is never a pass either, and the approval lists it apart.
-The checks in NEVER_ACCEPTED (install, boot, storage, recovery, security, soak) only pass.
+The checks in NEVER_ACCEPTED (install, boot, storage, recovery, security, memory) only pass. 1.0.0's reports
+carried soak-12h where the reports after it carry memory-short (report_checks).
 
 A report records what was tested; it never authorises a hardware action. Making the tests
 happen is the maintainer's call, and signing stays a separate, local step.
@@ -60,7 +61,7 @@ WLA_CHECKS = (
     "wifi",
     "rf-config",
     "security",
-    "soak-12h",
+    "memory-short",
     "bootcount-rollback",
 )
 ST300_CHECKS = (
@@ -85,7 +86,7 @@ ST300_CHECKS = (
     "spotify",
     "wifi",
     "security",
-    "soak-12h",
+    "memory-short",
     "usb-recovery",
     "bootcount-rollback",
 )
@@ -104,8 +105,14 @@ SCHEMA_VERSION = 2
 # Checks a report may never carry as accepted: they pass, or the release waits.
 NEVER_ACCEPTED = frozenset({
     "inactive-slot-install", "boot-contract", "persistent-storage", "kernel-log", "cold-boots-3", "warm-reboots-3",
-    "slot-persistence", "bootcount-rollback", "usb-recovery", "security", "soak-12h", "read-only-preflight",
+    "slot-persistence", "bootcount-rollback", "usb-recovery", "security", "memory-short", "soak-12h", "read-only-preflight",
 })
+
+
+def report_checks(model: str, version: str | None) -> tuple[str, ...]:
+    """Return the checks model's report for version carries: 1.0.0's had the 12-hour soak where later ones have memory-short."""
+    checks = MODELS[model]["checks"]
+    return tuple("soak-12h" if name == "memory-short" else name for name in checks) if version == "1.0.0" else checks
 
 
 def validate_report(path: Path, asset: Path, asset_sha: str, model: str) -> list["NotTested"]:
@@ -137,8 +144,8 @@ def validate_report(path: Path, asset: Path, asset_sha: str, model: str) -> list
         msg = f"{model} report device does not match the {model}"
         raise ValueError(msg)
     checks = report["checks"]
-    hw.require_exact_keys(checks, set(spec["checks"]), f"{model} checks")
     found = ASSET_VERSION.fullmatch(asset.name)
+    hw.require_exact_keys(checks, set(report_checks(model, found[1] if found else None)), f"{model} checks")
     limits, failed = [], []
     for name, result in sorted(checks.items()):
         if isinstance(result, str) and result.startswith("accepted"):

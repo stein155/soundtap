@@ -80,7 +80,9 @@ CHECK_HINTS = {
     "spotify": "Spotify Connect plays (release checklist row Spotify).",
     "wifi": "Wi-Fi through soundtapd's manager: join, a wrong password back to the last network, setup network, reconnect (release checklist rows).",
     "security": "The production image: no SSH and no port 22 (ADR 0119), soundtapd as its own user (ADR 0066), the production filter.",
-    "soak-12h": "12 hours on the bench speaker without a restart or a failed check, memory held by the three figures "
+    "memory-short": "Memory in standby before the install and twice after the short tests, by the release checklist's memory row "
+                    "(RELEASING.md, Route to public).",
+    "soak-12h": "1.0.0 only: 12 hours on the bench speaker without a restart or a failed check, memory held by the three figures "
                 "(RELEASING.md, Route to public).",
     "usb-recovery": "A.7: the model's USB-stick gesture at power-on (Volume Down + Preset 4 on the ST10 and ST20, remote combo on the ST300; the WLA has no stick route and no such check) "
                     "with a SoundTap Update.stu: it installs and boots the other slot; the bundle's 'usb stick at power-on' says "
@@ -416,10 +418,12 @@ def evidence_texts(model: str, files: dict[str, str], serial: tuple[str, str], v
 
 def template(model: str, stu: Path) -> dict:
     """Return an empty results file for model against the candidate stu: every check, no verdicts."""
+    found = ra.ASSET_VERSION.fullmatch(stu.name)
+    names = ra.report_checks(model, found[1] if found else None)
     return {
         "model": model,
         "artifact": {"name": stu.name, "sha256": hw.sha256(stu)},
-        "checks": {name: {"result": "", "date": "", "note": "", "hint": CHECK_HINTS[name]} for name in ra.MODELS[model]["checks"]},
+        "checks": {name: {"result": "", "date": "", "note": "", "hint": CHECK_HINTS[name]} for name in names},
     }
 
 
@@ -436,10 +440,11 @@ def passed_checks(results: dict, model: str, stu: Path, stu_sha: str) -> dict[st
         msg = f"the results file was filled for other bytes than {stu.name}"
         raise ReportError(msg)
     checks = results["checks"]
-    hw.require_exact_keys(checks, set(ra.MODELS[model]["checks"]), f"{model} results checks")
     found = ra.ASSET_VERSION.fullmatch(stu.name)
+    names = ra.report_checks(model, found[1] if found else None)
+    hw.require_exact_keys(checks, set(names), f"{model} results checks")
     problems, verdicts = [], {}
-    for name in ra.MODELS[model]["checks"]:
+    for name in names:
         try:
             verdicts[name] = verdict(checks[name], model, name, found[1] if found else None)
         except ValueError as error:
