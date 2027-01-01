@@ -7,6 +7,13 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- SoundTouch 20: a join whose access point never sent the handshake's first message, or whose keys
+  the network card never took, no longer reports a wrong password: it ends as a timeout, which
+  the speaker reports as refused. This changes the network card's image, so the update on a
+  SoundTouch 20 takes longer.
+
 ## [v1.0.0] - 2027-01-02
 
 ### What this release is
