@@ -587,6 +587,7 @@ UTIL_LINUX_IGNORE_CVES += CVE-2026-53615 # libblkid: BR2_PACKAGE_UTIL_LINUX_LIBB
 # dropbear 2026.93 is only in alpha images (production.fragment leaves it out), where it signs
 # with its Ed25519 host key alone.
 DROPBEAR_IGNORE_CVES += CVE-2026-146431 # ECDSA signing only: not reachable
+DROPBEAR_IGNORE_CVES += CVE-2026-151151 # scp receiving files; nothing on the speaker fetches with scp, and a copy to it comes from root logged in already: not reachable
 
 BOOST_IGNORE_CVES += CVE-2026-136911 # Boost.JSON: BR2_PACKAGE_BOOST_JSON off
 LIBZLIB_IGNORE_CVES += CVE-2026-85091 # fixed before 1.4 (upstream df84af25)
