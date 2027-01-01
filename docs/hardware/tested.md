@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · 🟡 accepted with a known limit, not counted as passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 50 of 53 · SoundTouch 10 55 of 58 · SoundTouch 20 61 of 62 · SoundTouch 300 52 of 54.
+Passed so far: Wireless Link 51 of 53 · SoundTouch 10 55 of 58 · SoundTouch 20 61 of 62 · SoundTouch 300 52 of 54.
 
 ## Installing and updating
 
@@ -29,7 +29,7 @@ Passed so far: Wireless Link 50 of 53 · SoundTouch 10 55 of 58 · SoundTouch 20
 | Falls back to the old version after failed starts | ✅ | ✅ | ✅ | ✅ |
 | New version survives three power cuts while on trial | ✅ | ✅ | ✅ | ✅ |
 | Safety timer against a hung start-up is on | ✅ | ✅ | ✅ | ✅ |
-| Memory settings match the chip; memory test passes | ⬜ | ✅ | – | ✅ |
+| Memory settings match the chip; memory test passes | ✅ | ✅ | – | ✅ |
 | Start-up is set to skip the service console | ✅ | ✅ | ✅ | – |
 | A remote key held at restart: starts normally | – | ✅ | ✅ | – |
 
