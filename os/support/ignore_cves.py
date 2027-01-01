@@ -4,7 +4,7 @@
 
 """Every CVE os/ignore-cves.mk ignores carries a reason, and the reason holds where it can be checked offline.
 
-    ignore_cves.py [--kernel-config output/os/images/kernel.config]
+    ignore_cves.py [--kernel-config output/os/images/kernel.config] [--buildroot-config output/os/.config]
 
 One CVE per `<PKG>_IGNORE_CVES +=` line, ending in `# <reason>` in one of the forms the
 file's header lists. What is checked:
@@ -17,7 +17,8 @@ file's header lists. What is checked:
   symbol is theirs: busybox.fragment, over Buildroot's busybox.config when the submodule is
   there, or soundtap-bootloaders' configs, do not turn it on;
 - BR2_PACKAGE_X off: soundtap_defconfig does not turn the Buildroot option on and no package of
-  ours selects it (a Buildroot default is taken on trust);
+  ours selects it; with --buildroot-config, the built Buildroot configuration has it off, so
+  neither a Buildroot package that selects it nor a Buildroot default turned it on;
 - CONFIG_X=m: linux.fragment does not build X in; with --kernel-config, X is =m or off;
 - fixed by our patch: a patch of ours for that package names the CVE (for the kernel,
   os/board/rootfs/linux-patches);
@@ -37,7 +38,8 @@ record by the package's name, the flaw is another program's), "not reachable" (t
 built, and the reason says why nothing reaches it) and "maintainer accepted" are records, not
 checked further.
 Without --kernel-config a symbol only the omap2plus defconfig or a Kconfig dependency turns
-off is taken on trust; `make image-check` passes the real one.
+off is taken on trust, and without --buildroot-config a Buildroot option only Buildroot's own
+selects or defaults turn on; `make image-check` passes the real ones.
 """
 
 import argparse
@@ -80,12 +82,12 @@ def kernel_version(defconfig: str) -> tuple[int, ...]:
 
 
 def config_values(text: str) -> dict[str, str]:
-    """Return each CONFIG_ symbol's value, "n" for the ones set off."""
+    """Return each CONFIG_ or BR2_ symbol's value, "n" for the ones set off."""
     values = {}
     for line in text.splitlines():
-        if m := re.match(r"(CONFIG_\w+)=(.*)", line):
+        if m := re.match(r"((?:CONFIG|BR2)_\w+)=(.*)", line):
             values[m[1]] = m[2]
-        elif m := re.match(r"# (CONFIG_\w+) is not set", line):
+        elif m := re.match(r"# ((?:CONFIG|BR2)_\w+) is not set", line):
             values[m[1]] = "n"
     return values
 
@@ -104,12 +106,13 @@ def patches_naming(root: Path, package: str, cve: str) -> list[Path]:
 class Context:
     """What a reason is checked against."""
 
-    def __init__(self, root: Path, kernel_config: str | None) -> None:
-        """Read the pinned kernel, linux.fragment and, when given, the built configuration."""
+    def __init__(self, root: Path, kernel_config: str | None, buildroot_config: str | None = None) -> None:
+        """Read the pinned kernel, linux.fragment and, when given, the built configurations."""
         self.root = root
         self.version = kernel_version((root / "os/configs/soundtap_defconfig").read_text())
         self.fragment = config_values((root / "os/board/image/linux.fragment").read_text())
         self.built = config_values(kernel_config) if kernel_config is not None else None
+        self.br_built = config_values(buildroot_config) if buildroot_config is not None else None
         self.defconfig = (root / "os/configs/soundtap_defconfig").read_text()
 
     def own_config(self, package: str) -> list[dict[str, str]]:
@@ -172,6 +175,8 @@ def entry_problems(ctx: Context, package: str, cve: str, reason: str) -> list[st
             out.append(f"{cve}: soundtap_defconfig sets {option}=y")
         out += [f"{cve}: {c.relative_to(ctx.root)} selects {option}" for c in sorted(ctx.root.glob("os/package/*/Config.in"))
                 if re.search(rf"^\s*select {option}\b", c.read_text(), re.MULTILINE)]
+        if ctx.br_built is not None and ctx.br_built.get(option, "n") == "y":
+            out.append(f"{cve}: the built Buildroot configuration has {option}=y")
     if PATCH.search(reason):
         forms += 1
         if not patches_naming(ctx.root, package, cve):
@@ -215,9 +220,9 @@ def ffmpeg_part_problems(root: Path, package: str, cve: str, kind: str, names: s
     return [f"{cve}: our ffmpeg builds the {n} {kind}" for n in sorted(named & built)]
 
 
-def problems(root: Path, kernel_config: str | None = None) -> list[str]:
+def problems(root: Path, kernel_config: str | None = None, buildroot_config: str | None = None) -> list[str]:
     """Return every problem with os/ignore-cves.mk under root."""
-    ctx = Context(root, kernel_config)
+    ctx = Context(root, kernel_config, buildroot_config)
     mk = (root / "os/ignore-cves.mk").read_text()
     out, seen = [], set()
     if ctx.version[:2] != (6, 12):
@@ -246,10 +251,12 @@ def main(argv: list[str]) -> int:
     """Check os/ignore-cves.mk, print its problems and return the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--kernel-config", type=Path, help="the built kernel's .config")
+    parser.add_argument("--buildroot-config", type=Path, help="the built Buildroot .config")
     parser.add_argument("--root", type=Path, default=ROOT)
     args = parser.parse_args(argv[1:])
     config = args.kernel_config.read_text() if args.kernel_config else None
-    found = problems(args.root, config)
+    br_config = args.buildroot_config.read_text() if args.buildroot_config else None
+    found = problems(args.root, config, br_config)
     for p in found:
         print(p, file=sys.stderr)
     return 1 if found else 0
