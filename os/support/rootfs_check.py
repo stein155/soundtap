@@ -262,6 +262,9 @@ def validate_soundtapd_user(root: str | Path, accounts: str | Path | None = None
     policy = root / "etc/dbus-1/system.d/soundtapd.conf"
     if not policy.is_file() or '<policy user="soundtapd">' not in policy.read_text():
         fail("no D-Bus policy for the soundtapd user")
+    # BlueZ's own bluetooth.conf lets every user call org.bluez; ours takes that back.
+    if not re.search(r'<policy context="default">\s*<deny send_destination="org\.bluez"/>', policy.read_text()):
+        fail("the D-Bus policy lets every user call BlueZ")
     policy = root / "etc/dbus-1/system.d/bluealsa-user.conf"
     if not policy.is_file() or '<policy user="bluealsa">' not in policy.read_text():
         fail("no D-Bus policy for the bluealsa user")
