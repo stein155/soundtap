@@ -99,12 +99,19 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   candidates a ping every 100 ms had gaps of 2.3 to 3.8 s during a scan; three scans while the
   radio played took 6.7 s each and the radio played on, its read-ahead bridging gaps of 3.0 and
   3.5 s; a network switched off was still listed 18.7 s later and gone at 36.7 s (open), and a WEP
-  one was still listed 36.7 s later, so a network that is gone can stay in the list for up to about
-  40 s; and some scans listed a network with the security it had before.
-  With the setup AP up the list from before it is returned. The list holds only what the last scan
-  heard, and the joined network: the table keeps older entries for the join, not for the list
-  (before, a joined ST20 returned the networks its join's scan had heard, however long ago, and
-  never a network that came up since).
+  one was still listed 36.7 s later, so a network that is gone could stay in the list for up to
+  about 40 s; and some scans listed a network with the security it had before.
+  With the setup AP up the list from before it is returned. The BCO's answer holds only what the
+  last scan heard, and the joined network: the table keeps older entries for the join, not for the
+  list (before, a joined ST20 returned the networks its join's scan had heard, however long ago,
+  and never a network that came up since). The driver hands those entries to the kernel's scan
+  cache, which keeps each one for 30 s after it was last handed over, and `iw dev wlan0 scan`,
+  which soundtapd reads for the list, prints that whole cache; soundtapd kept the strongest entry
+  per name, so an older one with the former security could win. That is where the 40 s and the
+  former security came from. Since 1.0.1 soundtapd drops every entry whose `last seen` is older
+  than the survey itself (plus 1 s), except the joined one, so the list holds what the survey
+  heard; when nothing is left, the list is empty rather than wpa_supplicant's older table.
+  wpa_supplicant still sees the whole cache for its choice.
 - `SET_PROFILE`: `ssid_len, ssid, security, key_len, key, 32 random bytes` from the SCM kernel for
   the SNonce, and with `BCOLINK_CAP_ROAM` a tail of `flags, bssid[6]` (1 this BSSID only, 2 this
   BSSID first, 4 roam within the SSID). Without the tail the app joins any BSSID and never roams.
