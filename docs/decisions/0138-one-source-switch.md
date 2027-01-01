@@ -28,9 +28,10 @@ source change. `Handoff(previous, next)`:
    by the stop already reads where the speaker is going;
 3. runs the previous source's stop hook (`supervise.Processes.Preempt`): the decoder is
    killed and waited for, the capture ended, snapclient restarted as the anchor, librespot
-   paused, shairport-sync stopped (left running when its sender already closed its
-   connection: nothing plays over it, and a restart refused a sender connecting in that
-   second),
+   paused, shairport-sync stopped (left running when its stream stopped and its sender
+   closed its connection: nothing plays over it, and a restart refused a sender connecting
+   in that second; a closed connection alone does not count, as a remote-control-only one
+   from a sender that still streams closes the same way),
    bluealsa-aplay reaped by bt.sh;
 4. waits, bounded at one second, until nothing writes the bus (the Mixer's source bytes stand
    still for 100 ms), unless the previous source was standby;

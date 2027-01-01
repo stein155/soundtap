@@ -243,9 +243,9 @@ func TestAirPlaySenderLeftLeavesTheRestAlone(t *testing.T) {
 
 // A session whose sender closed its connection ended by itself: the receiver keeps running
 // when the speaker leaves AirPlay, as restarting it refused a sender that connected in that
-// second. A session that plays, one whose stream stopped with its connection still open, or
-// one paused with its sender still there has its receiver stopped, as before: that is what
-// lets such a sender go.
+// second. A session that plays, even after a remote-control-only connection of its sender
+// closed, one whose stream stopped with its connection still open, or one paused with its
+// sender still there has its receiver stopped, as before: that is what lets such a sender go.
 func TestAirPlayEndedKeepsTheReceiver(t *testing.T) {
 	t.Parallel()
 
@@ -285,5 +285,12 @@ func TestAirPlayEndedKeepsTheReceiver(t *testing.T) {
 
 	if !rig.srv.AirPlayEnded() {
 		t.Fatal("a paused session whose sender left does not count as ended")
+	}
+
+	rig.post(`{"source":"AIRPLAY"}`)
+	rig.srv.AirPlaySenderLeft() // a remote-control-only connection of the sender closed
+
+	if rig.srv.AirPlayEnded() {
+		t.Fatal("a session that plays counts as ended after a disc")
 	}
 }
