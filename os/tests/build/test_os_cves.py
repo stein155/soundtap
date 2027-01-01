@@ -22,6 +22,7 @@ spec.loader.exec_module(os_cves)
 AVAHI = "cpe:2.3:a:avahi:avahi:0.8:-:*:*:*:*:*:*"
 BUSYBOX = "cpe:2.3:a:busybox:busybox:1.38.0:-:*:*:*:*:*:*"
 UBOOT = "cpe:2.3:a:denx:u-boot:2026.07:-:*:*:*:*:*:*"
+MUSL = "cpe:2.3:a:musl-libc:musl:1.2.6:-:*:*:*:*:*:*"
 
 # Shaped like `make legal-info`'s sbom.cdx.json from a real build, trimmed.
 SBOM = {
@@ -29,6 +30,8 @@ SBOM = {
         {"bom-ref": "avahi", "name": "avahi", "version": "0.8", "cpe": AVAHI,
          "properties": [{"name": "BR_TYPE", "value": "target"}]},
         {"bom-ref": "busybox", "name": "busybox", "version": "1.38.0", "cpe": BUSYBOX,
+         "properties": [{"name": "BR_TYPE", "value": "target"}]},
+        {"bom-ref": "musl", "name": "musl", "version": "1.2.6", "cpe": MUSL,
          "properties": [{"name": "BR_TYPE", "value": "target"}]},
         {"bom-ref": "host-flex", "name": "flex", "version": "2.6.4", "cpe": "cpe:2.3:a:westes:flex:2.6.4:-:*:*:*:*:*:*",
          "properties": [{"name": "BR_TYPE", "value": "host"}]},
@@ -66,6 +69,7 @@ NVD = Answers({
         cve("CVE-2025-00000", 9.8, status="Rejected")]},
     BUSYBOX: {"totalResults": 1, "vulnerabilities": [cve("CVE-2026-38754", 5.1)]},
     UBOOT: {"totalResults": 0, "vulnerabilities": []},
+    MUSL: {"totalResults": 0, "vulnerabilities": []},
 })
 # A synthetic finding, to see whether the checker asks about the bootloaders at all.
 UBOOT_HIT = {"totalResults": 1, "vulnerabilities": [cve("CVE-2099-0001", 9.8)]}
@@ -82,7 +86,7 @@ class OsCves(unittest.TestCase):
     def test_shipped_packages_with_a_cpe(self) -> None:
         """Shipped packages are checked: flex only builds the image; the bootloaders are a host package whose output ships."""
         self.assertEqual(os_cves.packages(SBOM), {
-            AVAHI: ("avahi", "0.8", "avahi"), BUSYBOX: ("busybox", "1.38.0", "busybox"),
+            AVAHI: ("avahi", "0.8", "avahi"), BUSYBOX: ("busybox", "1.38.0", "busybox"), MUSL: ("musl", "1.2.6", "musl"),
             UBOOT: ("soundtap-bootloaders", "2026.07", "host-soundtap-bootloaders")})
         self.assertEqual(os_cves.uncovered(SBOM), ["soundtap-bco-app", "soundtapd"])
 
@@ -92,7 +96,7 @@ class OsCves(unittest.TestCase):
         self.assertEqual(os_cves.check(dict(SBOM, vulnerabilities=[]), get=with_uboot_hit, out=out), 2)
         text = out.getvalue()
         self.assertIn("soundtap-bootloaders 2026.07: 1 open\n  CVE-2099-0001   9.8", text)
-        self.assertIn("3 package(s) checked: avahi, busybox, soundtap-bootloaders\n", text)
+        self.assertIn("4 package(s) checked: avahi, busybox, musl, soundtap-bootloaders\n", text)
         self.assertIn("No CPE, not checked: soundtap-bco-app, soundtapd\n", text)
 
     def test_host_package_cves_are_cleared_by_bom_ref(self) -> None:
@@ -108,8 +112,9 @@ class OsCves(unittest.TestCase):
         comps = SBOM["components"]
         hosts_only = [c for c in comps if c["properties"][0]["value"] == "host"]
         no_bootloaders = [c for c in comps if c["name"] != "soundtap-bootloaders"]
+        no_libc = [c for c in comps if c["name"] != "musl"]
         for bad in ({}, [], {"components": {}}, {"components": []},
-                    {"components": hosts_only}, {"components": no_bootloaders}):
+                    {"components": hosts_only}, {"components": no_bootloaders}, {"components": no_libc}):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 os_cves.check(bad, get=lambda _cpe, _start: self.fail("NVD asked"), out=io.StringIO())
 
@@ -184,7 +189,7 @@ class OsCves(unittest.TestCase):
                       "  CVE-2026-4   5.0  not analysed by NVD yet\n", text)
         self.assertNotIn("CVE-2026-5", text)  # analysed: NVD would list it by the CPE if it applied
         self.assertNotIn("CVE-2026-8", text)  # the kernel CNA's: the kernel's line counts it
-        self.assertEqual(asked, [AVAHI, "avahi", BUSYBOX, "busybox", UBOOT, "u-boot"])
+        self.assertEqual(asked, [AVAHI, "avahi", BUSYBOX, "busybox", MUSL, "musl", UBOOT, "u-boot"])
         cleared = [{"id": "CVE-2026-2", "affects": [{"ref": "busybox"}]},
                    {"id": "CVE-2026-3", "affects": [{"ref": "busybox"}]}]
         self.assertEqual(os_cves.check(dict(SBOM, vulnerabilities=cleared), get=get, out=io.StringIO()), 1)
@@ -319,7 +324,7 @@ class NvdOutage(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertNotIn("::warning", text)
                 self.assertIn("NVD unreadable (HTTP Error 503: Service Unavailable), not checked: "
-                              "avahi 0.8, busybox 1.38.0, soundtap-bootloaders 2026.07\n", text)
+                              "avahi 0.8, busybox 1.38.0, musl 1.2.6, soundtap-bootloaders 2026.07\n", text)
 
     def test_outage_warns_on_alpha(self) -> None:
         """With NVD_OUTAGE_WARNS=1 an unreadable NVD warns and passes when nothing serious was found before it."""
