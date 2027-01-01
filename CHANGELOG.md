@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Security
+
+- A program on the speaker can no longer forge the answer to a question another program asks over the system's message bus (D-Bus), for example to accept a Bluetooth pairing that SoundTap would refuse, nor use up the real answer. The speaker carries D-Bus's upstream fixes.
+
 ## [v1.0.0] - 2027-01-02
 
 ### What this release is
