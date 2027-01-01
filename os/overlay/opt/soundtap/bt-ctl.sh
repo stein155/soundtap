@@ -33,9 +33,8 @@ case "${1:-}" in
 	play) cmd=play ;;
 	pause) cmd=pause ;;
 	reconnect) cmd=reconnect ;;
-	disconnect) cmd=disconnect ;;
 	trim) cmd=trim ;;
-	*) echo "usage: bt-ctl.sh next|prev|play|pause|reconnect|disconnect|trim" >&2; exit 2 ;;
+	*) echo "usage: bt-ctl.sh next|prev|play|pause|reconnect|trim" >&2; exit 2 ;;
 esac
 
 command -v bluetoothctl >/dev/null 2>&1 || exit 1
@@ -73,15 +72,6 @@ if [ "${cmd}" = reconnect ]; then
 	echo "[bt] reconnect: nothing answered after ${tried} tries" >>"${LOG}"
 	# 3: phones were called and none came, so the panel can say it could not connect.
 	[ "${tried}" = 0 ] || exit 3
-	exit 0
-fi
-
-# disconnect: Bluetooth was left a minute ago. Stock drops the idle link then.
-if [ "${cmd}" = disconnect ]; then
-	timeout 5 bluetoothctl devices Connected </dev/null 2>/dev/null | while read -r _ addr _; do # no bluetoothd
-		! is_output "${addr}" || continue
-		timeout 5 bluetoothctl disconnect "${addr}" </dev/null 2>&1 | no_names >>"${LOG}"
-	done
 	exit 0
 fi
 

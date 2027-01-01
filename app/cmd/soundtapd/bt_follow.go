@@ -6,8 +6,12 @@ package main
 import (
 	"context"
 	"log/slog"
+	"maps"
+	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/godbus/dbus/v5"
 
 	"github.com/stein155/soundtap/app/internal/panel"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
@@ -47,13 +51,15 @@ func yieldBluetooth(routed string, wake func(), maxWait time.Duration) {
 const btIdleLink = time.Minute
 
 // btPhone is what followBluetooth asks of the phone and the speaker: AVRCP pause and play,
-// dropping its link, how many times a phone's sound took the speaker (btPhoneHeard), a phone
-// was started (btPhoneStarts) and a phone connected (btPhoneConnects), and whether the
-// speaker is in standby.
+// dropping the links of all phones but some, how many times a phone's sound took the speaker
+// (btPhoneHeard) and a phone was started (btPhoneStarts), how many times each phone connected
+// (btPhoneConnects), and whether the speaker is in standby.
 type btPhone struct {
-	pause, play, disconnect   func() error
-	heard, started, connected func() uint64
-	asleep                    func() bool
+	pause, play    func() error
+	disconnect     func(keep []dbus.ObjectPath) error
+	heard, started func() uint64
+	connected      func() map[dbus.ObjectPath]uint64
+	asleep         func() bool
 }
 
 // btPhoneStarts counts the times a phone's AVRCP player turned to playing.
@@ -67,16 +73,56 @@ var btPhoneStarts atomic.Uint64
 //nolint:gochecknoglobals // process-wide state: the ear counts, followBluetooth reads
 var btPhoneHeard atomic.Uint64
 
-// btPhoneConnects counts the times a phone's link came up.
+// btPhoneConnects counts, per phone, the times its link came up.
 //
 //nolint:gochecknoglobals // process-wide state: the agent counts, followBluetooth reads
-var btPhoneConnects atomic.Uint64
+var btPhoneConnects phoneConnects
+
+// phoneConnects counts, per phone, the times its link came up.
+type phoneConnects struct {
+	mu sync.Mutex
+	n  map[dbus.ObjectPath]uint64
+}
+
+// add counts a link of phone coming up.
+func (c *phoneConnects) add(phone dbus.ObjectPath) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.n == nil {
+		c.n = map[dbus.ObjectPath]uint64{}
+	}
+
+	c.n[phone]++
+}
+
+// counts is a copy of the counts.
+func (c *phoneConnects) counts() map[dbus.ObjectPath]uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return maps.Clone(c.n)
+}
+
+// connectedSince lists the phones whose count in now is not the one in before.
+func connectedSince(before, now map[dbus.ObjectPath]uint64) []dbus.ObjectPath {
+	var since []dbus.ObjectPath
+
+	for phone, n := range now {
+		if n != before[phone] {
+			since = append(since, phone)
+		}
+	}
+
+	return since
+}
 
 // followBluetooth follows the selection for the phone. bt.sh routes the phone to the amp
 // while the selected source the switch publishes is Bluetooth. On leaving it the phone is
-// told to pause, and the link is dropped after idle unless Bluetooth is selected again first
-// or a phone connected since: a phone that walked out of range, which left Bluetooth, and
-// came back within idle is a phone just connected, not one left unused.
+// told to pause, and the links are dropped after idle unless Bluetooth is selected again
+// first, but for the phones that connected since: a phone that walked out of range, which
+// left Bluetooth, and came back within idle is a phone just connected, not one left unused.
+// So is a second phone that connected within idle; the first phone's link is still dropped.
 //
 // The pause cannot be called back: soundtap-root runs bluetoothctl, which takes about a
 // second, and once it has sent Pause the phone pauses. A phone that pressed play meanwhile
@@ -99,7 +145,9 @@ func followBluetooth(
 	paused := make(chan struct{})
 	pausing := 0 // pauses on their way
 
-	var heardAtLeave, startsAtLeave, connectsAtLeave uint64
+	var heardAtLeave, startsAtLeave uint64
+
+	var connectsAtLeave map[dbus.ObjectPath]uint64
 
 	for {
 		changed := speaker.Changed()
@@ -132,11 +180,7 @@ func followBluetooth(
 		case <-drop:
 			drop = nil
 
-			if phone.connected() != connectsAtLeave {
-				continue
-			}
-
-			err := phone.disconnect()
+			err := phone.disconnect(connectedSince(connectsAtLeave, phone.connected()))
 			if err != nil {
 				log.Warn("drop idle phone", "err", err)
 			}

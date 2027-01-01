@@ -111,5 +111,5 @@ func (e *ExitError) ExitCode() int { return e.Code }
 
 // BTVerbs are the bt-ctl.sh commands bt.ctl runs.
 func BTVerbs() []string {
-	return []string{"next", "prev", "play", "pause", "reconnect", "disconnect", "trim"}
+	return []string{"next", "prev", "play", "pause", "reconnect", "trim"}
 }
