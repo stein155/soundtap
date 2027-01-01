@@ -26,6 +26,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   network with the security it had before: it holds only what the scan just heard.
 - SoundTouch 300: the remote's power-off no longer leaves the volume at the level the soundbar
   reports on its way to standby.
+- A program on the speaker can no longer forge the answer to a question another program asks over the system's message bus (D-Bus), for example to accept a Bluetooth pairing that SoundTap would refuse, nor use up the real answer. The speaker carries D-Bus's upstream fixes.
 
 ## [v1.0.0] - 2027-01-02
 
