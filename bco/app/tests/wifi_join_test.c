@@ -620,6 +620,32 @@ static void handshake_ends_the_join(void)
     assert(state == WIFI_JOINING && jstep == J_AUTH && jtries == 1);
     wifi_leave();
 
+    /* The AP's second frame comes late, after the next attempt's authentication and Message 2.
+     * The app cannot tell it from that attempt's answer: the join ends as a failed handshake with
+     * its reason. This pins that: only the 802.11 sequence numbers, which are not read, could
+     * tell the two apart. */
+    join_to_4way(t0, t0 + 100, 0);
+    sent_away(20);
+    join_step();
+    assert(state == WIFI_JOINING && jstep == J_SETUP && jtries == 1);
+    cmd_ring(63);
+    tx_frames();
+    corebd = 1;
+    join_step();
+    rxauthok = 1;
+    join_step();
+    rxassocok = 1, assoc_caps = 0x0011;
+    join_step();
+    assert(jstep == J_4WAY);
+    msg1(1);
+    from_ap(0xc0, 2);
+    assert(kicked);
+    join_step();
+    assert(state == WIFI_FAILED);
+    wifi_fail(&st, &code);
+    assert(st == WIFI_FAIL_HANDSHAKE && code == 2);
+    printf("ok: a late second frame after the next attempt's Message 2 ends it as a failed handshake\n");
+
     /* a silent access point: J_SETUP waited its full second, no Message 1 comes */
     join_to_4way(t0, t0 + 1000, 0);
     assert(deadline == t0 + JOIN_REPORT_MS);
@@ -629,8 +655,8 @@ static void handshake_ends_the_join(void)
     now = deadline;
     join_step();
     assert(state == WIFI_FAILED && jtries == 0);
-    wifi_fail(&st, &code);
-    assert(st == WIFI_FAIL_HANDSHAKE && code == 0);
+    wifi_fail(&st, &code); /* no Message 1 is no wrong password: a timeout */
+    assert(st == WIFI_FAIL_ASSOC_TIMEOUT && code == 0);
     /* the same after a scan of the app's own (two passes over 13 channels, 5.4 s): the handshake
      * keeps HS_MIN_MS, and the join still ends well before wpa_supplicant's 10 s when
      * authentication and association are answered at once */
@@ -640,8 +666,29 @@ static void handshake_ends_the_join(void)
     join_step();
     assert(state == WIFI_FAILED && now - t0 + 1000 < 10000 - 1000);
     wifi_fail(&st, &code);
-    assert(st == WIFI_FAIL_HANDSHAKE);
-    printf("ok: a silent access point ends the join by JOIN_REPORT_MS, HS_MIN_MS after a scan\n");
+    assert(st == WIFI_FAIL_ASSOC_TIMEOUT);
+    printf("ok: a silent access point ends the join as a timeout by JOIN_REPORT_MS, HS_MIN_MS after a scan\n");
+
+    /* Message 3 verified, but the keys still due at the deadline (a command ring that never took
+     * them): the core did not answer, a timeout and not a wrong password */
+    join_to_4way(t0, t0 + 100, 0);
+    msg1(1);
+    sm.state = WPA_DONE, keys_due = WPA_RX_INSTALL_PTK;
+    now = deadline;
+    join_step();
+    assert(state == WIFI_FAILED && jtries == 0);
+    wifi_fail(&st, &code);
+    assert(st == WIFI_FAIL_ASSOC_TIMEOUT && code == 0);
+    /* sent away there: the next attempt, as before Message 1, not a wrong password */
+    join_to_4way(t0, t0 + 100, 0);
+    msg1(1);
+    sm.state = WPA_DONE, keys_due = WPA_RX_INSTALL_PTK;
+    sent_away(2);
+    join_step();
+    assert(state == WIFI_JOINING && jstep == J_SETUP && jtries == 1 && !keys_due &&
+           fail_step == WIFI_FAIL_KICKED && fail_code == 2);
+    wifi_leave();
+    printf("ok: keys still due after Message 3 end as a timeout, sent away there as a retry\n");
 
     /* the right password after a lost handshake: the join above failed, wpa_supplicant connects
      * again (a new SET_PROFILE, a new join_t0), and after a scan a first Message 1 lost on air

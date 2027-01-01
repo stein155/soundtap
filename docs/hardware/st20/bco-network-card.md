@@ -122,7 +122,9 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   not completed, sent away) and the AP's IEEE status or reason code: of the first
   deauthentication or disassociation, as an access point often sends more than one (the bench
   access point: 15 from hostapd, then 2 within a second); one after the join ended, or before an
-  attempt's authentication went out, changes nothing. The driver reads `STATUS` once a second,
+  attempt's authentication went out, changes nothing; one that comes only after the next
+  attempt's Message 2 is read as that attempt's answer, a failed handshake with its reason (the
+  app does not read 802.11 sequence numbers, which could tell the two apart). The driver reads `STATUS` once a second,
   so until 2026-12-30 it saw the second frame's step and code (`step 8, code 2`), and soundtapd
   said `refused`. The driver passes it to
   wpa_supplicant as the connect result: the AP's own status for a refusal, 15 for a handshake that
@@ -132,9 +134,15 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   at once, not after the five attempts that authentication and association get for a
   band-steering access point: the access point sent the station away after its Message 2 and
   before a Message 3 verified (hostapd does after four Messages 1, about 4 s, when the password is
-  wrong; the code is then its reason), or no verified Message 3 came by 7.5 s after `SET_PROFILE`
-  (`JOIN_REPORT_MS`), at least 1.5 s after the association when the app scanned first
-  (`HS_MIN_MS`, past an access point's first resend). wpa_supplicant (`ap_scan=1`) gives the
+  wrong; the code is then its reason), or after its Message 2 no verified Message 3 came by 7.5 s
+  after `SET_PROFILE` (`JOIN_REPORT_MS`), at least 1.5 s after the association when the app
+  scanned first (`HS_MIN_MS`, past an access point's first resend). With no Message 1 at all by
+  then, or with the keys of a verified Message 3 still waiting for room in the core's command
+  ring, the join ends at the same time as an association timeout, not a failed handshake: the
+  access point or the core did not answer, which says nothing about the password (until 1.0.1 it
+  was reported as a failed handshake, so soundtapd said `wrong_password`; now it says `refused`, as
+  for an association that is not answered). Sent away there, it
+  tries again, as when sent away before Message 1. wpa_supplicant (`ap_scan=1`) gives the
   connect 10 s, then disconnects, and the driver reads `STATUS` every second, so the result
   reaches it by about 9 s even after a scan of the app's own (5.4 s), when authentication and
   association are answered at once. The app scans only when wpa_supplicant's own scan just before
