@@ -92,7 +92,7 @@ diff --git a/sound/soc/ti/davinci-mcasp.c b/sound/soc/ti/davinci-mcasp.c
  		val =  TXHCLKRST | TXCLKRST | TXFSRST;
  	else
  		mcasp_set_clk_pdir(mcasp, false);
-@@ -2002,6 +2018,7 @@ static int davinci_mcasp_get_config(struct davinci_mcasp *mcasp,
+@@ -2027,6 +2043,7 @@ static int davinci_mcasp_get_config(struct davinci_mcasp *mcasp,
  
  	mcasp->tx_clock_only = of_property_read_bool(np, "ti,tx-clock-only");
  	mcasp->dit_rx = of_property_read_bool(np, "ti,dit-rx-i2s");
@@ -100,7 +100,7 @@ diff --git a/sound/soc/ti/davinci-mcasp.c b/sound/soc/ti/davinci-mcasp.c
  
  	if (of_property_read_u32(np, "dismod", &val) == 0) {
  		if (val == 0 || val == 2 || val == 3) {
-@@ -2534,6 +2551,10 @@ err:
+@@ -2559,6 +2576,10 @@ err:
  
  static void davinci_mcasp_remove(struct platform_device *pdev)
  {

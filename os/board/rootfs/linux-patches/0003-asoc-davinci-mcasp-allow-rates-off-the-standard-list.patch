@@ -25,7 +25,7 @@ machine driver constrains. Nothing that asks for a standard rate is affected.
 
 --- a/sound/soc/ti/davinci-mcasp.c
 +++ b/sound/soc/ti/davinci-mcasp.c
-@@ -1727,7 +1727,15 @@
+@@ -1721,7 +1721,15 @@
  	.set_tdm_slot	= davinci_mcasp_set_tdm_slot,
  };
  

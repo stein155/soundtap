@@ -23,7 +23,7 @@ Signed-off-by: SoundTap <noreply@soundtap.invalid>
 
 --- a/sound/soc/ti/davinci-mcasp.c
 +++ b/sound/soc/ti/davinci-mcasp.c
-@@ -672,6 +672,7 @@ static int davinci_mcasp_set_sysclk(stru
+@@ -674,6 +674,7 @@ static int davinci_mcasp_set_sysclk(stru
  				    unsigned int freq, int dir)
  {
  	struct davinci_mcasp *mcasp = snd_soc_dai_get_drvdata(dai);
@@ -31,7 +31,7 @@ Signed-off-by: SoundTap <noreply@soundtap.invalid>
 
  	pm_runtime_get_sync(mcasp->dev);
 
-@@ -702,6 +703,16 @@ static int davinci_mcasp_set_sysclk(stru
+@@ -704,6 +705,16 @@ static int davinci_mcasp_set_sysclk(stru
  		set_bit(PIN_BIT_AHCLKX, &mcasp->pdir);
  	}
  	/*

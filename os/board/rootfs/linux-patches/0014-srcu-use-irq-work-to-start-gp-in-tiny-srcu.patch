@@ -27,7 +27,7 @@ Reviewed-by: Paul E. McKenney <paulmck@kernel.org>
 Signed-off-by: Boqun Feng <boqun@kernel.org>
 
 Upstream: https://git.kernel.org/stable/c/28768bc7ea0b13f558a70f63cc3cfcd32d55d488
-[backported to 6.12.121 for CVE-2026-43115: the same change at 6.12.121's line numbers]
+[backported to 6.12.124 for CVE-2026-43115: the same change at 6.12.124's line numbers]
 ---
 diff --git a/include/linux/srcutiny.h b/include/linux/srcutiny.h
 index 51ce25f07930ee1..1f9a226e6fd81cd 100644
@@ -75,7 +75,7 @@ index e3b64a5e0ec7e1e..d9c11d5f0ea454a 100644
  #include <linux/mutex.h>
  #include <linux/preempt.h>
  #include <linux/rcupdate_wait.h>
-@@ -41,6 +42,7 @@ static int init_srcu_struct_fields(struct srcu_struct *ssp)
+@@ -37,6 +38,7 @@ static int init_srcu_struct_fields(struct srcu_struct *ssp)
  	ssp->srcu_idx_max = 0;
  	INIT_WORK(&ssp->srcu_work, srcu_drive_gp);
  	INIT_LIST_HEAD(&ssp->srcu_work.entry);
@@ -83,7 +83,7 @@ index e3b64a5e0ec7e1e..d9c11d5f0ea454a 100644
  	return 0;
  }
  
-@@ -84,6 +86,7 @@ EXPORT_SYMBOL_GPL(init_srcu_struct);
+@@ -80,6 +82,7 @@ EXPORT_SYMBOL_GPL(init_srcu_struct);
  void cleanup_srcu_struct(struct srcu_struct *ssp)
  {
  	WARN_ON(ssp->srcu_lock_nesting[0] || ssp->srcu_lock_nesting[1]);
@@ -91,7 +91,7 @@ index e3b64a5e0ec7e1e..d9c11d5f0ea454a 100644
  	flush_work(&ssp->srcu_work);
  	WARN_ON(ssp->srcu_gp_running);
  	WARN_ON(ssp->srcu_gp_waiting);
-@@ -172,6 +175,20 @@ void srcu_drive_gp(struct work_struct *wp)
+@@ -168,6 +171,20 @@ void srcu_drive_gp(struct work_struct *wp)
  }
  EXPORT_SYMBOL_GPL(srcu_drive_gp);
  
@@ -112,7 +112,7 @@ index e3b64a5e0ec7e1e..d9c11d5f0ea454a 100644
  static void srcu_gp_start_if_needed(struct srcu_struct *ssp)
  {
  	unsigned long cookie;
-@@ -184,7 +201,7 @@ static void srcu_gp_start_if_needed(struct srcu_struct *ssp)
+@@ -181,7 +198,7 @@ static void srcu_gp_start_if_needed(struct srcu_struct *ssp)
  	WRITE_ONCE(ssp->srcu_idx_max, cookie);
  	if (!READ_ONCE(ssp->srcu_gp_running)) {
  		if (likely(srcu_init_done))
