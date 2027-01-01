@@ -382,7 +382,17 @@ static void join_step(void)
         if (sm.state == WPA_DONE && keyed && !keys_due) {
             join_done();
         } else if (due(deadline)) {
-            /* no Message 1, or Message 3 never verified: almost always a wrong password */
+            /* No Message 1, or keys the command ring never took after a verified Message 3:
+             * the access point or the core did not answer, a timeout and not a wrong password,
+             * as when it sends us away before Message 1 (above). A join ends on it: there is no
+             * time left for another attempt inside wpa_supplicant's 10 s (join_t0). */
+            if (sm.state != WPA_GOT_MSG1 && !roaming) {
+                fail_step = WIFI_FAIL_ASSOC_TIMEOUT, fail_code = 0;
+                fail();
+                return;
+            }
+            /* our Message 2 went unanswered, no Message 3 verified: almost always a wrong
+             * password */
             if (fail_step != WIFI_FAIL_KICKED || !roaming)
                 fail_step = WIFI_FAIL_HANDSHAKE, fail_code = 0;
             handshake_failed();
