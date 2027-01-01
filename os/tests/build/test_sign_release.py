@@ -65,7 +65,8 @@ def write_reports(d: Path, asset_sha: str | None = None, fail: tuple[str, ...] |
             f = d / f"hardware-{model}-{name}.txt"
             f.write_text(f"{model} {name}\n")
             evidence[name] = {"path": f.name, "sha256": sha(f.read_bytes())}
-        checks = dict.fromkeys(spec["checks"], "pass")
+        found = ra.ASSET_VERSION.fullmatch(asset)
+        checks = dict.fromkeys(ra.report_checks(model, found[1] if found else None), "pass")
         if fail and fail[0] == model:
             _, name, *result = fail
             checks[name] = result[0] if result else "fail"
@@ -293,6 +294,26 @@ class ReleaseChecklistTest(unittest.TestCase):
             with self.subTest(name), self.assertRaisesRegex(ValueError, re.escape(why)):
                 ra.validate_checklist(text, version, known)
 
+    def test_only_1_0_0_reports_carry_the_soak(self) -> None:
+        """1.0.0's reports carry soak-12h and later ones memory-short; neither takes the other's place, and neither is accepted."""
+        cell = "1.0.0 sha256:1a2b3c4d 2026-12-30"
+        done = self.approve(cell, asset="SoundTap-1.0.1.stu")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        done = self.approve(cell, asset="SoundTap-1.0.1.stu", accept=("st10", "memory-short"))
+        self.assertIn("RELEASE APPROVAL REJECT: st10 memory-short may never be accepted", done.stderr)
+        for asset, old, new in (("SoundTap-1.0.1.stu", "memory-short", "soak-12h"), ("SoundTap-1.0.0.stu", "soak-12h", "memory-short")):
+            with self.subTest(asset=asset):
+                tmp = Path(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, tmp)
+                (tmp / asset).write_bytes(ASSET)
+                write_reports(tmp, asset=asset)
+                path = tmp / "hardware-st10.json"
+                report = json.loads(path.read_text())
+                report["checks"][new] = report["checks"].pop(old)
+                path.write_text(json.dumps(report))
+                with self.assertRaisesRegex(ValueError, "keys differ"):
+                    ra.validate_report(path, tmp / asset, sha(ASSET), "st10")
+
     def test_only_a_pass_n_a_or_an_accepted_row_passes(self) -> None:
         """Every cell that is not n/a, a pass naming its build, or accepted in the exact form counts as open."""
         for cell in ("open", "open: partial, on 0.1.0-alpha.54", "`open`", "**open**", "(open)", "still open", "",
@@ -382,14 +403,14 @@ class ReleaseChecklistTest(unittest.TestCase):
                 self.assertNotIn("RELEASE APPROVAL OK", done.stdout)
 
     def test_the_hardware_tests_accept_no_row_untested(self) -> None:
-        """The real checklist accepts no cell untested; the made-up rows above prove the form and the refusals.
+        """The real checklist, 1.0.1's, accepts no cell untested; the made-up rows above prove the form and the refusals.
 
-        A memory or D.6 cell the maintainer accepted for 1.0.0 may stand, read with the release notes' known limits.
+        A cell accepted for 1.0.0 does not carry to 1.0.1, so none may stand.
         """
         text = (ROOT / "docs/hardware/hardware-test.md").read_text()
         passed = re.sub(r"\| open[^|]*", f"| {MEMORY_PASS} ", text)
-        limits = ra.release_known_limits((ROOT / "CHANGELOG.md").read_text(), "1.0.0")
-        self.assertEqual([cell for cell in ra.validate_checklist(passed, "1.0.0", limits) if not cell.accepted], [])
+        limits = ra.release_known_limits((ROOT / "CHANGELOG.md").read_text(), "1.0.1")
+        self.assertEqual(ra.validate_checklist(passed, "1.0.1", limits), [])
         self.assertNotIn("not tested for", "\n".join(ra.checklist_rows(text)))
         # The panel's transfers are checked through its log row, not accepted untested.
         log = [ra.cells(r) for r in ra.checklist_rows(text) if "`oled: SPI transfer failed`" in r]
