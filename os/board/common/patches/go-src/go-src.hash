@@ -1,3 +1,3 @@
-# Go above the pinned Buildroot's 1.26.3 (see SOUNDTAP_GO_VERSION in the top Makefile).
+# Go 1.26, not the pinned Buildroot's 1.27.4 (see SOUNDTAP_GO_VERSION in the top Makefile).
 # sha256 from https://go.dev/dl/, as published in the go.dev/dl JSON on 2026-12-11.
 sha256  7ba849c2d7d0c485c79be44670a3693106e6c16adb373d8d50f92f5bd1003c01  go1.26.12.src.tar.gz

@@ -5,8 +5,8 @@ SHELL := /bin/bash
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BUILDROOT := $(ROOT)/buildroot
-BUILDROOT_COMMIT := 2f9129e7909bff6d78ae8cfda3d0e73503dfcac6
-# The pinned Buildroot is the LTS branch, 2025.02.20. A command-line <PKG>_VERSION overrides
+BUILDROOT_COMMIT := 6b6878cd7492cbe4aa0850b649a07599569022c0
+# The pinned Buildroot is the LTS branch, 2025.02.21. A command-line <PKG>_VERSION overrides
 # the package's .mk where we need a newer release than the LTS carries; each tarball hash is in
 # os/board/common/patches/<package>/<package>.hash. Go stays on the release soundtapd is
 # tested with (the LTS moved to 1.27). Drop an override once the LTS carries that version.
