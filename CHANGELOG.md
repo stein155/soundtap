@@ -27,6 +27,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - SoundTouch 300: the remote's power-off no longer leaves the volume at the level the soundbar
   reports on its way to standby.
 - A program on the speaker can no longer forge the answer to a question another program asks over the system's message bus (D-Bus), for example to accept a Bluetooth pairing that SoundTap would refuse, nor use up the real answer. The speaker carries D-Bus's upstream fixes.
+- Only SoundTap and its Bluetooth audio service may now talk to Bluetooth on the speaker. Before, any program on it could, for example to pair a device.
 - A regular expression built to overflow a counter in the speaker's C library (musl) can no longer make it write past a buffer. The speaker carries musl's upstream fix.
 
 ## [v1.0.0] - 2027-01-02
