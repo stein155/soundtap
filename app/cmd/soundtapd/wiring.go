@@ -476,7 +476,14 @@ func startAudioLoops(ctx context.Context, wiring *audioWiring, tap *audioTap, ro
 		player.Prewarm(ctx, radio, speaker.Presets, tuneinStreams, speaker.IsStandby, log.With("comp", "prewarm"))
 	})
 	goSafe("player", func() { runPlayer(ctx, speaker, radio, tap, log.With("comp", "player")) })
-	goSafe("giveBack", func() { runGiveBack(ctx, giveBackEvery, speaker.IsStandby, giveBackFreeHeap) })
+	// A clip sent to a speaker in standby plays without leaving standby; the Mixer it runs
+	// through waits while free pages are handed back, so not then.
+	quiet := speaker.IsStandby
+	if tap.Announcing != nil {
+		quiet = func() bool { return speaker.IsStandby() && !tap.Announcing() }
+	}
+
+	goSafe("giveBack", func() { runGiveBack(ctx, giveBackEvery, quiet, giveBackFreeHeap) })
 }
 
 // How long the panel shows a chord's or a key's message.
