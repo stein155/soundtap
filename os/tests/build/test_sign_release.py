@@ -97,11 +97,15 @@ class RunOptions(TypedDict, total=False):
     swapped: bool
 
 
-PASSED_CHECKLIST = """## Release checklist per model
+FIGURES = "fall {} MiB in hours 6 to 12, {} MiB below hours 1 to 2, {} MiB free in hours 11 to 12"
+MEMORY_PASS = "1.0.0 sha256:1a2b3c4d 2027-01-01 (12.0 hours: " + FIGURES.format("0.75", "0.7", "45.1") + ")"
+MEMORY_ROW = "| Release soak, memory (step 2) | "
+PASSED_CHECKLIST = f"""## Release checklist per model
 
 | Path | WLA | ST10 | ST20 | ST300 |
 |---|---|---|---|---|
 | Install from stock | 1.0.0 sha256:1a2b3c4d 2026-12-30 | 1.0.0 sha256:1a2b3c4d 2026-12-30 | 1.0.0 sha256:1a2b3c4d 2026-12-30 | 1.0.0 sha256:1a2b3c4d 2026-12-30 |
+{MEMORY_ROW}{MEMORY_PASS} | {MEMORY_PASS} | {MEMORY_PASS} | {MEMORY_PASS} |
 """
 
 
@@ -118,15 +122,14 @@ ACCEPTED_CHECK = ("accepted for 1.0.0, 2026-12-31: a phone back within a minute 
                   "Risk: the phone connects again by hand")
 
 
-FIGURES = "fall {} MiB in hours 6 to 12, {} MiB below hours 1 to 2, {} MiB free in hours 11 to 12"
-MEMORY_PASS = "1.0.0 sha256:1a2b3c4d 2027-01-01 (12.0 hours: " + FIGURES.format("0.75", "0.7", "45.1") + ")"
 MEMORY_ACCEPTED = ("accepted for 1.0.0, 2027-01-01: " + FIGURES.format("2.60", "3.1", "46.0")
-                   + ", 12.0 hours without a restart or a failed check. Risk: a speaker that runs out of memory restarts itself")
+                   + ", 12.0 hours on 1.0.0 sha256:1a2b3c4d without a restart or a failed check. "
+                   "Risk: a speaker that runs out of memory restarts itself")
 
 
-def memory_checklist(wla: str) -> str:
-    """Return a release checklist with the soak's memory row, whose WLA cell is wla and the others pass."""
-    return PASSED_CHECKLIST + f"| Release soak, memory (step 2) | {wla} | {MEMORY_PASS} | {MEMORY_PASS} | {MEMORY_PASS} |\n"
+def memory_checklist(wla: str, row: str = "Release soak, memory (step 2)") -> str:
+    """Return the passed checklist with the soak's memory row, named row, whose WLA cell is wla."""
+    return PASSED_CHECKLIST.replace(f"{MEMORY_ROW}{MEMORY_PASS} |", f"| {row} | {wla} |")
 
 
 class ReleaseChecklistTest(unittest.TestCase):
@@ -180,7 +183,8 @@ class ReleaseChecklistTest(unittest.TestCase):
                      MEMORY_PASS.replace("45.1", "35.9"), "1.0.0 sha256:1a2b3c4d 2027-01-01 (12.0 hours, memory held)",
                      MEMORY_PASS[:-1] + "; " + FIGURES.format("0.1", "0.1", "50.0") + ")",
                      "1.0.0 sha256:1a2b3c4d 2027-01-01 (fall 2.6 MiB, accepted on 2027-01-01)",
-                     "not tested for 1.0.0, accepted 2027-01-01: no soak. Risk: memory may run out"):
+                     "not tested for 1.0.0, accepted 2027-01-01: no soak. Risk: memory may run out", "n/a",
+                     "n/a (no soak)", MEMORY_PASS.replace("45.1", "\u0663\u0666.0")):
             with self.subTest(cell=cell):
                 done = self.approve("", text=memory_checklist(cell))
                 self.assertNotEqual(done.returncode, 0)
@@ -211,7 +215,11 @@ class ReleaseChecklistTest(unittest.TestCase):
                 "accepted for 1.0.0, 2027-01-01: the line fell. Risk: " + FIGURES.format("2.6", "3.1", "46.0")),
             "no risk": memory_checklist(MEMORY_ACCEPTED.split(" Risk:")[0]),
             "a day to come": memory_checklist(MEMORY_ACCEPTED.replace("2027-01-01", "2999-01-01")),
+            "no build": memory_checklist(MEMORY_ACCEPTED.replace(" on 1.0.0 sha256:1a2b3c4d", "")),
             "another row": checklist(MEMORY_ACCEPTED),
+            "no memory row": PASSED_CHECKLIST.replace(PASSED_CHECKLIST.splitlines()[5] + "\n", ""),
+            "the row renamed": memory_checklist(MEMORY_PASS, row="Soak, memory (step 2)"),
+            "the row twice": memory_checklist(MEMORY_ACCEPTED) + memory_checklist(MEMORY_PASS).splitlines()[5] + "\n",
         }
         for name, text in refused.items():
             with self.subTest(name):
