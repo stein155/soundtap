@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · 🟡 accepted with a known limit, not counted as passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 49 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20 59 of 62 · SoundTouch 300 50 of 54.
+Passed so far: Wireless Link 50 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20 59 of 62 · SoundTouch 300 50 of 54.
 
 ## Installing and updating
 
@@ -103,7 +103,7 @@ Passed so far: Wireless Link 49 of 53 · SoundTouch 10 53 of 58 · SoundTouch 20
 | Follows another speaker in a group | ✅ | ⬜ | ✅ | ✅ |
 | Old group drops a speaker that moved on | ✅ | ✅ | ✅ | ✅ |
 | Group playback stays steady on the lossless stream | ⬜ | ⬜ | ⬜ | ⬜ |
-| Follower plays again after ten group server restarts | ⬜ | ✅ | ✅ | ✅ |
+| Follower plays again after ten group server restarts | ✅ | ✅ | ✅ | ✅ |
 
 ## Approving a request on the speaker
 
