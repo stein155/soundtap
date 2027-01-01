@@ -1,5 +1,5 @@
 From: SoundTap contributors <soundtap@localhost>
-Subject: [PATCH] Give back every page of played audio, not all but one per punch
+Subject: [PATCH] Give back every page of played audio, and window from 12 MiB
 
 The window of 0015 punches played audio out of the temp file, from where
 the previous punch ended to a megabyte behind the read position. That
@@ -17,13 +17,20 @@ later punch. A test plays 64 MiB through the window on the temp dir, with
 seeks both ways: 4370432 bytes stayed allocated before (9306112 without
 the seeks), now at most the kept megabyte and 64 KiB.
 
+In the last 30 seconds of a track the next one is preloaded, and both
+files are in /tmp. Tracks under the 16 MiB limit were fetched whole, so
+two tracks of about seven minutes at 320 kbit/s in a row put 32 MiB in
+/tmp. The limit is now 12 MiB: tracks of up to about five minutes are
+still fetched whole, longer ones are windowed, and two whole files take
+at most 24 MiB.
+
 Upstream: Not submitted
 Signed-off-by: Stein Milder <info@steinmilder.nl>
 
 ---
-  audio/Cargo.toml           |   3 ++
-  audio/src/fetch/receive.rs | 125 +++++++++++++++++++++++++++++++++++++++++++++
-  2 files changed, 128 insertions(+)
+  audio/Cargo.toml           |   3 +
+  audio/src/fetch/receive.rs | 134 ++++++++++++++++++++++++++++++++++++++++++++-
+  2 files changed, 134 insertions(+), 3 deletions(-)
 
 diff --git a/audio/Cargo.toml b/audio/Cargo.toml
 index 27b00f0..007c415 100644
@@ -37,11 +44,22 @@ index 27b00f0..007c415 100644
 +[dev-dependencies]
 +tokio = { version = "1", features = ["macros", "rt"] }
 diff --git a/audio/src/fetch/receive.rs b/audio/src/fetch/receive.rs
-index f5624c0..34e4059 100644
+index f5624c0..b58ae70 100644
 --- a/audio/src/fetch/receive.rs
 +++ b/audio/src/fetch/receive.rs
-@@ -44,6 +44,12 @@ const DOWNLOAD_STATUS_POISON_MSG: &str = "audio download status mutex should not
- const WINDOWED_FILE_SIZE: usize = 16 * 1024 * 1024;
+@@ -39,11 +39,20 @@ const DOWNLOAD_STATUS_POISON_MSG: &str = "audio download status mutex should not
+ // SoundTap: the file being played lives in the speaker's 32 MiB tmpfs, and a podcast episode
+ // runs to hundreds of MiB. For a file larger than WINDOWED_FILE_SIZE only WINDOW_AHEAD past
+ // the read position is fetched, and what lies more than KEEP_BEHIND before it, or more than
+-// twice WINDOW_AHEAD past it (left there by a seek), is given back. A track stays below the
+-// size and is fetched whole, as before.
+-const WINDOWED_FILE_SIZE: usize = 16 * 1024 * 1024;
++// twice WINDOW_AHEAD past it (left there by a seek), is given back. In the last 30 seconds of
++// a track the next one is preloaded, and both files are in /tmp: at 16 MiB two tracks of about
++// seven minutes at 320 kbit/s filled it. A track of up to about five minutes at 320 kbit/s
++// stays below the size and is fetched whole, as before, so two whole files take at most
++// 24 MiB; a longer one is windowed.
++const WINDOWED_FILE_SIZE: usize = 12 * 1024 * 1024;
  const WINDOW_AHEAD: usize = 4 * 1024 * 1024;
  const KEEP_BEHIND: usize = 1024 * 1024;
 +// tmpfs frees only the whole pages of a punched range; it zeroes the partial page at each end and
@@ -53,7 +71,7 @@ index f5624c0..34e4059 100644
  
  async fn receive_data(
      shared: Arc<AudioFileShared>,
-@@ -212,7 +218,25 @@ impl AudioFileFetch {
+@@ -212,7 +221,25 @@ impl AudioFileFetch {
              outside.add_range(&Range::new(ahead, self.shared.file_size - ahead));
          }
          let played = download_status.downloaded.intersection(&outside);
@@ -79,7 +97,7 @@ index f5624c0..34e4059 100644
              let (Ok(offset), Ok(length)) = (
                  libc::off_t::try_from(range.start),
                  libc::off_t::try_from(range.length),
-@@ -605,3 +629,104 @@ pub(super) async fn audio_file_fetch(
+@@ -605,3 +632,104 @@ pub(super) async fn audio_file_fetch(
  
      Ok(())
  }
