@@ -43,6 +43,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Spotify: after a skip on a busy speaker the new track now starts once it has 300 ms in
   hand, instead of playing the first few blocks, stopping and starting again up to four
   times.
+- Spotify: a speaker muted while another device played no longer stores volume 0 when a preset
+  makes it Spotify's active device, so after a restart it no longer comes back unmuted at
+  volume 0. A restart of Spotify's player while muted no longer lifts the mute either.
 
 ### Changed
 
@@ -52,6 +55,14 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Health: a speaker that follows a group now reports the 20 ms blocks it played without sound
   while the leader plays as `followerSilenceBlocks`, also while it is muted, and also when a
   whole 10 s went silent. Before, such holes were only in its log.
+- Spotify: a skip starts the next track sooner. While a track plays, the speaker already loads
+  the first seconds of the next one, and again when the queue, shuffle or autoplay changes what
+  comes next. On a SoundTouch 20 a skip to a track not loaded ahead took 1.3 to 4.5 s, one
+  loaded ahead about 0.6 s.
+- Spotify and groups: a SoundTouch 20 spends less of its processor at a change of track and while
+  it leads a group. The track-change hooks start three processes instead of about thirty, Spotify's
+  player no longer adds dither noise to its samples, and the group stream is encoded without
+  checking every frame again.
 
 ## [v1.0.0] - 2027-01-02
 
