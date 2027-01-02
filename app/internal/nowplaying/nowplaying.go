@@ -63,6 +63,7 @@ const maxCached = 64
 // against launching a second background refresh while one is already in flight.
 type entry struct {
 	song, artist, art string
+	title             string // the stream's own title line the lookup started from, "" without one
 	at                time.Time
 	fetching          bool
 }
@@ -251,8 +252,22 @@ func (e *Enricher) refresh(stationID string) {
 		}
 	}()
 
+	e.mu.Lock()
+	last := e.cache[stationID]
+	e.mu.Unlock()
+
 	// Primary: the standard ICY metadata in the stream itself.
 	ent := e.streamTrack(stationID)
+	// The same title line as last time is the same song: what TuneIn and the cover search
+	// said then still holds. Each of them is a TLS set-up, and on a group's leader that CPU
+	// came out of the stream to the other speakers at every refresh (about every 47 s).
+	if ent.title != "" && ent.title == last.title {
+		ent.song, ent.artist, ent.art = last.song, last.artist, last.art
+		ent.at = time.Now()
+		e.store(stationID, &ent)
+
+		return
+	}
 	// TuneIn's Describe fills in when the stream carried no track metadata, and
 	// settles the order when it did: "Artist - Title" is only a convention, and
 	// some stations (Qmusic) send "Title - ARTIST".
@@ -261,7 +276,9 @@ func (e *Enricher) refresh(stationID string) {
 	}
 	// Cover art for whatever we found: look it up generically when we don't
 	// already have one (ICY carries none; TuneIn sometimes does).
-	if ent.song != "" && ent.art == "" {
+	if ent.song != "" && ent.art == "" && ent.song == last.song && ent.artist == last.artist {
+		ent.art = last.art // the song the last lookup found, with or without a cover: no second search
+	} else if ent.song != "" && ent.art == "" {
 		term := strings.TrimSpace(ent.artist + " " + ent.song)
 
 		ctx, cancel := step(artworkBudget)
@@ -305,6 +322,7 @@ func (e *Enricher) streamTrack(stationID string) entry {
 		return ent
 	}
 
+	ent.title = title
 	ent.artist, ent.song = icy.SplitArtistTitle(title)
 
 	return ent

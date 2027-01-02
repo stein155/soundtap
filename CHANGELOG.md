@@ -29,6 +29,11 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Multiroom: a group leader that is muted or at volume 0 no longer silences the rest of the
   group. The other speakers, and the outputs of another kind playing along, play on at their own
   volume.
+- Multiroom: a group led by a speaker that plays a radio station no longer drops out at every
+  speaker about every 48 seconds. To keep the song and cover current the leader looked both up
+  again online every 45 seconds, and on a leader as busy as the Wireless Link that work took the
+  processor from the stream to the group. It now asks TuneIn and the cover search only when the
+  station's song changes.
 
 ## [v1.0.0] - 2027-01-02
 
