@@ -5,9 +5,9 @@
 import subprocess
 import sys
 import unittest
-from unittest import mock
 from pathlib import Path
 from typing import ClassVar
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/release"))
