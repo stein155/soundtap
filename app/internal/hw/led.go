@@ -400,6 +400,7 @@ const startupGrace = time.Minute
 type startup struct {
 	since time.Time
 	over  bool
+	woken bool
 }
 
 // shown is the link the lamps show for link at now. During the start-up a network that is not
@@ -415,6 +416,17 @@ func (s *startup) shown(link Link, now time.Time) Link {
 	}
 
 	return link
+}
+
+// waving reports whether the start-up wave still runs, given whether the speaker is in standby:
+// through the start-up, until someone wakes the speaker or picks a source. From then on the
+// lamps show what it plays, even before it has joined.
+func (s *startup) waving(standby bool) bool {
+	if !standby {
+		s.woken = true
+	}
+
+	return !s.over && !s.woken
 }
 
 // RunLEDs drives the front LEDs from st until ctx ends. modelDir is the model's lamp
@@ -484,7 +496,9 @@ func RunLEDs(ctx context.Context, modelDir string, wave bool, status LampStatus,
 		}
 
 		shown := boot.shown(link, time.Now())
-		if next := lampsNow(status, shown, blink, step, wave && !boot.over); lamps.show(next) {
+
+		waving := wave && boot.waving(status.StatusSnapshot().Standby)
+		if next := lampsNow(status, shown, blink, step, waving); lamps.show(next) {
 			// Debug, not Info: every blink of every blinking pattern is a change,
 			// so at Info this alone writes a line every 350 ms forever.
 			log.Debug("leds", "state", next, "link", link)

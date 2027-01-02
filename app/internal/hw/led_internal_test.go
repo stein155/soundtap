@@ -855,3 +855,24 @@ func TestWaveRunsThroughTheStartUp(t *testing.T) {
 		t.Errorf("the wave runs on after the start-up: %+v", got)
 	}
 }
+
+// Waking the speaker, or picking a source, ends the wave at once and for good, so the source
+// lamp is not hidden; a network not there yet still shows as connecting until the grace is over.
+func TestWakingEndsTheWave(t *testing.T) {
+	t.Parallel()
+
+	began := time.Unix(1000, 0)
+	boot := startup{since: began}
+
+	if !boot.waving(true) {
+		t.Fatal("the wave does not run in standby during the start-up")
+	}
+
+	if boot.waving(false) || boot.waving(true) {
+		t.Error("the wave runs on after the speaker was woken")
+	}
+
+	if got := boot.shown(LinkDown, began.Add(time.Second)); got != LinkConnecting {
+		t.Errorf("after waking, no network yet shows link %d, want connecting", got)
+	}
+}
