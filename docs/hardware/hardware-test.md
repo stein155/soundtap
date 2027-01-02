@@ -174,9 +174,10 @@ line pointing at the bus config.
    leaves (pick the iPhone itself); an ended external session must not restart an interrupted
    stream unexpectedly. A video sent from a phone or a browser plays the first time, and a
    seek in it keeps the speaker on AirPlay.
-2. **Bluetooth link loss** — Bluetooth playing, then take the phone out of range. Expect: the
-   source stays BLUETOOTH, paused; playback resumes when the phone is back, and the idle
-   auto-off ends the wait. Standby from Bluetooth then wakes on Bluetooth, paused.
+2. **Bluetooth link loss** — Bluetooth playing, then take the phone out of range. Expect: about
+   5 s after the link is gone the speaker goes to standby, as after a disconnect (C.5); when the
+   phone is back and plays, it takes the speaker again without a key. Standby from Bluetooth
+   then wakes on Bluetooth, paused.
 3. **Stale stop** — TuneIn → AirPlay → Bluetooth (selected) → AirPlay session's late
    "stop" arrives. Expect: still on Bluetooth (the stale stop is ignored).
 4. **Exclusivity** — only one music source drives the amp at a time; starting a new source
@@ -410,7 +411,8 @@ power cycle is the last resort when the HTTP server itself is gone.
   separates "the daemon never reports buffering" from "the write never lands". A missing
   lamp no longer takes the others down: the daemon uses `/sys/class/leds` once any lamp it
   knows is there, and skips the ones the tree does not name.
-- **Bluetooth** — pair, play, walk out of range, reconnect; confirm source lifecycle B holds.
+- **Bluetooth** — pair, play, walk out of range (standby about 5 s later), come back and play
+  again without a key, reconnect; confirm source lifecycle C.2 holds.
   Confirm `bluetoothctl show` reports a Class ending in `0414` (Audio/Video, Loudspeaker), and
   that a phone paired fresh, with its device type left as the phone picks it, plays at normal
   level at the speaker's usual volume: with the class unset iOS took the speaker for a
