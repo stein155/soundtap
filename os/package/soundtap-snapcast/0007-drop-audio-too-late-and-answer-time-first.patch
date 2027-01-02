@@ -14,6 +14,9 @@ a chunk once it is older than buffer - latency instead of buffer +
 100 ms, with the latency the client was last told. A time reply goes
 ahead of the chunks that wait.
 
+Each session counts the chunks it drops and logs them at info, at most
+once a second per client, with the total and the deadline.
+
 Upstream: Not yet submitted
 Signed-off-by: Stein Milder <info@steinmilder.nl>
 
@@ -33,7 +36,7 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
  #include <iostream>
  
  
-@@ -86,20 +88,29 @@ void StreamSession::send(shared_const_buffer const_buf, WriteHandler&& handler)
+@@ -86,20 +88,42 @@
  {
      boost::asio::post(strand_, [this, self = shared_from_this(), const_buf = std::move(const_buf), handler = std::move(handler)]() mutable
      {
@@ -42,6 +45,7 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 +        // buffer - latency, and drops one that comes later. Sending it anyway only makes the
 +        // chunks behind it late too.
 +        const auto deadline = std::chrono::milliseconds(std::max<int64_t>(static_cast<int64_t>(bufferMs_) - latencyMs_, 0));
++        const auto before = messages_.size();
          messages_.erase(std::remove_if(messages_.begin(), messages_.end(),
 -                                       [this](const shared_const_buffer& buffer)
 +                                       [deadline](const shared_const_buffer& buffer)
@@ -55,6 +59,18 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
          }),
                          messages_.end());
  
++        // Count what was dropped, and say so at most once a second for this client.
++        droppedChunks_ += before - messages_.size();
++        const auto now = std::chrono::steady_clock::now();
++        if (droppedChunks_ > 0 && now - lastDropLog_ >= 1s)
++        {
++            droppedTotal_ += droppedChunks_;
++            LOG(INFO, LOG_TAG) << "Dropped " << droppedChunks_ << " chunks too late to play for " << clientId << ", " << droppedTotal_ << " in all, deadline "
++                               << deadline.count() << " ms\n";
++            droppedChunks_ = 0;
++            lastDropLog_ = now;
++        }
++
 +        // A time reply goes ahead of the audio that waits: behind it, it reaches the client as
 +        // late as the audio, and the client reconnects when a reply takes too long.
 +        auto at = messages_.end();
@@ -67,7 +83,7 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
  
          if (messages_.size() > 1)
          {
-@@ -116,6 +127,9 @@ void StreamSession::send(const msg::message_ptr& message, WriteHandler&& handler
+@@ -116,6 +140,9 @@
      if (!message)
          return;
  
@@ -87,11 +103,14 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
  #include <deque>
  #include <memory>
  #include <mutex>
-@@ -194,6 +195,7 @@ protected:
+@@ -194,6 +195,10 @@
      size_t base_msg_size_;                                     ///< size of a base message
      StreamMessageReceiver* messageReceiver_;                   ///< message receiver
      size_t bufferMs_;                                          ///< buffer size in [ms]
 +    std::atomic<int32_t> latencyMs_{0};                        ///< the latency the client was last told, in [ms]
++    size_t droppedChunks_{0};                                  ///< chunks dropped since the last log line
++    size_t droppedTotal_{0};                                   ///< chunks dropped on this connection
++    std::chrono::steady_clock::time_point lastDropLog_{};      ///< when the last drop was logged
      streamreader::PcmStreamPtr pcm_stream_;                    ///< the sessions PCM stream
      boost::asio::strand<boost::asio::any_io_executor> strand_; ///< strand to sync IO on
      std::deque<shared_const_buffer> messages_;                 ///< messages to be sent
@@ -109,9 +128,9 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
  // standard headers
  #include <iostream>
  
-@@ -39,10 +44,21 @@ static constexpr auto LOG_TAG = "StreamSessionTCP";
- /// keeps its host name, MAC, OS and architecture and gives them in every status.
- static constexpr uint32_t max_hello_size = 4096;
+@@ -35,10 +40,21 @@
+ 
+ static constexpr auto LOG_TAG = "StreamSessionTCP";
  
 +/// How much of the stream the kernel may hold unsent for a client: a few 20 ms chunks.
 +static constexpr int max_unsent_bytes = 16384;
