@@ -58,7 +58,9 @@ no loudspeaker, and two buttons instead of a keypad. It has a 3.5 mm AUX in and 
   it follows an updated one.
 - **How many.** SoundTap sets no limit on the speakers in a group. The leader sends each follower
   a stream of its own, over Wi-Fi or cable, so its network and processor set how many it can
-  carry.
+  carry. The leader's Wi-Fi carries every follower's stream, so with a weak signal at the leading
+  speaker the whole group can drop out for a few seconds; let a speaker with a good signal, or
+  one on a cable, lead.
 - **In sync.** Each follower plays in step with the leader: SoundTap measures every speaker's
   audio chain and corrects for it ([ADR 0013](../decisions/0013-multiroom-through-snapcast.md#sync-from-each-speakers-measured-audio-chain)).
   It promises no figure in milliseconds.
