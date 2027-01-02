@@ -4,10 +4,10 @@
 
 Every SoundTap release is tried on each speaker before it goes out. A tick means the test passed
 on 1.0.0, or on an earlier build whose code for that test has not changed since. How each
-test is done, and its evidence, is in the
-[hardware test](hardware-test.md#release-checklist-per-model).
+test is done, with its evidence, is in the
+[release checklist](hardware-test.md#release-checklist-per-model).
 
-✅ passed · 🟡 accepted with a known limit, not counted as passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
+✅ passed · ⬜ still open · – not tested on this speaker: it lacks the part, does not need the test, or the same software was tested on another speaker
 
 Passed so far: Wireless Link 51 of 53 · SoundTouch 10 57 of 58 · SoundTouch 20 61 of 62 · SoundTouch 300 54 of 54.
 
@@ -19,7 +19,7 @@ Passed so far: Wireless Link 51 of 53 · SoundTouch 10 57 of 58 · SoundTouch 20
 | Install progress moves during the download | ✅ | ✅ | ✅ | ✅ |
 | Back to Bose's software and back, settings kept | ✅ | ✅ | ✅ | ✅ |
 | Update five times through the web page | ✅ | ✅ | ✅ | ✅ |
-| Ten updates with restart, each new version on trial | ✅ | ✅ | ✅ | ✅ |
+| Ten updates in a row, each confirmed after a good restart | ✅ | ✅ | ✅ | ✅ |
 | Front-panel processor gets SoundTap's firmware | – | – | ✅ | – |
 
 ## Recovery and start-up
@@ -115,15 +115,15 @@ Passed so far: Wireless Link 51 of 53 · SoundTouch 10 57 of 58 · SoundTouch 20
 | Remote cannot approve on speakers with keys | – | ✅ | ✅ | – |
 | A newer request replaces the waiting one | ✅ | ✅ | ✅ | ✅ |
 
-## Display (SoundTouch 20)
+## Display (SoundTouch 20 only)
 
-| Test | Wireless Link | SoundTouch 10 | SoundTouch 20 | SoundTouch 300 |
-| --- | :---: | :---: | :---: | :---: |
-| Bose's update screen shows during the install | – | – | ✅ | – |
-| Display shows progress during the front-panel update | – | – | ✅ | – |
-| Start-up screen flows without going dark | – | – | ✅ | – |
-| Display screens look smooth and correct | – | – | ✅ | – |
-| Display screens leave no errors in the log | – | – | ✅ | – |
+| Test | SoundTouch 20 |
+| --- | :---: |
+| Bose's update screen shows during the install | ✅ |
+| Display shows progress during the front-panel update | ✅ |
+| Start-up screen flows without going dark | ✅ |
+| Display screens look smooth and correct | ✅ |
+| Display screens leave no errors in the log | ✅ |
 
 ## Reliability
 
@@ -132,6 +132,6 @@ Passed so far: Wireless Link 51 of 53 · SoundTouch 10 57 of 58 · SoundTouch 20
 | Goes to standby and wakes up again | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts and five updates in a row | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts, each back within a minute | ✅ | ✅ | ✅ | ✅ |
-| No memory leak over 12 hours in standby | ⬜ | ✅ | ⬜ | ✅ |
+| Free memory after 12 hours in standby | ⬜ | 46 MiB | ⬜ | 45 MiB |
 | Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ✅ |
 | Playback sounds fine in daily use | ✅ | ✅ | ✅ | ✅ |

@@ -10,13 +10,17 @@ a plain title and a subject in TITLES below, keyed by the row's first column or 
 without a title, or a title without a row, fails with the row named. A row that applies to no
 speaker (every cell n/a) is left off the page. A cell the approval takes as passed but that says
 its limit was not met and was accepted ("accepted on <date>" or "accepted by decision of <date>")
-gets its own mark and is not counted as passed; so does a cell accepted for 1.0.0 in the soak's
-memory row or the group on the FLAC stream (D.6), release_approval.py's state "accepted".
+is not counted as passed; nor is a cell accepted for 1.0.0, release_approval.py's state "accepted".
+The soak's memory row shows, for every speaker, the free memory it measured in hours 11 to 12 in
+whole MiB, never a tick; with a cell accepted it gets a footnote under its table that names the
+limits and the speakers that missed one. An accepted cell in any other row fails with the row
+named, so that a limit is never hidden behind a mark.
 
     tested_page.py           write the page
     tested_page.py --check   exit 1 when the page is not what the checklist gives
 """
 
+import math
 import re
 import sys
 from pathlib import Path
@@ -28,7 +32,10 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs/hardware/tested.md"
 RELEASE = "1.0.0"
 MODELS = ("Wireless Link", "SoundTouch 10", "SoundTouch 20", "SoundTouch 300")  # the checklist's column order
-MARK = {"passed": "✅", "accepted": "🟡", "open": "⬜", "not tested": "⬜", "n/a": "\N{EN DASH}"}
+MARK = {"passed": "✅", "open": "⬜", "not tested": "⬜", "n/a": "\N{EN DASH}"}
+# Where a release's 12 hours ran on an earlier build, the memory footnote says so.
+SOAK_BUILD = {"1.0.0": " The 12 hours ran on the last build before the group fix, not on this release's own package."}
+MEMORY_KEY = "Release soak, memory..."  # the one row that may hold accepted cells; it shows its figures
 ACCEPTED = re.compile(r"\baccepted (?:on|by (?:the )?decision of) \d{4}-\d{2}-\d{2}")
 
 # Subject, then (the checklist row's first column, title) per row, in page order. A key that ends
@@ -39,7 +46,7 @@ TITLES = (
         ("Install from stock with progress...", "Install progress moves during the download"),
         ("Back to Bose...", "Back to Bose's software and back, settings kept"),
         ("Update over the web UI...", "Update five times through the web page"),
-        ("10 install+reboot cycles...", "Ten updates with restart, each new version on trial"),
+        ("10 install+reboot cycles...", "Ten updates in a row, each confirmed after a good restart"),
         ("BCO flash...", "Front-panel processor gets SoundTap's firmware"),
     )),
     ("Recovery and start-up", (
@@ -111,7 +118,7 @@ TITLES = (
         ("Confirmation on the speaker: read the `producer`...", "Log names the source of a remote approval"),
         ("Confirmation on the speaker: a second request...", "A newer request replaces the waiting one"),
     )),
-    ("Display (SoundTouch 20)", (
+    ("Display", (
         ("ST20 display during an install from stock...", "Bose's update screen shows during the install"),
         ("ST20 panel during the BCO replacement...", "Display shows progress during the front-panel update"),
         ("ST20 boot frame...", "Start-up screen flows without going dark"),
@@ -122,21 +129,25 @@ TITLES = (
         ("Standby and wake", "Goes to standby and wakes up again"),
         ("Reboot loop...", "Twenty restarts and five updates in a row"),
         ("20 warm reboots...", "Twenty restarts, each back within a minute"),
-        ("Release soak, memory...", "No memory leak over 12 hours in standby"),
+        ("Release soak, memory...", "Free memory after 12 hours in standby"),
         ("Radio stall...", "Radio shows buffering during a network cut, then resumes"),
         ("Listening by ear in daily use...", "Playback sounds fine in daily use"),
     )),
 )
 
 
-def match(text: str, titles: tuple = TITLES) -> dict[str, list[str]]:
-    """Map each key in titles to the states of its one checklist row; raise ValueError on a gap."""
-    rows = {}
+def match(text: str, titles: tuple = TITLES, cells: dict | None = None) -> dict[str, list[str]]:
+    """Map each key in titles to the states of its one checklist row; raise ValueError on a gap.
+
+    Given a dict as cells, also put each key's cells in it.
+    """
+    rows, texts = {}, {}
     for line in ra.checklist_rows(text):
         row, *values = ra.cells(line)
         if len(values) != len(MODELS) or row in rows:
             msg = f"checklist row '{row[:80]}' has {len(values)} model cells or appears twice"
             raise ValueError(msg)
+        texts[row] = values
         rows[row] = ["accepted" if state == "passed" and ACCEPTED.search(cell) else state
                      for cell, state in zip(values, ra.row_states(values, row), strict=True)]
     keys = [key for _, entries in titles for key, _ in entries]
@@ -154,18 +165,57 @@ def match(text: str, titles: tuple = TITLES) -> dict[str, list[str]]:
             errors.append(f"key '{hits[0]}' matches more than one checklist row, '{row[:80]}' among them")
         else:
             found[hits[0]] = states
+            if cells is not None:
+                cells[hits[0]] = texts[row]
     errors += [f"title for '{k}' matches no checklist row" for k in dict.fromkeys(keys) if k not in found]
     if errors:
         raise ValueError("\n".join(errors))
     return found
 
 
-def page(text: str) -> str:
-    """Return the overview page for the checklist text."""
-    states = match(text)
+def memory_row(title: str, states: list[str], cells: list[str]) -> tuple[str, list[str]]:
+    """Return the memory row's line and its footnote lines; raise ValueError when a cell lacks its figures."""
+    shown, late = [], []
+    for model, state, cell in zip(MODELS, states, cells, strict=True):
+        figures = ra.memory_figures(cell) if state in ("passed", "accepted") else None
+        if state in ("passed", "accepted") and figures is None:
+            msg = f"checklist row '{MEMORY_KEY}' has no 'MiB free in hours 11 to 12' figure for the {model}"
+            raise ValueError(msg)
+        shown.append(f"{math.floor(figures['free'] + 0.5)} MiB" if figures else MARK[state])
+        if state == "accepted":
+            if figures["below"] > ra.BELOW_LIMIT or figures["fall"] <= ra.FALL_LIMIT:
+                msg = f"checklist row '{MEMORY_KEY}' is accepted for the {model} for a limit the footnote does not name"
+                raise ValueError(msg)
+            late.append(f"{model} ({figures['fall']:.1f} MiB)")
+    if not late:
+        return f"| {title} | " + " | ".join(shown) + " |", []
+    who = late[0] if len(late) == 1 else ", ".join(late[:-1]) + " and " + late[-1]
+    note = (f"¹ Our limits: at least {ra.FREE_FLOOR:g} MiB free, a fall of at most {ra.FALL_LIMIT:g} MiB over the "
+            f"last six hours, and at most {ra.BELOW_LIMIT:g} MiB less than in the first hours. {who} fell slightly "
+            "more over the last six hours, so they are not counted as passed; we accepted that for this release. We "
+            f"found no leak.{SOAK_BUILD.get(RELEASE, '')}")
+    return f"| {title} ¹ | " + " | ".join(shown) + " |", ["", note]
+
+
+def page(text: str, titles: tuple = TITLES) -> str:
+    """Return the overview page for the checklist text; raise ValueError for an accepted cell it cannot show."""
+    cells: dict[str, list[str]] = {}
+    states = match(text, titles, cells)
+    shown = [(subject, [(key, title) for key, title in entries if set(states[key]) != {"n/a"}])
+             for subject, entries in titles]  # a row for no speaker shows nothing
+    hidden = [key for _, entries in shown for key, _ in entries if "accepted" in states[key] and key != MEMORY_KEY]
+    if hidden:
+        raise ValueError("\n".join(f"checklist row '{key}' has an accepted cell, which the overview cannot show"
+                                    for key in hidden))
+    still_open = any(s in ("open", "not tested") for _, entries in shown for key, _ in entries for s in states[key])
     passed = [sum(s[i] == "passed" for s in states.values()) for i in range(len(MODELS))]
+    accepted = [sum(s[i] == "accepted" for s in states.values()) for i in range(len(MODELS))]
     total = [sum(s[i] != "n/a" for s in states.values()) for i in range(len(MODELS))]
-    counts = " · ".join(f"{m} {p} of {t}" for m, p, t in zip(MODELS, passed, total, strict=True))
+    counts = " · ".join(f"{m} {p} of {t}" + (f" ({a} accepted)" if a else "")
+                        for m, p, a, t in zip(MODELS, passed, accepted, total, strict=True))
+    legend = [f"{MARK['passed']} passed"] + ([f"{MARK['open']} still open"] if still_open else [])
+    legend += [f"{MARK['n/a']} not tested on this speaker: it lacks the part, does not need the test, or the same "
+               "software was tested on another speaker"]
     out = [
         f"# What we tested for {RELEASE}",
         "",
@@ -173,20 +223,28 @@ def page(text: str) -> str:
         "",
         "Every SoundTap release is tried on each speaker before it goes out. A tick means the test passed",
         f"on {RELEASE}, or on an earlier build whose code for that test has not changed since. How each",
-        "test is done, and its evidence, is in the",
-        "[hardware test](hardware-test.md#release-checklist-per-model).",
+        "test is done, with its evidence, is in the",
+        "[release checklist](hardware-test.md#release-checklist-per-model).",
         "",
-        f"{MARK['passed']} passed · {MARK['accepted']} accepted with a known limit, not counted as passed · "
-        f"{MARK['open']} still open · {MARK['n/a']} does not apply to this speaker, "
-        "or another speaker covers it",
+        " · ".join(legend),
         "",
-        f"Passed so far: {counts}.",
+        f"{'Passed so far' if still_open else 'Passed'}: {counts}.",
     ]
-    for subject, entries in TITLES:
-        out += ["", f"## {subject}", "", "| Test | " + " | ".join(MODELS) + " |",
-                "| --- |" + " :---: |" * len(MODELS)]
-        out += [f"| {title} | " + " | ".join(MARK[s] for s in states[key]) + " |"
-                for key, title in entries if set(states[key]) != {"n/a"}]  # a row for no speaker shows nothing
+    for subject, entries in shown:
+        # A section that applies to one speaker alone shows only that speaker's column.
+        cols = [i for i in range(len(MODELS)) if any(states[key][i] != "n/a" for key, _ in entries)]
+        cols = cols if len(cols) == 1 else list(range(len(MODELS)))
+        heading = f"{subject} ({MODELS[cols[0]]} only)" if len(cols) == 1 else subject
+        out += ["", f"## {heading}", "", "| Test | " + " | ".join(MODELS[i] for i in cols) + " |",
+                "| --- |" + " :---: |" * len(cols)]
+        notes = []
+        for key, title in entries:
+            if key == MEMORY_KEY:
+                line, notes = memory_row(title, states[key], cells[key])
+                out.append(line)
+            else:
+                out.append(f"| {title} | " + " | ".join(MARK[states[key][i]] for i in cols) + " |")
+        out += notes
     return "\n".join(out) + "\n"
 
 
