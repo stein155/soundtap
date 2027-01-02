@@ -276,6 +276,17 @@ func (*tapWriter) TapMix(pcm []byte) {
 	}
 }
 
+// tapWanted reports whether anything takes the mix the tap is handed: a Snapcast listener, or
+// an output of another kind, also one that is being called again. The Mixer asks it while this
+// speaker is muted or at 0 (audio.Mixer.SetTapWanted).
+func tapWanted(snapcast *atomic.Bool) func() bool {
+	return func() bool {
+		hub := mixOutputs.Load()
+
+		return snapcast.Load() || hub != nil && hub.TakesMix()
+	}
+}
+
 // tapLateAfter is how much audio may wait in the tap's pipe before the tap counts snapserver
 // as stalled. snapserver reads a chunk every 20 ms and the Mixer hands over up to a DAC
 // period (80 ms) at once, so a reader that keeps up leaves less than about 100 ms; more is

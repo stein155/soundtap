@@ -16,7 +16,9 @@ import "time"
 //
 // The multiroom tap gets dst too, except while an announcement is mixed in: then, given
 // a tapDst, stepInto writes the source alone into it at the gain it has without one and
-// reports so, and a follower plays neither the leader's chime nor its duck.
+// reports so, and a follower plays neither the leader's chime nor its duck. So it does
+// while this speaker is muted or at 0 and something takes the tap: a follower plays at
+// its own volume, not at the leader's silence.
 func (m *Mixer) stepInto( //nolint:revive // deferGain is the sink's kind; where the gain goes runs through the mix
 	dst, tapDst, src []byte, deferGain bool,
 ) ([]byte, float64, bool) {
@@ -42,7 +44,13 @@ func (m *Mixer) stepInto( //nolint:revive // deferGain is the sink's kind; where
 	srcGain, annGain := m.curGain*m.curMaster*(1-m.shut)*m.srcTrim, m.annGain
 	fadeOut := m.closing
 
-	m.srcHeard = srcGain > 0 && len(src) > 0 && !fadeOut
+	// Muted or at 0 the mix is silence, but the tap carries it before this speaker's
+	// volume: with something taking the tap, the source goes there all the same, silenced
+	// only where the hold gate or the duck would silence it at any other volume. It is
+	// heard there, and the gate fades it out rather than cutting it off.
+	mutedGain := m.mutedTapGainLocked(m.curMaster, tapDst, src)
+
+	m.srcHeard = max(srcGain, mutedGain) > 0 && len(src) > 0 && !fadeOut
 	if fadeOut {
 		src = fadedOut(src)
 	}
@@ -52,15 +60,18 @@ func (m *Mixer) stepInto( //nolint:revive // deferGain is the sink's kind; where
 
 		return out, 1, tapped
 	}
+
+	tapGain, tapped := m.curMaster, len(ann) > 0 && tapDst != nil
+
+	if deferGain {
+		// The block is kept at full scale at every volume but 0, and so is the tap.
+		tapGain, tapped = 1, tapped || mutedGain > 0
+	}
+
 	m.mu.Unlock()
 
-	tapped := len(ann) > 0 && tapDst != nil
+	// Before dst is written: after a gap, src is the fade-out shapeSource wrote into dst.
 	if tapped {
-		tapGain := m.curMaster
-		if deferGain && tapGain > 0 {
-			tapGain /= min(tapGain, 1)
-		}
-
 		scaleInto(tapDst, src, tapGain)
 	}
 
@@ -77,6 +88,19 @@ func (m *Mixer) stepInto( //nolint:revive // deferGain is the sink's kind; where
 	}
 
 	return dst, gain, tapped
+}
+
+// mutedTapGainLocked is the gain the tap gets the source at, in a block of its own, while
+// the volume at level leaves the block silent: the gain the source has in the block at any
+// other volume. It is 0, and the tap gets the block as always, at any other level, with no
+// source, or with nothing taking the tap (SetTapWanted): a speaker muted on its own does no
+// extra work. m.mu is held.
+func (m *Mixer) mutedTapGainLocked(level float64, tapDst, src []byte) float64 {
+	if level != 0 || tapDst == nil || len(src) == 0 || m.tapWanted == nil || !m.tapWanted() {
+		return 0
+	}
+
+	return m.curGain * (1 - m.shut) * m.srcTrim
 }
 
 // deferredGains splits the gains for a GainWriter: the gain left for the sink, and the

@@ -945,6 +945,11 @@ func TestSessionThatDropsIsTriedAgain(t *testing.T) {
 		t.Fatalf("row %+v, active %v, %d changes", row, hub.Active(), env.changes.Load()-changes)
 	}
 
+	// It still takes the mix: a muted speaker goes on feeding it (audio.Mixer.SetTapWanted).
+	if !hub.TakesMix() {
+		t.Fatal("the hub stopped taking the mix for an output it calls again")
+	}
+
 	hub.TapMix(block(1))
 	hub.keep(t.Context())
 
