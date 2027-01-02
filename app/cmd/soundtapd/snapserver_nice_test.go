@@ -15,15 +15,23 @@ import (
 	"github.com/stein155/soundtap/app/internal/testexec"
 )
 
-// snapserver runs below the Mixer and aplay (a pop on an ST20 multiroom leader, 2026-11-24).
+// snapserver runs below the Mixer and aplay (a pop on an ST20 multiroom leader, 2026-11-24),
+// and above the decoder that feeds it, so a burst in soundtapd leaves the group its share.
 func TestSnapserverRunsNiced(t *testing.T) {
 	t.Parallel()
 
 	got := snapserverArgs("/run/soundtap/snapserver.conf")
-	want := []string{"-n", mediaNice, "snapserver", "-c", "/run/soundtap/snapserver.conf"}
+	want := []string{"-n", snapserverNice, "snapserver", "-c", "/run/soundtap/snapserver.conf"}
 
 	if !slices.Equal(got, want) {
 		t.Fatalf("snapserver command %v, want %v", got, want)
+	}
+
+	group, _ := strconv.Atoi(snapserverNice)
+	feeders, _ := strconv.Atoi(mediaNice)
+
+	if group <= 0 || group >= feeders {
+		t.Fatalf("snapserver at nice %d, want between the Mixer's 0 and the feeders' %d", group, feeders)
 	}
 }
 

@@ -18,6 +18,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   processor from the stream to the group. It now asks TuneIn and the cover search only when the
   station's song changes, and a new connection to a server the speaker met before resumes the
   secure session instead of checking the server's certificates again.
+- Multiroom: a group's leader now gives the stream to the other speakers a larger share of its
+  processor than the decoder and the other programs that feed it, still below its own sound
+  output, so a busy moment on the leader is less likely to cost the group sound.
 
 ## [v1.0.0] - 2027-01-02
 
