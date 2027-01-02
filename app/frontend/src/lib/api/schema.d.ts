@@ -7684,6 +7684,8 @@ export interface components {
                 tapDroppedFrames: number;
                 /** @description Frames the multiroom tap wrote while more than 250 ms already waited in its pipe: audio the followers got late, or that snapserver dropped to catch up. A minute behind counts a minute of frames. */
                 tapLateFrames: number;
+                /** @description 20 ms blocks this speaker played with no sound from the leader while it followed a group, in the 10 s windows the leader's sound reached it in: the holes its listeners heard. A pause or a silent stretch in the music adds at most one window; a count that grows while the group plays is a fault. */
+                followerSilenceBlocks: number;
             };
         };
         Checks: {

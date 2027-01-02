@@ -38,6 +38,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Health: `tapLateFrames` now counts every frame a group's leader passed on while more than
   250 ms already waited for the other speakers, instead of only each stall's largest backlog.
   A minute behind now shows as a minute of frames, not as one peak.
+- Health: a speaker that follows a group now reports the 20 ms blocks it played without sound
+  from the leader as `followerSilenceBlocks`, also while it is muted. Before, such holes were
+  only in its log.
 
 ## [v1.0.0] - 2027-01-02
 

@@ -970,6 +970,31 @@ func TestLogHealthWindowThinsCleanPlayback(t *testing.T) {
 	}
 }
 
+// A follower counts the blocks of a window it played without the leader's sound, from the
+// source: a muted follower mixes zeros all along and counts nothing. A window without any
+// sound is a group that does not play, and another source's silence is not a follower's.
+func TestFollowerSilenceCountsTheHoles(t *testing.T) {
+	t.Parallel()
+
+	for _, row := range []struct {
+		name          string
+		owner         string
+		mixed, source uint64
+		want          uint64
+	}{
+		{"clean, muted or not", sourceMultiroom, 500, 500, 0},
+		{"holes of 2.4 s", sourceMultiroom, 500, 380, 120},
+		{"a source block ahead", sourceMultiroom, 500, 501, 0},
+		{"the group does not play", sourceMultiroom, 500, 0, 0},
+		{"another source", "TUNEIN", 500, 380, 0},
+		{"nothing owns", "", 500, 380, 0},
+	} {
+		if got := followerSilence(row.owner, row.mixed, row.source); got != row.want {
+			t.Errorf("%s: got %d, want %d", row.name, got, row.want)
+		}
+	}
+}
+
 // ampRecorder is amp with its mute and amp-power lines replaced by a recorder of their
 // edges; like the real lines' caches, a repeated value is not an edge.
 type ampRecorder struct {

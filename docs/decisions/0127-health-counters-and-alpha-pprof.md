@@ -31,6 +31,7 @@ them under `counters` (the support bundle's resources section prints the same li
 | `tapStalls` | stalls of snapserver's pipe reader the multiroom tap saw: over 250 ms waiting or a block dropped; each logs `multiroom tap stall` with its length. A backlog that stands in the pipe while snapserver keeps up counts once, however often the DAC's bursts push it past 250 ms: it logs `multiroom tap backlog` when it begins and its `multiroom tap stall` line a minute after it last went past 250 ms |
 | `tapDroppedFrames` | frames the tap's full pipe had no room for, which the followers never got |
 | `tapLateFrames` | frames the tap wrote while more than 250 ms already waited in its pipe, which the followers got late or snapserver dropped; a minute behind counts a minute of frames, however many stalls it was |
+| `followerSilenceBlocks` | 20 ms blocks a speaker following a group played with no sound from the leader, counted from the source so a muted follower counts too, in the 10 s windows the leader's sound reached it in; a pause or a silent stretch in the music adds at most one window, a count that grows while the group plays is a fault |
 
 Every count but `soundtapdRestarts` starts over when soundtapd does; `sinceSeconds` says how long
 that is. Counting costs one atomic add and writes nothing to flash, so no file is added to

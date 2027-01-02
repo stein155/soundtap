@@ -626,6 +626,20 @@ func logHealthWindow(owner, loggedOwner string, silence int64, underruns uint64,
 	return silence != 0 || underruns != 0 || owner != loggedOwner || sinceLogged >= healthyLogEvery
 }
 
+// followerSilence is how many of a health window's mixed blocks a follower played without
+// the leader's sound: blocks with no source block, or one of zeros. It counts the source,
+// not the mix: a muted follower mixes zeros while the leader's sound reaches it. A window
+// with no sound from the source at all is a group that does not play, and counts nothing.
+// ponytail: a pause or a silent stretch in the music adds up to one window; telling those
+// from a hole needs the leader's own silence next to it.
+func followerSilence(owner string, mixedBlocks, sourceNonzeroBlocks uint64) uint64 {
+	if owner != sourceMultiroom || sourceNonzeroBlocks == 0 || sourceNonzeroBlocks >= mixedBlocks {
+		return 0
+	}
+
+	return mixedBlocks - sourceNonzeroBlocks
+}
+
 // logPCMHealth logs the Mixer's counters every 10 s while audio moves and something is
 // off, and once a minute while it is clean.
 //
@@ -660,6 +674,8 @@ func logPCMHealth(ctx context.Context, mix *audio.Mixer, arb *audio.Arbiter, sin
 				mixedBlocks := (health.MixedBytes - last.MixedBytes) / audio.BlockBytes
 				//nolint:gosec // 10 s of blocks
 				silence := int64(mixedBlocks) - int64(health.MixedNonzeroBlocks-last.MixedNonzeroBlocks)
+				counters.FollowerSilenceBlocks.Add(
+					followerSilence(owner, mixedBlocks, health.SourceNonzeroBlocks-last.SourceNonzeroBlocks))
 				// The precise rates and the queue depth come first: the debug bundle
 				// cuts long lines, and a drift of 0.5 % hides inside a rounded percent.
 				perSec := func(d uint64) int64 { return int64(float64(d) / elapsed.Seconds()) }
@@ -683,6 +699,7 @@ func logPCMHealth(ctx context.Context, mix *audio.Mixer, arb *audio.Arbiter, sin
 					"tap_stalls", counters.TapStalls.Load(),
 					"tap_dropped_frames", counters.TapDroppedFrames.Load(),
 					"tap_late_frames", counters.TapLateFrames.Load(),
+					"follower_silence_blocks", counters.FollowerSilenceBlocks.Load(),
 					"source_realtime_pct",
 					realtimePct(health.SourceBytes-last.SourceBytes, elapsed, audio.BytesPerSecond),
 					"sink_realtime_pct", realtimePct(health.SinkBytes-last.SinkBytes, elapsed, sinkBytesPerSecond),
