@@ -49,6 +49,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/osapi"
 	"github.com/stein155/soundtap/app/internal/panel"
 	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/safehttp"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
@@ -210,6 +211,9 @@ func run(opt options, serial string, log *slog.Logger) int {
 	prepareHome(opt.home, log)
 	// Before the audio side drives the amplifier: a park outlives a soundtapd restart.
 	amp.restorePark(log)
+
+	// Before the first https request, which would otherwise load them during play.
+	safego.Go("tls.roots", safehttp.WarmRoots)
 
 	keys := newSpeakerKeys(frontPanel, newDeviceConfirm(confirmTokenPath, web.ConfirmWindow))
 	runDaemon(opt, names, keys, amp, serial, log)

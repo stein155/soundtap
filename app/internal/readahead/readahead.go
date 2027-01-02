@@ -215,7 +215,10 @@ func clientWith(tlsCfg *tls.Config) *http.Client {
 // because its body does not end, so only the session cache carries over.
 //
 //nolint:gochecknoglobals // process-wide state: one TLS session cache for every station connect
-var sharedClient = clientWith(&tls.Config{ClientSessionCache: tls.NewLRUClientSessionCache(sessionCacheSize)})
+var sharedClient = clientWith(&tls.Config{
+	ClientSessionCache: tls.NewLRUClientSessionCache(sessionCacheSize),
+	VerifyConnection:   safehttp.NoteHandshake(slog.Info),
+})
 
 // Warm opens and drops one https connection to url, so its TLS session is cached for the
 // next Open. Anything else is left alone.
