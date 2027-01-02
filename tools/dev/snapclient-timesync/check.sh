@@ -1,0 +1,24 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 SoundTap contributors
+#
+# A time sync reply that comes 4 s late must not make snapclient reconnect (patch 0006).
+# Builds snapclient 0.35 with SoundTap's patches in a container and runs it against a
+# stand-in for snapserver that holds one time reply back 4 s, as a leader's Wi-Fi uplink
+# that falls behind holds up the whole stream. PASS when snapclient keeps its connection.
+#
+#   tools/dev/snapclient-timesync/check.sh          with every patch
+#   SKIP=0006 tools/dev/snapclient-timesync/check.sh without the longer wait: expect FAIL
+#
+# Uses whatever docker points at (DOCKER_HOST); build where builds belong, not on a speaker
+# or a test computer.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+ctx=$(mktemp -d)
+trap 'rm -rf "${ctx}"' EXIT INT TERM
+cp "${here}/Dockerfile" "${here}/timesync.py" "${ctx}/"
+mkdir "${ctx}/patches"
+cp "${here}/../../../os/package/soundtap-snapcast/"*.patch "${ctx}/patches/"
+tag=soundtap-snapclient-timesync:${SKIP:-all}
+docker build -q --build-arg "SKIP=${SKIP:-none}" -t "${tag}" "${ctx}" >/dev/null
+docker run --rm "${tag}"
