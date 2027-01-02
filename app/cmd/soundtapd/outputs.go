@@ -77,8 +77,9 @@ func (p *playsAlong) listener(listening bool) {
 	default: // gone, and longer ago than hold
 	}
 
-	p.mu.Unlock()
+	// Under mu: a look that lost the race must not store its answer after a fresher one.
 	p.listening.Store(listening)
+	p.mu.Unlock()
 	p.apply()
 }
 

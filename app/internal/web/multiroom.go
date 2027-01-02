@@ -151,6 +151,12 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// A speaker taken out is gone for good: without the hold kept for a reconnect, SetMember's
+	// own look switches the leader's delay and the tap off at once, as in 1.0.0.
+	if !*body.Member {
+		s.listenerLeft()
+	}
+
 	// A change the leader has received finishes even if the follower stops waiting: a half
 	// written group would keep a follower that left.
 	err = s.group.SetMember(context.WithoutCancel(r.Context()), s.groupEnv(), deviceID, *body.Member)
@@ -161,7 +167,6 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if !*body.Member {
-		s.listenerLeft()
 		s.forgetListen(r)
 		s.releaseTakenOut(r, deviceID)
 	}
