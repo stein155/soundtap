@@ -114,8 +114,9 @@ func testTapStalls(bytesPerSecond int, log *slog.Logger) (*tapStalls, func() [3]
 }
 
 // A stall counts once, at its start, adds what the full pipe dropped as it goes and logs one
-// line with its length when the reader has caught up: from when the pipe began to rise above
-// where it stood. At 4000 B/s a byte is a quarter of a millisecond, a frame one millisecond.
+// line with its length a second after the reader has caught up: from when the pipe began to
+// rise above where it stood to when it was last that high. At 4000 B/s a byte is a quarter of
+// a millisecond, a frame one millisecond.
 func TestTapStallCountsAndLogsOneLine(t *testing.T) {
 	t.Parallel()
 
@@ -133,6 +134,7 @@ func TestTapStallCountsAndLogsOneLine(t *testing.T) {
 	}
 
 	stalls.observe(after(100), 0, 2000)    // 500 ms waiting: 400 ms more than where the pipe stood
+	stalls.observe(after(500), 0, 3000)    // still filling
 	stalls.observe(after(1000), 800, 4000) // full: 200 ms dropped
 	stalls.observe(after(1100), 0, 4000)
 
@@ -147,14 +149,20 @@ func TestTapStallCountsAndLogsOneLine(t *testing.T) {
 	stalls.observe(after(1200), 0, 80) // caught up: 20 ms waiting
 	stalls.observe(after(1220), 0, 80)
 
+	if logged.Len() != 0 {
+		t.Fatalf("logged before the reader kept up for a second: %q", logged.String())
+	}
+
+	stalls.observe(after(2200), 0, 80)
+
 	if got := tapCounts(); got != [3]uint64{before[0] + 1, before[1] + 200, before[2] + 1000} {
 		t.Fatalf("after the stall: counts %v -> %v", before, got)
 	}
 
 	line := logged.String()
 	if strings.Count(line, "\n") != 1 ||
-		!strings.Contains(line, `msg="multiroom tap stall" lasted=1.5s late=1s dropped=200ms`) {
-		t.Fatalf("log %q, want one stall line of 1.5 s, 1 s late, 200 ms dropped", line)
+		!strings.Contains(line, `msg="multiroom tap stall" lasted=1.4s late=1s dropped=200ms`) {
+		t.Fatalf("log %q, want one stall line of 1.4 s, 1 s late, 200 ms dropped", line)
 	}
 }
 
@@ -171,13 +179,13 @@ func TestTapStandingBacklogIsOneStall(t *testing.T) {
 
 	stalls, tapCounts := testTapStalls(4000, slog.New(slog.NewTextHandler(&logged, nil)))
 	now := time.Unix(1000, 0)
-	ms := func(n int) int { return 4 * n }
+	bytesOf := func(ms int) int { return 4 * ms }
 	// periods is n DAC periods of 80 ms: the reader leaves base ms in the pipe, and the Mixer
 	// hands over four 20 ms blocks at once.
 	periods := func(base, n int) {
 		for range n {
 			for i := 1; i <= 4; i++ {
-				stalls.observe(now.Add(time.Duration(i)*time.Millisecond), 0, ms(base+20*i))
+				stalls.observe(now.Add(time.Duration(i)*time.Millisecond), 0, bytesOf(base+20*i))
 			}
 
 			now = now.Add(80 * time.Millisecond)
@@ -202,10 +210,16 @@ func TestTapStandingBacklogIsOneStall(t *testing.T) {
 
 	for i := range 25 { // the reader stops for 500 ms: the pipe fills on top of the backlog
 		now = now.Add(20 * time.Millisecond)
-		stalls.observe(now, 0, ms(280+20*i))
+		stalls.observe(now, 0, bytesOf(280+20*i))
 	}
 
 	periods(180, 1) // and catches up
+
+	if logged.Len() != 0 {
+		t.Fatalf("a stall ended before the reader kept up for a second: %q", logged.String())
+	}
+
+	periods(180, 13)
 
 	if got := tapCounts(); got[0] != 2 || strings.Count(logged.String(), "\n") != 1 ||
 		!strings.Contains(logged.String(), `msg="multiroom tap stall" lasted=`) ||
@@ -216,6 +230,7 @@ func TestTapStandingBacklogIsOneStall(t *testing.T) {
 	periods(180, 100)
 
 	logged.Reset()
+
 	late := tapCounts()[2]
 
 	periods(40, 740) // under a minute since the last crossing: the backlog still stands
@@ -226,16 +241,17 @@ func TestTapStandingBacklogIsOneStall(t *testing.T) {
 
 	periods(40, 20)
 
-	// Its peak: the pipe rose to 340 ms before the rise made it a stall.
-	if got := tapCounts(); got[0] != 2 || got[2] != late+340 || strings.Count(logged.String(), "\n") != 1 ||
+	// Its peak: the pipe rose to 300 ms, a burst above where it stood, before the stall. Its late
+	// frames counted with the stall that left it.
+	if got := tapCounts(); got[0] != 2 || got[2] != late || strings.Count(logged.String(), "\n") != 1 ||
 		!strings.Contains(logged.String(), `msg="multiroom tap stall" lasted=`) ||
-		!strings.Contains(logged.String(), `late=340ms dropped=0s standing=200ms`) {
+		!strings.Contains(logged.String(), `late=300ms dropped=0s standing=200ms`) {
 		t.Fatalf("the backlog's end: counts %v (late %d before), log %q", got, late, logged.String())
 	}
 }
 
 // Through a real pipe nobody reads, writeTap drops what does not fit and counts it; once
-// the pipe is read empty, the next write ends the stall.
+// the pipe has been read empty for a second, the next write ends the stall.
 func TestWriteTapCountsWhatAFullPipeDrops(t *testing.T) {
 	t.Parallel()
 
@@ -278,6 +294,7 @@ func TestWriteTapCountsWhatAFullPipeDrops(t *testing.T) {
 	}
 
 	writeTap(wfd, block, stalls)
+	stalls.observe(time.Now().Add(time.Second), 0, len(block))
 
 	if !strings.Contains(logged.String(), `msg="multiroom tap stall"`) {
 		t.Fatalf("no stall line once the pipe was read: %q", logged.String())
