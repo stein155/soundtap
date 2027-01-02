@@ -1,0 +1,25 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Server: encode FLAC without verifying it
+
+The FLAC encoder runs in verify mode: libFLAC keeps a copy of every
+input block, decodes every frame it has just encoded and compares the
+two. On the single core of a SoundTouch 20 leading a group that decoding
+is processor time taken from the player and the Mixer for each 20 ms
+chunk, and it buys nothing: the encoder's return value is not checked,
+and a mismatch would only put the encoder in an error state that stops
+the stream. The clients decode what they get in any case.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+--- a/server/encoder/flac_encoder.cpp
++++ b/server/encoder/flac_encoder.cpp
+@@ -206,7 +206,6 @@
+     if ((encoder_ = FLAC__stream_encoder_new()) == nullptr)
+         throw SnapException("error allocating encoder");
+ 
+-    ok &= FLAC__stream_encoder_set_verify(encoder_, 1);
+     // compression levels (0-8):
+     // https://xiph.org/flac/api/group__flac__stream__encoder.html#gae49cf32f5256cb47eecd33779493ac85
+     // latency:
