@@ -2228,3 +2228,24 @@ func (m *Mixer) step(src []byte) []byte {
 
 	return out
 }
+
+// roundSample16 rounds and clamps as the bass shelf did with math.Round: halves away from
+// zero, and anything past the 16-bit range to its end.
+func TestRoundSample16MatchesMathRound(t *testing.T) {
+	t.Parallel()
+
+	reference := func(x float64) int16 {
+		return int16(max(math.MinInt16, min(math.MaxInt16, math.Round(x))))
+	}
+
+	values := []float64{0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 0.49, -0.49, 32766.5, -32767.5, 32767.4, 40000, -40000}
+	for x := -33000.0; x <= 33000; x += 0.37 {
+		values = append(values, x)
+	}
+
+	for _, x := range values {
+		if got, want := roundSample16(x), reference(x); got != want {
+			t.Fatalf("roundSample16(%v) = %d, want %d", x, got, want)
+		}
+	}
+}
