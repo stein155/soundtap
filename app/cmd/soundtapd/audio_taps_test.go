@@ -114,8 +114,8 @@ func testTapStalls(bytesPerSecond int, log *slog.Logger) (*tapStalls, func() [3]
 }
 
 // A stall counts once, at its start, adds what the full pipe dropped as it goes and logs one
-// line with its length when the reader has caught up. At 4000 B/s a byte is a quarter of a
-// millisecond, a frame one millisecond.
+// line with its length when the reader has caught up: from when the pipe began to rise above
+// where it stood. At 4000 B/s a byte is a quarter of a millisecond, a frame one millisecond.
 func TestTapStallCountsAndLogsOneLine(t *testing.T) {
 	t.Parallel()
 
@@ -132,7 +132,7 @@ func TestTapStallCountsAndLogsOneLine(t *testing.T) {
 		t.Fatalf("100 ms backlog: counts %v -> %v, log %q", before, got, logged.String())
 	}
 
-	stalls.observe(after(100), 0, 2000)    // 500 ms waiting: the reader stopped 400 ms before t0
+	stalls.observe(after(100), 0, 2000)    // 500 ms waiting: 400 ms more than where the pipe stood
 	stalls.observe(after(1000), 800, 4000) // full: 200 ms dropped
 	stalls.observe(after(1100), 0, 4000)
 
@@ -153,8 +153,84 @@ func TestTapStallCountsAndLogsOneLine(t *testing.T) {
 
 	line := logged.String()
 	if strings.Count(line, "\n") != 1 ||
-		!strings.Contains(line, `msg="multiroom tap stall" lasted=1.6s late=1s dropped=200ms`) {
-		t.Fatalf("log %q, want one stall line of 1.6 s, 1 s late, 200 ms dropped", line)
+		!strings.Contains(line, `msg="multiroom tap stall" lasted=1.5s late=1s dropped=200ms`) {
+		t.Fatalf("log %q, want one stall line of 1.5 s, 1 s late, 200 ms dropped", line)
+	}
+}
+
+// A reader that keeps up, but with a backlog standing in the pipe, crosses tapLateAfter with
+// every burst of the DAC: each of those is not a stall of its own. The stall that left the
+// backlog standing ends with it, and the backlog counts with that stall and logs a line when
+// it begins. A stall on top of it still shows at once, and the backlog's own stall line comes
+// a minute after it last crossed. At 4000 B/s a byte is a quarter of a millisecond, a frame
+// one millisecond.
+func TestTapStandingBacklogIsOneStall(t *testing.T) {
+	t.Parallel()
+
+	var logged bytes.Buffer
+
+	stalls, tapCounts := testTapStalls(4000, slog.New(slog.NewTextHandler(&logged, nil)))
+	now := time.Unix(1000, 0)
+	ms := func(n int) int { return 4 * n }
+	// periods is n DAC periods of 80 ms: the reader leaves base ms in the pipe, and the Mixer
+	// hands over four 20 ms blocks at once.
+	periods := func(base, n int) {
+		for range n {
+			for i := 1; i <= 4; i++ {
+				stalls.observe(now.Add(time.Duration(i)*time.Millisecond), 0, ms(base+20*i))
+			}
+
+			now = now.Add(80 * time.Millisecond)
+		}
+	}
+
+	periods(40, 125) // 10 s with the pipe near empty
+
+	if got := tapCounts(); got != [3]uint64{} || logged.Len() != 0 {
+		t.Fatalf("a reader that keeps up: counts %v, log %q", got, logged.String())
+	}
+
+	periods(180, 2625) // 3.5 minutes with 180 ms standing: each burst peaks at 260 ms
+
+	if got, lines := tapCounts(), strings.Count(logged.String(), "\n"); got != [3]uint64{1, 0, 260} || lines != 2 ||
+		!strings.Contains(logged.String(), `msg="multiroom tap stall" lasted=`) ||
+		!strings.Contains(logged.String(), `msg="multiroom tap backlog" standing=200ms late=260ms`) {
+		t.Fatalf("a standing backlog: counts %v, %d lines: %q", got, lines, logged.String())
+	}
+
+	logged.Reset()
+
+	for i := range 25 { // the reader stops for 500 ms: the pipe fills on top of the backlog
+		now = now.Add(20 * time.Millisecond)
+		stalls.observe(now, 0, ms(280+20*i))
+	}
+
+	periods(180, 1) // and catches up
+
+	if got := tapCounts(); got[0] != 2 || strings.Count(logged.String(), "\n") != 1 ||
+		!strings.Contains(logged.String(), `msg="multiroom tap stall" lasted=`) ||
+		!strings.Contains(logged.String(), `late=760ms dropped=0s`) {
+		t.Fatalf("a stall on top of the backlog: counts %v, log %q", got, logged.String())
+	}
+
+	periods(180, 100)
+
+	logged.Reset()
+	late := tapCounts()[2]
+
+	periods(40, 740) // under a minute since the last crossing: the backlog still stands
+
+	if logged.Len() != 0 {
+		t.Fatalf("the backlog ended within a minute of its last crossing: %q", logged.String())
+	}
+
+	periods(40, 20)
+
+	// Its peak: the pipe rose to 340 ms before the rise made it a stall.
+	if got := tapCounts(); got[0] != 2 || got[2] != late+340 || strings.Count(logged.String(), "\n") != 1 ||
+		!strings.Contains(logged.String(), `msg="multiroom tap stall" lasted=`) ||
+		!strings.Contains(logged.String(), `late=340ms dropped=0s standing=200ms`) {
+		t.Fatalf("the backlog's end: counts %v (late %d before), log %q", got, late, logged.String())
 	}
 }
 

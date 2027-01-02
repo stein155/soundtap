@@ -28,7 +28,7 @@ them under `counters` (the support bundle's resources section prints the same li
 | `installFailures` | firmware installs that were admitted and then failed (`app/internal/web/firmware`) |
 | `bcoFlashFailures` | failed flashes of the ST20's BCO image |
 | `bootConfirmRetries` | looks of the boot confirmation that found the boot not good yet ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)) |
-| `tapStalls` | stalls of snapserver's pipe reader the multiroom tap saw: over 250 ms waiting or a block dropped; each logs `multiroom tap stall` with its length |
+| `tapStalls` | stalls of snapserver's pipe reader the multiroom tap saw: over 250 ms waiting or a block dropped; each logs `multiroom tap stall` with its length. A backlog that stands in the pipe while snapserver keeps up counts once, however often the DAC's bursts push it past 250 ms: it logs `multiroom tap backlog` when it begins and its `multiroom tap stall` line a minute after it last went past 250 ms |
 | `tapDroppedFrames` | frames the tap's full pipe had no room for, which the followers never got |
 | `tapLateFrames` | each tap stall's largest backlog in frames, which the followers got late or snapserver dropped |
 
