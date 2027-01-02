@@ -9,7 +9,8 @@ date it passed and a note, against the exact candidate package. A check that ran
 known limit the release accepted is never a pass: its verdict is "accepted", with the release it
 was accepted for, the date, the reason and the risk ("release", "date", "reason", "risk"), and the
 report keeps it as "accepted for <release>, <date>: <reason>. Risk: <risk>", which
-release_approval.py lists apart. The checks in its NEVER_ACCEPTED only pass. This writes
+release_approval.py lists apart. The checks in its NEVER_ACCEPTED only pass (1.0.0 may carry the
+soak of the candidate before it as accepted, as release_approval.py says). This writes
 releases/vX.Y.Z/hardware-<model>.json and its evidence files from that file, the
 candidate, the speaker's support archive (GET /api/debug?download=1, one press on the
 speaker) and its serial log, redacted before anything is hashed, and checks the result

@@ -292,19 +292,30 @@ class HardwareReportTests(unittest.TestCase):
                     hr.build(self.accept(model, check))
 
     def test_1_0_0_may_carry_the_soak_of_the_candidate_before_it(self) -> None:
-        """Only 1.0.0, and only with the candidate the 12 hours ran on, its date and the parts changed since."""
-        reason = ("12.0 hours on 1.0.0 sha256:1a2b3c4d 2026-12-20 without a restart or a failed check; the build "
-                  "released is that candidate changed since only in app/internal/audio, app/internal/safehttp")
+        """Only 1.0.0, only the 12 hours of sha256:a6bebe1a without a fault, and only app/ and the CVE ignore list changed."""
+        changed = "app/internal/audio, app/internal/safehttp and os/ignore-cves.mk"
+        reason = ("12.0 hours on 1.0.0 sha256:a6bebe1a 2026-12-20 without a restart or a failed check; the build "
+                  f"released is that candidate changed since only in {changed}")
         good = f"accepted for 1.0.0, 2026-12-21: {reason}. Risk: the changed parts ran less than 12 hours"
         self.assertEqual(ra.accepted_check(good, "st10", "soak-12h", "1.0.0").row, "soak-12h")
+        self.assertEqual(ra.accepted_check(good.replace(f" {changed}", " app/cmd/soundtapd"), "st10", "soak-12h",
+                                           "1.0.0").row, "soak-12h")
+        unlisted = "without the 12 hours on the candidate it ran on"
         for result, version, refusal in (
                 (good, "0.1.0", "soak-12h may never be accepted"),
+                (good, "1.0.1", "soak-12h may never be accepted"),
                 (good, "1.0.0-alpha.1", "soak-12h may never be accepted"),
                 (good.replace("accepted for 1.0.0", "accepted for 1.0"), "1.0.0", "only 1.0.0 may carry"),
-                (good.replace(" 2026-12-20", ""), "1.0.0", "without the candidate it ran on"),
-                (good.replace("changed since only in app/internal/audio, app/internal/safehttp", "changed"), "1.0.0",
-                 "without the candidate it ran on"),
-                (good.replace("only in app/internal/audio", "only in os/board"), "1.0.0", "without the candidate"),
+                (good.replace(" 2026-12-20", ""), "1.0.0", unlisted),
+                (good.replace("a6bebe1a", "1a2b3c4d"), "1.0.0", unlisted),
+                (good.replace("12.0 hours", "6.0 hours"), "1.0.0", unlisted),
+                (good.replace("without a restart or a failed check", "restarted twice, 20 MiB free"), "1.0.0", unlisted),
+                (good.replace(changed, "app/internal/audio, os/board"), "1.0.0", unlisted),
+                (good.replace(changed, "app/../os/board"), "1.0.0", unlisted),
+                (good.replace(changed, "app/internal/audio and os/ignore-cves.mk.bak"), "1.0.0", unlisted),
+                (good.replace("changed since only", "not changed since only"), "1.0.0", unlisted),
+                (good.replace(changed, f"{changed}; and os/board too"), "1.0.0", unlisted),
+                (good.replace(changed, "the group fixes"), "1.0.0", unlisted),
                 (good.replace("1.0.0, 2026-12-21", "1.0.0, 2026-12-19"), "1.0.0", "before its run on 2026-12-20")):
             with self.subTest(result=result, version=version), self.assertRaisesRegex(ValueError, refusal):
                 ra.accepted_check(result, "st10", "soak-12h", version)

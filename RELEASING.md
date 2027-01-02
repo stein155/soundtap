@@ -55,7 +55,8 @@ A release goes out only when the maintainer says so, every time. Before that it 
    Otherwise, or with too few readings, memory has not passed for that speaker. The soak is not
    extended: the cell stays open and the release waits for a decision, which the maintainer alone
    takes after seeing the figures. Too few readings, less than 36 MiB in hours 11 to 12, a restart
-   or a failed check fail the speaker's `soak-12h`, which is never accepted. For 1.0.0 only, the
+   or a failed check fail the speaker's `soak-12h`, which is never accepted (1.0.0 alone carries
+   the soak of the candidate before it, as [Hardware approval](#hardware-approval) says). For 1.0.0 only, the
    maintainer may accept a measured result outside the first two limits: the cell then reads
    `accepted for 1.0.0, <date>: <reason with the build and the three figures>. Risk: <risk>`.
    It is no pass: the limits stay as they are, the approval lists the cell as `ACCEPTED` with its
@@ -888,13 +889,16 @@ checklist's memory row, one of the two rows whose cell may be accepted, for 1.0.
 1.0.0 is the one exception for `soak-12h`. Its 12-hour soak ran on the candidate before it, and the
 build released differs from that candidate only in named parts of the speaker program: the group
 fixes, in `app/cmd/soundtapd`, `app/internal/audio`, `app/internal/nowplaying`,
-`app/internal/outputs` and `app/internal/safehttp`. The maintainer accepted that on 2027-01-02. So
-each 1.0.0 report carries `soak-12h` as accepted, never as a pass. Its reason names the candidate the
-12 hours ran on, with the date of the run (`1.0.0 sha256:a6bebe1a 2027-01-01`), and the parts changed
-since then (`changed since only in app/internal/audio, ...`). `release_approval.py` refuses such a
-soak for any other release, or without the run or the parts changed. The checklist rows of the
-changed parts run again on the build released, and the soak's memory row keeps its figures from the
-candidate the soak ran on.
+`app/internal/outputs` and `app/internal/safehttp`; outside the image, the CVE scan's ignore list
+`os/ignore-cves.mk` changed too. The maintainer accepted that on 2027-01-02. So each 1.0.0 report
+carries `soak-12h` as accepted, never as a pass. Its reason names the 12 hours on that candidate,
+sha256:a6bebe1a, with the date of the run and no restart or failed check (`12.0 hours on 1.0.0
+sha256:a6bebe1a 2027-01-01 ... without a restart or a failed check`), and ends with the parts
+changed since then (`changed since only in app/internal/audio, ... and os/ignore-cves.mk`).
+`release_approval.py` refuses such a soak for any other release or candidate, a soak with a
+restart or a failed check, and a list with any other path. The checklist rows of the changed parts
+run again on the build released. No soak ran on the build released, so the soak's memory row keeps
+the figures it measured on 1.0.0 sha256:a6bebe1a and names that build.
 
 The overview with a tick per speaker, [what we tested](docs/hardware/tested.md), is generated from the
 checklist: after a cell changes, run `python3 tools/release/tested_page.py` and commit the page with it.

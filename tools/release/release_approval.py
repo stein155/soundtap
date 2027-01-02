@@ -21,7 +21,7 @@ it gives its three figures in one fixed phrase (FIGURES), and a pass holds all t
 1.0.0 only, the maintainer may accept a measured result outside the first two limits after seeing
 the figures: `accepted for 1.0.0, 2027-01-02: <reason with the build and the figures>. Risk:
 <risk>`, with at least 36 MiB free. A restart, a failed check, too few readings or less free
-memory fail the report's soak-12h, which is never accepted.
+memory fail the report's soak-12h, which is never accepted, save for 1.0.0 as below.
 For 1.0.0 only, two rows may hold a cell accepted with a known limit, the soak's memory row and
 the group on the FLAC stream (D.6): `accepted for 1.0.0, <date>: <reason>. Risk: <risk>`. The
 memory row's reason gives the build and the three figures; the D.6 row's reason gives the build
@@ -38,8 +38,10 @@ hardware_report.py's verdict "accepted"); it is never a pass either, and the app
 The checks in NEVER_ACCEPTED (install, boot, storage, recovery, security, soak) only pass, with one
 exception for 1.0.0 alone: its soak-12h may be accepted when the 12 hours ran on the candidate before
 it and the build released differs from that candidate only in parts of the speaker program. The
-reason then names that candidate with the date of the run (`1.0.0 sha256:1a2b3c4d 2027-01-01`), not
-after the acceptance, and the parts changed (`changed since only in app/internal/audio, ...`).
+reason then names the 12 hours on that candidate, sha256:a6bebe1a, with the date of the run and no
+restart or failed check (`12.0 hours on 1.0.0 sha256:a6bebe1a 2027-01-01 ... without a restart or a
+failed check`), not after the acceptance, and ends with the parts changed (`changed since only in
+app/internal/audio, ... and os/ignore-cves.mk`).
 
 A report records what was tested; it never authorises a hardware action. Making the tests
 happen is the maintainer's call, and signing stays a separate, local step.
@@ -215,9 +217,15 @@ GROUP_ROW = "Multiroom on the FLAC stream (section D.6)"
 RUN = re.compile(r"\b1\.0\.0 sha256:[0-9a-f]{8} (?P<date>\d{4}-\d{2}-\d{2})\b", re.ASCII)
 LOSSES = re.compile(r"\blost \d+(?:\.\d+)? to \d+(?:\.\d+)? s about every \d+ s\b", re.ASCII)
 MODEL_NAMES = {"wla": "Wireless Link", "st10": "SoundTouch 10", "st20": "SoundTouch 20", "st300": "SoundTouch 300"}
-# The soak (soak-12h) of the candidate before, carried to 1.0.0 as accepted: its run and what changed since.
+# The soak (soak-12h) of the candidate before, carried to 1.0.0 as accepted: that candidate, its 12 hours
+# and, at the end of the reason, what changed since: parts of the speaker program under app/, and the CVE
+# scan's ignore list, which is not in the image. A path segment holds no empty or dot-only part.
 SOAK_CHECK = "soak-12h"
-SOAK_CHANGED = re.compile(r"\bchanged since only in app/[\w./-]*\w(?:, (?:and )?app/[\w./-]*\w)*", re.ASCII)
+SOAK_RUN = re.compile(r"\b12(?:\.0)? hours on 1\.0\.0 sha256:a6bebe1a (?P<date>\d{4}-\d{2}-\d{2})\b[^.]*"
+                      r"\bwithout a restart or a failed check\b", re.ASCII)
+_SOAK_PATH = r"(?:app(?:/[\w-]+(?:\.[\w-]+)*)+|os/ignore-cves\.mk)"
+SOAK_CHANGED = re.compile(rf"(?<!\bnot )(?<!n't )\bchanged since only in {_SOAK_PATH}(?:, {_SOAK_PATH})*"
+                          rf"(?:,? and {_SOAK_PATH})?\.?\Z", re.ASCII)
 OPEN_SHOWN = 5  # open cells named in the refusal
 ONE_MODEL = "One model is enough"  # a row one model must pass: n/a in all its cells leaves it open
 ASSET_VERSION = re.compile(r"SoundTap-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\.stu")
@@ -442,10 +450,11 @@ def soak_carried(found: re.Match, model: str) -> None:
     if found["release"] != ACCEPTED_FOR:
         msg = f"{what} for {found['release']}: only {ACCEPTED_FOR} may carry the soak of the candidate before it"
         raise ValueError(msg)
-    runs = [past_day(run["date"], what) for run in RUN.finditer(found["reason"])]
+    runs = [past_day(run["date"], what) for run in SOAK_RUN.finditer(found["reason"])]
     if not runs or not SOAK_CHANGED.search(found["reason"]):
-        msg = (f"{what} without the candidate it ran on with its date (1.0.0 sha256:<8 hex> YYYY-MM-DD) and the "
-               "parts of the speaker program changed since ('changed since only in app/...') in its reason")
+        msg = (f"{what} without the 12 hours on the candidate it ran on with their date and no restart or failed "
+               "check ('12.0 hours on 1.0.0 sha256:a6bebe1a YYYY-MM-DD ... without a restart or a failed check') and, "
+               "at the end of its reason, the parts changed since ('changed since only in app/..., os/ignore-cves.mk')")
         raise ValueError(msg)
     if max(runs) > past_day(found["date"], what):
         msg = f"{what} on {found['date']}, before its run on {max(runs)}"

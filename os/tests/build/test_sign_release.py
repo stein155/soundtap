@@ -189,7 +189,7 @@ class ReleaseChecklistTest(unittest.TestCase):
             with self.subTest(check=check):
                 done = self.approve("1.0.0 sha256:1a2b3c4d 2026-12-30", accept=(model, check))
                 self.assertNotEqual(done.returncode, 0)
-                refusal = "was accepted without the candidate it ran on" if check == "soak-12h" else "may never be accepted"
+                refusal = "was accepted without the 12 hours on the candidate it ran on" if check == "soak-12h" else "may never be accepted"
                 self.assertIn(f"RELEASE APPROVAL REJECT: {model} {check} {refusal}", done.stderr)
 
     def test_the_soak_memory_passes_by_its_figures(self) -> None:
@@ -250,7 +250,7 @@ class ReleaseChecklistTest(unittest.TestCase):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "release checklist cells are open"):
                 ra.validate_checklist(memory_checklist(MEMORY_ACCEPTED.replace("1.0.0,", f"{version},")), version)
         done = self.approve("", text=memory_checklist(MEMORY_ACCEPTED), accept=("wla", "soak-12h"))
-        self.assertIn("RELEASE APPROVAL REJECT: wla soak-12h was accepted without the candidate it ran on", done.stderr)
+        self.assertIn("RELEASE APPROVAL REJECT: wla soak-12h was accepted without the 12 hours on the candidate it ran on", done.stderr)
 
     def test_the_group_row_on_flac_is_accepted_for_1_0_0_only_with_its_losses_and_known_limit(self) -> None:
         """For 1.0.0 the D.6 cell may be accepted with the run, the losses and the known limit in the notes, never as passed."""
