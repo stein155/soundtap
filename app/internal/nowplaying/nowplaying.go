@@ -66,6 +66,7 @@ type entry struct {
 	title             string // the stream's own title line the lookup started from, "" without one
 	at                time.Time
 	fetching          bool
+	settled           bool // TuneIn and the cover search answered for this song, or had their retry
 }
 
 // urlEntry caches the stream URL resolved from TuneIn so each poll doesn't
@@ -260,23 +261,25 @@ func (e *Enricher) refresh(stationID string) {
 	ent := e.streamTrack(stationID)
 	// The same title line as last time is the same song: what TuneIn and the cover search
 	// said then still holds. Each of them is a TLS set-up, and on a group's leader that CPU
-	// came out of the stream to the other speakers at every refresh (about every 47 s).
-	if ent.title != "" && ent.title == last.title {
-		ent.song, ent.artist, ent.art = last.song, last.artist, last.art
+	// came out of the stream to the other speakers at every refresh (about every 48 s).
+	if ent.title != "" && ent.title == last.title && last.settled {
+		ent.song, ent.artist, ent.art, ent.settled = last.song, last.artist, last.art, true
 		ent.at = time.Now()
 		e.store(stationID, &ent)
 
 		return
 	}
+
+	settled := true
 	// TuneIn's Describe fills in when the stream carried no track metadata, and
 	// settles the order when it did: "Artist - Title" is only a convention, and
 	// some stations (Qmusic) send "Title - ARTIST".
 	if !speaker.OwnStream(stationID) {
-		e.tuneinTrack(stationID, &ent)
+		settled = e.tuneinTrack(stationID, &ent)
 	}
 	// Cover art for whatever we found: look it up generically when we don't
 	// already have one (ICY carries none; TuneIn sometimes does).
-	if ent.song != "" && ent.art == "" && ent.song == last.song && ent.artist == last.artist {
+	if ent.song != "" && ent.art == "" && last.settled && sameSong(&ent, &last) {
 		ent.art = last.art // the song the last lookup found, with or without a cover: no second search
 	} else if ent.song != "" && ent.art == "" {
 		term := strings.TrimSpace(ent.artist + " " + ent.song)
@@ -286,11 +289,16 @@ func (e *Enricher) refresh(stationID string) {
 		art, err := artwork.Search(ctx, e.proxy, term)
 		if err == nil {
 			ent.art = art
+		} else {
+			settled = false
 		}
 
 		cancel()
 	}
-
+	// A lookup that failed, or a TuneIn still on the song before, gets one more try at the next
+	// refresh. Then what it found stands, so a station TuneIn never matches does not bring the
+	// lookups back at every refresh.
+	ent.settled = settled || sameSong(&ent, &last)
 	ent.at = time.Now()
 
 	e.store(stationID, &ent)
@@ -328,23 +336,42 @@ func (e *Enricher) streamTrack(stationID string) entry {
 	return ent
 }
 
+// sameSong reports whether ent is the song last was: the same title line, or for a stream
+// without one the same song and artist.
+func sameSong(ent, last *entry) bool {
+	if ent.title != "" {
+		return ent.title == last.title
+	}
+
+	return ent.song != "" && ent.song == last.song && ent.artist == last.artist
+}
+
 // tuneinTrack fills ent from TuneIn's Describe when the stream named no song, and
-// orders and spells the stream's pair like TuneIn's when it did.
-func (e *Enricher) tuneinTrack(stationID string, ent *entry) {
+// orders and spells the stream's pair like TuneIn's when it did. It reports whether TuneIn
+// answered and, when the stream named a song, named the same one.
+func (e *Enricher) tuneinTrack(stationID string, ent *entry) bool {
 	ctx, cancel := step(tuneinBudget)
 	track, err := e.tunein.NowPlaying(ctx, stationID)
 
 	cancel()
 
-	if err != nil || track.Song == "" {
-		return
+	if err != nil {
+		return false
+	}
+
+	if track.Song == "" {
+		return true
 	}
 
 	if ent.song == "" {
 		ent.song, ent.artist, ent.art = track.Song, track.Artist, track.Art
-	} else {
-		ent.artist, ent.song = likeTuneIn(ent.artist, ent.song, &track)
+
+		return true
 	}
+
+	ent.artist, ent.song = likeTuneIn(ent.artist, ent.song, &track)
+
+	return strings.EqualFold(ent.song, track.Song)
 }
 
 // store caches a station's lookup.
