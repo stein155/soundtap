@@ -43,10 +43,6 @@ func (s *Server) setNowPlaying(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.Source == sourceSpotify {
-		s.spotifyTrack.Store(&body.URI)
-	}
-
 	ctx, cancel := context.WithTimeout(r.Context(), backendCallTimeout)
 	defer cancel()
 

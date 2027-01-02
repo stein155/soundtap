@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Deprecated
+
+- HTTP API: the Spotify search, list and page routes (`/api/spotify/search`, `/api/spotify/me/*`, the artist, album, playlist, show and episode pages), `POST /api/spotify/liked` and `POST /api/spotify/repeat`. The speaker's new Spotify player has no search or library, so they answer 503 (`spotify_search_unavailable` for search, `spotify_browse_unavailable` for the rest) and `GET /api/spotify/liked` answers `available` false. A later release removes them with a new API level.
+
 ## [v1.0.1] - 2027-01-02
 
 ### Security

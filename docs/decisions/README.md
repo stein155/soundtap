@@ -131,3 +131,4 @@ Keep it short. Add a Mermaid diagram when a picture says it faster.
 | [0157](0157-what-is-wrong-in-plain-words.md) | The speaker says what is wrong as checks the app words in plain language | accepted |
 | [0158](0158-self-test-after-an-update.md) | A speaker checks itself once after an update, read-only, and keeps what it found | accepted |
 | [0159](0159-airplay-2-receivers-as-outputs.md) | AirPlay 2 receivers play along through AirPlay 2, paired for the session and timed by NTP or the leader's PTP clock | proposed |
+| [0160](0160-spotify-through-soloist.md) | Spotify through Soloist, Spotify's own player | proposed |

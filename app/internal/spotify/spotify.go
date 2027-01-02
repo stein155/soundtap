@@ -52,7 +52,7 @@ const (
 	ctlTimeout = 15 * time.Second
 	// maxStatusBody caps a /status answer, a few fields.
 	maxStatusBody = 4096
-	// maxCtlBody caps any other control-API answer: a page of metadata at most.
+	// maxCtlBody caps any other control-API answer.
 	maxCtlBody = 8 << 20
 	// volumeTimeout bounds handing one volume level to librespot.
 	volumeTimeout = 2 * time.Second
@@ -69,11 +69,6 @@ type Client struct {
 	Ctl          string // base URL of the control API
 	HTTP         *http.Client
 	DiscoveryDir string // fixed-code discovery diagnostics written by librespot
-
-	cache metaCache // normalised tracks and albums, by id
-
-	// searchAfter is the UnixNano before which no search goes out: Spotify refused one.
-	searchAfter atomic.Int64
 
 	// heard is the last volume librespot reported itself (+1, so 0 means none).
 	// FollowVolume does not send it back: while the app's slider moves, that echo
@@ -202,70 +197,6 @@ type ctlError struct {
 	Status  int    `json:"Status"`
 }
 
-// ---- SoundTap models ------------------------------------------------------------
-
-type Ref struct {
-	URI  string `json:"uri"`
-	Name string `json:"name"`
-}
-
-type Track struct {
-	URI        string `json:"uri"`
-	Name       string `json:"name"`
-	Artists    []Ref  `json:"artists"`
-	Album      *Ref   `json:"album,omitempty"`
-	Artwork    string `json:"artwork,omitempty"`
-	DurationMs int    `json:"durationMs"`
-}
-
-type Album struct {
-	URI         string  `json:"uri"`
-	Name        string  `json:"name"`
-	Artists     []Ref   `json:"artists"`
-	Artwork     string  `json:"artwork,omitempty"`
-	ReleaseDate string  `json:"releaseDate,omitempty"`
-	Group       string  `json:"group,omitempty"` // on an artist page: album, single, compilation or appears_on
-	Total       int     `json:"total,omitempty"` // every track on the album; Tracks may be one page of it
-	Tracks      []Track `json:"tracks,omitempty"`
-}
-
-type Artist struct {
-	URI     string `json:"uri"`
-	Name    string `json:"name"`
-	Artwork string `json:"artwork,omitempty"`
-}
-
-type Playlist struct {
-	URI     string  `json:"uri"`
-	Name    string  `json:"name"`
-	Owner   string  `json:"owner,omitempty"`
-	Artwork string  `json:"artwork,omitempty"`
-	Total   int     `json:"total"`
-	Tracks  []Track `json:"tracks,omitempty"`
-}
-
-type SearchResult struct {
-	Tracks    []Track    `json:"tracks"`
-	Artists   []Artist   `json:"artists"`
-	Albums    []Album    `json:"albums"`
-	Playlists []Playlist `json:"playlists"`
-	Shows     []Show     `json:"shows"`
-	Episodes  []Episode  `json:"episodes"`
-}
-
-type ArtistPage struct {
-	Artist    Artist  `json:"artist"`
-	TopTracks []Track `json:"topTracks"`
-	Albums    []Album `json:"albums"`
-}
-
-// Page is one slice of a longer list; Next is the offset to ask for, or 0 when done.
-type Page[T any] struct {
-	Items []T `json:"items"`
-	Total int `json:"total"`
-	Next  int `json:"next,omitempty"`
-}
-
 // ---- IDs and URIs --------------------------------------------------------------
 
 var base62 = regexp.MustCompile(`^[0-9A-Za-z]{22}$`)
@@ -291,6 +222,22 @@ func ParseURI(uri string) (string, string, bool) {
 
 // uriParts is how many parts spotify:<kind>:<id> has.
 const uriParts = 3
+
+// The kinds of Spotify item a URI names.
+const (
+	kindAlbum    = "album"
+	kindArtist   = "artist"
+	kindPlaylist = "playlist"
+	kindTrack    = "track"
+	kindEpisode  = "episode"
+)
+
+// uriID returns the id of spotify:<kind>:<id>, for any kind of item.
+func uriID(uri, kind string) (string, bool) {
+	id, ok := strings.CutPrefix(uri, "spotify:"+kind+":")
+
+	return id, ok && ValidID(id)
+}
 
 // PlayingContext names what the device plays, whoever started it: a URI a preset can hold,
 // or "" with known=false when the receiver cannot say. known with an empty URI is a context
@@ -417,35 +364,6 @@ func (c *Client) PlayModes(ctx context.Context) Modes {
 
 const uriParam = "uri"
 
-// Likeable says whether uri can go in Liked Songs: a track, not a podcast episode.
-func Likeable(uri string) bool { return strings.HasPrefix(uri, "spotify:track:") }
-
-// Liked says whether a track is in Liked Songs. Spotify answers a list of booleans, here
-// of one, whose last byte is that boolean however the list is packed.
-func (c *Client) Liked(ctx context.Context, uri string) (bool, error) {
-	if !Likeable(uri) {
-		return false, ErrInvalid
-	}
-
-	body, err := c.ctl(ctx, http.MethodGet, "/liked", url.Values{uriParam: {uri}})
-	if err != nil {
-		return false, err
-	}
-
-	return len(body) > 0 && body[len(body)-1] == 1, nil
-}
-
-// SetLiked puts a track in Liked Songs or takes it out.
-func (c *Client) SetLiked(ctx context.Context, uri string, on bool) error {
-	if !Likeable(uri) {
-		return ErrInvalid
-	}
-
-	_, err := c.ctl(ctx, http.MethodPost, "/liked", url.Values{uriParam: {uri}, "on": {onParam(on)}})
-
-	return err
-}
-
 // onParam is how the control API spells a switch's new state.
 //
 //nolint:revive // flag-parameter: on is the state sent to librespot, data and not a mode of this function
@@ -460,17 +378,6 @@ func onParam(on bool) string {
 // SetShuffle turns shuffle on or off for what plays.
 func (c *Client) SetShuffle(ctx context.Context, on bool) error {
 	_, err := c.ctl(ctx, http.MethodPost, "/shuffle", url.Values{"on": {onParam(on)}})
-
-	return err
-}
-
-// SetRepeat sets repeat to off, context or track.
-func (c *Client) SetRepeat(ctx context.Context, mode string) error {
-	if mode != "off" && mode != "context" && mode != "track" {
-		return ErrInvalid
-	}
-
-	_, err := c.ctl(ctx, http.MethodPost, "/repeat", url.Values{"mode": {mode}})
 
 	return err
 }

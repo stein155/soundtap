@@ -227,11 +227,6 @@ func TestErrorsFollowTheSessionState(t *testing.T) {
 		if !errors.Is(err, want) {
 			t.Errorf("%s: got %v, want %v", state, err, want)
 		}
-
-		_, err = client.Search(t.Context(), "x")
-		if !errors.Is(err, want) {
-			t.Errorf("%s search: got %v, want %v", state, err, want)
-		}
 	}
 }
 
@@ -271,42 +266,7 @@ func TestPlayMapsToLoad(t *testing.T) {
 	}
 }
 
-func TestLikedOnlyAcceptsTracks(t *testing.T) {
-	t.Parallel()
-
-	ctl := newCtl("connected", "", nil)
-	client := newTest(t, ctl)
-	ctx := t.Context()
-
-	const track = "spotify:track:abc"
-
-	err := client.SetLiked(ctx, track, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = client.SetLiked(ctx, track, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	want := "POST /liked?on=1&uri=spotify%3Atrack%3Aabc\nPOST /liked?on=0&uri=spotify%3Atrack%3Aabc"
-	if got := strings.Join(ctl.calls, "\n"); got != want {
-		t.Fatalf("calls:\n%s\nwant:\n%s", got, want)
-	}
-
-	err = client.SetLiked(ctx, "spotify:episode:abc", true)
-	if !errors.Is(err, ErrInvalid) {
-		t.Errorf("SetLiked(episode) = %v, want ErrInvalid", err)
-	}
-
-	_, err = client.Liked(ctx, "")
-	if !errors.Is(err, ErrInvalid) {
-		t.Errorf("Liked(empty) = %v, want ErrInvalid", err)
-	}
-}
-
-func TestShuffleAndRepeatReachTheReceiver(t *testing.T) {
+func TestShuffleReachesTheReceiver(t *testing.T) {
 	t.Parallel()
 
 	ctl := newCtl("connected", "", nil)
@@ -315,21 +275,15 @@ func TestShuffleAndRepeatReachTheReceiver(t *testing.T) {
 	ctx := t.Context()
 	for _, err := range []error{
 		client.SetShuffle(ctx, true), client.SetShuffle(ctx, false),
-		client.SetRepeat(ctx, "track"), client.SetRepeat(ctx, "off"),
 	} {
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	want := "POST /shuffle?on=1\nPOST /shuffle?on=0\nPOST /repeat?mode=track\nPOST /repeat?mode=off"
+	want := "POST /shuffle?on=1\nPOST /shuffle?on=0"
 	if got := strings.Join(ctl.calls, "\n"); got != want {
 		t.Fatalf("calls:\n%s\nwant:\n%s", got, want)
-	}
-
-	err := client.SetRepeat(ctx, "album")
-	if !errors.Is(err, ErrInvalid) {
-		t.Errorf("SetRepeat(album) = %v, want ErrInvalid", err)
 	}
 
 	if m := client.PlayModes(ctx); m.Shuffle || m.Repeat != "off" {
@@ -381,11 +335,6 @@ func TestIDsAndImages(t *testing.T) {
 		if ValidID(id) {
 			t.Errorf("ValidID(%q) = true", id)
 		}
-	}
-
-	_, _, err := New().Album(t.Context(), "../me", 0)
-	if !errors.Is(err, ErrInvalid) {
-		t.Errorf("path traversal id: %v", err)
 	}
 
 	if _, ok := ImageURL("ab67616d0000b273" + strings.Repeat("0", 24)); !ok {

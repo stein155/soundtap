@@ -8,10 +8,8 @@ import (
 	"container/list"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"sync"
 	"time"
 
@@ -39,17 +37,21 @@ type SpotifyAccount interface {
 
 func (s *Server) spotifyRoutes(mux *routeMux) {
 	mux.HandleFunc("GET /api/spotify/status", s.spotifyStatus)
-	mux.HandleFunc("GET /api/spotify/search", s.spotifySearch)
-	mux.HandleFunc("GET /api/spotify/artists/{id}", s.spotifyArtist)
-	mux.HandleFunc("GET /api/spotify/albums/{id}", s.spotifyAlbum)
-	mux.HandleFunc("GET /api/spotify/playlists/{id}", s.spotifyPlaylist)
-	mux.HandleFunc("GET /api/spotify/me/playlists", s.spotifyMyPlaylists)
-	mux.HandleFunc("GET /api/spotify/me/tracks", s.spotifyLiked)
-	mux.HandleFunc("GET /api/spotify/me/recent", s.spotifyRecent)
-	mux.HandleFunc("GET /api/spotify/me/following", s.spotifyFollowing)
-	mux.HandleFunc("GET /api/spotify/me/shows", s.spotifyFollowedShows)
-	mux.HandleFunc("GET /api/spotify/shows/{id}", s.spotifyShow)
-	mux.HandleFunc("GET /api/spotify/episodes/{id}", s.spotifyEpisode)
+	// Deprecated since 1.0.1 (ADR 0108): Soloist has no search, catalogue or library. The
+	// routes answer as documented until a release with a new API level removes them.
+	mux.HandleFunc("GET /api/spotify/search", spotifyGone("spotify_search_unavailable"))
+	for _, route := range []string{
+		"GET /api/spotify/artists/{id}", "GET /api/spotify/albums/{id}", "GET /api/spotify/playlists/{id}",
+		"GET /api/spotify/me/playlists", "GET /api/spotify/me/tracks", "GET /api/spotify/me/recent",
+		"GET /api/spotify/me/following", "GET /api/spotify/me/shows", "GET /api/spotify/shows/{id}",
+		"GET /api/spotify/episodes/{id}", "POST /api/spotify/liked", "POST /api/spotify/repeat",
+	} {
+		mux.HandleFunc(route, spotifyGone("spotify_browse_unavailable"))
+	}
+
+	mux.HandleFunc("GET /api/spotify/liked", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]bool{"available": false, "liked": false})
+	})
 	mux.HandleFunc("GET /api/spotify/player", s.spotifyPlayer)
 	mux.HandleFunc("GET /api/spotify/images/{id}", s.spotifyImage)
 	mux.HandleFunc("POST /api/spotify/play", s.spotifyPlay)
@@ -58,11 +60,15 @@ func (s *Server) spotifyRoutes(mux *routeMux) {
 	mux.HandleFunc("POST /api/spotify/next", s.spotifyCommand("next"))
 	mux.HandleFunc("POST /api/spotify/previous", s.spotifyCommand("prev"))
 	mux.HandleFunc("POST /api/spotify/seek", s.spotifySeek)
-	mux.HandleFunc("GET /api/spotify/liked", s.spotifyLikedNow)
-	mux.HandleFunc("POST /api/spotify/liked", s.spotifySetLiked)
 	mux.HandleFunc("POST /api/spotify/shuffle", s.spotifyShuffle)
-	mux.HandleFunc("POST /api/spotify/repeat", s.spotifyRepeat)
 	mux.HandleFunc("POST /api/spotify/disconnect", s.spotifyDisconnect)
+}
+
+// spotifyGone answers a deprecated Spotify route with 503 and code.
+func spotifyGone(code string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		apiError(w, http.StatusServiceUnavailable, code)
+	}
 }
 
 // spotifyError answers with the stable error code for err. Details stay in the log.
@@ -70,16 +76,10 @@ func (s *Server) spotifyError(w http.ResponseWriter, what string, err error) {
 	code, status := "spotify_playback_failed", http.StatusBadGateway
 
 	switch {
-	// First: the requests the deadline ended read as a receiver that is not there.
-	case errors.Is(err, spotify.ErrCutShort):
-		code, status = "spotify_list_cut_short", http.StatusGatewayTimeout
 	case errors.Is(err, spotify.ErrNotAuthenticated):
 		code, status = "spotify_not_authenticated", http.StatusConflict
 	case errors.Is(err, spotify.ErrNotConnected):
 		code, status = "spotify_not_connected", http.StatusServiceUnavailable
-	// Before ErrUnavailable: a search Spotify answers with "not found" is both.
-	case errors.Is(err, spotify.ErrSearchUnavailable):
-		code, status = "spotify_search_unavailable", http.StatusServiceUnavailable
 	case errors.Is(err, spotify.ErrUnavailable):
 		code, status = "spotify_content_unavailable", http.StatusNotFound
 	case errors.Is(err, spotify.ErrInvalid):
@@ -90,7 +90,7 @@ func (s *Server) spotifyError(w http.ResponseWriter, what string, err error) {
 		// Anything else needs nothing here.
 	}
 
-	if status >= 500 && (!errors.Is(err, spotify.ErrNotConnected) || errors.Is(err, spotify.ErrCutShort)) {
+	if status >= 500 && !errors.Is(err, spotify.ErrNotConnected) {
 		s.log.Warn("spotify "+what, "err", err.Error())
 	}
 
@@ -107,15 +107,6 @@ func (s *Server) spotifyReady(w http.ResponseWriter) bool {
 	return true
 }
 
-func offsetParam(r *http.Request) int {
-	n, err := strconv.Atoi(r.URL.Query().Get("offset"))
-	if err != nil {
-		return 0
-	}
-
-	return n
-}
-
 func (s *Server) spotifyStatus(w http.ResponseWriter, r *http.Request) {
 	if s.spotify == nil {
 		writeJSON(w, http.StatusOK, spotify.Status{
@@ -130,135 +121,6 @@ func (s *Server) spotifyStatus(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	writeJSON(w, http.StatusOK, s.spotify.Status(ctx))
-}
-
-// spotifyServe runs one catalogue call and writes its result.
-func spotifyServe[T any](
-	srv *Server, w http.ResponseWriter, r *http.Request, what string, call func(context.Context) (T, error),
-) {
-	if !srv.spotifyReady(w) {
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), spotifyDeadline)
-	defer cancel()
-
-	value, err := call(ctx)
-	if err != nil {
-		switch {
-		case errors.Is(r.Context().Err(), context.Canceled):
-			// The browser left: nobody reads an answer, and it is no fault to log. The
-			// request's context ends this way only with its connection.
-			return
-		case errors.Is(err, spotify.ErrNotConnected) && !errors.Is(err, spotify.ErrCutShort) &&
-			errors.Is(ctx.Err(), context.DeadlineExceeded):
-			// A request the deadline ended reads as a receiver that is not there, which
-			// spotifyError does not log. This one was there and too slow.
-			srv.log.Warn("spotify "+what, "err", "no answer in "+spotifyDeadline.String())
-		default:
-			// spotifyError logs what is worth it.
-		}
-
-		srv.spotifyError(w, what, err)
-
-		return
-	}
-
-	writeJSON(w, http.StatusOK, value)
-}
-
-func (s *Server) spotifySearch(w http.ResponseWriter, r *http.Request) {
-	spotifyServe(s, w, r, "search", func(ctx context.Context) (spotify.SearchResult, error) {
-		return s.spotify.Search(ctx, r.URL.Query().Get("q"))
-	})
-}
-
-func (s *Server) spotifyArtist(w http.ResponseWriter, r *http.Request) {
-	spotifyServe(s, w, r, "artist", func(ctx context.Context) (spotify.ArtistPage, error) {
-		return s.spotify.Artist(ctx, r.PathValue("id"))
-	})
-}
-
-func (s *Server) spotifyAlbum(w http.ResponseWriter, r *http.Request) {
-	type page struct {
-		spotify.Album
-
-		Next int `json:"next,omitempty"`
-	}
-
-	spotifyServe(s, w, r, "album", func(ctx context.Context) (page, error) {
-		album, next, err := s.spotify.Album(ctx, r.PathValue("id"), offsetParam(r))
-		if err != nil {
-			return page{Album: album, Next: next}, fmt.Errorf("album: %w", err)
-		}
-
-		return page{Album: album, Next: next}, nil
-	})
-}
-
-func (s *Server) spotifyPlaylist(w http.ResponseWriter, r *http.Request) {
-	type page struct {
-		spotify.Playlist
-
-		Next int `json:"next,omitempty"`
-	}
-
-	spotifyServe(s, w, r, "playlist", func(ctx context.Context) (page, error) {
-		playlist, next, err := s.spotify.Playlist(ctx, r.PathValue("id"), offsetParam(r))
-		if err != nil {
-			return page{Playlist: playlist, Next: next}, fmt.Errorf("playlist: %w", err)
-		}
-
-		return page{Playlist: playlist, Next: next}, nil
-	})
-}
-
-// spotifyShow is a Spotify podcast with one page of its episodes.
-func (s *Server) spotifyShow(w http.ResponseWriter, r *http.Request) {
-	type page struct {
-		spotify.Show
-
-		Next int `json:"next,omitempty"`
-	}
-
-	spotifyServe(s, w, r, "show", func(ctx context.Context) (page, error) {
-		show, next, err := s.spotify.Show(ctx, r.PathValue("id"), offsetParam(r))
-		if err != nil {
-			return page{Show: show, Next: next}, fmt.Errorf("show: %w", err)
-		}
-
-		return page{Show: show, Next: next}, nil
-	})
-}
-
-func (s *Server) spotifyEpisode(w http.ResponseWriter, r *http.Request) {
-	spotifyServe(s, w, r, "episode", func(ctx context.Context) (spotify.Episode, error) {
-		return s.spotify.Episode(ctx, r.PathValue("id"))
-	})
-}
-
-func (s *Server) spotifyFollowedShows(w http.ResponseWriter, r *http.Request) {
-	spotifyServe(s, w, r, "followed shows", s.spotify.FollowedShows)
-}
-
-func (s *Server) spotifyRecent(w http.ResponseWriter, r *http.Request) {
-	spotifyServe(s, w, r, "recent plays", s.spotify.RecentlyPlayed)
-}
-
-func (s *Server) spotifyFollowing(w http.ResponseWriter, r *http.Request) {
-	spotifyServe(s, w, r, "followed artists", s.spotify.FollowedArtists)
-}
-
-func (s *Server) spotifyMyPlaylists(w http.ResponseWriter, r *http.Request) {
-	spotifyServe(s, w, r, "playlists", func(ctx context.Context) (spotify.Page[spotify.Playlist], error) {
-		return s.spotify.MyPlaylists(ctx, offsetParam(r))
-	})
-}
-
-func (s *Server) spotifyLiked(w http.ResponseWriter, r *http.Request) {
-	spotifyServe(s, w, r, "liked", func(ctx context.Context) (spotify.Page[spotify.Track], error) {
-		return s.spotify.LikedTracks(ctx, offsetParam(r))
-	})
 }
 
 // spotifyPlayer is the now-playing state when Spotify owns the speaker. The receiver's
@@ -283,13 +145,11 @@ func (s *Server) spotifyPlayer(w http.ResponseWriter, r *http.Request) {
 
 	s.np.Enrich(playing) //nolint:contextcheck // the metadata refresh runs on its own, past this request
 
-	modes := spotify.Modes{Repeat: "off"}
-	if s.spotify != nil {
-		modes = s.spotify.PlayModes(ctx)
-	}
+	shuffle := s.spotify != nil && s.spotify.PlayModes(ctx).Shuffle
 
+	// repeat stays for 1.0.0 clients (ADR 0108); nothing sets it any more.
 	writeJSON(w, http.StatusOK, map[string]any{
-		keyActive: true, "nowPlaying": playing, "shuffle": modes.Shuffle, "repeat": modes.Repeat,
+		keyActive: true, "nowPlaying": playing, "shuffle": shuffle, "repeat": "off",
 	})
 }
 
@@ -449,70 +309,6 @@ func (s *Server) spotifySeek(w http.ResponseWriter, r *http.Request) {
 	writeOK(w)
 }
 
-// spotifyLikedNow says whether what plays is in Liked Songs. Available is false for what
-// cannot be: an episode, or nothing yet.
-func (s *Server) spotifyLikedNow(w http.ResponseWriter, r *http.Request) {
-	if !s.spotifyReady(w) {
-		return
-	}
-
-	uri := s.spotifyTrack.Load()
-	if uri == nil || !spotify.Likeable(*uri) {
-		writeJSON(w, http.StatusOK, map[string]bool{"available": false, "liked": false})
-
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), spotifyDeadline)
-	defer cancel()
-
-	liked, err := s.spotify.Liked(ctx, *uri)
-	if err != nil {
-		s.spotifyError(w, "liked", err)
-
-		return
-	}
-
-	writeJSON(w, http.StatusOK, map[string]bool{"available": true, "liked": liked})
-}
-
-// spotifySetLiked puts what plays in Liked Songs or takes it out.
-func (s *Server) spotifySetLiked(w http.ResponseWriter, r *http.Request) {
-	if !s.spotifyReady(w) {
-		return
-	}
-
-	var body struct {
-		On bool `json:"on"`
-	}
-
-	err := decodeJSON(w, r, smallBody, &body)
-	if err != nil {
-		s.badRequest(w, "spotify_invalid_request", err)
-
-		return
-	}
-
-	uri := s.spotifyTrack.Load()
-	if uri == nil {
-		s.spotifyError(w, "liked", spotify.ErrInvalid)
-
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), spotifyDeadline)
-	defer cancel()
-
-	err = s.spotify.SetLiked(ctx, *uri, body.On)
-	if err != nil {
-		s.spotifyError(w, "liked", err)
-
-		return
-	}
-
-	writeOK(w)
-}
-
 func (s *Server) spotifyShuffle(w http.ResponseWriter, r *http.Request) {
 	if !s.spotifyReady(w) {
 		return
@@ -535,35 +331,6 @@ func (s *Server) spotifyShuffle(w http.ResponseWriter, r *http.Request) {
 	err = s.spotify.SetShuffle(ctx, body.On)
 	if err != nil {
 		s.spotifyError(w, "shuffle", err)
-
-		return
-	}
-
-	writeOK(w)
-}
-
-func (s *Server) spotifyRepeat(w http.ResponseWriter, r *http.Request) {
-	if !s.spotifyReady(w) {
-		return
-	}
-
-	var body struct {
-		Mode string `json:"mode"`
-	}
-
-	err := decodeJSON(w, r, smallBody, &body)
-	if err != nil {
-		s.badRequest(w, "spotify_invalid_request", err)
-
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), spotifyDeadline)
-	defer cancel()
-
-	err = s.spotify.SetRepeat(ctx, body.Mode)
-	if err != nil {
-		s.spotifyError(w, "repeat", err)
 
 		return
 	}

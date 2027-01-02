@@ -3153,7 +3153,8 @@ export interface paths {
         put?: never;
         /**
          * Set repeat
-         * @description Off, the whole album or playlist (`context`), or one track.
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Off, the whole album or playlist (`context`), or one track.
          */
         post: {
             parameters: {
@@ -3206,7 +3207,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Is this track in Liked Songs? */
+        /**
+         * Is this track in Liked Songs?
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library, so this always answers `available` false. It goes in a later release with a new `api` level.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -3235,7 +3240,11 @@ export interface paths {
             };
         };
         put?: never;
-        /** Add or remove this track in Liked Songs */
+        /**
+         * Add or remove this track in Liked Songs
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -3288,7 +3297,8 @@ export interface paths {
         };
         /**
          * Search Spotify
-         * @description Up to ten songs, artists, albums, playlists, podcasts (`shows`) and podcast episodes (`episodes`) each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no search, so this always answers 503 `spotify_search_unavailable`. It goes in a later release with a new `api` level. Up to ten songs, artists, albums, playlists, podcasts (`shows`) and podcast episodes (`episodes`) each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.
          */
         get: {
             parameters: {
@@ -3334,7 +3344,8 @@ export interface paths {
         };
         /**
          * List your playlists
-         * @description Of the account connected to this speaker.
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Of the account connected to this speaker.
          */
         get: {
             parameters: {
@@ -3380,7 +3391,8 @@ export interface paths {
         };
         /**
          * List your liked songs
-         * @description Of the account connected to this speaker.
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Of the account connected to this speaker.
          */
         get: {
             parameters: {
@@ -3426,7 +3438,8 @@ export interface paths {
         };
         /**
          * List the artists you follow
-         * @description Of the account connected to this speaker.
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Of the account connected to this speaker.
          */
         get: {
             parameters: {
@@ -3469,7 +3482,8 @@ export interface paths {
         };
         /**
          * List the podcasts you follow
-         * @description The Spotify podcasts the account connected to this speaker follows, the latest followed first. Answers 504 `spotify_list_cut_short` when the list was not read whole in time, never a part of it: the speaker keeps what it read, so asking again can bring the rest. SoundTap's own podcasts are under `/podcasts`.
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. The Spotify podcasts the account connected to this speaker follows, the latest followed first. Answers 504 `spotify_list_cut_short` when the list was not read whole in time, never a part of it: the speaker keeps what it read, so asking again can bring the rest. SoundTap's own podcasts are under `/podcasts`.
          */
         get: {
             parameters: {
@@ -3512,7 +3526,8 @@ export interface paths {
         };
         /**
          * List what you played lately
-         * @description Of the account connected to this speaker.
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Of the account connected to this speaker.
          */
         get: {
             parameters: {
@@ -3553,7 +3568,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get an album */
+        /**
+         * Get an album
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level.
+         */
         get: {
             parameters: {
                 query?: {
@@ -3598,7 +3617,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get an artist */
+        /**
+         * Get an artist
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -3640,7 +3663,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a playlist */
+        /**
+         * Get a playlist
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level.
+         */
         get: {
             parameters: {
                 query?: {
@@ -3687,7 +3714,8 @@ export interface paths {
         };
         /**
          * Get a podcast
-         * @description A Spotify podcast (show) with one page of its episodes, newest first. `total` counts every episode; `next` is the offset of the next page, absent on the last.
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. A Spotify podcast (show) with one page of its episodes, newest first. `total` counts every episode; `next` is the offset of the next page, absent on the last.
          */
         get: {
             parameters: {
@@ -3735,7 +3763,8 @@ export interface paths {
         };
         /**
          * Get a podcast episode
-         * @description One episode of a Spotify podcast, with its description and the show it belongs to. Play it with `POST /spotify/play` and its URI.
+         * @deprecated
+         * @description Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. One episode of a Spotify podcast, with its description and the show it belongs to. Play it with `POST /spotify/play` and its URI.
          */
         get: {
             parameters: {

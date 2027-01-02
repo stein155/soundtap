@@ -4,19 +4,15 @@
 package web
 
 import (
-	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stein155/soundtap/app/internal/spotify"
 )
@@ -54,13 +50,11 @@ func TestSpotifyErrorCodes(t *testing.T) {
 	srv.log = quiet()
 
 	for err, want := range map[error]string{
-		spotify.ErrNotAuthenticated: "spotify_not_authenticated",
-		spotify.ErrNotConnected:     "spotify_not_connected",
-		spotify.ErrUnavailable:      "spotify_content_unavailable",
-		fmt.Errorf("%w: %w", spotify.ErrSearchUnavailable, spotify.ErrUnavailable): "spotify_search_unavailable",
-		fmt.Errorf("%w: boom", spotify.ErrPlayback):                                "spotify_playback_failed",
-		errSpotifyCatalogue: "spotify_playback_failed",
-		fmt.Errorf("%w: %w", spotify.ErrCutShort, spotify.ErrNotConnected): "spotify_list_cut_short",
+		spotify.ErrNotAuthenticated:                 "spotify_not_authenticated",
+		spotify.ErrNotConnected:                     "spotify_not_connected",
+		spotify.ErrUnavailable:                      "spotify_content_unavailable",
+		fmt.Errorf("%w: boom", spotify.ErrPlayback): "spotify_playback_failed",
+		errSpotifyCatalogue:                         "spotify_playback_failed",
 	} {
 		rec := httptest.NewRecorder()
 		srv.spotifyError(rec, "t", err)
@@ -75,28 +69,6 @@ func TestSpotifyErrorCodes(t *testing.T) {
 	}
 }
 
-func TestSpotifyTrackFollowsTheHook(t *testing.T) {
-	t.Parallel()
-
-	srv, _, _ := radioServer(t)
-	post := func(body string) {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/nowplaying", strings.NewReader(body))
-		req.RemoteAddr = "127.0.0.1:1234"
-		srv.setNowPlaying(httptest.NewRecorder(), req)
-	}
-	post(`{"source":"SPOTIFY","uri":"spotify:track:a"}`)
-
-	if got := srv.spotifyTrack.Load(); got == nil || *got != "spotify:track:a" {
-		t.Fatalf("track = %v", got)
-	}
-
-	post(`{"source":"AIRPLAY","uri":"spotify:track:b"}`)
-
-	if got := srv.spotifyTrack.Load(); *got != "spotify:track:a" {
-		t.Errorf("another source moved the track to %q", *got)
-	}
-}
-
 func TestSpotifyRoutesWithoutReceiver(t *testing.T) {
 	t.Parallel()
 
@@ -106,12 +78,10 @@ func TestSpotifyRoutesWithoutReceiver(t *testing.T) {
 	s.spotifyRoutes(mux)
 
 	for _, path := range []string{
-		"/api/spotify/search?q=x", "/api/spotify/albums/2noRn2Aes5aoNVsU6iWThc", "/api/spotify/liked",
-		"/api/spotify/shows/2MAi0BvDc6GTFvKFPXnkCL?offset=50", "/api/spotify/episodes/0t3NFoql3jFVlFW5iTWfIN",
-		"/api/spotify/me/shows",
+		"/api/spotify/play", "/api/spotify/pause", "/api/spotify/next", "/api/spotify/seek", "/api/spotify/shuffle",
 	} {
 		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
+		mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader("{}")))
 
 		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "spotify_not_connected") {
 			t.Errorf("%s: %d %s", path, w.Code, w.Body)
@@ -176,92 +146,34 @@ func TestSpotifyPlayNamesAnEpisodeWithoutURI(t *testing.T) {
 	}
 }
 
-// served is what spotifyServe answers and logs for a call that ends as ended says, on a
-// request whose context is ctx.
-func served(ctx context.Context, t *testing.T, ended func(context.Context) error) (int, string) {
-	t.Helper()
-
-	var logged bytes.Buffer
-
-	srv := testServer()
-	srv.spotify, srv.log = spotify.New(), slog.New(slog.NewTextHandler(&logged, nil))
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/spotify/me/shows", http.NoBody)
-
-	spotifyServe(srv, rec, req, "followed shows", func(ctx context.Context) ([]spotify.Show, error) {
-		<-ctx.Done()
-
-		return nil, ended(ctx)
-	})
-
-	return rec.Code, logged.String()
-}
-
-// Every request of a list that the deadline ends reads as a receiver that is not there. It
-// was there and too slow, and the log has to say so.
-func TestSpotifyDeadlineOnEveryFetchIsLogged(t *testing.T) {
+// The routes Soloist cannot serve stay for 1.0.0 clients and answer as documented.
+func TestSpotifyDeprecatedRoutesAnswerAsDocumented(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel()
+	s := testServer()
+	s.log = quiet()
+	mux := &routeMux{ServeMux: http.NewServeMux(), patterns: nil}
+	s.spotifyRoutes(mux)
 
-	code, logged := served(ctx, t, func(context.Context) error { return spotify.ErrNotConnected })
-	if code != http.StatusServiceUnavailable || strings.Count(logged, "spotify followed shows") != 1 {
-		t.Fatalf("code %d, log %q; want 503 and one line", code, logged)
-	}
-}
-
-// A cut list whose every request died on the deadline is logged once, as the cut list.
-func TestSpotifyListCutShortIsLoggedOnce(t *testing.T) {
-	t.Parallel()
-
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel()
-
-	code, logged := served(ctx, t, func(context.Context) error {
-		return fmt.Errorf("%w: %w", spotify.ErrCutShort, spotify.ErrNotConnected)
-	})
-	if code != http.StatusGatewayTimeout || strings.Count(logged, "spotify followed shows") != 1 {
-		t.Fatalf("code %d, log %q; want 504 and one line", code, logged)
-	}
-}
-
-// A browser that left is no failure of the speaker's.
-func TestSpotifyClientThatLeftIsNotLogged(t *testing.T) {
-	t.Parallel()
-
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	_, logged := served(ctx, t, func(ctx context.Context) error {
-		return fmt.Errorf("followed shows: %w", ctx.Err())
-	})
-	if logged != "" {
-		t.Fatalf("log %q; want nothing", logged)
-	}
-}
-
-// A list cut short has its own answer, also when every request died as a receiver that is
-// not there does: the page asks again for this one and not for a session that is away.
-func TestSpotifyListCutShortHasItsOwnCode(t *testing.T) {
-	t.Parallel()
-
-	for _, err := range []error{
-		fmt.Errorf("%w: %w", spotify.ErrCutShort, context.DeadlineExceeded),
-		fmt.Errorf("%w: %w", spotify.ErrCutShort, spotify.ErrNotConnected),
+	for _, c := range []struct{ method, path, want string }{
+		{http.MethodGet, "/api/spotify/search?q=x", `"spotify_search_unavailable"`},
+		{http.MethodGet, "/api/spotify/albums/2noRn2Aes5aoNVsU6iWThc", `"spotify_browse_unavailable"`},
+		{http.MethodGet, "/api/spotify/me/shows", `"spotify_browse_unavailable"`},
+		{http.MethodPost, "/api/spotify/liked", `"spotify_browse_unavailable"`},
+		{http.MethodPost, "/api/spotify/repeat", `"spotify_browse_unavailable"`},
 	} {
-		var logged bytes.Buffer
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), c.method, c.path, strings.NewReader("{}")))
 
-		srv := testServer()
-		srv.log = slog.New(slog.NewTextHandler(&logged, nil))
-
-		rec := httptest.NewRecorder()
-		srv.spotifyError(rec, "followed shows", err)
-
-		if rec.Code != http.StatusGatewayTimeout || !strings.Contains(rec.Body.String(), `"spotify_list_cut_short"`) ||
-			strings.Count(logged.String(), "spotify followed shows") != 1 {
-			t.Errorf("%v: %d %s, log %q", err, rec.Code, rec.Body, logged.String())
+		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), c.want) {
+			t.Errorf("%s %s: %d %s", c.method, c.path, w.Code, w.Body)
 		}
+	}
+
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/spotify/liked", http.NoBody))
+
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"available":false`) {
+		t.Errorf("liked: %d %s", w.Code, w.Body)
 	}
 }

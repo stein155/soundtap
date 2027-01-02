@@ -126,8 +126,8 @@ Alternatives that lost:
   `os/package/soundtap-librespot/0014-soundtap-followed-shows.patch`, the window for long files in
   `os/package/soundtap-librespot/0015-window-long-audio-files.patch`).
 - `app/internal/spotify`: the client of the control API (`spotify.CtlAddr`, `spotify.Client.Play`,
-  `spotify.ParseURI`); `spotify.Client.Search` and the reader of its answers in
-  `app/internal/spotify/searchanswer.go`; podcasts in `app/internal/spotify/podcasts.go`.
+  `spotify.ParseURI`). Search, lists and podcasts over the session were removed in 1.0.1
+  ([ADR 0160](0160-spotify-through-soloist.md)).
 - `app/cmd/soundtapd/procs.go`: librespot's environment, with `SOUNDTAP_SPOTIFY_BOUNDARY=1`.
 - `os/overlay/opt/soundtap/spotify-source.sh`: the sink-event hook that posts `flush_wait`;
   `web.Server.setSource` (`app/internal/web/sources.go`) answers it.

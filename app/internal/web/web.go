@@ -109,9 +109,8 @@ type Server struct {
 	outputs        Outputs // nil without outputs of another kind
 	snapControlErr string
 	mqtt           MQTTBridge
-	update         *update.Manager        // release lookup and the release install
-	np             *nowplaying.Enricher   // live track/artist/cover for playing stations
-	spotifyTrack   atomic.Pointer[string] // the URI of what Spotify plays, from librespot's hook
+	update         *update.Manager      // release lookup and the release install
+	np             *nowplaying.Enricher // live track/artist/cover for playing stations
 	log            *slog.Logger
 	version        string
 	homeDir        string

@@ -2821,7 +2821,8 @@
       "post": {
         "tags": ["Spotify"],
         "summary": "Set repeat",
-        "description": "Off, the whole album or playlist (`context`), or one track.",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Off, the whole album or playlist (`context`), or one track.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2872,6 +2873,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "Is this track in Liked Songs?",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library, so this always answers `available` false. It goes in a later release with a new `api` level.",
         "responses": {
           "200": {
             "description": "OK",
@@ -2904,6 +2907,8 @@
       "post": {
         "tags": ["Spotify"],
         "summary": "Add or remove this track in Liked Songs",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2953,7 +2958,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "Search Spotify",
-        "description": "Up to ten songs, artists, albums, playlists, podcasts (`shows`) and podcast episodes (`episodes`) each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no search, so this always answers 503 `spotify_search_unavailable`. It goes in a later release with a new `api` level. Up to ten songs, artists, albums, playlists, podcasts (`shows`) and podcast episodes (`episodes`) each, found by the speaker's own Spotify session. Answers 503 `spotify_search_unavailable` while Spotify does not take searches from it; the rest of Spotify is unaffected.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -2989,7 +2995,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "List your playlists",
-        "description": "Of the account connected to this speaker.",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Of the account connected to this speaker.",
         "responses": {
           "200": {
             "description": "OK",
@@ -3019,7 +3026,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "List your liked songs",
-        "description": "Of the account connected to this speaker.",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Of the account connected to this speaker.",
         "responses": {
           "200": {
             "description": "OK",
@@ -3049,7 +3057,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "List the artists you follow",
-        "description": "Of the account connected to this speaker.",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Of the account connected to this speaker.",
         "responses": {
           "200": {
             "description": "OK",
@@ -3079,7 +3088,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "List the podcasts you follow",
-        "description": "The Spotify podcasts the account connected to this speaker follows, the latest followed first. Answers 504 `spotify_list_cut_short` when the list was not read whole in time, never a part of it: the speaker keeps what it read, so asking again can bring the rest. SoundTap's own podcasts are under `/podcasts`.",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. The Spotify podcasts the account connected to this speaker follows, the latest followed first. Answers 504 `spotify_list_cut_short` when the list was not read whole in time, never a part of it: the speaker keeps what it read, so asking again can bring the rest. SoundTap's own podcasts are under `/podcasts`.",
         "responses": {
           "200": {
             "description": "OK",
@@ -3109,7 +3119,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "List what you played lately",
-        "description": "Of the account connected to this speaker.",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. Of the account connected to this speaker.",
         "responses": {
           "200": {
             "description": "OK",
@@ -3139,6 +3150,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "Get an album",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -3177,6 +3190,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "Get an artist",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -3212,6 +3227,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "Get a playlist",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -3250,7 +3267,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "Get a podcast",
-        "description": "A Spotify podcast (show) with one page of its episodes, newest first. `total` counts every episode; `next` is the offset of the next page, absent on the last.",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. A Spotify podcast (show) with one page of its episodes, newest first. `total` counts every episode; `next` is the offset of the next page, absent on the last.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -3289,7 +3307,8 @@
       "get": {
         "tags": ["Spotify"],
         "summary": "Get a podcast episode",
-        "description": "One episode of a Spotify podcast, with its description and the show it belongs to. Play it with `POST /spotify/play` and its URI.",
+        "deprecated": true,
+        "description": "Deprecated since 1.0.1: the speaker's Spotify player has no library or catalogue, so this always answers 503 `spotify_browse_unavailable`. It goes in a later release with a new `api` level. One episode of a Spotify podcast, with its description and the show it belongs to. Play it with `POST /spotify/play` and its URI.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
