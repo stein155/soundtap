@@ -7,6 +7,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Added
+
+- Spotify: set up Spotify's own player, Soloist, under Settings, Integrations, Spotify. You make a key of your own on Spotify's site (Spotify Premium is needed), paste it once, choose the speakers, and each downloads the player from Spotify; then you choose each speaker once in the Spotify app, and the page shows which are linked. A speaker where the install fails can try again while the others go on. The page can add a speaker later, link one not chosen yet and replace the key on all of them. The speakers fetch a newer player themselves before the old one stops working after 90 days, but not while Spotify plays. The key never leaves the speaker through the app or the support archive, and a factory reset removes it. If you used Spotify on your speakers before, set it up once after this update.
+
 ## [v1.0.1] - 2027-01-02
 
 ### Security

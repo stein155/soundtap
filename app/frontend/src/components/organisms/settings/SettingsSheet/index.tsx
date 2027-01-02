@@ -16,6 +16,7 @@ import { Integration, Integrations, SettingsOverview, type Receiver } from '../S
 import { SpeakerSettings } from '../SpeakerSettings';
 import type { Section } from '../SpeakerSettings/groups';
 import { Mqtt } from '../Mqtt';
+import { Spotify } from '../Spotify';
 import { useI18n, type I18nKey, type TranslateFn } from '../../../../lib/i18n';
 import type { Room } from '../../../../hooks/useRooms';
 import { SubPageContext, type SubPage } from '../../../../hooks/useSubPage';
@@ -40,7 +41,7 @@ type Page = 'integrations' | 'mqtt' | Receiver;
 const PAGE_TITLE: Record<Page, I18nKey | { brand: string }> = {
   integrations: 'integrations',
   mqtt: 'page_mqtt',
-  spotify: { brand: 'Spotify Connect' },
+  spotify: { brand: 'Spotify' },
   airplay: { brand: 'AirPlay' },
   applehome: { brand: 'Apple Home' },
 };
@@ -98,8 +99,8 @@ function integrationPage(
   onDirty: (dirty: boolean) => void
 ) {
   if (page === 'integrations') return <Integrations rooms={rooms} onOpen={open} />;
-  if (page === 'spotify' || page === 'airplay' || page === 'applehome')
-    return <Integration rooms={rooms} which={page} />;
+  if (page === 'spotify') return <Spotify rooms={rooms} />;
+  if (page === 'airplay' || page === 'applehome') return <Integration rooms={rooms} which={page} />;
   if (page === 'mqtt') return <Mqtt rooms={rooms} onDirty={onDirty} />;
   return null;
 }

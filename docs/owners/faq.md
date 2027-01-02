@@ -272,7 +272,7 @@ for updates. These are the external contacts:
 | --- | --- |
 | Radio search and streams | TuneIn and the station you play |
 | Podcasts | the servers of the shows you follow or play. The search in the app goes from your phone or computer straight to Apple's public podcast search |
-| Spotify | Spotify |
+| Spotify | Spotify. A speaker with your Spotify key also downloads Spotify's own player from Spotify (`soloist-builds.spotifycdn.com`), and looks for a newer one once a day |
 | Album artwork | Apple's public iTunes search |
 | Clock | the NTP servers your router names through DHCP, then Cloudflare's and Google's public time services (`time.cloudflare.com`, `time.google.com`), which allow any device without registration. Servers of your own in `/mnt/nv/ntp-servers` replace those two |
 | Checking for updates | GitHub releases, once the clock is set |
@@ -322,6 +322,22 @@ On a skip, the speaker closes and reopens the Spotify audio stream so buffered s
 previous track cannot come back. A track that ends by itself plays to the end, but fully
 gapless transitions (as on live albums) are not guaranteed. Audio already queued at the output
 still causes a short delay before a change is heard, especially in multiroom.
+
+### How do I set up Spotify?
+
+Open Settings, Integrations, Spotify and choose *Set up Spotify*. Spotify plays on the speakers
+with its own player, Soloist, which each speaker downloads from Spotify. For that you need
+Spotify Premium and a key of your own (an API key), which you make once on Spotify's site; the
+page links there. Paste the key, choose the speakers, and wait until each has installed the
+player. Then choose each speaker once in the Spotify app, with the same account: the page shows
+which are linked. If you used Spotify on your speakers before this update, set it up once.
+
+The key stays on your speakers. SoundTap never shows it again, leaves it out of the support
+archive and removes it at a factory reset. A version of Spotify's player works for 90 days; the
+speakers fetch a newer one themselves, but not while Spotify plays. If Spotify refuses the key,
+the page says so: paste it again or make a new one, and choose the speakers in the Spotify app
+again. Replace key on the same page gives every speaker a new key, and Add puts Spotify on a
+speaker that does not have it yet.
 
 ### Does AirPlay work? And Apple Home?
 

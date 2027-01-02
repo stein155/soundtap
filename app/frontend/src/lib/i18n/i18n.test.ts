@@ -377,6 +377,7 @@ describe('translation quality', () => {
     'tone',
     'podcast', // da, de, fr, nl and more
     'podcasts',
+    'api key', // Spotify's own name for the Soloist key, in every language
     'preset slot', // "Preset {slot}" in de, it, nl: the word Bose's app uses
     'preset slot state', // the same, with what is on it
     'update  name', // "Update · {name}" in de and nl

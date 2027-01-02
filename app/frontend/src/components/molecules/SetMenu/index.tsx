@@ -37,6 +37,8 @@ const s = StyleSheet.create({
     letterSpacing: 0.5,
     color: color.ink2,
   },
+  // What acts on the whole group (Select all), at the bar's end.
+  action: { ...asDiv, marginLeft: 'auto', paddingLeft: 12 },
   // A group set apart (the factory reset) has a firmer line above and below it.
   apart: {
     borderTopWidth: 1,
@@ -48,14 +50,17 @@ const s = StyleSheet.create({
 });
 
 // One group of settings rows: an optional title in a grey bar above the card, the rows in
-// it, and an optional note under it that explains the group (never a row of its own).
+// it, and an optional note under it that explains the group (never a row of its own). An
+// action for the whole group (Select all, Add) sits at the end of the title's bar.
 export function SetMenu({
   title,
+  action,
   note,
   apart,
   children,
 }: {
   readonly title?: string | undefined;
+  readonly action?: ReactNode;
   readonly note?: ReactNode;
   readonly apart?: boolean;
   readonly children: ReactNode;
@@ -75,6 +80,7 @@ export function SetMenu({
             <Text role="heading" aria-level={2} style={s.title}>
               {title}
             </Text>
+            {Boolean(action) && <View style={s.action}>{action}</View>}
           </View>
         )}
         <Rows style={apart === true && s.apart}>{children}</Rows>

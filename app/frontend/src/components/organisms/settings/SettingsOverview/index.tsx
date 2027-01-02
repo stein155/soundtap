@@ -215,7 +215,7 @@ export function Integrations({
       <SetMenu title={t('services')}>
         <SetItem
           icon={RECEIVER_ICON.spotify}
-          label="Spotify Connect"
+          label="Spotify"
           meta={state(integrations.spotify)}
           onPress={() => onOpen('spotify')}
         />

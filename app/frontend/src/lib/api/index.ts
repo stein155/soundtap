@@ -22,4 +22,5 @@ export * from './scenes';
 export * from './firmware';
 export * from './trial';
 export * from './upnp';
+export * from './spotifySetup';
 export { deadline } from './http';

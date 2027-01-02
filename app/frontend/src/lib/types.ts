@@ -122,6 +122,9 @@ export type Tone = Schemas['Tone'];
 
 export type NetworkInfo = Schemas['NetworkInfo'];
 
+// One speaker's Spotify setup (GET /api/spotify/setup); it never carries the key.
+export type SpotifySetup = Schemas['SpotifySetup'];
+
 // The question an untested model asks its owner (ADR 0146).
 export type Trial = Schemas['Trial'];
 

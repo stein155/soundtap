@@ -15,7 +15,7 @@ interface Named {
 
 // "Kitchen, Living room and Attic", in the page's language. Not Intl.ListFormat: Hermes, which
 // runs the app, has none.
-function listed(names: readonly string[], t: TranslateFn): string {
+export function listed(names: readonly string[], t: TranslateFn): string {
   const last = names.at(-1) ?? '';
   if (names.length < 2) return last;
   return t('sceneAnd', { first: names.slice(0, -1).join(', '), last });
