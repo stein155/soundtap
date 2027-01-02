@@ -7,6 +7,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- Group: a speaker that joins its group from standby no longer skips about half a second of
+  sound and then repeats it in its first seconds. The leading speaker waits until the joining
+  speaker has measured its own delay before it lines the two up.
+
 ## [v1.0.1] - 2027-01-03
 
 ### Security

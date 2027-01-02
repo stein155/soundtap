@@ -254,7 +254,10 @@ const (
 // 450 ms, different per model and per start. Without this the followers trailed the
 // leader audibly. The leader's own delay residual (Env.LeaderTrim) goes on top, so the
 // followers meet the leader to the ms rather than to its 20 ms delay blocks. A follower
-// that does not answer keeps the latency it has.
+// that does not answer keeps the latency it has, and so does one that answers 0: it has not
+// measured its chain yet, which is 300 ms or more once it has. Set to 0, a follower that
+// joined from standby jumped about 400 ms and back within 3 s, two hard syncs (2 January
+// 2027).
 //
 //nolint:gocritic // exported; web passes Env by value
 func SyncLatencies(ctx context.Context, env Env, status snapcast.Status) {
@@ -273,7 +276,7 @@ func SyncLatencies(ctx context.Context, env Env, status snapcast.Status) {
 			}
 
 			downstream, err := env.Downstream(ctx, client.Host.IP)
-			if err != nil {
+			if err != nil || downstream <= 0 {
 				continue
 			}
 

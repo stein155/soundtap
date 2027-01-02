@@ -2298,6 +2298,47 @@ func TestLeaderSyncsFollowerLatency(t *testing.T) {
 	}
 }
 
+// A follower that joined from standby answers 0 until it has measured its chain. The leader
+// set that, and the measured value 3 s later: the follower jumped about 400 ms and back, two
+// hard syncs (2 January 2027). It keeps the latency it has until its chain is measured.
+func TestLeaderKeepsLatencyOfUnmeasuredFollower(t *testing.T) {
+	t.Parallel()
+
+	follower := testServer()
+	follower.log = slog.New(slog.DiscardHandler)
+	follower.AttachForTest(func(h *Attached) { h.Audio.Downstream = func() time.Duration { return 0 } })
+
+	srv := httptest.NewServer(follower.Handler())
+	defer srv.Close()
+
+	fake := &fakeMultiroom{
+		statuses: nil,
+		volumeID: "",
+		volume:   snapcast.Volume{Percent: 0, Muted: false},
+		groupID:  "",
+		clients:  nil,
+		latency:  nil,
+	}
+	leader := testServer()
+	leader.peer.port = srv.URL[strings.LastIndex(srv.URL, ":")+1:]
+	leader.log = slog.New(slog.DiscardHandler)
+	leader.ReconfigureForTest(func(o *Options) { o.Multiroom.Backend, o.Multiroom.LocalID = fake, "local" })
+	leader.SetDevice(Device{
+		ID: "st300", Name: "Woonkamer", IP: "127.0.0.1", Port: 0, Model: "", Firmware: "",
+		Departure: false, Capabilities: nil,
+	})
+
+	var client snapcast.ClientInfo
+
+	client.ID, client.Connected, client.Host.IP, client.Config.Latency = "soundtap-st300", true, "127.0.0.1", 438
+	status := snapcast.Status{Groups: []snapcast.Group{{ID: "g", Clients: []snapcast.ClientInfo{client}}}}
+	multiroom.SyncLatencies(context.Background(), leader.groupEnv(), status)
+
+	if len(fake.latency) != 0 {
+		t.Fatalf("latencies set = %v, want the 438 ms the follower has kept", fake.latency)
+	}
+}
+
 // A follower follows its leader into standby without leaving the group, and back out of
 // it when the leader plays again -- also when it rebooted and so came up in standby
 // . A leader that does not answer is left to WatchLeader.
