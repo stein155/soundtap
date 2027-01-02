@@ -117,8 +117,7 @@ enum {
     WIFI_FAIL_AUTH,          /* authentication refused: code = status */
     WIFI_FAIL_AUTH_TIMEOUT,  /* no authentication response */
     WIFI_FAIL_ASSOC,         /* association refused: code = status */
-    WIFI_FAIL_ASSOC_TIMEOUT, /* no association response, or after it no Message 1 (or no room for
-                              * the keys) by the handshake's deadline */
+    WIFI_FAIL_ASSOC_TIMEOUT, /* no association response */
     WIFI_FAIL_HANDSHAKE,     /* the 4-way handshake did not complete: usually a wrong password; code =
                               * reason when the AP sent us away after our Message 2 */
     WIFI_FAIL_KICKED,        /* deauthenticated or disassociated: code = reason */

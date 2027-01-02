@@ -72,6 +72,10 @@ echo "${profile}" >"${target}/etc/soundtap/profile"
 # The ST20's BCO image, built from our code alone (ADR 0031); soundtapd flashes it once per
 # image. Every image carries it: the same rootfs boots every model.
 install -D -m 0644 "${BINARIES_DIR:?}/bco-app/link-own/app.bcd" "${target}/usr/share/soundtap/bco-app.bcd"
+# Test build only: bco/ is 1.0.0's, and the image must be the published 1.0.0 file byte for
+# byte, so that soundtapd (bco.AutoInstall, one flash per image hash) never writes the card.
+echo "1fd0330ce4525d7db92e6e8d4f6f328a47c7099f81a72c552ae85db2af6ffd31  ${target}/usr/share/soundtap/bco-app.bcd" |
+	sha256sum -c -
 
 # / is mounted read-only. The files the boot writes are links into
 # /run, filled by init.d/soundtap, and BlueZ's and bluealsa's state are links into /mnt/nv
