@@ -7,9 +7,11 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v1.0.1] - 2027-01-02
+
 ### Security
 
-- A program on the speaker can no longer forge the answer to a question another program asks over the system's message bus (D-Bus), for example to accept a Bluetooth pairing that SoundTap would refuse, nor use up the real answer. The speaker carries D-Bus's upstream fixes.
+- A program on the speaker can no longer forge the answer to a question another program asks over the system's message bus (D-Bus), for example to accept a Bluetooth pairing that SoundTap would refuse, nor use up the real answer. The speaker carries D-Bus's upstream fixes (CVE-2026-143951 and CVE-2026-143952). This was a known limit of 1.0.0.
 - Only SoundTap and its Bluetooth audio service may now talk to Bluetooth on the speaker. Before, any program on it could, for example to pair a device.
 
 ### Fixed
@@ -21,13 +23,17 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   the speaker reports as refused. This changes the network card's image, so the update on a
   SoundTouch 20 takes longer.
 - The Wi-Fi list no longer shows a network that was switched off up to about 40 s ago, or a
-  network with the security it had before: it holds only what the scan just heard.
+  network with the security it had before: it holds only what the scan just heard. This fixes the
+  first half of a known limit of 1.0.0 on the SoundTouch 20; playback from the network can still
+  pause briefly during the search.
 - SoundTouch 300: the remote's power-off no longer leaves the volume at the level the soundbar
-  reports on its way to standby.
+  reports on its way to standby, so the volume the app shows no longer jumps. This was a known
+  limit of 1.0.0.
 - Lamps: while the speaker starts, the SoundTouch 10 keeps its start-up wave going until it is
   on its network or someone wakes it, and no model blinks the Wi-Fi lamp amber any more before
   its first join has begun; a network still missing after a minute, and the setup network, show
-  amber as before.
+  amber as before. This was a known limit of 1.0.0, seen on the Wireless Link and the
+  SoundTouch 10.
 - Group: the speaker that leads a group no longer fills its log with *multiroom tap stall* lines, up to eleven a second, when some sound stays waiting on its way to the other speakers while they play on fine. The log could rotate twice in 8 minutes and lose its history. Such a wait now counts as one stall, with one line when it begins and one when it ends. A real stall still shows at once, with its length.
 - Group: a speaker that follows another no longer drops out, and goes silent for 10 to 20
   seconds, when the leading speaker's Wi-Fi holds the sound up for 2 to 6 seconds. It now
