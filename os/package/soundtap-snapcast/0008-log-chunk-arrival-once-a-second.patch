@@ -1,0 +1,62 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Client: log how late the chunks come, once a second
+
+Group measurement only. A follower that plays silence while its
+connection stands either gets its chunks too late, or gets them in
+time and still drops them: a clock or latency that is off. snapclient
+says which only at debug level, chunk by chunk.
+
+At most once a second, at info, it now logs how many chunks came, the
+youngest and oldest age at arrival on the server's clock, how many came
+after their play time (buffer - latency, which the player drops), and
+the clock's diff to the server.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+--- a/client/stream.cpp
++++ b/client/stream.cpp
+@@ -113,6 +113,28 @@
+ {
+     // drop chunk if it's too old. Just in case, this shouldn't happen.
+     auto age = std::chrono::duration_cast<cs::msec>(TimeProvider::serverNow() - chunk->start());
++
++    // How late the chunks come against the time they play, at most once a second: a chunk
++    // that comes later than bufferMs_ after its stamp is dropped by the player.
++    ++arrivals_;
++    arrivalMin_ = std::min(arrivalMin_, age);
++    arrivalMax_ = std::max(arrivalMax_, age);
++    if (age > bufferMs_.load())
++        ++arrivalsLate_;
++    const auto now = std::chrono::steady_clock::now();
++    if (now - arrivalLog_ >= 1s)
++    {
++        LOG(INFO, LOG_TAG) << "Chunks in the last " << std::chrono::duration_cast<cs::msec>(now - arrivalLog_).count() << " ms: " << arrivals_
++                           << ", age at arrival " << arrivalMin_.count() << " to " << arrivalMax_.count() << " ms, " << arrivalsLate_
++                           << " later than their play time (" << bufferMs_.load().count() << " ms), diff to server "
++                           << TimeProvider::getInstance().getDiffToServer<cs::msec>().count() << " ms\n";
++        arrivals_ = 0;
++        arrivalsLate_ = 0;
++        arrivalMin_ = cs::msec::max();
++        arrivalMax_ = cs::msec::min();
++        arrivalLog_ = now;
++    }
++
+     if (age > 5s + bufferMs_.load())
+         return;
+ 
+--- a/client/stream.hpp
++++ b/client/stream.hpp
+@@ -126,6 +126,11 @@
+     chronos::usec::rep median_;
+     chronos::usec::rep shortMedian_;
+     time_t lastUpdate_;
++    size_t arrivals_{0};                                      ///< chunks come since the last arrival line
++    size_t arrivalsLate_{0};                                  ///< of those, how many came after their play time
++    chronos::msec arrivalMin_{chronos::msec::max()};          ///< their youngest age at arrival
++    chronos::msec arrivalMax_{chronos::msec::min()};          ///< their oldest age at arrival
++    std::chrono::steady_clock::time_point arrivalLog_{};      ///< when the last arrival line was logged
+     uint32_t playedFrames_;
+     int32_t correctAfterXFrames_;
+     std::atomic<chronos::msec> bufferMs_;
