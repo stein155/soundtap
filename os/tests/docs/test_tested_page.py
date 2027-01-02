@@ -5,6 +5,7 @@
 import subprocess
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 from typing import ClassVar
 
@@ -100,7 +101,8 @@ class TestedPageTest(unittest.TestCase):
         """The memory row shows the free memory of every speaker, never a tick; a footnote names the limits missed."""
         memory = " | ".join([self.memory("1.34", "47.0", accepted=True), self.memory("0.71", "45.5"),
                              self.memory("1.16", "44.9", accepted=True), self.memory("0.73", "45.4")])
-        page = self.page(" | ".join([self.PLAYED] * 4), memory)
+        with mock.patch.object(tested_page, "RELEASE", "1.0.0"):  # the soak, and so this row, was 1.0.0's
+            page = self.page(" | ".join([self.PLAYED] * 4), memory)
         self.assertIn("| Memory ¹ | 47 MiB | 46 MiB | 45 MiB | 45 MiB |\n\n¹ Our limits: at least 36 MiB free, a fall "
                       "of at most 1 MiB over the last six hours, and at most 4 MiB less than in the first hours. "
                       "Wireless Link (1.3 MiB) and SoundTouch 20 (1.2 MiB) fell slightly more over the last six hours, "
