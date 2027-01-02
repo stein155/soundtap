@@ -35,7 +35,11 @@ is any other cell that is none of these.
 A report's check passes as "pass". A check that ran and showed a known limit the release accepted
 says so in the same form (`accepted for 1.0.0, 2026-12-31: <reason>. Risk: <risk>`, from
 hardware_report.py's verdict "accepted"); it is never a pass either, and the approval lists it apart.
-The checks in NEVER_ACCEPTED (install, boot, storage, recovery, security, soak) only pass.
+The checks in NEVER_ACCEPTED (install, boot, storage, recovery, security, soak) only pass, with one
+exception for 1.0.0 alone: its soak-12h may be accepted when the 12 hours ran on the candidate before
+it and the build released differs from that candidate only in parts of the speaker program. The
+reason then names that candidate with the date of the run (`1.0.0 sha256:1a2b3c4d 2027-01-01`), not
+after the acceptance, and the parts changed (`changed since only in app/internal/audio, ...`).
 
 A report records what was tested; it never authorises a hardware action. Making the tests
 happen is the maintainer's call, and signing stays a separate, local step.
@@ -211,6 +215,9 @@ GROUP_ROW = "Multiroom on the FLAC stream (section D.6)"
 RUN = re.compile(r"\b1\.0\.0 sha256:[0-9a-f]{8} (?P<date>\d{4}-\d{2}-\d{2})\b", re.ASCII)
 LOSSES = re.compile(r"\blost \d+(?:\.\d+)? to \d+(?:\.\d+)? s about every \d+ s\b", re.ASCII)
 MODEL_NAMES = {"wla": "Wireless Link", "st10": "SoundTouch 10", "st20": "SoundTouch 20", "st300": "SoundTouch 300"}
+# The soak (soak-12h) of the candidate before, carried to 1.0.0 as accepted: its run and what changed since.
+SOAK_CHECK = "soak-12h"
+SOAK_CHANGED = re.compile(r"\bchanged since only in app/[\w./-]*\w(?:, (?:and )?app/[\w./-]*\w)*", re.ASCII)
 OPEN_SHOWN = 5  # open cells named in the refusal
 ONE_MODEL = "One model is enough"  # a row one model must pass: n/a in all its cells leaves it open
 ASSET_VERSION = re.compile(r"SoundTap-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\.stu")
@@ -412,7 +419,7 @@ def release_known_limits(text: str, version: str | None) -> str:
 
 def accepted_check(result: str, model: str, check: str, version: str | None) -> NotTested:
     """Read a report's check accepted with a known limit; raise ValueError unless it may be and names it in full."""
-    if check in NEVER_ACCEPTED:
+    if check in NEVER_ACCEPTED and not (check == SOAK_CHECK and version == ACCEPTED_FOR):
         msg = f"{model} {check} may never be accepted: it passes, or the release waits"
         raise ValueError(msg)
     found = ACCEPTED.fullmatch(result)
@@ -424,7 +431,25 @@ def accepted_check(result: str, model: str, check: str, version: str | None) -> 
     if problem:
         msg = f"{model} {check}: {problem}"
         raise ValueError(msg)
+    if check == SOAK_CHECK:
+        soak_carried(found, model)
     return for_release(found, model, check, f"{model} {check} was accepted", version)
+
+
+def soak_carried(found: re.Match, model: str) -> None:
+    """Raise ValueError unless an accepted soak names the candidate it ran on, when, and what changed since then."""
+    what = f"{model} {SOAK_CHECK} was accepted"
+    if found["release"] != ACCEPTED_FOR:
+        msg = f"{what} for {found['release']}: only {ACCEPTED_FOR} may carry the soak of the candidate before it"
+        raise ValueError(msg)
+    runs = [past_day(run["date"], what) for run in RUN.finditer(found["reason"])]
+    if not runs or not SOAK_CHANGED.search(found["reason"]):
+        msg = (f"{what} without the candidate it ran on with its date (1.0.0 sha256:<8 hex> YYYY-MM-DD) and the "
+               "parts of the speaker program changed since ('changed since only in app/...') in its reason")
+        raise ValueError(msg)
+    if max(runs) > past_day(found["date"], what):
+        msg = f"{what} on {found['date']}, before its run on {max(runs)}"
+        raise ValueError(msg)
 
 
 def limit_problem(reason: object, risk: object) -> str:

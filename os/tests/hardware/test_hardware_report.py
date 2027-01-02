@@ -291,6 +291,27 @@ class HardwareReportTests(unittest.TestCase):
                 with self.subTest(model=model, check=check), self.assertRaisesRegex(hr.ReportError, f"{check} may never be accepted"):
                     hr.build(self.accept(model, check))
 
+    def test_1_0_0_may_carry_the_soak_of_the_candidate_before_it(self) -> None:
+        """Only 1.0.0, and only with the candidate the 12 hours ran on, its date and the parts changed since."""
+        reason = ("12.0 hours on 1.0.0 sha256:1a2b3c4d 2026-12-20 without a restart or a failed check; the build "
+                  "released is that candidate changed since only in app/internal/audio, app/internal/safehttp")
+        good = f"accepted for 1.0.0, 2026-12-21: {reason}. Risk: the changed parts ran less than 12 hours"
+        self.assertEqual(ra.accepted_check(good, "st10", "soak-12h", "1.0.0").row, "soak-12h")
+        for result, version, refusal in (
+                (good, "0.1.0", "soak-12h may never be accepted"),
+                (good, "1.0.0-alpha.1", "soak-12h may never be accepted"),
+                (good.replace("accepted for 1.0.0", "accepted for 1.0"), "1.0.0", "only 1.0.0 may carry"),
+                (good.replace(" 2026-12-20", ""), "1.0.0", "without the candidate it ran on"),
+                (good.replace("changed since only in app/internal/audio, app/internal/safehttp", "changed"), "1.0.0",
+                 "without the candidate it ran on"),
+                (good.replace("only in app/internal/audio", "only in os/board"), "1.0.0", "without the candidate"),
+                (good.replace("1.0.0, 2026-12-21", "1.0.0, 2026-12-19"), "1.0.0", "before its run on 2026-12-20")):
+            with self.subTest(result=result, version=version), self.assertRaisesRegex(ValueError, refusal):
+                ra.accepted_check(result, "st10", "soak-12h", version)
+        for check in ra.NEVER_ACCEPTED - {"soak-12h"}:
+            with self.subTest(check=check), self.assertRaisesRegex(ValueError, f"{check} may never be accepted"):
+                ra.accepted_check(good, "st10", check, "1.0.0")
+
     def test_the_approval_reads_an_accepted_check_whole_or_refuses_it(self) -> None:
         """A report changed by hand after the build is held to the same form and the same list."""
         hr.build(self.bench.args("st10"))

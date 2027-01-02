@@ -885,6 +885,17 @@ checks, the number of memory readings and the 36 MiB; the other two memory figur
 checklist's memory row, one of the two rows whose cell may be accepted, for 1.0.0 only
 ([Route to public](#route-to-public), step 2).
 
+1.0.0 is the one exception for `soak-12h`. Its 12-hour soak ran on the candidate before it, and the
+build released differs from that candidate only in named parts of the speaker program: the group
+fixes, in `app/cmd/soundtapd`, `app/internal/audio`, `app/internal/nowplaying`,
+`app/internal/outputs` and `app/internal/safehttp`. The maintainer accepted that on 2027-01-02. So
+each 1.0.0 report carries `soak-12h` as accepted, never as a pass. Its reason names the candidate the
+12 hours ran on, with the date of the run (`1.0.0 sha256:a6bebe1a 2027-01-01`), and the parts changed
+since then (`changed since only in app/internal/audio, ...`). `release_approval.py` refuses such a
+soak for any other release, or without the run or the parts changed. The checklist rows of the
+changed parts run again on the build released, and the soak's memory row keeps its figures from the
+candidate the soak ran on.
+
 The overview with a tick per speaker, [what we tested](docs/hardware/tested.md), is generated from the
 checklist: after a cell changes, run `python3 tools/release/tested_page.py` and commit the page with it.
 
