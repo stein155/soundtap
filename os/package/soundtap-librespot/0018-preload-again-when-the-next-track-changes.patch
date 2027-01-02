@@ -1,0 +1,51 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Preload again when the next track changes
+
+spirc preloads the next track once per track, when the player asks for
+it, and never again. If the queue, the shuffle, a context page or the
+autoplay tracks arrive after that moment, the track that plays next is
+not the one preloaded, or nothing was preloaded because nothing was
+next yet; the track then loads from nothing when the current one ends.
+
+After every state change that it reports, spirc now asks the player to
+preload whatever is next, once the player has asked for it. The player
+keeps a preload of the same track, so this costs one message, and drops
+a preload of another track before it loads the new one: a ready one
+frees its temp file at once, one still loading after its few requests.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+diff --git a/connect/src/spirc.rs b/connect/src/spirc.rs
+index 52a0976..bbcf5dd 100644
+--- a/connect/src/spirc.rs
++++ b/connect/src/spirc.rs
+@@ -1833,7 +1833,27 @@ impl SpircTask {
+         Ok(())
+     }
+ 
++    // SoundTap: the player asks for the next track once, but the queue, the shuffle or a
++    // context page that arrives later can change which track is next. Ask again after every
++    // change: the player keeps a preload of the same track and drops one of another.
++    fn refresh_preload(&mut self) {
++        if let SpircPlayStatus::Playing {
++            preloading_of_next_track_triggered: true,
++            ..
++        }
++        | SpircPlayStatus::Paused {
++            preloading_of_next_track_triggered: true,
++            ..
++        } = self.play_status
++        {
++            if let Some(track_id) = self.connect_state.preview_next_track() {
++                self.player.preload(track_id);
++            }
++        }
++    }
++
+     async fn notify(&mut self) -> Result<(), Error> {
++        self.refresh_preload();
+         if let Ok(mut uri) = self.context_uri.lock() {
+             uri.clone_from(self.connect_state.context_uri());
+         }
