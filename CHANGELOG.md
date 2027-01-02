@@ -7,22 +7,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
-### Changed
-
-- Spotify: a skip less than a minute into a track now also starts from the first seconds of the
-  next one, loaded ahead. The speaker loads them once the current track has played 10 seconds and
-  30 seconds of it are downloaded, instead of waiting until all of it is: on a slow connection
-  that took up to 38 seconds, and a skip before then started from nothing.
-
-### Fixed
-
-- Group: a speaker that joins its group from standby no longer skips about half a second of
-  sound and then repeats it in its first seconds. The leading speaker waits until the joining
-  speaker has measured its own delay before it lines the two up.
-- Group: a following speaker whose Wi-Fi slows down for a moment no longer takes its sense of
-  time from the late answers, which could put it out of step and make it stutter for up to a
-  minute afterwards.
-
 ## [v1.0.1] - 2027-01-03
 
 ### Security
@@ -63,6 +47,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   back as soon as the network does. The leading speaker no longer first sends the sound that is
   already too late to play, up to 2.4 s of it after a 3 s hold-up in a test, and the clock
   messages that keep the speakers in step go ahead of the sound that waits.
+- Group: a speaker that joins its group from standby no longer goes silent for about half a
+  second and then skips as much of the sound in its first seconds. The leading speaker waits
+  until the joining speaker has measured its own delay before it lines the two up.
+- Group: a following speaker whose Wi-Fi slows down for a moment no longer takes its sense of
+  time from the late answers, which could put it out of step and make it stutter for up to a
+  minute afterwards.
 - Spotify: after a skip on a busy speaker the new track now starts once it has 300 ms in
   hand, instead of playing the first few blocks, stopping and starting again up to four
   times.
@@ -82,6 +72,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   is fully downloaded, the speaker already loads the first seconds of the next one, and loads them
   again when the queue, shuffle or autoplay changes what comes next. On a SoundTouch 20 a skip to a track not loaded ahead took 1.3 to 4.5 s, one
   loaded ahead about 0.6 s.
+- Spotify: a skip less than a minute into a track now also starts from the first seconds of the
+  next one, loaded ahead. The speaker loads them once the current track has played 10 seconds and
+  30 seconds of it are downloaded, instead of waiting until all of it is: on a slow connection
+  that took up to 38 seconds, and a skip before then started from nothing.
 - Spotify and groups: a SoundTouch 20 spends less of its processor at a change of track and while
   it leads a group. A change of track starts three small programs instead of about thirty, Spotify's
   player no longer adds dither noise to its samples, and the group stream is encoded without

@@ -16,13 +16,28 @@ clock's median, and a quick sync it leaves out does not count, so a new
 client still ends its quick syncs with 50 replies in the clock. The
 "diff to server" line says how many it left out.
 
+Two cases still take a slow reply or more replies. The first reply of
+the process goes in whatever its round trip: a clock off by half of it
+beats none, with which a follower whose replies are all slow would play
+nothing, and the next fast replies outvote it. And when no reply went
+in for a minute, TimeProvider clears its clock and would go on from the
+one reply that comes next; the client then takes 50 quick syncs again.
+
 Upstream: Not yet submitted
 Signed-off-by: Stein Milder <info@steinmilder.nl>
 
 ---
 --- a/client/controller.cpp
 +++ b/client/controller.cpp
-@@ -340,10 +340,27 @@
+@@ -79,6 +79,7 @@
+ #include <algorithm>
+ #include <iostream>
+ #include <memory>
++#include <optional>
+ #include <string>
+ 
+ using namespace std;
+@@ -340,10 +341,36 @@
  }
  
  
@@ -36,11 +51,20 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 +/// is off by up to half its round trip, and a slow one is slow on one side: the audio queued
 +/// ahead of it, or TCP waiting to send again after a loss. Left out, it cannot pull the
 +/// clock off, while the connection is kept for TIME_SYNC_TIMEOUT. A working link answers
-+/// far faster; on one that never does, the clock keeps what it has.
++/// far faster; on one that never does, the clock keeps what it has. The first reply of the
++/// process goes in whatever its round trip: a clock off by half of it beats none, and the
++/// next fast replies outvote it.
 +static constexpr auto TIME_SYNC_MAX_ROUND_TRIP = 500ms;
++
++/// TimeProvider clears its clock when its last reply is older than a minute, and would go on
++/// from the one reply that comes after. The client then takes quick syncs again instead.
++static constexpr auto TIME_SYNC_REBUILD_AFTER = 60s;
 +
 +/// Time replies left out of the clock since the last quick syncs ended.
 +static int time_replies_left_out = 0;
++
++/// When a reply last went into the clock; none yet in this process.
++static std::optional<std::chrono::steady_clock::time_point> last_time_reply_taken;
 +
 +
  void Controller::sendTimeSyncMessage(int quick_syncs)
@@ -51,7 +75,7 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
                                                [this, quick_syncs](const boost::system::error_code& ec, const std::unique_ptr<msg::Time>& response) mutable
      {
          if (ec)
-@@ -354,15 +371,33 @@
+@@ -354,15 +381,46 @@
          }
          else
          {
@@ -59,8 +83,21 @@ Signed-off-by: Stein Milder <info@steinmilder.nl>
 +            // client to server plus server to client: the round trip, without the clocks' offset
 +            const tv round_trip = response->latency + (response->received - response->sent);
 +            const auto round_trip_us = std::chrono::seconds(round_trip.sec) + std::chrono::microseconds(round_trip.usec);
-+            if (round_trip_us <= TIME_SYNC_MAX_ROUND_TRIP)
++            const auto now = std::chrono::steady_clock::now();
++            if ((round_trip_us <= TIME_SYNC_MAX_ROUND_TRIP) || !last_time_reply_taken)
 +            {
++                if (round_trip_us > TIME_SYNC_MAX_ROUND_TRIP)
++                {
++                    LOG(INFO, LOG_TAG) << "Time reply after " << round_trip_us.count() / 1000 << " ms taken: the clock has none yet\n";
++                }
++                else if (last_time_reply_taken && (now - *last_time_reply_taken > TIME_SYNC_REBUILD_AFTER))
++                {
++                    LOG(INFO, LOG_TAG) << "No time reply taken for "
++                                       << std::chrono::duration_cast<std::chrono::seconds>(now - *last_time_reply_taken).count()
++                                       << " s, quick syncs again\n";
++                    quick_syncs = 50;
++                }
++                last_time_reply_taken = now;
 +                TimeProvider::getInstance().setDiff(response->latency, response->received - response->sent);
 +            }
 +            else
