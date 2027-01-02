@@ -1,0 +1,297 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Ask for the next head before the whole file is there
+
+The player asked for the head of the next track only after 10 s of play
+and once the whole current file was downloaded. A file downloads in
+8 to 14 s on a good link and took 38 s on a slow one, so a skip 45 s
+into a track could find the next head still loading, or not asked for.
+
+The head now waits for 10 s of play and 30 s of the current track
+downloaded past the read position (or all of it), which a track that
+started from a head reaches in a few seconds. The head is a few hundred
+KB, so the playing track stays fed; the whole next file still waits for
+the last 30 s, so /tmp holds no more than before. The last 30 s still
+wait for the whole current file.
+
+A test against a local stand-in for the CDN starts a file from its
+head: the rest downloads on at line speed, and 30 s of it are there
+long before all of it.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+diff --git a/audio/Cargo.toml b/audio/Cargo.toml
+index 007c415..720de5b 100644
+--- a/audio/Cargo.toml
++++ b/audio/Cargo.toml
+@@ -34,4 +34,4 @@ thiserror = "2"
+ tokio = { version = "1", features = ["macros", "sync", "time"] }
+ 
+ [dev-dependencies]
+-tokio = { version = "1", features = ["macros", "rt"] }
++tokio = { version = "1", features = ["macros", "rt", "net", "io-util"] }
+diff --git a/audio/src/fetch/mod.rs b/audio/src/fetch/mod.rs
+index ab440f6..b1c03c2 100644
+--- a/audio/src/fetch/mod.rs
++++ b/audio/src/fetch/mod.rs
+@@ -181,10 +181,16 @@ impl StreamLoaderController {
+     }
+ 
+     pub fn range_to_end_available(&self) -> bool {
++        self.range_ahead_available(usize::MAX)
++    }
++
++    /// Whether `length` bytes from the read position are downloaded, or all of them up to the end.
++    pub fn range_ahead_available(&self, length: usize) -> bool {
+         match self.stream_shared {
+             Some(ref shared) => {
+                 let read_position = shared.read_position();
+-                self.range_available(Range::new(read_position, self.len() - read_position))
++                let to_end = self.len().saturating_sub(read_position);
++                self.range_available(Range::new(read_position, min(length, to_end)))
+             }
+             None => true,
+         }
+@@ -442,12 +448,20 @@ impl AudioFileStreaming {
+         bytes_per_second: usize,
+     ) -> Result<AudioFileStreaming, Error> {
+         let cdn_url = CdnUrl::new(file_id).resolve_audio(&session).await?;
++        let urls = cdn_url.try_get_urls()?;
++        Self::open_urls(session, &urls, complete_tx, bytes_per_second).await
++    }
+ 
++    async fn open_urls(
++        session: Session,
++        urls: &[&str],
++        complete_tx: oneshot::Sender<NamedTempFile>,
++        bytes_per_second: usize,
++    ) -> Result<AudioFileStreaming, Error> {
+         let minimum_download_size = AudioFetchParams::get().minimum_download_size;
+ 
+         let mut response_streamer_url = None;
+-        let urls = cdn_url.try_get_urls()?;
+-        for url in &urls {
++        for url in urls {
+             // When the audio file is really small, this `download_size` may turn out to be
+             // larger than the audio file we're going to stream later on. This is OK; requesting
+             // `Content-Range` > `Content-Length` will return the complete file with status code
+@@ -687,3 +701,159 @@ impl Seek for AudioFile {
+         }
+     }
+ }
++
++// SoundTap: a file that starts from a preloaded head, against a stand-in for the CDN on the
++// loopback, with the round trip and the rate of a speaker's Wi-Fi: how long until the rest is
++// downloaded while the player reads it at playing speed.
++#[cfg(test)]
++mod head_start_tests {
++    use std::{
++        io::Read,
++        time::{Duration, Instant},
++    };
++
++    use librespot_core::SessionConfig;
++    use tokio::{
++        io::{AsyncReadExt, AsyncWriteExt},
++        net::TcpListener,
++    };
++
++    use super::*;
++
++    const FILE_SIZE: usize = 8 * 1024 * 1024; // about 3:20 at 320 kbit/s
++    const BYTES_PER_SECOND: usize = 40_000;
++    const RATE: usize = 1024 * 1024;
++    const ROUND_TRIP: Duration = Duration::from_millis(80);
++
++    // Answers range requests on keep-alive connections, each after the round trip and at RATE.
++    async fn cdn(listener: TcpListener) {
++        loop {
++            let Ok((mut conn, _)) = listener.accept().await else {
++                return;
++            };
++            tokio::spawn(async move {
++                let mut buf = Vec::new();
++                loop {
++                    let mut chunk = [0u8; 4096];
++                    let Some(end) = buf.windows(4).position(|w| w == b"\r\n\r\n") else {
++                        match conn.read(&mut chunk).await {
++                            Ok(0) | Err(_) => return,
++                            Ok(n) => buf.extend_from_slice(&chunk[..n]),
++                        }
++                        continue;
++                    };
++                    let head = String::from_utf8_lossy(&buf[..end]).to_lowercase();
++                    buf.drain(..end + 4);
++                    let range = head
++                        .lines()
++                        .find_map(|l| l.strip_prefix("range: bytes="))
++                        .unwrap()
++                        .to_string();
++                    let (a, b) = range.split_once('-').unwrap();
++                    let a: usize = a.parse().unwrap();
++                    let b = min(b.parse::<usize>().unwrap(), FILE_SIZE - 1);
++                    tokio::time::sleep(ROUND_TRIP).await;
++                    let n = b + 1 - a;
++                    let reply = format!(
++                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {a}-{b}/{FILE_SIZE}\r\nContent-Length: {n}\r\n\r\n"
++                    );
++                    if conn.write_all(reply.as_bytes()).await.is_err() {
++                        return;
++                    }
++                    let piece = vec![0x55u8; 16 * 1024];
++                    let mut sent = 0;
++                    while sent < n {
++                        let len = min(piece.len(), n - sent);
++                        if conn.write_all(&piece[..len]).await.is_err() {
++                            return;
++                        }
++                        sent += len;
++                        tokio::time::sleep(Duration::from_secs_f64(len as f64 / RATE as f64)).await;
++                    }
++                }
++            });
++        }
++    }
++
++    // Reads the file as the player does once it plays: at playing speed, 4 KiB at a time.
++    fn play(mut file: AudioFileStreaming, seconds: u64) {
++        let started = Instant::now();
++        let mut buf = [0u8; 4096];
++        let mut read = 0;
++        while started.elapsed() < Duration::from_secs(seconds) {
++            let due = Duration::from_secs_f64(read as f64 / BYTES_PER_SECOND as f64);
++            if let Some(wait) = due.checked_sub(started.elapsed()) {
++                std::thread::sleep(wait);
++            }
++            match file.read(&mut buf) {
++                Ok(0) | Err(_) => return,
++                Ok(n) => read += n,
++            }
++        }
++    }
++
++    // Opens the file as a head preload does (the first request, then the first five seconds in
++    // random access), then starts it as the player does after a skip and reads it. Returns when
++    // 30 s of it were downloaded past the read position and when all of it was, counted from
++    // the skip.
++    async fn start_from_head() -> (Option<Duration>, Option<Duration>) {
++        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
++        let url = format!("http://{}/audio", listener.local_addr().unwrap());
++        tokio::spawn(cdn(listener));
++
++        let session = Session::new(SessionConfig::default(), None);
++        let (complete_tx, mut complete_rx) = oneshot::channel();
++        let file = AudioFileStreaming::open_urls(session, &[&url], complete_tx, BYTES_PER_SECOND)
++            .await
++            .unwrap();
++        let controller = StreamLoaderController {
++            channel_tx: Some(file.stream_loader_command_tx.clone()),
++            stream_shared: Some(file.shared.clone()),
++            file_size: file.shared.file_size,
++        };
++        let read_ahead = AudioFetchParams::get().read_ahead_during_playback;
++        let head = (read_ahead.as_secs_f32() * BYTES_PER_SECOND as f32) as usize;
++        let c = controller.clone();
++        tokio::task::spawn_blocking(move || c.fetch_next_and_wait(head, head))
++            .await
++            .unwrap()
++            .unwrap();
++        tokio::time::sleep(Duration::from_secs(1)).await;
++
++        // The skip: stream_whole in the player, then playback reads the file.
++        let started = Instant::now();
++        controller.set_stream_mode();
++        controller.fetch(Range::new(file.shared.read_position(), head));
++        let _player = std::thread::spawn(move || play(file, 60));
++        let (mut ahead, mut complete) = (None, None);
++        while started.elapsed() < Duration::from_secs(60) && complete.is_none() {
++            tokio::time::sleep(Duration::from_millis(100)).await;
++            if ahead.is_none() && controller.range_ahead_available(30 * BYTES_PER_SECOND) {
++                ahead = Some(started.elapsed());
++            }
++            if complete_rx.try_recv().is_ok() {
++                complete = Some(started.elapsed());
++            }
++        }
++        (ahead, complete)
++    }
++
++    // The rest of a file that started from a head downloads on at line speed, and 30 s of it
++    // are there long before the whole file, so the next head need not wait for all of it.
++    #[tokio::test(flavor = "current_thread")]
++    async fn rest_of_a_head_downloads_at_once() {
++        let (ahead, complete) = start_from_head().await;
++        eprintln!("start from a head: 30 s ahead after {ahead:?}, complete after {complete:?}");
++        let ideal = Duration::from_secs_f64(FILE_SIZE as f64 / RATE as f64);
++        let complete = complete.expect("the rest did not download in 60 s");
++        assert!(
++            complete < ideal * 2,
++            "the rest took {complete:?}, the line gives it in {ideal:?}"
++        );
++        let ahead = ahead.expect("30 s were never downloaded ahead");
++        assert!(
++            ahead < complete / 2,
++            "30 s ahead after {ahead:?}, all after {complete:?}"
++        );
++    }
++}
+diff --git a/playback/src/player.rs b/playback/src/player.rs
+index 681a944..a0ff35b 100644
+--- a/playback/src/player.rs
++++ b/playback/src/player.rs
+@@ -43,11 +43,15 @@ use tokio::sync::{mpsc, oneshot};
+ use crate::SAMPLES_PER_SECOND;
+ 
+ const PRELOAD_NEXT_TRACK_BEFORE_END_DURATION_MS: u32 = 30000;
+-// SoundTap: once the current file is downloaded and has played for a while, load only the
+-// head of the next track (metadata, key, CDN address, the first chunk and the decoder), so
+-// a skip starts from that head instead of from nothing. The whole next file is still only
+-// fetched in the last 30 s, so the two whole files share /tmp no longer than before.
++// SoundTap: once the current track has played for a while and enough of it is downloaded,
++// load only the head of the next track (metadata, key, CDN address, the first chunk and the
++// decoder), so a skip starts from that head instead of from nothing. The whole next file is
++// still only fetched in the last 30 s, so the two whole files share /tmp no longer than before.
+ const PRELOAD_HEAD_AFTER_PLAYED_MS: u32 = 10_000;
++// The head waits until this much of the current track is downloaded past the read position
++// (or all of it), not for the whole file: that took up to 38 s on a slow link, and a skip
++// before then started cold. The head is a few hundred KB; this keeps the playing track fed.
++const PRELOAD_HEAD_BUFFERED_AHEAD_SECS: usize = 30;
+ // A head waits no longer than this before its track could end; the CDN address in it expires.
+ const PRELOAD_HEAD_MAX_AHEAD_MS: u32 = 10 * 60 * 1000;
+ // A preload older than this is loaded again: its CDN address may have expired in a pause.
+@@ -1623,6 +1627,7 @@ impl Future for PlayerInternal {
+                 play_request_id,
+                 duration_ms,
+                 stream_position_ms,
++                bytes_per_second,
+                 ref mut stream_loader_controller,
+                 ref mut suggested_to_preload_next_track,
+                 ..
+@@ -1632,6 +1637,7 @@ impl Future for PlayerInternal {
+                 play_request_id,
+                 duration_ms,
+                 stream_position_ms,
++                bytes_per_second,
+                 ref mut stream_loader_controller,
+                 ref mut suggested_to_preload_next_track,
+                 ..
+@@ -1644,11 +1650,15 @@ impl Future for PlayerInternal {
+                 // the last 30 s; spirc then preloads whatever is next at that moment.
+                 if (!*suggested_to_preload_next_track)
+                     && match stage {
+-                        PreloadStage::Whole => true,
+-                        PreloadStage::Head => head_preload_requested != Some(play_request_id),
++                        PreloadStage::Whole => stream_loader_controller.range_to_end_available(),
++                        PreloadStage::Head => {
++                            head_preload_requested != Some(play_request_id)
++                                && stream_loader_controller.range_ahead_available(
++                                    PRELOAD_HEAD_BUFFERED_AHEAD_SECS * bytes_per_second,
++                                )
++                        }
+                         PreloadStage::None => false,
+                     }
+-                    && stream_loader_controller.range_to_end_available()
+                 {
+                     if stage == PreloadStage::Whole {
+                         *suggested_to_preload_next_track = true;

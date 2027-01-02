@@ -7,6 +7,13 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Changed
+
+- Spotify: a skip less than a minute into a track now also starts from the first seconds of the
+  next one, loaded ahead. The speaker loads them once the current track has played 10 seconds and
+  30 seconds of it are downloaded, instead of waiting until all of it is: on a slow connection
+  that took up to 38 seconds, and a skip before then started from nothing.
+
 ## [v1.0.1] - 2027-01-03
 
 ### Security
