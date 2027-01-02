@@ -1,0 +1,43 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Server: send the group stream ahead of other traffic
+
+A SoundTouch 20 sends at most about 550 Wi-Fi frames a second. While
+librespot downloads the next track on the leader, the download's
+acknowledgements fill that budget, the Wi-Fi driver stops the queue and
+frames wait in wlan0's pfifo_fast qdisc, first come first served: the
+group stream waits behind them and its followers run dry.
+
+Give each stream session's socket priority 6 (TC_PRIO_INTERACTIVE), so
+its frames go in pfifo_fast's first band and leave before the second
+band's, where all other traffic is. The priority needs no capability,
+and it changes nothing while the queue is empty. Numbered 0009 so that
+it does not collide with 0008 of the measuring build.
+
+Upstream: Not submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+--- a/server/stream_server.cpp
++++ b/server/stream_server.cpp
+@@ -27,6 +27,8 @@
+ // 3rd party headers
+ 
+ // standard headers
++#include <cerrno>
++#include <cstring>
+ #include <iostream>
+ 
+ using namespace std;
+@@ -208,6 +210,12 @@
+         /// experimental: turn on tcp::no_delay
+         socket.set_option(tcp::no_delay(true));
+ 
++        // The group's audio goes first in the leader's own send queue: priority 6 puts it in
++        // pfifo_fast's first band, ahead of a download's acknowledgements in the second.
++        int priority = 6;
++        if (setsockopt(socket.native_handle(), SOL_SOCKET, SO_PRIORITY, &priority, sizeof(priority)) != 0)
++            LOG(WARNING, LOG_TAG) << "SO_PRIORITY not set: " << strerror(errno) << "\n";
++
+         LOG(NOTICE, LOG_TAG) << "StreamServer::NewConnection: " << socket.remote_endpoint().address().to_string() << "\n";
+         shared_ptr<StreamSession> session = make_shared<StreamSessionTcp>(this, settings_, std::move(socket));
+         addSession(session);

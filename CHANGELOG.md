@@ -15,6 +15,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Group: a following speaker whose Wi-Fi slows down for a moment no longer takes its sense of
   time from the late answers, which could put it out of step and make it stutter for up to a
   minute afterwards.
+- Group: a leading speaker sends the group's sound ahead of the rest of what it sends, such as
+  the acknowledgements of a Spotify download. A SoundTouch 20 leading a group sends few frames a
+  second, and while it fetched the next song its followers could fall silent for many seconds.
 
 ## [v1.0.1] - 2027-01-03
 
