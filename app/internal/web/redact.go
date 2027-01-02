@@ -206,6 +206,7 @@ func (s *Server) newRedactor(ctx context.Context) *redactor {
 
 	collector.file(sysPath(s.sysRoot, confirmTokenFile), "<confirm-token>")
 	collector.file(filepath.Join(s.homeDir, "api-token"), "<household-token>")
+	collector.file(filepath.Join(s.homeDir, "soloist", "api-key"), "<spotify-key>")
 	collector.clients(s.pairs)
 
 	red := newRedactorFrom(collector.out)

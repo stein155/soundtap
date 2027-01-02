@@ -3357,6 +3357,103 @@
         }
       }
     },
+    "/api/devices/{device}/spotify/setup": {
+      "get": {
+        "tags": ["Spotify"],
+        "summary": "Get the Spotify setup",
+        "description": "Where the speaker is in setting up Spotify's own player, Soloist: no key yet, the player downloading from Spotify, ready to be chosen in a Spotify app, chosen (connected), or failed with a reason. The key itself is never returned.",
+        "responses": {
+          "200": {
+            "description": "The setup's state now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpotifySetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      },
+      "post": {
+        "tags": ["Spotify"],
+        "summary": "Set the Spotify key",
+        "description": "Stores the owner's personal Soloist key from developer.spotify.com/dashboard/soloist, and downloads the player from Spotify when the speaker does not have it yet. The speaker checks only the key's form: Spotify checks the key itself when the player logs in, and a refusal shows as state failed with reason refused. 400 invalid_request: not a key (empty, a space or a character that is not printable ASCII, or over 4096 characters).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "maxLength": 4096
+                  }
+                },
+                "required": ["key"]
+              },
+              "example": {
+                "key": "your-soloist-key"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The setup's state now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpotifySetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      },
+      "delete": {
+        "tags": ["Spotify"],
+        "summary": "Remove Spotify",
+        "description": "Stops the player and removes the key, the Spotify session and the player from the speaker.",
+        "responses": {
+          "200": {
+            "description": "The setup's state now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpotifySetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      }
+    },
     "/api/devices/{device}/spotify/disconnect": {
       "post": {
         "tags": ["Spotify"],
@@ -6381,6 +6478,35 @@
         },
         "required": ["error", "code"],
         "description": "The one error shape. Status says whose fault: 4xx the caller's, 5xx the speaker's. code says what went wrong: invalid_request (400), not_found (404), method_not_allowed (405), forbidden (403), signature_invalid (403, an upload's signature is missing or does not verify), confirm_required (428, or 400 for an app upload, the X-SoundTap-Confirm it needs), not_confirmed (403, nobody held a button on the speaker in time), confirm_superseded (409, a newer request took this one's place in the wait for the button), busy (409 or 503, another operation is running), conflict (409, the speaker's state does not allow it), timeout (408, 504), too_large (413, a request body past the route's limit), package_rejected (400, 415), precondition_failed (412), unsupported (501), unavailable (503), clock_not_set (503, the update check waits until NTP has set the clock since boot), boot_unconfirmed (409, an install waits until the running slot, which an install selected, has confirmed its boot: until then the slot it would write is the only one known to start), upstream_failed (502), feed_failed (502, a podcast's own server failed or did not answer), storage_full (507), low_memory (503, an app install refused before its first byte: the new app would not fit in RAM next to the running one), internal (500)."
+      },
+      "SpotifySetup": {
+        "type": "object",
+        "description": "The Spotify setup of one speaker. It never carries the key.",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["noKey", "downloading", "ready", "connected", "failed"],
+            "description": "noKey: no key stored. downloading: the player is on its way from Spotify (done of total bytes). ready: key and player in place; choose the speaker once in a Spotify app. connected: a Spotify app chose it. failed: see reason."
+          },
+          "done": {
+            "type": "integer",
+            "description": "Bytes of the player downloaded, while a download runs; also during an update, beside state ready or connected."
+          },
+          "total": {
+            "type": "integer",
+            "description": "Bytes of the player to download."
+          },
+          "reason": {
+            "type": "string",
+            "enum": ["network", "space", "archive", "program", "key", "expired", "refused"],
+            "description": "With state failed. network: Spotify's download could not be reached or broke off. space: no room for the player. archive: the download is not the player. program: the player does not start on this speaker. key: the player did not take the key. expired: the player is 90 days old and Spotify has no newer one yet. refused: Spotify refused the key at login. The list is open: show a generic failure for a reason you do not know."
+          },
+          "build": {
+            "type": "string",
+            "description": "The installed player's version line, empty without one."
+          }
+        },
+        "required": ["state"]
       },
       "Preset": {
         "type": "object",

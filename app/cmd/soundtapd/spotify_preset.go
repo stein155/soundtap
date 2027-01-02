@@ -160,6 +160,7 @@ func wireSpotify(ctx context.Context, a *audioWiring, tap *audioTap) {
 	webSrv.AttachSpotify(web.SpotifyHooks{
 		Client:  spot,
 		Account: account,
+		Setup:   startSoloistSetup(ctx, soloistHooks(), log),
 		Claim:   spotifyClaim(ctx, spk, spot, presets, log),
 		Stop:    spotifyStop(presets, loads.retry, loads.fail),
 		Play:    loads.play,

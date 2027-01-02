@@ -143,9 +143,10 @@ type Setup struct {
 
 	work sync.Mutex // one change of key or program at a time
 
-	mu      sync.Mutex
-	status  Status // the downloading and failed states; the others are derived
-	expired bool   // the installed build is too old to run
+	mu         sync.Mutex
+	status     Status // the downloading and failed states; the others are derived
+	expired    bool   // the installed build is too old to run
+	installing bool   // a first program is going in: not there until it has the key
 }
 
 // record is what the setup keeps about the installed build, beside it.
@@ -161,18 +162,14 @@ func New(hooks Hooks, client *http.Client, asUser func(*exec.Cmd) error, log *sl
 		Hooks: hooks, HTTP: client, URL: DownloadURL, Dir: Dir, BinDir: BinDir, Home: Home,
 		TmpDir: os.TempDir(), AsUser: asUser, Free: freeSpace, Log: log,
 		kick: make(chan struct{}, 1), work: sync.Mutex{}, mu: sync.Mutex{},
-		status: Status{State: "", Done: 0, Total: 0, Reason: "", Build: ""}, expired: false,
+		status: Status{State: "", Done: 0, Total: 0, Reason: "", Build: ""}, expired: false, installing: false,
 	}
 }
-
-// KeyPath is where the setup keeps its copy of the key, for the log and support-archive
-// redaction (web's newRedactor) and for a program downloaded again.
-func KeyPath() string { return filepath.Join(Dir, "api-key") }
 
 // Status reports the setup's state.
 func (s *Setup) Status() Status {
 	s.mu.Lock()
-	status := s.status
+	status, installing := s.status, s.installing
 	s.mu.Unlock()
 
 	var rec record
@@ -183,7 +180,7 @@ func (s *Setup) Status() Status {
 	// A failed update leaves the installed program running: it shows only when the speaker
 	// has no program it can run, or the program did not take the key. A running update
 	// shows as progress beside the state.
-	installed := exists(s.bin())
+	installed := exists(s.bin()) && !installing
 	failed := status.State == StateFailed && (!installed || s.isExpired() || status.Reason == ReasonKey)
 
 	if !failed {
@@ -348,6 +345,9 @@ func (s *Setup) install(ctx context.Context) error {
 	s.work.Lock()
 	defer s.work.Unlock()
 
+	s.setInstalling(!exists(s.bin()))
+	defer s.setInstalling(false)
+
 	var rec record
 
 	_ = atomicjson.Load(s.recordPath(), &rec)
@@ -414,10 +414,13 @@ func (s *Setup) install(ctx context.Context) error {
 	s.mu.Unlock()
 	s.Log.Info("soloist: build installed", "build", line)
 	s.Hooks.Restart()
+	s.setInstalling(false) // ready only once Soloist starts with it
 
 	return nil
 }
 
+// keyPath is the setup's copy of the key, for a program downloaded again; web's redactor
+// masks it by this name.
 func (s *Setup) keyPath() string    { return filepath.Join(s.Dir, "api-key") }
 func (s *Setup) recordPath() string { return filepath.Join(s.Dir, "build.json") }
 func (s *Setup) bin() string        { return filepath.Join(s.BinDir, "soloist") }
@@ -608,6 +611,12 @@ func (s *Setup) asUser(cmd *exec.Cmd) error {
 	}
 
 	return s.AsUser(cmd)
+}
+
+func (s *Setup) setInstalling(installing bool) {
+	s.mu.Lock()
+	s.installing = installing
+	s.mu.Unlock()
 }
 
 func (s *Setup) setStatus(status Status) {

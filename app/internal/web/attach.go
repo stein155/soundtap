@@ -83,6 +83,9 @@ func (s *Server) AttachAudio(hooks AudioHooks) { //nolint:gocritic // hugeParam:
 type SpotifyHooks struct {
 	Client  *spotify.Client
 	Account SpotifyAccount
+	// Setup is the key and player of Spotify's own player (/api/spotify/setup); nil answers
+	// 503 there.
+	Setup SpotifySetup
 	// Claim filters daemon source claims, with the event the claim came with ("paired" for a
 	// phone that just paired, "" for a plain start): false drops the claim. Stop filters
 	// daemon stop events: false keeps the source, because the daemon is being asked to start
@@ -98,7 +101,7 @@ type SpotifyHooks struct {
 // AttachSpotify hands Spotify over. Call before serving starts.
 func (s *Server) AttachSpotify(h SpotifyHooks) {
 	s.attached.Spotify = h
-	s.spotify, s.spotifyAccount = h.Client, h.Account
+	s.spotify, s.spotifyAccount, s.spotifySetup = h.Client, h.Account, h.Setup
 	s.claimSource, s.stopSource, s.spotifyStart = h.Claim, h.Stop, h.Play
 }
 

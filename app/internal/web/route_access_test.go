@@ -110,6 +110,7 @@ func routeAccess() map[string]string {
 		"POST /api/spotify/next": open, "POST /api/spotify/previous": open,
 		"POST /api/spotify/seek": open, "POST /api/seek": open, "POST /api/spotify/disconnect": open,
 		"POST /api/spotify/shuffle": open, "POST /api/spotify/repeat": open,
+		"GET /api/spotify/setup": open, "POST /api/spotify/setup": open, "DELETE /api/spotify/setup": open,
 
 		// What runs on the speaker, wiping it, taking it off the network, reading its memory.
 		"POST /api/wifi": press, "POST /api/setup": press, "POST /api/reboot": press,

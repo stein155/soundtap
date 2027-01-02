@@ -3813,6 +3813,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/devices/{device}/spotify/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the Spotify setup
+         * @description Where the speaker is in setting up Spotify's own player, Soloist: no key yet, the player downloading from Spotify, ready to be chosen in a Spotify app, chosen (connected), or failed with a reason. The key itself is never returned.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The setup's state now. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SpotifySetup"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /**
+         * Set the Spotify key
+         * @description Stores the owner's personal Soloist key from developer.spotify.com/dashboard/soloist, and downloads the player from Spotify when the speaker does not have it yet. The speaker checks only the key's form: Spotify checks the key itself when the player logs in, and a refusal shows as state failed with reason refused. 400 invalid_request: not a key (empty, a space or a character that is not printable ASCII, or over 4096 characters).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "key": "your-soloist-key"
+                     *     }
+                     */
+                    "application/json": {
+                        key: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The setup's state now. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SpotifySetup"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        /**
+         * Remove Spotify
+         * @description Stops the player and removes the key, the Spotify session and the player from the speaker.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The speaker's `id`, as `GET /api/devices` lists it. */
+                    device: components["parameters"]["Device"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The setup's state now. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SpotifySetup"];
+                    };
+                };
+                default: components["responses"]["Error"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/devices/{device}/spotify/disconnect": {
         parameters: {
             query?: never;
@@ -7052,6 +7160,25 @@ export interface components {
              * @enum {string}
              */
             reason?: "name_empty" | "name_too_long" | "name_invalid" | "timezone_unknown";
+        };
+        /** @description The Spotify setup of one speaker. It never carries the key. */
+        SpotifySetup: {
+            /**
+             * @description noKey: no key stored. downloading: the player is on its way from Spotify (done of total bytes). ready: key and player in place; choose the speaker once in a Spotify app. connected: a Spotify app chose it. failed: see reason.
+             * @enum {string}
+             */
+            state: "noKey" | "downloading" | "ready" | "connected" | "failed";
+            /** @description Bytes of the player downloaded, while a download runs; also during an update, beside state ready or connected. */
+            done?: number;
+            /** @description Bytes of the player to download. */
+            total?: number;
+            /**
+             * @description With state failed. network: Spotify's download could not be reached or broke off. space: no room for the player. archive: the download is not the player. program: the player does not start on this speaker. key: the player did not take the key. expired: the player is 90 days old and Spotify has no newer one yet. refused: Spotify refused the key at login. The list is open: show a generic failure for a reason you do not know.
+             * @enum {string}
+             */
+            reason?: "network" | "space" | "archive" | "program" | "key" | "expired" | "refused";
+            /** @description The installed player's version line, empty without one. */
+            build?: string;
         };
         Preset: {
             slot: number;

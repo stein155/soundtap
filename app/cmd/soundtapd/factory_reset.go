@@ -73,6 +73,7 @@ func factoryReset(
 		filepath.Join(home, "paired-clients.json"), // or the old owner's tokens skip the press
 		filepath.Join(home, "tunein-streams.json"), // the stations it played
 		filepath.Join(home, "outputs.json"),        // the owner's other speakers
+		filepath.Join(home, "soloist"),             // Spotify's player and the owner's key to it
 		filepath.Join(home, "hostname"),            // the old name; the next start writes the new one
 		wifiConf + ".good",
 		wifiConf + ".known", // every saved network goes, not just the current one

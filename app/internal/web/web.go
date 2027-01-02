@@ -186,6 +186,7 @@ type Server struct {
 	// Spotify browsing and playback through the receiver's own session. nil off-device.
 	spotify        *spotify.Client
 	spotifyAccount SpotifyAccount
+	spotifySetup   SpotifySetup
 	spotifyImages  imageCache
 
 	// The factory serial, when this board could read one. Everything else a speaker is

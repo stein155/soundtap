@@ -35,6 +35,7 @@ const (
 	spotifyBlob = "QVVUSEJMT0Itc2VjcmV0LWJsb2ItZm9yLXRlc3Rpbmc="
 	confirmTok  = "c0nf1rm-7f3e9a2b5d"
 	household   = "hh-tok-91b2c3d4e5f6"
+	soloistKey  = "s0l01st-k3y-5e6f7a8b9c"
 	bearer      = "eyJhbGciOiJIUzI1NiJ9.cGF5bG9hZA.c2ln"
 	apiKey      = "AKIA-test-1234567"
 	streamPass  = "streampass"
@@ -64,6 +65,7 @@ func seedSpeaker(t *testing.T, root string) string {
 		"[spotify] Authenticated as " + spotifyUser + " blob " + spotifyBlob,
 		"[confirm] press token " + confirmTok + " rotated",
 		"[api] old household " + household + " ignored",
+		"[spotify] soloist: setup-api-key read " + soloistKey,
 		"[wifi] pmk " + wpaPMK + " known " + knownHex,
 	}, "\n")
 	// And the forms a credential takes in a log when nobody told the bundle about it.
@@ -93,8 +95,9 @@ func seedSpeaker(t *testing.T, root string) string {
 			b64(atticSSID) + " " + b64(atticKey) + " -\n" + b64(cafeSSID) + " - " + knownHex + "\n",
 		"mnt/nv/spotify/system/credentials.json": `{"username":"` + spotifyUser +
 			`","auth_type":1,"auth_data":"` + spotifyBlob + `"}`,
-		"run/soundtap/confirm-token": confirmTok + "\n",
-		"mnt/nv/soundtap/api-token":  household + "\n",
+		"run/soundtap/confirm-token":      confirmTok + "\n",
+		"mnt/nv/soundtap/api-token":       household + "\n",
+		"mnt/nv/soundtap/soloist/api-key": soloistKey + "\n",
 		"mnt/nv/soundtap/settings.json": `{"schemaVersion":1,"name":"Kitchen",` +
 			`"mqtt":{"enabled":true,"host":"broker.lan",` +
 			`"port":1883,"username":"speaker","password":"` + mqttPass + `"}}`,
@@ -201,11 +204,11 @@ func TestSupportBundleCarriesNoSecrets(t *testing.T) {
 	}
 
 	spelled := []string{homeSSID, homeKey, atticSSID, atticKey, cafeSSID}
-	secrets := make([]string, 0, 21+2*len(spelled))
+	secrets := make([]string, 0, 22+2*len(spelled))
 
 	secrets = append(secrets,
 		homeSSID, homeKey, atticSSID, atticKey, cafeSSID, wpaPMK, knownHex, neighbour,
-		mqttPass, spotifyUser, spotifyBlob, confirmTok, household, bearer, apiKey, streamPass,
+		mqttPass, spotifyUser, spotifyBlob, confirmTok, household, soloistKey, bearer, apiKey, streamPass,
 		publicIPv4, publicIPv6, routerBSSID, strings.ToUpper(routerBSSID), phoneBlueZ, localMAC,
 	)
 	for _, plain := range spelled {
@@ -225,7 +228,7 @@ func TestSupportBundleCarriesNoSecrets(t *testing.T) {
 	for _, want := range []string{
 		"plain line kept", "[net] lease 192.168.1.42 from 192.168.1.1",
 		"[wifi] retrying <wifi-ssid-", "<wifi-key>", "<mqtt-password>", "<spotify-user>",
-		"<confirm-token>", "<household-token>", "<public-ip>",
+		"<confirm-token>", "<household-token>", "<spotify-key>", "<public-ip>",
 		"wlan0: Associated with <mac-", "/org/bluez/hci0/dev_<mac-",
 	} {
 		if !strings.Contains(agent, want) {

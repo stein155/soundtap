@@ -161,6 +161,7 @@ func (s *Server) Handler() http.Handler { //nolint:funlen // route table, moved 
 	mux.HandleFunc("POST /api/speaker/notify", s.speakerNotify)
 	mux.HandleFunc("GET /api/speaker/audio/{name}", s.serveAudio)
 	s.spotifyRoutes(mux)
+	s.spotifySetupRoutes(mux)
 	mux.HandleFunc("GET /api/upnp/servers", s.upnpServers)
 	mux.HandleFunc("POST /api/upnp/search", s.upnpSearch)
 	mux.HandleFunc("GET /api/upnp/browse", s.upnpBrowse)
