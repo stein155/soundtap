@@ -11,15 +11,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 )
 
@@ -385,5 +388,25 @@ func TestOnlyAKeyOfSoloistsFormIsStored(t *testing.T) {
 	_, err := os.Stat(rig.setup.keyPath())
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Error("a refused key was stored")
+	}
+}
+
+func TestAProgramJustWrittenIsStartedAgainWhileBusy(t *testing.T) {
+	t.Parallel()
+
+	tries := 0
+
+	out, err := started(t.Context(), func() (*exec.Cmd, error) { return new(exec.Cmd), nil },
+		func(*exec.Cmd) ([]byte, error) {
+			tries++
+
+			if tries < 3 {
+				return nil, &fs.PathError{Op: "fork/exec", Path: "soloist", Err: syscall.ETXTBSY}
+			}
+
+			return []byte("ok"), nil
+		})
+	if err != nil || string(out) != "ok" || tries != 3 {
+		t.Fatalf("%q %v after %d tries", out, err, tries)
 	}
 }

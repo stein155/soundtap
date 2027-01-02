@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
@@ -104,6 +105,8 @@ const (
 	playingRetry = 10 * time.Minute
 	firstCheck   = 2 * time.Minute
 	runTimeout   = 30 * time.Second
+	busyTries    = 5
+	busyWait     = 100 * time.Millisecond
 	keyFileMode  = 0o600
 	binMode      = 0o755
 )
@@ -551,7 +554,9 @@ func (s *Setup) version(ctx context.Context) (string, int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 
-	out, err := exec.CommandContext(ctx, s.bin(), "--version").Output()
+	out, err := started(ctx, func() (*exec.Cmd, error) {
+		return exec.CommandContext(ctx, s.bin(), "--version"), nil
+	}, (*exec.Cmd).Output)
 	if err != nil {
 		return "", 0, fmt.Errorf("soloist --version: %w", err)
 	}
@@ -582,20 +587,42 @@ func (s *Setup) applyKey(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, s.bin(), "setup-api-key", "--data-dir", s.Home)
-	cmd.Stdin = strings.NewReader(strings.TrimSpace(string(key)) + "\n")
+	out, err := started(ctx, func() (*exec.Cmd, error) {
+		cmd := exec.CommandContext(ctx, s.bin(), "setup-api-key", "--data-dir", s.Home)
+		cmd.Stdin = strings.NewReader(strings.TrimSpace(string(key)) + "\n")
 
-	err = s.asUser(cmd)
-	if err != nil {
-		return s.fail(ReasonKey, err)
-	}
-
-	out, err := cmd.CombinedOutput()
+		return cmd, s.asUser(cmd)
+	}, (*exec.Cmd).CombinedOutput)
 	if err != nil {
 		return s.fail(ReasonKey, fmt.Errorf("soloist setup-api-key: %w: %s", err, firstLine(out)))
 	}
 
 	return nil
+}
+
+// started runs the command newCmd makes with run. A fork elsewhere in soundtapd can hold the
+// program just unpacked open for a moment after it was written (ETXTBSY, golang/go#22315):
+// then it waits and starts a new command, a few times.
+func started(
+	ctx context.Context, newCmd func() (*exec.Cmd, error), run func(*exec.Cmd) ([]byte, error),
+) ([]byte, error) {
+	for try := 1; ; try++ {
+		cmd, err := newCmd()
+		if err != nil {
+			return nil, err
+		}
+
+		out, err := run(cmd)
+		if !errors.Is(err, syscall.ETXTBSY) || try == busyTries {
+			return out, err
+		}
+
+		select {
+		case <-ctx.Done():
+			return out, err
+		case <-time.After(busyWait):
+		}
+	}
 }
 
 // fail records reason for Status and returns err with it.
