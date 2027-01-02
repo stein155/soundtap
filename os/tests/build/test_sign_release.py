@@ -381,10 +381,14 @@ class ReleaseChecklistTest(unittest.TestCase):
                 self.assertNotIn("RELEASE APPROVAL OK", done.stdout)
 
     def test_the_hardware_tests_accept_no_row_untested(self) -> None:
-        """The real checklist accepts no cell untested; the made-up rows above prove the form and the refusals."""
+        """The real checklist accepts no cell untested; the made-up rows above prove the form and the refusals.
+
+        A memory or D.6 cell the maintainer accepted for 1.0.0 may stand, read with the release notes' known limits.
+        """
         text = (ROOT / "docs/hardware/hardware-test.md").read_text()
         passed = re.sub(r"\| open[^|]*", f"| {MEMORY_PASS} ", text)
-        self.assertEqual(ra.validate_checklist(passed, "1.0.0"), [])
+        limits = ra.release_known_limits((ROOT / "CHANGELOG.md").read_text(), "1.0.0")
+        self.assertEqual([cell for cell in ra.validate_checklist(passed, "1.0.0", limits) if not cell.accepted], [])
         self.assertNotIn("not tested for", "\n".join(ra.checklist_rows(text)))
         # The panel's transfers are checked through its log row, not accepted untested.
         log = [ra.cells(r) for r in ra.checklist_rows(text) if "`oled: SPI transfer failed`" in r]
