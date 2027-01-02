@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -56,6 +57,13 @@ func procEnv() map[string][]string {
 		librespotBin: {
 			"SOUNDTAP_SPOTIFY_CTL=" + spotify.CtlAddr, "SOUNDTAP_SPOTIFY_BOUNDARY=1",
 			"SOUNDTAP_SPOTIFY_DISCOVERY=/run/soundtap/spotify",
+			// Group measurement build only: the player's loads, the file downloads and the
+			// queue, to see whether the next track was loaded ahead, and when its head was
+			// asked for. The player stays at info: at debug it logs every command, with the
+			// user name, session id and client id. The targets left at warn print user names,
+			// device or session ids, or context URIs at debug.
+			"RUST_LOG=librespot=warn,librespot_playback::player=info,librespot_audio::fetch=debug," +
+				"librespot_connect::state=debug,librespot_connect::state::context=warn",
 		},
 	}
 }
@@ -464,6 +472,9 @@ func snapclientArgs(serverFile, id, source string) []string {
 		args := make([]string, 0, len(follower)+len(common)+1)
 		args = append(args, follower...)
 		args = append(args, common...)
+		// Group measurement build only: a follower logs its clock, its hard syncs and the
+		// seconds it has no chunk (snapclient's info lines, at most one a second each).
+		args[slices.Index(args, "*:warning")] = "*:info"
 
 		return append(args, "tcp://"+host+":1704")
 	}
