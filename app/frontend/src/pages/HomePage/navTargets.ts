@@ -25,7 +25,6 @@ export function navTargets(layers: Layers): NavTargets {
   return {
     at: navAt(layers),
     onRecent: layers.goHome,
-    onSpotify: () => layers.openSearch({ service: 'spotify' }),
     onTuneIn: () => layers.openSearch({}),
     onPodcasts: layers.openPodcasts,
     onMediaServers: layers.openMediaServers,

@@ -142,9 +142,7 @@ Updates page *Update* asks once and then installs the offered version. Security 
 SoundTap builds on Linux, U-Boot, librespot, shairport-sync, Snapcast and other open-source
 software, each at an exact version, and a change to any of them goes through the hardware test
 on every supported model before a release that is not an alpha. Spotify, TuneIn and Apple can change their services without notice. A feature
-can then stop working until SoundTap catches up, or for good. Spotify search is an example:
-Spotify can refuse a search from the speaker. The speaker's page then says so and offers
-Spotify's own search instead; browsing and playing go on.
+can then stop working until SoundTap catches up, or for good.
 
 If the project stops, your speakers keep working on your network, the source stays available
 under its licence, and every supported model keeps its
@@ -231,8 +229,8 @@ music services, or music from your computer or a media server stay empty. This n
 `Presets.xml` to still be on the speaker. Existing SoundTap presets are kept, and a factory reset does not import stock presets
 again. After a return to Bose's software, the presets you set there replace the SoundTap
 presets in the same slots the next time SoundTap starts; slots you did not change on Bose, and
-Bose's name and clock, are left as they are. To store a preset, search for a station and hold a preset tile, or choose a Spotify
-playlist or album or a media-server item.
+Bose's name and clock, are left as they are. To store a preset, search for a station and hold a preset tile, hold a Spotify
+playlist or album in the recently played list, or choose a media-server item.
 
 ### Does the Bose SoundTouch app keep working?
 
@@ -305,13 +303,9 @@ someone else started; the button beside the speaker's name looks at once.
 ### Does Spotify work?
 
 Yes, as **Spotify Connect**: the speaker shows up in the Spotify app like any other Connect
-speaker. You never type your Spotify password into SoundTap. Once you have played to it from
-the Spotify app, you can also search Spotify and browse your playlists, albums and liked songs
-from the speaker's page, and store them as presets. Spotify's podcasts are there too: search
-for one, or open one you follow on Spotify, and tap an episode to play it. An episode cannot go
-on a preset. The speaker sends what you search for to
-Spotify, with the account it is linked to. Spotify Connect on third-party speakers needs **Spotify
-Premium**.
+speaker. You never type your Spotify password into SoundTap. To find music, use the Spotify
+app. A playlist or album you played there can go on a preset or in a scene. Spotify Connect on
+third-party speakers needs **Spotify Premium**.
 
 Spotify may not play for some accounts, mostly newer ones: the speaker connects, but no music
 plays. This comes from the account, not from the speaker. For those accounts Spotify refuses the

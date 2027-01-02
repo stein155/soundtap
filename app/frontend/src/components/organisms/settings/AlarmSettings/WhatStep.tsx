@@ -76,7 +76,7 @@ function useChoices({
   };
 }
 
-// What: one of the presets, something found in TuneIn or Spotify, or a podcast's newest
+// What: one of the presets, something found in TuneIn, or a podcast's newest
 // episode not heard yet.
 export function WhatStep({
   alarm,

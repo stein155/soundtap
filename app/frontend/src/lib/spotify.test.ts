@@ -5,12 +5,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   statusView,
   spotifyLinked,
-  idOf,
   spotifyPlay,
   spotifyStatus,
   SpotifyError,
   LIKED_CONTEXT,
-  playingTrack,
 } from './spotify';
 import { must } from '../test/must';
 import { refused } from './failure';
@@ -47,10 +45,6 @@ describe('spotifyLinked', () => {
 
 describe('api', () => {
   afterEach(() => vi.restoreAllMocks());
-
-  it('takes the id out of a URI', () => {
-    expect(idOf('spotify:album:2noRn2Aes5aoNVsU6iWThc')).toBe('2noRn2Aes5aoNVsU6iWThc');
-  });
 
   it('posts a track inside its context', async () => {
     const fetchMock = vi
@@ -91,38 +85,5 @@ describe('api', () => {
       .mockResolvedValue(new Response('{"status":"ok"}', { status: 200 }));
     await spotifyStatus();
     expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
-  });
-});
-
-describe('playingTrack', () => {
-  const by = (name: string) => [{ uri: `spotify:artist:${name}`, name }];
-  const page = {
-    context: 'spotify:playlist:1',
-    title: 'Mix',
-    tracks: [
-      { uri: 'spotify:track:1', name: 'Hello', artists: by('A'), durationMs: 0 },
-      { uri: 'spotify:track:2', name: 'Hello', artists: by('B'), durationMs: 0 },
-    ],
-  };
-  const on = (over: object) => ({
-    name: 'Mix',
-    art: '',
-    tuneInId: 'spotify:playlist:1',
-    track: 'Hello',
-    artist: 'B',
-    ...over,
-  });
-
-  it('finds the song by name and artist, in the list that plays', () => {
-    expect(playingTrack(page, on({}))).toBe(1);
-    expect(playingTrack(page, on({ artist: 'C' }))).toBe(0);
-    expect(playingTrack(page, on({ tuneInId: 'spotify:playlist:2' }))).toBe(-1);
-    expect(playingTrack(page, on({ track: '' }))).toBe(-1);
-    expect(playingTrack(page, null)).toBe(-1);
-  });
-
-  it('goes by the name of the list while it starts', () => {
-    expect(playingTrack(page, on({ tuneInId: null }))).toBe(1);
-    expect(playingTrack(page, on({ tuneInId: null, name: 'Other' }))).toBe(-1);
   });
 });

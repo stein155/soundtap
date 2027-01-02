@@ -3,11 +3,10 @@
 
 import { playPodcast, playPreset, selectStation } from '../../lib/api';
 import { isScene } from '../../lib/scenes';
-import { spotifyPlay } from '../../lib/spotify';
+import { spotifyPlay, type PlaySpotify } from '../../lib/spotify';
 import { feedOf, PODCAST, startFailure, type ShowRef } from '../../lib/podcastRef';
 import type { RecentItem } from '../../lib/recent';
 import type { PlayTarget, Preset } from '../../lib/types';
-import type { PlaySpotify } from '../useSpotifyLibrary';
 import type { PlaybackContext } from './context';
 import type { SceneRef } from './scenes';
 
@@ -27,7 +26,7 @@ export interface Starters {
   playRecent: (item: RecentItem) => Promise<void>;
   // An episode, or without one the show from where it was left.
   playShow: PlayShow;
-  // Rejects when the speaker refuses: the library says why on its own page.
+  // Rejects when the speaker refuses: the caller says why.
   playSpotify: PlaySpotify;
 }
 

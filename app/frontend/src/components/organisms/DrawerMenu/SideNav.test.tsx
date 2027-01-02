@@ -8,7 +8,6 @@ import { SideNav } from './SideNav';
 
 const targets = () => ({
   onRecent: vi.fn(),
-  onSpotify: vi.fn(),
   onTuneIn: vi.fn(),
   onPodcasts: vi.fn(),
   onMediaServers: vi.fn(),
@@ -20,11 +19,11 @@ describe('SideNav', () => {
   // The sidebar's rows go at once: there is no drawer to leave first.
   it('goes straight to a row picked in the sidebar', () => {
     const on = targets();
-    const view = renderWithI18n(<SideNav mode="sidebar" at="spotify" {...on} />);
+    const view = renderWithI18n(<SideNav mode="sidebar" at="tunein" {...on} />);
     expect(view.getByRole('navigation', { name: 'Menu' })).toBeTruthy();
     fireEvent.click(view.getByText('Add speaker'));
     expect(on.onAddSpeaker).toHaveBeenCalledTimes(1);
-    expect(view.getByText('Spotify').closest('[aria-current]')).toBeTruthy();
+    expect(view.getByText('TuneIn').closest('[aria-current]')).toBeTruthy();
   });
 
   // The rail's icons carry their names as labels; the tooltip shows only under the pointer.

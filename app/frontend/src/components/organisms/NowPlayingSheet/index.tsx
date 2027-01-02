@@ -24,7 +24,7 @@ import { PODCAST } from '../../../lib/podcastRef';
 import { groupName, roomOn } from '../../../lib/rooms';
 import { speakerArg, type Room } from '../../../hooks/useRooms';
 import type { SleepTimer } from '../../../hooks/useSleepTimer';
-import { LikeButton, ModesFor, TopBar, TransportControls } from './parts';
+import { ModesFor, TopBar, TransportControls } from './parts';
 import { useMoves, type Moves } from './moves';
 import { ArtFrame, TrackTime } from './TrackTime';
 import { np } from './look';
@@ -254,9 +254,6 @@ export function NowPlayingSheet({
               <View style={np.titles}>
                 <NowTitles lead={lead} view={view} starting={starting} track={track} />
               </View>
-              {on && lead.now?.source === 'SPOTIFY' && (
-                <LikeButton speaker={speakerArg(lead)} track={lead.now.track} />
-              )}
             </View>
             <ModesFor now={on ? lead.now : null} speaker={speakerArg(lead)}>
               {(modes) => (

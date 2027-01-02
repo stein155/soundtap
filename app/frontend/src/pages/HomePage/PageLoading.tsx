@@ -23,7 +23,6 @@ function titleOf(
   if (layers.podcasts) return { icon: 'podcast', title: t('podTitle') };
   if (layers.scene) return { icon: null, title: sceneTitle(layers.scene, t) };
   if (layers.allRecent) return { title: t('recentlyPlayed') };
-  if (layers.search?.service === 'spotify') return { icon: 'spotifyMark', title: 'Spotify' };
   return { icon: 'tuneinMark', title: 'TuneIn' };
 }
 

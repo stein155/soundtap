@@ -38,26 +38,16 @@ describe('HomeContent', () => {
   const props = {
     recent: [],
     speaker: '',
-    speakerName: 'Woonkamer',
     onPlayRecent: vi.fn(),
     onRemoveRecent: vi.fn(),
     onAllRecent: vi.fn(),
     onSearch: vi.fn(),
   };
 
-  // Before the speaker says whether Spotify is linked, the card must not claim either way.
-  it('says nothing about Spotify until its status is known', () => {
-    const { rerender } = render(<HomeContent {...props} spotifyReady={null} />);
-    expect(screen.queryByText(/Spotify app|Spotify-app/u)).not.toBeInTheDocument();
-    expect(screen.queryByText(/playlists/u)).not.toBeInTheDocument();
-    rerender(<HomeContent {...props} spotifyReady={false} />);
-    expect(screen.getByText(/Woonkamer/u)).toBeInTheDocument();
-  });
-
   // TuneIn's mark on the home page keeps TuneIn's colours: teal on its dark blue tile. Only the
   // search shows it plain (SearchSheet.test.tsx).
   it("shows TuneIn's mark in teal on TuneIn's dark blue tile", () => {
-    const { container } = render(<HomeContent {...props} spotifyReady />);
+    const { container } = render(<HomeContent {...props} />);
     const mark = container.querySelector<SVGSVGElement>('svg.tunein-logo');
     if (!mark?.parentElement) throw new Error('no TuneIn mark on the home page');
     expect(getComputedStyle(mark.parentElement).backgroundColor).toBe('rgb(28, 32, 60)');

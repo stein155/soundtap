@@ -7,10 +7,7 @@ import { Icon } from '../../atoms/Icon';
 import { TransportGlyph } from '../../molecules/TransportGlyph';
 import { useI18n } from '../../../lib/i18n';
 import {
-  setSpotifyLiked,
-  setSpotifyRepeat,
   setSpotifyShuffle,
-  spotifyLiked,
   spotifyModes,
   type SpotifyModes,
   type SpotifyRepeat,
@@ -144,12 +141,12 @@ export function TransportControls({
           {ends.next.glyph}
         </Tap>
       )}
-      {modes?.repeat}
+      {modes && (modes.repeat ?? <View aria-hidden style={np.modeGap} />)}
     </View>
   );
 }
 
-// A toggle of now playing (like, shuffle, repeat): dimmed while off, and a dot under it
+// A toggle of now playing (shuffle, repeat): dimmed while off, and a dot under it
 // while on, so on does not lean on the contrast alone.
 function ModeButton({
   label,
@@ -180,65 +177,21 @@ const NEXT_REPEAT: Record<SpotifyRepeat, SpotifyRepeat> = {
 // A phone can change these too, and the speaker sends no event for it.
 const MODES_POLL_MS = 5000;
 
-// The + of Stockholm: what plays goes in Liked Songs, a second tap takes it out again.
-// Hidden for what cannot be liked. A tap that fails goes back. Beside the title.
-export function LikeButton({
-  speaker,
-  track,
-}: {
-  readonly speaker?: string | undefined;
-  readonly track?: string | undefined;
-}): ReactElement | null {
-  const { t } = useI18n();
-  const [state, setState] = useState({ available: false, liked: false });
-  // Read again for every track: whether it is liked is the track's.
-  useEffect(() => {
-    let stale = false;
-    spotifyLiked(speaker).then(
-      (s) => {
-        if (!stale) setState(s);
-      },
-      () => undefined
-    );
-    return () => {
-      stale = true;
-    };
-  }, [speaker, track]);
-  if (!state.available) return null;
-  const toggle = (on: boolean) => {
-    setState((s) => ({ ...s, liked: on }));
-    setSpotifyLiked(on, speaker).catch(() => setState((s) => ({ ...s, liked: !on })));
-  };
-  return (
-    <ModeButton
-      label={t('spotifyLiked')}
-      on={state.liked}
-      onPress={() => toggle(!state.liked)}
-      style={np.like}
-    >
-      {state.liked ? <Icon.check {...white(26)} /> : <Icon.plus {...white(26)} />}
-    </ModeButton>
-  );
-}
-
 interface ModesApi {
   read: (speaker?: string) => Promise<SpotifyModes>;
   shuffle: (on: boolean, speaker?: string) => Promise<unknown>;
-  repeat: (mode: SpotifyRepeat, speaker?: string) => Promise<unknown>;
+  // Left out where what plays has no repeat (Spotify).
+  repeat?: (mode: SpotifyRepeat, speaker?: string) => Promise<unknown>;
 }
 
-const SPOTIFY_MODES: ModesApi = {
-  read: spotifyModes,
-  shuffle: setSpotifyShuffle,
-  repeat: setSpotifyRepeat,
-};
+const SPOTIFY_MODES: ModesApi = { read: spotifyModes, shuffle: setSpotifyShuffle };
 // A media-server folder's shuffle and repeat, as stock's queue had them.
 const FOLDER_MODES: ModesApi = { read: upnpModes, shuffle: setUPnPShuffle, repeat: setUPnPRepeat };
 
 // Shuffle and repeat as two buttons, for the transport row to put on its outside.
 export interface TransportModes {
   readonly shuffle: ReactElement;
-  readonly repeat: ReactElement;
+  readonly repeat: ReactElement | null;
 }
 
 // The shuffle and repeat of what plays, Spotify's or a media-server folder's, handed to
@@ -301,11 +254,12 @@ function ModeButtons({
     setModes((m) => ({ ...m, shuffle: on }));
     api.shuffle(on, speaker).then(settled, settled);
   };
-  const repeat = () => {
+  const setRepeat = api.repeat;
+  const repeat = (to: NonNullable<ModesApi['repeat']>) => {
     const mode = NEXT_REPEAT[modes.repeat];
     taps.current += 1;
     setModes((m) => ({ ...m, repeat: mode }));
-    api.repeat(mode, speaker).then(settled, settled);
+    to(mode, speaker).then(settled, settled);
   };
   const repeatsTrack = modes.repeat === 'track';
   const buttons: TransportModes = {
@@ -314,15 +268,15 @@ function ModeButtons({
         <Icon.shuffle {...white(26)} />
       </ModeButton>
     ),
-    repeat: (
+    repeat: setRepeat ? (
       <ModeButton
         label={repeatsTrack ? t('repeatTrack') : t('repeat')}
         on={modes.repeat !== 'off'}
-        onPress={repeat}
+        onPress={() => repeat(setRepeat)}
       >
         {repeatsTrack ? <Icon.repeatTrack {...white(26)} /> : <Icon.repeat {...white(26)} />}
       </ModeButton>
-    ),
+    ) : null,
   };
   return <>{render(buttons)}</>;
 }

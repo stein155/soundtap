@@ -160,13 +160,11 @@ export function HomePage(): ReactElement {
         recent={history.items}
         recentLoading={!history.loaded}
         speaker={speaker}
-        speakerName={leadName}
         onPlayRecent={(item) => {
           void playback.playRecent(item);
         }}
         onRemoveRecent={onRemoveRecent}
         onHoldRecent={ready ? (item) => holdRecent(layers, playback, item) : undefined}
-        spotifyReady={info.spotifyReady}
         onAllRecent={() => layers.setAllRecent(true)}
         onSearch={layers.openSearch}
       />

@@ -18,7 +18,7 @@ import type { ScenePlace } from '../../components/organisms/Scenes/place';
 import { SearchSheet } from '../../components/organisms/SearchSheet';
 import type { Playback } from '../../hooks/usePlayback';
 import type { SelectedRoom } from '../../hooks/useSelectedRoom';
-import { spotifyEntry, stationEntry } from '../../lib/favorites';
+import { stationEntry } from '../../lib/favorites';
 import type { RecentItem } from '../../lib/recent';
 import type { Player } from '../../lib/types';
 import { holdRecent } from './holdRecent';
@@ -257,7 +257,7 @@ export function SourcePage({
   }
   if (!search) return null;
   return (
-    // Keyed by speaker: Spotify's library and answers still on their way belong to one room.
+    // Keyed by speaker: answers still on their way belong to one room.
     <SearchSheet
       key={speaker}
       mode={search}
@@ -276,15 +276,6 @@ export function SourcePage({
               })
           : undefined
       }
-      onHoldSpotify={
-        canHold
-          ? (item) =>
-              holdForPreset(spotifyEntry(item), (slot) => {
-                void playback.storeSpotify(slot, item);
-              })
-          : undefined
-      }
-      onPlaySpotify={playback.playSpotify}
       player={live.player}
     />
   );

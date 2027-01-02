@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../../atoms/Icon';
 import { Card, Rail, SectionRow } from '../../molecules/Rail';
 import { RailLoading } from '../../molecules/Rail/RailLoading';
-import { useI18n, type TranslateFn } from '../../../lib/i18n';
+import { useI18n } from '../../../lib/i18n';
 import { serviceName } from '../../../lib/playback';
 import { logoURL } from '../../../lib/artwork';
 import { recentSpotifyName } from '../../../lib/spotify';
@@ -39,7 +39,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  spotify: { backgroundColor: '#1db954' },
   tunein: { backgroundColor: '#1c203c' },
   text: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
   name: { ...inheritFont, ...weight(600), fontSize: 15, color: color.ink },
@@ -47,12 +46,6 @@ const s = StyleSheet.create({
   home: { ...asDiv },
 });
 
-// Spotify's mark on its green: the disc white, the waves green.
-const SPOTIFY_MARK = {
-  width: '46%',
-  height: '46%',
-  style: { display: 'block' },
-} as const;
 // TuneIn's mark in its teal on its dark blue tile, in both themes; only the search shows it
 // plain.
 const TUNEIN_MARK = { width: '72%', style: { display: 'block', color: '#63d3c6' } } as const;
@@ -96,10 +89,6 @@ interface Props {
   // True while the speaker's history is still being read: the rail shows its skeleton.
   readonly recentLoading?: boolean;
   readonly speaker: string;
-  // The room's name, for the "pick it in the Spotify app" hint.
-  readonly speakerName: string;
-  // Whether Spotify is linked; null until the speaker has said.
-  readonly spotifyReady: boolean | null;
   readonly onPlayRecent: (item: RecentItem) => void;
   readonly onRemoveRecent: (item: RecentItem) => void;
   // Puts an entry on a preset; left out while there is no room to store it on.
@@ -108,18 +97,8 @@ interface Props {
   readonly onSearch: (mode: SearchMode) => void;
 }
 
-// The Spotify card's line: blank (but a line high) until Spotify's status is known.
-function spotifySub(ready: boolean | null, name: string, t: TranslateFn): string {
-  if (ready === null) return '\u00a0';
-  return ready ? t('spBrowseSub') : t('spConnectShort', { name });
-}
-
-// The two music services, each a way into its page.
-function Services({
-  spotifyReady,
-  speakerName,
-  onSearch,
-}: Pick<Props, 'spotifyReady' | 'speakerName' | 'onSearch'>) {
+// The music services, each a way into its page.
+function Services({ onSearch }: Pick<Props, 'onSearch'>) {
   const { t } = useI18n();
   return (
     <View role="region" aria-labelledby="home-services">
@@ -127,17 +106,6 @@ function Services({
       <View role="list" aria-labelledby="home-services" style={s.list}>
         <Service
           first
-          tile={
-            <View aria-hidden style={[s.tile, s.spotify]}>
-              <Icon.spotifyOnGreen {...SPOTIFY_MARK} />
-            </View>
-          }
-          name="Spotify"
-          sub={spotifySub(spotifyReady, speakerName, t)}
-          onPress={() => onSearch({ service: 'spotify' })}
-        />
-        <Service
-          first={false}
           tile={
             <View aria-hidden style={[s.tile, s.tunein]}>
               <Icon.tuneinMark {...TUNEIN_MARK} />
@@ -180,15 +148,13 @@ function RecentCard({
 }
 
 // The start page, stock's Just for You: the scenes, what was played recently (tap to play it
-// again; the heading opens the whole list) and the two music services. The presets are behind
+// again; the heading opens the whole list) and the music services. The presets are behind
 // the top bar's button.
 export function HomeContent({
   scenes,
   recent,
   recentLoading = false,
   speaker,
-  speakerName,
-  spotifyReady,
   onPlayRecent,
   onRemoveRecent,
   onHoldRecent,
@@ -227,7 +193,7 @@ export function HomeContent({
         </View>
       )}
 
-      <Services spotifyReady={spotifyReady} speakerName={speakerName} onSearch={onSearch} />
+      <Services onSearch={onSearch} />
       {asked && (
         <Suspense fallback={null}>
           <RecentActions

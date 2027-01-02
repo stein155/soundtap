@@ -4,25 +4,16 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  setSpotifyLiked,
-  setSpotifyRepeat,
-  setSpotifyShuffle,
-  spotifyLiked,
-  spotifyModes,
-} from '../../../lib/api/playback';
-import { LikeButton, ModesFor, TransportControls, type TransportModes } from './parts';
+import { setSpotifyShuffle, spotifyModes } from '../../../lib/api/playback';
+import { ModesFor, TransportControls, type TransportModes } from './parts';
 import { must } from '../../../test/must';
 
 vi.mock('../../../lib/api/playback', () => ({
   spotifyModes: vi.fn(),
   setSpotifyShuffle: vi.fn().mockResolvedValue(null),
-  setSpotifyRepeat: vi.fn().mockResolvedValue(null),
-  spotifyLiked: vi.fn(),
-  setSpotifyLiked: vi.fn().mockResolvedValue(null),
 }));
 
-// Spotify's shuffle and repeat on their own, in that order.
+// Spotify's modes on their own: shuffle, and no repeat.
 function SpotifyModes({ speaker }: { readonly speaker?: string }) {
   return (
     <ModesFor now={{ standby: false, source: 'SPOTIFY' }} speaker={speaker}>
@@ -53,7 +44,8 @@ const transport = (modes: TransportModes | null) => (
 describe('the transport row', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('puts shuffle left of previous and repeat right of next', async () => {
+  // Spotify has no repeat: its place stays empty, so the row stays centred.
+  it('puts shuffle left of previous, and no repeat for Spotify', async () => {
     vi.mocked(spotifyModes).mockResolvedValue({ shuffle: false, repeat: 'off' });
     render(
       <ModesFor now={{ standby: false, source: 'SPOTIFY' }} speaker="a">
@@ -62,7 +54,7 @@ describe('the transport row', () => {
     );
     await waitFor(() => expect(spotifyModes).toHaveBeenCalledWith('a'));
     const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
-    expect(names).toEqual(['Shuffle', 'Previous track', 'Pause', 'Next track', 'Repeat']);
+    expect(names).toEqual(['Shuffle', 'Previous track', 'Pause', 'Next track']);
     // Off: shown dimmed, and said so.
     expect(screen.getByRole('button', { name: 'Shuffle' })).toHaveAttribute(
       'aria-pressed',
@@ -82,59 +74,19 @@ describe('the transport row', () => {
   });
 });
 
-describe('Spotify modes and the +', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(spotifyLiked).mockResolvedValue({ available: false, liked: false });
-  });
-
-  it('saves what plays to Liked Songs and goes back when that fails', async () => {
-    vi.mocked(spotifyModes).mockResolvedValue({ shuffle: false, repeat: 'off' });
-    vi.mocked(spotifyLiked).mockResolvedValue({ available: true, liked: false });
-    render(<LikeButton speaker="a" track="one" />);
-    const like = await screen.findByRole('button', { name: 'Liked Songs' });
-    await userEvent.click(like);
-    expect(setSpotifyLiked).toHaveBeenCalledWith(true, 'a');
-    expect(like).toHaveAttribute('aria-pressed', 'true');
-
-    vi.mocked(setSpotifyLiked).mockRejectedValueOnce(new Error('no'));
-    await userEvent.click(like);
-    expect(setSpotifyLiked).toHaveBeenLastCalledWith(false, 'a');
-    await waitFor(() => expect(like).toHaveAttribute('aria-pressed', 'true'));
-  });
-
-  it('asks again when the track changes and hides for what cannot be liked', async () => {
-    vi.mocked(spotifyModes).mockResolvedValue({ shuffle: false, repeat: 'off' });
-    vi.mocked(spotifyLiked).mockResolvedValueOnce({ available: true, liked: true });
-    const { rerender } = render(<LikeButton track="one" />);
-    await screen.findByRole('button', { name: 'Liked Songs' });
-    rerender(<LikeButton track="episode" />);
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Liked Songs' })).toBeNull());
-    expect(spotifyLiked).toHaveBeenCalledTimes(2);
-  });
+describe('Spotify modes', () => {
+  beforeEach(() => vi.clearAllMocks());
 
   it('shows what the session has and sends the change', async () => {
-    vi.mocked(spotifyModes).mockResolvedValue({ shuffle: true, repeat: 'context' });
+    vi.mocked(spotifyModes).mockResolvedValue({ shuffle: true, repeat: 'off' });
     render(<SpotifyModes speaker="a" />);
-    const [first, second] = screen.getAllByRole('button');
-    const shuffle = must(first, 'shuffle');
-    const repeat = must(second, 'repeat');
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(1);
+    const shuffle = must(buttons[0], 'shuffle');
     await waitFor(() => expect(shuffle).toHaveAttribute('aria-pressed', 'true'));
-    expect(repeat).toHaveAttribute('aria-pressed', 'true');
 
     await userEvent.click(shuffle);
     expect(setSpotifyShuffle).toHaveBeenCalledWith(false, 'a');
-    await userEvent.click(repeat);
-    expect(setSpotifyRepeat).toHaveBeenCalledWith('track', 'a');
-  });
-
-  it('turns repeat off from the last step', async () => {
-    vi.mocked(spotifyModes).mockResolvedValue({ shuffle: false, repeat: 'track' });
-    render(<SpotifyModes />);
-    const repeat = must(screen.getAllByRole('button')[1], 'repeat');
-    await waitFor(() => expect(repeat).toHaveAttribute('aria-pressed', 'true'));
-    await userEvent.click(repeat);
-    expect(setSpotifyRepeat).toHaveBeenCalledWith('off', undefined);
   });
 
   it('keeps a tap when a poll that left before it answers late', async () => {

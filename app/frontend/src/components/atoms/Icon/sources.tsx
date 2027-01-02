@@ -20,14 +20,9 @@ const spotify = (disc: string, waves: string): IconSpec => ({
 });
 
 export const sourcesIcons = {
-  // Spotify's mark in the colours of where it stands: its own green and black, white on
-  // the home page's green tile, and green with white waves in the menu. React Native draws
-  // no CSS variables, so each is a mark of its own.
+  // Spotify's mark in its own green and black. React Native draws no CSS variables, so a
+  // mark in other colours would be one of its own.
   spotifyMark: spotify('#1db954', '#000'),
-  spotifyOnGreen: spotify('#fff', '#1db954'),
-  spotifyInMenu: spotify('#1ed760', '#fff'),
-  // The same without its colour, in the menu's other rows: iOS has no greyscale filter.
-  spotifyGrey: spotify('#a7a7a7', '#fff'),
   // TuneIn's own logo, in the colour around it.
   tuneinMark: {
     svg: { className: 'tunein-logo', viewBox: '56 56 200 88', fill: 'currentColor' },

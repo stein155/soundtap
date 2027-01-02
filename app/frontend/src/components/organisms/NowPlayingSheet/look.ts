@@ -86,7 +86,6 @@ export const np = StyleSheet.create({
   },
   head: { ...asDiv, flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   titles: { ...asDiv, flexGrow: 1, flexShrink: 1, flexBasis: '0%', minWidth: 0 },
-  like: { marginTop: -4, marginRight: -10 },
   eyebrow: {
     ...asTextBlock,
     ...noWrap,
@@ -187,6 +186,8 @@ export const np = StyleSheet.create({
     cursor: 'pointer',
   },
   modeOn: { opacity: 1 },
+  // The place of a mode what plays does not have, so the row stays centred.
+  modeGap: { width: 44, height: 44 },
   // The dot says on without leaning on the contrast alone.
   dot: {
     position: 'absolute',

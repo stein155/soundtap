@@ -192,7 +192,7 @@ export interface SpotifyModes {
   repeat: SpotifyRepeat;
 }
 
-// Shuffle and repeat as the Spotify session has them, whoever set them.
+// Shuffle as the Spotify session has it, whoever set it; repeat is always off.
 export async function spotifyModes(speaker?: string): Promise<SpotifyModes> {
   const p = await getJSON<Partial<SpotifyModes>>('/api/spotify/player', speaker);
   return { shuffle: p.shuffle ?? false, repeat: p.repeat ?? 'off' };
@@ -200,23 +200,6 @@ export async function spotifyModes(speaker?: string): Promise<SpotifyModes> {
 
 export async function setSpotifyShuffle(on: boolean, speaker?: string): Promise<unknown> {
   return send('/api/spotify/shuffle', 'POST', { on }, speaker);
-}
-
-export async function setSpotifyRepeat(mode: SpotifyRepeat, speaker?: string): Promise<unknown> {
-  return send('/api/spotify/repeat', 'POST', { mode }, speaker);
-}
-
-export interface SpotifyLiked {
-  available: boolean; // false for what cannot be liked: an episode, or nothing yet
-  liked: boolean;
-}
-
-export async function spotifyLiked(speaker?: string): Promise<SpotifyLiked> {
-  return getJSON<SpotifyLiked>('/api/spotify/liked', speaker);
-}
-
-export async function setSpotifyLiked(on: boolean, speaker?: string): Promise<unknown> {
-  return send('/api/spotify/liked', 'POST', { on }, speaker);
 }
 
 export interface TrackPosition {

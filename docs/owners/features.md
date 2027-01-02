@@ -13,8 +13,8 @@ tick per speaker, are in [what we tested](../hardware/tested.md).
 | **Feature** | | | | | **Note** |
 | Web app and JSON API | Yes | Yes | Yes | Yes | |
 | Internet radio (TuneIn, Radio Browser, your own links) | Yes | Yes | Yes | Yes | |
-| Podcasts | Yes | Yes | Yes | Yes | Any show with a public feed: follow it, go on where you were on any speaker, and hold a preset while it plays to keep the show there. Spotify's own podcasts are under Spotify |
-| Spotify Connect | Yes | Yes | Yes | Yes | Needs Spotify Premium. Search, your playlists, liked songs and the podcasts you follow on the speaker's page |
+| Podcasts | Yes | Yes | Yes | Yes | Any show with a public feed: follow it, go on where you were on any speaker, and hold a preset while it plays to keep the show there |
+| Spotify Connect | Yes | Yes | Yes | Yes | Needs Spotify Premium and a key of your own. Find music in the Spotify app; its playlists and albums can go on presets and in scenes |
 | AirPlay 2 | Yes | Yes | Yes | Yes | |
 | Apple Home | Yes | Yes | Yes | Yes | As an AirPlay speaker, with volume |
 | Bluetooth | Yes | No | Yes | Yes | ST300: picked over the processor link. One phone at a time: a second paired phone that connects takes over and the first is disconnected |

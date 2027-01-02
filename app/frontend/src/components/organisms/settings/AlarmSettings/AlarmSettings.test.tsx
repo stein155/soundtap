@@ -166,12 +166,11 @@ describe('Alarms', () => {
     expect(await screen.findByRole('button', { name: /^What/u })).toBeInTheDocument();
   });
 
-  it('offers Spotify only where the speaker plays it', async () => {
+  it('finds in TuneIn, not in Spotify', async () => {
     show();
     await press(/^7:00/u);
     await press(/^What/u);
     expect(screen.getByRole('button', { name: 'TuneIn' })).toBeInTheDocument();
-    await waitFor(() => expect(spotifyStatus).toHaveBeenCalledWith('kitchen'));
     expect(screen.queryByRole('button', { name: 'Spotify' })).toBeNull();
   });
 

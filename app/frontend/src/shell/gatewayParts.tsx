@@ -104,7 +104,6 @@ export function stillThere(
 const nothing = () => undefined;
 const nowhere = {
   onRecent: nothing,
-  onSpotify: nothing,
   onTuneIn: nothing,
   onPodcasts: nothing,
   onMediaServers: nothing,
@@ -128,8 +127,6 @@ export function HomeSkeleton(): ReactElement {
         recent={[]}
         recentLoading
         speaker=""
-        speakerName=""
-        spotifyReady={null}
         onPlayRecent={nothing}
         onRemoveRecent={nothing}
         onAllRecent={nothing}

@@ -13,7 +13,7 @@ import type { Room } from './useRooms';
 import { useI18n } from '../lib/i18n';
 import type { Block, Notify, ReportFailure } from './useErrorReporter';
 import type { SelectedRoom } from './useSelectedRoom';
-import type { PlaySpotify } from './useSpotifyLibrary';
+import type { PlaySpotify } from '../lib/spotify';
 import { useSettling, type PlaybackContext } from './playback/context';
 import { presetStores, type PresetStores } from './playback/presets';
 import { sceneStarter, type SceneRef } from './playback/scenes';

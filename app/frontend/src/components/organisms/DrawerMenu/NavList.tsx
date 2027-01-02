@@ -11,14 +11,12 @@ import { color } from '../../../ui/tokens';
 import { m } from './look';
 
 // The main pages the menu goes to, besides the start page (Just for You).
-export type DrawerPage =
-  'spotify' | 'tunein' | 'podcasts' | 'mediaservers' | 'addSpeaker' | 'settings';
+export type DrawerPage = 'tunein' | 'podcasts' | 'mediaservers' | 'addSpeaker' | 'settings';
 
 export interface NavTargets {
   // The main page showing: the start page unless a source or the settings are open.
   readonly at?: DrawerPage | undefined;
   readonly onRecent: () => void;
-  readonly onSpotify: () => void;
   readonly onTuneIn: () => void;
   readonly onPodcasts: () => void;
   // The DLNA/UPnP servers on the network, a source like the others.
@@ -144,7 +142,6 @@ export function NavList({
   variant = 'drawer',
   pick = runNow,
   onRecent,
-  onSpotify,
   onTuneIn,
   onPodcasts,
   onMediaServers,
@@ -160,17 +157,6 @@ export function NavList({
     <>
       <Row {...row} icon={<Icon.clock {...mark()} />} active={!at} onPress={() => pick(onRecent)}>
         {t('justForYou')}
-      </Row>
-      <Row
-        {...row}
-        icon={
-          at === 'spotify' ? <Icon.spotifyInMenu {...mark()} /> : <Icon.spotifyGrey {...mark()} />
-        }
-        source="#1ed760"
-        active={at === 'spotify'}
-        onPress={() => pick(onSpotify)}
-      >
-        Spotify
       </Row>
       <Row
         {...row}

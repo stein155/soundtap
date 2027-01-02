@@ -18,7 +18,7 @@ import type {
   VersionInfo,
 } from '../lib/types';
 import type { RecentItem } from '../lib/recent';
-import type { SpotifyPlaylist, SpotifyStatus, SpotifyTrack } from '../lib/spotify';
+import type { SpotifyStatus } from '../lib/spotify';
 
 export const room = (over: Partial<Room> = {}): Room => ({
   id: 'kitchen',
@@ -137,19 +137,6 @@ export const spotifyStatus = (over: Partial<SpotifyStatus> = {}): SpotifyStatus 
   reauthRequired: false,
   state: '',
   ...over,
-});
-
-export const spotifyPlaylist = (name: string): SpotifyPlaylist => ({
-  uri: `spotify:playlist:${name}`,
-  name,
-  total: 0,
-});
-
-export const spotifyTrack = (name: string): SpotifyTrack => ({
-  uri: `spotify:track:${name}`,
-  name,
-  artists: [],
-  durationMs: 0,
 });
 
 type Live = SelectedRoom['live'];

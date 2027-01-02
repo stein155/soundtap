@@ -81,9 +81,8 @@ describe('in forced colours', () => {
     const go = vi.fn();
     const menu = renderWithI18n(
       <NavList
-        at="spotify"
+        at="tunein"
         onRecent={go}
-        onSpotify={go}
         onTuneIn={go}
         onPodcasts={go}
         onMediaServers={go}

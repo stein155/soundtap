@@ -3,19 +3,18 @@
 
 import { useState, type ReactElement } from 'react';
 import { usePodcastsHere } from '../../../hooks/usePodcastsHere';
-import { useSpotifyReady } from '../../../hooks/useSpotifyReady';
 import { useI18n } from '../../../lib/i18n';
 import { podcastEntry } from '../../../lib/podcasts';
 import type { AlarmItem, Player } from '../../../lib/types';
 import { SetItem } from '../../molecules/SetItem';
 import { SheetModal } from '../../molecules/SheetModal';
 import { Podcasts } from '../Podcasts';
-import { SearchPick, type Service } from './SearchPick';
+import { SearchPick } from './SearchPick';
 
 const NOTHING: Player = { status: 'idle', station: null };
 
-// What an alarm or a scene plays that is on no preset: the rows that open TuneIn, Spotify and
-// the podcasts, where the speaker has them, and the page they open. Of a podcast it is the
+// What an alarm or a scene plays that is on no preset: the rows that open TuneIn and the
+// podcasts, where the speaker has them, and the page they open. Of a podcast it is the
 // newest episode not heard yet.
 export function useFindItem(
   speaker: string,
@@ -23,18 +22,16 @@ export function useFindItem(
 ): { rows: ReactElement; page: ReactElement } {
   const { t } = useI18n();
   // Whose page is open; it stays drawn while it closes.
-  const [search, setSearch] = useState<Service | 'podcasts'>('tunein');
+  const [search, setSearch] = useState<'tunein' | 'podcasts'>('tunein');
   const [open, setOpen] = useState(false);
-  const spotify = useSpotifyReady(speaker);
   const podcasts = usePodcastsHere(speaker);
-  const find = (service: Service | 'podcasts') => () => {
+  const find = (service: 'tunein' | 'podcasts') => () => {
     setSearch(service);
     setOpen(true);
   };
   const rows = (
     <>
       <SetItem icon="search" label="TuneIn" onPress={find('tunein')} />
-      {spotify && <SetItem icon="search" label="Spotify" onPress={find('spotify')} />}
       {podcasts && <SetItem icon="podcast" label={t('podTitle')} onPress={find('podcasts')} />}
     </>
   );
@@ -54,7 +51,7 @@ export function useFindItem(
               onPick={(show) => pick(podcastEntry(show, 'new'))}
             />
           );
-        return <SearchPick service={search} speaker={speaker} onClose={close} onPick={pick} />;
+        return <SearchPick speaker={speaker} onClose={close} onPick={pick} />;
       }}
     </SheetModal>
   );

@@ -11,7 +11,6 @@ describe('DrawerMenu', () => {
     vi.useFakeTimers();
     const on = {
       onRecent: vi.fn(),
-      onSpotify: vi.fn(),
       onTuneIn: vi.fn(),
       onPodcasts: vi.fn(),
       onMediaServers: vi.fn(),
@@ -28,12 +27,12 @@ describe('DrawerMenu', () => {
     expect(on.onSettings).not.toHaveBeenCalled();
 
     fireEvent.click(view.getByText('Settings'));
-    fireEvent.click(view.getByText('Spotify'));
+    fireEvent.click(view.getByText('TuneIn'));
     act(() => {
       vi.advanceTimersByTime(500);
     });
     expect(on.onSettings).not.toHaveBeenCalled();
-    expect(on.onSpotify).toHaveBeenCalledTimes(1);
+    expect(on.onTuneIn).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 
@@ -42,7 +41,6 @@ describe('DrawerMenu', () => {
     vi.useFakeTimers();
     const on = {
       onRecent: vi.fn(),
-      onSpotify: vi.fn(),
       onTuneIn: vi.fn(),
       onPodcasts: vi.fn(),
       onMediaServers: vi.fn(),
@@ -65,11 +63,11 @@ describe('DrawerMenu', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }));
-    fireEvent.click(view.getByText('Spotify'));
+    fireEvent.click(view.getByText('TuneIn'));
     act(() => {
       vi.advanceTimersByTime(0);
     });
-    expect(on.onSpotify).toHaveBeenCalledTimes(1);
+    expect(on.onTuneIn).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -77,7 +75,6 @@ describe('DrawerMenu', () => {
   it('marks the row of the page on screen, Settings and the media servers included', () => {
     const on = {
       onRecent: vi.fn(),
-      onSpotify: vi.fn(),
       onTuneIn: vi.fn(),
       onPodcasts: vi.fn(),
       onMediaServers: vi.fn(),

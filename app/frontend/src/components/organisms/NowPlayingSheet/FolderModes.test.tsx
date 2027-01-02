@@ -31,7 +31,7 @@ describe('a media-server folder', () => {
     );
     await waitFor(() => expect(upnpModes).toHaveBeenCalledWith('a'));
     const [shuffle, repeat] = screen.getAllByRole('button');
-    expect(screen.getAllByRole('button')).toHaveLength(2); // no + for a folder
+    expect(screen.getAllByRole('button')).toHaveLength(2);
     await userEvent.click(must(shuffle, 'shuffle'));
     expect(setUPnPShuffle).toHaveBeenCalledWith(true, 'a');
     await userEvent.click(must(repeat, 'repeat'));

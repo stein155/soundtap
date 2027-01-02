@@ -9,16 +9,14 @@ import { SheetModal } from '../../molecules/SheetModal';
 import { CustomStation } from '../settings/CustomStation';
 import { TopBar } from '../TopBar';
 import { TuneInResults } from '../TuneInResults';
-import { SpotifyLibrary } from '../SpotifyLibrary';
 import { sync } from '../../../ui/sync';
 import { useEscape } from '../../../hooks/useEscape';
 import { useTuneInBrowser } from '../../../hooks/useTuneInBrowser';
-import { useSpotifyLibrary, type PlaySpotify } from '../../../hooks/useSpotifyLibrary';
 import { useI18n } from '../../../lib/i18n';
 import type { Player, Station } from '../../../lib/types';
 import { LinkRow, SearchBox, type Focusable } from './parts';
 
-export type Service = 'tunein' | 'spotify';
+export type Service = 'tunein';
 // Which service the page opens on. `search` opens straight on the search field instead of the
 // service's page.
 export interface SearchMode {
@@ -37,9 +35,6 @@ interface Props {
   readonly onClose: () => void;
   readonly onPick: (station: Station) => void;
   readonly onHoldStation?: ((station: Station) => void) | undefined;
-  readonly onHoldSpotify?:
-    ((item: { uri: string; name: string; artwork?: string | undefined }) => void) | undefined;
-  readonly onPlaySpotify: PlaySpotify;
   // What the speaker plays, marked in the lists.
   readonly player: Player;
 }
@@ -48,20 +43,10 @@ const serviceOf = (mode: SearchMode): Service => mode.service ?? 'tunein';
 
 const BRANDS: Record<Service, { label: string; icon: IconName }> = {
   tunein: { label: 'TuneIn', icon: 'tuneinMark' },
-  spotify: { label: 'Spotify', icon: 'spotifyMark' },
 };
 
-// Where the page keeps its scroll position: one per level of whichever tree is open.
-function scrollKeyOf(
-  service: Service,
-  inSearch: boolean,
-  tunein: ReturnType<typeof useTuneInBrowser>,
-  spotify: ReturnType<typeof useSpotifyLibrary>
-): string {
-  if (service === 'spotify') {
-    const at = spotify.trail.map((p) => (p.kind === 'liked' ? 'liked' : p.uri)).join('>');
-    return `spotify|${inSearch ? 'search' : at}`;
-  }
+// Where the page keeps its scroll position: one per level of the tree.
+function scrollKeyOf(inSearch: boolean, tunein: ReturnType<typeof useTuneInBrowser>): string {
   return `tunein|${inSearch ? 'search' : tunein.trail.map((c) => c.path).join('>')}`;
 }
 
@@ -254,13 +239,11 @@ function ServiceBar({
   );
 }
 
-// Pick something to play, or to store on a preset: TuneIn or the Spotify library. Only a
-// preset can hold either, so only then the page offers the choice; otherwise it shows the
-// service it was opened for. A main page as in Stockholm: the top bar stays and names the
-// source, and the bars at the bottom stay under it. Playing something leaves the page where it
-// is, to pick another; the bars open the player. A tap on the search row brings the field
-// into the top bar with the keyboard. The back chevron walks back up whichever tree is open;
-// the menu and the phone's back leave the page.
+// Pick something to play, or to store on a preset, from TuneIn. A main page as in Stockholm:
+// the top bar stays and names the source, and the bars at the bottom stay under it. Playing
+// something leaves the page where it is, to pick another; the bars open the player. A tap on
+// the search row brings the field into the top bar with the keyboard. The back chevron walks
+// back up the tree; the menu and the phone's back leave the page.
 export function SearchSheet({
   mode,
   speaker,
@@ -269,34 +252,28 @@ export function SearchSheet({
   onClose,
   onPick,
   onHoldStation,
-  onHoldSpotify,
-  onPlaySpotify,
   player,
   picking = false,
 }: Props): ReactElement {
   const { t, lang } = useI18n();
   const { service, searching, input, leftSearch, openSearch, leaveSearch } = useOpening(mode);
-  const tunein = useTuneInBrowser(service === 'tunein', lang, true);
-  const spotify = useSpotifyLibrary(service === 'spotify', onHoldSpotify, onPlaySpotify, true);
+  const tunein = useTuneInBrowser(true, lang, true);
   // The page stays: the keyboard makes way for the bars, which say what starts.
   const pick = (station: Station) => {
     input.current?.blur();
     onPick(station);
   };
 
-  const browser = service === 'tunein' ? tunein : spotify;
-  const find = service === 'tunein' ? tunein : spotify.search;
-  // A Spotify page opened from the results covers the search; back returns to it.
-  const inSearch = searching && (service === 'tunein' || !spotify.canGoUp);
+  const inSearch = searching;
   const closeSearch = () => {
-    find.setQuery('');
+    tunein.setQuery('');
     leaveSearch();
   };
-  const up = inSearch ? closeSearch : wayUp(browser, picking ? onClose : undefined);
+  const up = inSearch ? closeSearch : wayUp(tunein, picking ? onClose : undefined);
   useEscape(true, up ?? onClose);
   return (
     <Sheet
-      scrollKey={scrollKeyOf(service, inSearch, tunein, spotify)}
+      scrollKey={scrollKeyOf(inSearch, tunein)}
       label={BRANDS[service].label}
       bar={
         <ServiceBar
@@ -310,38 +287,26 @@ export function SearchSheet({
             inSearch ? (
               <SearchField
                 input={input}
-                query={find.query}
-                setQuery={find.setQuery}
-                placeholder={t(
-                  service === 'tunein' ? 'searchPlaceholder' : 'spotifySearchPlaceholder'
-                )}
+                query={tunein.query}
+                setQuery={tunein.setQuery}
+                placeholder={t('searchPlaceholder')}
               />
             ) : undefined
           }
         />
       }
     >
-      {service === 'tunein' ? (
-        <TuneInPage
-          tunein={tunein}
-          inSearch={inSearch}
-          search={{ open: openSearch, takeFocus: leftSearch }}
-          speaker={speaker}
-          player={player}
-          onPick={pick}
-          onHold={onHoldStation}
-          onLeave={onClose}
-          picking={picking}
-        />
-      ) : (
-        <SpotifyLibrary
-          library={spotify}
-          player={player}
-          searching={inSearch}
-          picking={picking}
-          search={{ open: openSearch, takeFocus: leftSearch }}
-        />
-      )}
+      <TuneInPage
+        tunein={tunein}
+        inSearch={inSearch}
+        search={{ open: openSearch, takeFocus: leftSearch }}
+        speaker={speaker}
+        player={player}
+        onPick={pick}
+        onHold={onHoldStation}
+        onLeave={onClose}
+        picking={picking}
+      />
     </Sheet>
   );
 }
