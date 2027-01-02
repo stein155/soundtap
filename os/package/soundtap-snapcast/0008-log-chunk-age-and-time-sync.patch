@@ -1,0 +1,115 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Client: log chunk age and time sync every 10 s (probe)
+
+Test builds only. A follower that goes silent while its leader plays
+either got its audio too late or lost its time sync. One line every
+10 s under the log tag Probe names the youngest and oldest chunk age
+in that window (positive is late), the sync medians, the diff to the
+server, and how many chunks were dropped as too old, how many player
+callbacks found no chunk and how many hard syncs finished. Late audio
+shows as a climbing age with a steady diff; skew as a diff that jumps.
+
+Upstream: Not for submission
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+--- a/client/stream.cpp
++++ b/client/stream.cpp
+@@ -292,6 +292,29 @@
+ }
+ 
+ 
++// SoundTap probe (test builds only): one line every 10 s settles whether a follower's late
++// audio came late from the network (age climbs while the diff to the server holds) or from
++// a clock that moved (the diff jumps). Age: positive is late, in ms. Log tag "Probe".
++static constexpr time_t kProbeEvery = 10;
++
++void Stream::probe(chronos::usec::rep age, time_t now)
++{
++    probeMin_ = probeSeen_ ? std::min(probeMin_, age) : age;
++    probeMax_ = probeSeen_ ? std::max(probeMax_, age) : age;
++    probeSeen_ = true;
++    if (now - probeLast_ < kProbeEvery)
++        return;
++    if (probeLast_ != 0)
++        LOG(INFO, "Probe") << "age [ms] min " << probeMin_ / 1000. << " max " << probeMax_ / 1000. << ", median short " << shortMedian_ / 1000.
++                           << " long " << median_ / 1000. << ", diff to server [ms] "
++                           << TimeProvider::getInstance().getDiffToServer<cs::usec>().count() / 1000. << ", dropped " << probeDrops_ << ", empty "
++                           << probeEmpty_ << ", hard syncs " << probeSyncs_ << "\n";
++    probeLast_ = now;
++    probeSeen_ = false;
++    probeDrops_ = probeEmpty_ = probeSyncs_ = 0;
++}
++
++
+ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacTime, uint32_t frames)
+ {
+     if (outputBufferDacTime > bufferMs_.load())
+@@ -305,6 +328,7 @@
+     time_t now = time(nullptr);
+     if (!chunk_ && !chunks_.try_pop(chunk_))
+     {
++        ++probeEmpty_;
+         if (now != lastUpdate_)
+         {
+             lastUpdate_ = now;
+@@ -336,6 +360,7 @@
+         {
+             cs::nsec req_chunk_duration = cs::nsec(static_cast<cs::nsec::rep>(frames / format_.nsRate()));
+             cs::usec age = std::chrono::duration_cast<cs::usec>(TimeProvider::serverNow() - chunk_->start()) - bufferMs_.load() + outputBufferDacTime;
++            probe(age.count(), now);
+             // LOG(INFO, LOG_TAG) << "age: " << age.count() / 1000 << ", buffer: " <<
+             // std::chrono::duration_cast<chrono::milliseconds>(req_chunk_duration).count() << "\n";
+             if (age < -req_chunk_duration)
+@@ -356,6 +381,7 @@
+                     chunk_ = nullptr;
+                     while (chunks_.try_pop(chunk_))
+                     {
++                        ++probeDrops_;
+                         age = std::chrono::duration_cast<cs::usec>(TimeProvider::serverNow() - chunk_->start()) - bufferMs_.load() + outputBufferDacTime;
+                         LOG(DEBUG, LOG_TAG) << "age: " << age.count() / 1000 << ", requested chunk_duration: "
+                                             << std::chrono::duration_cast<std::chrono::milliseconds>(req_chunk_duration).count()
+@@ -393,6 +419,7 @@
+                     if (result)
+                     {
+                         hard_sync_ = false;
++                        ++probeSyncs_;
+                         resetBuffers();
+                     }
+                     return true;
+@@ -476,6 +503,7 @@
+         }
+ 
+         updateBuffers(age.count());
++        probe(age.count(), now);
+ 
+         // update median_ and shortMedian_ and print sync stats
+         if (now != lastUpdate_)
+--- a/client/stream.hpp
++++ b/client/stream.hpp
+@@ -108,6 +108,8 @@
+ 
+     void updateBuffers(chronos::usec::rep age);
+     void resetBuffers();
++    /// SoundTap probe: note a chunk's age, and log one line per kProbeEvery
++    void probe(chronos::usec::rep age, time_t now);
+     void setRealSampleRate(double sampleRate);
+ 
+     SampleFormat format_;
+@@ -137,6 +139,16 @@
+     int frame_delta_;
+     // int64_t next_us_;
+ 
++    /// SoundTap probe: since the last probe line, the youngest and oldest chunk age, the
++    /// chunks dropped as too old, the callbacks with no chunk and the hard syncs finished
++    time_t probeLast_ = 0;
++    bool probeSeen_ = false;
++    chronos::usec::rep probeMin_ = 0;
++    chronos::usec::rep probeMax_ = 0;
++    uint32_t probeDrops_ = 0;
++    uint32_t probeEmpty_ = 0;
++    uint32_t probeSyncs_ = 0;
++
+     mutable std::mutex mutex_;
+ 
+     bool hard_sync_;

@@ -300,7 +300,8 @@ func TestSnapclientArgsAnchorOrFollower(t *testing.T) {
 
 	want := []string{
 		"-n", "0", "snapclient", "--player", "file:filename=/run/soundtap/source.pcm",
-		"--sampleformat", "48000:16:*", "--mixer", "none", "--logsink", "stderr", "--logfilter", "*:warning",
+		"--sampleformat", "48000:16:*", "--mixer", "none", "--logsink", "stderr", "--logfilter",
+		"*:warning,Probe:info,Controller:info",
 		"--hostID", "soundtap-me", "tcp://192.168.1.20rm-rf:1704",
 	}
 	if got := snapclientArgs(server, "soundtap-me", sourceMultiroom); !slices.Equal(got, want) {

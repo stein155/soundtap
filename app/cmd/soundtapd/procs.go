@@ -454,14 +454,21 @@ func snapclientWanted(serverFile, source string, anchorWanted bool) bool {
 // Following another speaker, it writes that speaker's stream into the bus FIFO, which the
 // Mixer reads at audio.SampleRate. The channel field must be "*": snapclient 0.35 exits on
 // a number.
-func snapclientArgs(serverFile, id, source string) []string {
-	if id == "" {
-		id = "soundtap-local"
+func snapclientArgs(serverFile, hostID, source string) []string {
+	if hostID == "" {
+		hostID = "soundtap-local"
 	}
 
-	common := []string{"--mixer", "none", "--logsink", "stderr", "--logfilter", "*:warning", "--hostID", id}
+	host, logs := followedHost(serverFile, source), "*:warning"
+	if host != "" {
+		// Probe only: a follower logs its chunk age and time sync every 10 s (snapcast patch
+		// 0008, tag Probe) and its connects, reconnects and server settings (Controller).
+		logs += ",Probe:info,Controller:info"
+	}
 
-	if host := followedHost(serverFile, source); host != "" {
+	common := []string{"--mixer", "none", "--logsink", "stderr", "--logfilter", logs, "--hostID", hostID}
+
+	if host != "" {
 		follower := []string{
 			"-n", "0", snapclient, "--player", "file:filename=" + busPath(),
 			"--sampleformat", strconv.Itoa(audio.SampleRate) + ":16:*",
