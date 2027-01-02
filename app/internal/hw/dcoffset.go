@@ -143,17 +143,7 @@ func (d *DCOffset) Run(ctx context.Context, hooks DCOffsetHooks, log *slog.Logge
 
 	state := dcWatch{powered: hooks.Powered()}
 
-	ch1, err1 := openRaw(filepath.Join(dev, paOffset1Raw))
-	ch2, err2 := openRaw(filepath.Join(dev, paOffset2Raw))
-
-	defer ch1.close()
-	defer ch2.close()
-
-	err = errors.Join(err1, err2)
-	if err == nil {
-		err = d.poll(ctx, &state, ch1, ch2, hooks, log)
-	}
-
+	err = d.poll(ctx, &state, dev, hooks, log)
 	if err != nil {
 		log.Error("dcoffset: DC offset watch off after repeated read failures",
 			"attempts", dcOffsetReadFailLimit, "err", err)
@@ -161,16 +151,43 @@ func (d *DCOffset) Run(ctx context.Context, hooks DCOffsetHooks, log *slog.Logge
 	}
 }
 
-// poll judges a reading of both channels every d.every until the watch trips or ctx ends.
-func (d *DCOffset) poll(
-	ctx context.Context, state *dcWatch, ch1, ch2 *rawFile, hooks DCOffsetHooks, log *slog.Logger,
-) error {
+// poll judges a reading of both channels of the ADC at dev every d.every until the watch
+// trips or ctx ends. The channels stay open between reads. An open or a read that fails
+// counts towards dcOffsetReadFailLimit, and the next poll opens both afresh, as each read
+// did when it opened its own file.
+func (d *DCOffset) poll(ctx context.Context, state *dcWatch, dev string, hooks DCOffsetHooks, log *slog.Logger) error {
+	var ch1, ch2 *rawFile
+
+	drop := func() {
+		ch1.close()
+		ch2.close()
+
+		ch1, ch2 = nil, nil
+	}
+	defer drop()
+
 	return pollEvery(ctx, d.every, dcOffsetReadFailLimit, func() (bool, error) {
+		if ch1 == nil {
+			var err1, err2 error
+
+			ch1, err1 = openRaw(filepath.Join(dev, paOffset1Raw))
+			ch2, err2 = openRaw(filepath.Join(dev, paOffset2Raw))
+
+			openErr := errors.Join(err1, err2)
+			if openErr != nil {
+				drop()
+
+				return false, openErr
+			}
+		}
+
 		pa1, err1 := ch1.read()
 		pa2, err2 := ch2.read()
 
 		readErr := errors.Join(err1, err2)
 		if readErr != nil {
+			drop()
+
 			return false, readErr
 		}
 
