@@ -334,16 +334,24 @@ func runMediaDaemons(
 }
 
 // mediaNice is the niceness of the media daemons that feed the Mixer or the group but are
-// not on the path to the DAC: shairport, snapserver, the decoder (player.DecoderNice) and librespot
-// (librespotCommand). On the ST20's one CPU, a multiroom leader at full priority let
-// snapserver and ffmpeg take the CPU aplay needed, and aplay ran dry ("underrun!!!", heard
-// as a pop, 2026-11-24). All keep seconds of buffer behind them; aplay keeps a ring of a
-// few hundred milliseconds.
+// not on the path to the DAC: shairport, the decoder (player.DecoderNice) and librespot
+// (librespotCommand); snapserver runs a little above them (snapserverNice). On the ST20's one
+// CPU, a multiroom leader at full priority let snapserver and ffmpeg take the CPU aplay
+// needed, and aplay ran dry ("underrun!!!", heard as a pop, 2026-11-24). All keep seconds of
+// buffer behind them; aplay keeps a ring of a few hundred milliseconds.
 const mediaNice = "5"
+
+// snapserverNice is snapserver's niceness: below the Mixer and aplay, as mediaNice is, but above
+// the decoder and the other feeders. A leader streams to every listener in real time, so its
+// share is what the group plays on. At mediaNice, against soundtapd at 0 and ffmpeg at 5, a
+// Wireless Link leading three listeners gave snapserver about the 18 to 20 % it needs and no
+// more: any burst in soundtapd, a page load or a title refresh, cost every listener sound. At 2
+// (weight 655 against aplay's 1024) aplay still comes first.
+const snapserverNice = "2"
 
 // snapserverArgs is nice's command line for snapserver.
 func snapserverArgs(conf string) []string {
-	return []string{"-n", mediaNice, "snapserver", "-c", conf}
+	return []string{"-n", snapserverNice, "snapserver", "-c", conf}
 }
 
 // snapclientPoke tells the snapclient gate (RunWhileWanted) to look again whether it runs.
