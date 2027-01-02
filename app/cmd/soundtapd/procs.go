@@ -555,6 +555,11 @@ func removeSpotifyLogin(helper *rootd.Client, systemDir string) error {
 	return nil
 }
 
+// librespotDither is none: the default TPDF dither draws a random number and a square root
+// for every sample on the SoundTouch 20's single core, and the ALSA rate converter after it
+// computes every sample anew anyway.
+const librespotDither = "none"
+
 // librespotVolumeMax is the top of librespot's --initial-volume, a percentage.
 const librespotVolumeMax = 100
 
@@ -569,6 +574,7 @@ func librespotArgs(account spotifyAccount, name string, volume int) []string {
 		"--bitrate", "320", "--disable-audio-cache", "--cache", account.dir + "/cache",
 		"--system-cache", account.systemDir, "--emit-sink-events",
 		"--onevent", "/opt/soundtap/spotify-source.sh",
+		"--dither", librespotDither,
 	}
 }
 
