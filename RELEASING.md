@@ -857,7 +857,15 @@ an alpha. It takes a cell only as `n/a`, as a pass that starts with its build an
 (`1.0.0 sha256:1a2b3c4d 2026-12-30`), or as a row not tested in this form:
 `not tested for 1.0.0, accepted 2026-12-29: <reason>. Risk: <risk>`, which names the release or
 its line (`1.0` for every 1.0.x); the soak's memory row instead gives its figures, as a pass or,
-for 1.0.0 only, accepted ([Route to public](#route-to-public), step 2). Any other cell, `open`
+for 1.0.0 only, accepted ([Route to public](#route-to-public), step 2).
+For 1.0.0 only, two rows may hold a cell accepted with a known limit, the soak's memory row and
+the group on the FLAC stream (D.6): `accepted for 1.0.0, <date>: <reason>. Risk: <risk>`. The
+memory row's reason gives the build and the three figures; the D.6 row's reason gives the build
+with the date of the run (`1.0.0 sha256:1a2b3c4d 2027-01-02`) and the losses measured (`lost 0.1
+to 3.3 s about every 48 s`), and the known limits of the release's CHANGELOG section, which are
+the release notes', name the model (`A group led by a Wireless Link ... can drop out`). Such a
+cell is never a pass: the approval lists it as `ACCEPTED`, and [what we tested](docs/hardware/tested.md)
+gives it no tick. Any other accepted cell is open. Any other cell, `open`
 included, and a not-tested cell without the release, the date, the reason or the risk refuse the release. A not-tested cell is
 no pass: the approval prints the checks as passed except those cells, each listed as
 `NOT TESTED` with its reason and risk, and a report's check covers only what was run. For 1.0.0
@@ -873,7 +881,7 @@ passed. These checks are never accepted, only passed: `read-only-preflight`,
 `warm-reboots-3`, `slot-persistence`, `bootcount-rollback`, `usb-recovery`, `security` and
 `soak-12h` (`NEVER_ACCEPTED` in `release_approval.py`). `soak-12h` covers the restarts, the failed
 checks, the number of memory readings and the 36 MiB; the other two memory figures are the
-checklist's memory row, the one row whose cell may be accepted, for 1.0.0 only
+checklist's memory row, one of the two rows whose cell may be accepted, for 1.0.0 only
 ([Route to public](#route-to-public), step 2).
 
 The overview with a tick per speaker, [what we tested](docs/hardware/tested.md), is generated from the

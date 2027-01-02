@@ -62,6 +62,13 @@ class TestedPageTest(unittest.TestCase):
         titles = (("Reliability", (("Release soak, memory...", "Memory"),)),)
         # Accepted gets 🟡, a pass whose figures break a limit no tick, and the memory row is never n/a.
         self.assertEqual(tested_page.match(text, titles)["Release soak, memory..."], ["accepted", "open", "open", "open"])
+        group = ("accepted for 1.0.0, 2027-01-02: on 1.0.0 sha256:abcdef12 2027-01-02, every listener lost 0.1 to 1.5 s "
+                 "about every 48 s. Risk: a group it leads drops out")
+        text = CHECKLIST.split("| A row")[0] + f"| Multiroom on the FLAC stream (section D.6): x | {group} | n/a | {group} | open |\n"
+        titles = (("Multiroom", (("Multiroom on the FLAC stream...", "Group on FLAC"),)),)
+        # The D.6 cell accepted for 1.0.0 gets 🟡 as the memory row's does; an accepted cell in another row stays open.
+        self.assertEqual(tested_page.match(text, titles)["Multiroom on the FLAC stream..."], ["accepted", "n/a", "accepted", "open"])
+        self.assertEqual(tested_page.ra.cell_state(group, "Spotify on two phones"), "open")
         page = tested_page.page(tested_page.ra.CHECKLIST.read_text(encoding="utf-8"))
         self.assertIn("🟡 accepted with a known limit, not counted as passed", page)
 
