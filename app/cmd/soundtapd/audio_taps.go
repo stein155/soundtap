@@ -342,7 +342,6 @@ type tapStalls struct {
 	lastOver          time.Time // its last crossing of tapLateAfter
 	standingPeak      int       // its largest backlog
 	standingBase      int       // where the pipe stood when it began
-	standingCounted   bool      // it counted as a stall of its own: no stall left it behind
 }
 
 // tapCounters are the counters a tapStalls adds to: the process-wide ones GET /api/health
@@ -381,11 +380,16 @@ func (s *tapStalls) floor(now time.Time, queued int) int {
 	return min(s.lowNow, s.lowBefore)
 }
 
-// observe takes one write at now: dropped bytes did not fit, queued bytes wait in the pipe
-// after it.
-func (s *tapStalls) observe(now time.Time, dropped, queued int) {
+// observe takes one write at now: written bytes went into the pipe, dropped bytes did not fit,
+// queued bytes wait in the pipe after it. What goes in behind more than tapLateAfter counts as
+// late, stall or not: a minute behind is a minute of late frames, not one stall's peak.
+func (s *tapStalls) observe(now time.Time, written, dropped, queued int) {
 	floor := s.floor(now, queued)
 	rise, over := s.duration(max(queued-floor, 0)), s.duration(queued) > tapLateAfter
+
+	if over {
+		s.count.late.Add(uint64(written / tapFrameBytes)) //nolint:gosec // written >= 0
+	}
 
 	if s.since.IsZero() {
 		switch {
@@ -424,11 +428,9 @@ func (s *tapStalls) observe(now time.Time, dropped, queued int) {
 // which begins with it if none stands.
 func (s *tapStalls) over(now time.Time, queued, floor int) {
 	if s.standing.IsZero() {
-		// A backlog a stall left behind is that stall's: it counted already, and its late frames.
+		// A backlog a stall left behind is that stall's: it counted already.
 		s.standing, s.standingPeak, s.standingBase = now, queued, floor
-		s.standingCounted = s.stallEnded.IsZero() || now.Sub(s.stallEnded) > 2*tapFloorWindow
-
-		if s.standingCounted {
+		if s.stallEnded.IsZero() || now.Sub(s.stallEnded) > 2*tapFloorWindow {
 			s.count.stalls.Add(1)
 		}
 
@@ -452,7 +454,6 @@ func (s *tapStalls) stop(now time.Time) {
 		return
 	}
 
-	s.count.late.Add(uint64(s.peak / tapFrameBytes)) //nolint:gosec // peak >= 0
 	s.log.Warn("multiroom tap stall", "lasted", s.high.Sub(s.since).Round(time.Millisecond),
 		"late", s.duration(s.peak).Round(time.Millisecond), "dropped", s.duration(s.dropped).Round(time.Millisecond))
 	s.since, s.dropped, s.peak, s.stallEnded = time.Time{}, 0, 0, now
@@ -462,10 +463,6 @@ func (s *tapStalls) stop(now time.Time) {
 func (s *tapStalls) endStanding() {
 	if s.standing.IsZero() {
 		return
-	}
-
-	if s.standingCounted {
-		s.count.late.Add(uint64(s.standingPeak / tapFrameBytes)) //nolint:gosec // peak >= 0
 	}
 
 	s.log.Warn("multiroom tap stall", "lasted", s.lastOver.Sub(s.standing).Round(time.Millisecond),
@@ -500,6 +497,7 @@ func (s *tapStalls) finish() {
 // followers hear a hole.
 func writeTap(fd int, p []byte, stalls *tapStalls) {
 	n, _ := syscall.Write(fd, p)
+	n = max(n, 0)
 	queued, _ := pipeQueued(uintptr(fd))
-	stalls.observe(time.Now(), len(p)-max(n, 0), queued)
+	stalls.observe(time.Now(), n, len(p)-n, queued)
 }

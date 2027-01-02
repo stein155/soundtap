@@ -39,8 +39,9 @@ var (
 	// TapDroppedFrames counts the frames the tap's full pipe had no room for: audio the
 	// followers never got.
 	TapDroppedFrames atomic.Uint64
-	// TapLateFrames counts each stall's largest backlog in frames: audio the followers got
-	// late, or that snapserver dropped to catch up.
+	// TapLateFrames counts the frames the tap wrote while more than tapLateAfter already
+	// waited in the pipe: audio the followers got late, or that snapserver dropped to catch
+	// up. A minute behind counts a minute of frames, however many stalls it was.
 	TapLateFrames atomic.Uint64
 )
 

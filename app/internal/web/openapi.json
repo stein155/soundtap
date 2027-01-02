@@ -8066,7 +8066,7 @@
               },
               "tapLateFrames": {
                 "type": "integer",
-                "description": "Each tap stall's largest backlog, in frames: audio the followers got late, or that snapserver dropped to catch up."
+                "description": "Frames the multiroom tap wrote while more than 250 ms already waited in its pipe: audio the followers got late, or that snapserver dropped to catch up. A minute behind counts a minute of frames."
               }
             },
             "required": [

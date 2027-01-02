@@ -33,6 +33,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   hand, instead of playing the first few blocks, stopping and starting again up to four
   times.
 
+### Changed
+
+- Health: `tapLateFrames` now counts every frame a group's leader passed on while more than
+  250 ms already waited for the other speakers, instead of only each stall's largest backlog.
+  A minute behind now shows as a minute of frames, not as one peak.
+
 ## [v1.0.0] - 2027-01-02
 
 ### What this release is
