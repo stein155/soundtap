@@ -56,6 +56,11 @@ func procEnv() map[string][]string {
 		librespotBin: {
 			"SOUNDTAP_SPOTIFY_CTL=" + spotify.CtlAddr, "SOUNDTAP_SPOTIFY_BOUNDARY=1",
 			"SOUNDTAP_SPOTIFY_DISCOVERY=/run/soundtap/spotify",
+			// Probe only: the player's loads, the file downloads and the queue, to see why a
+			// natural track end sometimes loads cold. The targets left at warn print user
+			// names, device or session ids, or context URIs at debug.
+			"RUST_LOG=librespot=warn,librespot_playback::player=info,librespot_audio::fetch=debug," +
+				"librespot_connect::state=debug,librespot_connect::state::context=warn",
 		},
 	}
 }
