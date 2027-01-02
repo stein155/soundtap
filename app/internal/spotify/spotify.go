@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 SoundTap contributors
 
-// Package spotify gives soundtapd Spotify search, browsing and playback through the
-// Spotify Connect session librespot already holds. There is no second login and no
-// developer app: librespot (patched, see os/package/soundtap-librespot) serves a
-// loopback control API, and this package turns what it returns into SoundTap's own
-// models. Nothing here ever hands a credential or token to a browser.
+// Package spotify gives soundtapd Spotify playback through the Spotify Connect session
+// librespot holds, and the hand-over of the sound card to Soloist (Card). There is no
+// second login and no developer app: librespot (patched, see os/package/soundtap-librespot)
+// serves a loopback control API, and this package turns what it returns into SoundTap's
+// own models. Nothing here ever hands a credential or token to a browser.
 //
 //nolint:revive // max-public-structs: the package's models are the API types internal/web serves
 package spotify
