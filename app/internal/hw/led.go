@@ -422,9 +422,7 @@ func (s *startup) shown(link Link, now time.Time) Link {
 // through the start-up, until someone wakes the speaker or picks a source. From then on the
 // lamps show what it plays, even before it has joined.
 func (s *startup) waving(standby bool) bool {
-	if !standby {
-		s.woken = true
-	}
+	s.woken = s.woken || !standby
 
 	return !s.over && !s.woken
 }
