@@ -970,26 +970,29 @@ func TestLogHealthWindowThinsCleanPlayback(t *testing.T) {
 	}
 }
 
-// A follower counts the blocks of a window it played without the leader's sound, from the
-// source: a muted follower mixes zeros all along and counts nothing. A window without any
-// sound is a group that does not play, and another source's silence is not a follower's.
+// A follower counts the blocks of a window it played without sound while its leader plays,
+// from the source: a muted follower mixes zeros all along and counts nothing. A window
+// silent all through counts in full, a paused leader's counts nothing, and another
+// source's silence is not a follower's.
 func TestFollowerSilenceCountsTheHoles(t *testing.T) {
 	t.Parallel()
 
 	for _, row := range []struct {
 		name          string
 		owner         string
+		plays         bool
 		mixed, source uint64
 		want          uint64
 	}{
-		{"clean, muted or not", sourceMultiroom, 500, 500, 0},
-		{"holes of 2.4 s", sourceMultiroom, 500, 380, 120},
-		{"a source block ahead", sourceMultiroom, 500, 501, 0},
-		{"the group does not play", sourceMultiroom, 500, 0, 0},
-		{"another source", "TUNEIN", 500, 380, 0},
-		{"nothing owns", "", 500, 380, 0},
+		{"clean, muted or not", sourceMultiroom, true, 500, 500, 0},
+		{"holes of 2.4 s", sourceMultiroom, true, 500, 380, 120},
+		{"silent all through", sourceMultiroom, true, 500, 0, 500},
+		{"a source block ahead", sourceMultiroom, true, 500, 501, 0},
+		{"the leader pauses", sourceMultiroom, false, 500, 0, 0},
+		{"another source", "TUNEIN", true, 500, 380, 0},
+		{"nothing owns", "", true, 500, 380, 0},
 	} {
-		if got := followerSilence(row.owner, row.mixed, row.source); got != row.want {
+		if got := followerSilence(row.owner, row.plays, row.mixed, row.source); got != row.want {
 			t.Errorf("%s: got %d, want %d", row.name, got, row.want)
 		}
 	}
