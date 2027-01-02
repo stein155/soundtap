@@ -1391,6 +1391,32 @@ func TestResampleFilterRowsFitAndHaveUnityGain(t *testing.T) {
 	}
 }
 
+// firPair is the filter sum of each channel, tap by tap, for every row and for windows of
+// full-scale and mixed samples.
+func TestFirPairIsTheFilterSum(t *testing.T) {
+	t.Parallel()
+
+	var left, right [resampleTaps]int16
+	for tap := range left {
+		left[tap] = int16(int32(tap*2731%65536) - 32768)
+		right[tap] = []int16{math.MaxInt16, math.MinInt16}[tap%2]
+	}
+
+	for _, rate := range []int64{46875, 44100} {
+		for phase, row := range newResampleFilter(rate).coefs {
+			var wantLeft, wantRight int32
+			for tap, c := range row {
+				wantLeft += int32(c) * int32(left[tap])
+				wantRight += int32(c) * int32(right[tap])
+			}
+
+			if gotLeft, gotRight := firPair(&row, left[:], right[:]); gotLeft != wantLeft || gotRight != wantRight {
+				t.Fatalf("rate %d phase %d: %d, %d, want %d, %d", rate, phase, gotLeft, gotRight, wantLeft, wantRight)
+			}
+		}
+	}
+}
+
 // A block size is an accident of timing and must never reach the output.
 func TestResampleOutputIgnoresBlockSize(t *testing.T) {
 	t.Parallel()
@@ -2227,4 +2253,25 @@ func (m *Mixer) step(src []byte) []byte {
 	m.applyBass(out)
 
 	return out
+}
+
+// roundSample16 rounds and clamps as the bass shelf did with math.Round: halves away from
+// zero, and anything past the 16-bit range to its end.
+func TestRoundSample16MatchesMathRound(t *testing.T) {
+	t.Parallel()
+
+	reference := func(x float64) int16 {
+		return int16(max(math.MinInt16, min(math.MaxInt16, math.Round(x))))
+	}
+
+	values := []float64{0, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 0.49, -0.49, 32766.5, -32767.5, 32767.4, 40000, -40000}
+	for x := -33000.0; x <= 33000; x += 0.37 {
+		values = append(values, x)
+	}
+
+	for _, x := range values {
+		if got, want := roundSample16(x), reference(x); got != want {
+			t.Fatalf("roundSample16(%v) = %d, want %d", x, got, want)
+		}
+	}
 }

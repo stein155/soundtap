@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/godbus/dbus/v5"
+
 	"github.com/stein155/soundtap/app/internal/bluez"
 	"github.com/stein155/soundtap/app/internal/btctl"
 	"github.com/stein155/soundtap/app/internal/btout"
@@ -85,7 +87,7 @@ func bluetoothAgent(
 		},
 		PlayerStatus:   speaker.BluetoothStatusChanged,
 		PhoneChanged:   speaker.BluetoothPhoneChanged,
-		PhoneConnected: func() { btPhoneConnects.Add(1) },
+		PhoneConnected: btPhoneConnects.add,
 		Paired:         func() { goSafe("bt-paired", func() { runBTSource(ctx, "paired", log) }) },
 		LinkLost:       func() { recallLostPhone(ctx, speaker, &recalling, log) },
 		PhoneLeft: btstandby.WhenPhoneLeft(ctx, speaker,
@@ -220,13 +222,18 @@ func wireBluetoothPair(
 	if btPair != nil {
 		goSafe("bluetoothFollow", func() {
 			followBluetooth(ctx, speaker, btPhone{
-				pause:      func() error { return runBTCtl("pause") },
-				play:       func() error { return runBTCtl("play") },
-				disconnect: func() error { return runBTCtl("disconnect") },
-				heard:      btPhoneHeard.Load,
-				started:    btPhoneStarts.Load,
-				connected:  btPhoneConnects.Load,
-				asleep:     func() bool { return speaker.StatusSnapshot().Source == sourceStandby },
+				pause: func() error { return runBTCtl("pause") },
+				play:  func() error { return runBTCtl("play") },
+				disconnect: func(keep []dbus.ObjectPath) error {
+					cctx, cancel := context.WithTimeout(ctx, transportCommandTimeout)
+					defer cancel()
+
+					return agent.DropIdle(cctx, keep)
+				},
+				heard:     btPhoneHeard.Load,
+				started:   btPhoneStarts.Load,
+				connected: btPhoneConnects.counts,
+				asleep:    func() bool { return speaker.StatusSnapshot().Source == sourceStandby },
 			}, btIdleLink, log.With("comp", "bt-follow"))
 		})
 		speaker.OnBluetoothSelect(func() {

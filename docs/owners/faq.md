@@ -313,6 +313,11 @@ on a preset. The speaker sends what you search for to
 Spotify, with the account it is linked to. Spotify Connect on third-party speakers needs **Spotify
 Premium**.
 
+Spotify may not play for some accounts, mostly newer ones: the speaker connects, but no music
+plays. This comes from the account, not from the speaker. For those accounts Spotify refuses the
+music to [librespot](https://github.com/librespot-org/librespot/issues/1649), the open-source
+player SoundTap uses.
+
 On a skip, the speaker closes and reopens the Spotify audio stream so buffered sound from the
 previous track cannot come back. A track that ends by itself plays to the end, but fully
 gapless transitions (as on live albums) are not guaranteed. Audio already queued at the output

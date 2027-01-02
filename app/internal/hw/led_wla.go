@@ -233,6 +233,7 @@ func RunWLALEDs(ctx context.Context, status LampStatus, log *slog.Logger) {
 	)
 
 	changed := status.Changed()
+	boot := startup{since: time.Now()}
 
 	for {
 		select {
@@ -251,7 +252,9 @@ func RunWLALEDs(ctx context.Context, status LampStatus, log *slog.Logger) {
 
 		snapshot := status.StatusSnapshot()
 
-		next := wlaLEDPattern(&snapshot, link, !status.Up(), status.Updating(), status.Confirming())
+		shown := boot.shown(link, time.Now())
+
+		next := wlaLEDPattern(&snapshot, shown, !status.Up(), status.Updating(), status.Confirming())
 		if !haveLast || !sameWLALEDs(&next, &current) {
 			// A new pattern starts at its first step, not wherever the old one was:
 			// otherwise a lamp that has just been told to blink can begin dark for

@@ -474,6 +474,80 @@ func TestFollowVolumeSkipsSpotifysOwnLevel(t *testing.T) {
 	}
 }
 
+// A muted speaker hands librespot 0 while another device plays; librespot keeps it without
+// an event and reports it when a preset makes it active, long after the echo window. That
+// report is SoundTap's own level, not the app's: it must not become the stored volume.
+func TestEchoOfTheHeldLevelOutlastsTheWindow(t *testing.T) {
+	t.Parallel()
+
+	client := newTest(t, newCtl("connected", "", nil))
+	client.sendVolume(t.Context(), 0)
+
+	client.sentMu.Lock()
+	client.sent[0] = time.Now().Add(-time.Minute)
+	client.sentMu.Unlock()
+
+	for report := range 2 {
+		if !client.Echo(0) {
+			t.Fatalf("report %d of the muted 0 librespot holds counted as a change in the app", report+1)
+		}
+	}
+
+	if client.Echo(5) {
+		t.Fatal("a raise in the app counted as an echo")
+	}
+
+	client.NoteVolume(5)
+
+	if client.Echo(0) {
+		t.Fatal("a 0 chosen in the app after the raise counted as an echo")
+	}
+}
+
+// A level librespot never took is not held: muted at 0, the speaker unmutes while librespot
+// restarts and the POST fails, so librespot's later report of the 0 it kept is still an echo.
+func TestAFailedSendKeepsTheLevelBefore(t *testing.T) {
+	t.Parallel()
+
+	ctl := newCtl("starting", "", nil)
+	client := newTest(t, ctl)
+	client.StartVolume(0)
+	client.sendVolume(t.Context(), 30)
+
+	if !client.Echo(0) {
+		t.Fatal("the 0 librespot still holds counted as a change in the app after a failed send")
+	}
+
+	ctl.mu.Lock()
+	ctl.state = "connected"
+	ctl.mu.Unlock()
+	client.sendVolume(t.Context(), 30)
+
+	if client.Echo(0) {
+		t.Fatal("a 0 chosen in the app after librespot took 30 counted as an echo")
+	}
+}
+
+// librespot starts at the level heard; its report of that level is SoundTap's own too.
+func TestStartVolumeIsHeld(t *testing.T) {
+	t.Parallel()
+
+	client := New()
+	if got := client.StartVolume(0); got != 0 {
+		t.Fatalf("StartVolume(0) = %d", got)
+	}
+
+	if !client.Echo(0) {
+		t.Fatal("librespot's start level counted as a change in the app")
+	}
+
+	client.NoteVolume(3)
+
+	if client.Echo(0) {
+		t.Fatal("a 0 chosen in the app counted as an echo")
+	}
+}
+
 func TestPlayingContextKeepsWhatAPresetCanHold(t *testing.T) {
 	t.Parallel()
 

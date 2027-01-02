@@ -34,6 +34,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/stein155/soundtap/app/internal/atomicjson"
@@ -49,6 +50,7 @@ import (
 	"github.com/stein155/soundtap/app/internal/osapi"
 	"github.com/stein155/soundtap/app/internal/panel"
 	"github.com/stein155/soundtap/app/internal/safego"
+	"github.com/stein155/soundtap/app/internal/safehttp"
 	"github.com/stein155/soundtap/app/internal/settings"
 	"github.com/stein155/soundtap/app/internal/speaker"
 	"github.com/stein155/soundtap/app/internal/speakerstate"
@@ -210,6 +212,9 @@ func run(opt options, serial string, log *slog.Logger) int {
 	prepareHome(opt.home, log)
 	// Before the audio side drives the amplifier: a park outlives a soundtapd restart.
 	amp.restorePark(log)
+
+	// Before the first https request, which would otherwise load them during play.
+	safego.Go("tls.roots", safehttp.WarmRoots)
 
 	keys := newSpeakerKeys(frontPanel, newDeviceConfirm(confirmTokenPath, web.ConfirmWindow))
 	runDaemon(opt, names, keys, amp, serial, log)
@@ -752,5 +757,21 @@ func persistPresetChange(presets *store.Store) func(int, *speaker.Preset) error 
 			Slot: slot, StationID: preset.StationID, Source: preset.Source, Type: preset.Type,
 			Location: preset.Location, Name: preset.Name, Logo: preset.Logo,
 		})
+	}
+}
+
+// leaderPlays is whether the leader this speaker follows said it plays, at the follower's
+// last look (multiroom SyncLeaderPower, every few seconds). A leader that stops answering
+// keeps its last answer: a follower cut off from a playing leader is a hole.
+//
+//nolint:gochecknoglobals // process-wide: the multiroom watch sets it, the health window reads it
+var leaderPlays atomic.Bool
+
+// noteLeaderPlay is the multiroom LeaderNow hook: it notes for followerSilence whether the
+// leader plays, and passes what it plays on to show.
+func noteLeaderPlay(show func(speaker.NowPlaying)) func(speaker.NowPlaying) {
+	return func(now speaker.NowPlaying) {
+		leaderPlays.Store(now.PlayStatus == playPlaying)
+		show(now)
 	}
 }

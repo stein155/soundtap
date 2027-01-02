@@ -32,6 +32,8 @@ type AudioHooks struct {
 	LeaderTrim func() time.Duration
 	// MultiroomActive switches the Mixer's copy for Snapcast.
 	MultiroomActive func(bool)
+	// MultiroomLeft says a listener left for good: taken out, forgotten or gone by itself.
+	MultiroomLeft func()
 	// SelectSource picks the source the arbiter grants the card to, for the one case the
 	// speaker changes its own source: joining or leaving another speaker's stream.
 	SelectSource func(context.Context, string) error
@@ -68,7 +70,7 @@ func (s *Server) AttachAudio(hooks AudioHooks) { //nolint:gocritic // hugeParam:
 	s.attached.Audio = hooks
 	s.sourceChanging, s.flushAudio, s.flushAudioWait = hooks.SourceChanging, hooks.Flush, hooks.FlushWait
 	s.channel, s.downstream, s.multiroomActive = hooks.Channel, hooks.Downstream, hooks.MultiroomActive
-	s.leaderTrim = hooks.LeaderTrim
+	s.leaderTrim, s.multiroomLeft = hooks.LeaderTrim, hooks.MultiroomLeft
 	s.selectSource, s.leaderLive = hooks.SelectSource, hooks.LeaderLive
 	s.leaderNow, s.selfAddress = hooks.LeaderNow, hooks.SelfAddress
 	s.restartSnapclient, s.wantAnchor = hooks.RestartSnapclient, hooks.WantAnchor

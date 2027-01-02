@@ -15,8 +15,8 @@ apart.
 
 NVD gives a CVE its CPEs only once it has analysed it, so a CVE it has not analysed yet never
 matches a CPE, whatever its score. Each package is therefore also looked up by its name (the
-CPE's product, or KEYWORDS), and the CVEs found that NVD has not analysed yet count like the
-others: open at MIN_SCORE or more, by the score their CNA gave, or without a score, unless
+CPE's product, or each name in KEYWORDS), and the CVEs found that NVD has not analysed yet, or
+has deferred and will not analyse, count like the others: open at MIN_SCORE or more, by the score their CNA gave, or without a score, unless
 cleared. A name also matches other products that mention it; those are cleared with a reason
 too, except the kernel CNA's records, which are the kernel's. The kernel's are only counted: it
 has thousands, judged by the kernel CNA's fix releases. Exits 1 when an open CVE scores
@@ -55,10 +55,12 @@ BACKOFF = 30
 RETRIED = (403, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524)
 HTTP_NOT_FOUND = 404
 ARGV_LENGTH = 2  # the program and the SBOM
-# NVD's states for a CVE it has not analysed yet; such a CVE has no CPE configuration.
-UNANALYSED = ("Received", "Awaiting Analysis", "Undergoing Analysis")
-# The name NVD's CVE texts use where it is not the CPE's product.
-KEYWORDS = {"linux_kernel": "Linux kernel", "dropbear_ssh": "Dropbear"}
+# NVD's states for a CVE it has not analysed yet, or has deferred (it will not analyse it): such
+# a CVE has no CPE configuration.
+UNANALYSED = ("Received", "Awaiting Analysis", "Undergoing Analysis", "Deferred")
+# The names NVD's CVE texts use where the CPE's product is not, or not the only, one.
+KEYWORDS = {"linux_kernel": ("Linux kernel",), "dropbear_ssh": ("Dropbear",), "dbus": ("dbus", "D-Bus"),
+            "libexpat": ("libexpat", "Expat")}
 KERNEL = "linux_kernel"
 # NVD's source id for the kernel CNA (cve@kernel.org). Its records are the kernel's alone; a
 # name like "iw" or "bluez" still finds them, and the kernel line counts them already.
@@ -147,14 +149,14 @@ def serious(cve: Json) -> bool:
     return s is None or s >= MIN_SCORE
 
 
-def keyword(cpe: str) -> str:
-    """Return the name to look the CPE's package up by in NVD's CVE texts."""
+def keywords(cpe: str) -> tuple[str, ...]:
+    """Return the names to look the CPE's package up by in NVD's CVE texts."""
     product = cpe.split(":")[4]
-    return KEYWORDS.get(product, product)
+    return KEYWORDS.get(product, (product,))
 
 
 def unanalysed(cve: Json) -> bool:
-    """Return whether NVD has not analysed the CVE yet, so that no CPE of it is known."""
+    """Return whether NVD has not analysed the CVE (yet), so that no CPE of it is known."""
     return cve.get("vulnStatus") in UNANALYSED and not cve.get("configurations")
 
 
@@ -216,8 +218,10 @@ def check(sbom: Json, get: Lookup = fetch, pause: float = 0.0, out: TextIO = sys
     for i, (cpe, (name, version, ref)) in enumerate(order):
         try:
             listed = cves(cpe, get, pause)
-            time.sleep(pause)
-            named = cves(keyword(cpe), get, pause) or []
+            named = {}
+            for spelling in keywords(cpe):
+                time.sleep(pause)
+                named |= {c["id"]: c for c in cves(spelling, get, pause) or []}
         except (urllib.error.URLError, OSError) as err:
             if isinstance(err, urllib.error.HTTPError) and err.code not in RETRIED:
                 raise
@@ -226,7 +230,7 @@ def check(sbom: Json, get: Lookup = fetch, pause: float = 0.0, out: TextIO = sys
             raise NvdUnreadableError(count) from err
         time.sleep(pause)
         known = {c["id"] for c in listed or []}
-        waiting = [c for c in named if unanalysed(c) and c["id"] not in known]
+        waiting = [c for c in named.values() if unanalysed(c) and c["id"] not in known]
         if cpe.split(":")[4] != KERNEL:
             waiting = [c for c in waiting if c.get("sourceIdentifier") != KERNEL_CNA]
         else:

@@ -99,12 +99,19 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   candidates a ping every 100 ms had gaps of 2.3 to 3.8 s during a scan; three scans while the
   radio played took 6.7 s each and the radio played on, its read-ahead bridging gaps of 3.0 and
   3.5 s; a network switched off was still listed 18.7 s later and gone at 36.7 s (open), and a WEP
-  one was still listed 36.7 s later, so a network that is gone can stay in the list for up to about
-  40 s; and some scans listed a network with the security it had before.
-  With the setup AP up the list from before it is returned. The list holds only what the last scan
-  heard, and the joined network: the table keeps older entries for the join, not for the list
-  (before, a joined ST20 returned the networks its join's scan had heard, however long ago, and
-  never a network that came up since).
+  one was still listed 36.7 s later, so a network that is gone could stay in the list for up to
+  about 40 s; and some scans listed a network with the security it had before.
+  With the setup AP up the list from before it is returned. The BCO's answer holds only what the
+  last scan heard, and the joined network: the table keeps older entries for the join, not for the
+  list (before, a joined ST20 returned the networks its join's scan had heard, however long ago,
+  and never a network that came up since). The driver hands those entries to the kernel's scan
+  cache, which keeps each one for 30 s after it was last handed over, and `iw dev wlan0 scan`,
+  which soundtapd reads for the list, prints that whole cache; soundtapd kept the strongest entry
+  per name, so an older one with the former security could win. That is where the 40 s and the
+  former security came from. Since 1.0.1 soundtapd drops every entry whose `last seen` is older
+  than the survey itself (plus 1 s), except the joined one, so the list holds what the survey
+  heard; when nothing is left, the list is empty rather than wpa_supplicant's older table.
+  wpa_supplicant still sees the whole cache for its choice.
 - `SET_PROFILE`: `ssid_len, ssid, security, key_len, key, 32 random bytes` from the SCM kernel for
   the SNonce, and with `BCOLINK_CAP_ROAM` a tail of `flags, bssid[6]` (1 this BSSID only, 2 this
   BSSID first, 4 roam within the SSID). Without the tail the app joins any BSSID and never roams.
@@ -122,7 +129,9 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   not completed, sent away) and the AP's IEEE status or reason code: of the first
   deauthentication or disassociation, as an access point often sends more than one (the bench
   access point: 15 from hostapd, then 2 within a second); one after the join ended, or before an
-  attempt's authentication went out, changes nothing. The driver reads `STATUS` once a second,
+  attempt's authentication went out, changes nothing; one that comes only after the next
+  attempt's Message 2 is read as that attempt's answer, a failed handshake with its reason (the
+  app does not read 802.11 sequence numbers, which could tell the two apart). The driver reads `STATUS` once a second,
   so until 2026-12-30 it saw the second frame's step and code (`step 8, code 2`), and soundtapd
   said `refused`. The driver passes it to
   wpa_supplicant as the connect result: the AP's own status for a refusal, 15 for a handshake that
@@ -132,9 +141,15 @@ and the BCO answers with the same `seq` and `type|0x80`, status first.
   at once, not after the five attempts that authentication and association get for a
   band-steering access point: the access point sent the station away after its Message 2 and
   before a Message 3 verified (hostapd does after four Messages 1, about 4 s, when the password is
-  wrong; the code is then its reason), or no verified Message 3 came by 7.5 s after `SET_PROFILE`
-  (`JOIN_REPORT_MS`), at least 1.5 s after the association when the app scanned first
-  (`HS_MIN_MS`, past an access point's first resend). wpa_supplicant (`ap_scan=1`) gives the
+  wrong; the code is then its reason), or after its Message 2 no verified Message 3 came by 7.5 s
+  after `SET_PROFILE` (`JOIN_REPORT_MS`), at least 1.5 s after the association when the app
+  scanned first (`HS_MIN_MS`, past an access point's first resend). With no Message 1 at all by
+  then, or with the keys of a verified Message 3 still waiting for room in the core's command
+  ring, the join ends at the same time as an association timeout, not a failed handshake: the
+  access point or the core did not answer, which says nothing about the password (until 1.0.1 it
+  was reported as a failed handshake, so soundtapd said `wrong_password`; now it says `refused`, as
+  for an association that is not answered). Sent away there, it
+  tries again, as when sent away before Message 1. wpa_supplicant (`ap_scan=1`) gives the
   connect 10 s, then disconnects, and the driver reads `STATUS` every second, so the result
   reaches it by about 9 s even after a scan of the app's own (5.4 s), when authentication and
   association are answered at once. The app scans only when wpa_supplicant's own scan just before

@@ -28,9 +28,10 @@ them under `counters` (the support bundle's resources section prints the same li
 | `installFailures` | firmware installs that were admitted and then failed (`app/internal/web/firmware`) |
 | `bcoFlashFailures` | failed flashes of the ST20's BCO image |
 | `bootConfirmRetries` | looks of the boot confirmation that found the boot not good yet ([ADR 0010](0010-ab-slots-boot-confirm-rollback.md)) |
-| `tapStalls` | stalls of snapserver's pipe reader the multiroom tap saw: over 250 ms waiting or a block dropped; each logs `multiroom tap stall` with its length |
+| `tapStalls` | stalls of snapserver's pipe reader the multiroom tap saw: over 250 ms waiting or a block dropped; each logs `multiroom tap stall` with its length. A backlog that stands in the pipe while snapserver keeps up counts once, however often the DAC's bursts push it past 250 ms: it logs `multiroom tap backlog` when it begins and its `multiroom tap stall` line a minute after it last went past 250 ms |
 | `tapDroppedFrames` | frames the tap's full pipe had no room for, which the followers never got |
-| `tapLateFrames` | each tap stall's largest backlog in frames, which the followers got late or snapserver dropped |
+| `tapLateFrames` | frames the tap wrote while more than 250 ms already waited in its pipe, which the followers got late or snapserver dropped; a minute behind counts a minute of frames, however many stalls it was |
+| `followerSilenceBlocks` | 20 ms blocks a speaker following a group played with no sound from the leader while the leader said it plays, counted from the source so a muted follower counts too; a paused or buffering leader adds nothing, a silent stretch in the music counts and shows in the leader's own silence too, a count that grows while the group plays is a fault |
 
 Every count but `soundtapdRestarts` starts over when soundtapd does; `sinceSeconds` says how long
 that is. Counting costs one atomic add and writes nothing to flash, so no file is added to

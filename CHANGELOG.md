@@ -7,6 +7,70 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+## [v1.0.1] - 2027-01-03
+
+### Security
+
+- A program on the speaker can no longer forge the answer to a question another program asks over the system's message bus (D-Bus), for example to accept a Bluetooth pairing that SoundTap would refuse, nor use up the real answer. The speaker carries D-Bus's upstream fixes (CVE-2026-143951 and CVE-2026-143952). This was a known limit of 1.0.0.
+- Only SoundTap and its Bluetooth audio service may now talk to Bluetooth on the speaker. Before, any program on it could, for example to pair a device.
+
+### Fixed
+
+- Bluetooth: a minute after the speaker left Bluetooth, the phone that was connected then is disconnected, also when a second phone connected in that minute. Before, the second phone kept the first one connected as well.
+- Spotify: two long songs in a row, such as two of six or seven minutes, now both play to their end. Before, the second could stop or be skipped, because the speaker held both songs whole in its small memory at the change of track.
+- SoundTouch 20: a join whose access point never sent the handshake's first message, or whose keys
+  the network card never took, no longer reports a wrong password: it ends as a timeout, which
+  the speaker reports as refused. This changes the network card's image, so the update on a
+  SoundTouch 20 takes longer.
+- The Wi-Fi list no longer shows a network that was switched off up to about 40 s ago, or a
+  network with the security it had before: it holds only what the scan just heard. This fixes the
+  first half of a known limit of 1.0.0 on the SoundTouch 20; playback from the network can still
+  pause briefly during the search.
+- SoundTouch 300: the remote's power-off no longer leaves the volume at the level the soundbar
+  reports on its way to standby, so the volume the app shows no longer jumps. This was a known
+  limit of 1.0.0.
+- Lamps: while the speaker starts, the SoundTouch 10 keeps its start-up wave going until it is
+  on its network or someone wakes it, and no model blinks the Wi-Fi lamp amber any more before
+  its first join has begun; a network still missing after a minute, and the setup network, show
+  amber as before. This was a known limit of 1.0.0, seen on the Wireless Link and the
+  SoundTouch 10.
+- Group: the speaker that leads a group no longer fills its log with *multiroom tap stall* lines, up to eleven a second, when some sound stays waiting on its way to the other speakers while they play on fine. The log could rotate twice in 8 minutes and lose its history. Such a wait now counts as one stall, with one line when it begins and one when it ends. A real stall still shows at once, with its length.
+- Group: a speaker that follows another no longer drops out, and goes silent for 10 to 20
+  seconds, when the leading speaker's Wi-Fi holds the sound up for 2 to 6 seconds. It now
+  waits up to 6 s instead of 2 s for the leading speaker's clock, and the sound catches up by
+  itself.
+- Group: when a following speaker reconnects, the leading speaker keeps sending the group's
+  sound and keeps its own sound delayed for 10 s, instead of stopping both until its next check
+  found the speaker back, which skipped and then repeated a moment of the leading speaker's own
+  sound. A speaker taken out of the group, or leaving it, is not waited for.
+- Group: after the leading speaker's Wi-Fi held the sound up, a following speaker's sound comes
+  back as soon as the network does. The leading speaker no longer first sends the sound that is
+  already too late to play, up to 2.4 s of it after a 3 s hold-up in a test, and the clock
+  messages that keep the speakers in step go ahead of the sound that waits.
+- Spotify: after a skip on a busy speaker the new track now starts once it has 300 ms in
+  hand, instead of playing the first few blocks, stopping and starting again up to four
+  times.
+- Spotify: a speaker muted while another device played no longer stores volume 0 when a preset
+  makes it Spotify's active device, so after a restart it no longer comes back unmuted at
+  volume 0. A restart of Spotify's player while muted no longer lifts the mute either.
+
+### Changed
+
+- Health: `tapLateFrames` now counts every frame a group's leader passed on while more than
+  250 ms already waited for the other speakers, instead of only each stall's largest backlog.
+  A minute behind now shows as a minute of frames, not as one peak.
+- Health: a speaker that follows a group now reports the 20 ms blocks it played without sound
+  while the leader plays as `followerSilenceBlocks`, also while it is muted, and also when a
+  whole 10 s went silent. Before, such holes were only in its log.
+- Spotify: a skip starts the next track sooner. Once the current track has played 10 seconds and
+  is fully downloaded, the speaker already loads the first seconds of the next one, and loads them
+  again when the queue, shuffle or autoplay changes what comes next. On a SoundTouch 20 a skip to a track not loaded ahead took 1.3 to 4.5 s, one
+  loaded ahead about 0.6 s.
+- Spotify and groups: a SoundTouch 20 spends less of its processor at a change of track and while
+  it leads a group. A change of track starts three small programs instead of about thirty, Spotify's
+  player no longer adds dither noise to its samples, and the group stream is encoded without
+  checking every frame again.
+
 ## [v1.0.0] - 2027-01-02
 
 ### What this release is

@@ -1,0 +1,35 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Client: wait 6 s for a time sync reply before reconnecting
+
+The time sync reply comes over the same TCP connection as the audio. A
+leader whose Wi-Fi uplink falls a second or two behind holds the reply
+up as long, and after 2 s the client gave up and reconnected. The audio
+would have caught up by itself; the reconnect cost the follower 10 to
+20 s of silence, as the client synced again and the leader switched its
+stream off and on. A time reply that waits 6 s marks a dead connection.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+--- a/client/controller.cpp
++++ b/client/controller.cpp
+@@ -340,10 +340,17 @@ void Controller::getNextMessage()
+ }
+ 
+ 
++/// How long a time sync request may wait for its reply before the client reconnects. The
++/// reply shares the TCP stream with the audio: a Wi-Fi uplink that falls a second or two
++/// behind holds it up as long, and a reconnect then costs the follower 10 s or more of
++/// silence, where the audio would have caught up by itself.
++static constexpr auto TIME_SYNC_TIMEOUT = 6s;
++
++
+ void Controller::sendTimeSyncMessage(int quick_syncs)
+ {
+     auto timeReq = std::make_shared<msg::Time>();
+-    clientConnection_->sendRequest<msg::Time>(timeReq, 2s,
++    clientConnection_->sendRequest<msg::Time>(timeReq, TIME_SYNC_TIMEOUT,
+                                               [this, quick_syncs](const boost::system::error_code& ec, const std::unique_ptr<msg::Time>& response) mutable
+     {
+         if (ec)

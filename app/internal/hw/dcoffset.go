@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -142,22 +143,56 @@ func (d *DCOffset) Run(ctx context.Context, hooks DCOffsetHooks, log *slog.Logge
 
 	state := dcWatch{powered: hooks.Powered()}
 
-	err = pollEvery(ctx, d.every, dcOffsetReadFailLimit, func() (bool, error) {
-		pa1, err1 := readRaw(filepath.Join(dev, paOffset1Raw))
-		pa2, err2 := readRaw(filepath.Join(dev, paOffset2Raw))
-
-		readErr := errors.Join(err1, err2)
-		if readErr != nil {
-			return false, readErr
-		}
-
-		return d.judge(&state, pa1, pa2, hooks, log), nil
-	}, func(error) {})
+	err = d.poll(ctx, &state, dev, hooks, log)
 	if err != nil {
 		log.Error("dcoffset: DC offset watch off after repeated read failures",
 			"attempts", dcOffsetReadFailLimit, "err", err)
 		hooks.Warn("DC offset watch off: the amplifier output ADC is unreadable")
 	}
+}
+
+// poll judges a reading of both channels of the ADC at dev every d.every until the watch
+// trips or ctx ends. The channels stay open between reads. An open or a read that fails
+// counts towards dcOffsetReadFailLimit, and the next poll opens both afresh, as each read
+// did when it opened its own file.
+func (d *DCOffset) poll(ctx context.Context, state *dcWatch, dev string, hooks DCOffsetHooks, log *slog.Logger) error {
+	var ch1, ch2 *rawFile
+
+	drop := func() {
+		ch1.close()
+		ch2.close()
+
+		ch1, ch2 = nil, nil
+	}
+	defer drop()
+
+	return pollEvery(ctx, d.every, dcOffsetReadFailLimit, func() (bool, error) {
+		if ch1 == nil {
+			var err1, err2 error
+
+			ch1, err1 = openRaw(filepath.Join(dev, paOffset1Raw))
+			ch2, err2 = openRaw(filepath.Join(dev, paOffset2Raw))
+
+			openErr := errors.Join(err1, err2)
+			if openErr != nil {
+				drop()
+
+				return false, openErr
+			}
+		}
+
+		pa1, err1 := ch1.read()
+		pa2, err2 := ch2.read()
+
+		readErr := errors.Join(err1, err2)
+		if readErr != nil {
+			drop()
+
+			return false, readErr
+		}
+
+		return d.judge(state, pa1, pa2, hooks, log), nil
+	}, func(error) {})
 }
 
 // dcWatch is Run's state between reads.
@@ -264,17 +299,45 @@ func findADC(root string) (string, error) {
 	return "", fmt.Errorf("%w under %s", errNoADC, root)
 }
 
-// readRaw reads one IIO raw value.
-func readRaw(path string) (int, error) {
-	raw, err := os.ReadFile(path)
+// rawFile is one IIO raw value, open for as long as the watch runs. Opening and closing both
+// channels ten times a second was up to 8 % of soundtapd's processor on an ST20 leading a group
+// (2027-01-02); a read at offset 0 of the open file makes the driver convert afresh.
+type rawFile struct {
+	file *os.File
+	buf  [rawValueBytes]byte
+}
+
+// rawValueBytes holds any value a 12-bit ADC reports, with its newline.
+const rawValueBytes = 16
+
+// openRaw opens one IIO raw value for reading again and again.
+func openRaw(path string) (*rawFile, error) {
+	file, err := os.Open(path)
 	if err != nil {
-		return 0, fmt.Errorf("read %s: %w", path, err)
+		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 
-	v, err := strconv.Atoi(string(bytes.TrimSpace(raw)))
+	return &rawFile{file: file}, nil
+}
+
+// read reads the value now.
+func (r *rawFile) read() (int, error) {
+	n, err := r.file.ReadAt(r.buf[:], 0)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return 0, fmt.Errorf("read %s: %w", r.file.Name(), err)
+	}
+
+	v, err := strconv.Atoi(string(bytes.TrimSpace(r.buf[:n])))
 	if err != nil {
-		return 0, fmt.Errorf("read %s: %w", path, err)
+		return 0, fmt.Errorf("read %s: %w", r.file.Name(), err)
 	}
 
 	return v, nil
+}
+
+// close closes the file; a nil rawFile, one that never opened, is fine.
+func (r *rawFile) close() {
+	if r != nil {
+		_ = r.file.Close()
+	}
 }

@@ -7682,8 +7682,10 @@ export interface components {
                 tapStalls: number;
                 /** @description Frames the multiroom tap's full pipe had no room for: audio the followers never got. */
                 tapDroppedFrames: number;
-                /** @description Each tap stall's largest backlog, in frames: audio the followers got late, or that snapserver dropped to catch up. */
+                /** @description Frames the multiroom tap wrote while more than 250 ms already waited in its pipe: audio the followers got late, or that snapserver dropped to catch up. A minute behind counts a minute of frames. */
                 tapLateFrames: number;
+                /** @description 20 ms blocks this speaker played with no sound from the leader while it followed a group whose leader said it plays: the holes its listeners heard, also while it is muted. A paused or buffering leader adds nothing; a silent stretch in the music counts too, and shows in the leader's own silence as well. A count that grows while the group plays is a fault. */
+                followerSilenceBlocks: number;
             };
         };
         Checks: {

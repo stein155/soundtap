@@ -774,6 +774,36 @@ func TestClear(t *testing.T) {
 	}
 }
 
+// DropIdle disconnects the connected phones but those it is told to keep; an output and a
+// device without a link are left alone.
+func TestDropIdle(t *testing.T) {
+	t.Parallel()
+
+	idle, kept, out, gone := adapterPath+"/dev_A", adapterPath+"/dev_B", adapterPath+"/dev_C", adapterPath+"/dev_D"
+	fake := newFake(t,
+		device{path: idle, paired: true, trusted: true}, device{path: kept, paired: true, trusted: true},
+		device{path: out, paired: true, trusted: true}, device{path: gone, paired: true, trusted: true})
+	hooks := noHooks()
+	hooks.Output = func(device dbus.ObjectPath) bool { return device == out }
+	agent, _, ctx := startWith(t, fake, hooks)
+
+	fake.mu.Lock()
+	fake.connected[idle], fake.connected[kept], fake.connected[out] = true, true, true
+	fake.mu.Unlock()
+
+	err := agent.DropIdle(ctx, []dbus.ObjectPath{kept})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+
+	if !slices.Equal(fake.dropped, []dbus.ObjectPath{idle}) {
+		t.Fatalf("dropped %v, want only the idle phone", fake.dropped)
+	}
+}
+
 func TestPairWithoutBlueZ(t *testing.T) {
 	t.Parallel()
 
@@ -1069,9 +1099,10 @@ func TestPhoneStartedOnAReconnect(t *testing.T) {
 func TestPhoneConnectedOnAPhonesLink(t *testing.T) {
 	t.Parallel()
 
-	connects := 0
+	var connects []dbus.ObjectPath
+
 	hooks := noHooks()
-	hooks.PhoneConnected = func() { connects++ }
+	hooks.PhoneConnected = func(phone dbus.ObjectPath) { connects = append(connects, phone) }
 	hooks.Output = func(device dbus.ObjectPath) bool { return device == phoneB }
 	agent := New(slog.New(slog.DiscardHandler), func() string { return "" }, hooks)
 
@@ -1084,7 +1115,7 @@ func TestPhoneConnectedOnAPhonesLink(t *testing.T) {
 	link(phoneA, true)
 	link(phoneB, true)
 
-	if connects != 2 {
-		t.Fatalf("told %d connects, want 2", connects)
+	if !slices.Equal(connects, []dbus.ObjectPath{phoneA, phoneA}) {
+		t.Fatalf("told connects %v, want phone A twice", connects)
 	}
 }

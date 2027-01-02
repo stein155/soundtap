@@ -359,3 +359,67 @@ func TestModelDCOffsetFollowsStock(t *testing.T) {
 		}
 	}
 }
+
+// A channel that cannot be opened for a few polls, fewer than the limit, does not end the
+// watch: each poll opens it again, as each read did when it opened its own file.
+func TestDCOffsetOpensAgainAfterAFailedOpen(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		root, adc := fakeIIO(t)
+		monitor := testDCOffset(root)
+		path := filepath.Join(adc, paOffset1Raw)
+
+		err := os.Remove(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		ctx, cancel := context.WithTimeout(t.Context(), (dcOffsetReadFailLimit+5)*monitor.every)
+		defer cancel()
+
+		go func() {
+			time.Sleep((dcOffsetReadFailLimit-1)*monitor.every - monitor.every/2)
+			writeFile(t, path, strconv.Itoa(dcMid)+"\n")
+		}()
+
+		hooks := DCOffsetHooks{Powered: steady, Trip: func() {}, Warn: func(string) {}}
+
+		err = monitor.poll(ctx, &dcWatch{powered: false}, adc, hooks, slog.New(slog.DiscardHandler))
+		if err != nil {
+			t.Fatalf("the watch ended after %d failed opens: %v", dcOffsetReadFailLimit-2, err)
+		}
+	})
+}
+
+// A channel stays open between reads and each read sees the value the driver shows now, as a
+// sysfs attribute read at offset 0 does.
+func TestRawFileReadsTheValueNow(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), paOffset1Raw)
+	writeFile(t, path, "2048\n")
+
+	channel, err := openRaw(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer channel.close()
+
+	for _, value := range []string{"2048", "4095", "7"} {
+		writeFile(t, path, value+"\n")
+
+		got, readErr := channel.read()
+		if readErr != nil || strconv.Itoa(got) != value {
+			t.Fatalf("read %d, %v; want %s", got, readErr, value)
+		}
+	}
+
+	writeFile(t, path, "garbage\n")
+
+	_, err = channel.read()
+	if err == nil {
+		t.Fatal("garbage read as a value")
+	}
+}

@@ -398,11 +398,12 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 		Downstream:      tap.Downstream,
 		LeaderTrim:      tap.LeaderTrim,
 		MultiroomActive: along.listener,
+		MultiroomLeft:   along.left,
 		// Following another speaker is a setting plus a restart: runMediaDaemons builds
 		// snapclient's arguments from that setting at every start.
 		SelectSource: speaker.SetSource,
 		LeaderLive:   speaker.SetLeaderLive,
-		LeaderNow:    speaker.SetLeaderNow,
+		LeaderNow:    noteLeaderPlay(speaker.SetLeaderNow),
 		SelfAddress: func(ctx context.Context) string {
 			net, err := speaker.NetworkInfo(ctx)
 			if err == nil && net != nil {
@@ -615,7 +616,11 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 		}
 		runSubprocesses(ctx, &setup, wiring.nameUpdates, wiring.receiverUpdates,
 			func() settings.Integrations { return set.Get().Integrations },
-			func() int { return speaker.StatusSnapshot().Volume }, log.With("comp", "proc"))
+			// librespot starts at the level heard, 0 while muted, as FollowVolume hands it
+			// over, so the Spotify apps show a muted speaker silent and its report of that
+			// level on activation is known for SoundTap's own.
+			func() int { return wiring.spot.StartVolume(speaker.StatusSnapshot().Output()) },
+			log.With("comp", "proc"))
 	})
 
 	reg := upnp.NewRegistry()

@@ -389,13 +389,53 @@ const linkEveryTicks = 6
 // ledTick is the LED loop's period: the blink, and the boot chase's step.
 const ledTick = 350 * time.Millisecond
 
+// startupGrace is how long after soundtapd starts a network that is not up yet is still
+// being joined as far as the lamps go: as long as the ST20's boot screen gives the first join
+// (bootJoinGrace in app/internal/panel).
+const startupGrace = time.Minute
+
+// startup is the speaker's start-up as the lamps see it. It lasts until the speaker has
+// joined its network, put up its setup network, or startupGrace has passed, and once over it
+// stays over: a network lost later is a fault the lamps report.
+type startup struct {
+	since time.Time
+	over  bool
+	woken bool
+}
+
+// shown is the link the lamps show for link at now. During the start-up a network that is not
+// there yet is one being joined: until the Wi-Fi manager had started its first join, the lamps
+// blinked amber, "no network", at a speaker that had nothing wrong with it.
+func (s *startup) shown(link Link, now time.Time) Link {
+	if link == LinkUp || link == LinkSetupAP || now.Sub(s.since) >= startupGrace {
+		s.over = true
+	}
+
+	if !s.over && link == LinkDown {
+		return LinkConnecting
+	}
+
+	return link
+}
+
+// waving reports whether the start-up wave still runs, given whether the speaker is in standby:
+// through the start-up, until someone wakes the speaker or picks a source. From then on the
+// lamps show what it plays, even before it has joined.
+func (s *startup) waving(standby bool) bool {
+	s.woken = s.woken || !standby
+
+	return !s.over && !s.woken
+}
+
 // RunLEDs drives the front LEDs from st until ctx ends. modelDir is the model's lamp
-// directory (model.Model.LEDDir). Stock hardware uses
+// directory (model.Model.LEDDir). wave runs bootChase for the whole start-up, as stock does
+// on the ST10, whose panel has the lamps it walks; the other panels show the Wi-Fi lamp
+// connecting meanwhile. Stock hardware uses
 // /dev/shelby-leds/{uledw,uledy,rled3..rled7}; mainline uses gpio-leds. LEDS env
 // overrides the device dir for tests.
 //
 // A model with no LEDs at all (the WLA, whose lamps RunWLALEDs drives) returns early.
-func RunLEDs(ctx context.Context, modelDir string, status LampStatus, log *slog.Logger) {
+func RunLEDs(ctx context.Context, modelDir string, wave bool, status LampStatus, log *slog.Logger) {
 	ledDir := os.Getenv("LEDS")
 	if ledDir == "" {
 		if modelDir == "" {
@@ -435,6 +475,7 @@ func RunLEDs(ctx context.Context, modelDir string, status LampStatus, log *slog.
 	var link Link
 
 	linkRead := false
+	boot := startup{since: time.Now()}
 
 	for {
 		select {
@@ -452,7 +493,10 @@ func RunLEDs(ctx context.Context, modelDir string, status LampStatus, log *slog.
 			link, linkRead = ReadLink(status.HaveIP), true
 		}
 
-		if next := lampsNow(status, link, blink, step); lamps.show(next) {
+		shown := boot.shown(link, time.Now())
+
+		waving := wave && boot.waving(status.StatusSnapshot().Standby)
+		if next := lampsNow(status, shown, blink, step, waving); lamps.show(next) {
 			// Debug, not Info: every blink of every blinking pattern is a change,
 			// so at Info this alone writes a line every 350 ms forever.
 			log.Debug("leds", "state", next, "link", link)
@@ -460,8 +504,9 @@ func RunLEDs(ctx context.Context, modelDir string, status LampStatus, log *slog.
 	}
 }
 
-// lampsNow is what the lamps show at this tick of RunLEDs.
-func lampsNow(status LampStatus, link Link, blink bool, step int) ledState {
+// lampsNow is what the lamps show at this tick of RunLEDs. wave is true while the start-up
+// wave runs on after the daemon is up.
+func lampsNow(status LampStatus, link Link, blink bool, step int, wave bool) ledState {
 	switch {
 	case !status.Up():
 		// Still coming up: run the wave instead of the state pattern, which at this
@@ -484,6 +529,10 @@ func lampsNow(status LampStatus, link Link, blink bool, step int) ledState {
 		return ledState{
 			wifiWhite: updateBlink(step),
 		}
+	case wave:
+		// Up, but not on a network yet: stock keeps its wave going until then. It stopped
+		// with the daemon's listener before, well under a second after it began.
+		return bootChase(step)
 	default:
 		snapshot := status.StatusSnapshot()
 		next := ledPattern(&snapshot, link, blink)

@@ -144,6 +144,11 @@ const (
 	// ST300, 2026-12-04, within 0-3 s) and that unmuted a speaker left muted at 0.
 	// ponytail: a fixed window, the bar's own remote volume within it is missed.
 	lpmWakeHold = 5 * time.Second
+	// lpmPowerOffUndo is how close before a standby pick a level taken over from the
+	// processor is put back: at the remote's power-off the ST300's processor reported 3,
+	// then 10, and picked standby a few ms later, and SoundTap kept 10 (2026-12-30).
+	// ponytail: a fixed window, a real change this close before a power-off is undone too.
+	lpmPowerOffUndo = 100 * time.Millisecond
 	// lpmRadioTick is how often radioLoop looks at the radio status, and silenceLoop at the silence.
 	lpmRadioTick  = 5 * time.Second
 	playPlaying   = "PLAY_STATE"
@@ -434,6 +439,12 @@ type session struct {
 	readerDone atomic.Bool
 	// seen holds the ops whose first frame was logged; the handler's alone.
 	seen map[byte]bool
+	// followedAt is when volumeInfo last took over a level (a mono() value, 0 for none),
+	// followedVolume and followedMuted the speaker's level and mute before it, put back by
+	// a standby pick within lpmPowerOffUndo; the handler's alone.
+	followedAt     int64
+	followedVolume int
+	followedMuted  bool
 	// silent is whether the last check found the processor silent, and rebootTried whether
 	// this run tried rebootBar; silenceLoop's alone.
 	silent      bool
@@ -858,7 +869,32 @@ func (s *session) picked(ctx context.Context, frame []byte) {
 
 	if src < lpmSourceCount {
 		s.log.Info("lpm picked a source", "source", src, "name", lpmSourceName(src))
+
+		if src == lpmSourceStandby {
+			s.undoFollow(ctx)
+		}
+
 		s.follow(ctx, src)
+	}
+}
+
+// undoFollow puts back the level and mute from before a level volumeInfo took over within
+// lpmPowerOffUndo: the processor's level on its way to standby, not the owner's.
+func (s *session) undoFollow(ctx context.Context) {
+	at := s.followedAt
+	s.followedAt = 0
+
+	if at == 0 || s.since(at) >= lpmPowerOffUndo {
+		return
+	}
+
+	s.log.Info("lpm level undone before standby", "volume", s.followedVolume, "muted", s.followedMuted)
+	s.fromLPM.Store(int64(s.followedVolume)) // not sent back: the processor goes to standby
+	_ = s.spk.SetUnmutedVolume(speaker.WithOrigin(ctx, "lpm", ""), s.followedVolume)
+	s.fromLPM.Store(-1)
+
+	if s.followedMuted {
+		s.spk.MarkMuted("lpm")
 	}
 }
 
@@ -902,6 +938,14 @@ func (s *session) volumeInfo(ctx context.Context, frame []byte) {
 
 			break
 		}
+
+		// The window runs from the last level taken over; the level and mute to put back are
+		// the ones from before the first level of the run.
+		if s.followedAt == 0 || s.since(s.followedAt) >= lpmPowerOffUndo {
+			s.followedVolume, s.followedMuted = status.Volume, status.Muted
+		}
+
+		s.followedAt = s.mono()
 
 		s.fromLPM.Store(int64(level))
 		// The processor plays it unmuted, also a lower level.

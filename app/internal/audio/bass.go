@@ -96,18 +96,32 @@ func (m *Mixer) applyBass(pcm []byte) bool {
 			x := float64(int16(binary.LittleEndian.Uint16(pcm[offset:])))
 			x = m.bassFilter[channel].process(x)
 
-			sample := int64(math.Round(x))
-			if sample > math.MaxInt16 {
-				sample = math.MaxInt16
-			} else if sample < math.MinInt16 {
-				sample = math.MinInt16
-			}
-
-			binary.LittleEndian.PutUint16(pcm[offset:], uint16(int16(sample)))
+			binary.LittleEndian.PutUint16(pcm[offset:], uint16(roundSample16(x)))
 		}
 	}
 
 	return true
+}
+
+// roundHalf is what roundSample16 adds to or takes from a sample before it truncates.
+const roundHalf = 0.5
+
+// roundSample16 is sample rounded half away from zero, as math.Round rounds, and clamped to a
+// 16-bit sample. It clamps in float and converts through int32, which 32-bit ARM does in one VFP
+// instruction. math.Round and a float-to-int64 conversion are runtime calls there, and for
+// every sample the Mixer played with bass set they took 14 % of soundtapd's processor on an
+// ST20 leading a group (2027-01-02).
+func roundSample16(sample float64) int16 {
+	switch {
+	case sample >= math.MaxInt16:
+		return math.MaxInt16
+	case sample <= math.MinInt16:
+		return math.MinInt16
+	case sample < 0:
+		return int16(int32(sample - roundHalf))
+	default:
+		return int16(int32(sample + roundHalf))
+	}
 }
 
 // settled reports that every filter's state is below a quarter LSB.

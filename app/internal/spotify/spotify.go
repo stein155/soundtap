@@ -84,15 +84,33 @@ type Client struct {
 	// it back as volume_changed, late and out of order with a burst; Echo drops those.
 	sentMu sync.Mutex
 	sent   map[int]time.Time
+
+	// held is the level librespot holds from SoundTap (+1, so 0 means none): the last one
+	// sent or started with, until Spotify reports another. While another device plays,
+	// librespot keeps a level without an event and reports it when it becomes active,
+	// seconds or hours later; the 0 of a MUTE then became the stored volume.
+	held atomic.Int64
 }
 
 // NoteVolume records a level that came from Spotify, so FollowVolume skips its echo.
-func (c *Client) NoteVolume(level int) { c.heard.Store(int64(level) + 1) }
+// librespot now holds the app's level, no longer SoundTap's.
+func (c *Client) NoteVolume(level int) {
+	c.heard.Store(int64(level) + 1)
+	c.held.Store(0)
+}
 
-// Echo reports whether level is librespot handing back a level SoundTap sent it within
-// echoWindow, not a change made in a Spotify app. Each send is matched once. The 0 sent on
-// MUTE would otherwise overwrite the stored level, and a stale echo of an earlier level
-// would count as a raise and lift the mute.
+// StartVolume records level as the one librespot starts with, and returns it.
+func (c *Client) StartVolume(level int) int {
+	c.held.Store(int64(level) + 1)
+
+	return level
+}
+
+// Echo reports whether level is librespot handing back a level SoundTap gave it, not a
+// change made in a Spotify app: one sent within echoWindow, each matched once, or the one
+// librespot still holds from SoundTap. The 0 sent on MUTE would otherwise overwrite the
+// stored level, and a stale echo of an earlier level would count as a raise and lift the
+// mute. A change in the app moves librespot off the held level, so it is never taken for one.
 func (c *Client) Echo(level int) bool {
 	c.sentMu.Lock()
 	defer c.sentMu.Unlock()
@@ -100,7 +118,7 @@ func (c *Client) Echo(level int) bool {
 	at, ok := c.sent[level]
 	delete(c.sent, level)
 
-	return ok && time.Since(at) < echoWindow
+	return (ok && time.Since(at) < echoWindow) || c.held.Load() == int64(level)+1
 }
 
 // New returns a client for the librespot control API on CtlAddr.
@@ -356,12 +374,7 @@ func (c *Client) FollowVolume(ctx context.Context) func(int) {
 			case <-ctx.Done():
 				return
 			case level := <-latest:
-				c.noteSent(level)
-
-				sendCtx, cancel := context.WithTimeout(ctx, volumeTimeout)
-				_, _ = c.ctl(sendCtx, http.MethodPost, "/volume", url.Values{"percent": {strconv.Itoa(level)}})
-
-				cancel()
+				c.sendVolume(ctx, level)
 			}
 		}
 	})
@@ -602,6 +615,23 @@ func (c *Client) loadQuery(ctx context.Context, uri, contextURI string) (url.Val
 	}
 
 	return query, nil
+}
+
+// sendVolume hands level to librespot. Its echo may come back before the POST returns, so
+// it is noted first; the level counts as held only once librespot took it. After a failed
+// POST, librespot (restarting, say) still holds the level before, and a report of that one
+// is still SoundTap's own: held from the failed level, a muted 0 reported later became the
+// stored volume.
+func (c *Client) sendVolume(ctx context.Context, level int) {
+	c.noteSent(level)
+
+	sendCtx, cancel := context.WithTimeout(ctx, volumeTimeout)
+	defer cancel()
+
+	_, err := c.ctl(sendCtx, http.MethodPost, "/volume", url.Values{"percent": {strconv.Itoa(level)}})
+	if err == nil {
+		c.held.Store(int64(level) + 1)
+	}
 }
 
 // noteSent records a level handed to librespot, for Echo, and forgets the expired ones.

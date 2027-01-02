@@ -1,0 +1,334 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Preload the head of the next track early
+
+librespot preloads the next track only in the last 30 seconds of the
+current one. A skip before that starts the next track from nothing:
+metadata, the CDN address, a TLS connection to the CDN, the audio key,
+the first chunk and the decoder set-up, one after the other. On the
+SoundTouch 20 that took from 1.3 to 4.5 seconds, against 0.6 seconds
+for a skip to a preloaded track.
+
+Once the current file is downloaded and has played for 10 seconds,
+and at most 10 minutes are left, the player now asks for the next track
+once more, and loads only its head: everything up to a ready decoder,
+in random access mode, plus the first 5 seconds of audio, so a start
+from it plays on while the rest comes; about half a megabyte in all.
+In the last 30 seconds it asks again as before; spirc preloads whatever
+is next at that moment. If that is the same track, the head switches to
+streaming and the rest downloads as before; if the queue or the shuffle
+changed it, the head is dropped and frees its temp file (a head still
+loading first finishes its few requests), and the new next track is
+preloaded whole. A track that
+starts from a head, after a skip or a natural end, streams the rest at
+once.
+
+Only the last 30 seconds stream a preload: a seek back to the start of
+the current track leaves the head a head. So a second whole file shares
+/tmp no longer than it did. A preload older than 30 minutes is loaded
+again, because the CDN address in it may have expired during a pause.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+diff --git a/playback/src/player.rs b/playback/src/player.rs
+index 1f03644..681a944 100644
+--- a/playback/src/player.rs
++++ b/playback/src/player.rs
+@@ -43,6 +43,44 @@ use tokio::sync::{mpsc, oneshot};
+ use crate::SAMPLES_PER_SECOND;
+ 
+ const PRELOAD_NEXT_TRACK_BEFORE_END_DURATION_MS: u32 = 30000;
++// SoundTap: once the current file is downloaded and has played for a while, load only the
++// head of the next track (metadata, key, CDN address, the first chunk and the decoder), so
++// a skip starts from that head instead of from nothing. The whole next file is still only
++// fetched in the last 30 s, so the two whole files share /tmp no longer than before.
++const PRELOAD_HEAD_AFTER_PLAYED_MS: u32 = 10_000;
++// A head waits no longer than this before its track could end; the CDN address in it expires.
++const PRELOAD_HEAD_MAX_AHEAD_MS: u32 = 10 * 60 * 1000;
++// A preload older than this is loaded again: its CDN address may have expired in a pause.
++const PRELOAD_MAX_AGE: Duration = Duration::from_secs(30 * 60);
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum PreloadStage {
++    None,
++    Head,
++    Whole,
++}
++
++fn preload_stage(position_ms: u32, duration_ms: u32) -> PreloadStage {
++    let remaining_ms = duration_ms.saturating_sub(position_ms);
++    if remaining_ms < PRELOAD_NEXT_TRACK_BEFORE_END_DURATION_MS {
++        PreloadStage::Whole
++    } else if position_ms >= PRELOAD_HEAD_AFTER_PLAYED_MS
++        && remaining_ms <= PRELOAD_HEAD_MAX_AHEAD_MS
++    {
++        PreloadStage::Head
++    } else {
++        PreloadStage::None
++    }
++}
++
++// Switches a file to streaming, which downloads the rest of it. The fetcher looks at the
++// mode only when it has work, so a read-ahead request wakes it.
++fn stream_whole(controller: &StreamLoaderController, bytes_per_second: usize) {
++    controller.set_stream_mode();
++    let read_ahead = AudioFetchParams::get().read_ahead_during_playback;
++    let _ = controller
++        .fetch_next_and_wait((read_ahead.as_secs_f32() * bytes_per_second as f32) as usize, 0);
++}
+ pub const DB_VOLTAGE_RATIO: f64 = 20.0;
+ pub const PCM_AT_0DBFS: f64 = 1.0;
+ 
+@@ -76,6 +114,8 @@ struct PlayerInternal {
+ 
+     state: PlayerState,
+     preload: PlayerPreload,
++    preload_started: Option<Instant>,
++    head_preload_requested: Option<u64>,
+     sink: Box<dyn Sink>,
+     sink_status: SinkStatus,
+     sink_event_callback: Option<SinkEventCallback>,
+@@ -491,6 +531,8 @@ impl Player {
+ 
+                 state: PlayerState::Stopped,
+                 preload: PlayerPreload::None,
++                preload_started: None,
++                head_preload_requested: None,
+                 sink: sink_builder(),
+                 sink_status: SinkStatus::Closed,
+                 sink_event_callback: None,
+@@ -958,10 +1000,11 @@ impl PlayerTrackLoader {
+         &self,
+         track_uri: SpotifyUri,
+         position_ms: u32,
++        whole: bool,
+     ) -> Option<PlayerLoadedTrackData> {
+         match track_uri {
+             SpotifyUri::Track { .. } | SpotifyUri::Episode { .. } => {
+-                self.load_remote_track(track_uri, position_ms).await
++                self.load_remote_track(track_uri, position_ms, whole).await
+             }
+             SpotifyUri::Local { .. } => self.load_local_track(track_uri, position_ms).await,
+             _ => {
+@@ -975,6 +1018,7 @@ impl PlayerTrackLoader {
+         &self,
+         track_uri: SpotifyUri,
+         position_ms: u32,
++        whole: bool,
+     ) -> Option<PlayerLoadedTrackData> {
+         let track_id: SpotifyId = match (&track_uri).try_into() {
+             Ok(id) => id,
+@@ -1204,7 +1248,17 @@ impl PlayerTrackLoader {
+             };
+ 
+             // Ensure streaming mode now that we are ready to play from the requested position.
+-            stream_loader_controller.set_stream_mode();
++            // A head preload stays in random access: it fetches the first seconds a start
++            // from it plays while the rest comes, and nothing more for now.
++            if whole {
++                stream_loader_controller.set_stream_mode();
++            } else {
++                let read_ahead = AudioFetchParams::get().read_ahead_during_playback;
++                let _ = stream_loader_controller.fetch_next_and_wait(
++                    (read_ahead.as_secs_f32() * bytes_per_second as f32) as usize,
++                    0,
++                );
++            }
+ 
+             let is_explicit = audio_item.is_explicit;
+ 
+@@ -1405,6 +1459,12 @@ impl Future for PlayerInternal {
+                         self.send_event(PlayerEvent::Preloading {
+                             track_id: track_id.clone(),
+                         });
++                        if self.current_preload_stage() == PreloadStage::Whole {
++                            stream_whole(
++                                &loaded_track.stream_loader_controller,
++                                loaded_track.bytes_per_second,
++                            );
++                        }
+                         self.preload = PlayerPreload::Ready {
+                             track_id,
+                             loaded_track: Box::new(loaded_track),
+@@ -1557,6 +1617,7 @@ impl Future for PlayerInternal {
+                 };
+             }
+ 
++            let head_preload_requested = self.head_preload_requested;
+             if let PlayerState::Playing {
+                 ref track_id,
+                 play_request_id,
+@@ -1577,13 +1638,23 @@ impl Future for PlayerInternal {
+             } = self.state
+             {
+                 let track_id = track_id.clone();
++                let stage = preload_stage(stream_position_ms, duration_ms);
+ 
++                // The head is asked for once per play request, the whole file once more in
++                // the last 30 s; spirc then preloads whatever is next at that moment.
+                 if (!*suggested_to_preload_next_track)
+-                    && ((duration_ms as i64 - stream_position_ms as i64)
+-                        < PRELOAD_NEXT_TRACK_BEFORE_END_DURATION_MS as i64)
++                    && match stage {
++                        PreloadStage::Whole => true,
++                        PreloadStage::Head => head_preload_requested != Some(play_request_id),
++                        PreloadStage::None => false,
++                    }
+                     && stream_loader_controller.range_to_end_available()
+                 {
+-                    *suggested_to_preload_next_track = true;
++                    if stage == PreloadStage::Whole {
++                        *suggested_to_preload_next_track = true;
++                    } else {
++                        self.head_preload_requested = Some(play_request_id);
++                    }
+                     self.send_event(PlayerEvent::TimeToPreloadNextTrack {
+                         track_id,
+                         play_request_id,
+@@ -1880,6 +1951,10 @@ impl PlayerInternal {
+         loaded_track: PlayerLoadedTrackData,
+         start_playback: bool,
+     ) {
++        stream_whole(
++            &loaded_track.stream_loader_controller,
++            loaded_track.bytes_per_second,
++        );
+         let audio_item = Box::new(loaded_track.audio_item.clone());
+ 
+         self.send_event(PlayerEvent::TrackChanged { audio_item });
+@@ -2086,6 +2161,8 @@ impl PlayerInternal {
+             }
+         }
+ 
++        self.drop_stale_preload();
++
+         // Check if the requested track has been preloaded already. If so use the preloaded data.
+         if let PlayerPreload::Ready {
+             track_id: loaded_track_id,
+@@ -2145,7 +2222,7 @@ impl PlayerInternal {
+ 
+         // If we don't have a loader yet, create one from scratch.
+         let loader =
+-            loader.unwrap_or_else(|| Box::pin(self.load_track(track_id.clone(), position_ms)));
++            loader.unwrap_or_else(|| Box::pin(self.load_track(track_id.clone(), position_ms, true)));
+ 
+         // Set ourselves to a loading state.
+         self.state = PlayerState::Loading {
+@@ -2158,8 +2235,37 @@ impl PlayerInternal {
+         Ok(())
+     }
+ 
++    // The stage the current track is in; without one playing or paused, the whole file. Only
++    // the whole stage streams a preload: a seek back to the start must not.
++    fn current_preload_stage(&self) -> PreloadStage {
++        match self.state {
++            PlayerState::Playing {
++                stream_position_ms,
++                duration_ms,
++                ..
++            }
++            | PlayerState::Paused {
++                stream_position_ms,
++                duration_ms,
++                ..
++            } => preload_stage(stream_position_ms, duration_ms),
++            _ => PreloadStage::Whole,
++        }
++    }
++
++    fn drop_stale_preload(&mut self) {
++        if self
++            .preload_started
++            .is_some_and(|started| started.elapsed() > PRELOAD_MAX_AGE)
++        {
++            self.preload = PlayerPreload::None;
++            self.preload_started = None;
++        }
++    }
++
+     fn handle_command_preload(&mut self, track_id: SpotifyUri) {
+         debug!("Preloading track");
++        self.drop_stale_preload();
+         let mut preload_track = true;
+         // check whether the track is already loaded somewhere or being loaded.
+         if let PlayerPreload::Loading {
+@@ -2174,6 +2280,14 @@ impl PlayerInternal {
+             if *currently_loading == track_id {
+                 // we're already preloading the requested track.
+                 preload_track = false;
++                if self.current_preload_stage() == PreloadStage::Whole {
++                    if let PlayerPreload::Ready { loaded_track, .. } = &self.preload {
++                        stream_whole(
++                            &loaded_track.stream_loader_controller,
++                            loaded_track.bytes_per_second,
++                        );
++                    }
++                }
+             } else {
+                 // we're preloading something else - cancel it.
+                 self.preload = PlayerPreload::None;
+@@ -2201,7 +2315,9 @@ impl PlayerInternal {
+ 
+         // schedule the preload of the current track if desired.
+         if preload_track {
+-            let loader = self.load_track(track_id.clone(), 0);
++            let whole = self.current_preload_stage() == PreloadStage::Whole;
++            let loader = self.load_track(track_id.clone(), 0, whole);
++            self.preload_started = Some(Instant::now());
+             self.preload = PlayerPreload::Loading {
+                 track_id,
+                 loader: Box::pin(loader),
+@@ -2393,6 +2509,7 @@ impl PlayerInternal {
+         &mut self,
+         spotify_uri: SpotifyUri,
+         position_ms: u32,
++        whole: bool,
+     ) -> impl FusedFuture<Output = Result<PlayerLoadedTrackData, ()>> + Send + 'static {
+         // This method creates a future that returns the loaded stream and associated info.
+         // Ideally all work should be done using asynchronous code. However, seek() on the
+@@ -2412,7 +2529,7 @@ impl PlayerInternal {
+         let handle = tokio::runtime::Handle::current();
+ 
+         let load_handle = thread::spawn(move || {
+-            let data = handle.block_on(loader.load_track(spotify_uri, position_ms));
++            let data = handle.block_on(loader.load_track(spotify_uri, position_ms, whole));
+             if let Some(data) = data {
+                 let _ = result_tx.send(data);
+             }
+@@ -2657,3 +2774,35 @@ where
+         Some(self.length)
+     }
+ }
++
++#[cfg(test)]
++mod preload_tests {
++    use super::*;
++
++    #[test]
++    fn head_after_ten_seconds_whole_in_the_last_thirty() {
++        let track = 200_000;
++        assert_eq!(preload_stage(0, track), PreloadStage::None);
++        assert_eq!(preload_stage(9_999, track), PreloadStage::None);
++        assert_eq!(preload_stage(10_000, track), PreloadStage::Head);
++        assert_eq!(preload_stage(170_000, track), PreloadStage::Head);
++        assert_eq!(preload_stage(170_001, track), PreloadStage::Whole);
++        assert_eq!(preload_stage(track, track), PreloadStage::Whole);
++        assert_eq!(preload_stage(track + 1, track), PreloadStage::Whole);
++    }
++
++    #[test]
++    fn short_track_goes_straight_to_whole() {
++        assert_eq!(preload_stage(0, 25_000), PreloadStage::Whole);
++        assert_eq!(preload_stage(5_000, 35_000), PreloadStage::None);
++        assert_eq!(preload_stage(10_000, 35_000), PreloadStage::Whole);
++    }
++
++    #[test]
++    fn long_track_waits_for_the_last_ten_minutes() {
++        let episode = 60 * 60 * 1000;
++        assert_eq!(preload_stage(10_000, episode), PreloadStage::None);
++        assert_eq!(preload_stage(episode - 600_001, episode), PreloadStage::None);
++        assert_eq!(preload_stage(episode - 600_000, episode), PreloadStage::Head);
++    }
++}

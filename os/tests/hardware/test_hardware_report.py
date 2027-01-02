@@ -280,12 +280,12 @@ class HardwareReportTests(unittest.TestCase):
         self.assertFalse(self.bench.out.exists() and any(self.bench.out.iterdir()))
 
     def test_some_checks_may_never_be_accepted(self) -> None:
-        """Install, boot, storage, recovery, security and soak checks pass, or no report is written."""
+        """Install, boot, storage, recovery, security and memory checks pass, or no report is written."""
         self.assertEqual(ra.NEVER_ACCEPTED, {
             "inactive-slot-install", "boot-contract", "persistent-storage", "kernel-log", "cold-boots-3",
-            "warm-reboots-3", "slot-persistence", "bootcount-rollback", "usb-recovery", "security", "soak-12h",
-            "read-only-preflight"})
-        self.assertLessEqual(ra.NEVER_ACCEPTED, {c for spec in ra.MODELS.values() for c in spec["checks"]})
+            "warm-reboots-3", "slot-persistence", "bootcount-rollback", "usb-recovery", "security", "memory-short",
+            "soak-12h", "read-only-preflight"})
+        self.assertLessEqual(ra.NEVER_ACCEPTED - {"soak-12h"}, {c for spec in ra.MODELS.values() for c in spec["checks"]})
         for model, spec in ra.MODELS.items():
             for check in ra.NEVER_ACCEPTED & set(spec["checks"]):
                 with self.subTest(model=model, check=check), self.assertRaisesRegex(hr.ReportError, f"{check} may never be accepted"):
@@ -330,7 +330,7 @@ class HardwareReportTests(unittest.TestCase):
         good = f"accepted for {VERSION}, 2026-12-31: a known limit. Risk: a small one"
         for check, result in (("source-lifecycle", "accepted"), ("source-lifecycle", good.replace(" Risk: a small one", "")),
                               ("source-lifecycle", good.replace("a known limit.", ".")),
-                              ("source-lifecycle", good.replace(VERSION, "0.2")), ("soak-12h", good),
+                              ("source-lifecycle", good.replace(VERSION, "0.2")), ("memory-short", good),
                               ("source-lifecycle", "passed")):
             report = json.loads(path.read_text())
             report["checks"][check] = result
@@ -460,7 +460,7 @@ class HardwareReportTests(unittest.TestCase):
             for entry in results["checks"].values():
                 self.assertEqual((entry["result"], entry["date"], entry["note"]), ("", "", ""))
                 self.assertTrue(entry["hint"])
-        self.assertEqual(set(hr.CHECK_HINTS), {c for spec in ra.MODELS.values() for c in spec["checks"]})
+        self.assertEqual(set(hr.CHECK_HINTS), {c for spec in ra.MODELS.values() for c in spec["checks"]} | {"soak-12h"})
 
     def test_bco_check_asks_only_for_the_route_users_take(self) -> None:
         """The ST20's BCO check needs no development tool: going back to Bose restores Bose's BCO app."""
@@ -494,6 +494,11 @@ class RedactorTests(unittest.TestCase):
         """Clock times, version numbers, digests and C++ scopes are not addresses or serials."""
         text = "12:34:56 v6.12.43 1.2.3.4.5 " + "ab" * 32 + " std::bad_alloc ::1 2001:db8::7 0.0.0.0/0"
         self.assertEqual(hr.Redactor().scrub(text), text)
+
+    def test_an_address_that_ends_a_sentence_goes(self) -> None:
+        """Avahi writes its addresses with a full stop behind them."""
+        out = hr.Redactor().scrub("Joining group on wlan0 with address 10.1.2.3.\nversion 1.2.3.44.5")
+        self.assertEqual(out, "Joining group on wlan0 with address 192.0.2.1.\nversion 1.2.3.44.5")
 
     def test_ipv6_global_and_ula_go(self) -> None:
         """A global or unique-local IPv6 address becomes a documentation one."""

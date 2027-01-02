@@ -30,7 +30,7 @@ import release_approval as ra
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs/hardware/tested.md"
-RELEASE = "1.0.0"
+RELEASE = "1.0.1"
 MODELS = ("Wireless Link", "SoundTouch 10", "SoundTouch 20", "SoundTouch 300")  # the checklist's column order
 MARK = {"passed": "✅", "open": "⬜", "not tested": "⬜", "n/a": "\N{EN DASH}"}
 # Where a release's 12 hours ran on an earlier build, the memory footnote says so.
@@ -129,7 +129,7 @@ TITLES = (
         ("Standby and wake", "Goes to standby and wakes up again"),
         ("Reboot loop...", "Twenty restarts and five updates in a row"),
         ("20 warm reboots...", "Twenty restarts, each back within a minute"),
-        ("Release soak, memory...", "Free memory after 12 hours in standby"),
+        ("Memory in the short tests...", "Memory holds in standby after the tests"),
         ("Radio stall...", "Radio shows buffering during a network cut, then resumes"),
         ("Listening by ear in daily use...", "Playback sounds fine in daily use"),
     )),

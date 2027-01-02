@@ -444,6 +444,15 @@ func TestSpotifyUsesUpstreamSinkBoundaries(t *testing.T) {
 	}
 }
 
+func TestSpotifyDoesNotDither(t *testing.T) {
+	t.Parallel()
+
+	args := librespotArgs(spotifyAccountAt(defaultHome), "Kitchen", 10)
+	if i := slices.Index(args, "--dither"); i < 0 || i+1 >= len(args) || args[i+1] != "none" {
+		t.Fatalf("librespot dithers every sample the Mixer requantises: %v", args)
+	}
+}
+
 // Every daemon that parses network input runs as a user the image creates: a
 // user missing from users.txt would stop the daemon, and a daemon missing here runs as root.
 func TestMediaDaemonsHaveImageUsers(t *testing.T) {

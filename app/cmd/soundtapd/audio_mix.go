@@ -626,6 +626,23 @@ func logHealthWindow(owner, loggedOwner string, silence int64, underruns uint64,
 	return silence != 0 || underruns != 0 || owner != loggedOwner || sinceLogged >= healthyLogEvery
 }
 
+// followerSilence is how many of a health window's mixed blocks a follower played without
+// sound while its leader said it plays: blocks with no source block, or one of zeros. It
+// counts the source, not the mix: a muted follower mixes zeros while the leader's sound
+// reaches it. A paused or buffering leader counts nothing; a window wholly silent while
+// the leader plays counts in full, as in the 22 s of silence of 2 January 2027.
+// ponytail: a silent stretch in the music counts too; telling it from a hole needs the
+// leader's own silence counters next to these.
+//
+//nolint:revive // flag-parameter: whether the leader plays is the fact counted, not a mode
+func followerSilence(owner string, leaderPlays bool, mixedBlocks, sourceNonzeroBlocks uint64) uint64 {
+	if owner != sourceMultiroom || !leaderPlays || sourceNonzeroBlocks >= mixedBlocks {
+		return 0
+	}
+
+	return mixedBlocks - sourceNonzeroBlocks
+}
+
 // logPCMHealth logs the Mixer's counters every 10 s while audio moves and something is
 // off, and once a minute while it is clean.
 //
@@ -660,6 +677,8 @@ func logPCMHealth(ctx context.Context, mix *audio.Mixer, arb *audio.Arbiter, sin
 				mixedBlocks := (health.MixedBytes - last.MixedBytes) / audio.BlockBytes
 				//nolint:gosec // 10 s of blocks
 				silence := int64(mixedBlocks) - int64(health.MixedNonzeroBlocks-last.MixedNonzeroBlocks)
+				heard := health.SourceNonzeroBlocks - last.SourceNonzeroBlocks
+				counters.FollowerSilenceBlocks.Add(followerSilence(owner, leaderPlays.Load(), mixedBlocks, heard))
 				// The precise rates and the queue depth come first: the debug bundle
 				// cuts long lines, and a drift of 0.5 % hides inside a rounded percent.
 				perSec := func(d uint64) int64 { return int64(float64(d) / elapsed.Seconds()) }
@@ -683,6 +702,7 @@ func logPCMHealth(ctx context.Context, mix *audio.Mixer, arb *audio.Arbiter, sin
 					"tap_stalls", counters.TapStalls.Load(),
 					"tap_dropped_frames", counters.TapDroppedFrames.Load(),
 					"tap_late_frames", counters.TapLateFrames.Load(),
+					"follower_silence_blocks", counters.FollowerSilenceBlocks.Load(),
 					"source_realtime_pct",
 					realtimePct(health.SourceBytes-last.SourceBytes, elapsed, audio.BytesPerSecond),
 					"sink_realtime_pct", realtimePct(health.SinkBytes-last.SinkBytes, elapsed, sinkBytesPerSecond),

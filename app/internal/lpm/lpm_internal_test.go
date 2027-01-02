@@ -1212,7 +1212,101 @@ func newTestSession(t *testing.T, spk *speakerstate.Speaker, send func(string, [
 		quiet: atomic.Int64{}, radioResend: atomic.Bool{}, wakeHold: atomic.Int64{},
 		base: time.Now(), lastFrame: atomic.Int64{}, silenceBeat: atomic.Int64{}, writing: atomic.Int64{},
 		readerDone: atomic.Bool{}, seen: nil, silent: false, rebootTried: false, refused: false,
-		act: newActivation(), dropping: false,
+		act: newActivation(), dropping: false, followedAt: 0, followedVolume: 0, followedMuted: false,
+	}
+}
+
+// The remote's power-off on the ST300 (2026-12-30): the processor reported level 3, then 10,
+// and a few ms later picked standby, and SoundTap kept 10. A level taken over within
+// lpmPowerOffUndo before a standby pick is put back, with the mute; one earlier stays.
+func TestStandbyPickUndoesTheLevelJustBefore(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name       string
+		muted      bool
+		gap        time.Duration
+		wantVolume int
+	}{
+		{"just before", false, 0, 3},
+		{"muted just before", true, 0, 3},
+		{"earlier", false, 2 * lpmPowerOffUndo, 10},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+			spk := speakerstate.New()
+			sess := newTestSession(t, spk, func(string, []byte) {})
+			sess.base = sess.base.Add(-time.Second) // room to date followedAt back
+
+			spk.ApplyKey("POWER")
+
+			_ = spk.SetVolume(ctx, 3)
+			if test.muted {
+				spk.MarkMuted("lpm")
+			}
+
+			for _, level := range []uint32{3, 10} {
+				report := make([]byte, lpmFrameLen)
+				binary.BigEndian.PutUint32(report[lpmPayloadAt:], level)
+				sess.volumeInfo(ctx, report)
+			}
+
+			if sess.followedAt == 0 {
+				t.Fatal("volumeInfo took no level over")
+			}
+
+			// the pick comes test.gap after it, whatever the runner's load
+			sess.followedAt = sess.mono() - int64(test.gap)
+
+			pick := lpmFrame(lpmProcessor, lpmActivate, nil)
+			binary.BigEndian.PutUint32(pick[lpmPayloadAt:], lpmSourceStandby)
+			sess.picked(ctx, pick)
+
+			wantMuted := test.muted && test.gap == 0
+
+			got := spk.StatusSnapshot()
+			if !got.Standby || got.Volume != test.wantVolume || got.Muted != wantMuted {
+				t.Fatalf("standby %v volume %d muted %v, want standby at %d muted %v",
+					got.Standby, got.Volume, got.Muted, test.wantVolume, wantMuted)
+			}
+		})
+	}
+}
+
+// The window runs from the last level taken over, not the first: with 3 taken over 80 ms
+// before 10 and the standby pick 30 ms after 10, the owner's level still comes back.
+func TestStandbyPickUndoesFromTheLastLevel(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	spk := speakerstate.New()
+	sess := newTestSession(t, spk, func(string, []byte) {})
+	sess.base = sess.base.Add(-time.Second) // room to date followedAt back
+
+	spk.ApplyKey("POWER")
+
+	_ = spk.SetVolume(ctx, 21)
+
+	for i, level := range []uint32{3, 10} {
+		if i > 0 {
+			sess.base = sess.base.Add(-80 * time.Millisecond) // 3 was taken over 80 ms ago
+		}
+
+		report := make([]byte, lpmFrameLen)
+		binary.BigEndian.PutUint32(report[lpmPayloadAt:], level)
+		sess.volumeInfo(ctx, report)
+	}
+
+	sess.base = sess.base.Add(-30 * time.Millisecond) // the pick, 30 ms after 10
+
+	pick := lpmFrame(lpmProcessor, lpmActivate, nil)
+	binary.BigEndian.PutUint32(pick[lpmPayloadAt:], lpmSourceStandby)
+	sess.picked(ctx, pick)
+
+	if got := spk.StatusSnapshot(); !got.Standby || got.Volume != 21 || got.Muted {
+		t.Fatalf("standby %v volume %d muted %v, want standby at 21 unmuted", got.Standby, got.Volume, got.Muted)
 	}
 }
 

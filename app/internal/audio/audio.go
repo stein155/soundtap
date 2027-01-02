@@ -83,6 +83,14 @@ const (
 	// a block every 20 ms, so it never trips this.
 	fillStall = 500 * time.Millisecond
 
+	// A stalled fill plays only once it holds fillReserveBlocks, or the stream ended, or the
+	// queue has not grown for fillGiveUp. After a next, librespot at nice 5 on a busy ST20
+	// handed over a few blocks and then paused past fillStall: those few played, ran dry and
+	// refilled, three or four short gaps per next where one wait would do (2027-01-02). A paced
+	// source (radio, AirPlay, Bluetooth) adds a block every 20 ms and never waits for this.
+	fillReserveBlocks = 15 // 300 ms
+	fillGiveUp        = 2 * time.Second
+
 	// inTimeSlack: a new source whose blocks came in at least at 1 - 1/inTimeSlack of real
 	// time keeps up (newSourceReady).
 	inTimeSlack = 10
@@ -483,7 +491,9 @@ func (m *Mixer) checkFill(state *mixRun) {
 		state.fillLen, state.fillGrew = queued, now
 	}
 
-	stalled := queued > 0 && now.Sub(state.fillGrew) >= fillStall
+	idle := now.Sub(state.fillGrew)
+	stalled := queued > 0 &&
+		(idle >= fillStall && (queued >= fillReserveBlocks || m.ended.Load()) || idle >= fillGiveUp)
 	release := queued >= state.bufferTarget || stalled
 
 	if state.newSource {
