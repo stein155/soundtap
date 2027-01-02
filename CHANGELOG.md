@@ -7,15 +7,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
-### Fixed
-
-- Group: a speaker that joins its group from standby no longer skips about half a second of
-  sound and then repeats it in its first seconds. The leading speaker waits until the joining
-  speaker has measured its own delay before it lines the two up.
-- Group: a following speaker whose Wi-Fi slows down for a moment no longer takes its sense of
-  time from the late answers, which could put it out of step and make it stutter for up to a
-  minute afterwards.
-
 ## [v1.0.1] - 2027-01-03
 
 ### Security
@@ -56,6 +47,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   back as soon as the network does. The leading speaker no longer first sends the sound that is
   already too late to play, up to 2.4 s of it after a 3 s hold-up in a test, and the clock
   messages that keep the speakers in step go ahead of the sound that waits.
+- Group: a speaker that joins its group from standby no longer goes silent for about half a
+  second and then skips as much of the sound in its first seconds. The leading speaker waits
+  until the joining speaker has measured its own delay before it lines the two up.
+- Group: a following speaker whose Wi-Fi slows down for a moment no longer takes its sense of
+  time from the late answers, which could put it out of step and make it stutter for up to a
+  minute afterwards.
 - Spotify: after a skip on a busy speaker the new track now starts once it has 300 ms in
   hand, instead of playing the first few blocks, stopping and starting again up to four
   times.
