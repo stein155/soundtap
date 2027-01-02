@@ -359,3 +359,35 @@ func TestModelDCOffsetFollowsStock(t *testing.T) {
 		}
 	}
 }
+
+// A channel stays open between reads and each read sees the value the driver shows now, as a
+// sysfs attribute read at offset 0 does.
+func TestRawFileReadsTheValueNow(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), paOffset1Raw)
+	writeFile(t, path, "2048\n")
+
+	channel, err := openRaw(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer channel.close()
+
+	for _, value := range []string{"2048", "4095", "7"} {
+		writeFile(t, path, value+"\n")
+
+		got, readErr := channel.read()
+		if readErr != nil || strconv.Itoa(got) != value {
+			t.Fatalf("read %d, %v; want %s", got, readErr, value)
+		}
+	}
+
+	writeFile(t, path, "garbage\n")
+
+	_, err = channel.read()
+	if err == nil {
+		t.Fatal("garbage read as a value")
+	}
+}
