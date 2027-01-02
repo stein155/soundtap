@@ -402,7 +402,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 		// snapclient's arguments from that setting at every start.
 		SelectSource: speaker.SetSource,
 		LeaderLive:   speaker.SetLeaderLive,
-		LeaderNow:    speaker.SetLeaderNow,
+		LeaderNow:    noteLeaderPlay(speaker.SetLeaderNow),
 		SelfAddress: func(ctx context.Context) string {
 			net, err := speaker.NetworkInfo(ctx)
 			if err == nil && net != nil {
