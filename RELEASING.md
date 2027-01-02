@@ -892,7 +892,7 @@ date is not after the day the approval runs, and the reason and the risk each ho
 line, without `Risk:` in them. The approval lists it as `ACCEPTED` with its reason and risk, apart from the checks that
 passed. These checks are never accepted, only passed: `read-only-preflight`,
 `inactive-slot-install`, `boot-contract`, `persistent-storage`, `kernel-log`, `cold-boots-3`,
-`warm-reboots-3`, `slot-persistence`, `bootcount-rollback`, `usb-recovery`, `security` and
+`warm-reboots-3`, `slot-persistence`, `bootcount-rollback`, `usb-recovery`, `security`,
 `memory-short` and `soak-12h` (`NEVER_ACCEPTED` in `release_approval.py`). 1.0.0's reports carry
 `soak-12h` where later reports carry `memory-short`; `release_approval.py` expects each by the
 version the report was made for. `soak-12h` covers the restarts, the failed
@@ -911,8 +911,9 @@ sha256:a6bebe1a 2027-01-01 ... without a restart or a failed check`), and ends w
 changed since then (`changed since only in app/internal/audio, ... and os/ignore-cves.mk`).
 `release_approval.py` refuses such a soak for any other release or candidate, a soak with a
 restart or a failed check, and a list with any other path. The checklist rows of the changed parts
-run again on the build released. No soak ran on the build released, so the soak's memory row keeps
-the figures it measured on 1.0.0 sha256:a6bebe1a and names that build.
+run again on the build released. No soak ran on the build released, so 1.0.0's soak memory row kept
+the figures it measured on 1.0.0 sha256:a6bebe1a and named that build. From 1.0.1 on the checklist
+has the memory row of the short tests in its place, and those figures stay in 1.0.0's reports.
 
 The overview with a tick per speaker, [what we tested](docs/hardware/tested.md), is generated from the
 checklist: after a cell changes, run `python3 tools/release/tested_page.py` and commit the page with it.

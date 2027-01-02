@@ -295,7 +295,7 @@ class ReleaseChecklistTest(unittest.TestCase):
                 ra.validate_checklist(text, version, known)
 
     def test_only_1_0_0_reports_carry_the_soak(self) -> None:
-        """1.0.0's reports carry soak-12h and later ones memory-short; neither takes the other's place, and neither is accepted."""
+        """1.0.0's reports carry soak-12h and later ones memory-short; neither takes the other's place, and memory-short is never accepted."""
         cell = "1.0.0 sha256:1a2b3c4d 2026-12-30"
         done = self.approve(cell, asset="SoundTap-1.0.1.stu")
         self.assertEqual(done.returncode, 0, done.stderr)
