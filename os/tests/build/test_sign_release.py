@@ -245,6 +245,8 @@ class ReleaseChecklistTest(unittest.TestCase):
                 self.assertIn("RELEASE APPROVAL REJECT: ", done.stderr)
         for version in ("1.0.1", "1.1.0"):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "only 1.0.0 may carry this row accepted"):
+                ra.validate_checklist(memory_checklist(MEMORY_ACCEPTED), version)
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "release checklist cells are open"):
                 ra.validate_checklist(memory_checklist(MEMORY_ACCEPTED.replace("1.0.0,", f"{version},")), version)
         done = self.approve("", text=memory_checklist(MEMORY_ACCEPTED), accept=("wla", "soak-12h"))
         self.assertIn("RELEASE APPROVAL REJECT: wla soak-12h may never be accepted", done.stderr)
@@ -265,21 +267,29 @@ class ReleaseChecklistTest(unittest.TestCase):
         limits = ra.release_known_limits(NOTES.format(KNOWN_LIMIT), "1.0.0")
         [cell] = ra.validate_checklist(group_checklist(GROUP_ACCEPTED), "1.0.0", limits)
         self.assertTrue(cell.accepted)
+        run, losses, notes = "without its build with the date of the run", "losses measured", "no sentence 'A group led by"
+        spread = ra.release_known_limits(NOTES.format("- A group led by a Wireless Link is fine.\n- Music can drop out.\n"),
+                                         "1.0.0")
         refused = {
-            "no losses": (group_checklist(GROUP_ACCEPTED.replace("lost 0.1 to 1.5 s", "lost sound")), "1.0.0", limits),
-            "no date of the run": (group_checklist(GROUP_ACCEPTED.replace(" 2027-01-02,", ",")), "1.0.0", limits),
-            "no build": (group_checklist(GROUP_ACCEPTED.replace("on 1.0.0 sha256:1a2b3c4d ", "on ")), "1.0.0", limits),
+            "no losses": (group_checklist(GROUP_ACCEPTED.replace("lost 0.1 to 1.5 s", "lost sound")), "1.0.0", limits, losses),
+            "no date of the run": (group_checklist(GROUP_ACCEPTED.replace(" 2027-01-02,", ",")), "1.0.0", limits, run),
+            "no build": (group_checklist(GROUP_ACCEPTED.replace("on 1.0.0 sha256:1a2b3c4d ", "on ")), "1.0.0", limits, run),
             "a run after the acceptance": (group_checklist(GROUP_ACCEPTED.replace("2027-01-02:", "2027-01-01:")),
-                                           "1.0.0", limits),
-            "no risk": (group_checklist(GROUP_ACCEPTED.split(" Risk:")[0]), "1.0.0", limits),
-            "for the line": (group_checklist(GROUP_ACCEPTED.replace("for 1.0.0,", "for 1.0,")), "1.0.0", limits),
-            "for 1.0.1": (group_checklist(GROUP_ACCEPTED.replace("for 1.0.0,", "for 1.0.1,")), "1.0.1", limits),
-            "another row": (checklist(GROUP_ACCEPTED), "1.0.0", limits),
-            "no known limit": (group_checklist(GROUP_ACCEPTED), "1.0.0", ""),
-            "a model the known limit does not name": (group_checklist(MEMORY_PASS, st300=GROUP_ACCEPTED), "1.0.0", limits),
+                                           "1.0.0", limits, "before its run on 2027-01-02"),
+            "a second run after it": (group_checklist(GROUP_ACCEPTED.replace(" s. Risk:", " s, again on 1.0.0 sha256:1a2b3c4d "
+                                                                             "2999-01-01. Risk:")), "1.0.0", limits, "2999-01-01"),
+            "no risk": (group_checklist(GROUP_ACCEPTED.split(" Risk:")[0]), "1.0.0", limits, "without the form"),
+            "for the line": (group_checklist(GROUP_ACCEPTED.replace("for 1.0.0,", "for 1.0,")), "1.0.0", limits, "are open"),
+            "for 1.0.1": (group_checklist(GROUP_ACCEPTED.replace("for 1.0.0,", "for 1.0.1,")), "1.0.1", limits, "are open"),
+            "on 1.0.1": (group_checklist(GROUP_ACCEPTED), "1.0.1", limits, "only 1.0.0 may carry this row accepted"),
+            "another row": (checklist(GROUP_ACCEPTED), "1.0.0", limits, "are open"),
+            "no known limit": (group_checklist(GROUP_ACCEPTED), "1.0.0", "", notes),
+            "the known limit over two bullets": (group_checklist(GROUP_ACCEPTED), "1.0.0", spread, notes),
+            "a model the known limit does not name": (group_checklist(MEMORY_PASS, st300=GROUP_ACCEPTED), "1.0.0", limits,
+                                                      "SoundTouch 300 ... can drop out"),
         }
-        for name, (text, version, known) in refused.items():
-            with self.subTest(name), self.assertRaises(ValueError):
+        for name, (text, version, known, why) in refused.items():
+            with self.subTest(name), self.assertRaisesRegex(ValueError, re.escape(why)):
                 ra.validate_checklist(text, version, known)
 
     def test_only_a_pass_n_a_or_an_accepted_row_passes(self) -> None:

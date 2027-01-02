@@ -861,9 +861,10 @@ for 1.0.0 only, accepted ([Route to public](#route-to-public), step 2).
 For 1.0.0 only, two rows may hold a cell accepted with a known limit, the soak's memory row and
 the group on the FLAC stream (D.6): `accepted for 1.0.0, <date>: <reason>. Risk: <risk>`. The
 memory row's reason gives the build and the three figures; the D.6 row's reason gives the build
-with the date of the run (`1.0.0 sha256:1a2b3c4d 2027-01-02`) and the losses measured (`lost 0.1
-to 3.3 s about every 48 s`), and the known limits of the release's CHANGELOG section, which are
-the release notes', name the model (`A group led by a Wireless Link ... can drop out`). Such a
+with the date of the run (`1.0.0 sha256:1a2b3c4d 2027-01-02`), not after the acceptance, and the
+losses measured (`lost 0.1 to 3.3 s about every 48 s`), and one bullet of the known limits of the
+release's CHANGELOG section, which are the release notes', names the model (`A group led by a
+Wireless Link ... can drop out`). Such a
 cell is never a pass: the approval lists it as `ACCEPTED`, and [what we tested](docs/hardware/tested.md)
 gives it no tick. Any other accepted cell is open. Any other cell, `open`
 included, and a not-tested cell without the release, the date, the reason or the risk refuse the release. A not-tested cell is

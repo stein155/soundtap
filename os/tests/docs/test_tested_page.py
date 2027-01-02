@@ -69,6 +69,8 @@ class TestedPageTest(unittest.TestCase):
         # The D.6 cell accepted for 1.0.0 gets 🟡 as the memory row's does; an accepted cell in another row stays open.
         self.assertEqual(tested_page.match(text, titles)["Multiroom on the FLAC stream..."], ["accepted", "n/a", "accepted", "open"])
         self.assertEqual(tested_page.ra.cell_state(group, "Spotify on two phones"), "open")
+        for cell in ("accepted nonsense", group.replace("for 1.0.0,", "for 1.0.1,")):  # cells the approval refuses
+            self.assertEqual(tested_page.ra.cell_state(cell, "Multiroom on the FLAC stream (section D.6): x"), "open")
         page = tested_page.page(tested_page.ra.CHECKLIST.read_text(encoding="utf-8"))
         self.assertIn("🟡 accepted with a known limit, not counted as passed", page)
 
