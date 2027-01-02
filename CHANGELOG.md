@@ -12,6 +12,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Group: a speaker that joins its group from standby no longer skips about half a second of
   sound and then repeats it in its first seconds. The leading speaker waits until the joining
   speaker has measured its own delay before it lines the two up.
+- Group: a following speaker whose Wi-Fi slows down for a moment no longer takes its sense of
+  time from the late answers, which could put it out of step and make it stutter for up to a
+  minute afterwards.
 
 ## [v1.0.1] - 2027-01-03
 
