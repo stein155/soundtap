@@ -7,22 +7,6 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
-### Fixed
-
-- Multiroom: a group leader that is muted or at volume 0 no longer silences the rest of the
-  group. The other speakers, and the outputs of another kind playing along, play on at their own
-  volume.
-- Multiroom: a group led by a speaker that plays a radio station no longer drops out at every
-  speaker about every 48 seconds. To keep the song and cover current the leader looked both up
-  again online every 45 seconds, and on a leader as busy as the Wireless Link that work took the
-  processor from the stream to the group. It now asks TuneIn and the cover search only when the
-  station's title changes (a station that sends no title still asks TuneIn, but searches a cover
-  only for a new song), and a new connection to a server the speaker met before resumes the
-  secure session instead of checking the server's certificates again.
-- Multiroom: a group's leader now gives the stream to the other speakers a larger share of its
-  processor than the decoder and the other programs that feed it, still below its own sound
-  output, so a busy moment on the leader is less likely to cost the group sound.
-
 ## [v1.0.0] - 2027-01-02
 
 ### What this release is
@@ -104,6 +88,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Standby: a speaker that stays in standby now hands the free memory it keeps for later back to the system, at most 20 minutes after it went to standby and then every ten minutes. Before, the nightly refresh of the radio presets or a support read left it holding a few megabytes it did not use, which showed as less available memory for as long as it stayed in standby.
 - Presets: a Radio Browser preset we take over from Bose's software now gets the station's picture from Radio Browser when Bose kept none. Before, it was stored without a picture.
 - Updates: an update file picked with the signature file of another update is now refused at once, when the speaker checks the file. Before, the Updates page offered to install it and the install refused it only at its end.
+- Group: when the speaker that leads a group is muted or turned down to 0, the other speakers now play on at their own volume, and so do the devices playing along with it. Before, muting the leader, or turning it down to 0, silenced the whole group.
+- Group: a group that plays a radio station no longer drops out on every speaker about every 48 seconds. To keep the song and its cover up to date, the leading speaker looked both up online every 45 seconds, and on a busy leader such as the Wireless Link that took time from the sound it sends to the group. It now looks them up only when the station's song changes, and it reconnects faster to a server it has used before.
+- Group: the leading speaker now puts the sound it sends to the other speakers ahead of the work that feeds it, though still behind its own sound, so a busy moment on the leader is less likely to cost the group sound.
 
 ### Security
 
