@@ -5,6 +5,7 @@
 import contextlib
 import os
 import pathlib
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -23,7 +24,7 @@ class SpotifyHookFlush(unittest.TestCase):
         (self.tmp / "bin").mkdir()
         wget = self.tmp / "bin/wget"
         # Record the JSON body of every POST the hook makes.
-        wget.write_text('#!/bin/sh\nfor a; do case "$a" in --post-data=*) echo "${a#--post-data=}" >>"$LOG";; esac; done\n')
+        wget.write_text('#!/bin/sh\nfor a; do case "$a" in --post-data=*) printf \'%s\\n\' "${a#--post-data=}" >>"$LOG";; esac; done\n')
         wget.chmod(0o755)
         self.log = self.tmp / "posts"
         self.boundary = False
@@ -196,6 +197,53 @@ class SpotifyHookFlush(unittest.TestCase):
         self.run_events("track_changed", "sink:running", "playing")
         self.assertEqual(self.log.read_text().count('"event":"flush_wait"'), 1)
         self.assertNotIn('"event":"flush"', self.log.read_text())
+
+    def spy(self, *tools: str) -> pathlib.Path:
+        """Put a wrapper for each tool on PATH that records its name, then runs the real one."""
+        calls = self.tmp / "calls"
+        for tool in tools:
+            real = shutil.which(tool)
+            self.assertIsNotNone(real, tool)
+            wrapper = self.tmp / "bin" / tool
+            wrapper.write_text(f'#!/bin/sh\necho {tool} >>"{calls}"\nexec {real} "$@"\n')
+            wrapper.chmod(0o755)
+        return calls
+
+    def test_track_change_starts_no_process_but_wget(self) -> None:
+        """A track change and a play run in the shell: no process but wget and the stamps' rm.
+
+        The hooks run on librespot's threads on the speaker's one core while it refills after a
+        skip; the metadata used to take some thirty forks per event.
+        """
+        self.boundary = True
+        calls = self.spy("cat", "dirname", "head", "mkdir", "mv", "od", "sed", "tr")
+        metadata = {"NAME": 'Say "Hi" \\o/\nsecond line', "ARTISTS": "First\nSecond", "ALBUM": "A\\B",
+                    "COVERS": "https://i.scdn.co/image/a\nhttps://i.scdn.co/image/b", "URI": "spotify:track:x"}
+        env = dict(os.environ, PATH=f"{self.tmp / 'bin'}:{os.environ['PATH']}", LOG=str(self.log),
+                   PAUSE_GRACE="3600", EOT_STAMP=str(self.tmp / "eot"), FLUSHED_STAMP=str(self.tmp / "flushed"),
+                   PAUSE_STAMP=str(self.tmp / "paused"), BOUNDARY_STAMP=str(self.tmp / "boundary"),
+                   SOUNDTAP_SPOTIFY_BOUNDARY="1", DURATION_MS="1000", POSITION_MS="0", **metadata)
+        for event in ("track_changed", "playing"):
+            subprocess.run(["sh", str(HOOK)], env={**env, "PLAYER_EVENT": event}, check=True, timeout=30,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.assertFalse(calls.exists(), calls.read_text() if calls.exists() else "")
+        expected = ('{"source":"SPOTIFY","track":"Say \\"Hi\\" \\\\o/","artist":"First","album":"A\\\\B",'
+                    '"art":"https://i.scdn.co/image/a","uri":"spotify:track:x"}')
+        self.assertEqual(self.log.read_text().count(expected), 2, self.log.read_text())
+
+    def test_metadata_is_escaped_as_before(self) -> None:
+        """The shell's escaping gives the JSON the old tr and sed pipeline gave, control characters too."""
+        old = "printf '%s' \"$1\" | tr -d '\\000-\\037' | sed 's/\\\\/\\\\\\\\/g; s/\"/\\\\\"/g'"
+        script = HOOK.read_text().split('case "${PLAYER_EVENT:-}" in', 1)[0]
+        values = ["", "plain", '"', "\\", '\\"', 'a"b\\c"', "\\\\\\", "tab\there", "cr\rhere", "ends\\",
+                  '"starts', "[x] *y* ?z", "-n", "Beyoncé — “Halo”", "bell\x07", "del\x7f"]
+        for value in values:
+            with self.subTest(value=value):
+                got = subprocess.run(["sh", "-c", script + '\nesc "$1"; printf %s "$E"', "sh", value],
+                                     capture_output=True, text=True, check=True, timeout=30).stdout
+                want = subprocess.run(["sh", "-c", old, "sh", value],
+                                      capture_output=True, text=True, check=True, timeout=30).stdout
+                self.assertEqual(got, want)
 
 
 if __name__ == "__main__":

@@ -23,9 +23,36 @@ EOT_STAMP=${EOT_STAMP:-/run/soundtap/spotify/eot}
 FLUSHED_STAMP=${FLUSHED_STAMP:-/run/soundtap/spotify/flushed}
 BOUNDARY_STAMP=${BOUNDARY_STAMP:-/run/soundtap/spotify/boundary}
 
-# esc escapes a string for a JSON double-quoted value: drop control chars (which make
-# invalid JSON), then escape backslash and quote.
-esc() { printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+# The hooks run on librespot's event and player threads, one at a time, on a single slow core.
+# Every process a hook starts costs that core a fork and an exec while librespot refills after
+# a skip, so the common paths below use only shell builtins. nl is a newline.
+nl='
+'
+
+# esc sets E to $1 escaped for a JSON double-quoted value: backslash and quote escaped. A
+# value with a control character (invalid JSON) is rare; it alone takes the pipeline that
+# drops those characters.
+esc() {
+	case "$1" in
+	*[[:cntrl:]]*)
+		E=$(printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g')
+		return 0
+		;;
+	*) ;;
+	esac
+	E='' rest=$1
+	while :; do
+		head=${rest%%[\\\"]*}
+		[ "${head}" = "${rest}" ] && break
+		rest=${rest#"${head}"}
+		E="${E}${head}\\${rest%"${rest#?}"}"
+		rest=${rest#?}
+	done
+	E="${E}${rest}"
+}
+
+# mkdir_for makes the directory of the stamp $1 unless it is there already.
+mkdir_for() { [ -d "${1%/*}" ] || mkdir -p "${1%/*}"; }
 
 # post retries a few times so a source event isn't lost while soundtapd is (re)starting.
 post() {
@@ -60,8 +87,9 @@ case "${PLAYER_EVENT:-}" in
             sleep 0.01
             tries=$((tries + 1))
           done
+          boundary=''
           # A missing marker after the bounded wait means the event hook failed; flush conservatively.
-          boundary=$(cat "${BOUNDARY_STAMP}" 2>/dev/null)
+          read -r boundary 2>/dev/null <"${BOUNDARY_STAMP}"
           rm -f "${BOUNDARY_STAMP}"
           if [ "${boundary}" != natural ]; then
             wget -qO /dev/null --timeout=5 --tries=1 \
@@ -76,7 +104,7 @@ case "${PLAYER_EVENT:-}" in
         # off mid-pause, but never releasing leaves SPOTIFY owning the amp forever:
         # the speaker never idles and the GPIO stays unmuted. Release only if
         # playback has not resumed within the grace period.
-        mkdir -p "$(dirname "${PAUSE_STAMP}")"
+        mkdir_for "${PAUSE_STAMP}"
         pause_token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n') || exit 0
         pause_tmp="${PAUSE_STAMP}.${pause_token}"
         { printf '%s\n' "${pause_token}" >"${pause_tmp}" && mv "${pause_tmp}" "${PAUSE_STAMP}"; } \
@@ -96,7 +124,7 @@ case "${PLAYER_EVENT:-}" in
       boundary=skip
       [ -e "${EOT_STAMP}" ] && boundary=natural
       rm -f "${EOT_STAMP}"
-      mkdir -p "$(dirname "${BOUNDARY_STAMP}")"
+      mkdir_for "${BOUNDARY_STAMP}"
       printf '%s\n' "${boundary}" >"${BOUNDARY_STAMP}.tmp" && mv "${BOUNDARY_STAMP}.tmp" "${BOUNDARY_STAMP}"
     fi
     ;;
@@ -108,7 +136,7 @@ case "${PLAYER_EVENT:-}" in
     # librespot finished decoding the track, but seconds of it are still queued for
     # the DAC. The load that follows is the natural advance, not a skip, and flushing
     # there cut the end off every song.
-    mkdir -p "$(dirname "${EOT_STAMP}")"
+    mkdir_for "${EOT_STAMP}"
     : >"${EOT_STAMP}"
     ;;
   loading)
@@ -119,7 +147,7 @@ case "${PLAYER_EVENT:-}" in
     # Either way this boundary is handled; track_changed must not flush it again.
     [ -e "${EOT_STAMP}" ] || post_now /api/source '{"source":"SPOTIFY","event":"flush"}'
     rm -f "${EOT_STAMP}"
-    mkdir -p "$(dirname "${FLUSHED_STAMP}")"
+    mkdir_for "${FLUSHED_STAMP}"
     : >"${FLUSHED_STAMP}"
     ;;
   track_changed)
@@ -178,11 +206,16 @@ case "${PLAYER_EVENT:-}" in
   track_changed|playing)
     # librespot exports NAME, COVERS (space/newline URLs) and, for a track, ALBUM and ARTISTS
     # (newline-separated). An episode has SHOW_NAME instead of ARTISTS: its show is its artist.
-    track=$(printf '%s' "${NAME:-}" | head -n1)
-    artist=$(printf '%s' "${ARTISTS:-${SHOW_NAME:-}}" | head -n1)
-    art=$(printf '%s' "${COVERS:-}" | head -n1)
+    # The first line of each; ARTISTS and COVERS hold one per line.
+    track=${NAME:-} artist=${ARTISTS:-${SHOW_NAME:-}} art=${COVERS:-}
+    track=${track%%"${nl}"*} artist=${artist%%"${nl}"*} art=${art%%"${nl}"*}
     [ -z "${track}" ] && exit 0
-    post /api/nowplaying "{\"source\":\"SPOTIFY\",\"track\":\"$(esc "${track}" || true)\",\"artist\":\"$(esc "${artist}" || true)\",\"album\":\"$(esc "${ALBUM:-}" || true)\",\"art\":\"$(esc "${art}" || true)\",\"uri\":\"$(esc "${URI:-}" || true)\"}"
+    esc "${track}"; json="{\"source\":\"SPOTIFY\",\"track\":\"${E}\""
+    esc "${artist}"; json="${json},\"artist\":\"${E}\""
+    esc "${ALBUM:-}"; json="${json},\"album\":\"${E}\""
+    esc "${art}"; json="${json},\"art\":\"${E}\""
+    esc "${URI:-}"; json="${json},\"uri\":\"${E}\"}"
+    post /api/nowplaying "${json}"
     ;;
   *) ;;
 esac
