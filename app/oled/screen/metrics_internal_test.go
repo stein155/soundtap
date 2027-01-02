@@ -4,6 +4,7 @@
 package screen
 
 import (
+	"math"
 	"strconv"
 	"testing"
 )
@@ -204,5 +205,33 @@ func TestParseMetricsPhases(t *testing.T) {
 
 			parseMetrics([]byte("f y 2 F.ttf 400 10\n"+broken), map[string]face{})
 		}()
+	}
+}
+
+// Pix rounds every luminance and every dimmed level as math.Round does.
+func TestPixRoundsAsMathRound(t *testing.T) {
+	t.Parallel()
+
+	var frame Frame
+
+	for idx := range frame.lum {
+		frame.lum[idx] = float64(idx%2551) / 10 // 0 to 255 in steps of a tenth
+	}
+
+	frame.lum[0] = fullScale
+
+	for dim := range maxLevel + 1 {
+		got := frame.Pix(dim)
+
+		for idx, lum := range &frame.lum {
+			grey := int(math.Round(lum / fullScale * maxLevel))
+			if dim < maxLevel {
+				grey = int(math.Round(float64(grey*dim) / maxLevel))
+			}
+
+			if want := byte(grey * levelStep); got[idx] != want {
+				t.Fatalf("dim %d, luminance %v: %d, want %d", dim, lum, got[idx], want)
+			}
+		}
 	}
 }

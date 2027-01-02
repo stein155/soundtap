@@ -28,6 +28,9 @@ const (
 const (
 	// maxLevel is the panel's brightest grey level: it shows 16, 0 to 15.
 	maxLevel = 15
+	// halfLevel rounds a whole number divided by maxLevel: maxLevel is odd, so no quotient
+	// ends in a half.
+	halfLevel = maxLevel / 2
 	// levelStep is a grey level's byte on the panel: level*17, so 15 is 255.
 	levelStep = 17
 	// fullScale is a pixel's full light, and a glyph's full coverage in the atlas.
@@ -270,13 +273,19 @@ func (f *Frame) StrokeRRect(left, top, width, height, radius, lineWidth float64,
 
 // Pix is the frame as the panel shows it: 16 levels, each written as level*17. dim is
 // the brightest level allowed (15 for none); every level is scaled down to it.
+//
+// It rounds as math.Round does, without it: a luminance is never negative, so adding a half
+// and truncating through int32 is the same, and 32-bit ARM does that in one instruction where
+// math.Round is a call. A level scaled to dim is a whole number over 15, which never ends in
+// exactly a half, so integer division rounds it. math.Round here was 3 % of soundtapd's
+// processor on an ST20 leading a group (2027-01-02).
 func (f *Frame) Pix(dim int) []byte {
 	out := make([]byte, frameWidth*frameHeight)
 
 	for idx, lum := range &f.lum {
-		grey := int(math.Round(lum / fullScale * maxLevel))
+		grey := int(int32(lum/fullScale*maxLevel + half))
 		if dim < maxLevel {
-			grey = int(math.Round(float64(grey*dim) / maxLevel))
+			grey = (grey*dim + halfLevel) / maxLevel
 		}
 
 		out[idx] = byte(grey * levelStep) //nolint:gosec // grey is a grey level, 0..15
