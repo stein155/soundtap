@@ -18,6 +18,12 @@
 #   wlan0: ... (/proc/net/wireless)     link, level, noise, nwid, crypt, frag, retry (tx
 #                                       failed), misc, missed beacons
 #   wlan0: ... (/proc/net/dev)          rx and tx bytes, packets, errors, drops
+#   bco <tx_ok> <tx_failed> <tx_frames> <flow> <flow_stops>
+#                                       SoundTouch 20 only: the network card's counters from
+#                                       /sys/class/net/bcolink0/bco/ (frames sent, failed on
+#                                       air after seven tries, taken from the system; flow
+#                                       state and stops). The driver asks the card at most
+#                                       once a second; "-" for a value it could not read
 #
 # /proc/net/netstat (TCPTimeouts, TCPLossProbes and the like) is written at the start and at
 # the end only. The pid is in /tmp/linkwatch.pid, to stop it early with kill.
@@ -27,12 +33,13 @@ set -u
 out=/tmp/linkwatch.txt
 secs=${1:-1200}
 max=1048576
+bco=/sys/class/net/bcolink0/bco
 echo $$ >/tmp/linkwatch.pid
 
 lines() { # the lines of $1 that match the case pattern $2
 	while IFS= read -r l; do
 		# shellcheck disable=SC2254 # $2 is a pattern on purpose
-		case $l in $2) printf '%s\n' "$l" ;; esac
+		case ${l} in ${2}) printf '%s\n' "${l}" ;; *) ;; esac
 	done <"$1"
 }
 
@@ -55,6 +62,14 @@ while [ "${n}" -lt "${secs}" ] && [ "${size}" -lt "${max}" ]; do
 		lines /proc/net/snmp 'Tcp: [0-9]*'
 		lines /proc/net/wireless '*wlan0:*'
 		lines /proc/net/dev '*wlan0:*'
+		if [ -d "${bco}" ]; then
+			printf 'bco'
+			for f in tx_ok tx_failed tx_frames flow flow_stops; do
+				{ read -r v <"${bco}/${f}"; } 2>/dev/null || v=-
+				printf ' %s' "${v}"
+			done
+			echo
+		fi
 	)
 	printf '%s\n' "${sample}" >>"${out}"
 	size=$((size + ${#sample} + 1))
