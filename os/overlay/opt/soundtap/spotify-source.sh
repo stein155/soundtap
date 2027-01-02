@@ -27,10 +27,24 @@ BOUNDARY_STAMP=${BOUNDARY_STAMP:-/run/soundtap/spotify/boundary}
 # invalid JSON), then escape backslash and quote.
 esc() { printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 
+# Stutter probe (test builds only): one line on librespot's stderr, which lands in the
+# speaker's log, when the hook starts, when it ends and around each post. t is the uptime
+# in seconds from /proc/uptime, read without a fork; pid tells two hooks that overlap apart.
+probe() {
+	read -r probe_up _ </proc/uptime || probe_up=?
+	echo "spotify-hook t=${probe_up} pid=$$ event=${PLAYER_EVENT:-}${SINK_STATUS:+/${SINK_STATUS}} $*" >&2
+}
+probe start ${TRACK_ID:+track=${TRACK_ID}} ${POSITION_MS:+position_ms=${POSITION_MS}}
+trap 'probe end rc=$?' EXIT
+
 # post retries a few times so a source event isn't lost while soundtapd is (re)starting.
 post() {
-	for _ in 1 2 3; do
-		wget -qO /dev/null --header='Content-Type: application/json' --post-data="$2" "${API}$1" >/dev/null 2>&1 && return 0
+	for try in 1 2 3; do
+		probe "post $1 try=${try} start"
+		wget -qO /dev/null --header='Content-Type: application/json' --post-data="$2" "${API}$1" >/dev/null 2>&1
+		rc=$?
+		probe "post $1 try=${try} end rc=${rc}"
+		[ "${rc}" = 0 ] && return 0
 		sleep 1
 	done
 	return 0
@@ -39,8 +53,12 @@ post() {
 # post_now fires once with no retry and no wait. Used on the track-change path, which
 # is latency-critical: retrying there would delay the metadata behind three sleeps.
 post_now() {
+	probe "post_now $1 start"
 	wget -qO /dev/null --timeout=1 --tries=1 \
 		--header='Content-Type: application/json' --post-data="$2" "${API}$1" >/dev/null 2>&1
+	rc=$?
+	probe "post_now $1 end rc=${rc}"
+	return "${rc}"
 }
 
 case "${PLAYER_EVENT:-}" in
@@ -64,10 +82,14 @@ case "${PLAYER_EVENT:-}" in
           boundary=$(cat "${BOUNDARY_STAMP}" 2>/dev/null)
           rm -f "${BOUNDARY_STAMP}"
           if [ "${boundary}" != natural ]; then
+            probe "boundary=${boundary:-none} after tries=${tries}; flush_wait start"
             wget -qO /dev/null --timeout=5 --tries=1 \
               --header='Content-Type: application/json' \
               --post-data='{"source":"SPOTIFY","event":"flush_wait"}' "${API}/api/source" \
               || echo 'SoundTap: Spotify audio boundary was not acknowledged' >&2
+            probe "flush_wait end"
+          else
+            probe "boundary=natural after tries=${tries}"
           fi
         fi
         # librespot 0.8 closes the sink (not temporarily) on every pause, so "closed"
