@@ -528,7 +528,7 @@ func TestRunLEDsReturnsOnAModelWithoutLEDs(t *testing.T) {
 		defer close(done)
 
 		lampless := model.Named(model.WLA).LEDDir
-		RunLEDs(context.Background(), lampless, testLamps{speakerstate.New()}, slog.New(slog.DiscardHandler))
+		RunLEDs(context.Background(), lampless, false, testLamps{speakerstate.New()}, slog.New(slog.DiscardHandler))
 	}()
 
 	select {
@@ -717,7 +717,7 @@ func TestFirmwareUpdateBlinksWhiteWithoutAmber(t *testing.T) {
 
 	for step, lit := range want {
 		for _, blink := range []bool{false, true} {
-			got := lampsNow(status, LinkUp, blink, step)
+			got := lampsNow(status, LinkUp, blink, step, false)
 
 			want := ledState{
 				wifiWhite: lit, wifiAmber: false, btWhite: false, stWhite: false,
@@ -739,7 +739,7 @@ func TestWiFiLampSteadyWhileTheNetworkCardIsWritten(t *testing.T) {
 	writing := writingLamps{testLamps{speakerstate.New()}}
 
 	for _, link := range []Link{LinkDown, LinkConnecting, LinkSetupAP, LinkUp} {
-		lit, dark := lampsNow(writing, link, true, 1), lampsNow(writing, link, false, 2)
+		lit, dark := lampsNow(writing, link, true, 1, false), lampsNow(writing, link, false, 2, false)
 		if lit != dark {
 			t.Errorf("link %d: the lamps change between blink phases: %+v, %+v", link, lit, dark)
 		}
@@ -750,7 +750,7 @@ func TestWiFiLampSteadyWhileTheNetworkCardIsWritten(t *testing.T) {
 	}
 
 	after := testLamps{writing.Speaker}
-	if lampsNow(after, LinkConnecting, true, 1) == lampsNow(after, LinkConnecting, false, 2) {
+	if lampsNow(after, LinkConnecting, true, 1, false) == lampsNow(after, LinkConnecting, false, 2, false) {
 		t.Error("after the write the Wi-Fi lamp no longer blinks while it connects")
 	}
 }
@@ -766,22 +766,92 @@ func TestWiFiLampQuietWhileTheBootScreenIs(t *testing.T) {
 	quiet := quietLamps{testLamps{speakerstate.New()}}
 
 	for _, link := range []Link{LinkDown, LinkConnecting} {
-		lit, dark := lampsNow(quiet, link, true, 1), lampsNow(quiet, link, false, 2)
+		lit, dark := lampsNow(quiet, link, true, 1, false), lampsNow(quiet, link, false, 2, false)
 		if lit != dark || lit.wifiWhite || lit.wifiAmber || lit.wifiDim {
 			t.Errorf("link %d: the Wi-Fi lamp is not dark and steady while quiet: %+v, %+v", link, lit, dark)
 		}
 	}
 
-	if up := lampsNow(quiet, LinkUp, false, 2); !up.wifiWhite && !up.wifiDim {
+	if up := lampsNow(quiet, LinkUp, false, 2, false); !up.wifiWhite && !up.wifiDim {
 		t.Errorf("a network that is up does not light the lamp while quiet: %+v", up)
 	}
 
-	if setup := lampsNow(quiet, LinkSetupAP, false, 2); !setup.wifiAmber {
+	if setup := lampsNow(quiet, LinkSetupAP, false, 2, false); !setup.wifiAmber {
 		t.Errorf("the setup network does not show while quiet: %+v", setup)
 	}
 
 	loud := quiet.testLamps
-	if lampsNow(loud, LinkConnecting, true, 1) == lampsNow(loud, LinkConnecting, false, 2) {
+	if lampsNow(loud, LinkConnecting, true, 1, false) == lampsNow(loud, LinkConnecting, false, 2, false) {
 		t.Error("without the quiet the Wi-Fi lamp no longer blinks while it connects")
+	}
+}
+
+// confirmingLamps is testLamps while a request waits for a key press.
+type confirmingLamps struct{ testLamps }
+
+func (confirmingLamps) Confirming() bool { return true }
+
+// During the start-up a network that is not there yet reads as one being joined, so no lamp
+// blinks amber at a speaker with nothing wrong. The start-up ends on a join, on the setup
+// network, which shows solid amber at once, or after the grace, when a network that is really
+// missing goes amber; a network lost after that is reported as before.
+func TestStartUpShowsNoNetworkYetAsJoining(t *testing.T) {
+	t.Parallel()
+
+	began := time.Unix(1000, 0)
+	boot := startup{since: began}
+
+	if got := boot.shown(LinkDown, began.Add(30*time.Second)); got != LinkConnecting || boot.over {
+		t.Fatalf("no network yet during the start-up shows link %d (over %v), want connecting", got, boot.over)
+	}
+
+	snap := speakerstate.StatusSnapshot{Standby: false}
+	if lamps := ledPattern(&snap, boot.shown(LinkDown, began), true); lamps.wifiAmber {
+		t.Errorf("the Wi-Fi lamp is amber during the start-up: %+v", lamps)
+	}
+
+	if lamps := wlaLEDPattern(&snap, boot.shown(LinkDown, began), false, false, false); lamps.wifiAmber != nil {
+		t.Errorf("the Wireless Link's lamp is amber during the start-up: %+v", lamps)
+	}
+
+	if got := boot.shown(LinkUp, began.Add(40*time.Second)); got != LinkUp || !boot.over {
+		t.Fatalf("a join shows link %d (over %v), want up and the start-up over", got, boot.over)
+	}
+
+	if got := boot.shown(LinkDown, began.Add(41*time.Second)); got != LinkDown {
+		t.Errorf("a network lost after the join shows link %d, want down", got)
+	}
+
+	setup := startup{since: began}
+	if got := setup.shown(LinkSetupAP, began.Add(time.Second)); got != LinkSetupAP || !setup.over {
+		t.Errorf("the setup network shows link %d (over %v), want it at once", got, setup.over)
+	}
+
+	missing := startup{since: began}
+	if got := missing.shown(LinkDown, began.Add(startupGrace)); got != LinkDown || !missing.over {
+		t.Errorf("a network still missing after the grace shows link %d (over %v), want down", got, missing.over)
+	}
+}
+
+// With the wave asked for, the lamps keep walking after the daemon is up, as stock's do on
+// the ST10 until it is on a network; a request to confirm still wins over it.
+func TestWaveRunsThroughTheStartUp(t *testing.T) {
+	t.Parallel()
+
+	status := testLamps{speakerstate.New()}
+
+	for step := range 12 {
+		if got := lampsNow(status, LinkConnecting, step%2 == 0, step, true); got != bootChase(step) {
+			t.Fatalf("step %d: lamps %+v, want the wave %+v", step, got, bootChase(step))
+		}
+	}
+
+	confirming := confirmingLamps{status}
+	if got := lampsNow(confirming, LinkConnecting, true, 3, true); got == bootChase(3) || !got.stWhite {
+		t.Errorf("a request to confirm does not win over the wave: %+v", got)
+	}
+
+	if got := lampsNow(status, LinkUp, true, 3, false); got == bootChase(3) {
+		t.Errorf("the wave runs on after the start-up: %+v", got)
 	}
 }
