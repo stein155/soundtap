@@ -51,6 +51,7 @@ ignore = [
 "tools/dev/snapserver-hello/hello.py" = ["INP001", "S108", "S603", "S607", "T201"]
 "tools/dev/snapclient-resync/resync.py" = ["INP001", "S108", "S603", "S607", "T201"]
 "tools/dev/snapclient-timesync/timesync.py" = ["INP001", "S603", "S607", "T201"]
+"tools/dev/snapserver-backlog/backlog.py" = ["INP001", "S108", "S603", "S607", "T201"]
 "os/support/buildroot_nand_check.py" = ["T201"]
 "os/support/check_dts_memory.py" = ["T201"]
 "os/support/check_provenance.py" = ["S603", "S607", "T201"]

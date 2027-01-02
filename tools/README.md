@@ -30,6 +30,7 @@ environment code the installer must match live in `os/support/`, not here.
 | `snapserver-stall/` | A stall of snapserver's pipe reader leaves no lasting backlog in the tap (snapserver patch 0001), in a container. |
 | `snapserver-hello/` | Clients with a huge host name or a burst of made-up ids do not grow snapserver's status past what soundtapd reads (snapserver patch 0004), in a container. |
 | `raop-receiver/` | The AirPlay sender for speakers of other makers plays into an unpatched shairport-sync, every sample unchanged, in containers: classic (`make raop-check`) and AirPlay 2 with its PTP clock daemon (`make raop-check-airplay2`). |
+| `snapserver-backlog/` | A client that stops reading for 3 s gets at most 300 ms of audio too late to play after it, and its time reply ahead of the rest (snapserver patch 0007), in a container. |
 | `snapclient-timesync/` | A time sync reply that comes 4 s late does not make snapclient reconnect (snapclient patch 0006), in a container. |
 | `snapclient-resync/` | A follower's latency change does not click (snapclient patch 0003), and a 1 ms walk step does not hard sync, in a container. |
 

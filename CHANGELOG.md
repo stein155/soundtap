@@ -36,6 +36,10 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   its own sound delayed for 10 s, instead of stopping both until its next check found the
   follower back, which skipped and then repeated a moment of the leader's own sound. A speaker
   taken out of the group, or leaving it, is not waited for.
+- Multiroom: after the leader's Wi-Fi held the stream up, a follower's sound comes back as
+  soon as the network does. The leader no longer sends the audio that is already too late
+  to play first, up to 2.4 s of it after a 3 s hold-up in a test, and its time replies go
+  ahead of the audio that waits.
 - Spotify: after a skip on a busy speaker the new track now starts once it has 300 ms in
   hand, instead of playing the first few blocks, stopping and starting again up to four
   times.

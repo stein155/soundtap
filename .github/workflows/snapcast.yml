@@ -8,9 +8,9 @@ name: Snapcast
 on:
   push:
     branches: [main, 'wip/**']
-    paths: [os/package/soundtap-snapcast/**, tools/dev/snapclient-resync/**, tools/dev/snapserver-stall/**, tools/dev/snapserver-hello/**, tools/dev/snapclient-timesync/**, .github/workflows/snapcast.yml]
+    paths: [os/package/soundtap-snapcast/**, tools/dev/snapclient-resync/**, tools/dev/snapserver-stall/**, tools/dev/snapserver-hello/**, tools/dev/snapclient-timesync/**, tools/dev/snapserver-backlog/**, .github/workflows/snapcast.yml]
   pull_request:
-    paths: [os/package/soundtap-snapcast/**, tools/dev/snapclient-resync/**, tools/dev/snapserver-stall/**, tools/dev/snapserver-hello/**, tools/dev/snapclient-timesync/**, .github/workflows/snapcast.yml]
+    paths: [os/package/soundtap-snapcast/**, tools/dev/snapclient-resync/**, tools/dev/snapserver-stall/**, tools/dev/snapserver-hello/**, tools/dev/snapclient-timesync/**, tools/dev/snapserver-backlog/**, .github/workflows/snapcast.yml]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +33,7 @@ jobs:
           - {check: snapserver-stall, patch: '0001'}
           - {check: snapserver-hello, patch: '0004'}
           - {check: snapclient-timesync, patch: '0006'}
+          - {check: snapserver-backlog, patch: '0007'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

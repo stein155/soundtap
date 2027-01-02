@@ -1,0 +1,133 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Server: drop audio a client can no longer play, answer time first
+
+When a client's connection falls behind, the server queued every chunk
+and sent each in order, and the kernel's send buffer held a second or
+more of them as well. A chunk that arrives after its play time (stamp +
+buffer - latency) is dropped by the client, so a backlog only made the
+chunks behind it late too, and the time sync replies in the same stream
+waited behind all of it until the client reconnected.
+
+The kernel now holds at most 16 KiB unsent for a client
+(TCP_NOTSENT_LOWAT); the rest waits in the session's queue, which drops
+a chunk once it is older than buffer - latency instead of buffer +
+100 ms, with the latency the client was last told. A time reply goes
+ahead of the chunks that wait.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+--- a/server/stream_session.cpp
++++ b/server/stream_session.cpp
+@@ -21,10 +21,12 @@
+ 
+ // local headers
+ #include "common/aixlog.hpp"
++#include "common/message/server_settings.hpp"
+ 
+ // 3rd party headers
+ 
+ // standard headers
++#include <algorithm>
+ #include <iostream>
+ 
+ 
+@@ -86,20 +88,29 @@ void StreamSession::send(shared_const_buffer const_buf, WriteHandler&& handler)
+ {
+     boost::asio::post(strand_, [this, self = shared_from_this(), const_buf = std::move(const_buf), handler = std::move(handler)]() mutable
+     {
+-        // delete PCM chunks that are older than the overall buffer duration
++        // delete PCM chunks the client can no longer play: it plays a chunk at its stamp +
++        // buffer - latency, and drops one that comes later. Sending it anyway only makes the
++        // chunks behind it late too.
++        const auto deadline = std::chrono::milliseconds(std::max<int64_t>(static_cast<int64_t>(bufferMs_) - latencyMs_, 0));
+         messages_.erase(std::remove_if(messages_.begin(), messages_.end(),
+-                                       [this](const shared_const_buffer& buffer)
++                                       [deadline](const shared_const_buffer& buffer)
+         {
+             const auto& msg = buffer.message();
+             if (!msg.is_pcm_chunk || buffer.on_air)
+                 return false;
+             auto age = chronos::clk::now() - msg.rec_time;
+-            return (age > std::chrono::milliseconds(bufferMs_) + 100ms);
++            return (age > deadline);
+         }),
+                         messages_.end());
+ 
++        // A time reply goes ahead of the audio that waits: behind it, it reaches the client as
++        // late as the audio, and the client reconnects when a reply takes too long.
++        auto at = messages_.end();
++        if (const_buf.message().type == message_type::kTime)
++            at = std::find_if(messages_.begin(), messages_.end(),
++                              [](const shared_const_buffer& buffer) { return buffer.message().is_pcm_chunk && !buffer.on_air; });
+         const_buf.setWriteHandler(std::move(handler));
+-        messages_.push_back(std::move(const_buf));
++        messages_.insert(at, std::move(const_buf));
+ 
+         if (messages_.size() > 1)
+         {
+@@ -116,6 +127,9 @@ void StreamSession::send(const msg::message_ptr& message, WriteHandler&& handler
+     if (!message)
+         return;
+ 
++    if (auto settings = std::dynamic_pointer_cast<msg::ServerSettings>(message))
++        latencyMs_ = settings->getLatency();
++
+     // TODO: better set the timestamp in send_next for more accurate time sync
+     send(shared_const_buffer(*message), std::move(handler));
+ }
+--- a/server/stream_session.hpp
++++ b/server/stream_session.hpp
+@@ -30,6 +30,7 @@
+ #include <boost/asio/strand.hpp>
+ 
+ // standard headers
++#include <atomic>
+ #include <deque>
+ #include <memory>
+ #include <mutex>
+@@ -194,6 +195,7 @@ protected:
+     size_t base_msg_size_;                                     ///< size of a base message
+     StreamMessageReceiver* messageReceiver_;                   ///< message receiver
+     size_t bufferMs_;                                          ///< buffer size in [ms]
++    std::atomic<int32_t> latencyMs_{0};                        ///< the latency the client was last told, in [ms]
+     streamreader::PcmStreamPtr pcm_stream_;                    ///< the sessions PCM stream
+     boost::asio::strand<boost::asio::any_io_executor> strand_; ///< strand to sync IO on
+     std::deque<shared_const_buffer> messages_;                 ///< messages to be sent
+--- a/server/stream_session_tcp.cpp
++++ b/server/stream_session_tcp.cpp
+@@ -26,6 +26,11 @@
+ #include <boost/asio/read.hpp>
+ #include <boost/asio/write.hpp>
+ 
++#include <cerrno>
++#include <netinet/in.h>
++#include <netinet/tcp.h>
++#include <sys/socket.h>
++
+ // standard headers
+ #include <iostream>
+ 
+@@ -39,10 +44,21 @@ static constexpr auto LOG_TAG = "StreamSessionTCP";
+ /// keeps its host name, MAC, OS and architecture and gives them in every status.
+ static constexpr uint32_t max_hello_size = 4096;
+ 
++/// How much of the stream the kernel may hold unsent for a client: a few 20 ms chunks.
++static constexpr int max_unsent_bytes = 16384;
++
+ 
+ StreamSessionTcp::StreamSessionTcp(StreamMessageReceiver* receiver, const ServerSettings& server_settings, tcp::socket&& socket)
+     : StreamSession(socket.get_executor(), server_settings, receiver), socket_(std::move(socket))
+ {
++#ifdef TCP_NOTSENT_LOWAT
++    // Keep what a slow client has not taken yet in messages_, where send() drops audio that
++    // is too old and puts a time reply first, rather than in the kernel's send buffer, which
++    // sends all of it in order: on a Wi-Fi uplink that falls behind, a second or more.
++    int lowat = max_unsent_bytes;
++    if (setsockopt(socket_.native_handle(), IPPROTO_TCP, TCP_NOTSENT_LOWAT, &lowat, sizeof(lowat)) != 0)
++        LOG(WARNING, LOG_TAG) << "TCP_NOTSENT_LOWAT not set: " << errno << "\n";
++#endif
+ }
+ 
+ 
