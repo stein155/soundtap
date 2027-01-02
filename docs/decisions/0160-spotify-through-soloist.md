@@ -24,7 +24,11 @@ lists, so a speaker has one Spotify program and an owner one link with Spotify.
 - The app keeps playing, pause, next, previous, seek, shuffle, volume, now playing and Spotify on
   a preset or in a scene. Presets and scenes store a Spotify address, which Soloist starts as it
   is, so those saved with 1.0.0 keep working.
-- The app's Spotify search, artist, album, playlist and podcast screens go.
+- The app's Spotify search, artist, album, playlist and podcast screens go, and with them what
+  only led there or needed the library: the heart in now playing, the repeat button for Spotify
+  (its place stays empty so the controls do not move; UPnP keeps repeat), the Spotify card on the
+  home page and the Spotify row in the drawer, and the Spotify choice when picking an alarm or
+  preset sound. Presets, scenes, alarms and recent entries that hold a Spotify address still play.
 - The HTTP routes behind them stay, because [ADR 0108](0108-http-api-compatibility-for-1-0.md)
   binds the API from 1.0.0 on and a household can run a 1.0.0 app or speaker beside a newer one.
   They are marked deprecated in `openapi.json` and answer without Spotify:
