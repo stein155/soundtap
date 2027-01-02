@@ -589,6 +589,7 @@ HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-74222 # lwIP wget: CONFIG_NET_
 HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-74225 # DHCPv6: CONFIG_IPV6 off
 HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2025-70290 # ZFS metadata; fixed in 2026.04
 HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2025-70293 # ext4fs_get_bgdtable; fixed in 2026.04
+HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2025-70291 # mv command (do_mv); fixed in 2026.04
 HOST_SOUNDTAP_BOOTLOADERS_IGNORE_CVES += CVE-2026-162430 # FIT signatures: the shipped U-Boot verifies none (uboot.config) and the SPL has CONFIG_SPL_LOAD_FIT off: not reachable
 
 # util-linux 2.40.4: only libuuid is built (--disable-all-programs).
