@@ -7,6 +7,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- Spotify: after a skip on a busy speaker the new track now starts once it has 300 ms in
+  hand, instead of playing the first few blocks, stopping and starting again up to four
+  times.
+
 ## [v1.0.1] - 2027-01-02
 
 ### Security
