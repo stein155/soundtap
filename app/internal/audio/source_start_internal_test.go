@@ -136,6 +136,53 @@ func TestLateNewSourceWaitsThroughAStall(t *testing.T) {
 	}
 }
 
+// A track change whose source hands over a few blocks and pauses keeps filling until it
+// holds fillReserveBlocks, the stream ended, or the queue stood still for fillGiveUp: a
+// blip of a few blocks and a gap after it was one more underrun per next (ST20 2027-01-02).
+func TestStalledFillWaitsForAReserve(t *testing.T) {
+	t.Parallel()
+
+	for _, scenario := range []struct {
+		name   string
+		queued int
+		idle   time.Duration
+		ended  bool
+		plays  bool
+	}{
+		{"a few blocks, paused", 3, fillStall + 100*time.Millisecond, false, false},
+		{"the reserve, paused", fillReserveBlocks, fillStall, false, true},
+		{"a few blocks, stopped", 3, fillGiveUp, false, true},
+		{"a short clip's end", 3, fillStall, true, true},
+		{"a few blocks, still coming", 3, fillStall - 100*time.Millisecond, true, false},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			t.Parallel()
+
+			mixer := NewMixer(io.Discard, true)
+			state := newFillState(sourceBufferBlocks)
+
+			mixer.Flush()
+			mixer.noteFlush(&state)
+
+			state.forceGap = false
+
+			for range scenario.queued {
+				queueBlock(mixer, &state)
+			}
+
+			mixer.ended.Store(scenario.ended)
+			state.fillGrew = time.Now().Add(-scenario.idle)
+
+			mixer.checkFill(&state)
+
+			if state.filling == scenario.plays {
+				t.Fatalf("filling %v with %d blocks queued %v ago, want %v",
+					state.filling, scenario.queued, scenario.idle, !scenario.plays)
+			}
+		})
+	}
+}
+
 // The new source's start is over once its first block played: a later track change is
 // one again, however late it comes in.
 func TestNewSourceEndsWithItsFirstBlock(t *testing.T) {

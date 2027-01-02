@@ -29,6 +29,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   its first join has begun; a network still missing after a minute, and the setup network, show
   amber as before.
 - Group: the speaker that leads a group no longer fills its log with *multiroom tap stall* lines, up to eleven a second, when some sound stays waiting on its way to the other speakers while they play on fine. The log could rotate twice in 8 minutes and lose its history. Such a wait now counts as one stall, with one line when it begins and one when it ends. A real stall still shows at once, with its length.
+- Spotify: after a skip on a busy speaker the new track now starts once it has 300 ms in
+  hand, instead of playing the first few blocks, stopping and starting again up to four
+  times.
 
 ## [v1.0.0] - 2027-01-02
 
