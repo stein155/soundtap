@@ -153,6 +153,10 @@ func (h *Hub) TapMix(pcm []byte) {
 	}
 }
 
+// TakesMix reports whether TapMix keeps the blocks it is given: an output is on, also one
+// that is being called again. It never waits.
+func (h *Hub) TakesMix() bool { return h.live.Load() }
+
 // Run feeds the outputs and looks after their sessions until ctx ends.
 func (h *Hub) Run(ctx context.Context) {
 	ticker := time.NewTicker(lookEvery)

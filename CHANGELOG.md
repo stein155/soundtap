@@ -7,6 +7,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ## [Unreleased]
 
+### Fixed
+
+- Multiroom: a group leader that is muted or at volume 0 no longer silences the rest of the
+  group. The other speakers, and the outputs of another kind playing along, play on at their own
+  volume.
+
 ## [v1.0.0] - 2027-01-02
 
 ### What this release is
