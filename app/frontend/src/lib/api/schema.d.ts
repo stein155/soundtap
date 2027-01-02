@@ -7682,7 +7682,7 @@ export interface components {
                 tapStalls: number;
                 /** @description Frames the multiroom tap's full pipe had no room for: audio the followers never got. */
                 tapDroppedFrames: number;
-                /** @description Each tap stall's largest backlog, in frames: audio the followers got late, or that snapserver dropped to catch up. */
+                /** @description Frames the multiroom tap wrote while more than 250 ms already waited in its pipe: audio the followers got late, or that snapserver dropped to catch up. A minute behind counts a minute of frames. */
                 tapLateFrames: number;
             };
         };
