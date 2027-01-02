@@ -139,7 +139,17 @@ func TestSpotifySetupEndToEnd(t *testing.T) {
 	t.Parallel()
 
 	body := fakeSoloistArchive(t)
-	cdn := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	// Like Spotify's CDN it names the build (ETag), so a second look (Run's first round can
+	// meet the key the POST just stored, and the POST kicks too) fetches nothing.
+	cdn := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ETag", `"b100"`)
+
+		if r.Header.Get("If-None-Match") == `"b100"` {
+			w.WriteHeader(http.StatusNotModified)
+
+			return
+		}
+
 		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 		_, _ = w.Write(body)
 	}))
