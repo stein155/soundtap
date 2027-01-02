@@ -155,7 +155,7 @@ func TestSpotifyDeprecatedRoutesAnswerAsDocumented(t *testing.T) {
 	mux := &routeMux{ServeMux: http.NewServeMux(), patterns: nil}
 	s.spotifyRoutes(mux)
 
-	for _, c := range []struct{ method, path, want string }{
+	for _, route := range []struct{ method, path, want string }{
 		{http.MethodGet, "/api/spotify/search?q=x", `"spotify_search_unavailable"`},
 		{http.MethodGet, "/api/spotify/albums/2noRn2Aes5aoNVsU6iWThc", `"spotify_browse_unavailable"`},
 		{http.MethodGet, "/api/spotify/me/shows", `"spotify_browse_unavailable"`},
@@ -163,10 +163,10 @@ func TestSpotifyDeprecatedRoutesAnswerAsDocumented(t *testing.T) {
 		{http.MethodPost, "/api/spotify/repeat", `"spotify_browse_unavailable"`},
 	} {
 		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), c.method, c.path, strings.NewReader("{}")))
+		mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), route.method, route.path, strings.NewReader("{}")))
 
-		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), c.want) {
-			t.Errorf("%s %s: %d %s", c.method, c.path, w.Code, w.Body)
+		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), route.want) {
+			t.Errorf("%s %s: %d %s", route.method, route.path, w.Code, w.Body)
 		}
 	}
 

@@ -40,6 +40,7 @@ func (s *Server) spotifyRoutes(mux *routeMux) {
 	// Deprecated since 1.0.1 (ADR 0108): Soloist has no search, catalogue or library. The
 	// routes answer as documented until a release with a new API level removes them.
 	mux.HandleFunc("GET /api/spotify/search", spotifyGone("spotify_search_unavailable"))
+
 	for _, route := range []string{
 		"GET /api/spotify/artists/{id}", "GET /api/spotify/albums/{id}", "GET /api/spotify/playlists/{id}",
 		"GET /api/spotify/me/playlists", "GET /api/spotify/me/tracks", "GET /api/spotify/me/recent",

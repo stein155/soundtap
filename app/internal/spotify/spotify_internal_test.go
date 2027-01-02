@@ -20,14 +20,10 @@ import (
 
 // fakeCtl stands in for librespot's control API and records what it was asked.
 type fakeCtl struct {
-	mu       sync.Mutex
-	state    string
-	user     string
-	calls    []string
-	spclient map[string]string // path -> JSON body
-	search   http.HandlerFunc  // answers a search; without one it is a route not there
-	mercury  map[string]string // hm:// URI -> protobuf body
-	shows    map[string]string // page token ("" for the first) -> protobuf page of followed shows
+	mu    sync.Mutex
+	state string
+	user  string
+	calls []string
 }
 
 func (f *fakeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -43,60 +39,6 @@ func (f *fakeCtl) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if f.state != "connected" {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		writeJSON(w, map[string]string{"error": "not_connected", "state": f.state})
-
-		return
-	}
-
-	switch r.URL.Path {
-	case "/spclient":
-		body, ok := f.spclient[r.URL.Query().Get("path")]
-		if !ok {
-			w.WriteHeader(http.StatusBadGateway)
-			_, _ = w.Write([]byte(`{"error":"spclient_failed","kind":"NotFound","message":"404"}`))
-
-			return
-		}
-
-		_, _ = w.Write([]byte(body))
-
-		return
-	case "/mercury":
-		body, ok := f.mercury[r.URL.Query().Get("uri")]
-		if !ok {
-			w.WriteHeader(http.StatusBadGateway)
-			_, _ = w.Write([]byte(`{"error":"mercury_failed","status":404}`))
-
-			return
-		}
-
-		_, _ = w.Write([]byte(body))
-
-		return
-	case "/shows":
-		f.calls = append(f.calls, "/shows?"+r.URL.RawQuery)
-
-		body, ok := f.shows[r.URL.Query().Get("token")]
-		if !ok {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"error":"not_found"}`))
-
-			return
-		}
-
-		_, _ = w.Write([]byte(body))
-
-		return
-	case "/search":
-		f.calls = append(f.calls, r.URL.Query().Get("path"))
-
-		if f.search == nil {
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"error":"not_found"}`))
-
-			return
-		}
-
-		f.search(w, r)
 
 		return
 	}
@@ -118,12 +60,9 @@ func writeJSON(w http.ResponseWriter, fields map[string]string) {
 	_, _ = w.Write(body)
 }
 
-// newCtl is a control API in state for user, answering spclient paths with their bodies.
-func newCtl(state, user string, spclient map[string]string) *fakeCtl {
-	return &fakeCtl{
-		mu: sync.Mutex{}, state: state, user: user, calls: nil, spclient: spclient, search: nil,
-		mercury: nil, shows: nil,
-	}
+// newCtl is a control API in state for user.
+func newCtl(state, user string) *fakeCtl {
+	return &fakeCtl{mu: sync.Mutex{}, state: state, user: user, calls: nil}
 }
 
 func newTest(t *testing.T, ctl *fakeCtl) *Client {
@@ -148,7 +87,7 @@ func status(state string, authenticated, connected, reauth bool) Status {
 
 func TestDiscoveryStatusSurvivesReceiverExitAndRejectsUntrustedText(t *testing.T) {
 	t.Parallel()
-	client := newTest(t, newCtl("unpaired", "", nil))
+	client := newTest(t, newCtl("unpaired", ""))
 	client.DiscoveryDir = t.TempDir()
 	write := func(name, value string) {
 		t.Helper()
@@ -199,7 +138,7 @@ func TestStatusMapsReceiverStates(t *testing.T) {
 		"auth_required": status("auth_required", false, false, true),
 	}
 	for state, want := range cases {
-		client := newTest(t, newCtl(state, "", nil))
+		client := newTest(t, newCtl(state, ""))
 		if got := client.Status(t.Context()); got != want {
 			t.Errorf("%s: got %+v, want %+v", state, got, want)
 		}
@@ -221,7 +160,7 @@ func TestErrorsFollowTheSessionState(t *testing.T) {
 		"auth_required": ErrNotAuthenticated,
 		"reconnecting":  ErrNotConnected,
 	} {
-		client := newTest(t, newCtl(state, "", nil))
+		client := newTest(t, newCtl(state, ""))
 
 		err := client.Command(t.Context(), "next")
 		if !errors.Is(err, want) {
@@ -238,7 +177,7 @@ func TestPlayMapsToLoad(t *testing.T) {
 		album = "spotify:album:2noRn2Aes5aoNVsU6iWThc"
 	)
 
-	ctl := newCtl("connected", "listener", nil)
+	ctl := newCtl("connected", "listener")
 	client := newTest(t, ctl)
 	ctx := t.Context()
 	must := func(err error) {
@@ -269,7 +208,7 @@ func TestPlayMapsToLoad(t *testing.T) {
 func TestShuffleReachesTheReceiver(t *testing.T) {
 	t.Parallel()
 
-	ctl := newCtl("connected", "", nil)
+	ctl := newCtl("connected", "")
 	client := newTest(t, ctl)
 
 	ctx := t.Context()
@@ -294,7 +233,7 @@ func TestShuffleReachesTheReceiver(t *testing.T) {
 func TestPlayRejectsBadInput(t *testing.T) {
 	t.Parallel()
 
-	ctl := newCtl("connected", "", nil)
+	ctl := newCtl("connected", "")
 	client := newTest(t, ctl)
 
 	ctx := t.Context()
@@ -351,7 +290,7 @@ func TestIDsAndImages(t *testing.T) {
 func TestFollowVolumeSendsTheLatestPercent(t *testing.T) {
 	t.Parallel()
 
-	ctl := newCtl("connected", "", nil)
+	ctl := newCtl("connected", "")
 	client := newTest(t, ctl)
 
 	ctx := t.Context()
@@ -388,7 +327,7 @@ func TestFollowVolumeSendsTheLatestPercent(t *testing.T) {
 func TestFollowVolumeSkipsSpotifysOwnLevel(t *testing.T) {
 	t.Parallel()
 
-	ctl := newCtl("connected", "", nil)
+	ctl := newCtl("connected", "")
 	client := newTest(t, ctl)
 
 	ctx := t.Context()
@@ -429,7 +368,7 @@ func TestFollowVolumeSkipsSpotifysOwnLevel(t *testing.T) {
 func TestEchoOfTheHeldLevelOutlastsTheWindow(t *testing.T) {
 	t.Parallel()
 
-	client := newTest(t, newCtl("connected", "", nil))
+	client := newTest(t, newCtl("connected", ""))
 	client.sendVolume(t.Context(), 0)
 
 	client.sentMu.Lock()
@@ -458,7 +397,7 @@ func TestEchoOfTheHeldLevelOutlastsTheWindow(t *testing.T) {
 func TestAFailedSendKeepsTheLevelBefore(t *testing.T) {
 	t.Parallel()
 
-	ctl := newCtl("starting", "", nil)
+	ctl := newCtl("starting", "")
 	client := newTest(t, ctl)
 	client.StartVolume(0)
 	client.sendVolume(t.Context(), 30)
@@ -534,7 +473,7 @@ func TestPlayWaitsForReconnect(t *testing.T) {
 
 	const track = "spotify:track:4uLU6hMCjMI75M1A2tKUQC"
 
-	ctl := newCtl("reconnecting", "listener", nil)
+	ctl := newCtl("reconnecting", "listener")
 	client := newTest(t, ctl)
 
 	time.AfterFunc(2*reconnectPoll, func() {

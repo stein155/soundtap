@@ -295,7 +295,7 @@ func (c *Client) Command(ctx context.Context, name string) error {
 		return ErrInvalid
 	}
 
-	_, err := c.ctl(ctx, http.MethodPost, "/"+name, nil)
+	err := c.ctl(ctx, "/"+name, nil)
 	if err != nil {
 		if errors.Is(err, ErrNotConnected) || errors.Is(err, ErrNotAuthenticated) {
 			return err
@@ -377,7 +377,7 @@ func onParam(on bool) string {
 
 // SetShuffle turns shuffle on or off for what plays.
 func (c *Client) SetShuffle(ctx context.Context, on bool) error {
-	_, err := c.ctl(ctx, http.MethodPost, "/shuffle", url.Values{"on": {onParam(on)}})
+	err := c.ctl(ctx, "/shuffle", url.Values{"on": {onParam(on)}})
 
 	return err
 }
@@ -388,7 +388,7 @@ func (c *Client) Seek(ctx context.Context, ms int) error {
 		return ErrInvalid
 	}
 
-	_, err := c.ctl(ctx, http.MethodPost, "/seek", url.Values{"ms": {strconv.Itoa(ms)}})
+	err := c.ctl(ctx, "/seek", url.Values{"ms": {strconv.Itoa(ms)}})
 
 	return err
 }
@@ -400,7 +400,7 @@ func (c *Client) load(ctx context.Context, uri, contextURI string) error {
 		return err
 	}
 
-	_, err = c.ctl(ctx, http.MethodPost, "/load", query)
+	err = c.ctl(ctx, "/load", query)
 	if err != nil {
 		if errors.Is(err, ErrInvalid) || errors.Is(err, ErrNotConnected) || errors.Is(err, ErrNotAuthenticated) {
 			return err
@@ -434,27 +434,27 @@ func (c *Client) ctlStatus(ctx context.Context) (ctlStatus, error) {
 	return status, nil
 }
 
-// ctl calls one control-API endpoint and returns its body.
-func (c *Client) ctl(ctx context.Context, method, path string, query url.Values) ([]byte, error) {
+// ctl calls one control-API endpoint.
+func (c *Client) ctl(ctx context.Context, path string, query url.Values) error {
 	target := c.Ctl + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
 
-	req, err := http.NewRequestWithContext(ctx, method, target, http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, http.NoBody)
 	if err != nil {
-		return nil, fmt.Errorf("%w %s: %w", errControl, path, err)
+		return fmt.Errorf("%w %s: %w", errControl, path, err)
 	}
 
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, ErrNotConnected // librespot is not running (yet)
+		return ErrNotConnected // librespot is not running (yet)
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxCtlBody))
 	if err != nil {
-		return nil, fmt.Errorf("%w %s: %w", errControl, path, err)
+		return fmt.Errorf("%w %s: %w", errControl, path, err)
 	}
 
 	switch {
@@ -463,27 +463,27 @@ func (c *Client) ctl(ctx context.Context, method, path string, query url.Values)
 
 		_ = json.Unmarshal(body, &state)
 
-		return nil, errFromState(state.State)
+		return errFromState(state.State)
 	case resp.StatusCode == http.StatusBadRequest:
-		return nil, ErrInvalid
+		return ErrInvalid
 	case resp.StatusCode == http.StatusBadGateway:
 		var failed ctlError
 
 		_ = json.Unmarshal(body, &failed)
 		if failed.Kind == "NotFound" || failed.Kind == "InvalidArgument" ||
 			failed.Status == http.StatusNotFound || failed.Status == http.StatusBadRequest {
-			return nil, fmt.Errorf("%w: %s", ErrUnavailable, failed.Message)
+			return fmt.Errorf("%w: %s", ErrUnavailable, failed.Message)
 		}
 
 		if failed.Kind == "ResourceExhausted" {
-			return nil, fmt.Errorf("%w %s: %w", errControl, path, errLimited)
+			return fmt.Errorf("%w %s: %w", errControl, path, errLimited)
 		}
 
-		return nil, fmt.Errorf("%w %s: %s %s", errControl, path, failed.Kind, failed.Message)
+		return fmt.Errorf("%w %s: %s %s", errControl, path, failed.Kind, failed.Message)
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("%w %s: %s", errControl, path, strings.TrimSpace(string(body)))
+		return fmt.Errorf("%w %s: %s", errControl, path, strings.TrimSpace(string(body)))
 	default:
-		return body, nil
+		return nil
 	}
 }
 
@@ -535,7 +535,7 @@ func (c *Client) sendVolume(ctx context.Context, level int) {
 	sendCtx, cancel := context.WithTimeout(ctx, volumeTimeout)
 	defer cancel()
 
-	_, err := c.ctl(sendCtx, http.MethodPost, "/volume", url.Values{"percent": {strconv.Itoa(level)}})
+	err := c.ctl(sendCtx, "/volume", url.Values{"percent": {strconv.Itoa(level)}})
 	if err == nil {
 		c.held.Store(int64(level) + 1)
 	}
