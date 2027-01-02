@@ -374,12 +374,7 @@ func (c *Client) FollowVolume(ctx context.Context) func(int) {
 			case <-ctx.Done():
 				return
 			case level := <-latest:
-				c.noteSent(level)
-
-				sendCtx, cancel := context.WithTimeout(ctx, volumeTimeout)
-				_, _ = c.ctl(sendCtx, http.MethodPost, "/volume", url.Values{"percent": {strconv.Itoa(level)}})
-
-				cancel()
+				c.sendVolume(ctx, level)
 			}
 		}
 	})
@@ -622,6 +617,23 @@ func (c *Client) loadQuery(ctx context.Context, uri, contextURI string) (url.Val
 	return query, nil
 }
 
+// sendVolume hands level to librespot. Its echo may come back before the POST returns, so
+// it is noted first; the level counts as held only once librespot took it. After a failed
+// POST, librespot (restarting, say) still holds the level before, and a report of that one
+// is still SoundTap's own: held from the failed level, a muted 0 reported later became the
+// stored volume.
+func (c *Client) sendVolume(ctx context.Context, level int) {
+	c.noteSent(level)
+
+	sendCtx, cancel := context.WithTimeout(ctx, volumeTimeout)
+	defer cancel()
+
+	_, err := c.ctl(sendCtx, http.MethodPost, "/volume", url.Values{"percent": {strconv.Itoa(level)}})
+	if err == nil {
+		c.held.Store(int64(level) + 1)
+	}
+}
+
 // noteSent records a level handed to librespot, for Echo, and forgets the expired ones.
 func (c *Client) noteSent(level int) {
 	c.sentMu.Lock()
@@ -638,5 +650,4 @@ func (c *Client) noteSent(level int) {
 	}
 
 	c.sent[level] = time.Now()
-	c.held.Store(int64(level) + 1)
 }

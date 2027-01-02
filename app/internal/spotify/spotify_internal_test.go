@@ -480,8 +480,8 @@ func TestFollowVolumeSkipsSpotifysOwnLevel(t *testing.T) {
 func TestEchoOfTheHeldLevelOutlastsTheWindow(t *testing.T) {
 	t.Parallel()
 
-	client := New()
-	client.noteSent(0)
+	client := newTest(t, newCtl("connected", "", nil))
+	client.sendVolume(t.Context(), 0)
 
 	client.sentMu.Lock()
 	client.sent[0] = time.Now().Add(-time.Minute)
@@ -501,6 +501,30 @@ func TestEchoOfTheHeldLevelOutlastsTheWindow(t *testing.T) {
 
 	if client.Echo(0) {
 		t.Fatal("a 0 chosen in the app after the raise counted as an echo")
+	}
+}
+
+// A level librespot never took is not held: muted at 0, the speaker unmutes while librespot
+// restarts and the POST fails, so librespot's later report of the 0 it kept is still an echo.
+func TestAFailedSendKeepsTheLevelBefore(t *testing.T) {
+	t.Parallel()
+
+	ctl := newCtl("starting", "", nil)
+	client := newTest(t, ctl)
+	client.StartVolume(0)
+	client.sendVolume(t.Context(), 30)
+
+	if !client.Echo(0) {
+		t.Fatal("the 0 librespot still holds counted as a change in the app after a failed send")
+	}
+
+	ctl.mu.Lock()
+	ctl.state = "connected"
+	ctl.mu.Unlock()
+	client.sendVolume(t.Context(), 30)
+
+	if client.Echo(0) {
+		t.Fatal("a 0 chosen in the app after librespot took 30 counted as an echo")
 	}
 }
 
