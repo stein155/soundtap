@@ -161,6 +161,7 @@ func (s *Server) putMultiroomMembership(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if !*body.Member {
+		s.listenerLeft()
 		s.forgetListen(r)
 		s.releaseTakenOut(r, deviceID)
 	}
@@ -259,7 +260,17 @@ func (s *Server) deleteMultiroomClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	s.listenerLeft()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// listenerLeft ends the hold on a gone listener (AudioHooks.MultiroomLeft): one taken out of
+// the group, forgotten, or that left by itself (leaveLeaderGroup, standby's too) is gone for
+// good, so the leader's delay and the tap need not wait for it.
+func (s *Server) listenerLeft() {
+	if s.multiroomLeft != nil {
+		s.multiroomLeft()
+	}
 }
 
 // serveOthers makes this speaker findable and reachable for other Snapcast devices while it

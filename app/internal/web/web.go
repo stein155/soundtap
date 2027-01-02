@@ -153,6 +153,7 @@ type Server struct {
 	snapclientID    string
 	muteLine        func() string
 	multiroomActive func(bool)
+	multiroomLeft   func()
 	channel         func(string)
 	downstream      func() time.Duration
 	leaderTrim      func() time.Duration // nil off-device: SyncLatencies counts it as zero

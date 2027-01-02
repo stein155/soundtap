@@ -398,6 +398,7 @@ func wireAudioPath(ctx context.Context, wiring *audioWiring, router *sourceRoute
 		Downstream:      tap.Downstream,
 		LeaderTrim:      tap.LeaderTrim,
 		MultiroomActive: along.listener,
+		MultiroomLeft:   along.left,
 		// Following another speaker is a setting plus a restart: runMediaDaemons builds
 		// snapclient's arguments from that setting at every start.
 		SelectSource: speaker.SetSource,

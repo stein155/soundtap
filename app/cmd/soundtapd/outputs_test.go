@@ -133,6 +133,45 @@ func TestPlaysAlongWithEitherKind(t *testing.T) {
 	}
 }
 
+// A follower that reconnects stays a listener: the tap and the leader's delay stay on for
+// listenerHold after it was last seen, and go off at the first look after that.
+func TestListenerHeldThroughAReconnect(t *testing.T) {
+	t.Parallel()
+
+	var set [][2]bool
+
+	heard := time.Unix(1000, 0)
+	clock := heard
+	along := &playsAlong{
+		outputs: func() bool { return false }, hold: listenerHold, now: func() time.Time { return clock },
+		set: func(lead, listeners bool) { set = append(set, [2]bool{lead, listeners}) },
+	}
+
+	along.listener(false) // nobody was ever heard: off at once
+	along.listener(true)
+
+	for _, after := range []time.Duration{3 * time.Second, listenerHold - time.Millisecond, listenerHold} {
+		clock = heard.Add(after)
+
+		along.listener(false) // the follower reconnects, and at the end is gone for good
+	}
+
+	// A follower that leaves the group, or is taken out of it, is not held.
+	along.listener(true)
+	along.left()
+
+	clock = clock.Add(3 * time.Second)
+
+	along.listener(false)
+
+	want := [][2]bool{
+		{false, false}, {true, true}, {true, true}, {true, true}, {false, false}, {true, true}, {false, false},
+	}
+	if !slices.Equal(set, want) {
+		t.Fatalf("switched %v, want %v", set, want)
+	}
+}
+
 // With only an output playing along, the mix still reaches the output (audio.MixTapper) and
 // the speaker's own sound is delayed for it, but snapserver gets nothing to read and encode
 // for nobody. A Snapcast listener that joins is fed from its next block.
