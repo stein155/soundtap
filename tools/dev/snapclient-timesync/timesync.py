@@ -18,6 +18,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterable
 
 HEADER = struct.Struct("<HHHiiiiI")  # type, id, refersTo, sent, received, payload size
 SERVER_SETTINGS, TIME, HELLO = 3, 4, 5
@@ -80,7 +81,7 @@ def serve(conn: socket.socket, counts: Counts) -> None:
         conn.close()
 
 
-def watch_log(stream, counts: Counts) -> None:
+def watch_log(stream: Iterable[str], counts: Counts) -> None:
     """Take the clock's offset from snapclient's "diff to server" line."""
     for line in stream:
         found = re.search(r"diff to server \[ms\]: (-?[0-9.]+)", line)
