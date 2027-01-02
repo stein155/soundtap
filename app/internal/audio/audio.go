@@ -190,6 +190,8 @@ type Mixer struct {
 	codecDelay func() time.Duration
 	boostSent  float64
 	boostAt    float64
+	// tapWanted reports whether anything takes the tap (SetTapWanted); nil means nothing.
+	tapWanted func() bool
 
 	channel    atomic.Int32 // a Channel: which input channel this speaker plays (channel.go)
 	bassMu     sync.Mutex
@@ -702,9 +704,10 @@ func (state *mixRun) convertOut(mixed mixedBlock) ([]byte, []byte, bool) {
 	return sinkBlock, tapBlock, sinkSilent
 }
 
-// convertAnnouncedTap rate-converts the tap's own block while an announcement is mixed in.
+// convertAnnouncedTap rate-converts the tap's own block while an announcement is mixed in,
+// or while this speaker is muted and something takes the tap.
 func (state *mixRun) convertAnnouncedTap() []byte {
-	// Only around an announcement: a second converter does not run all along.
+	// Only around an announcement or a mute: a second converter does not run all along.
 	// It starts as a copy, while the history still holds the source alone,
 	// and stays separate so that the filter never mixes the clip into the tap.
 	if !state.tapConvLive {
@@ -714,8 +717,8 @@ func (state *mixRun) convertAnnouncedTap() []byte {
 	return state.tapConv.convert(state.tapSinkOut, state.tapOut)
 }
 
-// convertTapTail runs the tap's converter one block past the announcement, until the
-// clip has left the main converter's history.
+// convertTapTail runs the tap's converter one block past the announcement or the mute,
+// until the block the tap did not share has left the main converter's history.
 func (state *mixRun) convertTapTail() []byte {
 	tapBlock := state.tapConv.convert(state.tapSinkOut, state.out)
 	state.tapConvLive = false

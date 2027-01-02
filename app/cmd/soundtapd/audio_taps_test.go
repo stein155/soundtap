@@ -252,3 +252,26 @@ func TestTapCountsDropsFromFirstSound(t *testing.T) {
 		t.Fatalf("first sound with failed write: counts %v, want %v", got, want)
 	}
 }
+
+// A muted leader feeds its tap only while a Snapcast listener takes it, or an output of another
+// kind: the hub's own answer, also for an output that is being called again, is the hub test's.
+func TestTapWantedFollowsTheListener(t *testing.T) {
+	t.Parallel()
+
+	if mixOutputs.Load() != nil {
+		t.Skip("a hub runs in this process")
+	}
+
+	var snapcast atomic.Bool
+
+	wanted := tapWanted(&snapcast)
+	if wanted() {
+		t.Fatal("tap wanted with nothing playing along")
+	}
+
+	snapcast.Store(true)
+
+	if !wanted() {
+		t.Fatal("tap not wanted with a Snapcast listener")
+	}
+}

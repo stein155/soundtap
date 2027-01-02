@@ -98,6 +98,14 @@ func (m *Mixer) codecStepLocked(dst, tapDst, src, ann []byte) ([]byte, bool) {
 		annGain = m.annGain / level
 	}
 
+	// Muted or at 0 the block is silence: the tap gets one of its own, at the gain the
+	// source has in the block at any other volume.
+	tapGain, tapped := 1.0, len(ann) > 0 && tapDst != nil
+	if !tapped {
+		tapGain = m.mutedTapGainLocked(m.master, tapDst, src)
+		tapped = tapGain > 0
+	}
+
 	codec, delay := m.codec, m.codecDelay
 	changed := boost != m.boostSent
 	m.boostSent = boost
@@ -124,9 +132,9 @@ func (m *Mixer) codecStepLocked(dst, tapDst, src, ann []byte) ([]byte, bool) {
 		})
 	}
 
-	tapped := len(ann) > 0 && tapDst != nil
+	// Before dst is written, as in stepInto: src may be dst.
 	if tapped {
-		scaleInto(tapDst, src, 1)
+		scaleInto(tapDst, src, tapGain)
 	}
 
 	if len(ann) == 0 {

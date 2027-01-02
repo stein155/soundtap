@@ -26,6 +26,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   network with the security it had before: it holds only what the scan just heard.
 - SoundTouch 300: the remote's power-off no longer leaves the volume at the level the soundbar
   reports on its way to standby.
+- Multiroom: a group leader that is muted or at volume 0 no longer silences the rest of the
+  group. The other speakers, and the outputs of another kind playing along, play on at their own
+  volume.
 
 ## [v1.0.0] - 2027-01-02
 

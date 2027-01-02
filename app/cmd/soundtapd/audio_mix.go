@@ -153,6 +153,9 @@ func setupArbiter( //nolint:funlen // the audio chain's wiring, one part after t
 
 	delay := newLeaderDelay(&tapOn, &delayBlocks)
 
+	// Muted or at 0 the leader still feeds what plays along with it.
+	mix.SetTapWanted(tapWanted(&snapcastTap))
+
 	arb := audio.NewArbiter(mix, func(old string) {
 		// Preempt the previous source so two daemons never write the bus at once.
 		// Log-only until it is confirmed on hardware which signal each daemon

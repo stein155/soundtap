@@ -150,6 +150,15 @@ func (m *Mixer) SetSourceGain(g float64) {
 	m.mu.Unlock()
 }
 
+// SetTapWanted tells the Mixer how to learn whether anything takes its tap: a Snapcast
+// listener or an output of another kind. Only then does a muted speaker, or one at 0, give
+// the tap a block of its own (stepInto).
+func (m *Mixer) SetTapWanted(wanted func() bool) {
+	m.mu.Lock()
+	m.tapWanted = wanted
+	m.mu.Unlock()
+}
+
 // SetPrebuffer replaces the 2 s startup/underrun prebuffer, for a model whose network
 // stalls for longer than that (the ST20's own BCO Wi-Fi). Takes effect on the next Run.
 func (m *Mixer) SetPrebuffer(d time.Duration) {
