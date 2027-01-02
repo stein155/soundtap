@@ -49,8 +49,9 @@ func (w *stationWeb) RoundTrip(r *http.Request) (*http.Response, error) {
 		units := (len(meta) + 15) / 16
 		padding := strings.Repeat("\x00", units*16-len(meta))
 
-		resp.Header.Set("Icy-Metaint", "16")
 		body = string(make([]byte, 16)) + string([]byte{byte(units)}) + meta + padding
+
+		resp.Header.Set("Icy-Metaint", "16")
 	case r.URL.Host == "edge.example":
 	default:
 		resp.StatusCode = http.StatusNotFound
