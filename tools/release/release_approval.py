@@ -25,9 +25,10 @@ memory fail the report's soak-12h, which is never accepted.
 For 1.0.0 only, two rows may hold a cell accepted with a known limit, the soak's memory row and
 the group on the FLAC stream (D.6): `accepted for 1.0.0, <date>: <reason>. Risk: <risk>`. The
 memory row's reason gives the build and the three figures; the D.6 row's reason gives the build
-with the date of the run (`1.0.0 sha256:1a2b3c4d 2027-01-02`) and the losses measured (`lost 0.1
-to 3.3 s about every 48 s`), and the known limits of the release's CHANGELOG section, which are
-the release notes', name the model (`A group led by a Wireless Link ... can drop out`). Such a
+with the date of the run (`1.0.0 sha256:1a2b3c4d 2027-01-02`), not after the acceptance, and the
+losses measured (`lost 0.1 to 3.3 s about every 48 s`), and one bullet of the known limits of the
+release's CHANGELOG section, which are the release notes', names the model (`A group led by a
+Wireless Link ... can drop out`). Such a
 cell is never a pass: the approval lists it as ACCEPTED. Any other accepted cell is open, and so
 is any other cell that is none of these.
 
@@ -268,7 +269,8 @@ def cell_state(cell: str, row: str = "") -> str:
     if cell.startswith("not tested"):
         return "open" if memory else "not tested"
     if cell.startswith("accepted"):
-        return "accepted" if memory or row.startswith(GROUP_ROW) else "open"
+        accepted_row = memory or row.startswith(GROUP_ROW)
+        return "accepted" if accepted_row and cell.startswith(f"accepted for {ACCEPTED_FOR}, ") else "open"
     if NOT_APPLICABLE.match(cell):
         return "open" if memory else "n/a"
     return "passed" if PASSED.match(cell) and not (memory and memory_problem(cell)) else "open"
@@ -287,7 +289,7 @@ def validate_checklist(text: str, version: str | None, known_limits: str = "") -
 
     version is the release's own (1.0.0); a cell not tested names it, or its line (1.0). A memory or
     D.6 cell accepted with a known limit names 1.0.0 and comes back with accepted set; known_limits
-    is the release notes' (CHANGELOG.md), on one line, which a D.6 cell needs.
+    is the release notes' (CHANGELOG.md, release_known_limits), which a D.6 cell needs.
     """
     models = [name.lower() for name in CHECKLIST_HEADER[1:]]
     open_cells, not_tested = [], []
@@ -381,16 +383,16 @@ def group_accepted(cell: str, model: str, version: str | None, known_limits: str
     """Read a D.6 cell accepted for 1.0.0; raise ValueError unless it gives the run and its losses, and the notes the limit."""
     what = f"{model} '{GROUP_ROW}' was accepted"
     found = accepted_cell(cell, what, version)
-    run = RUN.search(found["reason"])
-    if not run or not LOSSES.search(found["reason"]):
+    runs = [past_day(run["date"], what) for run in RUN.finditer(found["reason"])]
+    if not runs or not LOSSES.search(found["reason"]):
         msg = (f"{what} without its build with the date of the run (1.0.0 sha256:<8 hex> YYYY-MM-DD) and the "
                "losses measured ('lost <x> to <y> s about every <n> s') in its reason")
         raise ValueError(msg)
-    if past_day(run["date"], what) > past_day(found["date"], what):
-        msg = f"{what} on {found['date']}, before its run on {run['date']}"
+    if max(runs) > past_day(found["date"], what):
+        msg = f"{what} on {found['date']}, before its run on {max(runs)}"
         raise ValueError(msg)
     name = MODEL_NAMES[model]
-    if not re.search(rf"\bA group led by [^.]*\b{name}\b[^.]* can drop out\b", known_limits):
+    if not re.search(rf"^- [^\n]*?\bA group led by [^.\n]*\b{name}\b[^.\n]* can drop out\b", known_limits, re.MULTILINE):
         msg = (f"{what}, but the known limits of the release notes (CHANGELOG.md) have no sentence "
                f"'A group led by ... {name} ... can drop out'")
         raise ValueError(msg)
@@ -398,13 +400,14 @@ def group_accepted(cell: str, model: str, version: str | None, known_limits: str
 
 
 def release_known_limits(text: str, version: str | None) -> str:
-    """Return the known limits of version's CHANGELOG section on one line, or '' when it has none."""
+    """Return the known limits of version's CHANGELOG section, one bullet a line, or '' when it has none."""
     try:
         body = changelog.section(text, f"v{version}")
     except ValueError:
         return ""
-    part = body.split("### Known limits\n", 1)[1].split("\n### ", 1)[0] if "### Known limits\n" in body else ""
-    return " ".join(part.split())
+    found = re.search(r"^### Known limits[ \t]*$(?P<part>.*?)(?=^#|\Z)", body, re.MULTILINE | re.DOTALL)
+    bullets = re.split(r"^- ", found["part"], flags=re.MULTILINE)[1:] if found else []
+    return "".join(f"- {' '.join(bullet.split())}\n" for bullet in bullets)
 
 
 def accepted_check(result: str, model: str, check: str, version: str | None) -> NotTested:
@@ -481,25 +484,25 @@ def main() -> None:
     try:
         limits = validate(args.asset, args.reports)
         # An alpha is a prerelease: its reports are checked, the checklist is for a release.
-        cells = [] if alpha else validate_checklist(
+        checked = [] if alpha else validate_checklist(
             args.checklist.read_text(encoding="utf-8"), version,
             release_known_limits(args.changelog.read_text(encoding="utf-8") if args.changelog.is_file() else "", version))
     except (OSError, ValueError, json.JSONDecodeError) as error:
         msg = f"RELEASE APPROVAL REJECT: {error}"
         raise SystemExit(msg) from error
-    memory = [cell for cell in cells if cell.accepted]
-    not_tested = [cell for cell in cells if not cell.accepted]
-    if not cells and not limits:
+    accepted_cells = [cell for cell in checked if cell.accepted]
+    not_tested = [cell for cell in checked if not cell.accepted]
+    if not checked and not limits:
         print(f"RELEASE APPROVAL OK: ST10, ST20, WLA and ST300 passed on {args.asset.name}")
         return
     parts = [f"{len(limits)} hardware checks ACCEPTED with a known limit"] if limits else []
-    parts += [f"{len(memory)} checklist cells ACCEPTED with a known limit"] if memory else []
+    parts += [f"{len(accepted_cells)} checklist cells ACCEPTED with a known limit"] if accepted_cells else []
     parts += [f"{len(not_tested)} checklist cells NOT TESTED for {version} and accepted so"] if not_tested else []
     print(f"RELEASE APPROVAL OK: ST10, ST20, WLA and ST300 passed their checks on {args.asset.name}, "
           f"except {' and '.join(parts)}:")
     for check in limits:
         print(f"  ACCEPTED {check.model} {check.row}, accepted {check.date}: {check.reason} Risk: {check.risk}")
-    for cell in memory:
+    for cell in accepted_cells:
         print(f"  ACCEPTED {cell.model} '{cell.row}', accepted {cell.date}: {cell.reason} Risk: {cell.risk}")
     for cell in not_tested:
         print(f"  NOT TESTED {cell.model} '{cell.row}', accepted {cell.date}: {cell.reason} Risk: {cell.risk}")
