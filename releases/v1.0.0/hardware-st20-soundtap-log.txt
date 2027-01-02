@@ -1,0 +1,159 @@
+# hardware-st20-soundtap-log.txt: support archive logs/tmp/soundtap.log.0 and logs/tmp/soundtap.log
+--- logs/tmp/soundtap.log
+Jan  2 10:45:40 syslogd started: BusyBox v1.37.0
+Jan  2 10:45:42 soundtap: [soundtap] reset status: PRM_RSTST 0x00000002
+Jan  2 10:45:42 soundtap: [soundtap] nand boot: boot watchdog armed, U-Boot boot count 1
+Jan  2 10:45:42 soundtap: [soundtap] mainline watchdog: armed for 300s
+Jan  2 10:45:42 soundtap: [soundtap] persistent storage mounted read-write (mtd10)
+Jan  2 10:45:42 soundtap: [soundtap] boot Sat Jan  2 10:45:42 UTC 2027
+Jan  2 10:45:43 soundtap: [soundtap] st20: own BCO link, wlan0 and eth0 are the BCO's ports
+Jan  2 10:45:43 soundtap: [soundtap] ST20 amplifier muted for codec setup (gpio535=0 gpio529=0)
+Jan  2 10:45:43 soundtap: AIC3256_BITBANG mode=1 page1=0xff reg1b=0xff
+Jan  2 10:45:47 soundtap: AIC3256_BITBANG_CONFIG_WRITES=10534
+Jan  2 10:45:47 soundtap: AIC3256_BITBANG_CONFIGURED reg1b=0xe0
+Jan  2 10:45:47 soundtap: [soundtap] ST20 AIC3256 initialized over GPIO SPI
+Jan  2 10:45:47 soundtap: [soundtap] ST20 amplifier active (gpio535=1), still muted
+Jan  2 10:45:47 soundtap: [soundtap] amp GPIOs: mainline muted
+Jan  2 10:45:47 soundtap: [soundtap] ALSA config: /etc/asound.conf.bus
+Jan  2 10:45:49 soundtap: [soundtap] module loading closed
+Jan  2 10:45:49 soundtap: [soundtap] wifi: soundtapd brings it up
+Jan  2 10:45:49 soundtap: [soundtap] eth0 has no link (no cable): Wi-Fi only
+Jan  2 10:45:49 soundtap: [soundtap] clock sync running in the background
+Jan  2 10:45:51 soundtap: [soundtap] dbus up
+Jan  2 10:45:51 avahi-daemon[417]: Found user 'avahi' (UID 100) and group 'avahi' (GID 101).
+Jan  2 10:45:51 avahi-daemon[417]: Successfully dropped root privileges.
+Jan  2 10:45:51 avahi-daemon[417]: avahi-daemon 0.8 starting up.
+Jan  2 10:45:51 avahi-daemon[417]: No service file found in /etc/avahi/services.
+Jan  2 10:45:51 avahi-daemon[417]: Joining mDNS multicast group on interface lo.IPv6 with address ::1.
+Jan  2 10:45:51 avahi-daemon[417]: New relevant interface lo.IPv6 for mDNS.
+Jan  2 10:45:51 avahi-daemon[417]: Joining mDNS multicast group on interface lo.IPv4 with address 127.0.0.1.
+Jan  2 10:45:51 avahi-daemon[417]: New relevant interface lo.IPv4 for mDNS.
+Jan  2 10:45:51 avahi-daemon[417]: Network interface enumeration completed.
+Jan  2 10:45:51 avahi-daemon[417]: Registering new address record for ::1 on lo.*.
+Jan  2 10:45:51 avahi-daemon[417]: Registering new address record for 127.0.0.1 on lo.IPv4.
+Jan  2 10:45:51 soundtap: [soundtap] avahi up (mDNS)
+Jan  2 10:45:51 soundtap: [soundtap] ir: decoders enabled on rc0
+Jan  2 10:45:51 soundtap: [soundtap] bluetooth auto-detect
+Jan  2 10:45:51 soundtap: [soundtap] snapserver stream announced at 48000 Hz
+Jan  2 10:45:51 soundtap: [soundtap] snapserver handed to soundtapd
+Jan  2 10:45:52 soundtap: time=2027-01-02T10:45:52.201Z level=INFO msg=listening comp=soundtap-root socket=/run/soundtap-root/sock uid=108
+Jan  2 10:45:52 soundtap: [soundtap] soundtap-root up; soundtapd runs as soundtapd
+Jan  2 10:45:52 soundtap: [soundtap] soundtapd :80 supervised (pid 459)
+Jan  2 10:45:52 soundtap: [soundtap] snapclient handed to soundtapd, format=46875:16:* (server: own)
+Jan  2 10:45:52 soundtap: [soundtap] stack up
+Jan  2 10:45:52 : starting pid 481, tty '/dev/ttyS3': '/sbin/getty -L ttyS3 115200 vt100'
+Jan  2 10:45:52 soundtap: time=2027-01-02T10:45:52.525Z level=INFO msg="seccomp filter on: no call sets user or group 0"
+Jan  2 10:45:52 soundtap: time=2027-01-02T10:45:52.527Z level=INFO msg="root steps go through soundtap-root" socket=/run/soundtap-root/sock uid=108
+Jan  2 10:45:52 soundtap: time=2027-01-02T10:45:52.533Z level=INFO msg="previous boot ended" how=reboot
+Jan  2 10:45:52 soundtap: time=2027-01-02T10:45:52.621Z level=INFO msg=done comp=soundtap-root op=hostname.set req="name=<redacted>" exit=0
+Jan  2 10:45:52 soundtap: time=2027-01-02T10:45:52.687Z level=INFO msg="oled boot/setup screen up" comp=oled-boot
+Jan  2 10:45:52 soundtap: time=2027-01-02T10:45:52.855Z level=INFO msg="regulatory domain from manufacturing data or environment" comp=wifi country=DE region=DF read_country=EU read_region=""
+Jan  2 10:45:52 avahi-daemon[417]: Server startup complete. Host name is <redacted>.local. Local service cookie is 2945423314.
+Jan  2 10:45:53 soundtap: [dhcp] deconfig wlan0 no address
+Jan  2 10:45:53 soundtap: time=2027-01-02T10:45:53.100Z level=INFO msg="BCO LAN link present" comp=bco-lan netdev=bcolink0 err=<nil>
+Jan  2 10:45:53 soundtap: time=2027-01-02T10:45:53.511Z level=INFO msg="IPv6 LAN prefixes" comp=firewall elements="flush set inet filter lan_nets6"
+Jan  2 10:45:53 soundtap: time=2027-01-02T10:45:53.640Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=568" exit=0
+Jan  2 10:45:53 soundtap: time=2027-01-02T10:45:53.726Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=562" exit=0
+Jan  2 10:45:53 soundtap: time=2027-01-02T10:45:53.851Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=539" exit=0
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.212Z level=INFO msg="audio arbiter up" comp=audio dev=alsa:plughw:0,0 bus=/run/soundtap/source.pcm
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.215Z level=INFO msg="volume change" from=30 to=0 muted=false origin=restore
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.216Z level=INFO msg="restored audio prefs" comp=prefs volume=0 bass=-9
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.332Z level=INFO msg="stock source routing unavailable" comp=source-route path=/sys/class/sound/snd_shelby/source
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.362Z level=INFO msg=leds comp=led dir=/sys/class/leds
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.365Z level=INFO msg="oled now-playing driver up" comp=oled
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.366Z level=INFO msg="oled standby screen up" comp=clock
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.371Z level=INFO msg="ir keymap loaded" comp=ir map=/etc/soundtap/ir.map keys=13 device=/dev/lirc0
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.410Z level=INFO msg="upnp renderer up" comp=upnp udn=uuid:59a589fa-a6e7-e392-3c5d-e45bac00624f
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.530Z level=INFO msg=receivers comp=proc airplay=true spotify=true
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.411Z level=INFO msg="ssdp listen" comp=upnp err="listen udp4 239.255.255.250:1900: setsockopt: no such device"
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.568Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=638" exit=0
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.684Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=630" exit=0
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.701Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=536" exit=0
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.448Z level=INFO msg="source switch" comp=audio source=STANDBY held=false
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.752Z level=INFO msg="amp power" comp=audio on=true
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.565Z level=INFO msg="home tile" comp=home-tile relay=true
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.577Z level=INFO msg="ssdp ms-search send" err="write udp4 0.0.0.0:35389->239.255.255.250:1900: sendto: network is unreachable"
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.582Z level=INFO msg="dcoffset: watching the amplifier outputs" comp=dcoffset device=/sys/bus/iio/devices/iio:device0 limit=251 enforce=false
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.589Z level=INFO msg=start comp=proc bin=nqptp
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.591Z level=INFO msg=start comp=proc bin=snapserver
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.660Z level=INFO msg=listening addr=:80
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.671Z level=INFO msg="regulatory country requested" comp=wifi country=DE
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.917Z level=INFO msg="amp mute" comp=audio muted=true
+Jan  2 10:45:54 soundtap: time=2027-01-02T10:45:54.998Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=627" exit=0
+Jan  2 10:45:55 soundtap: time=2027-01-02T10:45:54.939Z level=INFO msg="soundtapd up" listen=[:80] primary_port=80 device=<redacted> home=/mnt/nv/soundtap
+Jan  2 10:45:55 soundtap: time=2027-01-02T10:45:55.018Z level=INFO msg="hardware watchdog fed by soundtapd" comp=watchdog timeout=2m0s
+Jan  2 10:45:55 soundtap: time=2027-01-02T10:45:55.048Z level=INFO msg="codec DSP full scale applied" comp=audio attempt=1
+Jan  2 10:45:55 soundtap: time=2027-01-02T10:45:54.945Z level=INFO msg=start comp=proc bin=shairport-sync
+Jan  2 10:45:55 soundtap: time=2027-01-02T10:45:55.325Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=632" exit=0
+Jan  2 10:45:55 soundtap: time=2027-01-02T10:45:55.514Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=633" exit=0
+Jan  2 10:45:55 soundtap: [soundtap] mainline watchdog: disarmed, soundtapd and network came up
+Jan  2 10:45:55 soundtap: time=2027-01-02T10:45:55.803Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=636" exit=0
+Jan  2 10:45:55 soundtap: time=2027-01-02T10:45:55.927Z level=INFO msg=done comp=soundtap-root op=gpio.export req="gpio=639" exit=0
+Jan  2 10:45:56 soundtap: time=2027-01-02T10:45:56.050Z level=INFO msg="keypad matrix up" comp=buttons strobes="[638 630 627]" switchins="[632 633 636 639]"
+Jan  2 10:45:56 soundtap: time=2027-01-02T10:45:56.094Z level=INFO msg="keypad idle, scanning" comp=buttons sweeps=1
+Jan  2 10:45:56 soundtap: time=2027-01-02T10:45:56.137Z level=INFO msg="volume in the codec DSP" comp=audio
+Jan  2 10:45:56 soundtap: underrun!!! (at least 23.828 ms long)
+Jan  2 10:45:56 soundtap: time=2027-01-02T10:45:56.438Z level=INFO msg=done comp=soundtap-root op=mcasp.read req="" exit=0
+Jan  2 10:45:56 soundtap: time=2027-01-02T10:45:56.581Z level=INFO msg="McASP transmit clocks kept" comp=audio when=underrun gblctlx=7936
+Jan  2 10:45:57 soundtap: [bt] no bluetooth adapter detected
+Jan  2 10:45:57 soundtap: Can not set realtime properties of thread "alsa_buf_mon".
+Jan  2 10:45:57 soundtap: time=2027-01-02T10:45:57.811Z level=INFO msg="amp power" comp=audio on=false
+Jan  2 10:45:58 soundtap: time=2027-01-02T10:45:58.253Z level=INFO msg="wpa_supplicant up" comp=wifi ssid=<redacted>
+Jan  2 10:45:58 soundtap: time=2027-01-02T10:45:58.313Z level=INFO msg="dhcp requested" comp=wifi iface=wlan0
+Jan  2 10:45:58 soundtap: udhcpc: started, v1.37.0
+Jan  2 10:45:58 soundtap: time=2027-01-02T10:45:58.497Z level=INFO msg=wpa_state comp=wifi state=SCANNING after_s=0 scan_results=0
+Jan  2 10:45:58 soundtap: [dhcp] deconfig wlan0 no address
+Jan  2 10:45:58 soundtap: udhcpc: broadcasting discover
+Jan  2 10:45:58 soundtap: time=2027-01-02T10:45:58.670Z level=INFO msg="home tile: shairport-sync reads the relay pipe" comp=home-tile
+Jan  2 10:46:01 soundtap: udhcpc: broadcasting discover
+Jan  2 10:46:02 soundtap: time=2027-01-02T10:46:02.690Z level=INFO msg="dcoffset: after an amplifier power edge" comp=dcoffset on=false max_raw_diff=0
+Jan  2 10:46:04 soundtap: udhcpc: broadcasting discover
+Jan  2 10:46:04 soundtap: udhcpc: broadcasting select for <redacted>, server <redacted>
+Jan  2 10:46:04 soundtap: time=2027-01-02T10:46:04.767Z level=INFO msg=wpa_state comp=wifi state=COMPLETED after_s=6 scan_results=13
+Jan  2 10:46:04 soundtap: time=2027-01-02T10:46:04.769Z level=INFO msg=associated comp=wifi after_s=6
+Jan  2 10:46:05 avahi-daemon[417]: Joining mDNS multicast group on interface wlan0.IPv6 with address fe80::<mac-5>.
+Jan  2 10:46:05 avahi-daemon[417]: New relevant interface wlan0.IPv6 for mDNS.
+Jan  2 10:46:05 avahi-daemon[417]: Registering new address record for fe80::<mac-5> on wlan0.*.
+Jan  2 10:46:06 soundtap: udhcpc: broadcasting select for <redacted>, server <redacted>
+Jan  2 10:46:06 soundtap: udhcpc: lease of <redacted> obtained from <redacted>, lease time 86399
+Jan  2 10:46:07 avahi-daemon[417]: Joining mDNS multicast group on interface wlan0.IPv4 with address <redacted>.
+Jan  2 10:46:07 soundtap: deleting routers
+Jan  2 10:46:07 avahi-daemon[417]: New relevant interface wlan0.IPv4 for mDNS.
+Jan  2 10:46:07 avahi-daemon[417]: Registering new address record for <redacted> on wlan0.IPv4.
+Jan  2 10:46:07 soundtap: adding dns <redacted>
+Jan  2 10:46:07 soundtap: adding dns <public-ip>
+Jan  2 10:46:07 soundtap: adding dns <public-ip>
+Jan  2 10:46:07 soundtap: [firewall] wlan0: answering <redacted>/24
+Jan  2 10:46:07 soundtap: [dhcp] bound wlan0 <redacted> lease 86399s
+Jan  2 10:46:07 soundtap: time=2027-01-02T10:46:07.468Z level=INFO msg=ip comp=net addr=<redacted>
+Jan  2 10:46:07 avahi-daemon[417]: Withdrawing address record for fe80::<mac-5> on wlan0.
+Jan  2 10:46:07 avahi-daemon[417]: Withdrawing address record for <redacted> on wlan0.
+Jan  2 10:46:07 avahi-daemon[417]: Withdrawing address record for ::1 on lo.
+Jan  2 10:46:07 avahi-daemon[417]: Withdrawing address record for 127.0.0.1 on lo.
+Jan  2 10:46:07 avahi-daemon[417]: Registering new address record for fe80::<mac-5> on wlan0.*.
+Jan  2 10:46:07 avahi-daemon[417]: Registering new address record for <redacted> on wlan0.IPv4.
+Jan  2 10:46:07 avahi-daemon[417]: Registering new address record for ::1 on lo.*.
+Jan  2 10:46:07 avahi-daemon[417]: Registering new address record for 127.0.0.1 on lo.IPv4.
+Jan  2 10:46:07 avahi-daemon[417]: Changing host name to 'soundtap-<serial-1>'.
+Jan  2 10:46:07 soundtap: time=2027-01-02T10:46:07.688Z level=INFO msg=start comp=proc bin=librespot
+Jan  2 10:46:07 soundtap: time=2027-01-02T10:46:07.815Z level=INFO msg="dhcp ok" comp=wifi iface=wlan0 after_s=9
+Jan  2 10:46:07 soundtap: time=2027-01-02T10:46:07.937Z level=INFO msg="regulatory domain after the join" comp=wifi country=DE requested=DE from_access_point=false
+Jan  2 10:46:07 soundtap: time=2027-01-02T10:46:07.987Z level=INFO msg="avahi shared name" comp=net comp=mdns name=soundtap.local result="held by another speaker" retry=30s repeats="logged once until the result changes"
+Jan  2 10:46:08 soundtap: time=2027-01-02T10:46:08.120Z level=INFO msg=done comp=soundtap-root op=clock.sync req="" exit=0
+Jan  2 10:46:08 soundtap: time=2027-01-02T10:46:08.792Z level=INFO msg="IPv6 LAN prefixes" comp=firewall elements="flush set inet filter lan_nets6\nadd element inet filter lan_nets6 { \"wlan0\" . fe80::/10 }"
+Jan  2 10:46:09 avahi-daemon[417]: Server startup complete. Host name is soundtap-<serial-1>.local. Local service cookie is 2945423314.
+Jan  2 10:46:16 soundtap: ntpd: setting time to 2027-01-02 10:46:16.389682 (offset +7.037894s)
+Jan  2 10:46:16 soundtap: time=2027-01-02T10:46:16.894Z level=INFO msg="ssdp listening" comp=upnp
+Jan  2 10:46:24 soundtap: ntpd: timed out waiting for 192.0.2.1, reach 0x00, next query in 33s
+Jan  2 10:46:32 soundtap: time=2027-01-02T10:46:32.546Z level=INFO msg="mixer pump rests in standby" comp=audio
+Jan  2 10:46:34 soundtap: time=2027-01-02T10:46:34.553Z level=INFO msg=done comp=soundtap-root op=mcasp.read req="" exit=0
+Jan  2 10:46:34 soundtap: time=2027-01-02T10:46:34.559Z level=INFO msg="McASP transmit clocks kept" comp=audio when=standby gblctlx=4864
+Jan  2 10:46:35 soundtap: Terminated
+Jan  2 10:46:39 soundtap: ntpd: setting time to 2027-01-02 10:46:39.708224 (offset +0.000902s)
+Jan  2 10:46:39 soundtap: [soundtap] clock synchronized after the Wi-Fi join
+Jan  2 10:47:02 soundtap: time=2027-01-02T10:47:02.233Z level=INFO msg=done comp=soundtap-root op=bootcount.read req="" exit=0
+Jan  2 10:47:02 soundtap: time=2027-01-02T10:47:02.270Z level=INFO msg=done comp=soundtap-root op=bootcount.clear req="" exit=0
+Jan  2 10:47:02 soundtap: time=2027-01-02T10:47:02.273Z level=INFO msg="boot confirmed" comp=boot
+Jan  2 10:47:05 soundtap: time=2027-01-02T10:47:05.062Z level=INFO msg="volume change" from=0 to=0 muted=true origin=web was_muted=false client=<redacted>
+Jan  2 10:47:05 soundtap: time=2027-01-02T10:47:05.857Z level=INFO msg="upnp desc fetch" location=http://<redacted>:1400/xml/device_description.xml err="no ContentDirectory service found"
+Jan  2 10:47:10 soundtap: time=2027-01-02T10:47:10.094Z level=INFO msg="confirmed by paired client" id=ac80412f action="GET /api/debug"

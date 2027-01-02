@@ -1,0 +1,14 @@
+# hardware-st20-mounts.txt: support archive system/mounts, /proc/mounts
+ubi0:rootfs / ubifs ro,relatime,assert=read-only,ubi=0,vol=0 0 0
+devtmpfs /dev devtmpfs rw,relatime,size=51952k,nr_inodes=12988,mode=755 0 0
+proc /proc proc rw,relatime 0 0
+sysfs /sys sysfs rw,relatime 0 0
+configfs /sys/kernel/config configfs rw,relatime 0 0
+proc /proc proc rw,relatime 0 0
+pstore /sys/fs/pstore pstore rw,relatime 0 0
+devpts /dev/pts devpts rw,relatime,gid=5,mode=620,ptmxmode=000 0 0
+tmpfs /dev/shm tmpfs rw,relatime,size=2048k 0 0
+tmpfs /tmp tmpfs rw,relatime,size=32768k 0 0
+tmpfs /run tmpfs rw,relatime,size=4096k,mode=755 0 0
+tmpfs /run/audio-bin tmpfs rw,relatime,size=49152k,mode=755 0 0
+ubi1:persistent_volume /mnt/nv ubifs rw,relatime,assert=read-only,ubi=1,vol=0 0 0

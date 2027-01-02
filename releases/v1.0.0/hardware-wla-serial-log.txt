@@ -1,0 +1,249 @@
+# hardware-wla-serial-log.txt: the candidate's previous-boot kernel console as ramoops kept it, support archive last-boot/console-ramoops-0; that boot ended: reboot
+--- last-boot/console-ramoops-0
+[    0.000000] Booting Linux on physical CPU 0x0
+[    0.000000] Linux version 6.12.121 (buildroot@buildroot) (arm-buildroot-linux-musleabihf-gcc.br_real (Buildroot -g6b6878cd) 13.4.0, GNU ld (GNU Binutils) 2.43.1) #1 Sat Jan  2 08:13:38 UTC 2027
+[    0.000000] CPU: ARMv7 Processor [413fc082] revision 2 (ARMv7), cr=10c5387d
+[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, VIPT aliasing instruction cache
+[    0.000000] OF: fdt: Machine model: Bose SoundTouch Wireless Link (SoundTap binky)
+[    0.000000] Memory policy: Data cache writeback
+[    0.000000] cma: Reserved 8 MiB at 0x87000000 on node -1
+[    0.000000] Zone ranges:
+[    0.000000]   Normal   [mem 0x0000000080000000-0x0000000087efffff]
+[    0.000000]   HighMem  empty
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000080000000-0x0000000087efffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000080000000-0x0000000087efffff]
+[    0.000000] OF: reserved mem: 0x84000000..0x840fffff (1024 KiB) map non-reusable ramoops@84000000
+[    0.000000] CPU: All CPU(s) started in SVC mode.
+[    0.000000] AM335X ES2.1 (neon)
+[    0.000000] Kernel command line: console=ttyGS0,115200n8 root=ubi0:rootfs ro rootfstype=ubifs ubi.mtd=8,2048 rootwait init=/init mem=128M cma=8M panic=10 omap_wdt.early_enable=1 variant=binky module_type=sm2 country=GB region=GB soundtap.nandroot=1 ubi.mtd=NAND.Persistent-Storage,2048 soundtap.env=redundant
+[    0.000000] Unknown kernel command line parameters "variant=binky module_type=sm2 country=GB region=GB", will be passed to user space.
+[    0.000000] Dentry cache hash table entries: 16384 (order: 4, 65536 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 8192 (order: 3, 32768 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 32512
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=1, Nodes=1
+[    0.000000] RCU Tasks Trace: Setting shift to 0 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=1.
+[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16
+[    0.000000] IRQ: Found an INTC at 0x(ptrval) (revision 5.0) with 128 interrupts
+[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: <serial-4> ns
+[    0.000000] TI gptimer clocksource: always-on /ocp/interconnect@44c00000/segment@200000/target-module@31000
+[    0.000003] sched_clock: 32 bits at 24MHz, resolution 41ns, wraps every 89478484971ns
+[    0.000037] clocksource: dmtimer: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 79635851949 ns
+[    0.000571] TI gptimer clockevent: 24000000 Hz at /ocp/interconnect@48000000/segment@0/target-module@40000
+[    0.002378] Calibrating delay loop... 597.60 BogoMIPS (lpj=2988032)
+[    0.060623] CPU: Testing write buffer coherency: ok
+[    0.060730] CPU0: Spectre v2: using BPIALL workaround
+[    0.060744] pid_max: default: 32768 minimum: 301
+[    0.060857] LSM: initializing lsm=capability
+[    0.061006] VFS: Disk quotas dquot_6.6.0
+[    0.061024] VFS: Dquot-cache hash table entries: 1024 (order 0, 4096 bytes)
+[    0.061092] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.061114] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.063792] Setting up static identity map for 0x80100000 - 0x80100078
+[    0.064209] Memory: 102904K/130048K available (10240K kernel code, 845K rwdata, 2256K rodata, 1024K init, 262K bss, 17948K reserved, 8192K cma-reserved, 0K highmem)
+[    0.064869] devtmpfs: initialized
+[    0.082689] VFP support v0.3: implementor 41 architecture 3 part 30 variant c rev 3
+[    0.083052] futex hash table entries: 256 (order: 0, 3072 bytes, linear)
+[    0.083828] pinctrl core: initialized pinctrl subsystem
+[    0.086178] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.088937] DMA: preallocated 256 KiB pool for atomic coherent allocations
+[    0.090053] thermal_sys: Registered thermal governor 'fair_share'
+[    0.090070] thermal_sys: Registered thermal governor 'step_wise'
+[    0.090080] thermal_sys: Registered thermal governor 'user_space'
+[    0.090121] cpuidle: using governor menu
+[    0.121431] hw-breakpoint: debug architecture 0x4 unsupported.
+[    0.125812] pstore: Using crash dump compression: deflate
+[    0.125850] printk: legacy console [ramoops-1] enabled
+[    0.126273] pstore: Registered ramoops as persistent store backend
+[    0.126293] ramoops: using 0x100000@0x84000000, ecc: 0
+[    0.133580] usbcore: registered new interface driver usbfs
+[    0.133724] usbcore: registered new interface driver hub
+[    0.133805] usbcore: registered new device driver usb
+[    0.134269] pps_core: LinuxPPS API ver. 1 registered
+[    0.134302] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.134347] PTP clock support registered
+[    0.134816] Advanced Linux Sound Architecture Driver Initialized.
+[    0.136469] Bluetooth: Core ver 2.22
+[    0.136560] NET: Registered PF_BLUETOOTH protocol family
+[    0.136581] Bluetooth: HCI device and connection manager initialized
+[    0.136611] Bluetooth: HCI socket layer initialized
+[    0.136633] Bluetooth: L2CAP socket layer initialized
+[    0.136656] Bluetooth: SCO socket layer initialized
+[    0.150733] clocksource: Switched to clocksource dmtimer
+[    0.153853] NET: Registered PF_INET protocol family
+[    0.154217] IP idents hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.155129] tcp_listen_portaddr_hash hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.155195] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.155227] TCP established hash table entries: 1024 (order: 0, 4096 bytes, linear)
+[    0.155265] TCP bind hash table entries: 1024 (order: 1, 8192 bytes, linear)
+[    0.155310] TCP: Hash tables configured (established 1024 bind 1024)
+[    0.155462] UDP hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.155509] UDP-Lite hash table entries: 256 (order: 0, 4096 bytes, linear)
+[    0.155720] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.162680] Initialise system trusted keyrings
+[    0.163208] workingset: timestamp_bits=30 max_order=15 bucket_order=0
+[    0.163643] jffs2: version 2.2. (NAND) (SUMMARY)  © 2001-2006 Red Hat, Inc.
+[    0.455463] Key type asymmetric registered
+[    0.455518] Asymmetric key parser 'x509' registered
+[    0.455636] io scheduler mq-deadline registered
+[    0.455664] io scheduler kyber registered
+[    0.455718] io scheduler bfq registered
+[    0.457656] target-module@4b000000:target-module@140000:pmu@0:fck: device ID is greater than 24
+[    0.458980] ledtrig-cpu: registered to indicate activity on CPUs
+[    0.606521] Serial: 8250/16550 driver, 6 ports, IRQ sharing enabled
+[    0.624992] brd: module loaded
+[    0.625598] mtdoops: mtd device (mtddev=name/number) must be supplied
+[    0.628973] usbcore: registered new interface driver cdc_ether
+[    0.629085] usbcore: registered new interface driver rndis_host
+[    0.629203] usbcore: registered new interface driver soundtap_bco
+[    0.629294] usbcore: registered new interface driver cdc_ncm
+[    0.629376] usbcore: registered new interface driver r8153_ecm
+[    0.630230] i2c_dev: i2c /dev entries driver
+[    0.630299] IR JVC protocol handler initialized
+[    0.630320] IR NEC protocol handler initialized
+[    0.630338] IR RC5(x/sz) protocol handler initialized
+[    0.630364] IR RC6 protocol handler initialized
+[    0.630380] IR Sharp protocol handler initialized
+[    0.630397] IR Sony protocol handler initialized
+[    0.630711] Bluetooth: HCI UART driver ver 2.3
+[    0.630856] Bluetooth: HCI UART protocol H4 registered
+[    0.630877] Bluetooth: HCI UART protocol BCSP registered
+[    0.630945] Bluetooth: HCI UART protocol LL registered
+[    0.631007] Bluetooth: HCI UART protocol Three-wire (H5) registered
+[    0.631117] Bluetooth: HCI UART protocol Broadcom registered
+[    0.631882] cpuidle: enable-method property 'ti,am3352' found operations
+[    0.632437] sdhci: Secure Digital Host Controller Interface driver
+[    0.632471] sdhci: Copyright(c) Pierre Ossman
+[    0.632742] sdhci-pltfm: SDHCI platform and OF driver helper
+[    0.634448] hw perfevents: enabled with armv7_cortex_a8 PMU driver, 5 (8000000f) counters available
+[    0.637752] NET: Registered PF_INET6 protocol family
+[    0.639896] Segment Routing with IPv6
+[    0.640060] In-situ OAM (IOAM) with IPv6
+[    0.640309] NET: Registered PF_PACKET protocol family
+[    0.640424] Key type dns_resolver registered
+[    0.640595] ThumbEE CPU extension supported.
+[    0.640626] Registering SWP/SWPB emulation handler
+[    0.640647] omap_voltage_late_init: Voltage driver support not added
+[    0.647423] Loading compiled-in X.509 certificates
+[    0.696239] pinctrl-single 44e10800.pinmux: 142 pins, size 568
+[    0.704902] omap_wdt: OMAP Watchdog Timer Rev 0x01: initial timeout 60 sec
+[    0.708318] omap_rtc 44e3e000.rtc: already running
+[    0.709836] omap_rtc 44e3e000.rtc: registered as rtc0
+[    0.709943] omap_rtc 44e3e000.rtc: setting system clock to 2027-01-02T10:15:50 UTC (1798884950)
+[    0.718982] 48024000.serial: ttyS2 at MMIO 0x48024000 (irq = 21, base_baud = 3000000) is a 8250
+[    0.719574] serial serial0: tty port ttyS2 registered
+[    0.723931] omap_i2c 4802a000.i2c: bus 1 rev0.11 at 100 kHz
+[    0.745238] OMAP GPIO hardware version 0.1
+[    0.760134] 481a6000.serial: ttyS3 at MMIO 0x481a6000 (irq = 34, base_baud = 3000000) is a 8250
+[    0.772720] 48000000.interconnect:segment@200000:target-module@0:mpu@0:fck: device ID is greater than 24
+[    0.787996] edma 49000000.dma: TI EDMA DMA engine driver
+[    0.794653] am335x-phy-driver 47401300.usb-phy: dummy supplies not allowed for exclusive requests (id=vbus)
+[    0.804590] musb-dsps 47401400.usb: error -ENXIO: IRQ vbus not found
+[    0.810353] omap-gpmc 50000000.gpmc: GPMC revision 6.0
+[    0.810433] gpmc_mem_init: disabling cs 0 mapped at 0x0-0x1000000
+[    0.831862] omap_reset_deassert: timedout waiting for gfx:0
+[    0.831982] ti-sysc 5600fe00.target-module: probe with driver ti-sysc failed with error -110
+[    0.832629] ti-sysc 44e31000.target-module: Failed to create device link (0x180) with ocp
+[    0.832684] ti-sysc 48040000.target-module: Failed to create device link (0x180) with ocp
+[    0.849460] sdhci-omap 48060000.mmc: supply pbias not found, using dummy regulator
+[    0.849844] sdhci-omap 48060000.mmc: supply vqmmc not found, using dummy regulator
+[    0.850072] sdhci-omap 48060000.mmc: using old ti,non-removable property
+[    0.852427] nand: device found, Manufacturer ID: 0x2c, Chip ID: 0xaa
+[    0.852492] nand: Micron MT29F2G08ABBEAH4
+[    0.852509] nand: 256 MiB, SLC, erase size: 128 KiB, page size: 2048, OOB size: 64
+[    0.852636] nand: using OMAP_ECC_BCH8_CODE_HW ECC scheme
+[    0.852827] 13 fixed-partitions partitions found on MTD device omap2-nand.0
+[    0.852867] Creating 13 MTD partitions on "omap2-nand.0":
+[    0.852895] 0x000000000000-0x000000020000 : "NAND.SPL"
+[    0.854997] 0x000000020000-0x000000040000 : "NAND.SPL.backup1"
+[    0.856738] 0x000000040000-0x000000060000 : "NAND.SPL.backup2"
+[    0.858560] 0x000000060000-0x000000080000 : "NAND.SPL.backup3"
+[    0.860233] 0x000000080000-0x000000260000 : "NAND.U-Boot"
+[    0.963560] 0x000000260000-0x000000280000 : "NAND.U-Boot-Env"
+[    0.965501] 0x000000280000-0x000000780000 : "NAND.Kernel-Ping"
+[    0.965761] Bluetooth: hci0: change remote baud rate command in firmware
+[    0.970433] 0x000000780000-0x000000c80000 : "NAND.Kernel-Pong"
+[    0.975213] 0x000000c80000-0x000006c80000 : "NAND.File-System-Ping"
+[    0.986786] mmc0: SDHCI controller on 48060000.mmc [48060000.mmc] using PIO
+[    0.992842] sdhci-omap 48060000.mmc: card claims to support voltages below defined range
+[    1.024025] mmc0: new high speed SDIO card at address 0001
+[    1.031075] 0x000006c80000-0x00000cc80000 : "NAND.File-System-Pong"
+[    1.079846] 0x00000cc80000-0x00000f280000 : "NAND.Persistent-Storage"
+[    1.100566] 0x00000f280000-0x00000fe00000 : "NAND.Update-Staging"
+[    1.107965] 0x00000fe00000-0x00000fe40000 : "NAND.Manufacturing-Data"
+[    1.112704] input: buttons as /devices/platform/buttons/input/input1
+[    1.120491] ubi0: attaching mtd8
+[    1.438219] ubi0: scanning is finished
+[    1.445424] ubi0: attached mtd8 (name "NAND.File-System-Ping", size 96 MiB)
+[    1.445495] ubi0: PEB size: 131072 bytes (128 KiB), LEB size: 126976 bytes
+[    1.445520] ubi0: min./max. I/O unit sizes: 2048/2048, sub-page size 512
+[    1.445542] ubi0: VID header offset: 2048 (aligned 2048), data offset: 4096
+[    1.445563] ubi0: good PEBs: 768, bad PEBs: 0, corrupted PEBs: 0
+[    1.445584] ubi0: user volume: 1, internal volumes: 1, max. volumes count: 128
+[    1.445606] ubi0: max/mean erase counter: 27/13, WL threshold: 4096, image sequence number: 1892798726
+[    1.445633] ubi0: available PEBs: 0, total reserved PEBs: 768, PEBs reserved for bad PEB handling: 40
+[    1.445682] ubi0: background thread "ubi_bgt0d" started, PID 49
+[    1.445755] ubi1: attaching mtd10
+[    1.571860] ubi1: scanning is finished
+[    1.577223] ubi1 warning: ubi_eba_init: cannot reserve enough PEBs for bad PEB handling, reserved 2, need 40
+[    1.578454] ubi1: attached mtd10 (name "NAND.Persistent-Storage", size 38 MiB)
+[    1.578517] ubi1: PEB size: 131072 bytes (128 KiB), LEB size: 126976 bytes
+[    1.578542] ubi1: min./max. I/O unit sizes: 2048/2048, sub-page size 512
+[    1.578564] ubi1: VID header offset: 2048 (aligned 2048), data offset: 4096
+[    1.578585] ubi1: good PEBs: 304, bad PEBs: 0, corrupted PEBs: 0
+[    1.578606] ubi1: user volume: 1, internal volumes: 1, max. volumes count: 128
+[    1.578628] ubi1: max/mean erase counter: 144/104, WL threshold: 4096, image sequence number: 316415666
+[    1.578654] ubi1: available PEBs: 0, total reserved PEBs: 304, PEBs reserved for bad PEB handling: 2
+[    1.579556] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    1.579830] ubi1: background thread "ubi_bgt1d" started, PID 50
+[    1.584690] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    1.588272] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    1.588372] clk: Disabling unused clocks
+[    1.588587] PM: genpd: Disabling unused power domains
+[    1.588641] ALSA device list:
+[    1.588661]   #0: SoundTap
+[    1.588682]   #1: SoundTapSPDIF
+[    1.588778] Warning: unable to open an initial console.
+[    1.589029] platform regulatory.0: Direct firmware load for regulatory.db failed with error -2
+[    1.589078] cfg80211: failed to load regulatory.db
+[    1.590239] UBIFS (ubi0:0): Mounting in unauthenticated mode
+[    1.637240] UBIFS (ubi0:0): UBIFS: mounted UBI device 0, volume 0, name "rootfs", R/O mode
+[    1.637330] UBIFS (ubi0:0): LEB size: 126976 bytes (124 KiB), min./max. I/O unit sizes: 2048 bytes/2048 bytes
+[    1.637359] UBIFS (ubi0:0): FS size: 90533888 bytes (86 MiB, 713 LEBs), max 724 LEBs, journal size 9023488 bytes (8 MiB, 72 LEBs)
+[    1.637390] UBIFS (ubi0:0): reserved for root: 0 bytes (0 KiB)
+[    1.637413] UBIFS (ubi0:0): media format: w4/r0 (latest is w5/r0), UUID EE982FBC-2608-553F-9C7B-6E31872888FF, small LPT model
+[    1.638783] VFS: Mounted root (ubifs filesystem) readonly on device 0:16.
+[    1.639878] devtmpfs: mounted
+[    1.642308] Freeing unused kernel image (initmem) memory: 1024K
+[    1.643149] Run /init as init process
+[    2.054320] configfs-gadget.soundtap gadget.0: HOST MAC <mac-11>
+[    2.054392] configfs-gadget.soundtap gadget.0: MAC <mac-12>
+[    5.063475] UBIFS (ubi1:0): Mounting in unauthenticated mode
+[    5.080820] UBIFS (ubi1:0): background thread "ubifs_bgt1_0" started, PID 120
+[    5.111444] UBIFS (ubi1:0): UBIFS: mounted UBI device 1, volume 0, name "persistent_volume"
+[    5.111535] UBIFS (ubi1:0): LEB size: 126976 bytes (124 KiB), min./max. I/O unit sizes: 2048 bytes/2048 bytes
+[    5.111564] UBIFS (ubi1:0): FS size: 36569088 bytes (34 MiB, 288 LEBs), max 298 LEBs, journal size 1777664 bytes (1 MiB, 14 LEBs)
+[    5.111597] UBIFS (ubi1:0): reserved for root: 1727248 bytes (1686 KiB)
+[    5.111621] UBIFS (ubi1:0): media format: w4/r0 (latest is w5/r0), UUID A1F914D1-21CC-4588-9619-C04CBDF29822, small LPT model
+[    7.458773] wl18xx_driver wl18xx.1.auto: Direct firmware load for ti-connectivity/wl1271-nvs.bin failed with error -2
+[    7.964331] wlcore: wl18xx HW: 183x or 180x, PG 2.2 (ROM 0x11)
+[    7.972716] wlcore: loaded
+[    9.710807] random: crng init done
+[   10.397402] Bluetooth: MGMT ver 1.23
+[   15.019157] wlcore: using inverted interrupt logic: 2
+[   15.290592] wlcore: PHY firmware version: Rev <public-ip>.243
+[   15.512165] wlcore: firmware booted (Rev <public-ip>.83)
+[   20.039990] wlan0: authenticate with <mac-5> (local address=<mac-3>)
+[   20.040095] wlan0: send auth to <mac-5> (try 1/3)
+[   20.103251] wlan0: authenticated
+[   20.110957] wlan0: associate with <mac-5> (try 1/3)
+[   20.114649] wlan0: RX AssocResp from <mac-5> (capab=0x1111 status=0 aid=21)
+[   20.152708] wlan0: associated
+[   20.614381] wlcore: Association completed.
+[   92.007359] UBIFS (ubi1:0): un-mount UBI device 1
+[   92.007547] UBIFS (ubi1:0): background thread "ubifs_bgt1_0" stops
+[   92.024469] wlan0: deauthenticating from <mac-5> by local choice (Reason: 3=DEAUTH_LEAVING)
+[   92.446467] watchdog: watchdog0: watchdog did not stop!
+[   94.068100] reboot: Restarting system

@@ -1,0 +1,73 @@
+# hardware-st10-network.txt: support archive debug.txt '== network ==' and system/net-*
+--- debug.txt network
+type       : wifi
+ip         : <redacted>
+ssid       : <wifi-ssid-1>
+signal     : fair
+--- /proc/net/dev
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo:  100409     416    0    0    0     0          0         0   100409     416    0    0    0     0       0          0
+  usb0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wlan0:  268050     989    0    0    0     0          0         0   207455     952    0    3    0     0       0          0
+--- /proc/net/fib_trie
+Main:
+  +-- 0.0.0.0/0 3 0 5
+     |-- 0.0.0.0
+        /0 universe UNICAST
+     +-- 127.0.0.0/8 2 0 2
+        +-- 127.0.0.0/31 1 0 0
+           |-- 127.0.0.0
+              /8 host LOCAL
+           |-- 127.0.0.1
+              /32 host LOCAL
+        |-- 127.255.255.255
+           /32 link BROADCAST
+     +-- <redacted>/17 2 0 2
+        +-- <redacted>/24 2 0 2
+           +-- <redacted>/30 2 0 2
+              |-- <redacted>
+                 /24 link UNICAST
+              |-- <redacted>
+                 /32 host LOCAL
+           |-- <redacted>
+              /32 link BROADCAST
+        +-- <redacted>/24 2 0 1
+           |-- <redacted>
+              /24 link UNICAST
+           |-- <redacted>
+              /32 host LOCAL
+           |-- <redacted>
+              /32 link BROADCAST
+Local:
+  +-- 0.0.0.0/0 3 0 5
+     |-- 0.0.0.0
+        /0 universe UNICAST
+     +-- 127.0.0.0/8 2 0 2
+        +-- 127.0.0.0/31 1 0 0
+           |-- 127.0.0.0
+              /8 host LOCAL
+           |-- 127.0.0.1
+              /32 host LOCAL
+        |-- 127.255.255.255
+           /32 link BROADCAST
+     +-- <redacted>/17 2 0 2
+        +-- <redacted>/24 2 0 2
+           +-- <redacted>/30 2 0 2
+              |-- <redacted>
+                 /24 link UNICAST
+              |-- <redacted>
+                 /32 host LOCAL
+           |-- <redacted>
+              /32 link BROADCAST
+        +-- <redacted>/24 2 0 1
+           |-- <redacted>
+              /24 link UNICAST
+           |-- <redacted>
+              /32 host LOCAL
+           |-- <redacted>
+              /32 link BROADCAST
+--- /proc/net/wireless
+Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE
+ face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22
+ wlan0: 0000   33.  -77.  -256        0      0      0      0      0        0

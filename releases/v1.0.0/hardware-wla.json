@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "target": "wla",
+  "completed_at": "2027-01-02T10:53:41Z",
+  "artifact": {
+    "name": "SoundTap-1.0.0.stu",
+    "sha256": "c0a242b04db43b6418abcbd3155d2e494e9fd069ce2f404167cc2d87f83e971c"
+  },
+  "device": {
+    "model": "SoundTouch Wireless Link Adapter",
+    "variant": "binky",
+    "module_type": "sm2"
+  },
+  "checks": {
+    "read-only-preflight": "pass",
+    "inactive-slot-install": "pass",
+    "boot-contract": "pass",
+    "persistent-storage": "pass",
+    "kernel-log": "pass",
+    "cold-boots-3": "pass",
+    "warm-reboots-3": "pass",
+    "slot-persistence": "pass",
+    "audio-arbiter": "pass",
+    "source-lifecycle": "pass",
+    "snapcast": "pass",
+    "leds": "accepted for 1.0.0, 2027-01-02: At start-up, seen by the maintainer over a restart on 2027-01-02, the Wi-Fi lamp went on steady, off, bright, dim, then amber steady and amber blinking for a moment before it blinked dim white while joining and stayed dim white once joined: the end state is right, but the amber moment shows a fault that is not there (the lamp reads no link before the first join). A network that is set up but gone shows the white blink of joining, which was read; the slow amber blink comes only for a moment between two states, and its short pulse of about 0.7 s was read. Every other state was read from the lamp driver or seen by eye on builds whose lamp code (app/internal/hw/led.go and led_wla.go) is the same as on the final build: standby dim white, joining a network white blinking, the fallback to the home network, playing and AUX white solid, Bluetooth waiting blue blink, pairing key-wait blink, the update blink during an install, setup mode steady amber, Bluetooth white while playing, every lamp off in standby. Risk: At power-on the Wi-Fi lamp shows amber for a moment although nothing is wrong; sound and control are not affected.",
+    "airplay": "pass",
+    "spotify": "pass",
+    "wifi": "pass",
+    "rf-config": "pass",
+    "security": "pass",
+    "soak-12h": "accepted for 1.0.0, 2027-01-02: 12.0 hours on 1.0.0 sha256:a6bebe1a 2027-01-01 to 2027-01-02 without a restart or a failed check; 132 readings in standby in hours 1 to 12, 72 in hours 6 to 12, 12 in hours 1 to 2 and 12 in hours 11 to 12; 47.0 MiB free in hours 11 to 12. The maintainer accepted on 2027-01-02 that this soak counts for the build released, with the rows of the changed parts run again on it; the build released is that candidate with the group fixes, changed since only in app/cmd/soundtapd, app/internal/audio, app/internal/nowplaying, app/internal/outputs, app/internal/safehttp and os/ignore-cves.mk. Risk: the changed parts of the speaker program ran for hours, not for a 12-hour soak; a fault in them that takes longer to show is not measured",
+    "bootcount-rollback": "pass"
+  },
+  "evidence": {
+    "serial_log": {
+      "path": "hardware-wla-serial-log.txt",
+      "sha256": "c0a374989297e67c62e80fb9cb828f9acc8ed610eda8ce2e41ec34166b72e90e"
+    },
+    "dmesg": {
+      "path": "hardware-wla-dmesg.txt",
+      "sha256": "b9e883331804bb526fa23e7690d958e0ef4847f262306e648b4da4c9918d42f1"
+    },
+    "soundtap_log": {
+      "path": "hardware-wla-soundtap-log.txt",
+      "sha256": "b0ec7feea903aaccc70b70027f6e511da99a0fb07d70c26efbaeebbd2eabb18f"
+    },
+    "network": {
+      "path": "hardware-wla-network.txt",
+      "sha256": "0e08c9c4960886236011aa3b6a62d8f0f75755860266c1d2c5c8001e1dc79196"
+    },
+    "mounts": {
+      "path": "hardware-wla-mounts.txt",
+      "sha256": "4ef89cc5c1cdd9e1012eb04e4e8d15b4bf0a3375cdd3969b5933212793f2e63f"
+    },
+    "rf_config": {
+      "path": "hardware-wla-rf-config.txt",
+      "sha256": "c9e9e7c91d783d46aef052ff6981dd5b404164c61338b2427613306f15ea591a"
+    }
+  }
+}

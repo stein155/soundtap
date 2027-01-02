@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "target": "st300",
+  "completed_at": "2027-01-02T10:53:42Z",
+  "artifact": {
+    "name": "SoundTap-1.0.0.stu",
+    "sha256": "c0a242b04db43b6418abcbd3155d2e494e9fd069ce2f404167cc2d87f83e971c"
+  },
+  "device": {
+    "model": "SoundTouch 300",
+    "variant": "ginger",
+    "module_type": "sm2"
+  },
+  "checks": {
+    "read-only-preflight": "pass",
+    "inactive-slot-install": "pass",
+    "boot-contract": "pass",
+    "persistent-storage": "pass",
+    "kernel-log": "pass",
+    "cold-boots-3": "pass",
+    "warm-reboots-3": "pass",
+    "slot-persistence": "pass",
+    "audio-arbiter": "pass",
+    "source-lifecycle": "pass",
+    "snapcast": "pass",
+    "infrared": "pass",
+    "leds": "pass",
+    "soundbar-link": "pass",
+    "tv-input": "pass",
+    "bass-module": "pass",
+    "bluetooth": "pass",
+    "airplay": "pass",
+    "spotify": "pass",
+    "wifi": "pass",
+    "security": "pass",
+    "soak-12h": "accepted for 1.0.0, 2027-01-02: 12.0 hours on 1.0.0 sha256:a6bebe1a 2027-01-01 without a restart or a failed check; 132 readings in standby in hours 1 to 12, 72 in hours 6 to 12, 12 in hours 1 to 2 and 12 in hours 11 to 12; 45.4 MiB free in hours 11 to 12. The maintainer accepted on 2027-01-02 that this soak counts for the build released, with the rows of the changed parts run again on it; the build released is that candidate with the group fixes, changed since only in app/cmd/soundtapd, app/internal/audio, app/internal/nowplaying, app/internal/outputs, app/internal/safehttp and os/ignore-cves.mk. Risk: the changed parts of the speaker program ran for hours, not for a 12-hour soak; a fault in them that takes longer to show is not measured",
+    "usb-recovery": "pass",
+    "bootcount-rollback": "pass"
+  },
+  "evidence": {
+    "serial_log": {
+      "path": "hardware-st300-serial-log.txt",
+      "sha256": "22c749ef1212463517ebac88e03b282e6e630e2c52181721b4008af7ef409dd1"
+    },
+    "dmesg": {
+      "path": "hardware-st300-dmesg.txt",
+      "sha256": "ac6f9b8566ec18362e34f4f3cb967e7e78cc0ad8e1fcdc35bba50d815d5947ad"
+    },
+    "soundtap_log": {
+      "path": "hardware-st300-soundtap-log.txt",
+      "sha256": "ce8342b71d1b2e45d6b998d4d159a93b13648e627d7955a7371f11bd92100b83"
+    },
+    "network": {
+      "path": "hardware-st300-network.txt",
+      "sha256": "8daaa88183e83f6a9cd5caa4cc59f458ca01442b0da06269f34bc55df5843584"
+    },
+    "mounts": {
+      "path": "hardware-st300-mounts.txt",
+      "sha256": "9d42b11009e77a1c4f0ba933179f3521545acac493e1612a20d2e4f1cb41b091"
+    }
+  }
+}
