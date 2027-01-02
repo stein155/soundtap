@@ -12,6 +12,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - Multiroom: a follower no longer drops its connection, and goes silent for 10 to 20
   seconds, when the leader's Wi-Fi holds the stream up for 2 to 6 seconds. It now waits 6 s
   instead of 2 s for the leader's time reply, and the audio catches up by itself.
+- Multiroom: when a follower reconnects, the leader keeps sending the group stream and keeps
+  its own sound delayed for 10 s, instead of stopping both until its next check found the
+  follower back, which skipped and then repeated a moment of the leader's own sound.
 - Spotify: after a skip on a busy speaker the new track now starts once it has 300 ms in
   hand, instead of playing the first few blocks, stopping and starting again up to four
   times.

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 
@@ -38,13 +39,45 @@ type playsAlong struct {
 	listening atomic.Bool
 	outputs   func() bool
 	set       func(lead, listeners bool)
+	// hold keeps a listener that is gone counted for this long after it was last seen
+	// (listenerHold); zero counts it gone at once.
+	hold time.Duration
+	// now is the clock of hold; nil is time.Now.
+	now func() time.Time
+	// heard is when a listener was last seen, under mu.
+	heard time.Time
 	// mu makes each look and its switch one step: the watch and the outputs call apply
 	// at any time, and a stale look must not switch the tap off after a fresh one.
 	mu sync.Mutex
 }
 
+// listenerHold is how long the tap into snapserver and the leader's delay stay on after the
+// last listener is gone. A follower whose stream falls too far behind on Wi-Fi reconnects
+// about a second later; a watch tick that fell in that second switched both off, and the
+// reconnected follower got no stream until a later tick switched them on again, while the
+// leader skipped and then repeated its delay (C3, 2 January 2027). The hold spans the
+// reconnect and a watch tick or two; a follower that left for good costs 10 s of a tap
+// that nobody reads.
+const listenerHold = 10 * time.Second
+
 // listener takes what the multiroom watch says about Snapcast listeners.
 func (p *playsAlong) listener(listening bool) {
+	p.mu.Lock()
+
+	now := time.Now
+	if p.now != nil {
+		now = p.now
+	}
+
+	switch at := now(); {
+	case listening:
+		p.heard = at
+	case !p.heard.IsZero() && at.Sub(p.heard) < p.hold:
+		listening = true
+	default: // gone, and longer ago than hold
+	}
+
+	p.mu.Unlock()
 	p.listening.Store(listening)
 	p.apply()
 }
@@ -61,7 +94,7 @@ func (p *playsAlong) apply() {
 // startOutputs starts the outputs of another kind off this speaker's mix and hands them to
 // the web server, whose multiroom list shows them.
 func startOutputs(ctx context.Context, wiring *audioWiring, tap *audioTap) *playsAlong {
-	along := &playsAlong{outputs: func() bool { return false }, set: tap.SetMultiroom}
+	along := &playsAlong{outputs: func() bool { return false }, set: tap.SetMultiroom, hold: listenerHold}
 	webSrv := wiring.web
 
 	deps := outputs.Deps{
