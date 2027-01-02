@@ -107,16 +107,14 @@ for (const [w, h, big] of [
     if (big) expect(frame.width).toBeGreaterThan(280);
     else expect(frame.width).toBeGreaterThan(120);
 
-    // Shuffle and repeat on the outside of the transport; repeat is on, shuffle off.
+    // Shuffle on the outside of the transport, off; Spotify has no repeat here any more.
     const row = sheet.getByTestId('np-ctl').getByRole('button');
-    await expect(row).toHaveCount(5);
+    await expect(row).toHaveCount(4);
     const names = await row.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
     expect(names[0]).toBe('Shuffle');
     expect(names[1]).toBe('Previous track');
     expect(names[3]).toBe('Next track');
-    expect(names[4]).toBe('Repeat');
     await expect(row.nth(0)).toHaveAttribute('aria-pressed', 'false');
-    await expect(row.nth(4)).toHaveAttribute('aria-pressed', 'true');
 
     // Only one slider: the volume.
     await expect(sheet.getByRole('slider')).toHaveCount(1);

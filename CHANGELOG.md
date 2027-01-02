@@ -13,7 +13,7 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 
 ### Removed
 
-- Spotify: searching Spotify and browsing your playlists, artists, albums, liked songs and Spotify's podcasts have left the app. Find and play them in the Spotify app instead; presets and scenes with Spotify keep working.
+- Spotify: search and the lists of your playlists, artists, albums, liked songs and Spotify's podcasts are gone from SoundTap. You choose music in the Spotify app; presets and scenes with Spotify keep working.
 
 ## [v1.0.1] - 2027-01-02
 
