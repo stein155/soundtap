@@ -298,7 +298,9 @@ const tapLateAfter = 250 * time.Millisecond
 const tapBurst = 100 * time.Millisecond
 
 // tapFloorWindow is half the time over which the tap takes the pipe's lowest fill as where
-// it stands: many DAC periods, and short next to a stall that matters.
+// it stands: many DAC periods, and short next to a stall that matters. A stall ends once the
+// pipe has stayed back within a burst of it for two windows: a reader that falls behind in
+// steps, or a full pipe that takes some blocks, is one stall, not one per step or block.
 const tapFloorWindow = 500 * time.Millisecond
 
 // tapStandingQuiet is how long a standing backlog must stay under tapLateAfter to be over.
@@ -317,19 +319,21 @@ const tapFrameBytes = 4
 // followers heard a hole and soundtapd's health lines showed nothing (2026-12-12). Each
 // stall counts in GET /api/health and logs one line with its length when it ends.
 //
-// A stall is a rise of more than tapLateAfter-tapBurst above where the pipe stands, its
-// lowest fill of the last second: from a pipe that stands at a burst, the rise that crosses
-// tapLateAfter. It ends once the pipe is back within a burst of where it stands, also where
-// the reader left the audio it was late for standing. A crossing of tapLateAfter that rises
-// less belongs to a standing backlog, which counts as one stall: it logs a line when it
-// begins, and its own stall line once it has not crossed for tapStandingQuiet. A backlog
-// that a stall leaves behind counts with that stall.
+// A stall is a crossing of tapLateAfter that rises more than tapLateAfter-tapBurst above
+// where the pipe stands, its lowest fill of the last half second to second: from a pipe that
+// stands at a burst, any crossing. It ends once the pipe has stayed back within a burst of
+// where it stands (tapFloorWindow), also where the reader left the audio it was late for
+// standing, and lasted until the pipe was last that high. A crossing that rises less belongs
+// to a standing backlog, which counts as one stall: it logs a line when it begins, and its
+// own stall line once it has not crossed for tapStandingQuiet. A backlog that a stall leaves
+// behind counts with that stall.
 // Only one goroutine writes through a tapStalls.
 type tapStalls struct {
 	bytesPerSecond    int
 	log               *slog.Logger
 	count             tapCounters
 	since             time.Time // when the current stall began; zero while none is on
+	high              time.Time // the current stall's last write that dropped or rose past a burst
 	dropped, peak     int       // the current stall's dropped bytes and its largest backlog
 	stallEnded        time.Time // when the last stall ended
 	lowNow, lowBefore int       // the lowest fill in the current floor window, and in the one before
@@ -338,6 +342,7 @@ type tapStalls struct {
 	lastOver          time.Time // its last crossing of tapLateAfter
 	standingPeak      int       // its largest backlog
 	standingBase      int       // where the pipe stood when it began
+	standingCounted   bool      // it counted as a stall of its own: no stall left it behind
 }
 
 // tapCounters are the counters a tapStalls adds to: the process-wide ones GET /api/health
@@ -364,7 +369,8 @@ func (s *tapStalls) duration(bytes int) time.Duration {
 // over the current floor window and the one before.
 func (s *tapStalls) floor(now time.Time, queued int) int {
 	switch {
-	case s.windowAt.IsZero():
+	case s.windowAt.IsZero() || now.Sub(s.windowAt) >= 2*tapFloorWindow:
+		// After a pause in writing the old windows say nothing about the pipe.
 		s.lowNow, s.lowBefore, s.windowAt = queued, queued, now
 	case now.Sub(s.windowAt) >= tapFloorWindow:
 		s.lowNow, s.lowBefore, s.windowAt = queued, s.lowNow, now
@@ -385,7 +391,7 @@ func (s *tapStalls) observe(now time.Time, dropped, queued int) {
 		switch {
 		case dropped > 0 || over && rise > tapLateAfter-tapBurst:
 			// The reader stopped taking bytes when the pipe began to rise above where it stood.
-			s.since = now.Add(-rise)
+			s.since, s.high = now.Add(-rise), now
 			s.count.stalls.Add(1)
 		case over:
 			s.over(now, queued, floor)
@@ -405,8 +411,12 @@ func (s *tapStalls) observe(now time.Time, dropped, queued int) {
 
 	s.count.dropped.Add(uint64(dropped / tapFrameBytes)) //nolint:gosec // dropped >= 0
 
-	if dropped == 0 && rise <= tapBurst {
+	switch {
+	case dropped > 0 || rise > tapBurst:
+		s.high = now
+	case now.Sub(s.high) >= 2*tapFloorWindow:
 		s.stop(now)
+	default: // back within a burst, not yet for long
 	}
 }
 
@@ -414,10 +424,11 @@ func (s *tapStalls) observe(now time.Time, dropped, queued int) {
 // which begins with it if none stands.
 func (s *tapStalls) over(now time.Time, queued, floor int) {
 	if s.standing.IsZero() {
-		s.standing, s.standingPeak, s.standingBase = now, 0, floor
+		// A backlog a stall left behind is that stall's: it counted already, and its late frames.
+		s.standing, s.standingPeak, s.standingBase = now, queued, floor
+		s.standingCounted = s.stallEnded.IsZero() || now.Sub(s.stallEnded) > 2*tapFloorWindow
 
-		// A backlog a stall left behind is that stall's: it counted already.
-		if s.stallEnded.IsZero() || now.Sub(s.stallEnded) > 2*tapFloorWindow { //nolint:mnd // the floor's two windows
+		if s.standingCounted {
 			s.count.stalls.Add(1)
 		}
 
@@ -425,7 +436,12 @@ func (s *tapStalls) over(now time.Time, queued, floor int) {
 			"late", s.duration(queued).Round(time.Millisecond))
 	}
 
-	s.lastOver, s.standingPeak = now, max(s.standingPeak, queued)
+	s.lastOver = now
+
+	// A rise past a burst may be a stall on its way: its peak is the stall's, not the backlog's.
+	if s.duration(queued-floor) <= tapBurst {
+		s.standingPeak = max(s.standingPeak, queued)
+	}
 }
 
 // stop ends the current stall, if one is on: the reader caught up, or the tap stopped
@@ -437,7 +453,7 @@ func (s *tapStalls) stop(now time.Time) {
 	}
 
 	s.count.late.Add(uint64(s.peak / tapFrameBytes)) //nolint:gosec // peak >= 0
-	s.log.Warn("multiroom tap stall", "lasted", now.Sub(s.since).Round(time.Millisecond),
+	s.log.Warn("multiroom tap stall", "lasted", s.high.Sub(s.since).Round(time.Millisecond),
 		"late", s.duration(s.peak).Round(time.Millisecond), "dropped", s.duration(s.dropped).Round(time.Millisecond))
 	s.since, s.dropped, s.peak, s.stallEnded = time.Time{}, 0, 0, now
 }
@@ -448,7 +464,10 @@ func (s *tapStalls) endStanding() {
 		return
 	}
 
-	s.count.late.Add(uint64(s.standingPeak / tapFrameBytes)) //nolint:gosec // peak >= 0
+	if s.standingCounted {
+		s.count.late.Add(uint64(s.standingPeak / tapFrameBytes)) //nolint:gosec // peak >= 0
+	}
+
 	s.log.Warn("multiroom tap stall", "lasted", s.lastOver.Sub(s.standing).Round(time.Millisecond),
 		"late", s.duration(s.standingPeak).Round(time.Millisecond), "dropped", time.Duration(0),
 		"standing", s.duration(s.standingBase).Round(time.Millisecond))

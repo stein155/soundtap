@@ -121,6 +121,7 @@ func shareTV(ctx context.Context, tapPath string, log *slog.Logger) error {
 	defer tvSharing.Store(false)
 
 	chunk := make([]byte, tvCopyBuf)
+
 	stalls := newTapStalls(audio.BytesPerSecond, log)
 	defer stalls.finish()
 
