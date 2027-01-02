@@ -9,7 +9,7 @@ test is done, and its evidence, is in the
 
 ✅ passed · 🟡 accepted with a known limit, not counted as passed · ⬜ still open · – does not apply to this speaker, or another speaker covers it
 
-Passed so far: Wireless Link 51 of 53 · SoundTouch 10 55 of 58 · SoundTouch 20 61 of 62 · SoundTouch 300 52 of 54.
+Passed so far: Wireless Link 51 of 53 · SoundTouch 10 56 of 58 · SoundTouch 20 61 of 62 · SoundTouch 300 53 of 54.
 
 ## Installing and updating
 
@@ -132,6 +132,6 @@ Passed so far: Wireless Link 51 of 53 · SoundTouch 10 55 of 58 · SoundTouch 20
 | Goes to standby and wakes up again | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts and five updates in a row | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts, each back within a minute | ✅ | ✅ | ✅ | ✅ |
-| No memory leak over 12 hours in standby | ⬜ | ⬜ | ⬜ | ⬜ |
+| No memory leak over 12 hours in standby | ⬜ | ✅ | ⬜ | ✅ |
 | Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ✅ |
 | Playback sounds fine in daily use | ✅ | ✅ | ✅ | ✅ |
