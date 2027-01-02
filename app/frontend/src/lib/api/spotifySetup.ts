@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2027 SoundTap contributors
 
-import type { ApiError, SpotifySetup } from '../types';
+import { statusOf } from '../failure';
+import type { SpotifySetup } from '../types';
 import { contract, getJSON, send } from './http';
 
 const SETUP = '/api/spotify/setup';
@@ -12,7 +13,7 @@ export async function getSpotifySetup(speaker?: string): Promise<SpotifySetup | 
   try {
     return await getJSON<SpotifySetup>(SETUP, speaker);
   } catch (err) {
-    return (err as Partial<ApiError>).status === 404 ? 'old' : null;
+    return statusOf(err) === 404 ? 'old' : null;
   }
 }
 

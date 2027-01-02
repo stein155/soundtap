@@ -103,24 +103,20 @@ export function said(answer: Answer | undefined, look: Look, t: TranslateFn): Sa
   if (answer === 'old') return { text: t('soloistOld'), tone: 'bad' };
   const setup = setupOf(answer);
   if (!setup) return { text: t('offline'), tone: 'bad' };
-  switch (setup.state) {
-    case 'noKey':
-      return { text: t('soloistNotYet'), tone: 'plain' };
-    case 'downloading': {
-      const total = setup.total ?? 0;
-      if (total === 0) return { text: t('soloistPreparing'), tone: 'busy' };
-      const pct = Math.floor(((setup.done ?? 0) * 100) / total);
-      return { text: t('soloistDownloading', { pct }), tone: 'busy' };
-    }
-    case 'failed':
-      return { text: failedBecause(setup, t), tone: 'bad' };
-    case 'connected':
-      return { text: look === 'pair' ? t('soloistLinked') : t('soloistInstalled'), tone: 'good' };
-    case 'ready':
-      return look === 'pair'
-        ? { text: t('soloistWaitChoose'), tone: 'busy' }
-        : { text: t('soloistInstalled'), tone: 'good' };
+  if (setup.state === 'noKey') return { text: t('soloistNotYet'), tone: 'plain' };
+  if (setup.state === 'failed') return { text: failedBecause(setup, t), tone: 'bad' };
+  if (setup.state === 'downloading') {
+    const total = setup.total ?? 0;
+    if (total === 0) return { text: t('soloistPreparing'), tone: 'busy' };
+    const pct = Math.floor(((setup.done ?? 0) * 100) / total);
+    return { text: t('soloistDownloading', { pct }), tone: 'busy' };
   }
+  if (setup.state === 'connected')
+    return { text: look === 'pair' ? t('soloistLinked') : t('soloistInstalled'), tone: 'good' };
+  // Ready: installed, and not chosen in a Spotify app yet.
+  return look === 'pair'
+    ? { text: t('soloistWaitChoose'), tone: 'busy' }
+    : { text: t('soloistInstalled'), tone: 'good' };
 }
 
 // The mark at the end of a row that says how a speaker is doing: done, or on its way.
