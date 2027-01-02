@@ -9,7 +9,7 @@ test is done, with its evidence, is in the
 
 ✅ passed · ⬜ still open · – not tested on this speaker: it lacks the part, does not need the test, or the same software was tested on another speaker
 
-Passed so far: Wireless Link 51 of 53 · SoundTouch 10 57 of 58 · SoundTouch 20 61 of 62 · SoundTouch 300 54 of 54.
+Passed so far: Wireless Link 52 of 53 (1 accepted) · SoundTouch 10 57 of 58 · SoundTouch 20 61 of 62 (1 accepted) · SoundTouch 300 54 of 54.
 
 ## Installing and updating
 
@@ -102,7 +102,7 @@ Passed so far: Wireless Link 51 of 53 · SoundTouch 10 57 of 58 · SoundTouch 20
 | Leads a multiroom group | ✅ | ✅ | ✅ | ✅ |
 | Follows another speaker in a group | ✅ | ✅ | ✅ | ✅ |
 | Old group drops a speaker that moved on | ✅ | ✅ | ✅ | ✅ |
-| Group playback stays steady on the lossless stream | ⬜ | ⬜ | ✅ | ✅ |
+| Group playback stays steady on the lossless stream | ✅ | ⬜ | ✅ | ✅ |
 | Follower plays again after ten group server restarts | ✅ | ✅ | ✅ | ✅ |
 
 ## Approving a request on the speaker
@@ -132,6 +132,8 @@ Passed so far: Wireless Link 51 of 53 · SoundTouch 10 57 of 58 · SoundTouch 20
 | Goes to standby and wakes up again | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts and five updates in a row | ✅ | ✅ | ✅ | ✅ |
 | Twenty restarts, each back within a minute | ✅ | ✅ | ✅ | ✅ |
-| Free memory after 12 hours in standby | ⬜ | 46 MiB | ⬜ | 45 MiB |
+| Free memory after 12 hours in standby ¹ | 47 MiB | 46 MiB | 45 MiB | 45 MiB |
 | Radio shows buffering during a network cut, then resumes | ✅ | ✅ | ✅ | ✅ |
 | Playback sounds fine in daily use | ✅ | ✅ | ✅ | ✅ |
+
+¹ Our limits: at least 36 MiB free, a fall of at most 1 MiB over the last six hours, and at most 4 MiB less than in the first hours. Wireless Link (1.3 MiB) and SoundTouch 20 (1.2 MiB) fell slightly more over the last six hours, so they are not counted as passed; we accepted that for this release. We found no leak. The 12 hours ran on the last build before the group fix, not on this release's own package.

@@ -51,6 +51,13 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   for up to about 40 seconds, and playback from the network can pause briefly during the search.
 - SoundTouch 300: when you switch the soundbar off with its remote, the volume the app shows can
   jump to another level.
+- A program already running on the speaker can forge the answer to a question another program
+  asks over the system's message bus (D-Bus, CVE-2026-143951), for example to accept a Bluetooth
+  pairing that SoundTap would refuse. Nothing on your network, over Bluetooth or in a stream
+  reaches it directly. The fix comes in 1.0.1.
+- At power-on the Wireless Link adapter's Wi-Fi light turns amber for a moment before it joins
+  the network, although nothing is wrong, and the SoundTouch 10 does not show its start-up wave
+  of lights. Sound and control are not affected.
 - The desktop apps are not signed yet: macOS and Windows ask once before the first start. There
   is no iOS app.
 
