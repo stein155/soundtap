@@ -29,9 +29,11 @@ const maxJSON = 4 << 20
 
 // The transport SafeTransport builds.
 const (
-	dialTimeout         = 10 * time.Second
-	maxIdleConns        = 10
-	idleConnTimeout     = 30 * time.Second
+	dialTimeout  = 10 * time.Second
+	maxIdleConns = 10
+	// idleConnTimeout outlasts the now-playing refresh (45 s plus the lookups), so a station
+	// without a title line reaches TuneIn over the connection the last refresh left open.
+	idleConnTimeout     = 90 * time.Second
 	tlsHandshakeTimeout = 10 * time.Second
 	sessionCacheSize    = 64
 )
