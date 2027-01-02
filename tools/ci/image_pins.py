@@ -40,6 +40,7 @@ LOCAL = {
     "soundtap-snapclient-resync": "built by tools/dev/snapclient-resync/check.sh from its Dockerfile",
     "soundtap-snapclient-timesync": "built by tools/dev/snapclient-timesync/check.sh from its Dockerfile",
     "soundtap-snapserver-backlog": "built by tools/dev/snapserver-backlog/check.sh from its Dockerfile",
+    "soundtap-group-outage": "built by tools/dev/group-outage/check.sh from its Dockerfile",
     "soundtap-raop-receiver": "built by tools/dev/raop-receiver/check.sh from its Dockerfile",
 }
 # Image words that are not a variable: build.yml reads BUILDER_IMAGE out of the Makefile.
