@@ -236,5 +236,5 @@ func runLamps(ctx context.Context, speaker *speakerstate.Speaker, keys *speakerK
 		return
 	}
 
-	hw.RunLEDs(ctx, board.LEDDir, lampStatus{Speaker: speaker, keys: keys}, log)
+	hw.RunLEDs(ctx, board.LEDDir, board.Name == model.ST10, lampStatus{Speaker: speaker, keys: keys}, log)
 }
