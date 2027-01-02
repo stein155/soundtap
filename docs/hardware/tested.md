@@ -7,9 +7,9 @@ on 1.0.0, or on an earlier build whose code for that test has not changed since.
 test is done, with its evidence, is in the
 [release checklist](hardware-test.md#release-checklist-per-model).
 
-✅ passed · ⬜ still open · – not tested on this speaker: it lacks the part, does not need the test, or the same software was tested on another speaker
+✅ passed · – not tested on this speaker: it lacks the part, does not need the test, or the same software was tested on another speaker
 
-Passed so far: Wireless Link 52 of 53 (1 accepted) · SoundTouch 10 57 of 58 · SoundTouch 20 61 of 62 (1 accepted) · SoundTouch 300 54 of 54.
+Passed: Wireless Link 52 of 53 (1 accepted) · SoundTouch 10 58 of 58 · SoundTouch 20 61 of 62 (1 accepted) · SoundTouch 300 54 of 54.
 
 ## Installing and updating
 
@@ -102,7 +102,7 @@ Passed so far: Wireless Link 52 of 53 (1 accepted) · SoundTouch 10 57 of 58 · 
 | Leads a multiroom group | ✅ | ✅ | ✅ | ✅ |
 | Follows another speaker in a group | ✅ | ✅ | ✅ | ✅ |
 | Old group drops a speaker that moved on | ✅ | ✅ | ✅ | ✅ |
-| Group playback stays steady on the lossless stream | ✅ | ⬜ | ✅ | ✅ |
+| Group playback stays steady on the lossless stream | ✅ | ✅ | ✅ | ✅ |
 | Follower plays again after ten group server restarts | ✅ | ✅ | ✅ | ✅ |
 
 ## Approving a request on the speaker
