@@ -8,6 +8,7 @@ package safehttp
 
 import (
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"errors"
@@ -32,7 +33,19 @@ const (
 	maxIdleConns        = 10
 	idleConnTimeout     = 30 * time.Second
 	tlsHandshakeTimeout = 10 * time.Second
+	sessionCacheSize    = 64
 )
+
+// sessions holds the TLS sessions servers hand out, for every SafeTransport. A new connection
+// to a server met before resumes its session and does not verify the certificate chain again,
+// the costly part of a handshake on the speaker's ARMv7. It matters for connections that do
+// not go back to the pool, such as a station's stream for its title, and for hosts asked less
+// often than the idle timeout, such as TuneIn and the cover search on a song change. Every
+// SafeTransport verifies against the same system roots, so one cache serves them all; a
+// caller that sets its own TLSClientConfig (readahead) brings its own cache.
+//
+//nolint:gochecknoglobals // process-wide state: one TLS session cache for every outbound client
+var sessions = tls.NewLRUClientSessionCache(sessionCacheSize)
 
 // How often and how long Do waits for the wall clock to become credible.
 const (
@@ -178,6 +191,7 @@ func SafeTransport() *http.Transport {
 				return nil
 			},
 		}).DialContext,
+		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12, ClientSessionCache: sessions},
 		ForceAttemptHTTP2:   true,
 		MaxIdleConns:        maxIdleConns,
 		IdleConnTimeout:     idleConnTimeout,
