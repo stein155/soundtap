@@ -16,7 +16,8 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   speaker about every 48 seconds. To keep the song and cover current the leader looked both up
   again online every 45 seconds, and on a leader as busy as the Wireless Link that work took the
   processor from the stream to the group. It now asks TuneIn and the cover search only when the
-  station's song changes, and a new connection to a server the speaker met before resumes the
+  station's title changes (a station that sends no title still asks TuneIn, but searches a cover
+  only for a new song), and a new connection to a server the speaker met before resumes the
   secure session instead of checking the server's certificates again.
 - Multiroom: a group's leader now gives the stream to the other speakers a larger share of its
   processor than the decoder and the other programs that feed it, still below its own sound
