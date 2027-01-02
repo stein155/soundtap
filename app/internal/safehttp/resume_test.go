@@ -4,6 +4,7 @@
 package safehttp_test
 
 import (
+	"crypto/tls"
 	"crypto/x509"
 	"io"
 	"net"
@@ -28,7 +29,8 @@ func loopbackTransport(server *httptest.Server) *http.Transport {
 	return transport
 }
 
-func get(tb testing.TB, client *http.Client, url string) *http.Response {
+// get fetches url on a new connection and returns that connection's TLS state.
+func get(tb testing.TB, client *http.Client, url string) *tls.ConnectionState {
 	tb.Helper()
 
 	req, err := http.NewRequestWithContext(tb.Context(), http.MethodGet, url, http.NoBody)
@@ -44,7 +46,7 @@ func get(tb testing.TB, client *http.Client, url string) *http.Response {
 	_, _ = io.Copy(io.Discard, resp.Body)
 	_ = resp.Body.Close()
 
-	return resp
+	return resp.TLS
 }
 
 // A second connection to a server resumes the TLS session of the first, so it does not
@@ -60,11 +62,11 @@ func TestSafeTransportResumesTLSSessions(t *testing.T) {
 
 	client := &http.Client{Transport: loopbackTransport(server)}
 
-	if resp := get(t, client, server.URL); resp.TLS == nil || resp.TLS.DidResume {
-		t.Fatalf("first connection: TLS %+v, want a full handshake", resp.TLS)
+	if state := get(t, client, server.URL); state == nil || state.DidResume {
+		t.Fatalf("first connection: TLS %+v, want a full handshake", state)
 	}
 
-	if resp := get(t, client, server.URL); resp.TLS == nil || !resp.TLS.DidResume {
+	if state := get(t, client, server.URL); state == nil || !state.DidResume {
 		t.Fatal("second connection did not resume the TLS session")
 	}
 }
