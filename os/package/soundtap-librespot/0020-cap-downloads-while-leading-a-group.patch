@@ -1,0 +1,614 @@
+From: SoundTap contributors <soundtap@localhost>
+Subject: [PATCH] Cap downloads while leading a group
+
+On a SoundTouch 20 that leads a group, the rest of a track downloads at
+full speed (about 0.9 MB/s after a skip) through the one Wi-Fi card that
+also sends the group stream, and the followers go silent.
+
+While soundtapd switches the cap on (POST /download-cap?on=1 on the
+control channel), a streaming request waits for one token bucket that
+every file of the process shares, in turns. It fills at 2 times the
+file's play rate. Each held request asks for 2 s of that at once, fewer
+and fuller transfers rather than many small ones, and leaves the bucket
+in debt; the bucket holds at most half a second of the rate, so a pause
+saves no burst beyond one request. SOUNDTAP_SPOTIFY_DOWNLOAD_CAP
+sets another multiple (at least 1) for a measuring build. The first
+256 KiB of a file, a file with less than 10 s downloaded past its read
+position, and random access (a seek, the head of the next track) are
+never held, so the cap cannot make a gap. Without a call the cap is off.
+
+Tests against a local stand-in for the CDN: with the cap on, a file
+that started from a head has 10 s in after half a second and then comes
+at the cap in requests of 2 s of it; two files streaming at once share
+it; a reader faster than the cap lifts it; the head of the next track
+comes at line speed while the playing file is held; and no read of the
+playing file waits.
+
+Upstream: Not yet submitted
+Signed-off-by: Stein Milder <info@steinmilder.nl>
+
+---
+diff --git a/audio/src/fetch/mod.rs b/audio/src/fetch/mod.rs
+index b1c03c2..ea23d42 100644
+--- a/audio/src/fetch/mod.rs
++++ b/audio/src/fetch/mod.rs
+@@ -1,5 +1,7 @@
+ mod receive;
+ 
++pub use receive::set_download_cap;
++
+ use std::{
+     cmp::min,
+     fs,
+@@ -725,6 +727,19 @@ mod head_start_tests {
+     const RATE: usize = 1024 * 1024;
+     const ROUND_TRIP: Duration = Duration::from_millis(80);
+ 
++    // When each range request came and its bytes, of every stand-in.
++    static REQUESTS: std::sync::Mutex<Vec<(Instant, usize)>> = std::sync::Mutex::new(Vec::new());
++
++    // The requests since `from` and their mean size.
++    fn requests_since(from: Instant) -> (usize, usize) {
++        let log = REQUESTS.lock().unwrap();
++        let sizes: Vec<usize> = log.iter().filter(|r| r.0 >= from).map(|r| r.1).collect();
++        (
++            sizes.len(),
++            sizes.iter().sum::<usize>() / sizes.len().max(1),
++        )
++    }
++
+     // Answers range requests on keep-alive connections, each after the round trip and at RATE.
+     async fn cdn(listener: TcpListener) {
+         loop {
+@@ -754,6 +769,7 @@ mod head_start_tests {
+                     let b = min(b.parse::<usize>().unwrap(), FILE_SIZE - 1);
+                     tokio::time::sleep(ROUND_TRIP).await;
+                     let n = b + 1 - a;
++                    REQUESTS.lock().unwrap().push((Instant::now(), n));
+                     let reply = format!(
+                         "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {a}-{b}/{FILE_SIZE}\r\nContent-Length: {n}\r\n\r\n"
+                     );
+@@ -775,34 +791,58 @@ mod head_start_tests {
+         }
+     }
+ 
+-    // Reads the file as the player does once it plays: at playing speed, 4 KiB at a time.
+-    fn play(mut file: AudioFileStreaming, seconds: u64) {
++    // One test at a time: the download cap and its bucket belong to the whole process.
++    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
++
++    // Reads the file as the player does once it plays: at `speed` times the playing speed,
++    // 4 KiB at a time. Returns the longest a read waited for its data.
++    fn play(mut file: AudioFileStreaming, seconds: f64, speed: f64) -> Duration {
+         let started = Instant::now();
+         let mut buf = [0u8; 4096];
+-        let mut read = 0;
+-        while started.elapsed() < Duration::from_secs(seconds) {
+-            let due = Duration::from_secs_f64(read as f64 / BYTES_PER_SECOND as f64);
++        let (mut read, mut longest) = (0, Duration::ZERO);
++        while started.elapsed().as_secs_f64() < seconds {
++            let due = Duration::from_secs_f64(read as f64 / (speed * BYTES_PER_SECOND as f64));
+             if let Some(wait) = due.checked_sub(started.elapsed()) {
+                 std::thread::sleep(wait);
+             }
++            let asked = Instant::now();
+             match file.read(&mut buf) {
+-                Ok(0) | Err(_) => return,
++                Ok(0) | Err(_) => break,
+                 Ok(n) => read += n,
+             }
++            longest = longest.max(asked.elapsed());
+         }
++        longest
++    }
++
++    struct Opened {
++        controller: StreamLoaderController,
++        shared: Arc<AudioFileShared>,
++        complete_rx: oneshot::Receiver<NamedTempFile>,
+     }
+ 
+-    // Opens the file as a head preload does (the first request, then the first five seconds in
+-    // random access), then starts it as the player does after a skip and reads it. Returns when
+-    // 30 s of it were downloaded past the read position and when all of it was, counted from
+-    // the skip.
+-    async fn start_from_head() -> (Option<Duration>, Option<Duration>) {
++    impl Opened {
++        fn downloaded(&self) -> usize {
++            self.shared.download_status.lock().unwrap().downloaded.len()
++        }
++
++        fn ahead(&self) -> usize {
++            let status = self.shared.download_status.lock().unwrap();
++            status
++                .downloaded
++                .contained_length_from_value(self.shared.read_position())
++        }
++    }
++
++    // Opens a file from a new stand-in for the CDN as a head preload does: the first
++    // request, then the first five seconds in random access.
++    async fn open_head() -> (AudioFileStreaming, Opened) {
+         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+         let url = format!("http://{}/audio", listener.local_addr().unwrap());
+         tokio::spawn(cdn(listener));
+ 
+         let session = Session::new(SessionConfig::default(), None);
+-        let (complete_tx, mut complete_rx) = oneshot::channel();
++        let (complete_tx, complete_rx) = oneshot::channel();
+         let file = AudioFileStreaming::open_urls(session, &[&url], complete_tx, BYTES_PER_SECOND)
+             .await
+             .unwrap();
+@@ -811,38 +851,97 @@ mod head_start_tests {
+             stream_shared: Some(file.shared.clone()),
+             file_size: file.shared.file_size,
+         };
+-        let read_ahead = AudioFetchParams::get().read_ahead_during_playback;
+-        let head = (read_ahead.as_secs_f32() * BYTES_PER_SECOND as f32) as usize;
+         let c = controller.clone();
+-        tokio::task::spawn_blocking(move || c.fetch_next_and_wait(head, head))
++        tokio::task::spawn_blocking(move || c.fetch_next_and_wait(head(), head()))
+             .await
+             .unwrap()
+             .unwrap();
+-        tokio::time::sleep(Duration::from_secs(1)).await;
++        let shared = file.shared.clone();
++        (
++            file,
++            Opened {
++                controller,
++                shared,
++                complete_rx,
++            },
++        )
++    }
++
++    fn head() -> usize {
++        let read_ahead = AudioFetchParams::get().read_ahead_during_playback;
++        (read_ahead.as_secs_f32() * BYTES_PER_SECOND as f32) as usize
++    }
+ 
++    // What stream_whole in the player does: streaming, and the read-ahead asked for.
++    fn stream(opened: &Opened) {
++        opened.controller.set_stream_mode();
++        opened
++            .controller
++            .fetch(Range::new(opened.shared.read_position(), head()));
++    }
++
++    // Samples every 250 ms for `seconds`: the bytes downloaded of each file and the seconds
++    // the first has ahead of its read position, with the time since the start.
++    async fn sample(files: &[&Opened], seconds: f64) -> Vec<(f64, Vec<usize>, f64)> {
++        let started = Instant::now();
++        let mut samples = Vec::new();
++        while started.elapsed().as_secs_f64() < seconds {
++            samples.push((
++                started.elapsed().as_secs_f64(),
++                files.iter().map(|f| f.downloaded()).collect(),
++                files[0].ahead() as f64 / BYTES_PER_SECOND as f64,
++            ));
++            tokio::time::sleep(Duration::from_millis(250)).await;
++        }
++        samples
++    }
++
++    // Bytes a second of file i between the samples nearest `from` and `to`, in play rates.
++    fn rate(samples: &[(f64, Vec<usize>, f64)], i: usize, from: f64, to: f64) -> f64 {
++        let at = |t: f64| {
++            samples
++                .iter()
++                .find(|s| s.0 >= t)
++                .unwrap_or(samples.last().unwrap())
++        };
++        let (a, b) = (at(from), at(to));
++        (b.1[i] - a.1[i]) as f64 / (b.0 - a.0) / BYTES_PER_SECOND as f64
++    }
++
++    fn first_time(samples: &[(f64, Vec<usize>, f64)], ahead_secs: f64) -> Option<f64> {
++        samples.iter().find(|s| s.2 >= ahead_secs).map(|s| s.0)
++    }
++
++    fn cap() -> f64 {
++        receive::download_cap_factor()
++    }
++
++    // The rest of a file that started from a head downloads on at line speed, and 30 s of it
++    // are there long before all of it, so the next head need not wait for all of it.
++    #[tokio::test(flavor = "current_thread")]
++    async fn rest_of_a_head_downloads_at_once() {
++        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
++        set_download_cap(false);
++        let (file, mut opened) = open_head().await;
++        tokio::time::sleep(Duration::from_secs(1)).await;
+         // The skip: stream_whole in the player, then playback reads the file.
+         let started = Instant::now();
+-        controller.set_stream_mode();
+-        controller.fetch(Range::new(file.shared.read_position(), head));
+-        let _player = std::thread::spawn(move || play(file, 60));
++        stream(&opened);
+         let (mut ahead, mut complete) = (None, None);
++        let _player = std::thread::spawn(move || play(file, 60.0, 1.0));
+         while started.elapsed() < Duration::from_secs(60) && complete.is_none() {
+             tokio::time::sleep(Duration::from_millis(100)).await;
+-            if ahead.is_none() && controller.range_ahead_available(30 * BYTES_PER_SECOND) {
++            if ahead.is_none()
++                && opened
++                    .controller
++                    .range_ahead_available(30 * BYTES_PER_SECOND)
++            {
+                 ahead = Some(started.elapsed());
+             }
+-            if complete_rx.try_recv().is_ok() {
++            if opened.complete_rx.try_recv().is_ok() {
+                 complete = Some(started.elapsed());
+             }
+         }
+-        (ahead, complete)
+-    }
+-
+-    // The rest of a file that started from a head downloads on at line speed, and 30 s of it
+-    // are there long before the whole file, so the next head need not wait for all of it.
+-    #[tokio::test(flavor = "current_thread")]
+-    async fn rest_of_a_head_downloads_at_once() {
+-        let (ahead, complete) = start_from_head().await;
+         eprintln!("start from a head: 30 s ahead after {ahead:?}, complete after {complete:?}");
+         let ideal = Duration::from_secs_f64(FILE_SIZE as f64 / RATE as f64);
+         let complete = complete.expect("the rest did not download in 60 s");
+@@ -856,4 +955,143 @@ mod head_start_tests {
+             "30 s ahead after {ahead:?}, all after {complete:?}"
+         );
+     }
++
++    // With the cap on, a file that started from a head first fills UNCAPPED_RESERVE_SECS at
++    // line speed, then comes at the cap, and its reads never wait.
++    #[tokio::test(flavor = "current_thread")]
++    async fn cap_holds_the_rest_of_a_playing_file() {
++        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
++        set_download_cap(true);
++        let (file, opened) = open_head().await;
++        tokio::time::sleep(Duration::from_secs(1)).await;
++        stream(&opened);
++        let from = Instant::now() + Duration::from_secs(10);
++        let player = std::thread::spawn(move || play(file, 30.0, 1.0));
++        let samples = sample(&[&opened], 30.0).await;
++        let longest = player.join().unwrap();
++        set_download_cap(false);
++
++        let (requests, mean) = requests_since(from);
++        let full = receive::CAP_REQUEST_SECS * cap() * BYTES_PER_SECOND as f64;
++        eprintln!(
++            "cap {}: {requests} requests over 10-30 s, {} KB each on average",
++            cap(),
++            mean / 1000
++        );
++        assert!(
++            mean as f64 > 0.8 * full,
++            "requests of {mean} bytes, want about {full}"
++        );
++        let reserve = first_time(&samples, 10.0);
++        let gate = first_time(&samples, 30.0);
++        let capped = rate(&samples, 0, 10.0, 30.0);
++        eprintln!(
++            "cap {}: first 2 s at {:.1} x, 10 s ahead after {reserve:?} s, 30 s ahead after {gate:?} s, \
++             10-30 s at {capped:.2} x the play rate; longest read {longest:?}",
++            cap(),
++            rate(&samples, 0, 0.0, 2.0)
++        );
++        assert!(reserve.unwrap() < 3.0, "the reserve took {reserve:?} s");
++        assert!(
++            (capped - cap()).abs() < 0.5,
++            "{capped:.2} x the play rate under a cap of {} x",
++            cap()
++        );
++        assert!(
++            longest < Duration::from_millis(200),
++            "a read waited {longest:?}"
++        );
++    }
++
++    // A playing file and a preload streaming at once share one bucket: together they come
++    // at the cap, not at twice it, and the playing file's reads never wait. The player reads
++    // at half speed here, so that half the cap keeps its reserve above UNCAPPED_RESERVE_SECS
++    // and the cap does not lift at the lowest factor.
++    #[tokio::test(flavor = "current_thread")]
++    async fn two_files_share_the_cap() {
++        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
++        set_download_cap(true);
++        let (file, playing) = open_head().await;
++        let (_next_file, next) = open_head().await;
++        stream(&playing);
++        stream(&next);
++        let player = std::thread::spawn(move || play(file, 30.0, 0.5));
++        let samples = sample(&[&playing, &next], 30.0).await;
++        let longest = player.join().unwrap();
++        set_download_cap(false);
++
++        let (a, b) = (rate(&samples, 0, 10.0, 30.0), rate(&samples, 1, 10.0, 30.0));
++        eprintln!(
++            "cap {}: playing {a:.2} x and next {b:.2} x the play rate over 10-30 s, together {:.2} x; \
++             longest read {longest:?}",
++            cap(),
++            a + b
++        );
++        assert!(
++            (a + b - cap()).abs() < 0.5,
++            "together {:.2} x under a cap of {} x",
++            a + b,
++            cap()
++        );
++        assert!(
++            longest < Duration::from_millis(200),
++            "a read waited {longest:?}"
++        );
++    }
++
++    // The head of the next track is asked in random access, so it comes at line speed while
++    // the playing file is held at the cap, and the playing file's reads do not wait for it.
++    #[tokio::test(flavor = "current_thread")]
++    async fn next_head_is_not_capped() {
++        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
++        set_download_cap(true);
++        let (file, playing) = open_head().await;
++        stream(&playing);
++        let player = std::thread::spawn(move || play(file, 20.0, 1.0));
++        tokio::time::sleep(Duration::from_secs(12)).await;
++        let asked = Instant::now();
++        let (_next_file, next) = open_head().await;
++        let took = asked.elapsed();
++        let longest = player.join().unwrap();
++        set_download_cap(false);
++
++        eprintln!(
++            "cap {}: next head ({} KB) in {took:?} while the playing file was held, \
++             {} KB of it in; longest read {longest:?}",
++            cap(),
++            head() / 1000,
++            next.downloaded() / 1000
++        );
++        assert!(took < Duration::from_secs(1), "the next head took {took:?}");
++        assert!(
++            longest < Duration::from_millis(200),
++            "a read waited {longest:?}"
++        );
++    }
++
++    // A reader faster than the cap drains the reserve below UNCAPPED_RESERVE_SECS: the cap
++    // lifts and no read waits.
++    #[tokio::test(flavor = "current_thread")]
++    async fn cap_lifts_when_the_reserve_runs_low() {
++        let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
++        set_download_cap(true);
++        let (file, opened) = open_head().await;
++        stream(&opened);
++        let speed = cap() + 1.0;
++        let player = std::thread::spawn(move || play(file, 20.0, speed));
++        let samples = sample(&[&opened], 20.0).await;
++        let longest = player.join().unwrap();
++        set_download_cap(false);
++
++        let low = samples[8..].iter().map(|s| s.2).fold(f64::MAX, f64::min);
++        eprintln!(
++            "cap {}: reader at {speed} x, reserve at least {low:.1} s after 2 s, longest read {longest:?}",
++            cap()
++        );
++        assert!(low > 3.0, "the reserve fell to {low:.1} s");
++        assert!(
++            longest < Duration::from_millis(200),
++            "a read waited {longest:?}"
++        );
++    }
+ }
+diff --git a/audio/src/fetch/receive.rs b/audio/src/fetch/receive.rs
+index b58ae70..c333072 100644
+--- a/audio/src/fetch/receive.rs
++++ b/audio/src/fetch/receive.rs
+@@ -2,7 +2,10 @@ use std::{
+     cmp::{max, min},
+     io::{Seek, SeekFrom, Write},
+     os::fd::AsRawFd,
+-    sync::Arc,
++    sync::{
++        Arc, Mutex, OnceLock,
++        atomic::{AtomicBool, Ordering},
++    },
+     time::{Duration, Instant},
+ };
+ 
+@@ -54,6 +57,68 @@ const KEEP_BEHIND: usize = 1024 * 1024;
+ // bytes still kept, which go with a later punch.
+ const PUNCH_ALIGN: usize = 64 * 1024;
+ 
++// SoundTap: on a SoundTouch 20 that leads a group, a download at full speed (about 0.9 MB/s
++// after a skip) fills the one Wi-Fi card that also sends the group stream, and the followers
++// go silent. While soundtapd has the cap on (set_download_cap), a streaming request past the
++// first UNCAPPED_HEAD bytes of a file that has UNCAPPED_RESERVE_SECS of audio downloaded
++// ahead of its read position waits for one token bucket that every file of the process
++// shares. It fills at DOWNLOAD_CAP_FACTOR times the file's play rate. Each held request asks
++// for CAP_REQUEST_SECS of that at once, fewer and fuller transfers rather than many small
++// ones: it goes once the bucket is not empty and leaves it in debt, and files take turns.
++// The bucket holds at most two CAP_TICKs of the rate, so a pause saves no burst beyond one
++// request. A seek (random access), the head of a file and a file whose reserve fell short
++// are never held, so the cap cannot make a gap.
++const DOWNLOAD_CAP_FACTOR: f64 = 2.0;
++pub(super) const CAP_REQUEST_SECS: f64 = 2.0;
++const UNCAPPED_HEAD: usize = 256 * 1024;
++const UNCAPPED_RESERVE_SECS: usize = 10;
++// A held request is tried again this often.
++const CAP_TICK: Duration = Duration::from_millis(250);
++
++static DOWNLOAD_CAP_ON: AtomicBool = AtomicBool::new(false);
++// When the bucket was last filled, the bytes in it, and the file it served last.
++static DOWNLOAD_CAP_BUCKET: Mutex<Option<(Instant, f64, usize)>> = Mutex::new(None);
++
++/// Switches the download cap on or off for every file of the process.
++pub fn set_download_cap(on: bool) {
++    DOWNLOAD_CAP_ON.store(on, Ordering::Relaxed);
++}
++
++fn download_cap_on() -> bool {
++    DOWNLOAD_CAP_ON.load(Ordering::Relaxed)
++}
++
++// SOUNDTAP_SPOTIFY_DOWNLOAD_CAP sets the factor for a measuring build.
++pub(super) fn download_cap_factor() -> f64 {
++    static FACTOR: OnceLock<f64> = OnceLock::new();
++    *FACTOR.get_or_init(|| {
++        std::env::var("SOUNDTAP_SPOTIFY_DOWNLOAD_CAP")
++            .ok()
++            .and_then(|v| v.parse().ok())
++            .filter(|f: &f64| *f >= 1.0)
++            .unwrap_or(DOWNLOAD_CAP_FACTOR)
++    })
++}
++
++// Takes `bytes` for `file` from the bucket, which fills at `rate` bytes a second up to
++// `size`, unless it is in debt: then false, taking nothing. The file served last waits for
++// half of `size`, so another file that asks gets the next turn.
++fn take_download_tokens(file: usize, bytes: usize, rate: f64, size: f64) -> bool {
++    let mut bucket = DOWNLOAD_CAP_BUCKET
++        .lock()
++        .expect("download cap mutex should not be poisoned");
++    let now = Instant::now();
++    let (then, tokens, last) = bucket.unwrap_or((now, size, 0));
++    let tokens = size.min(tokens + now.duration_since(then).as_secs_f64() * rate);
++    let enough = tokens >= if file == last { size / 2.0 } else { 0.0 };
++    *bucket = Some(if enough {
++        (now, tokens - bytes as f64, file)
++    } else {
++        (now, tokens, last)
++    });
++    enough
++}
++
+ async fn receive_data(
+     shared: Arc<AudioFileShared>,
+     file_data_tx: mpsc::UnboundedSender<ReceivedData>,
+@@ -269,23 +334,53 @@ impl AudioFileFetch {
+         }
+     }
+ 
++    // The bytes one held request asks for.
++    fn cap_request(&self) -> usize {
++        let rate = download_cap_factor() * self.shared.bytes_per_second as f64;
++        max(
++            (CAP_REQUEST_SECS * rate) as usize,
++            self.params.minimum_download_size,
++        )
++    }
++
++    // Whether a streaming request at offset waits for the download cap's bucket.
++    fn capped(&self, offset: usize) -> bool {
++        if !download_cap_on() || !self.shared.is_download_streaming() || offset < UNCAPPED_HEAD {
++            return false;
++        }
++        let reserve = self
++            .shared
++            .download_status
++            .lock()
++            .expect(DOWNLOAD_STATUS_POISON_MSG)
++            .downloaded
++            .contained_length_from_value(self.shared.read_position());
++        reserve >= UNCAPPED_RESERVE_SECS * self.shared.bytes_per_second
++    }
++
+     fn download_range(&mut self, offset: usize, mut length: usize) -> AudioFileResult {
+         if length < self.params.minimum_download_size {
+             length = self.params.minimum_download_size;
+         }
++        let capped = self.capped(offset);
+ 
+         // If we are in streaming mode (so not seeking) then start downloading as large
+         // of chunks as possible for better throughput and improved CPU usage, while
+         // still being reasonably responsive (~1 second) in case we want to seek.
++        // A capped request is one cap_request, which the bucket spaces out.
+         if self.shared.is_download_streaming() {
+-            let throughput = self.shared.throughput();
++            let chunk = if capped {
++                self.cap_request()
++            } else {
++                self.shared.throughput()
++            };
+             let chunk = if self.windowed() {
+                 let window_end = self.shared.read_position().saturating_add(WINDOW_AHEAD);
+-                min(throughput, window_end.saturating_sub(offset))
++                min(chunk, window_end.saturating_sub(offset))
+             } else {
+-                throughput
++                chunk
+             };
+-            length = max(length, chunk);
++            length = if capped { chunk } else { max(length, chunk) };
+         }
+ 
+         if offset + length > self.shared.file_size {
+@@ -306,6 +401,15 @@ impl AudioFileFetch {
+         ranges_to_request.subtract_range_set(&download_status.downloaded);
+         ranges_to_request.subtract_range_set(&download_status.requested);
+ 
++        if capped && !ranges_to_request.is_empty() {
++            let rate = download_cap_factor() * self.shared.bytes_per_second as f64;
++            let size = 2.0 * rate * CAP_TICK.as_secs_f64();
++            let file = Arc::as_ptr(&self.shared) as usize;
++            if !take_download_tokens(file, ranges_to_request.len(), rate, size) {
++                return Ok(()); // the tick asks again
++            }
++        }
++
+         // TODO : refresh cdn_url when the token expired
+ 
+         for range in ranges_to_request.iter() {
+@@ -566,9 +670,10 @@ pub(super) async fn audio_file_fetch(
+         params: params.clone(),
+     };
+ 
+-    // A windowed file is topped up as the read position moves, not only when data arrives.
++    // A windowed file is topped up as the read position moves, not only when data arrives,
++    // and a request the download cap held is asked again.
+     let windowed = fetch.windowed();
+-    let mut tick = tokio::time::interval(ONE_SECOND);
++    let mut tick = tokio::time::interval(CAP_TICK);
+ 
+     loop {
+         tokio::select! {
+@@ -592,7 +697,7 @@ pub(super) async fn audio_file_fetch(
+                     None => break,
+                 }
+             },
+-            _ = tick.tick(), if windowed => (),
++            _ = tick.tick(), if windowed || download_cap_on() => (),
+             else => (),
+         }
+ 
+diff --git a/audio/src/lib.rs b/audio/src/lib.rs
+index 99c41df..b687dfa 100644
+--- a/audio/src/lib.rs
++++ b/audio/src/lib.rs
+@@ -7,4 +7,6 @@ mod fetch;
+ mod range_set;
+ 
+ pub use decrypt::AudioDecrypt;
+-pub use fetch::{AudioFetchParams, AudioFile, AudioFileError, StreamLoaderController};
++pub use fetch::{
++    AudioFetchParams, AudioFile, AudioFileError, StreamLoaderController, set_download_cap,
++};
+diff --git a/src/soundtap_ctl.rs b/src/soundtap_ctl.rs
+index 702cbcd..ab51c89 100644
+--- a/src/soundtap_ctl.rs
++++ b/src/soundtap_ctl.rs
+@@ -198,6 +198,16 @@ async fn route(
+         );
+         return ("200 OK", body.into_bytes());
+     }
++    // soundtapd switches the download cap on while this speaker leads a group.
++    if path == "/download-cap" && method == "POST" {
++        return match q.get("on").map(String::as_str) {
++            Some(on @ ("1" | "0")) => {
++                librespot::audio::set_download_cap(on == "1");
++                ("200 OK", b"{}".to_vec())
++            }
++            _ => ("400 Bad Request", b"{\"error\":\"on\"}".to_vec()),
++        };
++    }
+     let (Some(session), Some(spirc)) = (session, spirc) else {
+         return (
+             "503 Service Unavailable",

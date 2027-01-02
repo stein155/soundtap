@@ -464,6 +464,15 @@ func (c *Client) SetShuffle(ctx context.Context, on bool) error {
 	return err
 }
 
+// SetDownloadCap holds librespot's downloads past a track's first seconds to a few times its
+// play rate while on, so a speaker that leads a group leaves its Wi-Fi to the group stream.
+// librespot starts with the cap off.
+func (c *Client) SetDownloadCap(ctx context.Context, on bool) error {
+	_, err := c.ctl(ctx, http.MethodPost, "/download-cap", url.Values{"on": {onParam(on)}})
+
+	return err
+}
+
 // SetRepeat sets repeat to off, context or track.
 func (c *Client) SetRepeat(ctx context.Context, mode string) error {
 	if mode != "off" && mode != "context" && mode != "track" {

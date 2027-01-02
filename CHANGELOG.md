@@ -70,6 +70,12 @@ What changed for owners of a speaker running SoundTap, release by release. The f
   next one, loaded ahead. The speaker loads them once the current track has played 10 seconds and
   30 seconds of it are downloaded, instead of waiting until all of it is: on a slow connection
   that took up to 38 seconds, and a skip before then started from nothing.
+- Spotify and groups: while a speaker leads a group, it downloads the rest of a Spotify track
+  at twice the speed the track plays, in a few larger pieces, once 10 seconds of it are in,
+  instead of as fast as the network allows. Those bursts took the network from the other
+  speakers of the group, which then dropped sound. The first seconds of a track and a jump
+  within it still load at full speed, and the limit lifts whenever less than 10 seconds of the
+  playing track are in.
 - Spotify and groups: a SoundTouch 20 spends less of its processor at a change of track and while
   it leads a group. A change of track starts three small programs instead of about thirty, Spotify's
   player no longer adds dither noise to its samples, and the group stream is encoded without

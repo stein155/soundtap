@@ -316,13 +316,15 @@ func TestShuffleAndRepeatReachTheReceiver(t *testing.T) {
 	for _, err := range []error{
 		client.SetShuffle(ctx, true), client.SetShuffle(ctx, false),
 		client.SetRepeat(ctx, "track"), client.SetRepeat(ctx, "off"),
+		client.SetDownloadCap(ctx, true), client.SetDownloadCap(ctx, false),
 	} {
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	want := "POST /shuffle?on=1\nPOST /shuffle?on=0\nPOST /repeat?mode=track\nPOST /repeat?mode=off"
+	want := "POST /shuffle?on=1\nPOST /shuffle?on=0\nPOST /repeat?mode=track\nPOST /repeat?mode=off\n" +
+		"POST /download-cap?on=1\nPOST /download-cap?on=0"
 	if got := strings.Join(ctl.calls, "\n"); got != want {
 		t.Fatalf("calls:\n%s\nwant:\n%s", got, want)
 	}

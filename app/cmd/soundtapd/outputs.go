@@ -104,7 +104,14 @@ func (p *playsAlong) apply() {
 // startOutputs starts the outputs of another kind off this speaker's mix and hands them to
 // the web server, whose multiroom list shows them.
 func startOutputs(ctx context.Context, wiring *audioWiring, tap *audioTap) *playsAlong {
-	along := &playsAlong{outputs: func() bool { return false }, set: tap.SetMultiroom, hold: listenerHold}
+	spot := wiring.spot
+	along := &playsAlong{outputs: func() bool { return false }, hold: listenerHold, set: func(lead, listeners bool) {
+		tap.SetMultiroom(lead, listeners)
+		// Spotify's downloads are held while followers listen (the group stream shares the
+		// Wi-Fi), on every look and not only at a change: a librespot that restarted starts
+		// with the cap off. Off the loop, which a slow librespot must not hold up.
+		goSafe("download-cap", func() { _ = spot.SetDownloadCap(ctx, listeners) })
+	}}
 	webSrv := wiring.web
 
 	deps := outputs.Deps{
