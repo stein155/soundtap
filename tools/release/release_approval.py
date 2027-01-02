@@ -20,10 +20,16 @@ The soak's memory row (MEMORY_ROW, once in the checklist of 1.0.0) is never n/a 
 it gives its three figures in one fixed phrase (FIGURES), and a pass holds all three limits. For
 1.0.0 only, the maintainer may accept a measured result outside the first two limits after seeing
 the figures: `accepted for 1.0.0, 2027-01-02: <reason with the build and the figures>. Risk:
-<risk>`, with at least 36 MiB free. Such a cell is
-never a pass either: the approval lists it as ACCEPTED. A restart, a failed check, too few
-readings or less free memory fail the report's soak-12h, which is never accepted. Any other cell
-counts as open and refuses the release.
+<risk>`, with at least 36 MiB free. A restart, a failed check, too few readings or less free
+memory fail the report's soak-12h, which is never accepted.
+For 1.0.0 only, two rows may hold a cell accepted with a known limit, the soak's memory row and
+the group on the FLAC stream (D.6): `accepted for 1.0.0, <date>: <reason>. Risk: <risk>`. The
+memory row's reason gives the build and the three figures; the D.6 row's reason gives the build
+with the date of the run (`1.0.0 sha256:1a2b3c4d 2027-01-02`) and the losses measured (`lost 0.1
+to 3.3 s about every 48 s`), and the known limits of the release's CHANGELOG section, which are
+the release notes', name the model (`A group led by a Wireless Link ... can drop out`). Such a
+cell is never a pass: the approval lists it as ACCEPTED. Any other accepted cell is open, and so
+is any other cell that is none of these.
 
 A report's check passes as "pass". A check that ran and showed a known limit the release accepted
 says so in the same form (`accepted for 1.0.0, 2026-12-31: <reason>. Risk: <risk>`, from
@@ -34,6 +40,7 @@ A report records what was tested; it never authorises a hardware action. Making 
 happen is the maintainer's call, and signing stays a separate, local step.
 
     release_approval.py --asset SoundTap-X.Y.Z.stu --reports DIR [--checklist hardware-test.md]
+                        [--changelog CHANGELOG.md]
 """
 
 import argparse
@@ -46,6 +53,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import changelog
 import hardware_evidence as hw
 import release_gate
 
@@ -177,6 +185,7 @@ def validate(asset: Path, reports: Path) -> list["NotTested"]:
 
 
 CHECKLIST = Path(__file__).resolve().parents[2] / "docs/hardware/hardware-test.md"
+CHANGELOG = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
 CHECKLIST_HEADING = "## Release checklist per model"
 CHECKLIST_HEADER = ["Path", "WLA", "ST10", "ST20", "ST300"]
 CHECKLIST_SEPARATOR = re.compile(r"\|(?: *:?-+:? *\|)+")
@@ -191,11 +200,16 @@ ACCEPTED = re.compile(r"accepted for (?P<release>\d+\.\d+(?:\.\d+)?), (?P<date>\
 # The soak's memory row, its figures and their limits (RELEASING.md, Route to public, step 2). Its
 # cell passes within all three limits; for 1.0.0 alone it may be accepted outside the first two.
 MEMORY_ROW = "Release soak, memory"
-MEMORY_ACCEPTED_FOR = "1.0.0"
+ACCEPTED_FOR = "1.0.0"  # the one release whose memory and D.6 rows may be accepted
 FIGURES = re.compile(r"fall (?P<fall>-?\d+(?:\.\d+)?) MiB in hours 6 to 12, (?P<below>-?\d+(?:\.\d+)?) MiB below "
                      r"hours 1 to 2, (?P<free>\d+(?:\.\d+)?) MiB free in hours 11 to 12", re.ASCII)
 BUILD = re.compile(r"\b1\.0\.0 sha256:[0-9a-f]{8}\b")  # the candidate an accepted memory cell was measured on
 FALL_LIMIT, BELOW_LIMIT, FREE_FLOOR = 1.0, 4.0, 36.0
+# The group on the FLAC stream (D.6): accepted for 1.0.0 with the run, its losses and the known limit.
+GROUP_ROW = "Multiroom on the FLAC stream (section D.6)"
+RUN = re.compile(r"\b1\.0\.0 sha256:[0-9a-f]{8} (?P<date>\d{4}-\d{2}-\d{2})\b", re.ASCII)
+LOSSES = re.compile(r"\blost \d+(?:\.\d+)? to \d+(?:\.\d+)? s about every \d+ s\b", re.ASCII)
+MODEL_NAMES = {"wla": "Wireless Link", "st10": "SoundTouch 10", "st20": "SoundTouch 20", "st300": "SoundTouch 300"}
 OPEN_SHOWN = 5  # open cells named in the refusal
 ONE_MODEL = "One model is enough"  # a row one model must pass: n/a in all its cells leaves it open
 ASSET_VERSION = re.compile(r"SoundTap-(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\.stu")
@@ -247,14 +261,14 @@ def checklist_rows(text: str) -> list[str]:
 def cell_state(cell: str, row: str = "") -> str:
     """Say how the release reads one cell of row: 'not tested', 'accepted', 'n/a', 'passed' or 'open'.
 
-    Only the soak's memory row has an accepted form, and it is never n/a or untested: its pass gives
-    figures within the limits (memory_problem).
+    Only the soak's memory row and the group on the FLAC stream (D.6) have an accepted form. The
+    memory row is never n/a or untested: its pass gives figures within the limits (memory_problem).
     """
     memory = row.startswith(MEMORY_ROW)
     if cell.startswith("not tested"):
         return "open" if memory else "not tested"
     if cell.startswith("accepted"):
-        return "accepted" if memory else "open"
+        return "accepted" if memory or row.startswith(GROUP_ROW) else "open"
     if NOT_APPLICABLE.match(cell):
         return "open" if memory else "n/a"
     return "passed" if PASSED.match(cell) and not (memory and memory_problem(cell)) else "open"
@@ -268,16 +282,17 @@ def row_states(values: list[str], row: str) -> list[str]:
     return states
 
 
-def validate_checklist(text: str, version: str | None) -> list[NotTested]:
+def validate_checklist(text: str, version: str | None, known_limits: str = "") -> list[NotTested]:
     """Raise ValueError unless every release checklist cell passed; return the cells not tested or accepted.
 
-    version is the release's own (1.0.0); a cell not tested names it, or its line (1.0). A memory
-    cell accepted with a known limit names 1.0.0 and comes back with accepted set.
+    version is the release's own (1.0.0); a cell not tested names it, or its line (1.0). A memory or
+    D.6 cell accepted with a known limit names 1.0.0 and comes back with accepted set; known_limits
+    is the release notes' (CHANGELOG.md), on one line, which a D.6 cell needs.
     """
     models = [name.lower() for name in CHECKLIST_HEADER[1:]]
     open_cells, not_tested = [], []
     rows = checklist_rows(text)
-    if version == MEMORY_ACCEPTED_FOR and [cells(line)[0].startswith(MEMORY_ROW) for line in rows].count(True) != 1:
+    if version == ACCEPTED_FOR and [cells(line)[0].startswith(MEMORY_ROW) for line in rows].count(True) != 1:
         msg = f"the release checklist for {version} needs one row that starts with '{MEMORY_ROW}'"
         raise ValueError(msg)
     for line in rows:
@@ -293,8 +308,10 @@ def validate_checklist(text: str, version: str | None) -> list[NotTested]:
         for model, cell, state in zip(models, values, states, strict=True):
             if state == "not tested":
                 not_tested.append(accepted(cell, model, name, version))
-            elif state == "accepted":
+            elif state == "accepted" and row.startswith(MEMORY_ROW):
                 not_tested.append(memory_accepted(cell, model, version))
+            elif state == "accepted":
+                not_tested.append(group_accepted(cell, model, version, known_limits))
             elif state == "open":
                 problem = memory_problem(cell) if row.startswith(MEMORY_ROW) and PASSED.match(cell) else ""
                 open_cells.append(f"{model} '{name}'" + (f" ({problem})" if problem else ""))
@@ -334,16 +351,22 @@ def memory_problem(cell: str) -> str:
     return ""
 
 
+def accepted_cell(cell: str, what: str, version: str | None) -> re.Match:
+    """Return the parts of a cell accepted for 1.0.0; raise ValueError naming what unless it has the form and the release."""
+    found = ACCEPTED.fullmatch(cell)
+    if not found or limit_problem(found["reason"], found["risk"]):
+        msg = f"{what} without the form 'accepted for 1.0.0, YYYY-MM-DD: <reason>. Risk: <risk>'"
+        raise ValueError(msg)
+    if found["release"] != ACCEPTED_FOR or version != ACCEPTED_FOR:
+        msg = f"{what} for {found['release']}, on {version}: only 1.0.0 may carry this row accepted"
+        raise ValueError(msg)
+    return found
+
+
 def memory_accepted(cell: str, model: str, version: str | None) -> NotTested:
     """Read a memory cell accepted for 1.0.0; raise ValueError unless its reason gives the figures, with enough memory free."""
     what = f"{model} '{MEMORY_ROW}' was accepted"
-    found = ACCEPTED.fullmatch(cell)
-    if not found or limit_problem(found["reason"], found["risk"]):
-        msg = f"{what} without the form 'accepted for 1.0.0, YYYY-MM-DD: <reason with the figures>. Risk: <risk>'"
-        raise ValueError(msg)
-    if found["release"] != MEMORY_ACCEPTED_FOR or version != MEMORY_ACCEPTED_FOR:
-        msg = f"{what} for {found['release']}, on {version}: only 1.0.0 may carry its memory accepted"
-        raise ValueError(msg)
+    found = accepted_cell(cell, what, version)
     figures = memory_figures(cell)
     if figures is None or not FIGURES.search(found["reason"]) or not BUILD.search(found["reason"]):
         msg = f"{what} without its build (1.0.0 sha256:<8 hex>) and the three figures once, in its reason"
@@ -352,6 +375,36 @@ def memory_accepted(cell: str, model: str, version: str | None) -> NotTested:
         msg = f"{what} with less than {FREE_FLOOR:g} MiB free in hours 11 to 12, which is never accepted"
         raise ValueError(msg)
     return for_release(found, model, MEMORY_ROW, what, version)._replace(accepted=True)
+
+
+def group_accepted(cell: str, model: str, version: str | None, known_limits: str) -> NotTested:
+    """Read a D.6 cell accepted for 1.0.0; raise ValueError unless it gives the run and its losses, and the notes the limit."""
+    what = f"{model} '{GROUP_ROW}' was accepted"
+    found = accepted_cell(cell, what, version)
+    run = RUN.search(found["reason"])
+    if not run or not LOSSES.search(found["reason"]):
+        msg = (f"{what} without its build with the date of the run (1.0.0 sha256:<8 hex> YYYY-MM-DD) and the "
+               "losses measured ('lost <x> to <y> s about every <n> s') in its reason")
+        raise ValueError(msg)
+    if past_day(run["date"], what) > past_day(found["date"], what):
+        msg = f"{what} on {found['date']}, before its run on {run['date']}"
+        raise ValueError(msg)
+    name = MODEL_NAMES[model]
+    if not re.search(rf"\bA group led by [^.]*\b{name}\b[^.]* can drop out\b", known_limits):
+        msg = (f"{what}, but the known limits of the release notes (CHANGELOG.md) have no sentence "
+               f"'A group led by ... {name} ... can drop out'")
+        raise ValueError(msg)
+    return for_release(found, model, GROUP_ROW, what, version)._replace(accepted=True)
+
+
+def release_known_limits(text: str, version: str | None) -> str:
+    """Return the known limits of version's CHANGELOG section on one line, or '' when it has none."""
+    try:
+        body = changelog.section(text, f"v{version}")
+    except ValueError:
+        return ""
+    part = body.split("### Known limits\n", 1)[1].split("\n### ", 1)[0] if "### Known limits\n" in body else ""
+    return " ".join(part.split())
 
 
 def accepted_check(result: str, model: str, check: str, version: str | None) -> NotTested:
@@ -420,6 +473,7 @@ def main() -> None:
     parser.add_argument("--asset", required=True, type=Path)
     parser.add_argument("--reports", required=True, type=Path)
     parser.add_argument("--checklist", type=Path, default=CHECKLIST)
+    parser.add_argument("--changelog", type=Path, default=CHANGELOG)
     args = parser.parse_args()
     found = ASSET_VERSION.fullmatch(args.asset.name)
     version = found[1] if found else None
@@ -427,7 +481,9 @@ def main() -> None:
     try:
         limits = validate(args.asset, args.reports)
         # An alpha is a prerelease: its reports are checked, the checklist is for a release.
-        cells = [] if alpha else validate_checklist(args.checklist.read_text(encoding="utf-8"), version)
+        cells = [] if alpha else validate_checklist(
+            args.checklist.read_text(encoding="utf-8"), version,
+            release_known_limits(args.changelog.read_text(encoding="utf-8") if args.changelog.is_file() else "", version))
     except (OSError, ValueError, json.JSONDecodeError) as error:
         msg = f"RELEASE APPROVAL REJECT: {error}"
         raise SystemExit(msg) from error

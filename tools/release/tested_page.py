@@ -10,8 +10,8 @@ a plain title and a subject in TITLES below, keyed by the row's first column or 
 without a title, or a title without a row, fails with the row named. A row that applies to no
 speaker (every cell n/a) is left off the page. A cell the approval takes as passed but that says
 its limit was not met and was accepted ("accepted on <date>" or "accepted by decision of <date>")
-gets its own mark and is not counted as passed; so does the soak's memory cell accepted for 1.0.0
-(release_approval.py's state "accepted").
+gets its own mark and is not counted as passed; so does a cell accepted for 1.0.0 in the soak's
+memory row or the group on the FLAC stream (D.6), release_approval.py's state "accepted".
 
     tested_page.py           write the page
     tested_page.py --check   exit 1 when the page is not what the checklist gives

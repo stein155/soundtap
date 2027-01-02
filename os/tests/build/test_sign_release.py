@@ -132,20 +132,37 @@ def memory_checklist(wla: str, row: str = "Release soak, memory (step 2)") -> st
     return PASSED_CHECKLIST.replace(f"{MEMORY_ROW}{MEMORY_PASS} |", f"| {row} | {wla} |")
 
 
+GROUP_ACCEPTED = ("accepted for 1.0.0, 2027-01-02: on 1.0.0 sha256:1a2b3c4d 2027-01-02, leading two speakers on the "
+                  "FLAC stream, every listener lost 0.1 to 1.5 s about every 48 s. Risk: a group led by the "
+                  "speaker drops out for up to about three seconds roughly every 48 seconds")
+KNOWN_LIMIT = ("- A group led by a Wireless Link, SoundTouch 10 or SoundTouch 20 that plays radio to two or more\n"
+               "  listeners can drop out at the listeners for up to about three seconds, roughly every 48 seconds.\n")
+NOTES = "## [v1.0.0] - 2027-01-02\n\n### Known limits\n\n{}- No login.\n\n### Changed since 0.1.0-alpha.57\n\n- A change.\n"
+
+
+def group_checklist(wla: str, st300: str = "n/a") -> str:
+    """Return the passed checklist with the group row on the FLAC stream (D.6), its WLA cell wla and ST300 cell st300."""
+    return PASSED_CHECKLIST + f"| Multiroom on the FLAC stream (section D.6): follower dropouts | {wla} | n/a | n/a | {st300} |\n"
+
+
 class ReleaseChecklistTest(unittest.TestCase):
     """release_approval.py and docs/hardware/hardware-test.md's release checklist."""
 
     def approve(self, cell: str, asset: str = "SoundTap-1.0.0.stu", text: str | None = None,
-                accept: tuple[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-        """Run release_approval.py on passing reports for asset, the ST20 checklist cell being cell (or text)."""
+                accept: tuple[str, str] | None = None, notes: str | None = None) -> subprocess.CompletedProcess[str]:
+        """Run release_approval.py on passing reports for asset, the ST20 checklist cell being cell (or text).
+
+        notes, when given, is the CHANGELOG.md the approval reads the release's known limits from.
+        """
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp)
         (tmp / asset).write_bytes(ASSET)
         write_reports(tmp / "reports", asset=asset, fail=(*accept, ACCEPTED_CHECK) if accept else None)
         (tmp / "hardware-test.md").write_text(checklist(cell) if text is None else text)
+        (tmp / "CHANGELOG.md").write_text((ROOT / "CHANGELOG.md").read_text() if notes is None else notes)
         return subprocess.run([sys.executable, "-I", str(ROOT / "tools/release/release_approval.py"),
                                "--asset", str(tmp / asset), "--reports", str(tmp / "reports"),
-                               "--checklist", str(tmp / "hardware-test.md")],
+                               "--checklist", str(tmp / "hardware-test.md"), "--changelog", str(tmp / "CHANGELOG.md")],
                               check=False, capture_output=True, text=True)
 
     def test_an_accepted_row_is_listed_apart_and_never_as_passed(self) -> None:
@@ -227,10 +244,43 @@ class ReleaseChecklistTest(unittest.TestCase):
                 self.assertNotEqual(done.returncode, 0)
                 self.assertIn("RELEASE APPROVAL REJECT: ", done.stderr)
         for version in ("1.0.1", "1.1.0"):
-            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "only 1.0.0 may carry its memory accepted"):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "only 1.0.0 may carry this row accepted"):
                 ra.validate_checklist(memory_checklist(MEMORY_ACCEPTED.replace("1.0.0,", f"{version},")), version)
         done = self.approve("", text=memory_checklist(MEMORY_ACCEPTED), accept=("wla", "soak-12h"))
         self.assertIn("RELEASE APPROVAL REJECT: wla soak-12h may never be accepted", done.stderr)
+
+    def test_the_group_row_on_flac_is_accepted_for_1_0_0_only_with_its_losses_and_known_limit(self) -> None:
+        """For 1.0.0 the D.6 cell may be accepted with the run, the losses and the known limit in the notes, never as passed."""
+        done = self.approve("", text=group_checklist(GROUP_ACCEPTED), notes=NOTES.format(KNOWN_LIMIT))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("passed their checks on SoundTap-1.0.0.stu, except 1 checklist cells ACCEPTED with a known limit:",
+                      done.stdout)
+        self.assertIn("ACCEPTED wla 'Multiroom on the FLAC stream (section D.6)', accepted 2027-01-02: on 1.0.0 "
+                      "sha256:1a2b3c4d 2027-01-02, leading two", done.stdout)
+        self.assertNotIn("passed on SoundTap-1.0.0.stu\n", done.stdout)
+        self.assertNotIn("NOT TESTED", done.stdout)
+        done = self.approve("", text=group_checklist(GROUP_ACCEPTED), notes=NOTES.format(""))
+        self.assertIn("RELEASE APPROVAL REJECT: wla 'Multiroom on the FLAC stream (section D.6)' was accepted, but the "
+                      "known limits of the release notes (CHANGELOG.md) have no sentence", done.stderr)
+        limits = ra.release_known_limits(NOTES.format(KNOWN_LIMIT), "1.0.0")
+        [cell] = ra.validate_checklist(group_checklist(GROUP_ACCEPTED), "1.0.0", limits)
+        self.assertTrue(cell.accepted)
+        refused = {
+            "no losses": (group_checklist(GROUP_ACCEPTED.replace("lost 0.1 to 1.5 s", "lost sound")), "1.0.0", limits),
+            "no date of the run": (group_checklist(GROUP_ACCEPTED.replace(" 2027-01-02,", ",")), "1.0.0", limits),
+            "no build": (group_checklist(GROUP_ACCEPTED.replace("on 1.0.0 sha256:1a2b3c4d ", "on ")), "1.0.0", limits),
+            "a run after the acceptance": (group_checklist(GROUP_ACCEPTED.replace("2027-01-02:", "2027-01-01:")),
+                                           "1.0.0", limits),
+            "no risk": (group_checklist(GROUP_ACCEPTED.split(" Risk:")[0]), "1.0.0", limits),
+            "for the line": (group_checklist(GROUP_ACCEPTED.replace("for 1.0.0,", "for 1.0,")), "1.0.0", limits),
+            "for 1.0.1": (group_checklist(GROUP_ACCEPTED.replace("for 1.0.0,", "for 1.0.1,")), "1.0.1", limits),
+            "another row": (checklist(GROUP_ACCEPTED), "1.0.0", limits),
+            "no known limit": (group_checklist(GROUP_ACCEPTED), "1.0.0", ""),
+            "a model the known limit does not name": (group_checklist(MEMORY_PASS, st300=GROUP_ACCEPTED), "1.0.0", limits),
+        }
+        for name, (text, version, known) in refused.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                ra.validate_checklist(text, version, known)
 
     def test_only_a_pass_n_a_or_an_accepted_row_passes(self) -> None:
         """Every cell that is not n/a, a pass naming its build, or accepted in the exact form counts as open."""
