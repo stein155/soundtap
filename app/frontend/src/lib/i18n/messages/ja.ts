@@ -885,6 +885,7 @@ const ja: Messages = {
   soloistWhyExpired: 'このバージョンは期限切れで、Spotifyにはまだ新しいバージョンがありません',
   soloistWhyRefused: 'Spotifyがキーを受け付けません',
   soloistWhyOther: '問題が発生しました',
+  soloistOld: '新しい SoundTap が必要です',
 };
 
 export default ja;

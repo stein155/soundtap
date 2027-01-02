@@ -883,6 +883,7 @@ const fi: Messages = {
   soloistWhyExpired: 'Tämä versio on vanhentunut, eikä Spotifylla ole vielä uudempaa',
   soloistWhyRefused: 'Spotify hylkää avaimesi',
   soloistWhyOther: 'Jokin meni vikaan',
+  soloistOld: 'Tarvitsee uudemman SoundTapin',
 };
 
 export default fi;

@@ -876,6 +876,7 @@ const cs: Messages = {
   soloistWhyExpired: 'Platnost této verze vypršela a Spotify zatím nemá novější',
   soloistWhyRefused: 'Spotify odmítá váš klíč',
   soloistWhyOther: 'Něco se pokazilo',
+  soloistOld: 'Potřebuje novější SoundTap',
 };
 
 export default cs;

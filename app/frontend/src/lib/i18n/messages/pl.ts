@@ -881,6 +881,7 @@ const pl: Messages = {
   soloistWhyExpired: 'Ta wersja wygasła, a Spotify nie ma jeszcze nowszej',
   soloistWhyRefused: 'Spotify odrzuca Twój klucz',
   soloistWhyOther: 'Coś poszło nie tak',
+  soloistOld: 'Wymaga nowszego SoundTap',
 };
 
 export default pl;

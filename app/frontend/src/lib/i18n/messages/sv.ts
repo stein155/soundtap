@@ -875,6 +875,7 @@ const sv: Messages = {
   soloistWhyExpired: 'Den här versionen har gått ut och Spotify har ingen nyare än',
   soloistWhyRefused: 'Spotify godtar inte din nyckel',
   soloistWhyOther: 'Något gick fel',
+  soloistOld: 'Behöver en nyare SoundTap',
 };
 
 export default sv;

@@ -874,6 +874,7 @@ const en = {
   soloistWhyExpired: 'This version has run out and Spotify has no newer one yet',
   soloistWhyRefused: 'Spotify refuses your key',
   soloistWhyOther: 'Something went wrong',
+  soloistOld: 'Needs a newer SoundTap',
 };
 
 export type I18nKey = keyof typeof en;

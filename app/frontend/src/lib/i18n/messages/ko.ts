@@ -864,6 +864,7 @@ const ko: Messages = {
   soloistWhyExpired: '이 버전은 만료되었고 Spotify에 아직 새 버전이 없습니다',
   soloistWhyRefused: 'Spotify가 키를 거부합니다',
   soloistWhyOther: '문제가 발생했습니다',
+  soloistOld: '최신 SoundTap이 필요합니다',
 };
 
 export default ko;

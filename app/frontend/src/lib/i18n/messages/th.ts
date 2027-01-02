@@ -821,6 +821,7 @@ const th: Messages = {
   soloistWhyExpired: 'เวอร์ชันนี้หมดอายุแล้ว และ Spotify ยังไม่มีเวอร์ชันใหม่กว่า',
   soloistWhyRefused: 'Spotify ไม่ยอมรับคีย์ของคุณ',
   soloistWhyOther: 'เกิดข้อผิดพลาด',
+  soloistOld: 'ต้องใช้ SoundTap รุ่นใหม่กว่า',
 };
 
 export default th;

@@ -889,6 +889,7 @@ const ro: Messages = {
   soloistWhyExpired: 'Această versiune a expirat, iar Spotify nu are încă una mai nouă',
   soloistWhyRefused: 'Spotify refuză cheia dvs.',
   soloistWhyOther: 'Ceva nu a mers bine',
+  soloistOld: 'Are nevoie de un SoundTap mai nou',
 };
 
 export default ro;

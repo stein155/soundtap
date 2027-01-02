@@ -895,6 +895,7 @@ const el: Messages = {
   soloistWhyExpired: 'Αυτή η έκδοση έληξε και το Spotify δεν έχει ακόμα νεότερη',
   soloistWhyRefused: 'Το Spotify απορρίπτει το κλειδί σας',
   soloistWhyOther: 'Κάτι πήγε στραβά',
+  soloistOld: 'Χρειάζεται νεότερο SoundTap',
 };
 
 export default el;

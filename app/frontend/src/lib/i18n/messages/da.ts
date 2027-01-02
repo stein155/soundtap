@@ -874,6 +874,7 @@ const da: Messages = {
   soloistWhyExpired: 'Denne version er udløbet, og Spotify har endnu ikke en nyere',
   soloistWhyRefused: 'Spotify afviser din nøgle',
   soloistWhyOther: 'Noget gik galt',
+  soloistOld: 'Kræver en nyere SoundTap',
 };
 
 export default da;

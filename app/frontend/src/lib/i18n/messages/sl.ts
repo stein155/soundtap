@@ -879,6 +879,7 @@ const sl: Messages = {
   soloistWhyExpired: 'Ta različica je potekla, Spotify pa novejše še nima',
   soloistWhyRefused: 'Spotify zavrača vaš ključ',
   soloistWhyOther: 'Prišlo je do napake',
+  soloistOld: 'Potrebuje novejši SoundTap',
 };
 
 export default sl;

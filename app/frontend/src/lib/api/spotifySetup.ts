@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2027 SoundTap contributors
 
-import type { SpotifySetup } from '../types';
+import type { ApiError, SpotifySetup } from '../types';
 import { contract, getJSON, send } from './http';
 
 const SETUP = '/api/spotify/setup';
 
-// Where a speaker is in setting up Spotify's own player. Null: it did not answer, or its
-// SoundTap is too old to have the setup (404).
-export async function getSpotifySetup(speaker?: string): Promise<SpotifySetup | null> {
+// Where a speaker is in setting up Spotify's own player. 'old': its SoundTap is older than
+// the setup (404); null: it did not answer.
+export async function getSpotifySetup(speaker?: string): Promise<SpotifySetup | 'old' | null> {
   try {
     return await getJSON<SpotifySetup>(SETUP, speaker);
-  } catch {
-    return null;
+  } catch (err) {
+    return (err as Partial<ApiError>).status === 404 ? 'old' : null;
   }
 }
 

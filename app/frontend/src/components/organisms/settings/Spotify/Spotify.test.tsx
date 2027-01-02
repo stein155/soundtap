@@ -7,6 +7,7 @@ import { renderWithI18n } from '../../../../test/render';
 import { settingsFixture } from '../../../../test/settings';
 import { room } from '../../../../hooks/testFixtures';
 import * as api from '../../../../lib/api';
+import type { Answer } from '../../../../hooks/useHouseholdSpotify';
 import type { SpotifySetup } from '../../../../lib/types';
 import { Spotify } from '.';
 
@@ -23,7 +24,7 @@ const kitchen = room({ id: 'a', name: 'Kitchen', self: true });
 const study = room({ id: 'b', name: 'Study', model: 'SoundTouch 20' });
 
 // Each speaker's setup, as GET /api/spotify/setup answers it; the tests move it on.
-let setups: Record<string, SpotifySetup> = {};
+let setups: Record<string, Answer> = {};
 // A speaker the key does not reach (POST fails).
 let unreachable = new Set<string>();
 
@@ -38,8 +39,9 @@ beforeEach(() => {
   vi.mocked(api.getSpotifySetup).mockImplementation(async (id) => setups[id ?? ''] ?? null);
   vi.mocked(api.setSpotifyKey).mockImplementation(async (_key, id) => {
     if (unreachable.has(id ?? '')) throw new Error('unreachable');
-    setups[id ?? ''] = { state: 'downloading', done: 0, total: 0 };
-    return setups[id ?? '']!;
+    const setup: SpotifySetup = { state: 'downloading', done: 0, total: 0 };
+    setups[id ?? ''] = setup;
+    return setup;
   });
 });
 
@@ -125,5 +127,12 @@ describe('Spotify', () => {
       fireEvent.click(q.getByRole('button', { name: 'Next' }));
     });
     expect(vi.mocked(api.setSpotifyKey).mock.calls).toEqual([[KEY, 'b']]);
+  });
+
+  it('keeps only the switch where every speaker is older than the set-up', async () => {
+    setups = { a: 'old', b: 'old' };
+    const q = renderWithI18n(<Spotify rooms={[kitchen, study]} />);
+    expect(await q.findByRole('switch', { name: 'Spotify Connect' })).toBeTruthy();
+    expect(q.queryByRole('button', { name: 'Set up Spotify' })).toBeNull();
   });
 });

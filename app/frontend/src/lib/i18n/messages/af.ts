@@ -884,6 +884,7 @@ const af: Messages = {
   soloistWhyExpired: 'Hierdie weergawe het verval en Spotify het nog nie ’n nuwer een nie',
   soloistWhyRefused: 'Spotify weier jou sleutel',
   soloistWhyOther: 'Iets het skeefgeloop',
+  soloistOld: 'Het ’n nuwer SoundTap nodig',
 };
 
 export default af;

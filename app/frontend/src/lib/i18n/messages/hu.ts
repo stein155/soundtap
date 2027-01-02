@@ -889,6 +889,7 @@ const hu: Messages = {
   soloistWhyExpired: 'Ez a verzió lejárt, és a Spotifynak még nincs újabb',
   soloistWhyRefused: 'A Spotify elutasítja a kulcsát',
   soloistWhyOther: 'Hiba történt',
+  soloistOld: 'Újabb SoundTap szükséges',
 };
 
 export default hu;

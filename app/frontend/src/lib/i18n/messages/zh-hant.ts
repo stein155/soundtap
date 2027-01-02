@@ -821,6 +821,7 @@ const zhHant: Messages = {
   soloistWhyExpired: '此版本已過期，Spotify 尚無更新的版本',
   soloistWhyRefused: 'Spotify 拒絕了您的金鑰',
   soloistWhyOther: '發生問題',
+  soloistOld: '需要較新版本的 SoundTap',
 };
 
 export default zhHant;

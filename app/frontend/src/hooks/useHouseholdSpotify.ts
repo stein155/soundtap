@@ -11,14 +11,15 @@ import { speakerArg, type Room } from './useRooms';
 // chosen in the Spotify app turns linked while the owner looks.
 const POLL_MS = 2000;
 
-// What a speaker's setup says to the pages: no answer (offline, or a SoundTap without the
-// setup), or its state.
-export type Setups = Partial<Record<string, SpotifySetup | null>>;
+// What a speaker's setup says to the pages: its state, 'old' for a SoundTap without the
+// setup, or null for no answer.
+export type Answer = SpotifySetup | 'old' | null;
+export type Setups = Partial<Record<string, Answer>>;
 
 export interface HouseholdSpotify {
   // Every speaker the household lists, online or not, in its order.
   rooms: Room[];
-  // Each online speaker's setup once it has answered; null when it could not.
+  // Each online speaker's setup once it has answered; 'old' or null when it could not.
   setups: Setups;
   // Whether every online speaker has answered at least once.
   loaded: boolean;
@@ -27,8 +28,12 @@ export interface HouseholdSpotify {
 }
 
 // Whether a speaker has a key: it is set up, whatever its player is doing now.
-export const hasKey = (setup: SpotifySetup | null | undefined): boolean =>
-  setup !== null && setup !== undefined && setup.state !== 'noKey';
+export const hasKey = (setup: Answer | undefined): boolean =>
+  typeof setup === 'object' && setup !== null && setup.state !== 'noKey';
+
+// The setup itself, when the speaker gave one.
+export const setupOf = (answer: Answer | undefined): SpotifySetup | null =>
+  typeof answer === 'object' ? answer : null;
 
 // Spotify's own player on every speaker of the household. Each speaker keeps its own key
 // and downloads its own player; the owner pastes the key once and it goes to all of them.
@@ -50,7 +55,9 @@ export function useHouseholdSpotify(rooms: Room[]): HouseholdSpotify {
       if (live) setSetups(Object.fromEntries(answers));
     };
     void poll();
-    const id = setInterval(() => void poll(), POLL_MS);
+    const id = setInterval(() => {
+      void poll();
+    }, POLL_MS);
     return () => {
       live = false;
       clearInterval(id);

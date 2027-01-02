@@ -875,6 +875,7 @@ const nb: Messages = {
   soloistWhyExpired: 'Denne versjonen har gått ut, og Spotify har ingen nyere ennå',
   soloistWhyRefused: 'Spotify avviser nøkkelen din',
   soloistWhyOther: 'Noe gikk galt',
+  soloistOld: 'Trenger en nyere SoundTap',
 };
 
 export default nb;

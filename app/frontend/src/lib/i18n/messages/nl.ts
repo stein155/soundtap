@@ -877,6 +877,7 @@ const nl: Messages = {
   soloistWhyExpired: 'Deze versie is verlopen en Spotify heeft nog geen nieuwere',
   soloistWhyRefused: 'Spotify weigert je sleutel',
   soloistWhyOther: 'Er ging iets mis',
+  soloistOld: 'Heeft een nieuwere SoundTap nodig',
 };
 
 export default nl;

@@ -6,7 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { TextButton } from '../../../atoms/TextButton';
 import { SetItem } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
-import { hasKey, type HouseholdSpotify } from '../../../../hooks/useHouseholdSpotify';
+import { hasKey, setupOf, type HouseholdSpotify } from '../../../../hooks/useHouseholdSpotify';
 import type { Room } from '../../../../hooks/useRooms';
 import { useI18n, type TranslateFn } from '../../../../lib/i18n';
 import { asDiv, color, gutter, inheritFont } from '../../../../ui/tokens';
@@ -27,7 +27,7 @@ const s = StyleSheet.create({
 // How Spotify's player is on the speakers: up to date, a new one on its way, or stuck on an
 // old one (the 90 days have passed and Spotify has no newer one, or it cannot be fetched).
 function updates(hh: HouseholdSpotify, set: Room[], t: TranslateFn): string {
-  const setups = set.map((r) => hh.setups[r.id]).filter((x) => x !== null && x !== undefined);
+  const setups = set.map((r) => setupOf(hh.setups[r.id])).filter((x) => x !== null);
   const stuck = setups.find((x) => x.state === 'failed' && x.reason !== 'refused');
   if (stuck) return failedBecause(stuck, t);
   if (setups.some((x) => x.state === 'downloading' || (x.total ?? 0) > 0))
@@ -50,7 +50,7 @@ export function Manage({
 }): ReactElement {
   const { t } = useI18n();
   const set = hh.rooms.filter((r) => hasKey(hh.setups[r.id]));
-  const more = hh.rooms.some((r) => r.online && hh.setups[r.id]?.state === 'noKey');
+  const more = hh.rooms.some((r) => r.online && setupOf(hh.setups[r.id])?.state === 'noKey');
   return (
     <>
       <SetMenu
@@ -58,7 +58,7 @@ export function Manage({
         action={more ? <TextButton onPress={onAdd}>{t('soloistAdd')}</TextButton> : undefined}
       >
         {set.map((room) => {
-          const setup = hh.setups[room.id];
+          const setup = setupOf(hh.setups[room.id]);
           const line =
             setup?.state === 'ready'
               ? { text: t('soloistNotChosen'), tone: 'plain' as const }

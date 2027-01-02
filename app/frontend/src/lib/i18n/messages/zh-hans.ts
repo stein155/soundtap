@@ -819,6 +819,7 @@ const zhHans: Messages = {
   soloistWhyExpired: '此版本已过期，Spotify 尚无更新的版本',
   soloistWhyRefused: 'Spotify 拒绝了您的密钥',
   soloistWhyOther: '出了点问题',
+  soloistOld: '需要更新版本的 SoundTap',
 };
 
 export default zhHans;

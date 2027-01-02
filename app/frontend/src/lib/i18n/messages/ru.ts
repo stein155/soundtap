@@ -879,6 +879,7 @@ const ru: Messages = {
   soloistWhyExpired: 'Срок этой версии истёк, а новее у Spotify пока нет',
   soloistWhyRefused: 'Spotify не принимает ваш ключ',
   soloistWhyOther: 'Что-то пошло не так',
+  soloistOld: 'Нужна более новая версия SoundTap',
 };
 
 export default ru;

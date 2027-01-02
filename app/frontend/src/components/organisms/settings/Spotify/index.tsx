@@ -11,12 +11,13 @@ import { SetSwitch } from '../../../molecules/SetItem';
 import { SetMenu } from '../../../molecules/SetMenu';
 import { SettingsLoading } from '../../../molecules/SheetLoading';
 import { useHouseholdPrefs } from '../../../../hooks/useHouseholdPrefs';
-import { hasKey, useHouseholdSpotify } from '../../../../hooks/useHouseholdSpotify';
+import { hasKey, setupOf, useHouseholdSpotify } from '../../../../hooks/useHouseholdSpotify';
 import type { Room } from '../../../../hooks/useRooms';
 import { useI18n } from '../../../../lib/i18n';
 import { paragraph } from '../../../../ui/roles';
 import { asDiv, color, inheritFont, leading, weight } from '../../../../ui/tokens';
 import { Tile } from '../BluetoothSettings/parts';
+import { Integration } from '../SettingsOverview';
 import { Manage } from './Manage';
 import { Wizard, type Step } from './Wizard';
 
@@ -60,6 +61,14 @@ export function Spotify({ rooms }: { readonly rooms: Room[] }): ReactElement {
       />
     );
   if (!hh.loaded) return <SettingsLoading groups={[3]} titled={false} />;
+
+  // Only speakers with a SoundTap older than the set-up answered (an app talking to them):
+  // the page stays what it was there, the switch alone.
+  const answered = hh.rooms.filter(
+    (r) => hh.setups[r.id] !== undefined && hh.setups[r.id] !== null
+  );
+  if (answered.length > 0 && answered.every((r) => setupOf(hh.setups[r.id]) === null))
+    return <Integration rooms={rooms} which="spotify" />;
 
   const withKey = hh.rooms.filter((r) => hasKey(hh.setups[r.id]));
   const without = hh.rooms.filter((r) => !hasKey(hh.setups[r.id]));

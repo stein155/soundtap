@@ -872,6 +872,7 @@ const tr: Messages = {
   soloistWhyExpired: 'Bu sürümün süresi doldu ve Spotify’da henüz daha yenisi yok',
   soloistWhyRefused: 'Spotify anahtarınızı reddediyor',
   soloistWhyOther: 'Bir şeyler ters gitti',
+  soloistOld: 'Daha yeni bir SoundTap gerekiyor',
 };
 
 export default tr;
