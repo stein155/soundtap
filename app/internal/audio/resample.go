@@ -170,21 +170,93 @@ func sinc(x float64) float64 {
 	return math.Sin(math.Pi*x) / (math.Pi * x)
 }
 
-// fir is written out so that one bounds check covers all the taps, which is most of the
-// cost of playing audio on a speaker. Rows sum to 1<<14 and their magnitudes stay near
-// twice that, so any S16 input leaves the sum well inside int32. At Q15 the worst
-// input could overflow it.
-func fir(row *[resampleTaps]int16, samples []int16) int32 {
-	samples = samples[:resampleTaps:resampleTaps]
+// firPair runs one row of the filter over the left and the right window at once, written
+// out so that one bounds check per channel covers all the taps and each coefficient is
+// loaded once for both: most of the cost of playing audio on a speaker. On 32-bit ARM that
+// is five instructions a tap for the pair, where a channel at a time took six. Rows sum to
+// 1<<14 and their magnitudes stay near twice that, so any S16 input leaves the sum well
+// inside int32. At Q15 the worst input could overflow it.
+//
+//nolint:funlen // written out tap by tap: a loop costs more than the taps
+func firPair(row *[resampleTaps]int16, left, right []int16) (int32, int32) {
+	left, right = left[:resampleTaps:resampleTaps], right[:resampleTaps:resampleTaps]
 
-	return int32(row[0])*int32(samples[0]) + int32(row[1])*int32(samples[1]) + int32(row[2])*int32(samples[2]) +
-		int32(row[3])*int32(samples[3]) + int32(row[4])*int32(samples[4]) + int32(row[5])*int32(samples[5]) +
-		int32(row[6])*int32(samples[6]) + int32(row[7])*int32(samples[7]) + int32(row[8])*int32(samples[8]) +
-		int32(row[9])*int32(samples[9]) + int32(row[10])*int32(samples[10]) + int32(row[11])*int32(samples[11]) +
-		int32(row[12])*int32(samples[12]) + int32(row[13])*int32(samples[13]) + int32(row[14])*int32(samples[14]) +
-		int32(row[15])*int32(samples[15]) + int32(row[16])*int32(samples[16]) + int32(row[17])*int32(samples[17]) +
-		int32(row[18])*int32(samples[18]) + int32(row[19])*int32(samples[19]) + int32(row[20])*int32(samples[20]) +
-		int32(row[21])*int32(samples[21]) + int32(row[22])*int32(samples[22]) + int32(row[23])*int32(samples[23])
+	var coef, sumLeft, sumRight int32
+
+	coef = int32(row[0])
+	sumLeft += coef * int32(left[0])
+	sumRight += coef * int32(right[0])
+	coef = int32(row[1])
+	sumLeft += coef * int32(left[1])
+	sumRight += coef * int32(right[1])
+	coef = int32(row[2])
+	sumLeft += coef * int32(left[2])
+	sumRight += coef * int32(right[2])
+	coef = int32(row[3])
+	sumLeft += coef * int32(left[3])
+	sumRight += coef * int32(right[3])
+	coef = int32(row[4])
+	sumLeft += coef * int32(left[4])
+	sumRight += coef * int32(right[4])
+	coef = int32(row[5])
+	sumLeft += coef * int32(left[5])
+	sumRight += coef * int32(right[5])
+	coef = int32(row[6])
+	sumLeft += coef * int32(left[6])
+	sumRight += coef * int32(right[6])
+	coef = int32(row[7])
+	sumLeft += coef * int32(left[7])
+	sumRight += coef * int32(right[7])
+	coef = int32(row[8])
+	sumLeft += coef * int32(left[8])
+	sumRight += coef * int32(right[8])
+	coef = int32(row[9])
+	sumLeft += coef * int32(left[9])
+	sumRight += coef * int32(right[9])
+	coef = int32(row[10])
+	sumLeft += coef * int32(left[10])
+	sumRight += coef * int32(right[10])
+	coef = int32(row[11])
+	sumLeft += coef * int32(left[11])
+	sumRight += coef * int32(right[11])
+	coef = int32(row[12])
+	sumLeft += coef * int32(left[12])
+	sumRight += coef * int32(right[12])
+	coef = int32(row[13])
+	sumLeft += coef * int32(left[13])
+	sumRight += coef * int32(right[13])
+	coef = int32(row[14])
+	sumLeft += coef * int32(left[14])
+	sumRight += coef * int32(right[14])
+	coef = int32(row[15])
+	sumLeft += coef * int32(left[15])
+	sumRight += coef * int32(right[15])
+	coef = int32(row[16])
+	sumLeft += coef * int32(left[16])
+	sumRight += coef * int32(right[16])
+	coef = int32(row[17])
+	sumLeft += coef * int32(left[17])
+	sumRight += coef * int32(right[17])
+	coef = int32(row[18])
+	sumLeft += coef * int32(left[18])
+	sumRight += coef * int32(right[18])
+	coef = int32(row[19])
+	sumLeft += coef * int32(left[19])
+	sumRight += coef * int32(right[19])
+	coef = int32(row[20])
+	sumLeft += coef * int32(left[20])
+	sumRight += coef * int32(right[20])
+	coef = int32(row[21])
+	sumLeft += coef * int32(left[21])
+	sumRight += coef * int32(right[21])
+	coef = int32(row[22])
+	sumLeft += coef * int32(left[22])
+	sumRight += coef * int32(right[22])
+	coef = int32(row[23])
+	sumLeft += coef * int32(left[23])
+	sumRight += coef * int32(right[23])
+
+	return sumLeft, sumRight
 }
 
 // histZero reports whether the filter has nothing left ringing in it.
@@ -260,7 +332,7 @@ func (r *rateConverter) interpolate(dst, src []byte, width sampleWidth, gainQ32 
 		w := int(pos-base) + 1
 		row := &coefs[phase]
 
-		sumLeft, sumRight := fir(row, left[w:]), fir(row, right[w:])
+		sumLeft, sumRight := firPair(row, left[w:], right[w:])
 		if width == widthS32 {
 			binary.LittleEndian.PutUint32(dst[out:],
 				uint32(saturate32(int64(sumLeft)*gainQ32>>q46ToS32Shift)))
