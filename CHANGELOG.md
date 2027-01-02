@@ -25,8 +25,9 @@ What changed for owners of a speaker running SoundTap, release by release. The f
 - SoundTouch 300: the remote's power-off no longer leaves the volume at the level the soundbar
   reports on its way to standby.
 - Lamps: while the speaker starts, the SoundTouch 10 keeps its start-up wave going until it is
-  on its network, and no model blinks the Wi-Fi lamp amber any more before its first join has
-  begun; a network still missing after a minute, and the setup network, show amber as before.
+  on its network or someone wakes it, and no model blinks the Wi-Fi lamp amber any more before
+  its first join has begun; a network still missing after a minute, and the setup network, show
+  amber as before.
 
 ## [v1.0.0] - 2027-01-02
 
