@@ -616,7 +616,11 @@ func startPanelServices(ctx context.Context, wiring *audioWiring) {
 		}
 		runSubprocesses(ctx, &setup, wiring.nameUpdates, wiring.receiverUpdates,
 			func() settings.Integrations { return set.Get().Integrations },
-			func() int { return speaker.StatusSnapshot().Volume }, log.With("comp", "proc"))
+			// librespot starts at the level heard, 0 while muted, as FollowVolume hands it
+			// over, so the Spotify apps show a muted speaker silent and its report of that
+			// level on activation is known for SoundTap's own.
+			func() int { return wiring.spot.StartVolume(speaker.StatusSnapshot().Output()) },
+			log.With("comp", "proc"))
 	})
 
 	reg := upnp.NewRegistry()
