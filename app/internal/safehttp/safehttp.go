@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -48,6 +49,26 @@ const (
 //
 //nolint:gochecknoglobals // process-wide state: one TLS session cache for every outbound client
 var sessions = tls.NewLRUClientSessionCache(sessionCacheSize)
+
+// NoteHandshake is a tls.Config.VerifyConnection that logs each full handshake with its host
+// through log: the chain verification a resumed session skips is the costly part on the
+// speaker's ARMv7, and the line names who made the speaker pay for it.
+func NoteHandshake(log func(msg string, args ...any)) func(tls.ConnectionState) error {
+	return func(state tls.ConnectionState) error {
+		if !state.DidResume {
+			log("tls full handshake", "comp", "tls", "host", state.ServerName)
+		}
+
+		return nil
+	}
+}
+
+// WarmRoots loads the system's root certificates now. Go loads them at the first https
+// request, which took half a second of an ST20's processor in the middle of the first play
+// after a boot (2027-01-02); soundtapd calls this at start, before anything plays.
+func WarmRoots() {
+	_, _ = x509.SystemCertPool()
+}
 
 // How often and how long Do waits for the wall clock to become credible.
 const (
@@ -193,7 +214,9 @@ func SafeTransport() *http.Transport {
 				return nil
 			},
 		}).DialContext,
-		TLSClientConfig:     &tls.Config{MinVersion: tls.VersionTLS12, ClientSessionCache: sessions},
+		TLSClientConfig: &tls.Config{
+			MinVersion: tls.VersionTLS12, ClientSessionCache: sessions, VerifyConnection: NoteHandshake(slog.Info),
+		},
 		ForceAttemptHTTP2:   true,
 		MaxIdleConns:        maxIdleConns,
 		IdleConnTimeout:     idleConnTimeout,

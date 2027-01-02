@@ -97,3 +97,27 @@ func BenchmarkHandshake(b *testing.B) {
 		})
 	}
 }
+
+// Each full handshake is logged with its host; a resumed one is not.
+func TestNoteHandshakeNamesFullHandshakes(t *testing.T) {
+	t.Parallel()
+
+	var hosts []any
+
+	note := safehttp.NoteHandshake(func(_ string, args ...any) { hosts = append(hosts, args[len(args)-1]) })
+
+	for _, state := range []tls.ConnectionState{
+		{ServerName: "i.scdn.co", DidResume: false},
+		{ServerName: "i.scdn.co", DidResume: true},
+		{ServerName: "api.github.com", DidResume: false},
+	} {
+		err := note(state)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if len(hosts) != 2 || hosts[0] != "i.scdn.co" || hosts[1] != "api.github.com" {
+		t.Fatalf("logged %v, want the two full handshakes' hosts", hosts)
+	}
+}
